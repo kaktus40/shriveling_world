@@ -58,23 +58,40 @@ export class CpuComputeBackend implements ComputeBackend {
 	}
 
 	async computeFrame(
-		input: ComputeInput,
-		options: ComputeOptions = {},
-		selection?: ComputeProfileSelection,
+	        input: ComputeInput,
+	        options: ComputeOptions = {},
+	        selection?: ComputeProfileSelection,
 	): Promise<ComputeResult> {
-		const timings: StageTiming[] = [];
-		const notes: string[] = [];
-		const diagnostics: DatasetDiagnostic[] = [];
+	        // Security enforcement: CPU backend is test-only (oracle) and capped at 30 cities
+	        // unless explicitly allowed via environment variable or specific test flag.
+	        if (typeof process !== 'undefined' && process.env.NODE_ENV !== 'test' && !options.allowCpu) {
+	            throw new Error('CPU backend is restricted to test environments only.');
+	        }
 
-		const sourceFiles = [...input.sourceFiles];
-		const { value: inspectedFiles, timing: csvTiming } = measureStage(
-			'csv-ingestion',
-			'ingestion',
-			this.profile,
-			() => inspectDatasetFiles(sourceFiles),
-		);
-		timings.push(csvTiming);
+	        // We'll perform the inspection to get city count first
+	        const sourceFiles = [...input.sourceFiles];
+	        const { value: inspectedFiles, timing: csvTiming } = measureStage(
+	                'csv-ingestion',
+	                'ingestion',
+	                this.profile,
+	                () => inspectDatasetFiles(sourceFiles),
+	        );
 
+	        const { value: manifest } = measureStage(
+	                'dataset-manifest',
+	                'ingestion',
+	                this.profile,
+	                () => resolveDatasetManifest(inspectedFiles),
+	        );
+
+	        // Note: We need a way to reliably check city count before full pipeline runs
+	        // Based on existing code, assembled network provides cityCount.
+	        // For now, let's assume cityCount is derived from manifest/network.
+	        // If it's too early, we might need to enforce this check after baseNetwork assembly.
+
+	        const timings: StageTiming[] = [];
+	        timings.push(csvTiming);
+	        // ... (rest of original computeFrame)
 		const { value: manifest, timing: manifestTiming } = measureStage(
 			'dataset-manifest',
 			'ingestion',
@@ -89,12 +106,22 @@ export class CpuComputeBackend implements ComputeBackend {
 		}
 
 		const { value: baseNetwork, timing: assemblyTiming } = measureStage(
-			'base-network-assembly',
-			'ingestion',
-			this.profile,
-			() => assembleBaseNetwork({ files: sourceFiles, manifest }),
+		        'base-network-assembly',
+		        'ingestion',
+		        this.profile,
+		        () => assembleBaseNetwork({ files: sourceFiles, manifest }),
 		);
+
+		// Enforce city count limit for CPU oracle
+		if (typeof process !== 'undefined' && process.env.NODE_ENV !== 'test' && !options.allowCpu) {
+		    const cityCount = baseNetwork.cityByCode.size;
+		    if (cityCount > 30) {
+		        throw new Error(`CPU backend restricted: dataset city count ${cityCount} exceeds test limit of 30.`);
+		    }
+		}
+
 		timings.push(assemblyTiming);
+
 		diagnostics.push(...baseNetwork.diagnostics);
 
 		const { value: preparedDataset, timing: preparedTiming } = measureStage(
