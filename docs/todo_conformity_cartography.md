@@ -46,7 +46,12 @@ Cette liste detaille les actions techniques restantes pour finaliser la branche 
 
 ---
 
-## Validation & Stratégie de test
+## Phase 6 : Restrict CPU Backend (Test-Only Mode)
+
+- [ ] **1. Registre** : Séparer le `cpu` backend dans `createDefaultComputeBackendRegistry`.
+- [ ] **2. Sécurité** : Implémenter la limite `cityCount <= 30` dans `src/lib/compute/cpu/backend.ts`.
+- [ ] **3. Interface** : Exclure le profil `cpu` des sélecteurs de `src/lib/application/workspace`.
+- [ ] **4. Documentation** : Mettre à jour `DEVELOPER.md` pour acter le rôle d'Oracle CPU.
 
 - [x] **Validation par Contrats (Contract-Based Mocking)** :
     - Remplacement de l'émulation WGSL binaire (incompatible) par une validation des contrats de buffers (taille, usage, bindgroups) dans les tests d'intégration.
