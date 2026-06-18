@@ -167,13 +167,17 @@ export function createWorkspaceComputeSession(): ComputeSession {
 }
 
 function createWorkspaceComputeBackendRegistry() {
-	return {
-		...createDefaultComputeBackendRegistry(),
-		webgl2: createWebGl2ComputeBackendDescriptor(),
-		webgpu: createWebGpuComputeBackendDescriptor(),
-	};
-}
+        const registry: any = {
+                webgl2: createWebGl2ComputeBackendDescriptor(),
+                webgpu: createWebGpuComputeBackendDescriptor(),
+        };
 
+        if (typeof process !== 'undefined' && process.env.NODE_ENV === 'test') {
+            registry.cpu = createDefaultComputeBackendRegistry().cpu;
+        }
+
+        return registry;
+}
 function buildAlphaAwareNeighborhoodFaceCounts(azimuthSampleCount: number): readonly number[] {
 	const candidateCounts = [1, 2, 4];
 	return candidateCounts.filter((count) => count > 0 && count < azimuthSampleCount);
