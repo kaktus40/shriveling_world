@@ -1,0 +1,24 @@
+flowchart LR
+    A[Dataset change] --> B[Invalidate dataset-scoped state]
+    B --> C[Ingestion / base-network]
+    C --> D[Prepared dataset]
+    D --> E[Static town precompute]
+    E --> F[Background warmup]
+    F --> G[Dynamic town cache<br/>year-keyed]
+    G --> H[Raw cones precompute]
+    H --> I[Cone intersections precompute]
+    I --> J[Annual ciseled rim cache]
+    I --> K[Boundary / country path]
+    K --> L[Final cones precompute]
+    K --> M[Final countries precompute]
+    G --> N[Curve cache]
+    N --> O[Final curves precompute]
+    L --> P[Babylon cones]
+    M --> Q[Babylon countries]
+    O --> R[Babylon curves]
+
+    F -. when available .-> J
+    G -. year change reuses .-> H
+    J -. cache hit .-> L
+    G -. projection slice .-> O
+    K -. final emission .-> M

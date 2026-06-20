@@ -29,6 +29,7 @@ import type {
 	AlphaAwareConeIntersectionOptions,
 	AlphaAwareBlockPrunedConeIntersectionOptions,
 	DynamicTownPrecompute,
+	FinalCountryPrecompute,
 	FinalConePrecompute,
 	CurveGeometryOptions,
 	CurveVertexBuffer,
@@ -63,7 +64,9 @@ export type ComputeStage =
 	| 'dynamic-town-precompute'
 	| 'raw-cones-precompute'
 	| 'cone-intersections-precompute'
+	| 'country-projection-precompute'
 	| 'final-cones-precompute'
+	| 'final-countries-precompute'
 	| 'final-curves-precompute'
 	| 'total';
 
@@ -176,6 +179,7 @@ export interface ComputeBoundaryResult {
 	readonly boundaryPrecompute: BoundaryPrecompute;
 	readonly boundaryRaycast: BoundaryRaycastResult;
 	readonly finalCones?: FinalConePrecompute;
+	readonly finalCountries?: FinalCountryPrecompute;
 }
 
 /** Result of one compute execution in the current compatibility surface. */

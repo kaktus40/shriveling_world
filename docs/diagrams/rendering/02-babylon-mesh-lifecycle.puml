@@ -1,0 +1,15 @@
+@startuml
+title Babylon mesh lifecycle
+
+state "Stable topology known" as stable
+state "Stable mesh shell created" as shell
+state "Final payloads injected" as payloads
+state "Obsolete meshes disposed" as disposed
+
+[*] --> stable
+stable --> shell : allocate or rebind
+shell --> payloads : cones / countries / curves
+payloads --> payloads : year / projection replay
+payloads --> disposed : dataset change
+disposed --> shell : rebuild from new topology
+@enduml

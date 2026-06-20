@@ -1,4 +1,5 @@
 import type { DatasetDiagnostic } from '../data';
+import type { CountryRenderPreGeometry } from '../geojson';
 
 /** Number of float values used by one longitude/latitude pair. */
 export const CITY_LON_LAT_STRIDE = 2;
@@ -365,6 +366,16 @@ export interface FinalConePrecompute {
 	 * 3D frame expected by the next visual stage.
 	 */
 	finalConeGeometryEcef: Float32Array;
+}
+
+/** Final country emission output after boundary clipping and projection selection. */
+export interface FinalCountryPrecompute {
+	/** Number of countries or retained country parts represented by the geometry. */
+	countryCount: number;
+	/** Final render-ready country geometries for the Babylon adapter. */
+	countryGeometries: readonly CountryRenderPreGeometry[];
+	/** Final-country diagnostics. */
+	diagnostics: DatasetDiagnostic[];
 }
 
 /**

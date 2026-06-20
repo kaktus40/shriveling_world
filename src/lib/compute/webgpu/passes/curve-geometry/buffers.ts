@@ -28,6 +28,14 @@ export function createCurveGeometryDispatchResources(
                 size: 64, // 4 * vec4<f32> = 64 bytes
                 usage: usage.UNIFORM | usage.COPY_DST,
         });
+        const projectionBuffer = device.createBuffer({
+                size: 16,
+                usage: usage.UNIFORM | usage.COPY_DST,
+        });
+        const projectionSettingsBuffer = device.createBuffer({
+                size: 32,
+                usage: usage.UNIFORM | usage.COPY_DST,
+        });
         
         const outputBuffer = device.createBuffer({
                 size: Math.max(input.curveCount * (input.pointsPerCurve + 1), 1) * 4 * Float32Array.BYTES_PER_ELEMENT,
@@ -47,6 +55,21 @@ export function createCurveGeometryDispatchResources(
             input.projectionStandardParallel1Radians, input.projectionStandardParallel2Radians, 0, 0
         ]);
         device.queue.writeBuffer(uniformBuffer, 0, uniformData);
+        device.queue.writeBuffer(projectionBuffer, 0, new Float32Array([input.projectionInit, input.projectionEnd, input.projectionPercent, input.globeRadius]));
+        device.queue.writeBuffer(
+                projectionSettingsBuffer,
+                0,
+                new Float32Array([
+                        input.projectionReferenceLongitudeRadians,
+                        input.projectionReferenceLatitudeRadians,
+                        input.projectionReferenceHeightMeters,
+                        input.projectionStandardParallel1Radians,
+                        input.projectionStandardParallel2Radians,
+                        input.projectionZCoefficient,
+                        0,
+                        0,
+                ]),
+        );
 
         return {
                 curveControlPointsEcef: {
@@ -100,6 +123,26 @@ export function createCurveGeometryDispatchResources(
                                 strideBytes: 16 * Float32Array.BYTES_PER_ELEMENT,
                                 count: 4,
                                 notes: ['[values: 4f32], [projection: 4f32], [proj_settings_a: 4f32], [proj_settings_b: 4f32]'],
+                        },
+                },
+                projection: {
+                        buffer: projectionBuffer,
+                        contract: {
+                                name: 'curveGeometryProjection',
+                                elementType: 'float32',
+                                strideBytes: 4 * Float32Array.BYTES_PER_ELEMENT,
+                                count: 1,
+                                notes: ['[projectionInit, projectionEnd, projectionPercent, globeRadius]'],
+                        },
+                },
+                projectionSettings: {
+                        buffer: projectionSettingsBuffer,
+                        contract: {
+                                name: 'curveGeometryProjectionSettings',
+                                elementType: 'float32',
+                                strideBytes: 4 * Float32Array.BYTES_PER_ELEMENT,
+                                count: 2,
+                                notes: ['[referenceLongitude, referenceLatitude, referenceHeight, standardParallel1, standardParallel2, zCoefficient, unused, unused]'],
                         },
                 },
                 curveVertexPositions: {

@@ -3,7 +3,7 @@ import type {
 	RawConeAlphaDispatchInput,
 	RawConeAlphaDispatchResources,
 } from '../../buffers';
-import { getOrCreateGpuDoubleBuffer } from '../../../phase-c/phase-c';
+import { getOrCreateGpuDoubleBuffer } from '../../../runtime/double-buffer';
 
 /** Creates the GPU allocations required by the raw-cone alpha WGSL pass. */
 export function createRawConeAlphaDispatchResources(

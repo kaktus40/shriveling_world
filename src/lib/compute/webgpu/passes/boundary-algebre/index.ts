@@ -12,6 +12,7 @@ import {
 import type { WebGpuComputeContext, WebGpuComputeResources } from '../../types';
 import {
 	type GpuBufferUsageFlags,
+	type GpuBufferAllocation,
 } from '../../buffers';
 import { createBoundaryAlgebreDispatchResources } from './buffers';
 
@@ -28,6 +29,10 @@ export interface WebGpuBoundaryRaycastPassResult {
 	readonly timing: StageTiming;
 	readonly extraTimings?: StageTiming[];
 	readonly diagnostics: DatasetDiagnostic[];
+	readonly townBoundaryAngular?: GpuBufferAllocation;
+	readonly townBoundaryEcef?: GpuBufferAllocation;
+	readonly townBoundaryAngularBuffer?: GPUBuffer;
+	readonly townBoundaryEcefBuffer?: GPUBuffer;
 }
 
 export async function runWebGpuBoundaryRaycastPass(
@@ -148,7 +153,14 @@ export async function runWebGpuBoundaryRaycastPass(
 		);
 	}
 
-	return { timing, diagnostics };
+	return {
+		timing,
+		diagnostics,
+		townBoundaryAngular: buffers.townBoundaryAngular,
+		townBoundaryEcef: buffers.townBoundaryEcef,
+		townBoundaryAngularBuffer: buffers.townBoundaryAngular.buffer,
+		townBoundaryEcefBuffer: buffers.townBoundaryEcef.buffer,
+	};
 }
 
 function getGpuBufferUsage(): GpuBufferUsageFlags {

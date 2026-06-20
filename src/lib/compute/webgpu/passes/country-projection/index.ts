@@ -79,10 +79,10 @@ export async function runWebGpuCountryProjectionPass(
     });
 
     const { timing } = await measureAsyncStage(
-        'country-projection',
-        'precompute',
-        'webgpu',
-        async () => {
+		'country-projection-precompute',
+		'precompute',
+		'webgpu',
+		async () => {
             const encoder = device.createCommandEncoder();
             const pass = encoder.beginComputePass();
             pass.setPipeline(pipeline);

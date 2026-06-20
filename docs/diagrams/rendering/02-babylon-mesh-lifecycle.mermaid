@@ -1,0 +1,13 @@
+flowchart TB
+    A[Topology known] --> B[Create or rebind stable mesh shell]
+    B --> C[Receive final cones payload]
+    B --> D[Receive final countries payload]
+    B --> E[Receive final curves payload]
+    C --> F[Update cones vertices]
+    D --> G[Update country vertices]
+    E --> H[Update curve vertices]
+    I[Dataset change] --> J[Dispose obsolete meshes]
+    J --> B
+    K[Projection or year change] --> C
+    K --> D
+    K --> E

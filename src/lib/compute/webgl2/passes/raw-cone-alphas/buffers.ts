@@ -7,7 +7,7 @@ import type {
 	WebGl2RawConeAlphaDispatchResources,
 } from '../../buffers';
 
-import { getOrCreateGlDoubleBuffer } from '../../../phase-c/phase-c';
+import { getOrCreateGlDoubleBuffer } from '../../../runtime/double-buffer';
 
 /** Creates the GPU allocations required by the raw-cone alpha WebGL2 pass. */
 export function createRawConeAlphasDispatchResources(

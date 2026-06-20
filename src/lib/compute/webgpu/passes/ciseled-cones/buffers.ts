@@ -4,7 +4,7 @@ import type {
 	GpuBufferUsageFlags,
 } from '../../buffers';
 
-import { getOrCreateGpuDoubleBuffer } from '../../../phase-c/phase-c';
+import { getOrCreateGpuDoubleBuffer } from '../../../runtime/double-buffer';
 
 /** Creates the GPU allocations required by the ciseled-cones oracle WGSL pass. */
 export function createCiseledConesDispatchResources(

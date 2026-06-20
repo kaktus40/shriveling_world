@@ -1,8 +1,10 @@
 import type { DatasetDiagnostic } from '../../domain/data';
 import type { ComputeResult, StageTiming } from '../core';
 import type { ComputeStage, ComputeOptions } from '../core/types';
+import type { GpuBufferAllocation } from './buffers';
 import type { WebGpuComputeContext, WebGpuComputeResources } from './types';
 import { runWebGpuBoundaryRaycastPass } from './passes/boundary-algebre';
+import { runWebGpuFinalCountriesPass } from './passes/final-countries';
 
 /** Runs the WebGPU boundary comparison stage for every GeoJSON result. */
 export async function runWebGpuBoundaryStages(
@@ -15,6 +17,9 @@ export async function runWebGpuBoundaryStages(
 	timing: StageTiming;
 	extraTimings?: StageTiming[];
 	diagnostics: DatasetDiagnostic[];
+	townBoundaryAngular?: GpuBufferAllocation;
+	townBoundaryEcef?: GpuBufferAllocation;
+	finalCountries?: ComputeResult['geojsonRuns'][number]['finalCountries'];
 }> {
 	const shouldRun = (stage: ComputeStage) => !options.passFilter || options.passFilter.includes(stage);
 	if (!shouldRun('geojson-boundary-raycast')) {
@@ -28,6 +33,7 @@ export async function runWebGpuBoundaryStages(
 				durationMs: 0,
 			},
 			diagnostics: [],
+			finalCountries: geojsonRun.finalCountries,
 		};
 	}
 
@@ -38,5 +44,26 @@ export async function runWebGpuBoundaryStages(
 		resources,
 	});
 
-	return boundaryPass;
+	let finalCountries = geojsonRun.finalCountries;
+	let extraTimings = boundaryPass.extraTimings ? [...boundaryPass.extraTimings] : undefined;
+	let diagnostics = [...boundaryPass.diagnostics];
+	if (!finalCountries && shouldRun('final-countries-precompute')) {
+		const finalCountriesPass = await runWebGpuFinalCountriesPass({
+			context,
+			result,
+			geojsonRun,
+			resources,
+			projection: options.projection,
+		});
+		finalCountries = finalCountriesPass.finalCountries;
+		extraTimings = [...(extraTimings ?? []), finalCountriesPass.timing];
+		diagnostics = [...diagnostics, ...finalCountriesPass.diagnostics];
+	}
+
+	return {
+		...boundaryPass,
+		extraTimings,
+		diagnostics,
+		finalCountries,
+	};
 }

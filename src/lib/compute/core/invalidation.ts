@@ -9,6 +9,7 @@ export interface ComputeInvalidation {
 	readonly rawCones: boolean;
 	readonly coneIntersections: boolean;
 	readonly finalCones: boolean;
+	readonly finalCountries: boolean;
 	readonly curveGeometry: boolean;
 }
 
@@ -22,8 +23,8 @@ export function diffComputeOptions(
 	previous: ComputeOptions,
 	next: ComputeOptions,
 ): ComputeInvalidation {
-	const boundary = previous.boundaryRaycast?.azimuthSampleCount !== next.boundaryRaycast?.azimuthSampleCount;
-		previous.boundaryRaycast?.interiorPointSpacingRadians !== next.boundaryRaycast?.interiorPointSpacingRadians ||
+	const boundary =
+		previous.boundaryRaycast?.azimuthSampleCount !== next.boundaryRaycast?.azimuthSampleCount;
 	const staticTown =
 		previous.staticTown?.neighborLimit !== next.staticTown?.neighborLimit ||
 		previous.staticTown?.sectorCount !== next.staticTown?.sectorCount;
@@ -37,6 +38,7 @@ export function diffComputeOptions(
 		previous.rawCone?.attenuationRadians !== next.rawCone?.attenuationRadians;
 	const coneIntersections = rawCones || diffConeIntersectionStrategy(previous, next);
 	const finalCones = boundary || coneIntersections || projection;
+	const finalCountries = boundary || projection;
 	const curveGeometry =
 		previous.curve?.enabled !== next.curve?.enabled ||
 		previous.curve?.year !== next.curve?.year ||
@@ -53,6 +55,7 @@ export function diffComputeOptions(
 		rawCones,
 		coneIntersections,
 		finalCones,
+		finalCountries,
 		curveGeometry,
 	};
 }

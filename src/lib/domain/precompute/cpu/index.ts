@@ -2,6 +2,7 @@ export * from './static-town-cpu';
 export * from './overlap-cpu';
 export * from './curve-cpu';
 export * from './final-curve-cpu';
+export * from './final-country-cpu';
 export * from './dynamic-town-cpu';
 export * from './raw-cone-cpu';
 export * from './cone-intersection-cpu';

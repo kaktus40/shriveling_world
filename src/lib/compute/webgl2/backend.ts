@@ -19,7 +19,6 @@ import type { DatasetDiagnostic } from '../../domain/data';
 import type { WebGl2ComputeResources } from './types';
 import { runWebGl2BoundaryStages } from './boundary';
 import { runWebGl2ConeStages } from './cone';
-import { WarmingOrchestrator } from '../webgpu/warming';
 
 /** Canvas-like source used to probe or create a WebGL2 context. */
 export type WebGl2CanvasLike = HTMLCanvasElement | OffscreenCanvas;
@@ -42,7 +41,7 @@ export class WebGl2ComputeBackend implements ComputeBackend {
         #gl: WebGL2RenderingContext | null;
         #resources: WebGl2ComputeResources | null = null;
         #ciseledConeRimEcefBuffer: WebGLBuffer | null = null;
-        #warmingOrchestrator: WarmingOrchestrator | null = null;
+        #annualCiseledRimCache = new Map<number, Float32Array>();
 
         constructor(options: WebGl2ComputeBackendOptions = {}) {
                 this.#canvas = options.canvas ?? options.createCanvas?.() ?? null;
@@ -50,7 +49,7 @@ export class WebGl2ComputeBackend implements ComputeBackend {
                 this.#cpuBackend = options.cpuBackend ?? createCpuComputeBackend();
         }
 
-        async warm(): Promise<void> {
+	async warm(): Promise<void> {
                 if (!(await this.ensureAvailable())) {
                         throw new Error('WebGL2 compute backend unavailable: no WebGL2 context could be created');
                 }
@@ -67,39 +66,34 @@ export class WebGl2ComputeBackend implements ComputeBackend {
 	                throw new Error('WebGL2 compute backend unavailable: no WebGL2 context could be created');
 	        }
 
-	        const delegatedSelection: ComputeProfileSelection =
-	                selection ?? {
-	                        selected: 'webgl2',
-	                        fallbackUsed: false,
-	                        capabilities: webgl2Capabilities(true),
-	                };
-	        const result = await this.#cpuBackend.computeFrame(input, options, delegatedSelection);
+		const delegatedSelection: ComputeProfileSelection =
+			selection ?? {
+				selected: 'webgl2',
+				fallbackUsed: false,
+				capabilities: webgl2Capabilities(true),
+			};
+		const result = await this.#cpuBackend.computeFrame(input, options, delegatedSelection);
 
-	        // Initialize WarmingOrchestrator if needed
-	        if (!this.#warmingOrchestrator && result.preparedDataset) {
-	            const allYears = Array.from({length: result.preparedDataset.speedTimeline.span.endYear - result.preparedDataset.speedTimeline.span.beginYear + 1}, (_, i) => result.preparedDataset!.speedTimeline.span.beginYear + i);
-	            this.#warmingOrchestrator = new WarmingOrchestrator(
-	                this.ensureGl() as any, // Cast gl to context, need to align WarmingOrchestrator to accept Gl context
-	                await this.ensureResources() as any, // Cast resources
-	                result,
-	                allYears
-	            );
-	        }
+		const dynamicYear = options.dynamicYear ?? result.preparedDataset.speedTimeline.span.beginYear;
+		const cachedAnnualRim = this.#annualCiseledRimCache.get(dynamicYear);
+		const cachedCiseledConeRimEcefBuffer = cachedAnnualRim
+			? createWebGl2BufferFromFloat32Array(this.ensureGl(), cachedAnnualRim, 'webgl2-annual-ciseled-cone-rim')
+			: null;
 
-	        if (this.#warmingOrchestrator && options.year !== undefined) {
-	            this.#warmingOrchestrator.setFocusYear(options.year);
-	        }
-
-	        const coneStages = await runWebGl2ConeStages(this.ensureGl(), result, await this.ensureResources(), options);
-	        const extraTimings: StageTiming[] = [...coneStages.extraTimings];
-	        const compareDiagnostics: DatasetDiagnostic[] = [...coneStages.diagnostics];
-	        this.#ciseledConeRimEcefBuffer = coneStages.ciseledConeRimEcefBuffer;
+		const resources = await this.ensureResources();
+		const coneStages = await runWebGl2ConeStages(this.ensureGl(), result, resources, options, cachedCiseledConeRimEcefBuffer);
+		const extraTimings: StageTiming[] = [...coneStages.extraTimings];
+		const compareDiagnostics: DatasetDiagnostic[] = [...coneStages.diagnostics];
+		this.#ciseledConeRimEcefBuffer = coneStages.ciseledConeRimEcefBuffer;
+		if (result.coneIntersections?.ciseledConeRimEcef) {
+			this.#annualCiseledRimCache.set(dynamicYear, result.coneIntersections.ciseledConeRimEcef);
+		}
 		if (options.curve?.enabled === true && result.staticTown && result.curveGeometry) {
 			const curvePass = await runWebGl2CurveGeometryPass({
 				gl: this.ensureGl(),
 				result,
 				options,
-				resources: await this.ensureResources(),
+				resources,
 			});
 			extraTimings.push(curvePass.timing);
 			compareDiagnostics.push(...curvePass.diagnostics);
@@ -110,7 +104,7 @@ export class WebGl2ComputeBackend implements ComputeBackend {
 				this.ensureGl(),
 				result,
 				geojsonRun,
-				await this.ensureResources(),
+				resources,
 				this.#ciseledConeRimEcefBuffer,
 				options.projection,
 				options,
@@ -130,7 +124,7 @@ export class WebGl2ComputeBackend implements ComputeBackend {
 				this.profile,
 				extraTimings,
 				[
-					'WebGL2 backend dispatches city NED-to-ECEF, raw-cone alpha, cone-cone, GeoJSON boundary, final cone geometry and final curve geometry transform-feedback passes before delegating the remaining compute stages to the CPU reference backend.',
+					'WebGL2 backend dispatches city NED-to-ECEF, raw-cone alpha, cone-cone, GeoJSON boundary, final cone geometry, final country geometry and final curve geometry transform-feedback passes before delegating the remaining compute stages to the CPU reference backend.',
 				],
 			),
 			diagnostics: [
@@ -158,7 +152,7 @@ export class WebGl2ComputeBackend implements ComputeBackend {
 					severity: 'warning',
 					code: 'webgl2-final-cones-pass-dispatched',
 					profile: this.profile,
-					message: 'WebGL2 backend dispatches real final cone geometry and final curve geometry transform-feedback passes before delegating the remaining compute stages to the CPU reference backend.',
+					message: 'WebGL2 backend dispatches real final cone geometry, final country geometry and final curve geometry transform-feedback passes before delegating the remaining compute stages to the CPU reference backend.',
 				},
 			],
 		};
@@ -168,6 +162,7 @@ export class WebGl2ComputeBackend implements ComputeBackend {
 		await this.#cpuBackend.dispose();
 		this.#resources = null;
 		this.#gl = null;
+		this.#annualCiseledRimCache.clear();
 	}
 
 	async ensureAvailable(): Promise<boolean> {
@@ -204,7 +199,7 @@ export function webgl2Capabilities(available = false): ComputeCapabilities {
 		webgl2Available: available,
 		cpuAvailable: true,
 		notes: available
-			? ['WebGL2 fallback backend with city NED-to-ECEF, raw-cone alpha, ciseled-cone, GeoJSON boundary, final cone geometry and final curve geometry transform-feedback passes']
+			? ['WebGL2 fallback backend with city NED-to-ECEF, raw-cone alpha, ciseled-cone, GeoJSON boundary, final cone geometry, final country geometry and final curve geometry transform-feedback passes']
 			: ['WebGL2 unavailable'],
 	};
 }
@@ -271,4 +266,19 @@ function probeWebGl2Context(canvas?: WebGl2CanvasLike | null): WebGL2RenderingCo
 	} catch {
 		return null;
 	}
+}
+
+function createWebGl2BufferFromFloat32Array(
+	gl: WebGL2RenderingContext,
+	data: Float32Array,
+	name: string,
+): WebGLBuffer {
+	const buffer = gl.createBuffer();
+	if (!buffer) {
+		throw new Error(`WebGL2 buffer allocation failed for ${name}`);
+	}
+	gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+	gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_COPY);
+	gl.bindBuffer(gl.ARRAY_BUFFER, null);
+	return buffer;
 }

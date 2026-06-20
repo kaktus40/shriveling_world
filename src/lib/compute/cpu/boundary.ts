@@ -11,6 +11,7 @@ import {
 	type BoundaryRaycastResult,
 	type TownBoundaryInput,
 } from '../../domain/geojson';
+import type { FinalConePrecompute } from '../../domain/precompute';
 import type { PreparedDataset, SourceFile, InspectedDatasetFile } from '../../domain/data';
 import { EARTH_RADIUS_METERS } from '../../shared';
 import type { ComputeOptions, StageTiming } from '../core';
@@ -27,6 +28,7 @@ export interface CpuBoundaryRun {
 	geojson: GeoJSON.FeatureCollection;
 	boundaryPrecompute: BoundaryPrecompute;
 	boundaryRaycast: BoundaryRaycastResult;
+	finalCones?: FinalConePrecompute;
 	precomputeTiming: StageTiming;
 	raycastTiming: StageTiming;
 	diagnostics: BoundaryDiagnostic[];

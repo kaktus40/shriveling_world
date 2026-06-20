@@ -7,7 +7,7 @@ import type {
 	WebGl2CiseledConesDispatchResources,
 } from '../../buffers';
 
-import { getOrCreateGlDoubleBuffer } from '../../../phase-c/phase-c';
+import { getOrCreateGlDoubleBuffer } from '../../../runtime/double-buffer';
 
 /** Creates the GPU allocations required by the ciseled-cones WebGL2 pass. */
 export function createCiseledConesDispatchResources(

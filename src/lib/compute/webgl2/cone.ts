@@ -6,7 +6,7 @@ import { runWebGl2CityMatrixPass } from './passes/city-ned2ecef';
 import { runWebGl2RawConeAlphaPass } from './passes/raw-cone-alphas';
 import { runWebGl2CiseledConePass } from './passes/ciseled-cones';
 
-import { swapGlDoubleBuffer } from '../phase-c/phase-c';
+import { swapGlDoubleBuffer } from '../runtime/double-buffer';
 
 /** Runs the WebGL2 passes that build and compare the cone pipeline. */
 export async function runWebGl2ConeStages(
@@ -14,6 +14,7 @@ export async function runWebGl2ConeStages(
 	result: ComputeResult,
 	resources: WebGl2ComputeResources,
 	options: ComputeOptions = {},
+	cachedCiseledConeRimEcefBuffer?: WebGLBuffer | null,
 ): Promise<{
 	extraTimings: StageTiming[];
 	diagnostics: DatasetDiagnostic[];
@@ -21,7 +22,7 @@ export async function runWebGl2ConeStages(
 }> {
 	const extraTimings: StageTiming[] = [];
 	const diagnostics: DatasetDiagnostic[] = [];
-	let ciseledConeRimEcefBuffer: WebGLBuffer | null = null;
+	let ciseledConeRimEcefBuffer: WebGLBuffer | null = cachedCiseledConeRimEcefBuffer ?? null;
 
 	const shouldRun = (stage: ComputeStage) => !options.passFilter || options.passFilter.includes(stage);
 
@@ -45,7 +46,7 @@ export async function runWebGl2ConeStages(
 		diagnostics.push(...rawConeAlphaPass.diagnostics);
 	}
 
-	if (shouldRun('cone-intersections-precompute') && result.staticTown && result.rawCones && result.coneIntersections) {
+	if (!ciseledConeRimEcefBuffer && shouldRun('cone-intersections-precompute') && result.staticTown && result.rawCones && result.coneIntersections) {
 		const ciseledConePass = await runWebGl2CiseledConePass({
 			gl,
 			result,

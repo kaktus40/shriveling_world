@@ -60,6 +60,17 @@ Ce document fournit une cartographie exhaustive des structures de données, de l
     | `CountryMesh` | `vertices` | Lon, Lat, m | Triplés [lon, lat, hauteur] pour rendu. |
     | `CountryMesh` | `uvs` | 0-1 | Coordonnées de texture statiques. |
 
+#### Cycle de Vie Babylon Des Meshes (Phase 2 -> Phase 4)
+*   **Fonction principale** : `createAppCountryMeshController` / `createAppConeMeshController` / controleur de couches metier
+*   **Règle de timing** :
+    *   au **début de la phase 2**, le client peut créer ou rebrancher les coques de meshes dès que la topologie statique est connue;
+    *   au **plus tard à la fin de la phase 2**, les meshes Babylon doivent exister et etre prets a recevoir les buffers finaux;
+    *   lors d’un changement de dataset ou de topologie, les anciens meshes sont disposes avant de reconstruire la nouvelle scene.
+*   **Responsabilites** :
+    1.  creation des meshes Babylon pour pays, cones et courbes;
+    2.  mise a jour des vertex buffers via `updateVerticesData` / `VertexData.applyToMesh`;
+    3.  suppression des meshes obsoletes lors du changement de dataset ou de profil quand la topologie n’est plus reutilisable.
+
 ---
 
 ## 3. Phase 3 : Phase Opérationnelle (Calcul Dynamique)
@@ -95,13 +106,18 @@ Ce document fournit une cartographie exhaustive des structures de données, de l
     *   **Transformation** : Applique l'extrusion dynamique (height * mixFactor) et le mix de projection sur les vertices pré-calculés.
     *   **Sortie** : Vertices projetés.
 
+*   **Kernel cible `final-countries`** :
+    *   **Transformation** : Finalise la géométrie pays après la décision de limite, le mix de projection et les buffers de frontière.
+    *   **Sortie** : Buffer pays final prêt pour Babylon.
+
 ---
 
 ## 4. Phase 4 : Mise à jour Babylon.js
 **Objectif** : Rafraîchissement du rendu visuel final via `updateVerticesData`.
 
-*   **Principe** : Meshes instanciés une seule fois.
+*   **Principe** : Meshes instanciés une fois par topologie stable, puis réutilises tant que le dataset et la structure ne changent pas.
 *   **Optimisation** : Injection directe des buffers GPU (`Positions` + `UVs`) sans reconstruction CPU.
+*   **Destruction** : les meshes obsoletes sont disposes avant la recreation quand le dataset change, afin d’eviter de conserver des coques incompatibles.
 
 ---
 

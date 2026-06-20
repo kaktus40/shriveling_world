@@ -9,6 +9,7 @@ import {
 } from '../../domain/data';
 import {
 	computeFinalConePrecomputeCpu,
+	computeFinalCountryPrecomputeCpu,
 	computeFinalCurveVertexBufferCpu,
 	computeDynamicTownPrecomputeForYearCpu,
 	computeRawConePrecomputeCpu,
@@ -39,7 +40,7 @@ import {
 } from '../core/types';
 import { createComputeAnnualCache, createComputeAnnualCacheKey } from '../core/annual-cache';
 import { measureStage, sumStageDurations, measureAsyncStage } from '../core/timing';
-import { createInprocessWorker } from '../phase-c/phase-c';
+import { createInprocessWorker } from '../runtime/worker-runtime';
 import { tagDiagnostics } from '../shared/compute';
 import { runCpuBoundaryStages } from './boundary';
 import { runCpuConeIntersectionStage } from './cone';
@@ -58,40 +59,24 @@ export class CpuComputeBackend implements ComputeBackend {
 	}
 
 	async computeFrame(
-	        input: ComputeInput,
-	        options: ComputeOptions = {},
-	        selection?: ComputeProfileSelection,
+		input: ComputeInput,
+		options: ComputeOptions = {},
+		selection?: ComputeProfileSelection,
 	): Promise<ComputeResult> {
-	        // Security enforcement: CPU backend is test-only (oracle) and capped at 30 cities
-	        // unless explicitly allowed via environment variable or specific test flag.
-	        if (typeof process !== 'undefined' && process.env.NODE_ENV !== 'test' && !options.allowCpu) {
-	            throw new Error('CPU backend is restricted to test environments only.');
-	        }
+		if (typeof process !== 'undefined' && process.env.NODE_ENV !== 'test') {
+			throw new Error('CPU backend is restricted to test environments only.');
+		}
 
-	        // We'll perform the inspection to get city count first
-	        const sourceFiles = [...input.sourceFiles];
-	        const { value: inspectedFiles, timing: csvTiming } = measureStage(
-	                'csv-ingestion',
-	                'ingestion',
-	                this.profile,
-	                () => inspectDatasetFiles(sourceFiles),
-	        );
+		const sourceFiles = [...input.sourceFiles];
+		const { value: inspectedFiles, timing: csvTiming } = measureStage(
+			'csv-ingestion',
+			'ingestion',
+			this.profile,
+			() => inspectDatasetFiles(sourceFiles),
+		);
+		const diagnostics: DatasetDiagnostic[] = [];
+		const timings: StageTiming[] = [csvTiming];
 
-	        const { value: manifest } = measureStage(
-	                'dataset-manifest',
-	                'ingestion',
-	                this.profile,
-	                () => resolveDatasetManifest(inspectedFiles),
-	        );
-
-	        // Note: We need a way to reliably check city count before full pipeline runs
-	        // Based on existing code, assembled network provides cityCount.
-	        // For now, let's assume cityCount is derived from manifest/network.
-	        // If it's too early, we might need to enforce this check after baseNetwork assembly.
-
-	        const timings: StageTiming[] = [];
-	        timings.push(csvTiming);
-	        // ... (rest of original computeFrame)
 		const { value: manifest, timing: manifestTiming } = measureStage(
 			'dataset-manifest',
 			'ingestion',
@@ -106,22 +91,20 @@ export class CpuComputeBackend implements ComputeBackend {
 		}
 
 		const { value: baseNetwork, timing: assemblyTiming } = measureStage(
-		        'base-network-assembly',
-		        'ingestion',
-		        this.profile,
-		        () => assembleBaseNetwork({ files: sourceFiles, manifest }),
+			'base-network-assembly',
+			'ingestion',
+			this.profile,
+			() => assembleBaseNetwork({ files: sourceFiles, manifest }),
 		);
 
-		// Enforce city count limit for CPU oracle
-		if (typeof process !== 'undefined' && process.env.NODE_ENV !== 'test' && !options.allowCpu) {
-		    const cityCount = baseNetwork.cityByCode.size;
-		    if (cityCount > 30) {
-		        throw new Error(`CPU backend restricted: dataset city count ${cityCount} exceeds test limit of 30.`);
-		    }
+		if (typeof process !== 'undefined' && process.env.NODE_ENV !== 'test') {
+			const cityCount = baseNetwork.indexes.cityByCode ? Object.keys(baseNetwork.indexes.cityByCode).length : baseNetwork.cities.length;
+			if (cityCount > 30) {
+				throw new Error(`CPU backend restricted: dataset city count ${cityCount} exceeds test limit of 30.`);
+			}
 		}
 
 		timings.push(assemblyTiming);
-
 		diagnostics.push(...baseNetwork.diagnostics);
 
 		const { value: preparedDataset, timing: preparedTiming } = measureStage(
@@ -132,14 +115,18 @@ export class CpuComputeBackend implements ComputeBackend {
 		);
 		timings.push(preparedTiming);
 		diagnostics.push(...preparedDataset.diagnostics);
-
-		// Determine passFilter usage and stage dependencies so we can short-circuit CPU work
 		const hasFilter = Array.isArray(options.passFilter);
 		const inFilter = (stage: string) => !hasFilter || (options.passFilter as readonly string[]).includes(stage as any);
-		const needStaticTown = inFilter('static-town-precompute') || inFilter('raw-cones-precompute') || inFilter('cone-intersections-precompute') || inFilter('final-cones-precompute') || inFilter('final-curves-precompute');
+		const needStaticTown =
+			inFilter('static-town-precompute') ||
+			inFilter('raw-cones-precompute') ||
+			inFilter('cone-intersections-precompute') ||
+			inFilter('final-cones-precompute') ||
+			inFilter('final-curves-precompute');
 		const needRawCones = inFilter('raw-cones-precompute');
 		const needConeIntersections = inFilter('cone-intersections-precompute');
 		const needFinalCones = inFilter('final-cones-precompute');
+		const needFinalCountries = !hasFilter || inFilter('final-countries-precompute') || needFinalCones;
 		const needFinalCurves = inFilter('final-curves-precompute');
 
 		let geojsonRuns = runCpuBoundaryStages(sourceFiles, inspectedFiles, preparedDataset, options, input.geojsonSources);
@@ -158,18 +145,27 @@ export class CpuComputeBackend implements ComputeBackend {
 				this.profile,
 				async () => {
 					try {
-						const req = await this.#worker.post({ id: `staticTown-${Date.now()}`, type: 'compute', payload: { action: 'staticTown', staticTownInput: toStaticTownInput(preparedDataset), staticTownOptions } });
-						if (req.ok) return req.payload as StaticTownPrecompute;
-						// fallback
-						return computeStaticTownPrecomputeCpu(toStaticTownInput(preparedDataset), staticTownOptions);
-					} catch (e) {
-						return computeStaticTownPrecomputeCpu(toStaticTownInput(preparedDataset), staticTownOptions);
+						const req = await this.#worker.post({
+							id: `staticTown-${Date.now()}`,
+							type: 'compute',
+							payload: {
+								action: 'staticTown',
+								staticTownInput: toStaticTownInput(preparedDataset),
+								staticTownOptions,
+							},
+						});
+						if (req.ok) {
+							return req.payload as StaticTownPrecompute;
+						}
+					} catch {
+						// Fall through to the local reference implementation.
 					}
+					return computeStaticTownPrecomputeCpu(toStaticTownInput(preparedDataset), staticTownOptions);
 				},
 			);
-			const { value: computedStaticTown, timing: staticTiming } = staticTimingResult;
-			staticTown = computedStaticTown;
-			timings.push(staticTiming);
+			staticTown = staticTimingResult.value;
+			timings.push(staticTimingResult.timing);
+
 			const annualCacheKey = createComputeAnnualCacheKey({
 				sourceFiles,
 				staticTown: staticTownOptions,
@@ -188,7 +184,10 @@ export class CpuComputeBackend implements ComputeBackend {
 		let curveGeometry: CurveVertexBuffer | undefined;
 
 		const dynamicYear = options.dynamicYear ?? preparedDataset.speedTimeline.span.beginYear;
-		if (Number.isFinite(dynamicYear) && (inFilter('dynamic-town-precompute') || needRawCones || needConeIntersections || needFinalCones || needFinalCurves)) {
+		if (
+			Number.isFinite(dynamicYear) &&
+			(inFilter('dynamic-town-precompute') || needRawCones || needConeIntersections || needFinalCones || needFinalCurves)
+		) {
 			const dynamicTiming = measureStage(
 				'dynamic-town-precompute',
 				'precompute',
@@ -206,77 +205,211 @@ export class CpuComputeBackend implements ComputeBackend {
 				this.profile,
 				async () => {
 					try {
-						const req = await this.#worker.post({ id: `rawCones-${Date.now()}`, type: 'compute', payload: { action: 'rawCones', staticTown, dynamicTown, options: options.rawCone } });
-						if (req.ok) return req.payload as RawConePrecompute;
-						return computeRawConePrecomputeCpu(staticTown as StaticTownPrecompute, dynamicTown as DynamicTownPrecompute, options.rawCone as RawConePrecomputeOptions);
-					} catch (e) {
-						return computeRawConePrecomputeCpu(staticTown as StaticTownPrecompute, dynamicTown as DynamicTownPrecompute, options.rawCone as RawConePrecomputeOptions);
+						const req = await this.#worker.post({
+							id: `rawCones-${Date.now()}`,
+							type: 'compute',
+							payload: {
+								action: 'rawCones',
+								staticTown,
+								dynamicTown,
+								options: options.rawCone,
+							},
+						});
+						if (req.ok) {
+							return req.payload as RawConePrecompute;
+						}
+					} catch {
+						// Fall through to the local reference implementation.
 					}
+					return computeRawConePrecomputeCpu(
+						staticTown as StaticTownPrecompute,
+						dynamicTown as DynamicTownPrecompute,
+						options.rawCone as RawConePrecomputeOptions,
+					);
 				},
 			);
 			rawCones = rawConeTiming.value;
 			timings.push(rawConeTiming.timing);
 		}
+
 		if (needConeIntersections && options.coneIntersection?.enabled !== false && rawCones && dynamicTown && staticTown) {
-			const coneIntersectionResult = await measureAsyncStage('cone-intersections-precompute', 'interactive', this.profile, async () => {
-				try {
-					const req = await this.#worker.post({ id: `coneIntersections-${Date.now()}`, type: 'compute', payload: { action: 'coneIntersections', staticTown, rawCones, dynamicTown, strategy: options.coneIntersection?.strategy ?? 'oracle', options: options.coneIntersection } });
-					if (req.ok) return req.payload as ConeIntersectionOraclePrecompute;
-					return runCpuConeIntersectionStage(staticTown as StaticTownPrecompute, rawCones as RawConePrecompute, dynamicTown as DynamicTownPrecompute, options.coneIntersection?.strategy ?? 'oracle', options.coneIntersection);
-				} catch (e) {
-					return runCpuConeIntersectionStage(staticTown as StaticTownPrecompute, rawCones as RawConePrecompute, dynamicTown as DynamicTownPrecompute, options.coneIntersection?.strategy ?? 'oracle', options.coneIntersection);
-				}
-			});
+			const coneIntersectionResult = await measureAsyncStage(
+				'cone-intersections-precompute',
+				'interactive',
+				this.profile,
+				async () => {
+					try {
+						const req = await this.#worker.post({
+							id: `coneIntersections-${Date.now()}`,
+							type: 'compute',
+							payload: {
+								action: 'coneIntersections',
+								staticTown,
+								rawCones,
+								dynamicTown,
+								strategy: options.coneIntersection?.strategy ?? 'oracle',
+								options: options.coneIntersection,
+							},
+						});
+						if (req.ok) {
+							return req.payload as ConeIntersectionOraclePrecompute;
+						}
+					} catch {
+						// Fall through to the local reference implementation.
+					}
+					return runCpuConeIntersectionStage(
+						staticTown as StaticTownPrecompute,
+						rawCones as RawConePrecompute,
+						dynamicTown as DynamicTownPrecompute,
+						options.coneIntersection?.strategy ?? 'oracle',
+						options.coneIntersection,
+					);
+				},
+			);
 			coneIntersections = coneIntersectionResult.value;
 			timings.push(coneIntersectionResult.timing);
 		}
 
-		if ((needFinalCones || needFinalCurves) && coneIntersections) {
-					geojsonRuns = await Promise.all(
-			geojsonRuns.map(async (geojsonRun) => {
-				if (needFinalCones) {
-					const finalConesTiming = await measureAsyncStage(
-						'final-cones-precompute',
+		if (needFinalCountries) {
+			geojsonRuns = await Promise.all(
+				geojsonRuns.map(async (geojsonRun) => {
+					const finalCountriesTiming = await measureAsyncStage(
+						'final-countries-precompute',
 						'precompute',
 						this.profile,
 						async () => {
 							try {
-										const req = await this.#worker.post({ id: `finalCones-${Date.now()}`, type: 'compute', payload: { action: 'finalCones', coneIntersections, boundaryRaycast: geojsonRun.boundaryRaycast, projection: options.projection, earthRadiusMeters: EARTH_RADIUS_METERS } });
-										if (req.ok) return req.payload as any;
-										return computeFinalConePrecomputeCpu(coneIntersections as ConeIntersectionOraclePrecompute, geojsonRun.boundaryRaycast, EARTH_RADIUS_METERS, options.projection ? { start: options.projection.start, end: options.projection.end, percent: options.projection.percent, settings: options.projection.settings } : undefined);
-							} catch (e) {
-										return computeFinalConePrecomputeCpu(coneIntersections as ConeIntersectionOraclePrecompute, geojsonRun.boundaryRaycast, EARTH_RADIUS_METERS, options.projection ? { start: options.projection.start, end: options.projection.end, percent: options.projection.percent, settings: options.projection.settings } : undefined);
+								const req = await this.#worker.post({
+									id: `finalCountries-${Date.now()}`,
+									type: 'compute',
+									payload: {
+										action: 'finalCountries',
+										boundaryPrecompute: geojsonRun.boundaryPrecompute,
+										projection: options.projection,
+									},
+								});
+								if (req.ok) {
+									return req.payload as any;
+								}
+							} catch {
+								// Fall through to the local reference implementation.
 							}
+							return computeFinalCountryPrecomputeCpu(
+								geojsonRun.boundaryPrecompute,
+								options.projection
+									? {
+											start: options.projection.start,
+											end: options.projection.end,
+											percent: options.projection.percent,
+											settings: options.projection.settings,
+										}
+									: undefined,
+							);
 						},
 					);
-					timings.push(finalConesTiming.timing);
-					geojsonRun = { ...geojsonRun, finalCones: finalConesTiming.value };
-				}
-				return geojsonRun;
-			}),
-					);
-				}
-				if (options.curve?.enabled === true) {
-					const curvePrecompute = this.#curvePrecompute ?? annualCache?.curvePrecompute ?? createComputeAnnualCache(preparedDataset, staticTown).curvePrecompute;
-					const curveGeometryResult = await measureAsyncStage(
-			'final-curves-precompute',
-			'precompute',
-			this.profile,
-			async () => {
-				try {
-					const req = await this.#worker.post({ id: `finalCurves-${Date.now()}`, type: 'compute', payload: { action: 'finalCurves', curvePrecompute, options: { year: options.curve?.year ?? dynamicYear, pointsPerCurve: options.curve?.pointsPerCurve ?? 15, curvePosition: options.curve?.curvePosition ?? 'above', coefficient: options.curve?.coefficient ?? 1 }, projection: options.projection } });
-					if (req.ok) return req.payload as any;
-					return computeFinalCurveVertexBufferCpu(prepareCurveGeometryInput(curvePrecompute, { year: options.curve?.year ?? dynamicYear, pointsPerCurve: options.curve?.pointsPerCurve ?? 15, curvePosition: options.curve?.curvePosition ?? 'above', coefficient: options.curve?.coefficient ?? 1 }), options.projection);
-				} catch (e) {
-					return computeFinalCurveVertexBufferCpu(prepareCurveGeometryInput(curvePrecompute, { year: options.curve?.year ?? dynamicYear, pointsPerCurve: options.curve?.pointsPerCurve ?? 15, curvePosition: options.curve?.curvePosition ?? 'above', coefficient: options.curve?.coefficient ?? 1 }), options.projection);
-				}
-			},
-					);
-					curveGeometry = curveGeometryResult.value;
-					timings.push(curveGeometryResult.timing);
-					diagnostics.push(...tagDiagnostics(curvePrecompute.diagnostics, this.profile));
-				}
+					timings.push(finalCountriesTiming.timing);
+					return { ...geojsonRun, finalCountries: finalCountriesTiming.value };
+				}),
+			);
+		}
 
+		if ((needFinalCones || needFinalCurves) && coneIntersections) {
+			geojsonRuns = await Promise.all(
+				geojsonRuns.map(async (geojsonRun) => {
+					if (needFinalCones) {
+						const finalConesTiming = await measureAsyncStage(
+							'final-cones-precompute',
+							'precompute',
+							this.profile,
+							async () => {
+								try {
+									const req = await this.#worker.post({
+										id: `finalCones-${Date.now()}`,
+										type: 'compute',
+										payload: {
+											action: 'finalCones',
+											coneIntersections,
+											boundaryRaycast: geojsonRun.boundaryRaycast,
+											projection: options.projection,
+											earthRadiusMeters: EARTH_RADIUS_METERS,
+										},
+									});
+									if (req.ok) {
+										return req.payload as any;
+									}
+								} catch {
+									// Fall through to the local reference implementation.
+								}
+								return computeFinalConePrecomputeCpu(
+									coneIntersections as ConeIntersectionOraclePrecompute,
+									geojsonRun.boundaryRaycast,
+									EARTH_RADIUS_METERS,
+									options.projection
+										? {
+												start: options.projection.start,
+												end: options.projection.end,
+												percent: options.projection.percent,
+												settings: options.projection.settings,
+											}
+										: undefined,
+								);
+							},
+						);
+						timings.push(finalConesTiming.timing);
+						geojsonRun = { ...geojsonRun, finalCones: finalConesTiming.value };
+					}
+					return geojsonRun;
+				}),
+			);
+		}
+
+		if (options.curve?.enabled === true) {
+			const curvePrecompute =
+				this.#curvePrecompute ?? annualCache?.curvePrecompute ?? createComputeAnnualCache(preparedDataset, staticTown as StaticTownPrecompute).curvePrecompute;
+			const curveGeometryResult = await measureAsyncStage(
+				'final-curves-precompute',
+				'precompute',
+				this.profile,
+				async () => {
+					try {
+						const req = await this.#worker.post({
+							id: `finalCurves-${Date.now()}`,
+							type: 'compute',
+							payload: {
+								action: 'finalCurves',
+								curvePrecompute,
+								options: {
+									year: options.curve?.year ?? dynamicYear,
+									pointsPerCurve: options.curve?.pointsPerCurve ?? 15,
+									curvePosition: options.curve?.curvePosition ?? 'above',
+									coefficient: options.curve?.coefficient ?? 1,
+								},
+								projection: options.projection,
+							},
+						});
+						if (req.ok) {
+							return req.payload as any;
+						}
+					} catch {
+						// Fall through to the local reference implementation.
+					}
+					return computeFinalCurveVertexBufferCpu(
+						prepareCurveGeometryInput(curvePrecompute, {
+							year: options.curve?.year ?? dynamicYear,
+							pointsPerCurve: options.curve?.pointsPerCurve ?? 15,
+							curvePosition: options.curve?.curvePosition ?? 'above',
+							coefficient: options.curve?.coefficient ?? 1,
+						}),
+						options.projection,
+					);
+				},
+			);
+			curveGeometry = curveGeometryResult.value;
+			timings.push(curveGeometryResult.timing);
+			diagnostics.push(...tagDiagnostics(curvePrecompute.diagnostics, this.profile));
+		}
+
+		const notes = ['CPU reference backend'];
 		const benchmark: ComputeBenchmarkReport = {
 			profile: this.profile,
 			timings,

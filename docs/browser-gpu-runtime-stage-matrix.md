@@ -3,6 +3,9 @@
 This document is the operational matrix for the browser GPU runtime used by
 `workspace` and `app`.
 
+For the end-to-end dataset-to-render trace, see
+[`docs/dataset-change-to-render-runtime.md`](dataset-change-to-render-runtime.md).
+
 It answers two questions:
 
 - which data is required by each compute stage;
@@ -15,6 +18,10 @@ model from the main branch:
 - one runtime instance stays alive for the full page lifetime;
 - successive recomputations reuse that runtime;
 - only the minimal affected stage chain is replayed when a parameter changes.
+
+The table also includes the target `final-countries-precompute` slot so the
+country layer can be tracked as a first-class final stage while the migration
+work aligns the code path with the contract.
 
 ## Insertion Legend
 
@@ -29,20 +36,22 @@ model from the main branch:
 
 ## Stage Matrix
 
-| Data / contract | ingestion / base-network | prepared-dataset | geojson-boundary-precompute | geojson-boundary-raycast | static-town-precompute | dynamic-town-precompute | raw-cones-precompute | cone-intersections-precompute | final-cones-precompute | final-curves-precompute |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Data / contract | ingestion / base-network | prepared-dataset | geojson-boundary-precompute | geojson-boundary-raycast | static-town-precompute | dynamic-town-precompute | raw-cones-precompute | cone-intersections-precompute | final-cones-precompute | final-countries-precompute | final-curves-precompute |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | source files / dataset manifest | CPU | - | - | - | - | - | - | - | - | - |
 | prepared dataset summary / static indices | CPU | U / SB | - | - | - | - | - | - | - | - |
 | GeoJSON contours / contour indexes | CPU | SB | T / SB | T / SB | - | - | - | - | - | - |
 | city NED2ECEF matrices | - | SB | - | - | SB | - | - | - | - | - |
 | pair invariants / overlap candidates | - | SB | - | - | SB | - | - | SB | - | - |
 | yearly dynamic alpha cache / road alphas / yearly town state | - | - | - | - | - | U / SB | U / SB | U / SB | U / SB | U / SB |
+| annual ciseled rim cache / warmed cone rim data | - | - | - | - | - | - | - | SB / cache | SB / cache | - |
 | raw cone parameters | - | - | - | - | - | - | U / SB | U / SB | - | - |
 | cone intersection heuristics | - | - | - | - | - | - | - | U / SB | - | - |
-| country boundary enable / boundary limit flag | - | - | - | - | - | - | - | - | U / SB | - |
-| projection mix start / end / percent / settings | - | - | - | - | - | - | - | - | U / SB | U / SB |
-| curve controls / curve year / coefficient / projection mix | - | - | - | - | - | - | - | - | - | U / SB |
-| benchmark / diagnostics | CPU | CPU | CPU | CPU | CPU | CPU | CPU | CPU | CPU | CPU |
+| country boundary enable / boundary limit flag | - | - | - | - | - | - | - | - | U / SB | U / SB | - |
+| projection mix start / end / percent / settings | - | - | - | - | - | - | - | - | U / SB | U / SB | U / SB |
+| country finalization / country projection settings | - | - | - | - | - | - | - | - | U / SB | U / SB | - |
+| curve controls / curve year / coefficient / projection mix | - | - | - | - | - | - | - | - | - | - | U / SB |
+| benchmark / diagnostics | CPU | CPU | CPU | CPU | CPU | CPU | CPU | CPU | CPU | CPU | CPU |
 
 ## Replay Rules
 
@@ -56,10 +65,11 @@ an input changes.
 | boundary azimuth sample count | `geojson-boundary-precompute` | The boundary precompute contract changes before the raycast. |
 | static town options (`sectorCount`, `neighborLimit`) | `static-town-precompute` | The static neighborhood contract changes, so all dependent stages must be replayed. |
 | year / yearly dynamic state | `raw-cones-precompute` | Reuse the persistent runtime and the yearly dynamic cache prepared by `dynamic-town-precompute`, then replay raw cones and downstream stages. The route-level runtime should already be prewarmed so this replay only refreshes uniforms / textures and does not recreate Babylon or the compute session. |
+| annual ciseled rim cache hit | `final-cones-precompute` | If the warmed annual rim already exists, inject it into `final-cones` and skip the expensive ciseled pass; otherwise, run `cone-intersections-precompute` on demand and populate the cache in background for future year reuse. |
 | raw cone shape / sample count / length / attenuation | `raw-cones-precompute` | Raw cone buffers change, so intersection, final geometry and curves depending on those outputs must be replayed. |
 | cone intersection strategy / alpha heuristic | `cone-intersections-precompute` | Keep the same runtime, replay the ciseled / intersection stage and downstream outputs. |
-| country boundary enable / boundary limit flag | `final-cones-precompute` | The country clipping decision is applied at final cone emission for every backend profile. |
-| projection mix or projection settings | `final-cones-precompute` | The projection formulas are applied at final cone emission for every backend profile; the curve replay can follow the same projection slice when the curve view consumes it. |
+| country boundary enable / boundary limit flag | `final-cones-precompute` then `final-countries-precompute` | The country clipping decision is applied at final emission time; the country layer can be replayed independently once the final country contract is available. |
+| projection mix or projection settings | `final-cones-precompute` then `final-countries-precompute` | The projection formulas are applied at final cone and final country emission; the curve replay can follow the same projection slice when the curve view consumes it. |
 | curve parameters / year / projection mix | `final-curves-precompute` | Only the final curve stage must be replayed. |
 | compute profile (`cpu`, `webgl2`, `webgpu`) | profile-specific warm backend | The active runtime is swapped, but the same stage contract is replayed without re-reading the dataset. |
 
@@ -107,6 +117,10 @@ flow:
   the remaining runtime work is to keep that cache as the single source of
   truth when the browser GPU backends inject the selected year into uniforms or
   textures before replaying downstream passes.
+- the annual ciseled rim cache is produced in background so the UI stays
+  usable even when a year has not been warmed yet; the cache should be treated
+  as an optimization layer that accelerates `final-cones`, not as a hard
+  dependency that blocks rendering.
 - the canonical yearly dynamic entry should keep at least the following fields:
   `roadAlphaRadians`, `cityLinkOffsets`, `cityLinkCounts`,
   `cityLinkDestinationIndexes`, `cityLinkAzimuthRadians`,

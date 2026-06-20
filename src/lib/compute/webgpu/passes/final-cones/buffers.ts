@@ -1,4 +1,12 @@
-import type { GpuBufferAllocation, GpuBufferUsageFlags, FinalConesDispatchInput, FinalConesDispatchResources } from '../../buffers';
+import {
+	getOrCreateGpuDoubleBuffer,
+} from '../../../runtime/double-buffer';
+import type {
+	FinalConesDispatchInput,
+	FinalConesDispatchResources,
+	GpuBufferAllocation,
+	GpuBufferUsageFlags,
+} from '../../buffers';
 
 /** Creates the GPU allocations required by the final-cones WGSL pass. */
 export function createFinalConesDispatchResources(
@@ -8,9 +16,13 @@ export function createFinalConesDispatchResources(
 ): FinalConesDispatchResources {
 	const rayCount = input.cityCount * input.azimuthSampleCount;
 	const outputSize = Math.max(rayCount, 1) * 4 * Float32Array.BYTES_PER_ELEMENT;
-	import { getOrCreateGpuDoubleBuffer } from '../../../phase-c/phase-c';
-	const finalSet = getOrCreateGpuDoubleBuffer(device, 'final-cones:finalConeGeometryEcef', outputSize, usage.STORAGE | usage.COPY_SRC);
-	const outputBuffer = finalSet.back;
+	const finalSet = getOrCreateGpuDoubleBuffer(
+		device,
+		'final-cones:finalConeGeometryEcef',
+		outputSize,
+		usage.STORAGE | usage.COPY_SRC,
+	);
+
 	const uniformBuffer = device.createBuffer({
 		size: 16,
 		usage: usage.UNIFORM | usage.COPY_DST,
@@ -55,25 +67,25 @@ export function createFinalConesDispatchResources(
 		townBoundaryEcef: input.townBoundaryEcef,
 		uniform: {
 			buffer: uniformBuffer,
-				contract: {
-					name: 'finalConeUniforms',
-					elementType: 'float32',
-					strideBytes: 4 * Float32Array.BYTES_PER_ELEMENT,
-					count: 1,
-					linearUnit: 'meters',
-					notes: ['[earthRadiusMeters, cityCount, azimuthSampleCount, globeRadius] for final cone geometry emission'],
-				},
+			contract: {
+				name: 'finalConeUniforms',
+				elementType: 'float32',
+				strideBytes: 4 * Float32Array.BYTES_PER_ELEMENT,
+				count: 1,
+				linearUnit: 'meters',
+				notes: ['[earthRadiusMeters, cityCount, azimuthSampleCount, globeRadius] for final cone geometry emission'],
 			},
+		},
 		projection: {
 			buffer: projectionBuffer,
-				contract: {
-					name: 'finalConeProjection',
-					elementType: 'float32',
-					strideBytes: 4 * Float32Array.BYTES_PER_ELEMENT,
-					count: 1,
-					notes: ['[projectionInit, projectionEnd, projectionPercent, unused] for final cone geometry emission'],
-				},
+			contract: {
+				name: 'finalConeProjection',
+				elementType: 'float32',
+				strideBytes: 4 * Float32Array.BYTES_PER_ELEMENT,
+				count: 1,
+				notes: ['[projectionInit, projectionEnd, projectionPercent, unused] for final cone geometry emission'],
 			},
+		},
 		projectionSettings: {
 			buffer: projectionSettingsBuffer,
 			contract: {
@@ -84,17 +96,17 @@ export function createFinalConesDispatchResources(
 				notes: ['[referenceLongitude, referenceLatitude, referenceHeight, standardParallel1, standardParallel2, zCoefficient, unused, unused] for final cone geometry emission'],
 			},
 		},
-			finalConeGeometryEcef: {
-			buffer: outputBuffer,
-				contract: {
-					name: 'finalConeGeometryEcef',
-					elementType: 'float32',
-					strideBytes: 4 * Float32Array.BYTES_PER_ELEMENT,
-					count: rayCount,
-					linearUnit: 'meters',
-					coordinateOrder: 'ecef',
-					notes: ['Final cone geometry in display projection space, ready to display'],
-				},
+		finalConeGeometryEcef: {
+			buffer: finalSet.back,
+			contract: {
+				name: 'finalConeGeometryEcef',
+				elementType: 'float32',
+				strideBytes: 4 * Float32Array.BYTES_PER_ELEMENT,
+				count: rayCount,
+				linearUnit: 'meters',
+				coordinateOrder: 'ecef',
+				notes: ['Final cone geometry in display projection space, ready to display'],
 			},
-		};
+		},
+	};
 }

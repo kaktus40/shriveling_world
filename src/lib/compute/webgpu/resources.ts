@@ -72,6 +72,9 @@ export function createWebGpuComputeResources(device: GPUDevice): WebGpuComputeRe
 				buildPassContract('final-cones', 'final-cones-precompute', [
 					'Final real WGSL geometry-emission kernel: merge boundary clipping and display projection into the final render-ready cone geometry.',
 				]),
+				buildPassContract('final-countries', 'final-countries-precompute', [
+					'Final render-ready country kernel: finalize the country meshes from the prepared GeoJSON boundary contract and selected projection slice.',
+				]),
 				buildPassContract('curve-geometry', 'final-curves-precompute', [
 					'Final curve geometry WGSL kernel: sample render-ready curve vertices from prepared curve controls, yearly speed ratios and the display projection mix.',
 				]),
@@ -88,10 +91,7 @@ export function createWebGpuComputeResources(device: GPUDevice): WebGpuComputeRe
 		pipelineCache: new Map(),
 		bindGroupCache: new Map(),
 		staticInvariants: new Map(),
-		// reserved place for double-buffer sets per-pass; will be populated by Phase C integration
-		doubleBufferSets: new Map<string, any>(),
 	};
 	__webgpuResourcesCache.set(device, resources);
 	return resources;
 }
-

@@ -102,6 +102,15 @@ export function createWebGl2ComputeResources(gl: WebGL2RenderingContext): WebGl2
 					notes: ['Final operational WebGL2 geometry-emission pass: merge boundary clipping and display projection into the final render-ready cone geometry.'],
 				},
 				{
+					name: 'final-countries',
+					stage: 'final-countries-precompute',
+					profile: 'webgl2',
+					inputs: [],
+					outputs: [],
+					workgroupSize: [1, 1, 1],
+					notes: ['Final operational WebGL2 country-emission pass: finalize render-ready country geometry from the prepared GeoJSON boundary contract and selected projection slice.'],
+				},
+				{
 					name: 'curve-geometry',
 					stage: 'final-curves-precompute',
 					profile: 'webgl2',
@@ -121,8 +130,6 @@ export function createWebGl2ComputeResources(gl: WebGL2RenderingContext): WebGl2
 			['curve-geometry', curveGeometryProgram],
 		]),
 		framebufferCache: new Map(),
-	// reserved place for double-buffer sets per-pass; Phase C will populate this map
-	doubleBufferSets: new Map<string, any>(),
 	};
 	__webgl2ResourcesCache.set(gl, resources);
 	return resources;

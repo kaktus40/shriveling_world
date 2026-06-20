@@ -5,64 +5,49 @@ import type { DatasetDiagnostic } from '../../../../domain/data';
 import type { ComputeOptions, ComputeResult, StageTiming } from '../../../core';
 import { ALPHA_SUPPORT_EPSILON_RADIANS } from '../../../../domain/precompute/cpu/cone-intersection-constants';
 import { measureAsyncStage } from '../../../core/timing';
-import {
-	compareFloat32Buffers,
-	readBackFloat32Buffer,
-} from '../../validation';
-import {
-	createCiseledConesProgram,
-} from '../../buffers';
+import { compareFloat32Buffers, readBackFloat32Buffer } from '../../validation';
+import { createCiseledConesProgram } from '../../buffers';
 import { composeWebGl2VertexShaderSource } from '../../programs';
 import { bindCiseledConesTextures } from '../../pass-bindings';
 import type { WebGl2ComputeResources } from '../../types';
 import { createCiseledConesDispatchResources } from './buffers';
 
 export interface WebGl2CiseledConePassInput {
-        readonly gl: WebGL2RenderingContext;
-        readonly result: ComputeResult;
-        readonly resources: WebGl2ComputeResources;
-        readonly coneIntersection?: ComputeOptions['coneIntersection'];
-        readonly cache?: Map<number, Float32Array>; // Added cache access
+	readonly gl: WebGL2RenderingContext;
+	readonly result: ComputeResult;
+	readonly resources: WebGl2ComputeResources;
+	readonly coneIntersection?: ComputeOptions['coneIntersection'];
 }
 
 export interface WebGl2CiseledConePassResult {
-        readonly timing: StageTiming;
-        readonly diagnostics: DatasetDiagnostic[];
-        readonly ciseledConeRimEcefBuffer?: WebGLBuffer;
+	readonly timing: StageTiming;
+	readonly diagnostics: DatasetDiagnostic[];
+	readonly ciseledConeRimEcefBuffer?: WebGLBuffer;
 }
 
 export async function runWebGl2CiseledConePass(
-        input: WebGl2CiseledConePassInput,
+	input: WebGl2CiseledConePassInput,
 ): Promise<WebGl2CiseledConePassResult> {
-        // ... (existing pre-checks)
-        const dynamicTown = input.result.dynamicTown;
+	const staticTown = input.result.staticTown;
+	const rawCones = input.result.rawCones;
+	const coneIntersections = input.result.coneIntersections;
+	const dynamicTown = input.result.dynamicTown;
+	if (!staticTown || !rawCones || !coneIntersections || !dynamicTown) {
+		return {
+			timing: {
+				stage: 'cone-intersections-precompute',
+				scope: 'interactive',
+				profile: 'webgl2',
+				startedAtMs: 0,
+				endedAtMs: 0,
+				durationMs: 0,
+			},
+			diagnostics: [],
+		};
+	}
 
-        // Check cache
-        const cached = input.cache?.get(dynamicTown.year);
-        if (cached) {
-            const dispatchResources = createCiseledConesDispatchResources(input.gl, {} as any, {} as any); // Minimal resources for buffer access
-            input.gl.bindBuffer(input.gl.ARRAY_BUFFER, dispatchResources.ciseledConeRimEcefBuffer);
-            input.gl.bufferSubData(input.gl.ARRAY_BUFFER, 0, cached);
-            
-            return {
-                timing: {
-                    stage: 'cone-intersections-precompute',
-                    scope: 'interactive',
-                    profile: 'webgl2',
-                    startedAtMs: 0,
-                    endedAtMs: 0,
-                    durationMs: 0,
-                },
-                diagnostics: [],
-                ciseledConeRimEcefBuffer: dispatchResources.ciseledConeRimEcefBuffer,
-            };
-        }
-
-        // ... (existing shader dispatch logic)
-}
 	const cityCount = rawCones.cityCount;
 	const azimuthSampleCount = rawCones.azimuthSampleCount;
-	const alphaAwareOptions = input.coneIntersection?.alphaAware ?? {};
 	if (cityCount <= 0 || azimuthSampleCount <= 0) {
 		return {
 			timing: {
@@ -77,6 +62,7 @@ export async function runWebGl2CiseledConePass(
 		};
 	}
 
+	const alphaAwareOptions = input.coneIntersection?.alphaAware ?? {};
 	const program =
 		input.resources.programCache?.get('ciseled-cones') ??
 		createCiseledConesProgram(

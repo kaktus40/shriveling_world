@@ -6,7 +6,7 @@ import {
 import { getGpuBufferUsage, remapBenchmarkProfile, tagDiagnostics } from '../shared/compute';
 import { createWebGpuComputeResources } from './resources';
 import { runWebGpuCurveGeometryPass } from './passes/curve-geometry';
-import { runWebGpuCountryProjectionPass } from './passes/country-projection';
+import { runWebGpuFinalConesPass } from './passes/final-cones';
 import type {
 	ComputeCapabilities,
 	ComputeProfileSelection,
@@ -15,10 +15,13 @@ import type {
 	ComputeInput,
 	ComputeOptions,
 	ComputeResult,
+	ComputeStage,
 	StageTiming,
 } from '../core';
 import type { DatasetDiagnostic } from '../../domain/data';
 import type { WebGpuComputeContext, WebGpuComputeResources } from './types';
+import type { GpuBufferAllocation } from './buffers';
+import type { ComputeGpuBufferContract } from '../gpu';
 import { runWebGpuBoundaryStages } from './boundary';
 import { runWebGpuConeStages } from './cone';
 
@@ -99,32 +102,28 @@ export class WebGpuComputeBackend implements ComputeBackend {
 		const dynamicYear = options.dynamicYear ?? result.preparedDataset.speedTimeline.span.beginYear;
 		warming.setFocusYear(dynamicYear);
 
-		// Use cache for distances (t)
-		const cachedDistances = warming.getCache().get(dynamicYear);
-        let cachedCiseledRim;
-        if (cachedDistances) {
-            const usage = getGpuBufferUsage();
-            const buffer = context.device.createBuffer({
-                size: cachedDistances.byteLength,
-                usage: usage.STORAGE | usage.COPY_DST,
-            });
-            context.device.queue.writeBuffer(buffer, 0, cachedDistances);
-            cachedCiseledRim = {
-                buffer,
-                contract: { name: 'cached-ciseled', size: cachedDistances.byteLength, usage: 'STORAGE' } as any
-            };
-        }
+		const cachedAnnualRim = warming.getCache().get(dynamicYear);
+		const cachedCiseledRim = cachedAnnualRim
+			? createGpuBufferAllocationFromFloat32Array(
+					context.device,
+					cachedAnnualRim,
+					'webgpu-annual-ciseled-cone-rim',
+					'ciseled annual rim cache',
+				)
+			: undefined;
 
-		const coneStages = await runWebGpuConeStages(context, result, await this.ensureResources(), options, cachedCiseledRim);
+		const resources = await this.ensureResources();
+		const coneStages = await runWebGpuConeStages(context, result, resources, options, cachedCiseledRim);
 		const extraTimings: StageTiming[] = [...coneStages.extraTimings];
 		const compareDiagnostics: DatasetDiagnostic[] = [...coneStages.diagnostics];
+		const finalConeSource = coneStages.ciseledConeRimEcef ?? cachedCiseledRim ?? null;
 
 		if (options.curve?.enabled === true && result.staticTown && result.curveGeometry) {
 			const curvePass = await runWebGpuCurveGeometryPass({
 				context,
 				result,
 				options,
-				resources: await this.ensureResources(),
+				resources,
 				usage: getGpuBufferUsage(),
 			});
 			extraTimings.push(curvePass.timing);
@@ -137,21 +136,22 @@ export class WebGpuComputeBackend implements ComputeBackend {
 				context,
 				result,
 				geojsonRun,
-				await this.ensureResources(),
+				resources,
 				options,
 			);
 			extraTimings.push(boundaryPass.timing);
-			
-			// Country projection pass
-			if (geojsonRun.countryGeometries) {
-				const projectionPass = await runWebGpuCountryProjectionPass({
+			if (boundaryPass.townBoundaryAngular && boundaryPass.townBoundaryEcef && finalConeSource && shouldRunStage(options, 'final-cones-precompute') && geojsonRun.finalCones) {
+				const finalConesPass = await runWebGpuFinalConesPass({
 					context,
 					result,
-					resources: await this.ensureResources(),
-					countryVertices: geojsonRun.countryGeometries as any,
+					resources,
+					ciseledConeRim: finalConeSource,
+					townBoundaryAngular: boundaryPass.townBoundaryAngular,
+					townBoundaryEcef: boundaryPass.townBoundaryEcef,
 					options,
 				});
-				extraTimings.push(projectionPass.timing);
+				extraTimings.push(finalConesPass.timing);
+				compareDiagnostics.push(...finalConesPass.diagnostics);
 			}
 
 			if (boundaryPass.extraTimings) {
@@ -167,7 +167,7 @@ export class WebGpuComputeBackend implements ComputeBackend {
 				result.benchmark,
 				this.profile,
 				extraTimings,
-				['WebGPU backend dispatches city NED-to-ECEF, raw-cone alpha, cone-cone, boundary, country projection, final cone geometry and final curve geometry passes.'],
+			['WebGPU backend dispatches city NED-to-ECEF, raw-cone alpha, cone-cone, boundary, final cone geometry, final country geometry and final curve geometry passes.'],
 			),
 			diagnostics: [
 				...result.diagnostics,
@@ -222,4 +222,80 @@ export class WebGpuComputeBackend implements ComputeBackend {
 		return this.#device;
 	}
 }
-// ... (helper functions probeWebGpuAvailability, webgpuCapabilities, createWebGpuComputeBackendDescriptor, defaultRequestWebGpuAdapter remain same)
+
+/** Returns the WebGPU capability snapshot. */
+export function webgpuCapabilities(available = false): ComputeCapabilities {
+	return {
+		webgpuAvailable: available,
+		webgl2Available: false,
+		cpuAvailable: true,
+		notes: available ? ['WebGPU backend available'] : ['WebGPU unavailable'],
+	};
+}
+
+/** Probes whether a WebGPU device can be created. */
+export async function probeWebGpuAvailability(
+	device?: GPUDevice | null,
+	requestAdapter?: (() => Promise<GPUAdapter | null>) | null,
+): Promise<boolean> {
+	if (device) {
+		return true;
+	}
+	const adapter = await (requestAdapter ?? defaultRequestWebGpuAdapter)();
+	return adapter !== null;
+}
+
+/** Creates the default WebGPU backend descriptor. */
+export function createWebGpuComputeBackendDescriptor(
+	options: WebGpuComputeBackendOptions = {},
+): ComputeBackendDescriptor {
+	return {
+		profile: 'webgpu',
+		isAvailable: () => probeWebGpuAvailability(options.device ?? null, options.requestAdapter ?? null),
+		create: async () =>
+			new WebGpuComputeBackend({
+				...options,
+				requestAdapter: options.requestAdapter ?? defaultRequestWebGpuAdapter,
+			}),
+	};
+}
+
+/** Requests a WebGPU adapter from the browser runtime. */
+export async function defaultRequestWebGpuAdapter(): Promise<GPUAdapter | null> {
+	if (typeof navigator === 'undefined') {
+		return null;
+	}
+	const navigatorGpu = (navigator as Navigator & { gpu?: GPU }).gpu;
+	if (!navigatorGpu) {
+		return null;
+	}
+	return navigatorGpu.requestAdapter();
+}
+
+function shouldRunStage(options: ComputeOptions, stage: ComputeStage): boolean {
+	return !options.passFilter || options.passFilter.includes(stage);
+}
+
+function createGpuBufferAllocationFromFloat32Array(
+	device: GPUDevice,
+	data: Float32Array,
+	name: string,
+	note: string,
+): GpuBufferAllocation {
+	const usage = getGpuBufferUsage();
+	const buffer = device.createBuffer({
+		size: Math.max(data.byteLength, Float32Array.BYTES_PER_ELEMENT),
+		usage: usage.STORAGE | usage.COPY_DST,
+	});
+	device.queue.writeBuffer(buffer, 0, data);
+	const contract: ComputeGpuBufferContract = {
+		name,
+		elementType: 'float32',
+		strideBytes: 4 * Float32Array.BYTES_PER_ELEMENT,
+		count: data.length / 4,
+		linearUnit: 'meters',
+		coordinateOrder: 'ecef',
+		notes: [note],
+	};
+	return { buffer, contract };
+}

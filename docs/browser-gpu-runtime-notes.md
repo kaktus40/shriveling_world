@@ -29,8 +29,11 @@ instead of rebuilding the backend for every year or projection change.
 - treat `dynamic-town-precompute` as a yearly cache/prewarm stage for the
   dynamic alphas so that a year change can resume from `raw-cones-precompute`
   without rebuilding the earlier runtime state;
-- keep the country-boundary decision at `final-cones` so toggling the boundary
-  limit does not force a return to the GeoJSON raycast stage;
+- keep the country-boundary decision at final emission time so toggling the
+  boundary limit does not force a return to the GeoJSON raycast stage;
+- keep the country finalization path at `final-countries` so the country layer
+  can be replayed independently from cones and curves when the projection mix
+  changes;
 - let the curve final stage consume the selected year and projection slice when
   the visible curve geometry depends on that state.
 
@@ -85,9 +88,9 @@ instead of rebuilding the backend for every year or projection change.
 - Babylon support probing must use a throwaway canvas and never consume the
   render canvas itself, otherwise the viewport can self-sabotage its own
   context creation;
-- `final-cones` is the place where projection formulas are applied for every
-  backend profile, but the session that drives it must remain alive between
-  recomputations.
+- `final-cones` and `final-countries` are the places where projection formulas
+  are applied for their respective final display layers, but the session that
+  drives them must remain alive between recomputations.
 - the minimal replay stage for each user change is documented in the stage
   matrix and must drive the event handlers in `workspace` and `app`.
 - the replay matrix also documents the country-boundary final-stage decision and
@@ -105,12 +108,44 @@ instead of rebuilding the backend for every year or projection change.
     the same event-driven cache injection path as the historical app so that
     year and projection changes can refresh uniforms / textures without
     rebuilding the persistent session;
-  - the final cone contract is already dense and final-stage based, and the
-    Babylon app shell now consumes it through a maintainable cone-mesh adapter;
-    the historical `coneMeshShader` path still matters as the reference for the
-    stable triangle index buffer and the one-time topology build per city;
-  - the app cone adapter keeps the topology stable and only refreshes the
-    per-city vertex payload when year, projection, or query focus changes;
+- the final cone contract is already dense and final-stage based, and the
+  Babylon app shell now consumes it through a maintainable cone-mesh adapter;
+  the historical `coneMeshShader` path still matters as the reference for the
+  stable triangle index buffer and the one-time topology build per city;
+- the app cone adapter keeps the topology stable and only refreshes the
+  per-city vertex payload when year, projection, or query focus changes;
+- the annual cache is generated in background by `WarmingOrchestrator` using
+  `requestIdleCallback` when available; it processes one year at a time and
+  stores the warmed result in a year-keyed cache so the UI can remain usable
+  while warming continues;
+- current consumption of that annual cache is still uneven:
+  - WebGPU currently uses the warmed annual rim as an optimization input for
+    the cone pipeline, but `final-cones` is not yet fed from that cache as a
+    first-class input;
+  - WebGL2 currently consumes the ciseled buffer produced in the same frame,
+    so it benefits from persistence at the runtime level but not yet from a
+    shared annual cache hand-off into `final-cones`;
+- the target wiring is to make `final-cones` consume the warmed annual rim
+  whenever it is available, and to fall back to the on-demand ciseled pass
+  when the cache is missing;
+- proposed flow:
+
+  ```text
+  year change
+    -> warm annual cache in background
+    -> if cache hit, inject annual ciseled rim into final-cones
+    -> if cache miss, run ciseled-cones on demand and populate cache later
+    -> final-cones emits display-ready geometry for the active projection mix
+  ```
+- the `curve-geometry` pass is live in WebGL2, WebGPU, and the application
+  renderer; the open work is now parity validation and projection-contract
+  cleanup rather than pass discovery;
+- the `country-projection` pass exists in WebGPU tests and backend code, but
+  it is still provisional because the result contract is not yet part of the
+  canonical final cone / boundary contract. It now keeps its own provisional
+  timing label (`country-projection-precompute`), and it should either be
+  promoted into the shared boundary/final contract or replaced by the target
+  `final-countries-precompute` stage if it remains auxiliary;
 - the remaining runtime TODO is not the presence of the adapter, but the
   eventual convergence of this adapter with the historical low-level event
   model so that the same fluid update semantics are preserved end to end.

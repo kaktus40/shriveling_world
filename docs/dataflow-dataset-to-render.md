@@ -3,6 +3,16 @@ Audit: Flux de données — Dataset → Affichage
 But: ce document trace la donnée depuis l'import dataset jusqu'aux meshes affichés.
 Il qualifie les formats (type, unité, sens), décrit les étapes (fonctions / kernels), prototypes, sorties attendues et points d'attention (double-buffer, workers).
 
+La sortie finale est désormais structurée autour de trois kernels de fin de
+chaîne:
+
+- `final-cones` pour les cônes;
+- `final-countries` pour les pays;
+- `final-curves` pour les courbes.
+
+Le contrat cible de la couche pays est détaillé dans
+[`docs/final-countries-contract.md`](final-countries-contract.md).
+
 1) Vue synthétique
 - Entrée: fichier(s) CSV/GeoJSON (src/lib/domain/data)
 - Préparation dataset → PreparedDataset (prepareDataset)
@@ -11,7 +21,9 @@ Il qualifie les formats (type, unité, sens), décrit les étapes (fonctions / k
 - RawCones: per-city per-azimuth alpha samples + raw rim positions (ECEF meters)
 - ConeIntersections: ciseled rims, winning neighbor indices, distances (meters)
 - FinalCones: finalConeGeometryEcef (Float32Array aligned vec4 per ray) — display-space coordinates (meters)
-- Render adapter: buildAppConeMeshDescriptors converts finalConeGeometryEcef → AppConeMeshDescriptor[] → create/update Babylon meshes
+- FinalCountries: finalCountryGeometryEcef (target contract) — display-space country geometry (meters)
+- FinalCurves: curveVertexPositions (Float32Array) — display-space curve geometry
+- Render adapter: buildAppConeMeshDescriptors / buildAppCountryMeshDescriptors / buildAppCurveMeshDescriptors convert the final buffers into Babylon meshes
 
 2) Types clés (qualifiés)
 - Float32Array: vecteurs/positions en mètres (ECEF) ou radians selon le contexte
@@ -58,6 +70,12 @@ Il qualifie les formats (type, unité, sens), décrit les étapes (fonctions / k
     - finalConeGeometryEcef: Float32Array (vec4 per ray, meters) — consumer-ready
   - runWebGl2FinalConePass / runWebGpu final-cones WGSL/GLSL produce buffers (transform feedback or GPU storage buffer). In Phase-C these writes target double-buffer.back and orchestrator swaps to .front after compute.
 
+- Final countries (boundary finalization & projection)
+  - computeFinalCountryPrecomputeCpu(countryProjection, boundaryRaycast, earthRadiusMeters, projection) -> FinalCountryPrecompute
+    - Finalizes the country display geometry after boundary clipping and projection mix application
+    - finalCountryGeometryEcef: Float32Array (target contract) — consumer-ready country geometry
+  - target GPU kernels: final-countries WGSL/GLSL produce the render-ready country buffer and follow the same replay rules as final-cones
+
 - Final curves (similar path) -> CurveVertexBuffer (Float32Array positions)
 
 - Orchestration & session
@@ -67,6 +85,10 @@ Il qualifie les formats (type, unité, sens), décrit les étapes (fonctions / k
 - App adapter & render
   - buildAppConeMeshDescriptors(result: ComputeResult, cities, projection...) -> AppConeMeshDescriptor[]
     - Reads result.geojsonRuns[i].finalCones.finalConeGeometryEcef (Float32Array) and maps to rims per city
+  - buildAppCountryMeshDescriptors(result: ComputeResult, countries, projection...) -> AppCountryMeshDescriptor[]
+    - Reads result.geojsonRuns[i].finalCountries.finalCountryGeometryEcef (target contract) and maps to country meshes
+  - buildAppCurveMeshDescriptors(result: ComputeResult, projection...) -> AppCurveMeshDescriptor[]
+    - Reads result.geojsonRuns[i].finalCurves.curveVertexPositions and maps to curve meshes
   - createAppConeMeshController(scene).update(descriptors) -> creates/updates Babylon Meshes
     - Uses VertexData.applyToMesh or updateVerticesData (positions, normals) with units in app-space (meters scaled to globe radius)
 
@@ -84,22 +106,30 @@ Il qualifie les formats (type, unité, sens), décrit les étapes (fonctions / k
   - update(cones: AppConeMeshDescriptor[]) → void
   - Internally: compute positions Float32Array, indices Uint32Array, normals, then VertexData.applyToMesh(mesh, true) or mesh.updateVerticesData(...)
 
+- createAppCountryMeshController(scene: Scene): AppCountryMeshController
+  - update(countries: AppCountryMeshDescriptor[]) → void
+  - Internally: keep one stable country mesh shell per topology and only refresh the country vertices when the replay state changes
+
+- createAppCurveMeshController(scene: Scene): AppCurveMeshController
+  - update(curves: AppCurveMeshDescriptor[]) → void
+  - Internally: update curve vertices and reuse the same Babylon mesh shells when the year or projection mix changes
+
 5) Points d'attention / bugs observés
 - Mismatch type: some GPU backends currently produce GPU buffers (GPUBuffer / WebGLBuffer) not converted to Float32Array — renderer expects Float32Array and skips if not one. (cônes manquants symptom)
 - Double-buffer discipline: passes must write to .back, and orchestrator MUST swap to make .front visible; render must consume .front or readback JS arrays from .front.
 - Workerization: compute worker may produce JS objects (Float32Array) or transfer ArrayBuffers. When GPU compute produced GPU buffers, a copy/readback is required to get CPU-side Float32Array for renderer.
 
 6) Événements et étapes à déclencher
-- Dataset change (new dataset): full pipeline: ingestion → prepare → staticTown → dynamicTown → rawCones → coneIntersections → finalCones → finalCurves → render. Cache staticTown when dataset unchanged.
-- Year change: only dynamicTown -> rawCones -> coneIntersections -> finalCones -> finalCurves (if curves enabled). Strategy: keep staticTown cached; debounce year changes (current replay delay 80ms) to coalesce rapid steps.
-- Projection change: only finalCones and finalCurves need re-projection (projection settings applied in final stage). If projection only, avoid re-running intersections/raw cones/staticTown.
+- Dataset change (new dataset): full pipeline: ingestion → prepare → staticTown → dynamicTown → rawCones → coneIntersections → finalCones → finalCountries → finalCurves → render. Cache staticTown when dataset unchanged.
+- Year change: only dynamicTown -> rawCones -> coneIntersections -> finalCones -> finalCountries -> finalCurves (if curves enabled). Strategy: keep staticTown cached; debounce year changes (current replay delay 80ms) to coalesce rapid steps.
+- Projection change: only finalCones, finalCountries and finalCurves need re-projection (projection settings applied in final stage). If projection only, avoid re-running intersections/raw cones/staticTown.
 - Small UI interactions (camera, selection) should not trigger compute; only rebind render descriptors to existing final data.
 
 7) Suggestions pour fluidité (regroupement et coalescing)
 - Cache staticTown indefinitely per dataset. Recompute only if dataset changes.
 - On year/projection rapid updates: debounce (80ms) and coalesce; run only necessary downstream stages:
-  - Year change: recompute dynamicTown -> rawCones -> intersections -> finalCones (and curves if enabled)
-  - Projection change: recompute finalCones (project and clip) and finalCurves; avoid upstream recompute
+  - Year change: recompute dynamicTown -> rawCones -> intersections -> finalCones -> finalCountries (and curves if enabled)
+  - Projection change: recompute finalCones (project and clip), finalCountries and finalCurves; avoid upstream recompute
 - Prefer worker-based CPU precompute (already scaffolded) transferring final arrays (ArrayBuffer) back via transferList to main for binding into meshes; for GPU-based passes, ensure readback of front buffer to Float32Array before building App descriptors (or adapt renderer to consume GPU buffers via OffscreenWebGL if feasible)
 - Ensure double-buffer swaps occur atomically after compute and before render frame binds the data
 
@@ -108,7 +138,11 @@ Il qualifie les formats (type, unité, sens), décrit les étapes (fonctions / k
 - On finalCones path: if finalCones exists but not a Float32Array, log origin backend and whether a .front exists (for GPU path)
 
 9) Diagram (synthèse)
-- see docs/diagrams/dataflow.svg (flow diagram with boxes: Files -> prepareDataset -> staticTown -> dynamicTown(year) -> rawCones -> coneIntersections -> finalCones -> build descriptors -> Babylon meshes -> frame)
+- see docs/diagrams/rendering/01-dataset-change-to-render.mermaid and
+  docs/diagrams/rendering/01-dataset-change-to-render.puml for the full flow
+  (Files -> prepareDataset -> staticTown -> dynamicTown(year) -> rawCones ->
+  coneIntersections -> finalCones/finalCountries/finalCurves -> build
+  descriptors -> Babylon meshes -> frame)
 
 ---
 Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>

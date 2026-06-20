@@ -1,0 +1,35 @@
+@startuml
+title Dataset change to render
+
+component "Dataset change" as dataset
+component "Ingestion / base-network" as ingest
+component "Prepared dataset" as prepared
+component "Static town precompute" as staticTown
+component "Dynamic town cache\\n(year-keyed)" as dynamicCache
+component "Raw cones precompute" as rawCones
+component "Cone intersections precompute" as coneIntersections
+component "Annual ciseled rim cache\\n(year-keyed)" as rimCache
+component "Boundary / country path" as boundary
+component "Final cones" as finalCones
+component "Final countries" as finalCountries
+component "Curve cache\\n(year-keyed)" as curveCache
+component "Final curves" as finalCurves
+component "Babylon renderer" as renderer
+
+dataset --> ingest
+ingest --> prepared
+prepared --> staticTown
+staticTown --> dynamicCache
+dynamicCache --> rawCones
+rawCones --> coneIntersections
+coneIntersections --> rimCache
+coneIntersections --> boundary
+rimCache --> finalCones
+boundary --> finalCones
+boundary --> finalCountries
+dynamicCache --> curveCache
+curveCache --> finalCurves
+finalCones --> renderer
+finalCountries --> renderer
+finalCurves --> renderer
+@enduml

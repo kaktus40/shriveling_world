@@ -3,7 +3,7 @@ import type {
 	WebGl2FinalConesDispatchResources,
 } from '../../buffers';
 
-import { getOrCreateGlDoubleBuffer } from '../../../phase-c/phase-c';
+import { getOrCreateGlDoubleBuffer } from '../../../runtime/double-buffer';
 
 /** Creates the GPU allocations required by the final-cones WebGL2 pass. */
 export function createFinalConesDispatchResources(

@@ -13,14 +13,18 @@ Cette liste detaille les actions techniques restantes pour finaliser la branche 
     - [x] Câblage projection et clipping
 
 ### 3.2 Courbes (GPU)
-- [ ] **Alignement du Kernel `curve-geometry`** :
-    - [ ] Appliquer la hauteur dynamique et le mix de projection identique aux cônes (utilisation de `project_display_from_ecef`).
-    - [ ] **Test** : Valider la projection des courbes avec des paramètres de mix.
+- [ ] **Parité finale du Kernel `curve-geometry`** :
+    - [x] Le kernel est branché dans les profils WebGL2 et WebGPU ainsi que dans le rendu applicatif.
+    - [ ] Valider la projection des courbes avec les mêmes conventions de mix que les cônes.
+    - [ ] Vérifier le contrat de replay sur changement d'année et de projection pour éviter toute divergence entre cache annuel et rendu final.
 
 ### 3.3 Pays : Extrusion & Projection (GPU)
-- [x] **Finalisation Kernel `country-projection`** :
-    - [x] Intégrer les paramètres de mix de projection (Start/End/Percent).
-    - [x] **Test** : Vérifier la projection des sommets extrudés (Position vs UVs).
+- [ ] **Finalisation du chemin `country-projection` vers `final-countries`** :
+    - [x] Le kernel de préparation existe et les tests unitaires ciblés sont présents.
+    - [ ] Introduire le contrat canonique final `final-countries-precompute` pour la sortie pays.
+    - [ ] Intégrer le résultat dans un contrat de phase canonique partagé, ou garder `country-projection` comme préparation interne si la projection pays ne doit plus rester un stage autonome.
+    - [ ] Supprimer les `any` restants et réconcilier le type de résultat avec le pipeline GeoJSON.
+    - [ ] **Test** : Vérifier la projection des sommets extrudés (Position vs UVs) après intégration du contrat de phase final.
 
 ---
 

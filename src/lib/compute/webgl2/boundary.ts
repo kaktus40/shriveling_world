@@ -4,6 +4,7 @@ import type { ComputeProjectionOptions, ComputeOptions, ComputeStage } from '../
 import type { WebGl2ComputeResources } from './types';
 import { runWebGl2BoundaryRaycastPass } from './passes/boundary-algebre';
 import { runWebGl2FinalConePass } from './passes/final-cones';
+import { runWebGl2FinalCountriesPass } from './passes/final-countries';
 
 /** Runs the WebGL2 boundary and final-cone comparison stages for every GeoJSON result. */
 export async function runWebGl2BoundaryStages(
@@ -18,6 +19,7 @@ export async function runWebGl2BoundaryStages(
 	timing: StageTiming;
 	extraTimings?: StageTiming[];
 	diagnostics: DatasetDiagnostic[];
+	finalCountries?: ComputeResult['geojsonRuns'][number]['finalCountries'];
 }> {
 	const shouldRun = (stage: ComputeStage) => !options.passFilter || options.passFilter.includes(stage);
 	if (!shouldRun('geojson-boundary-raycast')) {
@@ -31,6 +33,7 @@ export async function runWebGl2BoundaryStages(
 				durationMs: 0,
 			},
 			diagnostics: [],
+			finalCountries: geojsonRun.finalCountries,
 		};
 	}
 
@@ -40,6 +43,22 @@ export async function runWebGl2BoundaryStages(
 		geojsonRun,
 		resources,
 	});
+
+	let finalCountries = geojsonRun.finalCountries;
+	let extraTimings = boundaryPass.extraTimings ? [...boundaryPass.extraTimings] : undefined;
+	let diagnostics = [...boundaryPass.diagnostics];
+	if (!finalCountries && shouldRun('final-countries-precompute')) {
+		const finalCountriesPass = await runWebGl2FinalCountriesPass({
+			gl,
+			result,
+			geojsonRun,
+			resources,
+			projection,
+		});
+		finalCountries = finalCountriesPass.finalCountries;
+		extraTimings = [...(extraTimings ?? []), finalCountriesPass.timing];
+		diagnostics = [...diagnostics, ...finalCountriesPass.diagnostics];
+	}
 
 	if (ciseledConeRimEcefBuffer && geojsonRun.finalCones && shouldRun('final-cones-precompute')) {
 		const finalPass = await runWebGl2FinalConePass({
@@ -61,10 +80,16 @@ export async function runWebGl2BoundaryStages(
 		});
 		return {
 			timing: boundaryPass.timing,
-			extraTimings: [finalPass.timing],
-			diagnostics: [...boundaryPass.diagnostics, ...finalPass.diagnostics],
+			extraTimings: [...(extraTimings ?? []), finalPass.timing],
+			diagnostics: [...diagnostics, ...finalPass.diagnostics],
+			finalCountries,
 		};
 	}
 
-	return boundaryPass;
+	return {
+		...boundaryPass,
+		extraTimings,
+		diagnostics,
+		finalCountries,
+	};
 }
