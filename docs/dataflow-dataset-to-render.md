@@ -86,11 +86,13 @@ Le contrat cible de la couche pays est détaillé dans
   - buildAppConeMeshDescriptors(result: ComputeResult, cities, projection...) -> AppConeMeshDescriptor[]
     - Reads result.geojsonRuns[i].finalCones.finalConeGeometryEcef (Float32Array) and maps to rims per city
   - buildAppCountryMeshDescriptors(result: ComputeResult, countries, projection...) -> AppCountryMeshDescriptor[]
-    - Reads result.geojsonRuns[i].finalCountries.finalCountryGeometryEcef (target contract) and maps to country meshes
+    - Reads result.geojsonRuns[i].finalCountries.countryGeometries, projects them to app space, and maps them to Babylon country meshes
   - buildAppCurveMeshDescriptors(result: ComputeResult, projection...) -> AppCurveMeshDescriptor[]
     - Reads result.geojsonRuns[i].finalCurves.curveVertexPositions and maps to curve meshes
   - createAppConeMeshController(scene).update(descriptors) -> creates/updates Babylon Meshes
     - Uses VertexData.applyToMesh or updateVerticesData (positions, normals) with units in app-space (meters scaled to globe radius)
+  - createAppCountryMeshController(scene).update(descriptors) -> creates/updates Babylon Meshes
+    - Uses the final country triangulation and rebinds the filled meshes when the replay state changes
 
 4) Prototypes (extraits)
 - computeFinalConePrecomputeCpu(coneIntersections: ConeIntersectionOraclePrecompute, boundaryRaycast: BoundaryRaycastResult, earthRadiusMeters: number, projection?: ProjectionTransition): FinalConePrecompute

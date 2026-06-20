@@ -1,7 +1,7 @@
 import type { ComputeResult } from '$lib/compute';
 import { EARTH_RADIUS_METERS } from '$lib/shared';
 import { APP_GLOBE_RADIUS } from './geometry';
-import { projectAppEcefPoint, projectAppGeographicPoint } from './projection';
+import { projectAppGeographicPoint } from './projection';
 import type { AppProjectionMode } from './page';
 import type { WorkspaceCitySummary } from '$lib/application/workspace';
 
@@ -25,6 +25,16 @@ export interface AppBusinessLayerDescriptor {
         readonly color: AppColor3;
         readonly opacity?: number;
         readonly polylines: readonly AppPolylineDescriptor[];
+}
+
+/** One filled country mesh surfaced by the operational app renderer. */
+export interface AppCountryMeshDescriptor {
+        readonly name: string;
+        readonly color: AppColor3;
+        readonly opacity?: number;
+        readonly positions: Float32Array;
+        readonly uvs: Float32Array;
+        readonly indices: Uint32Array;
 }
 
 /** One cone mesh surfaced by the operational app renderer. */
@@ -93,6 +103,55 @@ export function buildAppBusinessLayers(
         }
 
         return layers;
+}
+
+/**
+ * Builds the Babylon country-mesh descriptors from the final country geometry.
+ */
+export function buildAppCountryMeshDescriptors(
+        result: ComputeResult | null,
+        projectionStart: AppProjectionMode = 'none',
+        projectionEnd: AppProjectionMode = 'equirectangular',
+        projectionPercent = 50,
+): readonly AppCountryMeshDescriptor[] {
+        if (!result) {
+                return [];
+        }
+
+        const descriptors: AppCountryMeshDescriptor[] = [];
+        for (const [runIndex, geojsonRun] of result.geojsonRuns.entries()) {
+                const countryGeometries =
+                        geojsonRun.finalCountries?.countryGeometries ??
+                        geojsonRun.boundaryPrecompute.countryGeometries;
+                for (const [countryIndex, countryGeometry] of countryGeometries.entries()) {
+                        const projectedPositions = new Float32Array((countryGeometry.vertices.length / 3) * 3);
+                        for (let vertexIndex = 0; vertexIndex < countryGeometry.vertices.length; vertexIndex += 3) {
+                                const [x, y, z] = projectAppGeographicPoint(
+                                        countryGeometry.vertices[vertexIndex],
+                                        countryGeometry.vertices[vertexIndex + 1],
+                                        countryGeometry.vertices[vertexIndex + 2],
+                                        projectionStart,
+                                        projectionEnd,
+                                        projectionPercent,
+                                );
+                                const projectedOffset = (vertexIndex / 3) * 3;
+                                projectedPositions[projectedOffset] = x;
+                                projectedPositions[projectedOffset + 1] = y;
+                                projectedPositions[projectedOffset + 2] = z;
+                        }
+
+                        descriptors.push({
+                                name: `countries-${runIndex}-${geojsonRun.fileName}-${countryGeometry.sourceFeatureId}-${countryGeometry.sourceContourId}-${countryIndex}`,
+                                color: [0.22, 0.58, 0.75],
+                                opacity: 0.24,
+                                positions: projectedPositions,
+                                uvs: new Float32Array(countryGeometry.uvs),
+                                indices: new Uint32Array(countryGeometry.indexes),
+                        });
+                }
+        }
+
+        return descriptors;
 }
 
 /**

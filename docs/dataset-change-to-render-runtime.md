@@ -130,6 +130,11 @@ Responsibility:
   the annual cache;
 - consume the boundary buffers;
 - apply projection mix and projection settings;
+- apply the final cone restriction mode:
+  - `raw`;
+  - `country-only`;
+  - `cones-only`;
+  - `country-and-cones`;
 - emit the dense render-ready cone geometry.
 
 `final-cones-precompute` is the place where the visible cone geometry is
@@ -263,6 +268,7 @@ profile changes.
 | dataset | ingestion / base-network | The whole dataset contract changes. |
 | year | raw-cones-precompute | The yearly cache already exists, so only downstream passes need replay. |
 | projection mix | final-cones-precompute | Projection is applied at final cone emission. |
+| final cone restriction mode (`raw`, `country-only`, `cones-only`, `country-and-cones`) | final-cones-precompute | The restriction mode only changes the final cone emission contract, not the upstream yearly or boundary caches. |
 | country projection mix / country finalization settings | final-countries-precompute | The country layer is finalized independently once the country contract is available. |
 | projection mix with curve visibility | final-curves-precompute | Curves consume the same selected projection slice. |
 | country boundary flag | final-cones-precompute | The country limit is decided at final emission. |
@@ -279,6 +285,7 @@ The expected warmup model is:
 - warm the runtime in the background;
 - generate the yearly dynamic cache opportunistically;
 - generate the annual ciseled rim cache in background when possible;
+- keep the final cone restriction mode as a single canonical parameter, distinct from the cone intersection strategy;
 - inject cached inputs into `final-cones` or `final-curves` when they are
   available;
 - fall back to the on-demand replay path when a cache entry is missing.

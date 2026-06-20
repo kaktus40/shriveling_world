@@ -13,10 +13,11 @@ import {
 } from '@babylonjs/core';
 import type { WorkspaceComputeResult } from '$lib/application/workspace';
 import { APP_GLOBE_RADIUS } from './geometry';
+import { createAppCountryMeshController } from './country-meshes';
 import { createAppConeMeshController } from './cone-meshes';
 import { createAppBusinessLayerController } from './business-layers';
 import { createAppCityMarkerController } from './city-markers';
-import { buildAppBusinessLayers, buildAppConeMeshDescriptors } from './render';
+import { buildAppBusinessLayers, buildAppCountryMeshDescriptors, buildAppConeMeshDescriptors } from './render';
 import { projectAppGeographicPoint } from './projection';
 import type { AppMeasurementSelection } from './measurement';
 import type { AppCameraMode, AppPageState, AppProjectionMode } from './page';
@@ -105,6 +106,7 @@ export function createAppScene(
 	atmosphere.isPickable = false;
 
 	const cityMarkers = createAppCityMarkerController(scene);
+	const countryMeshes = createAppCountryMeshController(scene);
 	const coneMeshes = createAppConeMeshController(scene);
 	const businessLayers = createAppBusinessLayerController(scene);
 	let hoveredCityIndex: number | null = null;
@@ -284,6 +286,14 @@ export function createAppScene(
 				nextState.selectedCityIndex,
 			),
 		);
+		countryMeshes.update(
+			buildAppCountryMeshDescriptors(
+				nextState.workspaceCompute?.result ?? null,
+				nextState.projectionStart,
+				nextState.projectionEnd,
+				nextState.projectionPercent,
+			),
+		);
 		const coneDescriptors = buildAppConeMeshDescriptors(
 		nextState.workspaceCompute?.result ?? null,
 		nextState.appState?.cities ?? [],
@@ -316,6 +326,14 @@ export function createAppScene(
 			initialState.selectedCityIndex,
 		),
 	);
+	countryMeshes.update(
+		buildAppCountryMeshDescriptors(
+			initialState.workspaceCompute?.result ?? null,
+			initialState.projectionStart,
+			initialState.projectionEnd,
+			initialState.projectionPercent,
+		),
+	);
 	coneMeshes.update(
 		buildAppConeMeshDescriptors(
 			initialState.workspaceCompute?.result ?? null,
@@ -345,6 +363,7 @@ export function createAppScene(
 		dispose() {
 			resizeObserver.disconnect();
 			cityMarkers.dispose();
+			countryMeshes.dispose();
 			coneMeshes.dispose();
 			businessLayers.dispose();
 			scene.dispose();
