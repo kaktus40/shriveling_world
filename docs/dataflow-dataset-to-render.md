@@ -21,7 +21,7 @@ Le contrat cible de la couche pays est détaillé dans
 - RawCones: per-city per-azimuth alpha samples + raw rim positions (ECEF meters)
 - ConeIntersections: ciseled rims, winning neighbor indices, distances (meters)
 - FinalCones: finalConeGeometryEcef (Float32Array aligned vec4 per ray) — display-space coordinates (meters)
-- FinalCountries: finalCountryGeometryEcef (target contract) — display-space country geometry (meters)
+- FinalCountries: countryGeometries[*].vertices — display-space country geometry already projected for Babylon
 - FinalCurves: curveVertexPositions (Float32Array) — display-space curve geometry
 - Render adapter: buildAppConeMeshDescriptors / buildAppCountryMeshDescriptors / buildAppCurveMeshDescriptors convert the final buffers into Babylon meshes
 
@@ -66,17 +66,18 @@ Le contrat cible de la couche pays est détaillé dans
 
 - Final cones (projection & country clipping)
   - computeFinalConePrecomputeCpu(coneIntersections, boundaryRaycast, earthRadiusMeters, projection) -> FinalConePrecompute
-    - Converts ciseled rims, clips by boundary, projects to display space via projectEcefPoint
-    - finalConeGeometryEcef: Float32Array (vec4 per ray, meters) — consumer-ready
+    - Converts ciseled rims, clips by boundary, applies the selected projection mix and emits Babylon-ready cone vertices
+    - finalConeGeometryEcef: Float32Array (vec4 per ray) — consumer-ready
   - runWebGl2FinalConePass / runWebGpu final-cones WGSL/GLSL produce buffers (transform feedback or GPU storage buffer). In Phase-C these writes target double-buffer.back and orchestrator swaps to .front after compute.
 
 - Final countries (boundary finalization & projection)
-  - computeFinalCountryPrecomputeCpu(countryProjection, boundaryRaycast, earthRadiusMeters, projection) -> FinalCountryPrecompute
+  - computeFinalCountryPrecomputeCpu(boundaryPrecompute, projection) -> FinalCountryPrecompute
     - Finalizes the country display geometry after boundary clipping and projection mix application
-    - finalCountryGeometryEcef: Float32Array (target contract) — consumer-ready country geometry
-  - target GPU kernels: final-countries WGSL/GLSL produce the render-ready country buffer and follow the same replay rules as final-cones
+    - countryGeometries[*].vertices are already projected and can be injected directly into Babylon meshes
+  - target GPU kernels: final-countries WGSL/GLSL produce the render-ready country vertices and follow the same replay rules as final-cones
 
 - Final curves (similar path) -> CurveVertexBuffer (Float32Array positions)
+  - final curve vertices are emitted in display space and can be copied directly into Babylon curve meshes
 
 - Orchestration & session
   - CpuComputeBackend.computeFrame(...) : orchestrates parse→static→dynamic→raw→intersections→final steps; uses createInprocessWorker() or real Worker to offload CPU-heavy steps
@@ -85,8 +86,8 @@ Le contrat cible de la couche pays est détaillé dans
 - App adapter & render
   - buildAppConeMeshDescriptors(result: ComputeResult, cities, projection...) -> AppConeMeshDescriptor[]
     - Reads result.geojsonRuns[i].finalCones.finalConeGeometryEcef (Float32Array) and maps to rims per city
-  - buildAppCountryMeshDescriptors(result: ComputeResult, countries, projection...) -> AppCountryMeshDescriptor[]
-    - Reads result.geojsonRuns[i].finalCountries.countryGeometries, projects them to app space, and maps them to Babylon country meshes
+- buildAppCountryMeshDescriptors(result: ComputeResult, countries, projection...) -> AppCountryMeshDescriptor[]
+    - Reads result.geojsonRuns[i].finalCountries.countryGeometries and maps the projected vertices directly to Babylon country meshes
   - buildAppCurveMeshDescriptors(result: ComputeResult, projection...) -> AppCurveMeshDescriptor[]
     - Reads result.geojsonRuns[i].finalCurves.curveVertexPositions and maps to curve meshes
   - createAppConeMeshController(scene).update(descriptors) -> creates/updates Babylon Meshes

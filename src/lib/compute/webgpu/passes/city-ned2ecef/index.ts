@@ -39,6 +39,7 @@ export interface WebGpuCityMatrixPassResult {
 	readonly cityMatricesBuffer?: GpuBufferAllocation;
 }
 
+/** Public export documented for Typedoc. */
 export async function runWebGpuCityMatrixPass(
 	input: WebGpuCityMatrixPassInput,
 ): Promise<WebGpuCityMatrixPassResult> {

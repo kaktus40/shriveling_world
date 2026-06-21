@@ -29,6 +29,7 @@ export interface WebGpuFinalConesPassResult {
     readonly finalConeGeometryEcef: GpuBufferAllocation;
 }
 
+/** Public export documented for Typedoc. */
 export async function runWebGpuFinalConesPass(
     input: WebGpuFinalConesPassInput,
 ): Promise<WebGpuFinalConesPassResult> {

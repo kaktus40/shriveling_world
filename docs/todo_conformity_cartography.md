@@ -7,7 +7,7 @@ Cette liste detaille les actions techniques restantes pour finaliser la branche 
 ## Suite Prioritaire Après `final-countries`
 
 - [ ] **Stabilisation de la compilation TypeScript**
-  - [ ] Corriger les erreurs `tsc` encore présentes hors du lot `final-countries`.
+  - [x] Corriger les erreurs `tsc` encore présentes hors du lot `final-countries`.
   - [ ] Prioriser `src/lib/application/*`, `src/workers/compute-worker.ts` et les tests qui cassent la validation globale.
   - [ ] Refaire un `tsc --noEmit` propre après correction.
 
@@ -17,10 +17,10 @@ Cette liste detaille les actions techniques restantes pour finaliser la branche 
   - [x] Créer ou réutiliser les meshes pays au même titre que les cônes et les courbes.
   - [x] Vérifier la suppression des meshes obsolètes lors d’un changement de dataset.
 
-- [ ] **Alignement complet du contrat `final-countries`**
-  - [ ] Décider si le pays final reste un stage CPU de finalisation ou devient un vrai kernel GPU dédié.
-  - [ ] Si le kernel GPU est retenu, remplacer la simple finalisation GeoJSON par un dispatch réel WebGL2/WebGPU.
-  - [ ] Harmoniser les timings, les diagnostics et les contrats de buffers entre CPU, WebGL2 et WebGPU.
+- [x] **Alignement complet du contrat `final-countries`**
+  - [x] Décider si le pays final reste un stage CPU de finalisation ou devient un vrai kernel GPU dédié.
+  - [x] Si le kernel GPU est retenu, remplacer la simple finalisation GeoJSON par un dispatch réel WebGL2/WebGPU.
+  - [x] Harmoniser les timings, les diagnostics et les contrats de buffers entre CPU, WebGL2 et WebGPU.
 
 - [ ] **Mode canonique partagé de sortie des cônes**
   - [ ] Ajouter un paramètre unique au kernel `final-cones` pour sélectionner le niveau de restriction à appliquer.
@@ -62,10 +62,10 @@ Cette liste detaille les actions techniques restantes pour finaliser la branche 
 ### 3.3 Pays : Extrusion & Projection (GPU)
 - [ ] **Finalisation du chemin `country-projection` vers `final-countries`** :
     - [x] Le kernel de préparation existe et les tests unitaires ciblés sont présents.
-    - [ ] Introduire le contrat canonique final `final-countries-precompute` pour la sortie pays.
-    - [ ] Intégrer le résultat dans un contrat de phase canonique partagé, ou garder `country-projection` comme préparation interne si la projection pays ne doit plus rester un stage autonome.
-    - [ ] Supprimer les `any` restants et réconcilier le type de résultat avec le pipeline GeoJSON.
-    - [ ] **Test** : Vérifier la projection des sommets extrudés (Position vs UVs) après intégration du contrat de phase final.
+  - [x] Introduire le contrat canonique final `final-countries-precompute` pour la sortie pays.
+  - [x] Intégrer le résultat dans un contrat de phase canonique partagé, ou garder `country-projection` comme préparation interne si la projection pays ne doit plus rester un stage autonome.
+  - [x] Supprimer les `any` restants et réconcilier le type de résultat avec le pipeline GeoJSON.
+  - [ ] **Test** : Vérifier la projection des sommets extrudés (Position vs UVs) après intégration du contrat de phase final.
 
 ---
 

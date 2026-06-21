@@ -24,6 +24,7 @@ export interface WebGl2RawConeAlphaPassResult {
 	readonly diagnostics: DatasetDiagnostic[];
 }
 
+/** Public export documented for Typedoc. */
 export async function runWebGl2RawConeAlphaPass(
 	input: WebGl2RawConeAlphaPassInput,
 ): Promise<WebGl2RawConeAlphaPassResult> {

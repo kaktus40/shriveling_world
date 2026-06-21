@@ -151,27 +151,14 @@ export function buildAppCountryMeshDescriptors(
                         geojsonRun.finalCountries?.countryGeometries ??
                         geojsonRun.boundaryPrecompute.countryGeometries;
                 for (const [countryIndex, countryGeometry] of countryGeometries.entries()) {
-                        const projectedPositions = new Float32Array((countryGeometry.vertices.length / 3) * 3);
-                        for (let vertexIndex = 0; vertexIndex < countryGeometry.vertices.length; vertexIndex += 3) {
-                                const [x, y, z] = projectAppGeographicPoint(
-                                        countryGeometry.vertices[vertexIndex],
-                                        countryGeometry.vertices[vertexIndex + 1],
-                                        countryGeometry.vertices[vertexIndex + 2],
-                                        projectionStart,
-                                        projectionEnd,
-                                        projectionPercent,
-                                );
-                                const projectedOffset = (vertexIndex / 3) * 3;
-                                projectedPositions[projectedOffset] = x;
-                                projectedPositions[projectedOffset + 1] = y;
-                                projectedPositions[projectedOffset + 2] = z;
-                        }
-
+                        const positions = geojsonRun.finalCountries
+                                ? scaleCountryGeometryToApp(countryGeometry.vertices)
+                                : projectCountryGeometry(countryGeometry.vertices, projectionStart, projectionEnd, projectionPercent);
                         descriptors.push({
                                 name: `countries-${runIndex}-${geojsonRun.fileName}-${countryGeometry.sourceFeatureId}-${countryGeometry.sourceContourId}-${countryIndex}`,
                                 color: [0.22, 0.58, 0.75],
                                 opacity: 0.24,
-                                positions: projectedPositions,
+                                positions,
                                 uvs: new Float32Array(countryGeometry.uvs),
                                 indices: new Uint32Array(countryGeometry.indexes),
                         });
@@ -179,6 +166,39 @@ export function buildAppCountryMeshDescriptors(
         }
 
         return descriptors;
+}
+
+function scaleCountryGeometryToApp(vertices: Float32Array): Float32Array {
+        const scaledPositions = new Float32Array(vertices.length);
+        for (let vertexIndex = 0; vertexIndex < vertices.length; vertexIndex += 3) {
+                scaledPositions[vertexIndex] = vertices[vertexIndex] * ecefScale;
+                scaledPositions[vertexIndex + 1] = vertices[vertexIndex + 1] * ecefScale;
+                scaledPositions[vertexIndex + 2] = vertices[vertexIndex + 2] * ecefScale;
+        }
+        return scaledPositions;
+}
+
+function projectCountryGeometry(
+        vertices: Float32Array,
+        projectionStart: AppProjectionMode,
+        projectionEnd: AppProjectionMode,
+        projectionPercent: number,
+): Float32Array {
+        const projectedPositions = new Float32Array(vertices.length);
+        for (let vertexIndex = 0; vertexIndex < vertices.length; vertexIndex += 3) {
+                const [x, y, z] = projectAppGeographicPoint(
+                        vertices[vertexIndex],
+                        vertices[vertexIndex + 1],
+                        vertices[vertexIndex + 2],
+                        projectionStart,
+                        projectionEnd,
+                        projectionPercent,
+                );
+                projectedPositions[vertexIndex] = x;
+                projectedPositions[vertexIndex + 1] = y;
+                projectedPositions[vertexIndex + 2] = z;
+        }
+        return projectedPositions;
 }
 
 /**

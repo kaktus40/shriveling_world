@@ -3,6 +3,7 @@ import type {
 	WebGl2CiseledConesDispatchResources,
 } from './buffers';
 
+/** Public export documented for Typedoc. */
 export function bindBoundaryTextures(
 	gl: WebGL2RenderingContext,
 	resources: WebGl2BoundaryAlgebreDispatchResources,
@@ -48,6 +49,7 @@ export function bindBoundaryTextures(
 	gl.uniform1i(azimuthIntervalsLocation, 5);
 }
 
+/** Public export documented for Typedoc. */
 export function bindCiseledConesTextures(
 	gl: WebGL2RenderingContext,
 	resources: WebGl2CiseledConesDispatchResources,

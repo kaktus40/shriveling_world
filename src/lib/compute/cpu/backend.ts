@@ -300,6 +300,14 @@ export class CpuComputeBackend implements ComputeBackend {
 							}
 							return computeFinalCountryPrecomputeCpu(
 								geojsonRun.boundaryPrecompute,
+								options.projection
+									? {
+											start: options.projection.start,
+											end: options.projection.end,
+											percent: options.projection.percent,
+											settings: options.projection.settings,
+										}
+									: undefined,
 							);
 						},
 					);

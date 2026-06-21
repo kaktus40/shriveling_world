@@ -3,6 +3,7 @@ export interface WorkspaceSyntheticPreset {
 	readonly cityLinksText: string;
 }
 
+/** Public export documented for Typedoc. */
 export function buildRandomSyntheticPreset(cityCount: number, linksPerCity: number): WorkspaceSyntheticPreset {
 	return buildSyntheticPreset(cityCount, linksPerCity, (cityIndex, linkIndex) => {
 		const lon = -Math.PI + Math.random() * Math.PI * 2;
@@ -16,6 +17,7 @@ export function buildRandomSyntheticPreset(cityCount: number, linksPerCity: numb
 	});
 }
 
+/** Public export documented for Typedoc. */
 export function buildCorridorSyntheticPreset(cityCount: number, linksPerCity: number): WorkspaceSyntheticPreset {
 	const span = Math.max(1, cityCount - 1);
 	return buildSyntheticPreset(cityCount, linksPerCity, (cityIndex, linkIndex) => {
@@ -31,6 +33,7 @@ export function buildCorridorSyntheticPreset(cityCount: number, linksPerCity: nu
 	});
 }
 
+/** Public export documented for Typedoc. */
 export function buildClusterSyntheticPreset(cityCount: number, linksPerCity: number): WorkspaceSyntheticPreset {
 	const span = Math.max(1, cityCount - 1);
 	return buildSyntheticPreset(cityCount, linksPerCity, (cityIndex, linkIndex) => {

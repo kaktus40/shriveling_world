@@ -162,6 +162,7 @@ export async function computeWorkspaceDataset(
 	}
 }
 
+/** Public export documented for Typedoc. */
 export function createWorkspaceComputeSession(): ComputeSession {
 	return createComputeSession(createWorkspaceComputeBackendRegistry());
 }

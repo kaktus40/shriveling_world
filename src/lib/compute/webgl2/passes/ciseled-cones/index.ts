@@ -25,6 +25,7 @@ export interface WebGl2CiseledConePassResult {
 	readonly ciseledConeRimEcefBuffer?: WebGLBuffer;
 }
 
+/** Public export documented for Typedoc. */
 export async function runWebGl2CiseledConePass(
 	input: WebGl2CiseledConePassInput,
 ): Promise<WebGl2CiseledConePassResult> {

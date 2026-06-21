@@ -158,10 +158,11 @@ Responsibility:
 - consume the prepared country geometry;
 - consume the boundary / clipping decision;
 - apply the selected projection mix and settings;
-- emit the dense render-ready country geometry.
+- emit the dense render-ready country vertices already projected for Babylon.
 
 `final-countries-precompute` is the target final stage for the country layer.
-The provisional country projection kernel can remain internal preparation.
+The internal preparation kernels can remain auxiliary, but the final emission
+contract is canonical and Babylon-ready.
 
 ### 11. Babylon Rendering
 

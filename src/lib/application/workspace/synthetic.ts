@@ -54,6 +54,7 @@ export interface WorkspaceSyntheticHeuristicSummary {
 	readonly blockPrunedWins: number;
 }
 
+/** Public export documented for Typedoc. */
 export function benchmarkSyntheticAlphaAwareHeuristic(
 	input: WorkspaceSyntheticHeuristicInput,
 ): WorkspaceSyntheticHeuristicReport {

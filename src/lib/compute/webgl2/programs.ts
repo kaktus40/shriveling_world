@@ -132,6 +132,20 @@ export function createFinalConesProgram(
 	return linkTransformFeedbackProgram(gl, 'final cones', vertexShader, program);
 }
 
+/** Compiles the WebGL2 transform-feedback program for final country geometry. */
+export function createFinalCountriesProgram(
+	gl: WebGL2RenderingContext,
+	vertexShaderSource: string,
+): WebGLProgram {
+	const vertexShader = compileShader(gl, gl.VERTEX_SHADER, vertexShaderSource);
+	const program = gl.createProgram();
+	if (!program) {
+		throw new Error('WebGL2 final countries program creation failed');
+	}
+	gl.transformFeedbackVaryings(program, ['tf_projectedVertex'], gl.SEPARATE_ATTRIBS);
+	return linkTransformFeedbackProgram(gl, 'final countries', vertexShader, program);
+}
+
 /** Compiles the WebGL2 transform-feedback program for curve geometry. */
 export function createCurveGeometryProgram(
 	gl: WebGL2RenderingContext,

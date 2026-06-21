@@ -36,6 +36,7 @@ export interface WebGpuCurveGeometryPassResult {
 	readonly curveVertexPositions?: GpuBufferAllocation;
 }
 
+/** Public export documented for Typedoc. */
 export async function runWebGpuCurveGeometryPass(
 	input: WebGpuCurveGeometryPassInput,
 ): Promise<WebGpuCurveGeometryPassResult> {

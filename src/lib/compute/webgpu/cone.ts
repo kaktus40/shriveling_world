@@ -12,6 +12,7 @@ import { runWebGpuCiseledConePass } from './passes/ciseled-cones';
 /** Runs the WebGPU passes that build and compare the cone pipeline. */
 import { swapGpuDoubleBuffer } from '../runtime/double-buffer';
 
+/** Public export documented for Typedoc. */
 export async function runWebGpuConeStages(
         context: WebGpuComputeContext,
         result: ComputeResult,

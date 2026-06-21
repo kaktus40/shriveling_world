@@ -177,27 +177,22 @@ export interface CurveGeometryDispatchResources {
 /** Input bundle required by the final-country WGSL pass. */
 export interface FinalCountriesDispatchInput {
 	readonly countryGeometries: readonly CountryRenderPreGeometry[];
-}
-
-/** Flat geometry layout used to reconstruct one country after GPU copy/readback. */
-export interface FinalCountriesGeometryLayout {
-	readonly countryIndex: number;
-	readonly vertexOffset: number;
-	readonly vertexLength: number;
-	readonly uvOffset: number;
-	readonly uvLength: number;
-	readonly indexOffset: number;
-	readonly indexLength: number;
+	readonly projectionInit: number;
+	readonly projectionEnd: number;
+	readonly projectionPercent: number;
+	readonly projectionGlobeRadius: number;
+	readonly projectionEarthRadiusMeters: number;
+	readonly projectionReferenceLongitudeRadians: number;
+	readonly projectionReferenceLatitudeRadians: number;
+	readonly projectionReferenceHeightMeters: number;
+	readonly projectionStandardParallel1Radians: number;
+	readonly projectionStandardParallel2Radians: number;
+	readonly projectionZCoefficient: number;
 }
 
 /** WebGPU resources required by the final-country WGSL pass. */
 export interface FinalCountriesDispatchResources {
 	readonly inputVertices: GpuBufferAllocation;
-	readonly inputUvs: GpuBufferAllocation;
-	readonly inputIndices: GpuBufferAllocation;
 	readonly uniform: GpuBufferAllocation;
 	readonly outputVertices: GpuBufferAllocation;
-	readonly outputUvs: GpuBufferAllocation;
-	readonly outputIndices: GpuBufferAllocation;
-	readonly countryLayouts: readonly FinalCountriesGeometryLayout[];
 }

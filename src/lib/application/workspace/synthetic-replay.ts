@@ -5,6 +5,7 @@ export interface WorkspaceSyntheticHeuristicReplay {
 	readonly input: WorkspaceSyntheticHeuristicInput;
 }
 
+/** Public export documented for Typedoc. */
 export function serializeWorkspaceSyntheticHeuristicReplay(
 	input: WorkspaceSyntheticHeuristicInput,
 ): string {
@@ -18,6 +19,7 @@ export function serializeWorkspaceSyntheticHeuristicReplay(
 	);
 }
 
+/** Public export documented for Typedoc. */
 export function downloadWorkspaceSyntheticHeuristicReplay(input: WorkspaceSyntheticHeuristicInput): void {
 	if (typeof window === 'undefined') {
 		return;
@@ -31,10 +33,12 @@ export function downloadWorkspaceSyntheticHeuristicReplay(input: WorkspaceSynthe
 	window.URL.revokeObjectURL(url);
 }
 
+/** Public export documented for Typedoc. */
 export async function readWorkspaceSyntheticHeuristicReplayFile(file: File): Promise<string> {
 	return file.text();
 }
 
+/** Public export documented for Typedoc. */
 export function parseWorkspaceSyntheticHeuristicReplay(text: string): WorkspaceSyntheticHeuristicInput {
 	const parsed = JSON.parse(text) as Partial<WorkspaceSyntheticHeuristicReplay> | null;
 	if (!parsed || parsed.version !== 1 || !isRecord(parsed.input)) {

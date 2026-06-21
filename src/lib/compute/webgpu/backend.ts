@@ -145,6 +145,7 @@ export class WebGpuComputeBackend implements ComputeBackend {
 				result,
 				geojsonRun,
 				resources,
+				options.projection,
 				options,
 			);
 			extraTimings.push(boundaryPass.timing);

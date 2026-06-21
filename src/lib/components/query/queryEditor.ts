@@ -6,6 +6,7 @@ import {
 } from '$lib/application/query';
 import type { QueryGroup, QueryLeaf, QueryNode, QueryScalar } from '$lib/domain/query';
 
+/** Public export documented for Typedoc. */
 export function currentFieldForNode(
 	node: QueryNode,
 	fields: QueryFieldDefinition[],
@@ -16,6 +17,7 @@ export function currentFieldForNode(
 	return fields.find((field) => field.fieldKey === node.fieldKey) ?? fields[0];
 }
 
+/** Public export documented for Typedoc. */
 export function selectFieldNode(
 	node: QueryNode,
 	fields: QueryFieldDefinition[],
@@ -38,6 +40,7 @@ export function selectFieldNode(
 	};
 }
 
+/** Public export documented for Typedoc. */
 export function selectComparatorNode(
 	node: QueryNode,
 	fields: QueryFieldDefinition[],
@@ -61,6 +64,7 @@ export function selectComparatorNode(
 	};
 }
 
+/** Public export documented for Typedoc. */
 export function selectValueNode(
 	node: QueryNode,
 	fields: QueryFieldDefinition[],
@@ -76,6 +80,7 @@ export function selectValueNode(
 	};
 }
 
+/** Public export documented for Typedoc. */
 export function toggleGroupTypeNode(node: QueryNode, type: 'AND' | 'OR'): QueryGroup | null {
 	if (node.nodeType !== 'group') {
 		return null;
@@ -87,6 +92,7 @@ export function toggleGroupTypeNode(node: QueryNode, type: 'AND' | 'OR'): QueryG
 	};
 }
 
+/** Public export documented for Typedoc. */
 export function createEmptyGroup(): QueryGroup {
 	return {
 		nodeType: 'group',
@@ -95,6 +101,7 @@ export function createEmptyGroup(): QueryGroup {
 	};
 }
 
+/** Public export documented for Typedoc. */
 export function createSyntheticField(fieldKey: string): QueryFieldDefinition {
 	return {
 		fieldKey,
@@ -109,6 +116,7 @@ export function createSyntheticField(fieldKey: string): QueryFieldDefinition {
 	};
 }
 
+/** Public export documented for Typedoc. */
 export function coerceValue(rawValue: string, valueType: QueryFieldDefinition['valueType']): QueryScalar {
 	if (rawValue === '') {
 		return '';
@@ -128,10 +136,12 @@ export function coerceValue(rawValue: string, valueType: QueryFieldDefinition['v
 	}
 }
 
+/** Public export documented for Typedoc. */
 export function isComparatorValueFree(node: QueryNode): boolean {
 	return node.nodeType === 'filter' && node.comparator !== 'empty' && node.comparator !== 'not empty';
 }
 
+/** Public export documented for Typedoc. */
 export function defaultLeafForField(field: QueryFieldDefinition): QueryLeaf {
 	return createLeafFromField(field);
 }

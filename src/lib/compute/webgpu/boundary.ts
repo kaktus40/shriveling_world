@@ -1,6 +1,6 @@
 import type { DatasetDiagnostic } from '../../domain/data';
 import type { ComputeResult, StageTiming } from '../core';
-import type { ComputeStage, ComputeOptions } from '../core/types';
+import type { ComputeProjectionOptions, ComputeStage, ComputeOptions } from '../core/types';
 import type { GpuBufferAllocation } from './buffers';
 import type { WebGpuComputeContext, WebGpuComputeResources } from './types';
 import { runWebGpuBoundaryRaycastPass } from './passes/boundary-algebre';
@@ -12,6 +12,7 @@ export async function runWebGpuBoundaryStages(
 	result: ComputeResult,
 	geojsonRun: ComputeResult['geojsonRuns'][number],
 	resources: WebGpuComputeResources,
+	projection?: ComputeProjectionOptions,
 	options: ComputeOptions = {},
 ): Promise<{
 	timing: StageTiming;
@@ -52,6 +53,10 @@ export async function runWebGpuBoundaryStages(
 			context,
 			geojsonRun,
 			resources,
+			options: {
+				...options,
+				projection,
+			},
 		});
 		finalCountries = finalCountriesPass.finalCountries;
 		extraTimings = [...(extraTimings ?? []), finalCountriesPass.timing];

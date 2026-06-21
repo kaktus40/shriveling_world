@@ -40,6 +40,7 @@ export interface WebGpuCiseledConePassResult {
 	readonly ciseledConeRimEcef?: GpuBufferAllocation;
 }
 
+/** Public export documented for Typedoc. */
 export async function runWebGpuCiseledConePass(
 	input: WebGpuCiseledConePassInput,
 ): Promise<WebGpuCiseledConePassResult> {

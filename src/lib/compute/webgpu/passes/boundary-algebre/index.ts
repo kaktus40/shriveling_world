@@ -40,6 +40,7 @@ export interface WebGpuBoundaryRaycastPassResult {
 	readonly townBoundaryEcefBuffer?: GPUBuffer;
 }
 
+/** Public export documented for Typedoc. */
 export async function runWebGpuBoundaryRaycastPass(
 	input: WebGpuBoundaryRaycastPassInput,
 ): Promise<WebGpuBoundaryRaycastPassResult> {

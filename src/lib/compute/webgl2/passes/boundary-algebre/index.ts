@@ -33,6 +33,7 @@ export interface WebGl2BoundaryRaycastPassResult {
 	readonly townBoundaryEcefBuffer?: WebGLBuffer;
 }
 
+/** Public export documented for Typedoc. */
 export async function runWebGl2BoundaryRaycastPass(
 	input: WebGl2BoundaryRaycastPassInput,
 ): Promise<WebGl2BoundaryRaycastPassResult> {

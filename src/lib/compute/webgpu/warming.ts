@@ -13,6 +13,7 @@ export interface WarmingOrchestratorDependencies {
     computeDynamicTown: typeof computeDynamicTownPrecomputeForYearCpu;
 }
 
+/** Public export documented for Typedoc. */
 export class WarmingOrchestrator {
     private cache = new Map<number, Float32Array>();
     private deps: WarmingOrchestratorDependencies;

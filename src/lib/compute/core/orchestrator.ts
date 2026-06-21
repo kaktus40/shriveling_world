@@ -16,6 +16,7 @@ export interface ComputeOrchestrator {
         computeFrame(input: ComputeInput, options?: ComputeOptions, request?: ComputeProfileRequest): Promise<ComputeResult>;
 }
 
+/** Public export documented for Typedoc. */
 export function createComputeOrchestrator(
         registry: ComputeBackendRegistry = createDefaultComputeBackendRegistry(),
 ): ComputeOrchestrator {

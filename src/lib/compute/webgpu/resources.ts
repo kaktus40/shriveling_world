@@ -47,7 +47,7 @@ export function createWebGpuComputeResources(device: GPUDevice): WebGpuComputeRe
 		code: `${projectionShaderSource}\n${finalConesShaderSource}`,
 	});
 	const finalCountriesModule = device.createShaderModule({
-		code: finalCountriesShaderSource,
+		code: `${projectionShaderSource}\n${finalCountriesShaderSource}`,
 	});
 	const boundaryModule = device.createShaderModule({
 		code: `${sharedMathShaderSource}\n${boundaryAlgebreShaderSource}`,

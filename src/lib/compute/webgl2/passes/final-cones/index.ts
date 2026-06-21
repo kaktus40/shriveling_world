@@ -41,6 +41,7 @@ export interface WebGl2FinalConesPassResult {
 	readonly diagnostics: DatasetDiagnostic[];
 }
 
+/** Public export documented for Typedoc. */
 export async function runWebGl2FinalConePass(
 	input: WebGl2FinalConesPassInput,
 ): Promise<WebGl2FinalConesPassResult> {

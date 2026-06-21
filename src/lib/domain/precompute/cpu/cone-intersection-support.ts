@@ -85,6 +85,7 @@ export function intersectRayTriangleDoubleSided(
 	return distanceMeters > minimumDistanceMeters && distanceMeters <= maximumDistanceMeters ? distanceMeters : undefined;
 }
 
+/** Public export documented for Typedoc. */
 export function validateInputs(staticInput: ConeIntersectionStaticInput, rawCones: RawConePrecompute): void {
 	if (!Number.isSafeInteger(rawCones.cityCount) || rawCones.cityCount < 0) {
 		throw new RangeError('cityCount must be a non-negative safe integer');
@@ -127,6 +128,7 @@ export function validateInputs(staticInput: ConeIntersectionStaticInput, rawCone
 	}
 }
 
+/** Public export documented for Typedoc. */
 export function validatePairInputs(staticInput: SymmetricConeIntersectionStaticInput, cityCount: number): void {
 	const pairCount = cityCount * cityCount;
 	if (
@@ -137,12 +139,14 @@ export function validatePairInputs(staticInput: SymmetricConeIntersectionStaticI
 	}
 }
 
+/** Public export documented for Typedoc. */
 export function validateBlockPruningValues(blockFaceCount: number): void {
 	if (!Number.isSafeInteger(blockFaceCount) || blockFaceCount < 1) {
 		throw new RangeError('blockFaceCount must be a strictly positive safe integer');
 	}
 }
 
+/** Public export documented for Typedoc. */
 export function readCitySummit(buffer: Float32Array, cityIndex: number, output: [number, number, number]): void {
 	const offset = cityIndex * CITY_NED2ECEF_MATRIX_STRIDE + 12;
 	output[0] = buffer[offset];
@@ -150,6 +154,7 @@ export function readCitySummit(buffer: Float32Array, cityIndex: number, output: 
 	output[2] = buffer[offset + 2];
 }
 
+/** Public export documented for Typedoc. */
 export function readRawRim(
 	rawCones: RawConePrecompute,
 	cityIndex: number,
@@ -162,6 +167,7 @@ export function readRawRim(
 	output[2] = rawCones.rawConeRimEcef[offset + 2];
 }
 
+/** Public export documented for Typedoc. */
 export function computeBlockEntryDistanceMeters(
 	rayOrigin: Vector3,
 	rayDirection: Vector3,
@@ -197,6 +203,7 @@ export function computeBlockEntryDistanceMeters(
 	return intersectRayAxisAlignedBoundingBoxEntryDistanceMeters(rayOrigin, rayDirection, [minX, minY, minZ], [maxX, maxY, maxZ]);
 }
 
+/** Public export documented for Typedoc. */
 export function intersectRayAxisAlignedBoundingBoxEntryDistanceMeters(
 	rayOrigin: Vector3,
 	rayDirection: Vector3,
@@ -239,6 +246,7 @@ function isFiniteVector(vector: Vector3): boolean {
 	return Number.isFinite(vector[0]) && Number.isFinite(vector[1]) && Number.isFinite(vector[2]);
 }
 
+/** Public export documented for Typedoc. */
 export function isPreferredIntersection(
 	distanceMeters: number,
 	neighborCityIndex: number,

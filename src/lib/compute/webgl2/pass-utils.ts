@@ -3,6 +3,7 @@ import type {
 } from './buffers';
 import type { ConeShape } from '../../domain/precompute';
 
+/** Public export documented for Typedoc. */
 export function bindRawConeAlphaTextures(
 	gl: WebGL2RenderingContext,
 	resources: WebGl2RawConeAlphaDispatchResources,
@@ -46,6 +47,7 @@ export function bindRawConeAlphaTextures(
 	gl.uniform1i(cityLinkOffsetsLocation, 0);
 }
 
+/** Public export documented for Typedoc. */
 export function shapeToCode(shape: ConeShape): number {
 	switch (shape) {
 		case 'road':

@@ -34,6 +34,7 @@ export interface WebGpuRawConeAlphaPassResult {
 	readonly coneAlphaBuffer?: GpuBufferAllocation;
 }
 
+/** Public export documented for Typedoc. */
 export async function runWebGpuRawConeAlphaPass(
 	input: WebGpuRawConeAlphaPassInput,
 ): Promise<WebGpuRawConeAlphaPassResult> {

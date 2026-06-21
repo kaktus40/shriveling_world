@@ -170,6 +170,36 @@ export interface WebGl2FinalConesDispatchResources {
 	readonly finalConeGeometryEcefContract: ComputeGpuBufferContract;
 }
 
+/** Input bundle required by the final-country WebGL2 pass. */
+export interface WebGl2FinalCountriesDispatchInput {
+	readonly countryGeometries: readonly import('../../domain/geojson').CountryRenderPreGeometry[];
+	readonly projectionInit: number;
+	readonly projectionEnd: number;
+	readonly projectionPercent: number;
+	readonly projectionGlobeRadius: number;
+	readonly projectionEarthRadiusMeters: number;
+	readonly projectionReferenceLongitudeRadians: number;
+	readonly projectionReferenceLatitudeRadians: number;
+	readonly projectionReferenceHeightMeters: number;
+	readonly projectionStandardParallel1Radians: number;
+	readonly projectionStandardParallel2Radians: number;
+	readonly projectionZCoefficient: number;
+}
+
+/** WebGL2 resources required by the final-country pass. */
+export interface WebGl2FinalCountriesDispatchResources {
+	readonly vertexArray: WebGLVertexArrayObject;
+	readonly program: WebGLProgram;
+	readonly inputVerticesBuffer: WebGLBuffer;
+	readonly outputVerticesBuffer: WebGLBuffer;
+	readonly uniformLocation: WebGLUniformLocation;
+	readonly projectionUniformLocation: WebGLUniformLocation;
+	readonly projectionSettingsALocation: WebGLUniformLocation;
+	readonly projectionSettingsBLocation: WebGLUniformLocation;
+	readonly inputVerticesContract: ComputeGpuBufferContract;
+	readonly outputVerticesContract: ComputeGpuBufferContract;
+}
+
 /** Input bundle required by the curve-geometry WebGL2 pass. */
 export interface WebGl2CurveGeometryDispatchInput extends CurveGeometryInput {
 	readonly earthRadiusMeters: number;
@@ -205,4 +235,4 @@ export interface WebGl2CurveGeometryDispatchResources {
 	readonly outputContract: ComputeGpuBufferContract;
 }
 
-export { createBoundaryAlgebreProgram, createCiseledConesProgram, createCurveGeometryProgram, createFinalConesProgram, createRawConeAlphasProgram, createCityNed2EcefProgram } from './programs';
+export { createBoundaryAlgebreProgram, createCiseledConesProgram, createCurveGeometryProgram, createFinalConesProgram, createFinalCountriesProgram, createRawConeAlphasProgram, createCityNed2EcefProgram } from './programs';

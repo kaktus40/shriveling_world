@@ -30,6 +30,7 @@ export interface WebGl2CurveGeometryPassResult {
 	readonly diagnostics: DatasetDiagnostic[];
 }
 
+/** Public export documented for Typedoc. */
 export async function runWebGl2CurveGeometryPass(
 	input: WebGl2CurveGeometryPassInput,
 ): Promise<WebGl2CurveGeometryPassResult> {

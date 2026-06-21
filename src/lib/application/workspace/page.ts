@@ -37,6 +37,7 @@ export interface WorkspacePageComputeRequest {
 	coneIntersectionStrategy: ComputeConeIntersectionStrategy;
 }
 
+/** Public export documented for Typedoc. */
 export async function loadWorkspacePageState(
 	fetcher: typeof fetch,
 	selectedDataset: string,
@@ -54,6 +55,7 @@ export async function loadWorkspacePageState(
 	};
 }
 
+/** Public export documented for Typedoc. */
 export async function computeWorkspacePageState(
 	workspace: WorkspaceDatasetSnapshot,
 	request: WorkspacePageComputeRequest,
@@ -72,6 +74,7 @@ export async function computeWorkspacePageState(
 	);
 }
 
+/** Public export documented for Typedoc. */
 export async function executeWorkspaceQuery(
 	queryWorker: QueryWorkerClient,
 	querySnapshot: QueryDatasetSnapshot,

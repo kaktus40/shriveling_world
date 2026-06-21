@@ -19,10 +19,11 @@ It should:
 - consume the prepared country geometry;
 - consume the boundary / clipping decision;
 - consume the selected projection mix and projection settings;
-- emit render-ready country geometry for Babylon.
+- emit render-ready country vertices already projected in Babylon display
+  space.
 
-The provisional `country-projection` kernel remains a preparatory step while
-the canonical final contract is being aligned.
+The final contract is now canonical. The `country-projection` preparation step
+may still exist internally, but it must not own the final render contract.
 
 ## Position In The Runtime
 
@@ -34,8 +35,9 @@ The target order is:
 4. `final-countries-precompute`
 5. Babylon mesh update
 
-`final-countries-precompute` is the stage that should become visible to the
-runtime matrix and to the replay rules once the code path is implemented.
+`final-countries-precompute` is the stage that should remain visible to the
+runtime matrix and to the replay rules. Its output is already ready for mesh
+injection.
 
 ## Input Model
 
@@ -60,7 +62,8 @@ to:
 - `curveVertexPositions` for curves.
 
 The exact buffer naming can remain a code-level decision, but the contract
-should remain final-stage oriented and render-ready.
+should remain final-stage oriented and render-ready. Babylon should receive the
+vertices directly and must not reapply the projection mix.
 
 ## Babylon Consumption
 

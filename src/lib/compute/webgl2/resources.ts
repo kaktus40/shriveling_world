@@ -1,5 +1,6 @@
 import cityNed2EcefVertexShaderSource from '../kernels/city-ned2ecef/webgl2.vert?raw';
 import boundaryAlgebreVertexShaderSource from '../kernels/boundary-algebre/webgl2.vert?raw';
+import finalCountriesVertexShaderSource from '../kernels/final-countries/webgl2.vert?raw';
 import projectionWebGl2ShaderSource from '../kernels/shared/projection/webgl2.glsl?raw';
 import sharedMathWebGl2ShaderSource from '../kernels/shared/math/webgl2.glsl?raw';
 import rayIntersectTriangleWebGl2ShaderSource from '../kernels/shared/ray-intersect-triangle/webgl2.glsl?raw';
@@ -12,6 +13,7 @@ import {
 	createCurveGeometryProgram,
 	createCiseledConesProgram,
 	createFinalConesProgram,
+	createFinalCountriesProgram,
 	createRawConeAlphasProgram,
 } from './buffers';
 import { composeWebGl2VertexShaderSource } from './programs';
@@ -41,6 +43,10 @@ export function createWebGl2ComputeResources(gl: WebGL2RenderingContext): WebGl2
 		gl,
 		composeWebGl2VertexShaderSource(projectionWebGl2ShaderSource, finalConesVertexShaderSource),
 	);
+	const finalCountriesProgram = createFinalCountriesProgram(
+		gl,
+		composeWebGl2VertexShaderSource(projectionWebGl2ShaderSource, finalCountriesVertexShaderSource),
+	);
 	const curveGeometryProgram = createCurveGeometryProgram(
 		gl,
 		composeWebGl2VertexShaderSource(projectionWebGl2ShaderSource, curveGeometryVertexShaderSource),
@@ -48,7 +54,7 @@ export function createWebGl2ComputeResources(gl: WebGL2RenderingContext): WebGl2
 
 	// Log compiled program keys to help confirm shader compilation at runtime.
 	try {
-		const programNames = ['city-ned2ecef','boundary-algebre','raw-cone-alphas','ciseled-cones','final-cones','curve-geometry'];
+		const programNames = ['city-ned2ecef','boundary-algebre','raw-cone-alphas','ciseled-cones','final-cones','final-countries','curve-geometry'];
 		console.debug(`WebGL2: compiled programs: ${programNames.join(', ')}`);
 	} catch {}
 
@@ -127,6 +133,7 @@ export function createWebGl2ComputeResources(gl: WebGL2RenderingContext): WebGl2
 			['raw-cone-alphas', rawConeAlphaProgram],
 			['ciseled-cones', ciseledConesProgram],
 			['final-cones', finalConesProgram],
+			['final-countries', finalCountriesProgram],
 			['curve-geometry', curveGeometryProgram],
 		]),
 		framebufferCache: new Map(),

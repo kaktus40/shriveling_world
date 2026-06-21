@@ -88,9 +88,11 @@ instead of rebuilding the backend for every year or projection change.
 - Babylon support probing must use a throwaway canvas and never consume the
   render canvas itself, otherwise the viewport can self-sabotage its own
   context creation;
-- `final-cones` and `final-countries` are the places where projection formulas
-  are applied for their respective final display layers, but the session that
-  drives them must remain alive between recomputations.
+- `final-cones`, `final-countries` and `final-curves` are the places where
+  projection formulas are applied for their respective final display layers,
+  but the session that drives them must remain alive between recomputations.
+- the Babylon adapters must consume those final vertices directly; they should
+  not reproject country, cone, or curve payloads on the main thread.
 - the minimal replay stage for each user change is documented in the stage
   matrix and must drive the event handlers in `workspace` and `app`.
 - the replay matrix also documents the country-boundary final-stage decision and
@@ -140,12 +142,9 @@ instead of rebuilding the backend for every year or projection change.
 - the `curve-geometry` pass is live in WebGL2, WebGPU, and the application
   renderer; the open work is now parity validation and projection-contract
   cleanup rather than pass discovery;
-- the `country-projection` pass exists in WebGPU tests and backend code, but
-  it is still provisional because the result contract is not yet part of the
-  canonical final cone / boundary contract. It now keeps its own provisional
-  timing label (`country-projection-precompute`), and it should either be
-  promoted into the shared boundary/final contract or replaced by the target
-  `final-countries-precompute` stage if it remains auxiliary;
+- the `country-projection` helper remains an internal preparation step only;
+  the canonical country emission stage is `final-countries-precompute`, and
+  its vertices are consumed directly by the Babylon mesh adapter.
 - the remaining runtime TODO is not the presence of the adapter, but the
   eventual convergence of this adapter with the historical low-level event
   model so that the same fluid update semantics are preserved end to end.

@@ -24,6 +24,7 @@ export interface WebGl2CityMatrixPassResult {
 	readonly diagnostics: DatasetDiagnostic[];
 }
 
+/** Public export documented for Typedoc. */
 export async function runWebGl2CityMatrixPass(
 	input: WebGl2CityMatrixPassInput,
 ): Promise<WebGl2CityMatrixPassResult> {

@@ -27,6 +27,7 @@ export interface WebGpuCountryProjectionPassResult {
     readonly projectedVertices: GpuBufferAllocation;
 }
 
+/** Public export documented for Typedoc. */
 export async function runWebGpuCountryProjectionPass(
     input: WebGpuCountryProjectionPassInput,
 ): Promise<WebGpuCountryProjectionPassResult> {
