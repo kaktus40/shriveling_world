@@ -1,4 +1,5 @@
 import type { CityNed2EcefDispatchResources, GpuBufferUsageFlags } from '../../buffers';
+import { createComputeGpuBufferContract } from '../../../gpu';
 
 /** Input bundle required by the city NED-to-ECEF WGSL pass. */
 export interface CityNed2EcefDispatchInput {
@@ -32,38 +33,26 @@ export function createCityNed2EcefDispatchResources(
 	return {
 		input: {
 			buffer: inputBuffer,
-			contract: {
-				name: 'cityLonLatRadians',
-				elementType: 'float32',
-				strideBytes: 2 * Float32Array.BYTES_PER_ELEMENT,
-				count: input.cityCount,
+			contract: createComputeGpuBufferContract('cityLonLatRadians', input.cityCount, 'float32', 2 * Float32Array.BYTES_PER_ELEMENT, {
 				angularUnit: 'radians',
 				coordinateOrder: 'longitude-latitude',
 				notes: ['PreparedDataset.cityLonLatRadians input for city NED-to-ECEF'],
-			},
+			}),
 		},
 		output: {
 			buffer: outputBuffer,
-			contract: {
-				name: 'cityNed2EcefMatrices',
-				elementType: 'float32',
-				strideBytes: 16 * Float32Array.BYTES_PER_ELEMENT,
-				count: input.cityCount,
+			contract: createComputeGpuBufferContract('cityNed2EcefMatrices', input.cityCount, 'float32', 16 * Float32Array.BYTES_PER_ELEMENT, {
 				linearUnit: 'meters',
 				coordinateOrder: 'ecef',
 				notes: ['Column-major NED-to-ECEF matrices per city'],
-			},
+			}),
 		},
 		uniform: {
 			buffer: uniformBuffer,
-			contract: {
-				name: 'earthRadiusMeters',
-				elementType: 'float32',
-				strideBytes: 4 * Float32Array.BYTES_PER_ELEMENT,
-				count: 1,
+			contract: createComputeGpuBufferContract('earthRadiusMeters', 1, 'float32', 4 * Float32Array.BYTES_PER_ELEMENT, {
 				linearUnit: 'meters',
 				notes: ['Uniform scalar aligned to vec4<f32>'],
-			},
+			}),
 		},
 	};
 }

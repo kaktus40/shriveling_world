@@ -3,6 +3,7 @@ import type {
 	RawConeAlphaDispatchInput,
 	RawConeAlphaDispatchResources,
 } from '../../buffers';
+import { createComputeGpuBufferContract } from '../../../gpu';
 import { getOrCreateGpuDoubleBuffer } from '../../../runtime/double-buffer';
 
 /** Creates the GPU allocations required by the raw-cone alpha WGSL pass. */
@@ -59,79 +60,51 @@ export function createRawConeAlphaDispatchResources(
 	return {
 		cityLinkOffsets: {
 			buffer: cityLinkOffsetsBuffer,
-			contract: {
-				name: 'cityLinkOffsets',
-				elementType: 'uint32',
-				strideBytes: Uint32Array.BYTES_PER_ELEMENT,
-				count: input.cityCount,
+			contract: createComputeGpuBufferContract('cityLinkOffsets', input.cityCount, 'uint32', Uint32Array.BYTES_PER_ELEMENT, {
 				notes: ['First compact link offset for every city'],
-			},
+			}),
 		},
 		cityLinkCounts: {
 			buffer: cityLinkCountsBuffer,
-			contract: {
-				name: 'cityLinkCounts',
-				elementType: 'uint32',
-				strideBytes: Uint32Array.BYTES_PER_ELEMENT,
-				count: input.cityCount,
+			contract: createComputeGpuBufferContract('cityLinkCounts', input.cityCount, 'uint32', Uint32Array.BYTES_PER_ELEMENT, {
 				notes: ['Number of compact links retained for every city'],
-			},
+			}),
 		},
 		cityLinkAzimuthRadians: {
 			buffer: cityLinkAzimuthBuffer,
-			contract: {
-				name: 'cityLinkAzimuthRadians',
-				elementType: 'float32',
-				strideBytes: Float32Array.BYTES_PER_ELEMENT,
-				count: input.cityLinkAzimuthRadians.length,
+			contract: createComputeGpuBufferContract('cityLinkAzimuthRadians', input.cityLinkAzimuthRadians.length, 'float32', Float32Array.BYTES_PER_ELEMENT, {
 				angularUnit: 'radians',
 				notes: ['Forward azimuth of each compact link'],
-			},
+			}),
 		},
 		cityLinkAlphaRadians: {
 			buffer: cityLinkAlphaBuffer,
-			contract: {
-				name: 'cityLinkAlphaRadians',
-				elementType: 'float32',
-				strideBytes: Float32Array.BYTES_PER_ELEMENT,
-				count: input.cityLinkAlphaRadians.length,
+			contract: createComputeGpuBufferContract('cityLinkAlphaRadians', input.cityLinkAlphaRadians.length, 'float32', Float32Array.BYTES_PER_ELEMENT, {
 				angularUnit: 'radians',
 				notes: ['Selected terrestrial alpha of each compact link'],
-			},
+			}),
 		},
 		cityFastestTerrestrialAlphaRadians: {
 			buffer: cityFastestTerrestrialAlphaBuffer,
-			contract: {
-				name: 'cityFastestTerrestrialAlphaRadians',
-				elementType: 'float32',
-				strideBytes: Float32Array.BYTES_PER_ELEMENT,
-				count: input.cityCount,
+			contract: createComputeGpuBufferContract('cityFastestTerrestrialAlphaRadians', input.cityCount, 'float32', Float32Array.BYTES_PER_ELEMENT, {
 				angularUnit: 'radians',
 				notes: ['Minimum terrestrial alpha per city'],
-			},
+			}),
 		},
 		uniform: {
 			buffer: uniformBuffer,
-			contract: {
-				name: 'rawConeAlphaUniforms',
-				elementType: 'float32',
-				strideBytes: 4 * Float32Array.BYTES_PER_ELEMENT,
-				count: 1,
+			contract: createComputeGpuBufferContract('rawConeAlphaUniforms', 1, 'float32', 4 * Float32Array.BYTES_PER_ELEMENT, {
 				angularUnit: 'radians',
 				linearUnit: 'meters',
 				notes: ['[roadAlphaRadians, attenuationRadians, shapeCode, azimuthSampleCount]'],
-			},
+			}),
 		},
 		coneAlphaRadians: {
 			buffer: outputBuffer,
-			contract: {
-				name: 'coneAlphaRadians',
-				elementType: 'float32',
-				strideBytes: Float32Array.BYTES_PER_ELEMENT,
-				count: input.cityCount * input.azimuthSampleCount,
+			contract: createComputeGpuBufferContract('coneAlphaRadians', input.cityCount * input.azimuthSampleCount, 'float32', Float32Array.BYTES_PER_ELEMENT, {
 				angularUnit: 'radians',
 				notes: ['Selected alpha per city and azimuth sample'],
-			},
+			}),
 		},
 	};
 }

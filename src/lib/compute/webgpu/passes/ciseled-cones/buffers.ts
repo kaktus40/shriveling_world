@@ -3,6 +3,7 @@ import type {
 	CiseledConesDispatchResources,
 	GpuBufferUsageFlags,
 } from '../../buffers';
+import { createComputeGpuBufferContract } from '../../../gpu';
 
 import { getOrCreateGpuDoubleBuffer } from '../../../runtime/double-buffer';
 
@@ -71,112 +72,72 @@ export function createCiseledConesDispatchResources(
 	return {
 		cityMatrices: {
 			buffer: cityMatricesBuffer,
-			contract: {
-				name: 'cityNed2EcefMatrices',
-				elementType: 'float32',
-				strideBytes: 16 * Float32Array.BYTES_PER_ELEMENT,
-				count: input.cityCount,
+			contract: createComputeGpuBufferContract('cityNed2EcefMatrices', input.cityCount, 'float32', 16 * Float32Array.BYTES_PER_ELEMENT, {
 				linearUnit: 'meters',
 				coordinateOrder: 'ecef',
 				notes: ['Column-major NED-to-ECEF matrices per city'],
-			},
+			}),
 		},
 		overlapCandidates: {
 			buffer: overlapCandidatesBuffer,
-			contract: {
-				name: 'overlapCandidates',
-				elementType: 'uint32',
-				strideBytes: Uint32Array.BYTES_PER_ELEMENT,
-				count: input.overlapCandidates.length,
+			contract: createComputeGpuBufferContract('overlapCandidates', input.overlapCandidates.length, 'uint32', Uint32Array.BYTES_PER_ELEMENT, {
 				notes: ['Dense overlap candidate indexes for every city'],
-			},
+			}),
 		},
 		overlapCandidateCounts: {
 			buffer: overlapCandidateCountsBuffer,
-			contract: {
-				name: 'overlapCandidateCounts',
-				elementType: 'uint32',
-				strideBytes: Uint32Array.BYTES_PER_ELEMENT,
-				count: input.overlapCandidateCounts.length,
+			contract: createComputeGpuBufferContract('overlapCandidateCounts', input.overlapCandidateCounts.length, 'uint32', Uint32Array.BYTES_PER_ELEMENT, {
 				notes: ['Number of valid candidate neighbors for every city'],
-			},
+			}),
 		},
 		rawConeRimEcef: {
 			buffer: rawConeRimBuffer,
-			contract: {
-				name: 'rawConeRimEcef',
-				elementType: 'float32',
-				strideBytes: 4 * Float32Array.BYTES_PER_ELEMENT,
-				count: input.cityCount * input.azimuthSampleCount,
+			contract: createComputeGpuBufferContract('rawConeRimEcef', input.cityCount * input.azimuthSampleCount, 'float32', 4 * Float32Array.BYTES_PER_ELEMENT, {
 				linearUnit: 'meters',
 				coordinateOrder: 'ecef',
 				notes: ['Raw cone rim positions in ECEF meters'],
-			},
+			}),
 		},
 		uniform: {
 			buffer: uniformBuffer,
-			contract: {
-				name: 'ciseledConeUniforms',
-				elementType: 'uint32',
-				strideBytes: 4 * Uint32Array.BYTES_PER_ELEMENT,
-				count: 1,
+			contract: createComputeGpuBufferContract('ciseledConeUniforms', 1, 'uint32', 4 * Uint32Array.BYTES_PER_ELEMENT, {
 				notes: ['[cityCount, azimuthSampleCount, neighborLimit, unused]'],
-			},
+			}),
 		},
 		heuristics: {
 			buffer: heuristicsBuffer,
-			contract: {
-				name: 'ciseledConeHeuristics',
-				elementType: 'float32',
-				strideBytes: 4 * Float32Array.BYTES_PER_ELEMENT,
-				count: 1,
+			contract: createComputeGpuBufferContract('ciseledConeHeuristics', 1, 'float32', 4 * Float32Array.BYTES_PER_ELEMENT, {
 				angularUnit: 'radians',
 				notes: ['[roadAlphaRadians, bilateralNeighborhoodFaceCount, alphaEpsilonRadians, unused]'],
-			},
+			}),
 		},
 		cityPairInvariants: {
 			buffer: cityPairInvariantsBuffer,
-			contract: {
-				name: 'cityPairInvariants',
-				elementType: 'float32',
-				strideBytes: 4 * Float32Array.BYTES_PER_ELEMENT,
-				count: input.cityPairInvariants.length / 4,
+			contract: createComputeGpuBufferContract('cityPairInvariants', input.cityPairInvariants.length / 4, 'float32', 4 * Float32Array.BYTES_PER_ELEMENT, {
 				notes: ['Ordered city-pair invariants sampled as a RGBA32F texture'],
-			},
+			}),
 		},
 		coneAlphaRadians: {
 			buffer: coneAlphaRadiansBuffer,
-			contract: {
-				name: 'coneAlphaRadians',
-				elementType: 'float32',
-				strideBytes: Float32Array.BYTES_PER_ELEMENT,
-				count: input.coneAlphaRadians.length,
+			contract: createComputeGpuBufferContract('coneAlphaRadians', input.coneAlphaRadians.length, 'float32', Float32Array.BYTES_PER_ELEMENT, {
 				angularUnit: 'radians',
 				notes: ['Raw cone alpha samples sampled as a R32F texture'],
-			},
+			}),
 		},
 		coneIntersectionDistanceMeters: {
 			buffer: distanceBuffer,
-			contract: {
-				name: 'coneIntersectionDistanceMeters',
-				elementType: 'float32',
-				strideBytes: Float32Array.BYTES_PER_ELEMENT,
-				count: input.cityCount * input.azimuthSampleCount,
+			contract: createComputeGpuBufferContract('coneIntersectionDistanceMeters', input.cityCount * input.azimuthSampleCount, 'float32', Float32Array.BYTES_PER_ELEMENT, {
 				linearUnit: 'meters',
 				notes: ['Minimum intersection distance per city and azimuth sample'],
-			},
+			}),
 		},
 		ciseledConeRimEcef: {
 			buffer: ciseledBuffer,
-			contract: {
-				name: 'ciseledConeRimEcef',
-				elementType: 'float32',
-				strideBytes: 4 * Float32Array.BYTES_PER_ELEMENT,
-				count: input.cityCount * input.azimuthSampleCount,
+			contract: createComputeGpuBufferContract('ciseledConeRimEcef', input.cityCount * input.azimuthSampleCount, 'float32', 4 * Float32Array.BYTES_PER_ELEMENT, {
 				linearUnit: 'meters',
 				coordinateOrder: 'ecef',
 				notes: ['Ciseled cone rim positions in ECEF meters'],
-			},
+			}),
 		},
 	};
 }

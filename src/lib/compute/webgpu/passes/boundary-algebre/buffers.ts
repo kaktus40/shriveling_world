@@ -3,6 +3,7 @@ import type {
 	BoundaryAlgebreDispatchResources,
 	GpuBufferUsageFlags,
 } from '../../buffers';
+import { createComputeGpuBufferContract } from '../../../gpu';
 
 /** Creates the GPU allocations required by the boundary raycast WGSL pass. */
 export function createBoundaryAlgebreDispatchResources(
@@ -64,102 +65,66 @@ export function createBoundaryAlgebreDispatchResources(
 	return {
 		cityMatrices: {
 			buffer: cityMatricesBuffer,
-			contract: {
-				name: 'cityNed2EcefMatrices',
-				elementType: 'float32',
-				strideBytes: 16 * Float32Array.BYTES_PER_ELEMENT,
-				count: input.cityCount,
+			contract: createComputeGpuBufferContract('cityNed2EcefMatrices', input.cityCount, 'float32', 16 * Float32Array.BYTES_PER_ELEMENT, {
 				linearUnit: 'meters',
 				coordinateOrder: 'ecef',
 				notes: ['Column-major NED-to-ECEF matrices per city'],
-			},
+			}),
 		},
 		cityContourIndexes: {
 			buffer: cityContourIndexesBuffer,
-			contract: {
-				name: 'cityContourIndexes',
-				elementType: 'int32',
-				strideBytes: Int32Array.BYTES_PER_ELEMENT,
-				count: input.cityCount,
+			contract: createComputeGpuBufferContract('cityContourIndexes', input.cityCount, 'int32', Int32Array.BYTES_PER_ELEMENT, {
 				notes: ['Dense city-to-contour association; -1 means no contour'],
-			},
+			}),
 		},
 		contourNVectors: {
 			buffer: contourNVectorBuffer,
-			contract: {
-				name: 'countryContourNVectorBuffer',
-				elementType: 'float32',
-				strideBytes: 4 * Float32Array.BYTES_PER_ELEMENT,
-				count: input.countryContourNVectorBuffer.length / 4,
+			contract: createComputeGpuBufferContract('countryContourNVectorBuffer', input.countryContourNVectorBuffer.length / 4, 'float32', 4 * Float32Array.BYTES_PER_ELEMENT, {
 				linearUnit: 'unitless',
 				coordinateOrder: 'ecef',
 				notes: ['Contour vertices converted to unit n-vectors'],
-			},
+			}),
 		},
 		contourOffsets: {
 			buffer: contourOffsetsBuffer,
-			contract: {
-				name: 'countryContourOffsets',
-				elementType: 'int32',
-				strideBytes: Int32Array.BYTES_PER_ELEMENT,
-				count: input.countryContourOffsets.length,
+			contract: createComputeGpuBufferContract('countryContourOffsets', input.countryContourOffsets.length, 'int32', Int32Array.BYTES_PER_ELEMENT, {
 				notes: ['Start offset of each contour in the packed contour buffers'],
-			},
+			}),
 		},
 		contourSizes: {
 			buffer: contourSizesBuffer,
-			contract: {
-				name: 'countryContourSizes',
-				elementType: 'int32',
-				strideBytes: Int32Array.BYTES_PER_ELEMENT,
-				count: input.countryContourSizes.length,
+			contract: createComputeGpuBufferContract('countryContourSizes', input.countryContourSizes.length, 'int32', Int32Array.BYTES_PER_ELEMENT, {
 				notes: ['Number of points per retained contour'],
-			},
+			}),
 		},
 		azimuthIntervals: {
 			buffer: azimuthBuffer,
-			contract: {
-				name: 'azimuthIntervals',
-				elementType: 'float32',
-				strideBytes: 2 * Float32Array.BYTES_PER_ELEMENT,
-				count: input.azimuthIntervalCount,
+			contract: createComputeGpuBufferContract('azimuthIntervals', input.azimuthIntervalCount, 'float32', 2 * Float32Array.BYTES_PER_ELEMENT, {
 				angularUnit: 'radians',
 				notes: ['Packed as [minRadians, maxRadians]'],
-			},
+			}),
 		},
 		uniform: {
 			buffer: uniformBuffer,
-			contract: {
-				name: 'boundaryUniforms',
-				elementType: 'float32',
-				strideBytes: 4 * Float32Array.BYTES_PER_ELEMENT,
-				count: 1,
+			contract: createComputeGpuBufferContract('boundaryUniforms', 1, 'float32', 4 * Float32Array.BYTES_PER_ELEMENT, {
 				linearUnit: 'meters',
 				notes: ['[earthRadiusMeters, cityCount, azimuthIntervalCount, contourCount]'],
-			},
+			}),
 		},
 		townBoundaryAngular: {
 			buffer: angularBuffer,
-			contract: {
-				name: 'townBoundaryAngular',
-				elementType: 'float32',
-				strideBytes: 4 * Float32Array.BYTES_PER_ELEMENT,
-				count: outputCount,
+			contract: createComputeGpuBufferContract('townBoundaryAngular', outputCount, 'float32', 4 * Float32Array.BYTES_PER_ELEMENT, {
 				angularUnit: 'radians',
 				notes: ['[longitudeRadians, latitudeRadians, angularDistanceRadians, validFlag]'],
-			},
+			}),
 		},
 		townBoundaryEcef: {
 			buffer: ecefBuffer,
-			contract: {
-				name: 'townBoundaryEcef',
-				elementType: 'float32',
-				strideBytes: 4 * Float32Array.BYTES_PER_ELEMENT,
-				count: outputCount,
+			contract: createComputeGpuBufferContract('townBoundaryEcef', outputCount, 'float32', 4 * Float32Array.BYTES_PER_ELEMENT, {
 				linearUnit: 'meters',
 				coordinateOrder: 'ecef',
 				notes: ['[xMeters, yMeters, zMeters, validFlag]'],
-			},
+			}),
 		},
 	};
 }

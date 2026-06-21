@@ -4,6 +4,7 @@ import type {
 	GpuBufferAllocation,
 	GpuBufferUsageFlags,
 } from '../../buffers';
+import { createComputeGpuBufferContract } from '../../../gpu';
 import { flattenCountryVertices } from '../../../shared/final-country-geometry';
 
 /** Creates the GPU allocations required by the final-country WGSL pass. */
@@ -71,33 +72,33 @@ export function createFinalCountriesDispatchResources(
 	);
 
 	return {
-		inputVertices: bufferAllocation(inputVerticesBuffer, 'finalCountryInputVertices', inputVertices.length, 'Flattened geographic vertex scalars for the final-country GPU projection pass'),
+		inputVertices: bufferAllocation(
+			inputVerticesBuffer,
+			createComputeGpuBufferContract('finalCountryInputVertices', inputVertices.length, 'float32', Float32Array.BYTES_PER_ELEMENT, {
+				notes: ['Flattened geographic vertex scalars for the final-country GPU projection pass'],
+			}),
+		),
 		uniform: bufferAllocation(
 			uniformBuffer,
-			'finalCountriesUniforms',
-			1,
-			'[vertexCount, earthRadiusMeters, countryCount, globeRadius] for final country geometry emission',
-			{ elementType: 'float32', strideBytes: 64 },
+			createComputeGpuBufferContract('finalCountriesUniforms', 1, 'float32', 64, {
+				notes: ['[vertexCount, earthRadiusMeters, countryCount, globeRadius] for final country geometry emission'],
+			}),
 		),
-		outputVertices: bufferAllocation(outputVerticesBuffer, 'finalCountryOutputVertices', inputVertices.length, 'GPU output vertices projected into display space'),
+		outputVertices: bufferAllocation(
+			outputVerticesBuffer,
+			createComputeGpuBufferContract('finalCountryOutputVertices', inputVertices.length, 'float32', Float32Array.BYTES_PER_ELEMENT, {
+				notes: ['GPU output vertices projected into display space'],
+			}),
+		),
 	};
 }
 
 function bufferAllocation(
 	buffer: GPUBuffer,
-	name: string,
-	count: number,
-	notes: string,
-	overrides: Partial<Pick<GpuBufferAllocation['contract'], 'elementType' | 'strideBytes'>> = {},
+	contract: GpuBufferAllocation['contract'],
 ): GpuBufferAllocation {
 	return {
 		buffer,
-		contract: {
-			name,
-			elementType: overrides.elementType ?? 'float32',
-			strideBytes: overrides.strideBytes ?? Float32Array.BYTES_PER_ELEMENT,
-			count,
-			notes: [notes],
-		},
+		contract,
 	};
 }

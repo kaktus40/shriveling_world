@@ -65,3 +65,19 @@ export interface ComputeGpuBackendResources {
 	readonly pipeline: ComputeGpuPipelineContract;
 }
 
+/** Builds one canonical GPU buffer contract with optional semantic fields. */
+export function createComputeGpuBufferContract(
+	name: string,
+	count: number,
+	elementType: ComputeGpuElementType,
+	strideBytes: number,
+	options: Omit<Partial<ComputeGpuBufferContract>, 'name' | 'count' | 'elementType' | 'strideBytes'> = {},
+): ComputeGpuBufferContract {
+	return {
+		name,
+		count,
+		elementType,
+		strideBytes,
+		...options,
+	};
+}
