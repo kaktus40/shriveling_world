@@ -113,6 +113,7 @@ export interface CiseledConesDispatchResources {
 
 /** Input bundle required by the final-cones WGSL pass. */
 export interface FinalConesDispatchInput {
+	readonly rawConeRimEcef: GpuBufferAllocation;
 	readonly ciseledConeRimEcef: GpuBufferAllocation;
 	readonly townBoundaryAngular: GpuBufferAllocation;
 	readonly townBoundaryEcef: GpuBufferAllocation;
@@ -129,16 +130,19 @@ export interface FinalConesDispatchInput {
 	readonly projectionStandardParallel1Radians: number;
 	readonly projectionStandardParallel2Radians: number;
 	readonly projectionZCoefficient: number;
+	readonly finalConeRestrictionMode: number;
 }
 
 /** WebGPU resources required by the final-cones WGSL pass. */
 export interface FinalConesDispatchResources {
+	readonly rawConeRimEcef: GpuBufferAllocation;
 	readonly ciseledConeRimEcef: GpuBufferAllocation;
 	readonly townBoundaryAngular: GpuBufferAllocation;
 	readonly townBoundaryEcef: GpuBufferAllocation;
 	readonly uniform: GpuBufferAllocation;
 	readonly projection: GpuBufferAllocation;
 	readonly projectionSettings: GpuBufferAllocation;
+	readonly restrictionMode: GpuBufferAllocation;
 	readonly finalConeGeometryEcef: GpuBufferAllocation;
 }
 

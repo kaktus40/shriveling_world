@@ -1,14 +1,15 @@
 // Module compute worker (TypeScript)
 // Implements compute handlers by delegating to existing CPU compute functions.
 
-import { inspectDatasetFiles, resolveDatasetManifest, prepareDataset } from '../domain/data';
+import { inspectDatasetFiles, resolveDatasetManifest, prepareDataset } from '../lib/domain/data';
 import {
 	computeStaticTownPrecomputeCpu,
 	computeDynamicTownPrecomputeForYearCpu,
 	computeRawConePrecomputeCpu,
 	computeFinalConePrecomputeCpu,
 	computeFinalCurveVertexBufferCpu,
-} from '../domain/precompute';
+	prepareCurveGeometryInput,
+} from '../lib/domain/precompute';
 import { runCpuConeIntersectionStage } from '../lib/compute/cpu/cone';
 
 type WorkerRequest = {
@@ -79,11 +80,14 @@ self.addEventListener('message', async (ev: MessageEvent<WorkerRequest>) => {
 					(self as any).postMessage({ id, ok: true, type: 'result', payload: val }, []);
 					return;
 				}
-				case 'finalCurves': {
-					const val = computeFinalCurveVertexBufferCpu(payload.curvePrecompute, payload.options, payload.projection);
-					(self as any).postMessage({ id, ok: true, type: 'result', payload: val }, []);
-					return;
-				}
+					case 'finalCurves': {
+						const val = computeFinalCurveVertexBufferCpu(
+							prepareCurveGeometryInput(payload.curvePrecompute, payload.options),
+							payload.projection,
+						);
+						(self as any).postMessage({ id, ok: true, type: 'result', payload: val }, []);
+						return;
+					}
 				default: {
 					(self as any).postMessage({ id, ok: false, type: 'error', payload: 'unknown compute action' });
 					return;

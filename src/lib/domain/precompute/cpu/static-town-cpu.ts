@@ -76,7 +76,8 @@ export function computeCityPairInvariantsCpu(
 	options: CityPairPrecomputeOptions,
 ): CityPairInvariantBuffers {
 	validateCityInvariantBuffers(cityInvariants);
-	assertSectorCount(options.sectorCount);
+	const sectorCount = options.sectorCount ?? 360;
+	assertSectorCount(sectorCount);
 
 	const { cityCount, cityNed2EcefMatrices } = cityInvariants;
 	const pairCount = cityCount * cityCount;
@@ -104,13 +105,13 @@ export function computeCityPairInvariantsCpu(
 			cityPairInvariants[pairOffset] = forwardAzimuthRadians;
 			cityPairInvariants[pairOffset + 1] = reverseAzimuthRadians;
 			cityPairInvariants[pairOffset + 2] = angularDistanceRadians(nVectorA, nVectorB);
-			cityPairSectorIndexes[pairIndex] = computeAzimuthSectorIndex(forwardAzimuthRadians, options.sectorCount);
+			cityPairSectorIndexes[pairIndex] = computeAzimuthSectorIndex(forwardAzimuthRadians, sectorCount);
 		}
 	}
 
 	return {
 		cityCount,
-		sectorCount: options.sectorCount,
+		sectorCount,
 		cityPairInvariants,
 		cityPairSectorIndexes,
 	};

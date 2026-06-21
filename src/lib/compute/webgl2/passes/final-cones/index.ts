@@ -13,6 +13,7 @@ import {
 } from '../../buffers';
 import { createFinalConesDispatchResources } from './buffers';
 import type { WebGl2ComputeResources } from '../../types';
+import { encodeFinalConeRestrictionMode } from '../../../shared/final-cone-restriction';
 import {
 	DEFAULT_PROJECTION_SETTINGS,
 	type ProjectionMode,
@@ -23,6 +24,7 @@ export interface WebGl2FinalConesPassInput {
 	readonly gl: WebGL2RenderingContext;
 	readonly result: ComputeResult;
 	readonly geojsonRun: ComputeResult['geojsonRuns'][number];
+	readonly rawConeRimEcefBuffer: WebGLBuffer;
 	readonly ciseledConeRimEcefBuffer: WebGLBuffer;
 	readonly townBoundaryAngularBuffer: WebGLBuffer;
 	readonly townBoundaryEcefBuffer: WebGLBuffer;
@@ -31,6 +33,7 @@ export interface WebGl2FinalConesPassInput {
 	readonly projectionEnd?: ProjectionMode;
 	readonly projectionPercent?: number;
 	readonly projectionSettings?: ProjectionSettings;
+	readonly finalConeRestrictionMode?: 'raw' | 'country-only' | 'cones-only' | 'country-and-cones';
 }
 
 export interface WebGl2FinalConesPassResult {
@@ -89,6 +92,7 @@ export async function runWebGl2FinalConePass(
 
 	const program = input.resources.programCache?.get('final-cones') ?? createFinalConesProgram(input.gl, finalConesVertexShaderSource);
 	const dispatchResources = createFinalConesDispatchResources(input.gl, program, {
+		rawConeRimEcef: input.rawConeRimEcefBuffer,
 		ciseledConeRimEcef: input.ciseledConeRimEcefBuffer,
 		townBoundaryAngular: input.townBoundaryAngularBuffer,
 		townBoundaryEcef: input.townBoundaryEcefBuffer,
@@ -110,6 +114,7 @@ export async function runWebGl2FinalConePass(
 		projectionStandardParallel2Radians:
 			input.projectionSettings?.standardParallel2Radians ?? DEFAULT_PROJECTION_SETTINGS.standardParallel2Radians,
 		projectionZCoefficient: input.projectionSettings?.zCoefficient ?? DEFAULT_PROJECTION_SETTINGS.zCoefficient,
+		finalConeRestrictionMode: encodeFinalConeRestrictionMode(input.finalConeRestrictionMode ?? 'country-and-cones'),
 	});
 	const transformFeedback = input.gl.createTransformFeedback();
 	if (!transformFeedback) {
@@ -149,6 +154,10 @@ export async function runWebGl2FinalConePass(
 				input.projectionSettings?.zCoefficient ?? DEFAULT_PROJECTION_SETTINGS.zCoefficient,
 				0,
 				0,
+			);
+			input.gl.uniform1i(
+				dispatchResources.finalConeRestrictionModeLocation,
+				encodeFinalConeRestrictionMode(input.finalConeRestrictionMode ?? 'country-and-cones'),
 			);
 			bindFinalConesInputs(input.gl, dispatchResources);
 			input.gl.bindVertexArray(dispatchResources.vertexArray);
@@ -212,6 +221,11 @@ function bindFinalConesInputs(
 	resources: WebGl2FinalConesDispatchResources,
 ): void {
 	gl.bindVertexArray(resources.vertexArray);
+
+	gl.bindBuffer(gl.ARRAY_BUFFER, resources.rawConeRimEcefBuffer);
+	gl.enableVertexAttribArray(3);
+	gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 0, 0);
+	gl.vertexAttribDivisor?.(3, 1);
 
 	gl.bindBuffer(gl.ARRAY_BUFFER, resources.ciseledConeRimEcefBuffer);
 	gl.enableVertexAttribArray(0);

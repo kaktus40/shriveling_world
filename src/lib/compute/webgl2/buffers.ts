@@ -130,6 +130,7 @@ export interface WebGl2CiseledConesDispatchResources {
 
 /** Input bundle required by the final-cones WebGL2 pass. */
 export interface WebGl2FinalConesDispatchInput {
+	readonly rawConeRimEcef: WebGLBuffer;
 	readonly ciseledConeRimEcef: WebGLBuffer;
 	readonly townBoundaryAngular: WebGLBuffer;
 	readonly townBoundaryEcef: WebGLBuffer;
@@ -146,12 +147,14 @@ export interface WebGl2FinalConesDispatchInput {
 	readonly projectionStandardParallel1Radians: number;
 	readonly projectionStandardParallel2Radians: number;
 	readonly projectionZCoefficient: number;
+	readonly finalConeRestrictionMode: number;
 }
 
 /** WebGL2 resources required by the final-cones WebGL2 pass. */
 export interface WebGl2FinalConesDispatchResources {
 	readonly vertexArray: WebGLVertexArrayObject;
 	readonly program: WebGLProgram;
+	readonly rawConeRimEcefBuffer: WebGLBuffer;
 	readonly ciseledConeRimEcefBuffer: WebGLBuffer;
 	readonly townBoundaryAngularBuffer: WebGLBuffer;
 	readonly townBoundaryEcefBuffer: WebGLBuffer;
@@ -160,6 +163,7 @@ export interface WebGl2FinalConesDispatchResources {
 	readonly projectionUniformLocation: WebGLUniformLocation;
 	readonly projectionSettingsALocation: WebGLUniformLocation;
 	readonly projectionSettingsBLocation: WebGLUniformLocation;
+	readonly finalConeRestrictionModeLocation: WebGLUniformLocation;
 	readonly ciseledConeRimEcefContract: ComputeGpuBufferContract;
 	readonly townBoundaryAngularContract: ComputeGpuBufferContract;
 	readonly townBoundaryEcefContract: ComputeGpuBufferContract;

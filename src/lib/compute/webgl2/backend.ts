@@ -85,6 +85,9 @@ export class WebGl2ComputeBackend implements ComputeBackend {
 		const extraTimings: StageTiming[] = [...coneStages.extraTimings];
 		const compareDiagnostics: DatasetDiagnostic[] = [...coneStages.diagnostics];
 		this.#ciseledConeRimEcefBuffer = coneStages.ciseledConeRimEcefBuffer;
+		const rawConeRimEcefBuffer = result.rawCones
+			? createWebGl2BufferFromFloat32Array(this.ensureGl(), result.rawCones.rawConeRimEcef, 'webgl2-raw-cone-rim')
+			: null;
 		if (result.coneIntersections?.ciseledConeRimEcef) {
 			this.#annualCiseledRimCache.set(dynamicYear, result.coneIntersections.ciseledConeRimEcef);
 		}
@@ -105,6 +108,7 @@ export class WebGl2ComputeBackend implements ComputeBackend {
 				result,
 				geojsonRun,
 				resources,
+				rawConeRimEcefBuffer,
 				this.#ciseledConeRimEcefBuffer,
 				options.projection,
 				options,

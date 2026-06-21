@@ -117,6 +117,14 @@ export class WebGpuComputeBackend implements ComputeBackend {
 		const extraTimings: StageTiming[] = [...coneStages.extraTimings];
 		const compareDiagnostics: DatasetDiagnostic[] = [...coneStages.diagnostics];
 		const finalConeSource = coneStages.ciseledConeRimEcef ?? cachedCiseledRim ?? null;
+		const rawConeSource = result.rawCones
+			? createGpuBufferAllocationFromFloat32Array(
+					context.device,
+					result.rawCones.rawConeRimEcef,
+					'webgpu-raw-cone-rim',
+					'raw cone rim cache',
+				)
+			: null;
 
 		if (options.curve?.enabled === true && result.staticTown && result.curveGeometry) {
 			const curvePass = await runWebGpuCurveGeometryPass({
@@ -145,6 +153,7 @@ export class WebGpuComputeBackend implements ComputeBackend {
 					context,
 					result,
 					resources,
+					rawConeRim: rawConeSource ?? (finalConeSource as GpuBufferAllocation),
 					ciseledConeRim: finalConeSource,
 					townBoundaryAngular: boundaryPass.townBoundaryAngular,
 					townBoundaryEcef: boundaryPass.townBoundaryEcef,

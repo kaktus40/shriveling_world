@@ -13,17 +13,20 @@ export function createFinalConesDispatchResources(
 ): WebGl2FinalConesDispatchResources {
 	const vertexArray = gl.createVertexArray();
 	let finalConeGeometryEcefBuffer = gl.createBuffer();
+	const rawConeRimEcefBuffer = input.rawConeRimEcef;
 	const uniformLocation = gl.getUniformLocation(program, 'u_uniforms');
 	const projectionUniformLocation = gl.getUniformLocation(program, 'u_projection');
 	const projectionSettingsALocation = gl.getUniformLocation(program, 'u_projection_settings_a');
 	const projectionSettingsBLocation = gl.getUniformLocation(program, 'u_projection_settings_b');
+	const finalConeRestrictionModeLocation = gl.getUniformLocation(program, 'u_finalConeRestrictionMode');
 	if (
 		!vertexArray ||
 		!finalConeGeometryEcefBuffer ||
 		!uniformLocation ||
 		!projectionUniformLocation ||
 		!projectionSettingsALocation ||
-		!projectionSettingsBLocation
+		!projectionSettingsBLocation ||
+		!finalConeRestrictionModeLocation
 	) {
 		throw new Error('WebGL2 final cones resource allocation failed');
 	}
@@ -36,6 +39,11 @@ export function createFinalConesDispatchResources(
 	gl.enableVertexAttribArray(0);
 	gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
 	gl.vertexAttribDivisor?.(0, 1);
+
+	gl.bindBuffer(gl.ARRAY_BUFFER, rawConeRimEcefBuffer);
+	gl.enableVertexAttribArray(3);
+	gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 0, 0);
+	gl.vertexAttribDivisor?.(3, 1);
 
 	gl.bindBuffer(gl.ARRAY_BUFFER, input.townBoundaryAngular);
 	gl.enableVertexAttribArray(1);
@@ -64,6 +72,7 @@ export function createFinalConesDispatchResources(
 	return {
 		vertexArray,
 		program,
+		rawConeRimEcefBuffer,
 		ciseledConeRimEcefBuffer: input.ciseledConeRimEcef,
 		townBoundaryAngularBuffer: input.townBoundaryAngular,
 		townBoundaryEcefBuffer: input.townBoundaryEcef,
@@ -72,6 +81,7 @@ export function createFinalConesDispatchResources(
 		projectionUniformLocation,
 		projectionSettingsALocation,
 		projectionSettingsBLocation,
+		finalConeRestrictionModeLocation,
 		ciseledConeRimEcefContract: {
 			name: 'ciseledConeRimEcef',
 			elementType: 'float32',

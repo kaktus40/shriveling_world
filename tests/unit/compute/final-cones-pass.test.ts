@@ -23,10 +23,11 @@ test('runWebGpuFinalConesPass initializes pipeline correctly', async () => {
     const mockResult = { preparedDataset: { cityCount: 1 } } as ComputeResult;
     const mockBuffer = { buffer: {} as GPUBuffer } as GpuBufferAllocation;
 
-    const result = await runWebGpuFinalConesPass({
+	const result = await runWebGpuFinalConesPass({
         context: mockContext,
         result: mockResult,
         resources: mockResources,
+        rawConeRim: mockBuffer,
         ciseledConeRim: mockBuffer,
         townBoundaryAngular: mockBuffer,
         townBoundaryEcef: mockBuffer,

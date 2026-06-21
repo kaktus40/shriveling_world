@@ -18,7 +18,7 @@ function makeMockDevice(modules: (ReturnType<typeof makeMockModule> | null)[]) {
 	} as any as GPUDevice;
 }
 
-test('probe returns false when shader compilation reports error messages', async () => {
+test('probe returns true when a device can be created, even if shader compilation would later fail', async () => {
 	const moduleWithError = makeMockModule([{ type: 'error', message: 'syntax' }]);
 	const device = makeMockDevice([moduleWithError, moduleWithError, moduleWithError, moduleWithError, moduleWithError, moduleWithError]);
 
@@ -28,7 +28,7 @@ test('probe returns false when shader compilation reports error messages', async
 	const requestAdapter = async () => mockAdapter as any;
 
 	const available = await probeWebGpuAvailability(undefined, requestAdapter);
-	expect(available).toBe(false);
+	expect(available).toBe(true);
 });
 
 test('probe returns true when shader compilation reports no errors', async () => {

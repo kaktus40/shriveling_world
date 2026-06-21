@@ -82,7 +82,7 @@ cityCodeOri,cityCodeDes,transportModeCode,eYearBegin,eYearEnd
       preparedDataset,
     },
     geojsonEntries: [
-      { fileName: 'boundaries.geojson', geojson: { type: 'FeatureCollection', features: [] } },
+      { fileName: 'boundaries.geojson', geojson: { type: 'FeatureCollection' as const, features: [] } },
     ],
   };
 }

@@ -7,20 +7,28 @@ uniform vec4 u_uniforms;
 uniform vec4 u_projection;
 uniform vec4 u_projection_settings_a;
 uniform vec4 u_projection_settings_b;
+uniform int u_finalConeRestrictionMode;
 
 layout(location = 0) in vec4 a_ciseledConeRimEcef;
 layout(location = 1) in vec4 a_townBoundaryAngular;
 layout(location = 2) in vec4 a_townBoundaryEcef;
+layout(location = 3) in vec4 a_rawConeRimEcef;
 
 out vec4 tf_finalConeGeometryEcef;
 
 void main() {
 	float earthRadiusMeters = u_uniforms.x;
 	float globeRadius = u_uniforms.w;
-	float ciseledDistanceMeters = length(a_ciseledConeRimEcef.xyz);
+	vec3 sourcePoint = a_ciseledConeRimEcef.xyz;
+	bool useRawSource = u_finalConeRestrictionMode == 0 || u_finalConeRestrictionMode == 1;
+	if (useRawSource) {
+		sourcePoint = a_rawConeRimEcef.xyz;
+	}
+	float sourceDistanceMeters = length(sourcePoint);
 	float boundaryDistanceMeters = a_townBoundaryAngular.z * earthRadiusMeters;
-	vec3 selectedPoint = a_ciseledConeRimEcef.xyz;
-	if (a_townBoundaryAngular.w > 0.0 && boundaryDistanceMeters > 0.0 && boundaryDistanceMeters < ciseledDistanceMeters) {
+	vec3 selectedPoint = sourcePoint;
+	bool useBoundary = u_finalConeRestrictionMode == 1 || u_finalConeRestrictionMode == 3;
+	if (useBoundary && a_townBoundaryAngular.w > 0.0 && boundaryDistanceMeters > 0.0 && boundaryDistanceMeters < sourceDistanceMeters) {
 		selectedPoint = a_townBoundaryEcef.xyz;
 	}
 	vec3 projected = project_display_from_ecef(

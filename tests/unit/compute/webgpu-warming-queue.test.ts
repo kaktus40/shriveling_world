@@ -12,13 +12,15 @@ test('WarmingOrchestrator reorders queue based on focus year', async () => {
     const mockDeps = {
         runRawAlpha: vi.fn().mockResolvedValue({}),
         runCiseled: vi.fn().mockResolvedValue({ ciseledConeRimEcef: { buffer: {} as GPUBuffer } }),
-        readBack: vi.fn().mockResolvedValue(new Float32Array([1]))
+        readBack: vi.fn().mockResolvedValue(new Float32Array([1])),
+        computeDynamicTown: vi.fn().mockReturnValue({ year: 2005 } as any),
     };
 
     const orchestrator = new WarmingOrchestrator(mockContext, mockResources, mockResult, [2000, 2001, 2005, 2010], mockDeps);
     
     // Set focus to 2005 - await the call
-    await orchestrator.setFocusYear(2005);
+    orchestrator.setFocusYear(2005);
+    await new Promise((resolve) => setTimeout(resolve, 50));
     
     const cache = orchestrator.getCache();
     assert.ok(cache.has(2005));

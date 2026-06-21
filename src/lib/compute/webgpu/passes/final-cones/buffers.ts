@@ -22,6 +22,7 @@ export function createFinalConesDispatchResources(
 		outputSize,
 		usage.STORAGE | usage.COPY_SRC,
 	);
+	const rawConeRimEcef = input.rawConeRimEcef;
 
 	const uniformBuffer = device.createBuffer({
 		size: 16,
@@ -33,6 +34,10 @@ export function createFinalConesDispatchResources(
 	});
 	const projectionSettingsBuffer = device.createBuffer({
 		size: 32,
+		usage: usage.UNIFORM | usage.COPY_DST,
+	});
+	const restrictionModeBuffer = device.createBuffer({
+		size: 16,
 		usage: usage.UNIFORM | usage.COPY_DST,
 	});
 
@@ -60,8 +65,14 @@ export function createFinalConesDispatchResources(
 			0,
 		]),
 	);
+	device.queue.writeBuffer(
+		restrictionModeBuffer,
+		0,
+		new Float32Array([input.finalConeRestrictionMode, 0, 0, 0]),
+	);
 
 	return {
+		rawConeRimEcef,
 		ciseledConeRimEcef: input.ciseledConeRimEcef,
 		townBoundaryAngular: input.townBoundaryAngular,
 		townBoundaryEcef: input.townBoundaryEcef,
@@ -94,6 +105,16 @@ export function createFinalConesDispatchResources(
 				strideBytes: 4 * Float32Array.BYTES_PER_ELEMENT,
 				count: 2,
 				notes: ['[referenceLongitude, referenceLatitude, referenceHeight, standardParallel1, standardParallel2, zCoefficient, unused, unused] for final cone geometry emission'],
+			},
+		},
+		restrictionMode: {
+			buffer: restrictionModeBuffer,
+			contract: {
+				name: 'finalConeRestrictionMode',
+				elementType: 'float32',
+				strideBytes: 4 * Float32Array.BYTES_PER_ELEMENT,
+				count: 1,
+				notes: ['Canonical final cone restriction mode encoded as a scalar uniform'],
 			},
 		},
 		finalConeGeometryEcef: {

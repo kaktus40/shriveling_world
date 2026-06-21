@@ -31,6 +31,7 @@ import type {
 	DynamicTownPrecompute,
 	FinalCountryPrecompute,
 	FinalConePrecompute,
+	FinalConeRestrictionMode,
 	CurveGeometryOptions,
 	CurveVertexBuffer,
 	RawConePrecompute,
@@ -150,6 +151,7 @@ export interface ComputePrecomputeOptions {
 		readonly alphaAware?: Partial<AlphaAwareConeIntersectionOptions> &
 			Partial<Pick<AlphaAwareBlockPrunedConeIntersectionOptions, 'blockFaceCount' | 'pruningEnabled'>>;
 	};
+	readonly finalConeRestrictionMode?: FinalConeRestrictionMode;
 }
 
 /** Shared projection controls used by the final geometry emission stage. */

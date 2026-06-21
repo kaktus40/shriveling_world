@@ -8,8 +8,10 @@ struct FinalConeUniforms {
 @group(0) @binding(0) var<storage, read> ciseled_cone_rim_ecef: array<vec4<f32>>;
 @group(0) @binding(1) var<storage, read> town_boundary_angular: array<vec4<f32>>;
 @group(0) @binding(2) var<storage, read> town_boundary_ecef: array<vec4<f32>>;
-@group(0) @binding(3) var<uniform> uniforms: FinalConeUniforms;
-@group(0) @binding(4) var<storage, read_write> final_cone_geometry_ecef: array<vec4<f32>>;
+@group(0) @binding(3) var<storage, read> raw_cone_rim_ecef: array<vec4<f32>>;
+@group(0) @binding(4) var<uniform> restriction_mode: vec4<f32>;
+@group(0) @binding(5) var<uniform> uniforms: FinalConeUniforms;
+@group(0) @binding(6) var<storage, read_write> final_cone_geometry_ecef: array<vec4<f32>>;
 
 @compute @workgroup_size(64, 1, 1)
 fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
@@ -22,16 +24,23 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         }
 
         let ray_index = city_index * azimuth_sample_count + sample_index;
+        let mode = i32(restriction_mode.x);
+        let raw_rim = raw_cone_rim_ecef[ray_index];
         let ciseled = ciseled_cone_rim_ecef[ray_index];
         let boundary_angular = town_boundary_angular[ray_index];
         let boundary = town_boundary_ecef[ray_index];
-        
-        let ciseled_distance = length(ciseled.xyz);
-        let boundary_distance = boundary_angular.z * uniforms.values.x;
-        
+
         var final_rim = ciseled;
-        if (boundary_angular.w > 0.0 && boundary_distance > 0.0 && boundary_distance < ciseled_distance) {
-                final_rim = vec4<f32>(boundary.xyz, 1.0);
+        if (mode == 0 || mode == 1) {
+                final_rim = raw_rim;
+        }
+
+        if (mode == 1 || mode == 3) {
+                let source_distance = length(final_rim.xyz);
+                let boundary_distance = boundary_angular.z * uniforms.values.x;
+                if (boundary_angular.w > 0.0 && boundary_distance > 0.0 && boundary_distance < source_distance) {
+                        final_rim = vec4<f32>(boundary.xyz, 1.0);
+                }
         }
 
         let projected = project_display_from_ecef(

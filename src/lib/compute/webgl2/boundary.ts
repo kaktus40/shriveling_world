@@ -12,6 +12,7 @@ export async function runWebGl2BoundaryStages(
 	result: ComputeResult,
 	geojsonRun: ComputeResult['geojsonRuns'][number],
 	resources: WebGl2ComputeResources,
+	rawConeRimEcefBuffer: WebGLBuffer | null,
 	ciseledConeRimEcefBuffer: WebGLBuffer | null,
 	projection?: ComputeProjectionOptions,
 	options: ComputeOptions = {},
@@ -65,6 +66,9 @@ export async function runWebGl2BoundaryStages(
 			gl,
 			result,
 			geojsonRun,
+			rawConeRimEcefBuffer: rawConeRimEcefBuffer ?? (() => {
+				throw new Error('WebGL2 raw cone rim buffer unavailable');
+			})(),
 			ciseledConeRimEcefBuffer,
 			townBoundaryAngularBuffer: boundaryPass.townBoundaryAngularBuffer ?? (() => {
 				throw new Error('WebGL2 boundary angular buffer unavailable');

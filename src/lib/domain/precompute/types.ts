@@ -52,7 +52,7 @@ export interface KnownCurveEdge {
 /** Options controlling ordered city-pair invariant computation. */
 export interface CityPairPrecomputeOptions {
 	/** Number of equal azimuth sectors covering `[0, 2 PI)`. */
-	sectorCount: number;
+	sectorCount?: number;
 }
 
 /** Options controlling the complete static-town CPU precompute. */
@@ -117,6 +117,13 @@ export interface CurveControlBuffers {
 
 /** Supported vertical placements for render-ready curve geometry. */
 export type CurvePosition = 'above' | 'below' | 'below-when-possible' | 'stick-to-cone';
+
+/** Canonical final-cone restriction mode shared by CPU and GPU backends. */
+export type FinalConeRestrictionMode =
+	| 'raw'
+	| 'country-only'
+	| 'cones-only'
+	| 'country-and-cones';
 
 /** Number of float values used by one aligned curve geometry vertex. */
 export const CURVE_GEOMETRY_VERTEX_STRIDE = 4;

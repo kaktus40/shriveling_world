@@ -1,7 +1,7 @@
 import type { ComputeResult } from '$lib/compute';
 import { EARTH_RADIUS_METERS } from '$lib/shared';
 import { APP_GLOBE_RADIUS } from './geometry';
-import { projectAppGeographicPoint } from './projection';
+import { projectAppEcefPoint, projectAppGeographicPoint } from './projection';
 import type { AppProjectionMode } from './page';
 import type { WorkspaceCitySummary } from '$lib/application/workspace';
 
@@ -16,6 +16,7 @@ export interface AppPolylineDescriptor {
         readonly name: string;
         readonly bufferOffset: number;
         readonly pointCount: number;
+        readonly points: readonly AppPoint3[];
         readonly closed?: boolean;
 }
 
@@ -47,6 +48,7 @@ export interface AppConeMeshDescriptor {
         readonly apex: AppPoint3;
         readonly bufferOffset: number;
         readonly sampleCount: number;
+        readonly rimPoints: readonly AppPoint3[];
 }
 
 const ecefScale = APP_GLOBE_RADIUS / EARTH_RADIUS_METERS;
@@ -75,6 +77,21 @@ export function buildAppBusinessLayers(
                 const boundaryColor: AppColor3 = isFocused ? [0.7, 0.9, 1] : [0.58, 0.8, 0.96];
                 const boundaryOpacity = isFocused ? 0.86 : 0.66;
                 if (geojsonRun.boundaryRaycast) {
+                        const points: AppPoint3[] = [];
+                        const boundary = geojsonRun.boundaryRaycast.townBoundaryEcef;
+                        for (let offset = 0; offset < boundary.length; offset += 4) {
+                                points.push(projectAppEcefPoint(
+                                        boundary[offset],
+                                        boundary[offset + 1],
+                                        boundary[offset + 2],
+                                        projectionStart,
+                                        projectionEnd,
+                                        projectionPercent,
+                                ));
+                        }
+                        if (points.length > 1) {
+                                points.push(points[0]);
+                        }
                         layers.push({
                                 name: `boundary-${runIndex}-${geojsonRun.fileName}`,
                                 color: boundaryColor,
@@ -83,6 +100,7 @@ export function buildAppBusinessLayers(
                                         name: `boundary-${runIndex}`,
                                         bufferOffset: 0, // Need actual offset calculation
                                         pointCount: geojsonRun.boundaryRaycast.azimuthIntervalCount,
+                                        points,
                                         closed: true
                                 }],
                         });
@@ -90,6 +108,14 @@ export function buildAppBusinessLayers(
         }
 
         if (result.curveGeometry) {
+                const points: AppPoint3[] = [];
+                for (let offset = 0; offset < result.curveGeometry.positions.length; offset += 4) {
+                        points.push([
+                                result.curveGeometry.positions[offset] * ecefScale,
+                                result.curveGeometry.positions[offset + 1] * ecefScale,
+                                result.curveGeometry.positions[offset + 2] * ecefScale,
+                        ]);
+                }
                 layers.push({
                         name: 'curve-geometry',
                         color: [0.37, 0.89, 0.65],
@@ -98,6 +124,7 @@ export function buildAppBusinessLayers(
                                 name: 'curves',
                                 bufferOffset: 0, // Need actual offset calculation
                                 pointCount: result.curveGeometry.pointsPerCurve + 1,
+                                points,
                         }],
                 });
         }
@@ -196,6 +223,15 @@ export function buildAppConeMeshDescriptors(
                         const coneOpacity = isFocused ? 0.88 : 0.68;
                         
                         const bufferOffset = cityIndex * sampleCount * 16; 
+                        const rimPoints: AppPoint3[] = [];
+                        for (let sampleIndex = 0; sampleIndex < sampleCount; sampleIndex += 1) {
+                                const offset = bufferOffset + sampleIndex * 4;
+                                rimPoints.push([
+                                        finalCones.finalConeGeometryEcef[offset] * ecefScale,
+                                        finalCones.finalConeGeometryEcef[offset + 1] * ecefScale,
+                                        finalCones.finalConeGeometryEcef[offset + 2] * ecefScale,
+                                ]);
+                        }
 
                         descriptors.push({
                                 name: `final-cones-${runIndex}-${geojsonRun.fileName}-${city.cityIndex}`,
@@ -213,6 +249,7 @@ export function buildAppConeMeshDescriptors(
                                 ),
                                 bufferOffset,
                                 sampleCount,
+                                rimPoints,
                         });
                 }
         }

@@ -22,7 +22,7 @@ Cette liste detaille les actions techniques restantes pour finaliser la branche 
   - [ ] Si le kernel GPU est retenu, remplacer la simple finalisation GeoJSON par un dispatch réel WebGL2/WebGPU.
   - [ ] Harmoniser les timings, les diagnostics et les contrats de buffers entre CPU, WebGL2 et WebGPU.
 
-- [ ] **Mode canonique de sortie des cônes**
+- [ ] **Mode canonique partagé de sortie des cônes**
   - [ ] Ajouter un paramètre unique au kernel `final-cones` pour sélectionner le niveau de restriction à appliquer.
   - [ ] Couvrir les 4 modes attendus par l’IHM et les profils techniques:
     - [ ] cônes libres, équivalent `raw-cones`;

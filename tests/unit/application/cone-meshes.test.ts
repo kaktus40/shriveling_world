@@ -26,6 +26,11 @@ test('AppConeMeshController reads correctly from global buffer', () => {
         apex: [0, 0, 0],
         bufferOffset: 4, // Starts after Point 0
         sampleCount: 3,
+        rimPoints: [
+            [1, 2, 3],
+            [4, 5, 6],
+            [7, 8, 9],
+        ],
     };
 
     // This will throw if the mesh creation logic is broken,

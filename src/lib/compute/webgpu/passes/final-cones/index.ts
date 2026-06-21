@@ -5,11 +5,13 @@ import { measureAsyncStage } from '../../../core/timing';
 import type { WebGpuComputeContext, WebGpuComputeResources } from '../../types';
 import { type GpuBufferAllocation } from '../../buffers';
 import { getGpuBufferUsage } from '../../../shared/compute';
+import { encodeFinalConeRestrictionMode } from '../../../shared/final-cone-restriction';
 
 export interface WebGpuFinalConesPassInput {
     readonly context: WebGpuComputeContext;
     readonly result: ComputeResult;
     readonly resources: WebGpuComputeResources;
+    readonly rawConeRim: GpuBufferAllocation;
     readonly ciseledConeRim: GpuBufferAllocation;
     readonly townBoundaryAngular: GpuBufferAllocation;
     readonly townBoundaryEcef: GpuBufferAllocation;
@@ -40,6 +42,7 @@ export async function runWebGpuFinalConesPass(
 
     const cityCount = input.result.preparedDataset.cityCount;
     const azimuthSampleCount = input.result.rawCones?.azimuthSampleCount ?? 360;
+    const finalConeRestrictionMode = encodeFinalConeRestrictionMode(input.options.finalConeRestrictionMode ?? 'country-and-cones');
     
     // Output Buffer
     const finalConeGeometryEcef = device.createBuffer({
@@ -50,6 +53,10 @@ export async function runWebGpuFinalConesPass(
     // Uniform buffer setup - FinalConeUniforms: 4 * vec4<f32> = 64 bytes
     const uniformBuffer = device.createBuffer({
         size: 64, 
+        usage: usage.UNIFORM | usage.COPY_DST,
+    });
+    const restrictionModeBuffer = device.createBuffer({
+        size: 16,
         usage: usage.UNIFORM | usage.COPY_DST,
     });
     
@@ -72,6 +79,7 @@ export async function runWebGpuFinalConesPass(
         0, 0
     ]);
     queue.writeBuffer(uniformBuffer, 0, uniformData);
+    queue.writeBuffer(restrictionModeBuffer, 0, new Float32Array([finalConeRestrictionMode, 0, 0, 0]));
 
     const bindGroup = device.createBindGroup({
         layout: pipeline.getBindGroupLayout(0),
@@ -79,8 +87,10 @@ export async function runWebGpuFinalConesPass(
             { binding: 0, resource: { buffer: input.ciseledConeRim.buffer } },
             { binding: 1, resource: { buffer: input.townBoundaryAngular.buffer } },
             { binding: 2, resource: { buffer: input.townBoundaryEcef.buffer } },
-            { binding: 3, resource: { buffer: uniformBuffer } },
-            { binding: 4, resource: { buffer: finalConeGeometryEcef } },
+            { binding: 3, resource: { buffer: input.rawConeRim.buffer } },
+            { binding: 4, resource: { buffer: restrictionModeBuffer } },
+            { binding: 5, resource: { buffer: uniformBuffer } },
+            { binding: 6, resource: { buffer: finalConeGeometryEcef } },
         ],
     });
 

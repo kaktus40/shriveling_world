@@ -120,7 +120,7 @@ test('pipelines/programs remain identical across session frames', async () => {
     { name: 'boundaries.geojson', text: JSON.stringify({ type: 'FeatureCollection', features: [] }) },
   ];
 
-  const geojsonSources = [{ fileName: 'boundaries.geojson', geojson: { type: 'FeatureCollection', features: [] } }];
+  const geojsonSources = [{ fileName: 'boundaries.geojson', geojson: { type: 'FeatureCollection' as const, features: [] } }];
 
   // full compute
   await session.computeFrame({ sourceFiles: files, geojsonSources }, { benchmark: true }, { preferred: 'webgl2', allowFallback: true });

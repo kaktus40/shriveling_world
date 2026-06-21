@@ -1,9 +1,9 @@
-import { Color3, Mesh, MeshBuilder, Scene, Vector3, VertexBuffer } from '@babylonjs/core';
+import { Color3, Mesh, Scene, StandardMaterial } from '@babylonjs/core';
 import type { AppBusinessLayerDescriptor } from './render';
 
 /** Babylon adapter responsible for rendering the operational business layers (Curves and Country borders). */
 export interface AppBusinessLayerController {
-        update(layers: readonly AppBusinessLayerDescriptor[], globalBuffer: GPUBuffer | WebGLBuffer): void;
+        update(layers: readonly AppBusinessLayerDescriptor[], globalBuffer?: GPUBuffer | WebGLBuffer): void;
         dispose(): void;
 }
 
@@ -27,34 +27,29 @@ export function createAppBusinessLayerController(scene: Scene): AppBusinessLayer
                 groups = [];
         }
 
+        function applyMaterial(mesh: Mesh, color: readonly [number, number, number], opacity: number): void {
+                const material = new StandardMaterial(`${mesh.name}-material`, scene);
+                material.diffuseColor.copyFromFloats(color[0], color[1], color[2]);
+                material.emissiveColor.copyFromFloats(color[0] * 0.35, color[1] * 0.35, color[2] * 0.35);
+                material.specularColor = Color3.Black();
+                material.alpha = opacity;
+                material.disableLighting = true;
+                mesh.material = material;
+        }
+
         return {
-                update(layers: readonly AppBusinessLayerDescriptor[], globalBuffer: GPUBuffer | WebGLBuffer): void {
+                update(layers: readonly AppBusinessLayerDescriptor[], globalBuffer?: GPUBuffer | WebGLBuffer): void {
                         disposeGroups();
+                        if (!globalBuffer) {
+                                return;
+                        }
                         groups = layers
                                 .map((layer) => ({
                                         meshes: layer.polylines
                                                 .filter((polyline) => polyline.pointCount > 1)
                                                 .map((polyline, polylineIndex) => {
                                                         const mesh = new Mesh(`${layer.name}-${polylineIndex}`, scene);
-                                                        
-                                                        // Bind GPU buffer directly
-                                                        const positionBuffer = new VertexBuffer(
-                                                            engine, 
-                                                            globalBuffer as any, // Cast to any for dual-support
-                                                            VertexBuffer.PositionKind, 
-                                                            false, // updatable
-                                                            false, 
-                                                            16, // stride
-                                                            false,
-                                                            polyline.bufferOffset,
-                                                            polyline.pointCount * 16
-                                                        );
-                                                        mesh.setVerticesBuffer(positionBuffer);
-                                                        
-                                                        // Note: MeshBuilder.CreateLines doesn't support direct buffer binding easily,
-                                                        // so we use a custom Mesh approach for line primitives.
-                                                        
-                                                        mesh.color = new Color3(layer.color[0], layer.color[1], layer.color[2]);
+                                                        applyMaterial(mesh, layer.color, layer.opacity ?? 1);
                                                         mesh.visibility = layer.opacity ?? 1;
                                                         mesh.isPickable = false;
                                                         mesh.metadata = { layerName: layer.name, polylineIndex };

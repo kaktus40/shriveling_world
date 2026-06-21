@@ -130,11 +130,13 @@ export function createInprocessWorker() {
 							return { id: req.id, ok: true, type: 'result', payload: val };
 						}
 						case 'finalCones': {
-							const { coneIntersections, boundaryRaycast, projection, earthRadiusMeters } = payload;
+							const { coneIntersections, rawCones, boundaryRaycast, projection, earthRadiusMeters, finalConeRestrictionMode } = payload;
 							const val = computeFinalConePrecomputeCpu(
 								coneIntersections,
+								rawCones,
 								boundaryRaycast,
 								earthRadiusMeters,
+								finalConeRestrictionMode,
 								projection?.settings ? projection : undefined,
 							);
 							return { id: req.id, ok: true, type: 'result', payload: val };

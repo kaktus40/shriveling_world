@@ -72,7 +72,7 @@ export async function computeWorkspaceDataset(
 	try {
 		// Log requested profile and dataset to help diagnose fallback behavior.
 		try {
-			console.debug('computeWorkspaceDataset: dataset=', workspace.pipeline.preparedDataset.datasetName,
+			console.debug('computeWorkspaceDataset: dataset=', workspace.datasetName,
 				'request=', request.profile ?? 'unset', 'forced=', request.forced ?? 'none');
 			// Ask the session which profile would be selected given the current registry and request.
 			const selection = await runtime.selectProfile({ preferred: request.profile, forced: request.forced, allowFallback: request.allowFallback ?? true });

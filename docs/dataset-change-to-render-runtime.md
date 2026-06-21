@@ -130,7 +130,7 @@ Responsibility:
   the annual cache;
 - consume the boundary buffers;
 - apply projection mix and projection settings;
-- apply the final cone restriction mode:
+- apply the shared final cone restriction mode for all cones in the frame:
   - `raw`;
   - `country-only`;
   - `cones-only`;
@@ -268,7 +268,7 @@ profile changes.
 | dataset | ingestion / base-network | The whole dataset contract changes. |
 | year | raw-cones-precompute | The yearly cache already exists, so only downstream passes need replay. |
 | projection mix | final-cones-precompute | Projection is applied at final cone emission. |
-| final cone restriction mode (`raw`, `country-only`, `cones-only`, `country-and-cones`) | final-cones-precompute | The restriction mode only changes the final cone emission contract, not the upstream yearly or boundary caches. |
+| shared final cone restriction mode (`raw`, `country-only`, `cones-only`, `country-and-cones`) | final-cones-precompute | The restriction mode only changes the final cone emission contract for all cones in the frame, not the upstream yearly or boundary caches. |
 | country projection mix / country finalization settings | final-countries-precompute | The country layer is finalized independently once the country contract is available. |
 | projection mix with curve visibility | final-curves-precompute | Curves consume the same selected projection slice. |
 | country boundary flag | final-cones-precompute | The country limit is decided at final emission. |

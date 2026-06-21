@@ -13,7 +13,7 @@ describe('WebGL2 boundary passFilter', () => {
     const dummyGeojsonRun = {} as any;
     const dummyResources = {} as any;
 
-    const res = await runWebGl2BoundaryStages(dummyGl, dummyResult, dummyGeojsonRun, dummyResources, null, undefined, {
+    const res = await runWebGl2BoundaryStages(dummyGl, dummyResult, dummyGeojsonRun, dummyResources, null, null, undefined, {
       passFilter: ['static-town-precompute'], // intentionally does not include geojson-boundary-raycast
     } as any);
 

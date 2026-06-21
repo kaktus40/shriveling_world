@@ -117,14 +117,18 @@ export class CpuComputeBackend implements ComputeBackend {
 		diagnostics.push(...preparedDataset.diagnostics);
 		const hasFilter = Array.isArray(options.passFilter);
 		const inFilter = (stage: string) => !hasFilter || (options.passFilter as readonly string[]).includes(stage as any);
+		const finalConeRestrictionMode = options.finalConeRestrictionMode ?? 'country-and-cones';
 		const needStaticTown =
 			inFilter('static-town-precompute') ||
 			inFilter('raw-cones-precompute') ||
 			inFilter('cone-intersections-precompute') ||
 			inFilter('final-cones-precompute') ||
 			inFilter('final-curves-precompute');
-		const needRawCones = inFilter('raw-cones-precompute');
-		const needConeIntersections = inFilter('cone-intersections-precompute');
+		const needRawCones = inFilter('raw-cones-precompute') || inFilter('final-cones-precompute');
+		const needConeIntersections =
+			inFilter('cone-intersections-precompute') ||
+			(inFilter('final-cones-precompute') &&
+				(finalConeRestrictionMode === 'cones-only' || finalConeRestrictionMode === 'country-and-cones'));
 		const needFinalCones = inFilter('final-cones-precompute');
 		const needFinalCountries = !hasFilter || inFilter('final-countries-precompute') || needFinalCones;
 		const needFinalCurves = inFilter('final-curves-precompute');
@@ -313,7 +317,7 @@ export class CpuComputeBackend implements ComputeBackend {
 			);
 		}
 
-		if ((needFinalCones || needFinalCurves) && coneIntersections) {
+		if (needFinalCones && rawCones) {
 			geojsonRuns = await Promise.all(
 				geojsonRuns.map(async (geojsonRun) => {
 					if (needFinalCones) {
@@ -329,9 +333,11 @@ export class CpuComputeBackend implements ComputeBackend {
 										payload: {
 											action: 'finalCones',
 											coneIntersections,
+											rawCones,
 											boundaryRaycast: geojsonRun.boundaryRaycast,
 											projection: options.projection,
 											earthRadiusMeters: EARTH_RADIUS_METERS,
+											finalConeRestrictionMode,
 										},
 									});
 									if (req.ok) {
@@ -341,9 +347,11 @@ export class CpuComputeBackend implements ComputeBackend {
 									// Fall through to the local reference implementation.
 								}
 								return computeFinalConePrecomputeCpu(
-									coneIntersections as ConeIntersectionOraclePrecompute,
+									coneIntersections,
+									rawCones as RawConePrecompute | undefined,
 									geojsonRun.boundaryRaycast,
 									EARTH_RADIUS_METERS,
+									finalConeRestrictionMode,
 									options.projection
 										? {
 												start: options.projection.start,
