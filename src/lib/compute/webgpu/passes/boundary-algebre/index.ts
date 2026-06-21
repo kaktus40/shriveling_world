@@ -9,7 +9,7 @@ import { EARTH_RADIUS_METERS } from '../../../../shared';
 import type { DatasetDiagnostic } from '../../../../domain/data';
 import { buildAzimuthIntervals, packAzimuthIntervals } from '../../../../domain/geojson';
 import type { ComputeResult, StageTiming } from '../../../core';
-import { measureAsyncStage } from '../../../core/timing';
+import { createZeroStageTiming, measureAsyncStage } from '../../../core/timing';
 import {
 	compareFloat32Buffers,
 	readBackFloat32Buffer,
@@ -46,14 +46,7 @@ export async function runWebGpuBoundaryRaycastPass(
 	const staticTown = input.result.staticTown;
 	if (!staticTown) {
 		return {
-			timing: {
-				stage: 'geojson-boundary-raycast',
-				scope: 'precompute',
-				profile: 'webgpu',
-				startedAtMs: 0,
-				endedAtMs: 0,
-				durationMs: 0,
-			},
+			timing: createZeroStageTiming('geojson-boundary-raycast', 'precompute', 'webgpu'),
 			diagnostics: [],
 		};
 	}
@@ -64,14 +57,7 @@ export async function runWebGpuBoundaryRaycastPass(
 	const contourCount = boundary.countryContourSizes.length;
 	if (cityCount <= 0 || azimuthSampleCount <= 0) {
 		return {
-			timing: {
-				stage: 'geojson-boundary-raycast',
-				scope: 'precompute',
-				profile: 'webgpu',
-				startedAtMs: 0,
-				endedAtMs: 0,
-				durationMs: 0,
-			},
+			timing: createZeroStageTiming('geojson-boundary-raycast', 'precompute', 'webgpu'),
 			diagnostics: [],
 		};
 	}

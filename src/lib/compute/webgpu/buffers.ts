@@ -1,6 +1,7 @@
 /** Public WebGPU compute buffer contracts. Implementation details live in pass-specific modules. */
 import type { ComputeGpuBufferContract } from '../gpu';
 import type { ConeShape, CurveGeometryInput } from '../../domain/precompute';
+import type { BoundaryPrecompute, CountryRenderPreGeometry } from '../../domain/geojson';
 
 /** Minimal GPU buffer usage flags required by the WebGPU migration helpers. */
 export interface GpuBufferUsageFlags {
@@ -171,4 +172,32 @@ export interface CurveGeometryDispatchResources {
 	readonly projection: GpuBufferAllocation;
 	readonly projectionSettings: GpuBufferAllocation;
 	readonly curveVertexPositions: GpuBufferAllocation;
+}
+
+/** Input bundle required by the final-country WGSL pass. */
+export interface FinalCountriesDispatchInput {
+	readonly countryGeometries: readonly CountryRenderPreGeometry[];
+}
+
+/** Flat geometry layout used to reconstruct one country after GPU copy/readback. */
+export interface FinalCountriesGeometryLayout {
+	readonly countryIndex: number;
+	readonly vertexOffset: number;
+	readonly vertexLength: number;
+	readonly uvOffset: number;
+	readonly uvLength: number;
+	readonly indexOffset: number;
+	readonly indexLength: number;
+}
+
+/** WebGPU resources required by the final-country WGSL pass. */
+export interface FinalCountriesDispatchResources {
+	readonly inputVertices: GpuBufferAllocation;
+	readonly inputUvs: GpuBufferAllocation;
+	readonly inputIndices: GpuBufferAllocation;
+	readonly uniform: GpuBufferAllocation;
+	readonly outputVertices: GpuBufferAllocation;
+	readonly outputUvs: GpuBufferAllocation;
+	readonly outputIndices: GpuBufferAllocation;
+	readonly countryLayouts: readonly FinalCountriesGeometryLayout[];
 }

@@ -5,6 +5,7 @@ The __shriveling world__ project aims at producing images of _geographical time-
 - A [scientific blog](https://timespace.hypotheses.org/) containing principles, reflections, references and images related to the project
 - An [__application__ with documentation](https://theworldisnotflat.github.io/shriveling_world/marks/index)
 - A [users forum](https://github.com/theworldisnotflat/shriveling_world/discussions)
+- A generated API reference in `docs/typedoc/` for the documented source tree of the migration worktree
 
 For citation please refer to [L’Hostis, A.; Abdou, F. _What is the Shape of Geographical Time-Space? A Three Dimensional Model made of Curves and Cones_. Int. J. Geo-Inf. 2021, 10(5), 340](https://doi.org/10.3390/ijgi10050340).
 

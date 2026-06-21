@@ -1,0 +1,19 @@
+{
+	"entryPoints": ["src"],
+	"entryPointStrategy": "expand",
+	"out": "docs/typedoc",
+	"tsconfig": "tsconfig.json",
+	"readme": "none",
+	"name": "Shriveling World Migration",
+	"exclude": [
+		"**/*.svelte",
+		"**/*.test.*",
+		"**/*.spec.*",
+		"**/tests/**",
+		"src/toStatic/**",
+		"src/lib/meshwriter.js"
+	],
+	"excludePrivate": true,
+	"excludeProtected": true,
+	"excludeInternal": true
+}

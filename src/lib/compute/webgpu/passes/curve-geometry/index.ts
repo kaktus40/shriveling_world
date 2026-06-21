@@ -9,7 +9,7 @@ import { EARTH_RADIUS_METERS } from '../../../../shared';
 import type { DatasetDiagnostic } from '../../../../domain/data';
 import { prepareCurveGeometryInput, prepareCurvePrecompute } from '../../../../domain/precompute';
 import type { ComputeOptions, ComputeResult, StageTiming } from '../../../core';
-import { measureAsyncStage } from '../../../core/timing';
+import { createZeroStageTiming, measureAsyncStage } from '../../../core/timing';
 import {
 	compareFloat32Buffers,
 	readBackFloat32Buffer,
@@ -43,14 +43,7 @@ export async function runWebGpuCurveGeometryPass(
 	const curveGeometry = input.result.curveGeometry;
 	if (!staticTown || !curveGeometry) {
 		return {
-			timing: {
-				stage: 'final-curves-precompute',
-				scope: 'precompute',
-				profile: 'webgpu',
-				startedAtMs: 0,
-				endedAtMs: 0,
-				durationMs: 0,
-			},
+			timing: createZeroStageTiming('final-curves-precompute', 'precompute', 'webgpu'),
 			diagnostics: [],
 		};
 	}
@@ -65,14 +58,7 @@ export async function runWebGpuCurveGeometryPass(
 
 	if (curveInput.curveCount <= 0) {
 		return {
-			timing: {
-				stage: 'final-curves-precompute',
-				scope: 'precompute',
-				profile: 'webgpu',
-				startedAtMs: 0,
-				endedAtMs: 0,
-				durationMs: 0,
-			},
+			timing: createZeroStageTiming('final-curves-precompute', 'precompute', 'webgpu'),
 			diagnostics: tagDiagnostics(curvePrecompute.diagnostics, 'webgpu'),
 		};
 	}

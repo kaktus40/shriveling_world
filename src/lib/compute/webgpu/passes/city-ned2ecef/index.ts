@@ -7,7 +7,7 @@ import {
 import { EARTH_RADIUS_METERS } from '../../../../shared';
 import type { DatasetDiagnostic } from '../../../../domain/data';
 import type { ComputeResult, StageTiming } from '../../../core';
-import { measureAsyncStage } from '../../../core/timing';
+import { createZeroStageTiming, measureAsyncStage } from '../../../core/timing';
 import {
 	compareFloat32Buffers,
 	readBackFloat32Buffer,
@@ -46,28 +46,14 @@ export async function runWebGpuCityMatrixPass(
 	const cityCount = prepared.cityCount;
 	if (input.resources.staticInvariants?.has("city-ned2ecef:matrices")) {
 		return {
-			timing: {
-				stage: "static-town-precompute",
-				scope: "precompute",
-				profile: "webgpu",
-				startedAtMs: 0,
-				endedAtMs: 0,
-				durationMs: 0,
-			},
+			timing: createZeroStageTiming("static-town-precompute", "precompute", "webgpu"),
 			diagnostics: [],
 			cityMatricesBuffer: { buffer: input.resources.staticInvariants.get("city-ned2ecef:matrices")!, contract: { name: "cityNed2EcefMatrices", elementType: "float32", strideBytes: 16 * Float32Array.BYTES_PER_ELEMENT, count: cityCount, linearUnit: "meters", coordinateOrder: "ecef" } as any },
 		};
 	}
 	if (cityCount <= 0) {
 		return {
-			timing: {
-				stage: 'static-town-precompute',
-				scope: 'precompute',
-				profile: 'webgpu',
-				startedAtMs: 0,
-				endedAtMs: 0,
-				durationMs: 0,
-			},
+			timing: createZeroStageTiming('static-town-precompute', 'precompute', 'webgpu'),
 			diagnostics: [],
 		};
 	}

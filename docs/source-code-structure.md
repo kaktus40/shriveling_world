@@ -2,6 +2,9 @@
 
 Ce document décrit la structure du code source du projet.
 
+La reference API generée par Typedoc se trouve dans `docs/typedoc/` et
+complemente ce document avec les signatures et commentaires d'export public.
+
 Conventions:
 - chaque dossier non structurel est décrit par un court paragraphe;
 - chaque fichier reçoit une a deux phrases;

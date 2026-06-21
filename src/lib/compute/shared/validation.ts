@@ -42,3 +42,36 @@ export function compareFloat32Buffers(
 
 	return [];
 }
+
+/** Compares two uint32 buffers and returns diagnostics only when they differ. */
+export function compareUint32Buffers(
+	label: string,
+	expected: Uint32Array,
+	actual: Uint32Array,
+): DatasetDiagnostic[] {
+	if (expected.length !== actual.length) {
+		return [
+			{
+				severity: 'warning',
+				code: `${label}-length-mismatch`,
+				expectedLength: expected.length,
+				actualLength: actual.length,
+			},
+		];
+	}
+
+	for (let index = 0; index < expected.length; index += 1) {
+		if (expected[index] !== actual[index]) {
+			return [
+				{
+					severity: 'warning',
+					code: `${label}-mismatch`,
+					maxDelta: Math.abs(expected[index] - actual[index]),
+					maxIndex: index,
+				},
+			];
+		}
+	}
+
+	return [];
+}

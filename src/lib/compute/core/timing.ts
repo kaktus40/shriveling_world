@@ -56,6 +56,27 @@ export async function measureAsyncStage<T>(
 	};
 }
 
+/**
+ * Creates a zero-duration timing placeholder for a skipped stage.
+ *
+ * The helper keeps the stage contract explicit in the documentation and avoids
+ * duplicating empty timing literals in every backend pass.
+ */
+export function createZeroStageTiming(
+	stage: ComputeStage,
+	scope: ComputeStageScope,
+	profile: ComputeProfile,
+): StageTiming {
+	return {
+		stage,
+		scope,
+		profile,
+		startedAtMs: 0,
+		endedAtMs: 0,
+		durationMs: 0,
+	};
+}
+
 /** Aggregates a stage list into a total benchmark duration. */
 export function sumStageDurations(timings: readonly StageTiming[]): number {
 	return timings.reduce((sum, timing) => sum + timing.durationMs, 0);

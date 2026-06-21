@@ -3,6 +3,7 @@ import boundaryAlgebreShaderSource from '../kernels/boundary-algebre/webgpu.wgsl
 import cityNed2EcefShaderSource from '../kernels/city-ned2ecef/webgpu.wgsl?raw';
 import curveGeometryShaderSource from '../kernels/curve-geometry/webgpu.wgsl?raw';
 import finalConesShaderSource from '../kernels/final-cones/webgpu.wgsl?raw';
+import finalCountriesShaderSource from '../kernels/final-countries/webgpu.wgsl?raw';
 import projectionShaderSource from '../kernels/shared/projection/webgpu.wgsl?raw';
 import sharedMathShaderSource from '../kernels/shared/math/webgpu.wgsl?raw';
 import rayIntersectTriangleShaderSource from '../kernels/shared/ray-intersect-triangle/webgpu.wgsl?raw';
@@ -45,6 +46,9 @@ export function createWebGpuComputeResources(device: GPUDevice): WebGpuComputeRe
 	const finalConeModule = device.createShaderModule({
 		code: `${projectionShaderSource}\n${finalConesShaderSource}`,
 	});
+	const finalCountriesModule = device.createShaderModule({
+		code: finalCountriesShaderSource,
+	});
 	const boundaryModule = device.createShaderModule({
 		code: `${sharedMathShaderSource}\n${boundaryAlgebreShaderSource}`,
 	});
@@ -85,6 +89,7 @@ export function createWebGpuComputeResources(device: GPUDevice): WebGpuComputeRe
 			['raw-cone-alphas', rawConeAlphaModule],
 			['ciseled-cones', ciseledConeModule],
 			['final-cones', finalConeModule],
+			['final-countries', finalCountriesModule],
 			['boundary-algebre', boundaryModule],
 			['curve-geometry', curveGeometryProjectedModule],
 		]),

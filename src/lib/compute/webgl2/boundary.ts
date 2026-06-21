@@ -50,11 +50,7 @@ export async function runWebGl2BoundaryStages(
 	let diagnostics = [...boundaryPass.diagnostics];
 	if (!finalCountries && shouldRun('final-countries-precompute')) {
 		const finalCountriesPass = await runWebGl2FinalCountriesPass({
-			gl,
-			result,
 			geojsonRun,
-			resources,
-			projection,
 		});
 		finalCountries = finalCountriesPass.finalCountries;
 		extraTimings = [...(extraTimings ?? []), finalCountriesPass.timing];

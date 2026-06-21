@@ -7,7 +7,7 @@ import {
 } from '../../../gpu';
 import type { DatasetDiagnostic } from '../../../../domain/data';
 import type { ComputeResult, StageTiming } from '../../../core';
-import { measureAsyncStage } from '../../../core/timing';
+import { createZeroStageTiming, measureAsyncStage } from '../../../core/timing';
 import {
 	compareFloat32Buffers,
 	readBackFloat32Buffer,
@@ -41,14 +41,7 @@ export async function runWebGpuRawConeAlphaPass(
 	const dynamicTown = input.result.dynamicTown;
 	if (!rawCones || !dynamicTown) {
 		return {
-			timing: {
-				stage: 'raw-cones-precompute',
-				scope: 'precompute',
-				profile: 'webgpu',
-				startedAtMs: 0,
-				endedAtMs: 0,
-				durationMs: 0,
-			},
+			timing: createZeroStageTiming('raw-cones-precompute', 'precompute', 'webgpu'),
 			diagnostics: [],
 		};
 	}
@@ -57,14 +50,7 @@ export async function runWebGpuRawConeAlphaPass(
 	const azimuthSampleCount = rawCones.azimuthSampleCount;
 	if (cityCount <= 0 || azimuthSampleCount <= 0) {
 		return {
-			timing: {
-				stage: 'raw-cones-precompute',
-				scope: 'precompute',
-				profile: 'webgpu',
-				startedAtMs: 0,
-				endedAtMs: 0,
-				durationMs: 0,
-			},
+			timing: createZeroStageTiming('raw-cones-precompute', 'precompute', 'webgpu'),
 			diagnostics: [],
 		};
 	}

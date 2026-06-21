@@ -142,8 +142,8 @@ export function createInprocessWorker() {
 							return { id: req.id, ok: true, type: 'result', payload: val };
 						}
 						case 'finalCountries': {
-							const { boundaryPrecompute, projection } = payload;
-							const val = computeFinalCountryPrecomputeCpu(boundaryPrecompute, projection);
+							const { boundaryPrecompute } = payload;
+							const val = computeFinalCountryPrecomputeCpu(boundaryPrecompute);
 							return { id: req.id, ok: true, type: 'result', payload: val };
 						}
 						case 'finalCurves': {

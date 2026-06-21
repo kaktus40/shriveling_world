@@ -6,7 +6,7 @@ import {
 } from '../../../gpu';
 import type { DatasetDiagnostic } from '../../../../domain/data';
 import type { ComputeResult, StageTiming } from '../../../core';
-import { measureAsyncStage } from '../../../core/timing';
+import { createZeroStageTiming, measureAsyncStage } from '../../../core/timing';
 import type { WebGpuComputeContext, WebGpuComputeResources } from '../../types';
 import { type GpuBufferAllocation } from '../../buffers';
 import { getGpuBufferUsage } from '../../../shared/compute';
@@ -47,6 +47,21 @@ export async function runWebGpuFinalConesPass(
     const cityCount = input.result.preparedDataset.cityCount;
     const azimuthSampleCount = input.result.rawCones?.azimuthSampleCount ?? 360;
     const finalConeRestrictionMode = encodeFinalConeRestrictionMode(input.options.finalConeRestrictionMode ?? 'country-and-cones');
+
+    if (cityCount <= 0 || azimuthSampleCount <= 0) {
+        const emptyFinalConeGeometryEcef = device.createBuffer({
+            size: Float32Array.BYTES_PER_ELEMENT,
+            usage: usage.STORAGE | usage.COPY_SRC,
+        });
+        return {
+            timing: createZeroStageTiming('final-cones-precompute', 'precompute', 'webgpu'),
+            diagnostics: [],
+            finalConeGeometryEcef: {
+                buffer: emptyFinalConeGeometryEcef,
+                contract: { name: 'finalConeGeometryEcef', size: 0, usage: 'STORAGE' } as any,
+            },
+        };
+    }
     
     // Output Buffer
     const finalConeGeometryEcef = device.createBuffer({

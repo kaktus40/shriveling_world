@@ -50,10 +50,8 @@ export async function runWebGpuBoundaryStages(
 	if (!finalCountries && shouldRun('final-countries-precompute')) {
 		const finalCountriesPass = await runWebGpuFinalCountriesPass({
 			context,
-			result,
 			geojsonRun,
 			resources,
-			projection: options.projection,
 		});
 		finalCountries = finalCountriesPass.finalCountries;
 		extraTimings = [...(extraTimings ?? []), finalCountriesPass.timing];

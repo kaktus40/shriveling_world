@@ -9,7 +9,7 @@ import {
 import type { DatasetDiagnostic } from '../../../../domain/data';
 import type { ComputeOptions, ComputeResult, StageTiming } from '../../../core';
 import { ALPHA_SUPPORT_EPSILON_RADIANS } from '../../../../domain/precompute/cpu/cone-intersection-constants';
-import { measureAsyncStage } from '../../../core/timing';
+import { createZeroStageTiming, measureAsyncStage } from '../../../core/timing';
 import {
 	compareFloat32Buffers,
 	readBackFloat32Buffer,
@@ -49,14 +49,7 @@ export async function runWebGpuCiseledConePass(
 	const dynamicTown = input.result.dynamicTown;
 	if (!staticTown || !rawCones || !reference || !dynamicTown) {
 		return {
-			timing: {
-				stage: 'cone-intersections-precompute',
-				scope: 'interactive',
-				profile: 'webgpu',
-				startedAtMs: 0,
-				endedAtMs: 0,
-				durationMs: 0,
-			},
+			timing: createZeroStageTiming('cone-intersections-precompute', 'interactive', 'webgpu'),
 			diagnostics: [],
 		};
 	}
@@ -66,14 +59,7 @@ export async function runWebGpuCiseledConePass(
 	const alphaAwareOptions = input.coneIntersection?.alphaAware ?? {};
 	if (cityCount <= 0 || azimuthSampleCount <= 0) {
 		return {
-			timing: {
-				stage: 'cone-intersections-precompute',
-				scope: 'interactive',
-				profile: 'webgpu',
-				startedAtMs: 0,
-				endedAtMs: 0,
-				durationMs: 0,
-			},
+			timing: createZeroStageTiming('cone-intersections-precompute', 'interactive', 'webgpu'),
 			diagnostics: [],
 		};
 	}
