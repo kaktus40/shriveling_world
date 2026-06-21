@@ -11,6 +11,7 @@ import {
 } from '@babylonjs/core';
 import type { WorkspaceCitySummary } from '$lib/application/workspace';
 import { APP_GLOBE_RADIUS } from './geometry';
+import { applyAppStandardMaterial } from './materials';
 import { projectAppGeographicPoint } from './projection';
 import type { AppProjectionMode } from './page';
 
@@ -143,7 +144,11 @@ export function createAppCityMarkerController(scene: Scene): AppCityMarkerContro
 				mesh.isPickable = true;
 				mesh.metadata = { cityIndex: city.cityIndex, cityCode: city.cityCode };
 				const material = new StandardMaterial(`AppMarkerMaterial-${city.cityIndex}`, scene);
-				material.diffuseColor = markerBaseColor.clone();
+				applyAppStandardMaterial(material, {
+					diffuseColor: [markerBaseColor.r, markerBaseColor.g, markerBaseColor.b],
+					emissiveScale: 1,
+					disableLighting: false,
+				});
 				material.emissiveColor = markerBaseEmissive.clone();
 				material.specularColor = new Color3(0.85, 0.9, 0.9);
 				mesh.material = material;
@@ -152,12 +157,13 @@ export function createAppCityMarkerController(scene: Scene): AppCityMarkerContro
 				labelMesh.billboardMode = Mesh.BILLBOARDMODE_ALL;
 				labelMesh.isPickable = false;
 				const labelMaterial = new StandardMaterial(`AppMarkerLabelMaterial-${city.cityIndex}`, scene);
-				labelMaterial.disableLighting = true;
-				labelMaterial.backFaceCulling = false;
-				labelMaterial.diffuseColor = Color3.Black();
+				applyAppStandardMaterial(labelMaterial, {
+					diffuseColor: [0, 0, 0],
+					emissiveScale: 0,
+					alpha: 0.8,
+					backFaceCulling: false,
+				});
 				labelMaterial.emissiveColor = new Color3(0.92, 0.96, 0.96);
-				labelMaterial.specularColor = Color3.Black();
-				labelMaterial.alpha = 0.8;
 				const labelTexture = new DynamicTexture(
 					`AppMarkerLabelTexture-${city.cityIndex}`,
 					{ width: 512, height: 128 },

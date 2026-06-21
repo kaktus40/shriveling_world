@@ -18,6 +18,7 @@ import {
 	DEFAULT_PROJECTION_SETTINGS,
 	type ProjectionMode,
 	type ProjectionSettings,
+	projectionModeToIndex,
 } from '$lib/shared/math';
 
 export interface WebGl2FinalConesPassInput {
@@ -101,8 +102,8 @@ export async function runWebGl2FinalConePass(
 		azimuthSampleCount,
 		earthRadiusMeters: EARTH_RADIUS_METERS,
 		globeRadius: input.projectionSettings?.globeRadius ?? 1,
-		projectionInit: projectionModeIndex(input.projectionStart ?? 'none'),
-		projectionEnd: projectionModeIndex(input.projectionEnd ?? 'none'),
+		projectionInit: projectionModeToIndex(input.projectionStart ?? 'none'),
+		projectionEnd: projectionModeToIndex(input.projectionEnd ?? 'none'),
 		projectionPercent: input.projectionPercent ?? 0,
 		projectionReferenceLongitudeRadians:
 			input.projectionSettings?.referenceLongitudeRadians ?? DEFAULT_PROJECTION_SETTINGS.referenceLongitudeRadians,
@@ -137,8 +138,8 @@ export async function runWebGl2FinalConePass(
 			);
 			input.gl.uniform4f(
 				dispatchResources.projectionUniformLocation,
-				projectionModeIndex(input.projectionStart ?? 'none'),
-				projectionModeIndex(input.projectionEnd ?? 'none'),
+				projectionModeToIndex(input.projectionStart ?? 'none'),
+				projectionModeToIndex(input.projectionEnd ?? 'none'),
 				input.projectionPercent ?? 0,
 				0,
 			);
@@ -193,27 +194,6 @@ export async function runWebGl2FinalConePass(
 		);
 	}
 	return { timing, diagnostics };
-}
-
-function projectionModeIndex(mode: ProjectionMode): number {
-	switch (mode) {
-		case 'none':
-			return 0;
-		case 'equirectangular':
-			return 1;
-		case 'Mercator':
-			return 2;
-		case 'Winkel':
-			return 3;
-		case 'Eckert':
-			return 4;
-		case 'vanDerGrinten':
-			return 5;
-		case 'conicEquidistant':
-			return 6;
-		default:
-			return 0;
-	}
 }
 
 function bindFinalConesInputs(

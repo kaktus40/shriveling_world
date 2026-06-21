@@ -1,10 +1,10 @@
 import {
-        Color3,
         Mesh,
         Scene,
         StandardMaterial,
         VertexData,
 } from '@babylonjs/core';
+import { applyAppStandardMaterial } from './materials';
 import type { AppColor3, AppConeMeshDescriptor } from './render';
 
 /** Babylon adapter responsible for the cone meshes used by the operational app. */
@@ -123,8 +123,9 @@ export function createAppConeMeshController(scene: Scene): AppConeMeshController
 }
 
 function applyMaterial(material: StandardMaterial, color: AppColor3, opacity: number): void {
-        material.diffuseColor.copyFromFloats(color[0], color[1], color[2]);
-        material.emissiveColor.copyFromFloats(color[0] * 0.35, color[1] * 0.35, color[2] * 0.35);
-        material.specularColor = Color3.Black();
-        material.alpha = opacity;
+        applyAppStandardMaterial(material, {
+                diffuseColor: color,
+                emissiveScale: 0.35,
+                alpha: opacity,
+        });
 }

@@ -1,4 +1,5 @@
-import { Color3, Mesh, Scene, StandardMaterial } from '@babylonjs/core';
+import { Mesh, Scene, StandardMaterial } from '@babylonjs/core';
+import { applyAppStandardMaterial } from './materials';
 import type { AppBusinessLayerDescriptor } from './render';
 
 /** Babylon adapter responsible for rendering the operational business layers (Curves and Country borders). */
@@ -15,7 +16,6 @@ interface LayerMeshGroup {
  * Creates and refreshes the meshes used to display computed business layers directly from GPU buffers.
  */
 export function createAppBusinessLayerController(scene: Scene): AppBusinessLayerController {
-        const engine = scene.getEngine();
         let groups: LayerMeshGroup[] = [];
 
         function disposeGroups(): void {
@@ -29,11 +29,11 @@ export function createAppBusinessLayerController(scene: Scene): AppBusinessLayer
 
         function applyMaterial(mesh: Mesh, color: readonly [number, number, number], opacity: number): void {
                 const material = new StandardMaterial(`${mesh.name}-material`, scene);
-                material.diffuseColor.copyFromFloats(color[0], color[1], color[2]);
-                material.emissiveColor.copyFromFloats(color[0] * 0.35, color[1] * 0.35, color[2] * 0.35);
-                material.specularColor = Color3.Black();
-                material.alpha = opacity;
-                material.disableLighting = true;
+                applyAppStandardMaterial(material, {
+                        diffuseColor: color,
+                        emissiveScale: 0.35,
+                        alpha: opacity,
+                });
                 mesh.material = material;
         }
 

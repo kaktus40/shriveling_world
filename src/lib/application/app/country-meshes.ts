@@ -1,4 +1,5 @@
-import { Color3, Mesh, Scene, StandardMaterial, VertexData } from '@babylonjs/core';
+import { Mesh, Scene, StandardMaterial, VertexData } from '@babylonjs/core';
+import { applyAppStandardMaterial } from './materials';
 import type { AppColor3, AppCountryMeshDescriptor } from './render';
 
 /** Babylon adapter responsible for the filled country meshes used by the operational app. */
@@ -25,12 +26,12 @@ export function createAppCountryMeshController(scene: Scene): AppCountryMeshCont
 	}
 
 	function applyMaterial(material: StandardMaterial, color: AppColor3, opacity: number): void {
-		material.diffuseColor.copyFromFloats(color[0], color[1], color[2]);
-		material.emissiveColor.copyFromFloats(color[0] * 0.22, color[1] * 0.22, color[2] * 0.22);
-		material.specularColor = Color3.Black();
-		material.alpha = opacity;
-		material.backFaceCulling = false;
-		material.disableLighting = true;
+		applyAppStandardMaterial(material, {
+			diffuseColor: color,
+			emissiveScale: 0.22,
+			alpha: opacity,
+			backFaceCulling: false,
+		});
 	}
 
 	function createOrUpdateMesh(descriptor: AppCountryMeshDescriptor): void {
