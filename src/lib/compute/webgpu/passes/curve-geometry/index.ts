@@ -1,5 +1,10 @@
 import curveGeometryShaderSource from '../../../kernels/curve-geometry/webgpu.wgsl?raw';
 import projectionShaderSource from '../../../kernels/shared/projection/webgpu.wgsl?raw';
+import {
+	createWebGpuComputePipeline,
+	dispatchWebGpuComputePass,
+	resolveWebGpuShaderModule,
+} from '../../../gpu';
 import { EARTH_RADIUS_METERS } from '../../../../shared';
 import type { DatasetDiagnostic } from '../../../../domain/data';
 import { prepareCurveGeometryInput, prepareCurvePrecompute } from '../../../../domain/precompute';
@@ -91,15 +96,13 @@ export async function runWebGpuCurveGeometryPass(
 			input.options.projection?.settings?.standardParallel2Radians ?? DEFAULT_PROJECTION_SETTINGS.standardParallel2Radians,
 		projectionZCoefficient: input.options.projection?.settings?.zCoefficient ?? DEFAULT_PROJECTION_SETTINGS.zCoefficient,
 	});
-	const pipeline = await input.context.device.createComputePipelineAsync({
-		layout: 'auto',
-		compute: {
-			module:
-				input.resources.shaderModuleCache?.get('curve-geometry') ??
-				input.context.device.createShaderModule({ code: `${projectionShaderSource}\n${curveGeometryShaderSource}` }),
-			entryPoint: 'main',
-		},
-	});
+	const shaderModule = resolveWebGpuShaderModule(
+		input.context.device,
+		input.resources.shaderModuleCache,
+		'curve-geometry',
+		`${projectionShaderSource}\n${curveGeometryShaderSource}`,
+	);
+	const pipeline = await createWebGpuComputePipeline(input.context.device, shaderModule);
 	const bindGroup = input.context.device.createBindGroup({
 		layout: pipeline.getBindGroupLayout(0),
 		entries: [
@@ -117,13 +120,13 @@ export async function runWebGpuCurveGeometryPass(
 		'precompute',
 		'webgpu',
 		async () => {
-			const encoder = input.context.device.createCommandEncoder();
-			const pass = encoder.beginComputePass();
-			pass.setPipeline(pipeline);
-			pass.setBindGroup(0, bindGroup);
-			pass.dispatchWorkgroups(curveInput.pointsPerCurve + 1, curveInput.curveCount, 1);
-			pass.end();
-			input.context.queue.submit([encoder.finish()]);
+			dispatchWebGpuComputePass(
+				input.context.device,
+				input.context.queue,
+				pipeline,
+				bindGroup,
+				[curveInput.pointsPerCurve + 1, curveInput.curveCount, 1],
+			);
 			return undefined;
 		},
 	);

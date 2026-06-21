@@ -1,4 +1,9 @@
 import finalConesShaderSource from '../../../kernels/final-cones/webgpu.wgsl?raw';
+import {
+	createWebGpuComputePipeline,
+	dispatchWebGpuComputePass,
+	resolveWebGpuShaderModule,
+} from '../../../gpu';
 import type { DatasetDiagnostic } from '../../../../domain/data';
 import type { ComputeResult, StageTiming } from '../../../core';
 import { measureAsyncStage } from '../../../core/timing';
@@ -31,14 +36,13 @@ export async function runWebGpuFinalConesPass(
     const usage = getGpuBufferUsage();
     
     // Shader compilation
-    const pipeline = await device.createComputePipelineAsync({
-        layout: 'auto',
-        compute: {
-            module: input.resources.shaderModuleCache?.get('final-cones') ?? 
-                    device.createShaderModule({ code: finalConesShaderSource }),
-            entryPoint: 'main',
-        },
-    });
+    const shaderModule = resolveWebGpuShaderModule(
+        device,
+        input.resources.shaderModuleCache,
+        'final-cones',
+        finalConesShaderSource,
+    );
+    const pipeline = await createWebGpuComputePipeline(device, shaderModule);
 
     const cityCount = input.result.preparedDataset.cityCount;
     const azimuthSampleCount = input.result.rawCones?.azimuthSampleCount ?? 360;
@@ -99,13 +103,13 @@ export async function runWebGpuFinalConesPass(
         'precompute',
         'webgpu',
         async () => {
-            const encoder = device.createCommandEncoder();
-            const pass = encoder.beginComputePass();
-            pass.setPipeline(pipeline);
-            pass.setBindGroup(0, bindGroup);
-            pass.dispatchWorkgroups(azimuthSampleCount, cityCount, 1);
-            pass.end();
-            queue.submit([encoder.finish()]);
+            dispatchWebGpuComputePass(
+                device,
+                queue,
+                pipeline,
+                bindGroup,
+                [azimuthSampleCount, cityCount, 1],
+            );
             return undefined;
         },
     );

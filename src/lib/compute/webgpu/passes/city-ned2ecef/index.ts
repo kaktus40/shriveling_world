@@ -1,4 +1,9 @@
 import cityNed2EcefShaderSource from '../../../kernels/city-ned2ecef/webgpu.wgsl?raw';
+import {
+	createWebGpuComputePipeline,
+	dispatchWebGpuComputePass,
+	resolveWebGpuShaderModule,
+} from '../../../gpu';
 import { EARTH_RADIUS_METERS } from '../../../../shared';
 import type { DatasetDiagnostic } from '../../../../domain/data';
 import type { ComputeResult, StageTiming } from '../../../core';
@@ -77,15 +82,13 @@ export async function runWebGpuCityMatrixPass(
 			earthRadiusMeters: EARTH_RADIUS_METERS,
 		},
 	);
-	const pipeline = await input.context.device.createComputePipelineAsync({
-		layout: 'auto',
-		compute: {
-			module:
-				input.resources.shaderModuleCache?.get('city-ned2ecef') ??
-				input.context.device.createShaderModule({ code: cityNed2EcefShaderSource }),
-			entryPoint: 'main',
-		},
-	});
+	const shaderModule = resolveWebGpuShaderModule(
+		input.context.device,
+		input.resources.shaderModuleCache,
+		'city-ned2ecef',
+		cityNed2EcefShaderSource,
+	);
+	const pipeline = await createWebGpuComputePipeline(input.context.device, shaderModule);
 	const bindGroup = input.context.device.createBindGroup({
 		layout: pipeline.getBindGroupLayout(0),
 		entries: [
@@ -100,13 +103,13 @@ export async function runWebGpuCityMatrixPass(
 		'precompute',
 		'webgpu',
 		async () => {
-			const encoder = input.context.device.createCommandEncoder();
-			const pass = encoder.beginComputePass();
-			pass.setPipeline(pipeline);
-			pass.setBindGroup(0, bindGroup);
-			pass.dispatchWorkgroups(cityCount, 1, 1);
-			pass.end();
-			input.context.queue.submit([encoder.finish()]);
+			dispatchWebGpuComputePass(
+				input.context.device,
+				input.context.queue,
+				pipeline,
+				bindGroup,
+				[cityCount, 1, 1],
+			);
 			return undefined;
 		},
 	);

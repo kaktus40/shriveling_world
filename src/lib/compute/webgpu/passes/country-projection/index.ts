@@ -1,6 +1,11 @@
 import countryProjectionShaderSource from '../../../kernels/country-projection/webgpu.wgsl?raw';
 import projectionShaderSource from '../../../kernels/shared/projection/webgpu.wgsl?raw';
 import sharedMathShaderSource from '../../../kernels/shared/math/webgpu.wgsl?raw';
+import {
+	createWebGpuComputePipeline,
+	dispatchWebGpuComputePass,
+	resolveWebGpuShaderModule,
+} from '../../../gpu';
 import type { DatasetDiagnostic } from '../../../../domain/data';
 import type { ComputeResult, StageTiming } from '../../../core';
 import { measureAsyncStage } from '../../../core/timing';
@@ -29,15 +34,13 @@ export async function runWebGpuCountryProjectionPass(
     const usage = getGpuBufferUsage();
     
     // Shader compilation
-    const pipeline = await device.createComputePipelineAsync({
-        layout: 'auto',
-        compute: {
-            module: device.createShaderModule({ 
-                code: `${sharedMathShaderSource}\n${projectionShaderSource}\n${countryProjectionShaderSource}` 
-            }),
-            entryPoint: 'main',
-        },
-    });
+    const shaderModule = resolveWebGpuShaderModule(
+        device,
+        input.resources.shaderModuleCache,
+        'country-projection',
+        `${sharedMathShaderSource}\n${projectionShaderSource}\n${countryProjectionShaderSource}`,
+    );
+    const pipeline = await createWebGpuComputePipeline(device, shaderModule);
     
     const vertexCount = input.countryVertices.contract.count;
     
@@ -83,13 +86,13 @@ export async function runWebGpuCountryProjectionPass(
 		'precompute',
 		'webgpu',
 		async () => {
-            const encoder = device.createCommandEncoder();
-            const pass = encoder.beginComputePass();
-            pass.setPipeline(pipeline);
-            pass.setBindGroup(0, bindGroup);
-            pass.dispatchWorkgroups(Math.ceil(vertexCount / 64), 1, 1);
-            pass.end();
-            queue.submit([encoder.finish()]);
+            dispatchWebGpuComputePass(
+                device,
+                queue,
+                pipeline,
+                bindGroup,
+                [Math.ceil(vertexCount / 64), 1, 1],
+            );
             return undefined;
         },
     );

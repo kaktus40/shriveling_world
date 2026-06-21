@@ -1,5 +1,10 @@
 import boundaryAlgebreMathSource from '../../../kernels/shared/math/webgpu.wgsl?raw';
 import boundaryAlgebreKernelSource from '../../../kernels/boundary-algebre/webgpu.wgsl?raw';
+import {
+	createWebGpuComputePipeline,
+	dispatchWebGpuComputePass,
+	resolveWebGpuShaderModule,
+} from '../../../gpu';
 import { EARTH_RADIUS_METERS } from '../../../../shared';
 import type { DatasetDiagnostic } from '../../../../domain/data';
 import { buildAzimuthIntervals, packAzimuthIntervals } from '../../../../domain/geojson';
@@ -88,14 +93,13 @@ export async function runWebGpuBoundaryRaycastPass(
 		},
 	);
 
-	const resources = input.resources.shaderModuleCache?.get('boundary-algebre');
-	const pipeline = await input.context.device.createComputePipelineAsync({
-		layout: 'auto',
-		compute: {
-			module: resources ?? input.context.device.createShaderModule({ code: boundaryAlgebreShaderSource }),
-			entryPoint: 'main',
-		},
-	});
+	const shaderModule = resolveWebGpuShaderModule(
+		input.context.device,
+		input.resources.shaderModuleCache,
+		'boundary-algebre',
+		boundaryAlgebreShaderSource,
+	);
+	const pipeline = await createWebGpuComputePipeline(input.context.device, shaderModule);
 	const bindGroup = input.context.device.createBindGroup({
 		layout: pipeline.getBindGroupLayout(0),
 		entries: [
@@ -116,13 +120,13 @@ export async function runWebGpuBoundaryRaycastPass(
 		'precompute',
 		'webgpu',
 		async () => {
-			const encoder = input.context.device.createCommandEncoder();
-			const pass = encoder.beginComputePass();
-			pass.setPipeline(pipeline);
-			pass.setBindGroup(0, bindGroup);
-			pass.dispatchWorkgroups(azimuthSampleCount, cityCount, 1);
-			pass.end();
-			input.context.queue.submit([encoder.finish()]);
+			dispatchWebGpuComputePass(
+				input.context.device,
+				input.context.queue,
+				pipeline,
+				bindGroup,
+				[azimuthSampleCount, cityCount, 1],
+			);
 			return undefined;
 		},
 	);

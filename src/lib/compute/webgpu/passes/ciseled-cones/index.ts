@@ -1,6 +1,11 @@
 import sharedMathShaderSource from '../../../kernels/shared/math/webgpu.wgsl?raw';
 import rayIntersectTriangleShaderSource from '../../../kernels/shared/ray-intersect-triangle/webgpu.wgsl?raw';
 import ciseledConesShaderSource from '../../../kernels/ciseled-cones/webgpu.wgsl?raw';
+import {
+	createWebGpuComputePipeline,
+	dispatchWebGpuComputePass,
+	resolveWebGpuShaderModule,
+} from '../../../gpu';
 import type { DatasetDiagnostic } from '../../../../domain/data';
 import type { ComputeOptions, ComputeResult, StageTiming } from '../../../core';
 import { ALPHA_SUPPORT_EPSILON_RADIANS } from '../../../../domain/precompute/cpu/cone-intersection-constants';
@@ -92,17 +97,13 @@ export async function runWebGpuCiseledConePass(
 			alphaEpsilonRadians: alphaAwareOptions.alphaEpsilonRadians ?? ALPHA_SUPPORT_EPSILON_RADIANS,
 		},
 	);
-	const pipeline = await input.context.device.createComputePipelineAsync({
-		layout: 'auto',
-		compute: {
-			module:
-				input.resources.shaderModuleCache?.get('ciseled-cones') ??
-				input.context.device.createShaderModule({
-					code: `${sharedMathShaderSource}\n${rayIntersectTriangleShaderSource}\n${ciseledConesShaderSource}`,
-				}),
-			entryPoint: 'main',
-		},
-	});
+	const shaderModule = resolveWebGpuShaderModule(
+		input.context.device,
+		input.resources.shaderModuleCache,
+		'ciseled-cones',
+		`${sharedMathShaderSource}\n${rayIntersectTriangleShaderSource}\n${ciseledConesShaderSource}`,
+	);
+	const pipeline = await createWebGpuComputePipeline(input.context.device, shaderModule);
 	const bindGroup = input.context.device.createBindGroup({
 		layout: pipeline.getBindGroupLayout(0),
 		entries: [
@@ -124,13 +125,13 @@ export async function runWebGpuCiseledConePass(
 		'interactive',
 		'webgpu',
 		async () => {
-			const encoder = input.context.device.createCommandEncoder();
-			const pass = encoder.beginComputePass();
-			pass.setPipeline(pipeline);
-			pass.setBindGroup(0, bindGroup);
-			pass.dispatchWorkgroups(azimuthSampleCount, cityCount, 1);
-			pass.end();
-			input.context.queue.submit([encoder.finish()]);
+			dispatchWebGpuComputePass(
+				input.context.device,
+				input.context.queue,
+				pipeline,
+				bindGroup,
+				[azimuthSampleCount, cityCount, 1],
+			);
 			return undefined;
 		},
 	);
