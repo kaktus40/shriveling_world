@@ -12,8 +12,12 @@ import type { WebGl2ComputeResources } from '../../types';
 import { composeWebGl2VertexShaderSource } from '../../programs';
 import { createFinalCountriesProgram } from '../../buffers';
 import type { WebGl2FinalCountriesDispatchResources } from '../../buffers';
-import type { WebGl2FinalCountriesDispatchInput } from '../../buffers';
-import type { CountryRenderPreGeometry } from '../../../../domain/geojson';
+import {
+	flattenCountryVertices,
+	normalizeProjectionTransition,
+	projectionTransitionModeToIndex,
+	rebuildCountryGeometries,
+} from '../../../shared/final-country-geometry';
 
 /** Input contract for the WebGL2 final-country stage. */
 export interface WebGl2FinalCountriesPassInput {
@@ -35,7 +39,7 @@ export async function runWebGl2FinalCountriesPass(
 	input: WebGl2FinalCountriesPassInput,
 ): Promise<WebGl2FinalCountriesPassResult> {
 	const countryGeometries = input.geojsonRun.boundaryPrecompute.countryGeometries;
-	const projection = normalizeProjection(input.projection);
+	const projection = normalizeProjectionTransition(input.projection);
 	if (countryGeometries.length <= 0) {
 		return {
 			timing: {
@@ -64,8 +68,8 @@ export async function runWebGl2FinalCountriesPass(
 		);
 	const dispatchResources = createFinalCountriesDispatchResources(gl, program, {
 		countryGeometries,
-		projectionInit: projectionModeIndex(projection.start),
-		projectionEnd: projectionModeIndex(projection.end),
+		projectionInit: projectionTransitionModeToIndex(projection.start),
+		projectionEnd: projectionTransitionModeToIndex(projection.end),
 		projectionPercent: projection.percent,
 		projectionGlobeRadius: projection.settings?.globeRadius ?? 1,
 		projectionEarthRadiusMeters: EARTH_RADIUS_METERS,
@@ -83,7 +87,7 @@ export async function runWebGl2FinalCountriesPass(
 
 	const totalVertexFloats = countryGeometries.reduce((sum, geometry) => sum + geometry.vertices.length, 0);
 	const projectedExpected = computeFinalCountryPrecomputeCpu(input.geojsonRun.boundaryPrecompute, projection).countryGeometries;
-	const expectedVertices = flattenFloat32Geometry(projectedExpected, (geometry) => geometry.vertices);
+	const expectedVertices = flattenCountryVertices(projectedExpected);
 
 	const { timing } = await measureAsyncStage(
 		'final-countries-precompute',
@@ -100,8 +104,8 @@ export async function runWebGl2FinalCountriesPass(
 			);
 			gl.uniform4f(
 				dispatchResources.projectionUniformLocation,
-				projectionModeIndex(projection.start),
-				projectionModeIndex(projection.end),
+				projectionTransitionModeToIndex(projection.start),
+				projectionTransitionModeToIndex(projection.end),
 				projection.percent,
 				0,
 			);
@@ -157,70 +161,4 @@ export async function runWebGl2FinalCountriesPass(
 			diagnostics,
 		},
 	};
-}
-
-function normalizeProjection(projection?: ComputeProjectionOptions): ComputeProjectionOptions {
-	return {
-		start: projection?.start ?? 'none',
-		end: projection?.end ?? 'none',
-		percent: projection?.percent ?? 0,
-		settings: projection?.settings,
-	};
-}
-
-function flattenFloat32Geometry(
-	geometries: readonly { vertices: Float32Array }[],
-	selector: (geometry: { vertices: Float32Array }) => Float32Array,
-): Float32Array {
-	const totalLength = geometries.reduce((sum, geometry) => sum + selector(geometry).length, 0);
-	const flattened = new Float32Array(Math.max(totalLength, 1));
-	let offset = 0;
-	for (const geometry of geometries) {
-		const segment = selector(geometry);
-		flattened.set(segment, offset);
-		offset += segment.length;
-	}
-	return flattened.subarray(0, totalLength);
-}
-
-function rebuildCountryGeometries(
-	sourceGeometries: ComputeResult['geojsonRuns'][number]['boundaryPrecompute']['countryGeometries'],
-	projectedVertices: Float32Array,
-): CountryGeometryList {
-	const geometries: CountryGeometryList = [];
-	let vertexOffset = 0;
-	for (const geometry of sourceGeometries) {
-		const vertexLength = geometry.vertices.length;
-		geometries.push({
-			...geometry,
-			vertices: projectedVertices.slice(vertexOffset, vertexOffset + vertexLength),
-			uvs: new Float32Array(geometry.uvs),
-			indexes: new Uint32Array(geometry.indexes),
-		});
-		vertexOffset += vertexLength;
-	}
-	return geometries;
-}
-
-type CountryGeometryList = FinalCountryPrecompute['countryGeometries'] extends readonly (infer Item)[] ? Item[] : CountryRenderPreGeometry[];
-
-function projectionModeIndex(mode: ComputeProjectionOptions['start']): number {
-	switch (mode) {
-		case 'none':
-			return 0;
-		case 'equirectangular':
-			return 1;
-		case 'Mercator':
-			return 2;
-		case 'Winkel':
-			return 3;
-		case 'Eckert':
-			return 4;
-		case 'vanDerGrinten':
-			return 5;
-		case 'conicEquidistant':
-			return 6;
-		default:
-			return 0;
-	}
 }

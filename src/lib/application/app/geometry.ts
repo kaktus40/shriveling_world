@@ -21,3 +21,29 @@ export function projectCityToAppPoint(
 
 	return [cLongitude * cLatitude * radius, -sLongitude * cLatitude * radius, sLatitude * radius];
 }
+
+/** Scales one ECEF vector buffer from meters to the app globe space. */
+export function scaleEcefFloat32TriplesToApp(vertices: Float32Array, scaleFactor: number): Float32Array {
+	const scaled = new Float32Array(vertices.length);
+	for (let vertexIndex = 0; vertexIndex < vertices.length; vertexIndex += 3) {
+		scaled[vertexIndex] = vertices[vertexIndex] * scaleFactor;
+		scaled[vertexIndex + 1] = vertices[vertexIndex + 1] * scaleFactor;
+		scaled[vertexIndex + 2] = vertices[vertexIndex + 2] * scaleFactor;
+	}
+	return scaled;
+}
+
+/** Converts an ECEF vec4 buffer into Babylon-ready 3D points in app space. */
+export function scaleEcefVec4TriplesToAppPoints(vertices: Float32Array, scaleFactor: number): readonly [number, number, number][] {
+	const points: [number, number, number][] = [];
+	const tripleCount = Math.floor(vertices.length / 4);
+	for (let index = 0; index < tripleCount; index += 1) {
+		const offset = index * 4;
+		points.push([
+			vertices[offset] * scaleFactor,
+			vertices[offset + 1] * scaleFactor,
+			vertices[offset + 2] * scaleFactor,
+		]);
+	}
+	return points;
+}

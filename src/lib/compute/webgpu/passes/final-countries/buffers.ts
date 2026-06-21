@@ -4,7 +4,7 @@ import type {
 	GpuBufferAllocation,
 	GpuBufferUsageFlags,
 } from '../../buffers';
-import type { CountryRenderPreGeometry } from '../../../../domain/geojson';
+import { flattenCountryVertices } from '../../../shared/final-country-geometry';
 
 /** Creates the GPU allocations required by the final-country WGSL pass. */
 export function createFinalCountriesDispatchResources(
@@ -81,17 +81,6 @@ export function createFinalCountriesDispatchResources(
 		),
 		outputVertices: bufferAllocation(outputVerticesBuffer, 'finalCountryOutputVertices', inputVertices.length, 'GPU output vertices projected into display space'),
 	};
-}
-
-function flattenCountryVertices(geometries: readonly CountryRenderPreGeometry[]): Float32Array {
-	const totalLength = geometries.reduce((sum, geometry) => sum + geometry.vertices.length, 0);
-	const flattened = new Float32Array(Math.max(totalLength, 1));
-	let offset = 0;
-	for (const geometry of geometries) {
-		flattened.set(geometry.vertices, offset);
-		offset += geometry.vertices.length;
-	}
-	return flattened.subarray(0, totalLength);
 }
 
 function bufferAllocation(

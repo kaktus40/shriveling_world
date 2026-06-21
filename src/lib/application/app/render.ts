@@ -1,6 +1,10 @@
 import type { ComputeResult } from '$lib/compute';
 import { EARTH_RADIUS_METERS } from '$lib/shared';
-import { APP_GLOBE_RADIUS } from './geometry';
+import {
+	APP_GLOBE_RADIUS,
+	scaleEcefFloat32TriplesToApp,
+	scaleEcefVec4TriplesToAppPoints,
+} from './geometry';
 import { projectAppEcefPoint, projectAppGeographicPoint } from './projection';
 import type { AppProjectionMode } from './page';
 import type { WorkspaceCitySummary } from '$lib/application/workspace';
@@ -55,7 +59,7 @@ const ecefScale = APP_GLOBE_RADIUS / EARTH_RADIUS_METERS;
 
 /** Converts one ECEF point in meters to the app globe space. */
 export function ecefToAppPoint(xMeters: number, yMeters: number, zMeters: number): AppPoint3 {
-        return [xMeters * ecefScale, yMeters * ecefScale, zMeters * ecefScale];
+	return [xMeters * ecefScale, yMeters * ecefScale, zMeters * ecefScale];
 }
 
 /** Builds the real business layers consumed by the Babylon scene. */
@@ -108,7 +112,7 @@ export function buildAppBusinessLayers(
         }
 
         if (result.curveGeometry) {
-                const points = scaleEcefVec4TriplesToAppPoints(result.curveGeometry.positions);
+                const points = scaleEcefVec4TriplesToAppPoints(result.curveGeometry.positions, ecefScale);
                 layers.push({
                         name: 'curve-geometry',
                         color: [0.37, 0.89, 0.65],
@@ -145,7 +149,7 @@ export function buildAppCountryMeshDescriptors(
                         geojsonRun.boundaryPrecompute.countryGeometries;
                 for (const [countryIndex, countryGeometry] of countryGeometries.entries()) {
                         const positions = geojsonRun.finalCountries
-                                ? scaleEcefVec3BufferToApp(countryGeometry.vertices)
+                                ? scaleEcefFloat32TriplesToApp(countryGeometry.vertices, ecefScale)
                                 : projectCountryGeometry(countryGeometry.vertices, projectionStart, projectionEnd, projectionPercent);
                         descriptors.push({
                                 name: `countries-${runIndex}-${geojsonRun.fileName}-${countryGeometry.sourceFeatureId}-${countryGeometry.sourceContourId}-${countryIndex}`,
@@ -159,34 +163,6 @@ export function buildAppCountryMeshDescriptors(
         }
 
         return descriptors;
-}
-
-function scaleEcefVec3BufferToApp(vertices: Float32Array): Float32Array {
-        return scaleFloat32Triples(vertices);
-}
-
-function scaleEcefVec4TriplesToAppPoints(vertices: Float32Array): AppPoint3[] {
-        const points: AppPoint3[] = [];
-        const tripleCount = Math.floor(vertices.length / 4);
-        for (let index = 0; index < tripleCount; index += 1) {
-                const offset = index * 4;
-                points.push([
-                        vertices[offset] * ecefScale,
-                        vertices[offset + 1] * ecefScale,
-                        vertices[offset + 2] * ecefScale,
-                ]);
-        }
-        return points;
-}
-
-function scaleFloat32Triples(vertices: Float32Array): Float32Array {
-        const scaledPositions = new Float32Array(vertices.length);
-        for (let vertexIndex = 0; vertexIndex < vertices.length; vertexIndex += 3) {
-                scaledPositions[vertexIndex] = vertices[vertexIndex] * ecefScale;
-                scaledPositions[vertexIndex + 1] = vertices[vertexIndex + 1] * ecefScale;
-                scaledPositions[vertexIndex + 2] = vertices[vertexIndex + 2] * ecefScale;
-        }
-        return scaledPositions;
 }
 
 function projectCountryGeometry(
@@ -254,9 +230,10 @@ export function buildAppConeMeshDescriptors(
                         const coneOpacity = isFocused ? 0.88 : 0.68;
                         
                         const bufferOffset = cityIndex * sampleCount * 16; 
-                        const rimPoints = scaleEcefVec4TriplesToAppPoints(
-                                finalCones.finalConeGeometryEcef.subarray(bufferOffset, bufferOffset + sampleCount * 4),
-                        );
+                const rimPoints = scaleEcefVec4TriplesToAppPoints(
+                        finalCones.finalConeGeometryEcef.subarray(bufferOffset, bufferOffset + sampleCount * 4),
+                        ecefScale,
+                );
 
                         descriptors.push({
                                 name: `final-cones-${runIndex}-${geojsonRun.fileName}-${city.cityIndex}`,
