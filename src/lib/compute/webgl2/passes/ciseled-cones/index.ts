@@ -4,7 +4,7 @@ import ciseledConesVertexShaderSource from '../../../kernels/ciseled-cones/webgl
 import type { DatasetDiagnostic } from '../../../../domain/data';
 import type { ComputeOptions, ComputeResult, StageTiming } from '../../../core';
 import { ALPHA_SUPPORT_EPSILON_RADIANS } from '../../../../domain/precompute/cpu/cone-intersection-constants';
-import { measureAsyncStage } from '../../../core/timing';
+import { measureAndRunWebGl2TransformFeedbackPass } from '../../pass-utils';
 import { compareFloat32Buffers, readBackFloat32Buffer } from '../../validation';
 import { createCiseledConesProgram } from '../../buffers';
 import { composeWebGl2VertexShaderSource } from '../../programs';
@@ -98,11 +98,11 @@ export async function runWebGl2CiseledConePass(
 		throw new Error('WebGL2 transform feedback allocation failed');
 	}
 
-	const { timing } = await measureAsyncStage(
+	const { timing } = await measureAndRunWebGl2TransformFeedbackPass(
 		'cone-intersections-precompute',
 		'interactive',
 		'webgl2',
-		async () => {
+		() => {
 			input.gl.useProgram(program);
 			input.gl.uniform4f(
 				dispatchResources.uniformLocation,
@@ -133,7 +133,6 @@ export async function runWebGl2CiseledConePass(
 			input.gl.bindBufferBase(input.gl.TRANSFORM_FEEDBACK_BUFFER, 1, null);
 			input.gl.bindVertexArray(null);
 			input.gl.finish();
-			return undefined;
 		},
 	);
 

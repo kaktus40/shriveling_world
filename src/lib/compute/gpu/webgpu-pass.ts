@@ -2,6 +2,8 @@
  * Small WebGPU helper layer used to reduce boilerplate without hiding backend
  * semantics.
  */
+import type { ComputeProfile, ComputeStage, ComputeStageScope, StageTiming } from '../core';
+import { measureAsyncStage } from '../core/timing';
 
 /** Resolves a cached shader module or creates a new one from source. */
 export function resolveWebGpuShaderModule(
@@ -43,4 +45,16 @@ export function dispatchWebGpuComputePass(
 	pass.dispatchWorkgroups(dispatchSize[0], dispatchSize[1], dispatchSize[2]);
 	pass.end();
 	queue.submit([encoder.finish()]);
+}
+
+/**
+ * Measures and dispatches one WebGPU compute pass using the canonical backend boilerplate.
+ */
+export async function measureAndDispatchWebGpuComputePass<T>(
+	stage: ComputeStage,
+	scope: ComputeStageScope,
+	profile: ComputeProfile,
+	dispatch: () => void | Promise<T>,
+): Promise<{ timing: StageTiming; value: T }> {
+	return measureAsyncStage(stage, scope, profile, async () => (await dispatch()) as T);
 }

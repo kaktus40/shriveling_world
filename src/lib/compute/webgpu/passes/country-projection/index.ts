@@ -4,11 +4,11 @@ import sharedMathShaderSource from '../../../kernels/shared/math/webgpu.wgsl?raw
 import {
 	createWebGpuComputePipeline,
 	dispatchWebGpuComputePass,
+	measureAndDispatchWebGpuComputePass,
 	resolveWebGpuShaderModule,
 } from '../../../gpu';
 import type { DatasetDiagnostic } from '../../../../domain/data';
 import type { ComputeResult, StageTiming } from '../../../core';
-import { measureAsyncStage } from '../../../core/timing';
 import type { WebGpuComputeContext, WebGpuComputeResources } from '../../types';
 import { type GpuBufferAllocation } from '../../buffers';
 import { getGpuBufferUsage } from '../../../shared/compute';
@@ -82,11 +82,11 @@ export async function runWebGpuCountryProjectionPass(
         ],
     });
 
-    const { timing } = await measureAsyncStage(
+    const { timing } = await measureAndDispatchWebGpuComputePass(
 		'country-projection-precompute',
 		'precompute',
 		'webgpu',
-		async () => {
+		() => {
             dispatchWebGpuComputePass(
                 device,
                 queue,
@@ -94,7 +94,6 @@ export async function runWebGpuCountryProjectionPass(
                 bindGroup,
                 [Math.ceil(vertexCount / 64), 1, 1],
             );
-            return undefined;
         },
     );
 

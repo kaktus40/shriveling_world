@@ -3,13 +3,14 @@ import projectionShaderSource from '../../../kernels/shared/projection/webgpu.wg
 import {
 	createWebGpuComputePipeline,
 	dispatchWebGpuComputePass,
+	measureAndDispatchWebGpuComputePass,
 	resolveWebGpuShaderModule,
 } from '../../../gpu';
 import { EARTH_RADIUS_METERS } from '../../../../shared';
 import type { DatasetDiagnostic } from '../../../../domain/data';
 import { prepareCurveGeometryInput, prepareCurvePrecompute } from '../../../../domain/precompute';
 import type { ComputeOptions, ComputeResult, StageTiming } from '../../../core';
-import { createZeroStageTiming, measureAsyncStage } from '../../../core/timing';
+import { createZeroStageTiming } from '../../../core/timing';
 import {
 	compareFloat32Buffers,
 	readBackFloat32Buffer,
@@ -102,11 +103,11 @@ export async function runWebGpuCurveGeometryPass(
 		],
 	});
 
-	const { timing } = await measureAsyncStage(
+	const { timing } = await measureAndDispatchWebGpuComputePass(
 		'final-curves-precompute',
 		'precompute',
 		'webgpu',
-		async () => {
+		() => {
 			dispatchWebGpuComputePass(
 				input.context.device,
 				input.context.queue,
@@ -114,7 +115,6 @@ export async function runWebGpuCurveGeometryPass(
 				bindGroup,
 				[curveInput.pointsPerCurve + 1, curveInput.curveCount, 1],
 			);
-			return undefined;
 		},
 	);
 

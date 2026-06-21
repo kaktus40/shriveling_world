@@ -5,7 +5,7 @@ import { computeFinalCountryPrecomputeCpu } from '../../../../domain/precompute'
 import type { DatasetDiagnostic } from '../../../../domain/data';
 import type { FinalCountryPrecompute } from '../../../../domain/precompute';
 import type { ComputeProjectionOptions, ComputeResult, StageTiming } from '../../../core';
-import { measureAsyncStage } from '../../../core/timing';
+import { measureAndRunWebGl2TransformFeedbackPass } from '../../pass-utils';
 import { compareFloat32Buffers, readBackFloat32Buffer } from '../../validation';
 import { createFinalCountriesDispatchResources } from './buffers';
 import type { WebGl2ComputeResources } from '../../types';
@@ -89,11 +89,11 @@ export async function runWebGl2FinalCountriesPass(
 	const projectedExpected = computeFinalCountryPrecomputeCpu(input.geojsonRun.boundaryPrecompute, projection).countryGeometries;
 	const expectedVertices = flattenCountryVertices(projectedExpected);
 
-	const { timing } = await measureAsyncStage(
+	const { timing } = await measureAndRunWebGl2TransformFeedbackPass(
 		'final-countries-precompute',
 		'precompute',
 		'webgl2',
-		async () => {
+		() => {
 			gl.useProgram(program);
 			gl.uniform4f(
 				dispatchResources.uniformLocation,
@@ -135,7 +135,6 @@ export async function runWebGl2FinalCountriesPass(
 			gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null);
 			gl.bindVertexArray(null);
 			gl.finish();
-			return undefined;
 		},
 	);
 

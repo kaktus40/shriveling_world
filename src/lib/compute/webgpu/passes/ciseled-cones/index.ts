@@ -4,12 +4,13 @@ import ciseledConesShaderSource from '../../../kernels/ciseled-cones/webgpu.wgsl
 import {
 	createWebGpuComputePipeline,
 	dispatchWebGpuComputePass,
+	measureAndDispatchWebGpuComputePass,
 	resolveWebGpuShaderModule,
 } from '../../../gpu';
 import type { DatasetDiagnostic } from '../../../../domain/data';
 import type { ComputeOptions, ComputeResult, StageTiming } from '../../../core';
 import { ALPHA_SUPPORT_EPSILON_RADIANS } from '../../../../domain/precompute/cpu/cone-intersection-constants';
-import { createZeroStageTiming, measureAsyncStage } from '../../../core/timing';
+import { createZeroStageTiming } from '../../../core/timing';
 import {
 	compareFloat32Buffers,
 	readBackFloat32Buffer,
@@ -107,11 +108,11 @@ export async function runWebGpuCiseledConePass(
 		],
 	});
 
-	const { timing } = await measureAsyncStage(
+	const { timing } = await measureAndDispatchWebGpuComputePass(
 		'cone-intersections-precompute',
 		'interactive',
 		'webgpu',
-		async () => {
+		() => {
 			dispatchWebGpuComputePass(
 				input.context.device,
 				input.context.queue,
@@ -119,7 +120,6 @@ export async function runWebGpuCiseledConePass(
 				bindGroup,
 				[azimuthSampleCount, cityCount, 1],
 			);
-			return undefined;
 		},
 	);
 

@@ -2,11 +2,12 @@ import finalConesShaderSource from '../../../kernels/final-cones/webgpu.wgsl?raw
 import {
 	createWebGpuComputePipeline,
 	dispatchWebGpuComputePass,
+	measureAndDispatchWebGpuComputePass,
 	resolveWebGpuShaderModule,
 } from '../../../gpu';
 import type { DatasetDiagnostic } from '../../../../domain/data';
 import type { ComputeResult, StageTiming } from '../../../core';
-import { createZeroStageTiming, measureAsyncStage } from '../../../core/timing';
+import { createZeroStageTiming } from '../../../core/timing';
 import type { WebGpuComputeContext, WebGpuComputeResources } from '../../types';
 import { type GpuBufferAllocation } from '../../buffers';
 import { getGpuBufferUsage } from '../../../shared/compute';
@@ -114,21 +115,20 @@ export async function runWebGpuFinalConesPass(
         ],
     });
 
-    const { timing } = await measureAsyncStage(
-        'final-cones-precompute',
-        'precompute',
-        'webgpu',
-        async () => {
-            dispatchWebGpuComputePass(
-                device,
-                queue,
-                pipeline,
-                bindGroup,
-                [azimuthSampleCount, cityCount, 1],
-            );
-            return undefined;
-        },
-    );
+	const { timing } = await measureAndDispatchWebGpuComputePass(
+		'final-cones-precompute',
+		'precompute',
+		'webgpu',
+		() => {
+			dispatchWebGpuComputePass(
+				device,
+				queue,
+				pipeline,
+				bindGroup,
+				[azimuthSampleCount, cityCount, 1],
+			);
+		},
+	);
 
     return {
         timing,

@@ -2,12 +2,13 @@ import cityNed2EcefShaderSource from '../../../kernels/city-ned2ecef/webgpu.wgsl
 import {
 	createWebGpuComputePipeline,
 	dispatchWebGpuComputePass,
+	measureAndDispatchWebGpuComputePass,
 	resolveWebGpuShaderModule,
 } from '../../../gpu';
 import { EARTH_RADIUS_METERS } from '../../../../shared';
 import type { DatasetDiagnostic } from '../../../../domain/data';
 import type { ComputeResult, StageTiming } from '../../../core';
-import { createZeroStageTiming, measureAsyncStage } from '../../../core/timing';
+import { createZeroStageTiming } from '../../../core/timing';
 import {
 	compareFloat32Buffers,
 	readBackFloat32Buffer,
@@ -85,11 +86,11 @@ export async function runWebGpuCityMatrixPass(
 		],
 	});
 
-	const { timing } = await measureAsyncStage(
+	const { timing } = await measureAndDispatchWebGpuComputePass(
 		'static-town-precompute',
 		'precompute',
 		'webgpu',
-		async () => {
+		() => {
 			dispatchWebGpuComputePass(
 				input.context.device,
 				input.context.queue,
@@ -97,7 +98,6 @@ export async function runWebGpuCityMatrixPass(
 				bindGroup,
 				[cityCount, 1, 1],
 			);
-			return undefined;
 		},
 	);
 

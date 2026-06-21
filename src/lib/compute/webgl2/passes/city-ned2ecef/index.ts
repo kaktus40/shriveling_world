@@ -2,7 +2,7 @@ import cityNed2EcefVertexShaderSource from '../../../kernels/city-ned2ecef/webgl
 import { EARTH_RADIUS_METERS } from '../../../../shared';
 import type { DatasetDiagnostic } from '../../../../domain/data';
 import type { ComputeResult, StageTiming } from '../../../core';
-import { measureAsyncStage } from '../../../core/timing';
+import { measureAndRunWebGl2TransformFeedbackPass } from '../../pass-utils';
 import {
 	compareFloat32Buffers,
 	readBackFloat32Buffer,
@@ -59,11 +59,11 @@ export async function runWebGl2CityMatrixPass(
 		throw new Error('WebGL2 transform feedback allocation failed');
 	}
 
-	const { timing } = await measureAsyncStage(
+	const { timing } = await measureAndRunWebGl2TransformFeedbackPass(
 		'static-town-precompute',
 		'precompute',
 		'webgl2',
-		async () => {
+		() => {
 			input.gl.useProgram(program);
 			input.gl.uniform1f(dispatchResources.uniformLocation, EARTH_RADIUS_METERS);
 			input.gl.bindVertexArray(dispatchResources.vertexArray);
@@ -78,7 +78,6 @@ export async function runWebGl2CityMatrixPass(
 			input.gl.bindBufferBase(input.gl.TRANSFORM_FEEDBACK_BUFFER, 0, null);
 			input.gl.bindVertexArray(null);
 			input.gl.finish();
-			return undefined;
 		},
 	);
 

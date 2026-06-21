@@ -4,7 +4,7 @@ import { EARTH_RADIUS_METERS } from '../../../../shared';
 import type { DatasetDiagnostic } from '../../../../domain/data';
 import { buildAzimuthIntervals, packAzimuthIntervals } from '../../../../domain/geojson';
 import type { ComputeResult, StageTiming } from '../../../core';
-import { measureAsyncStage } from '../../../core/timing';
+import { measureAndRunWebGl2TransformFeedbackPass } from '../../pass-utils';
 import {
 	compareFloat32Buffers,
 	readBackFloat32Buffer,
@@ -88,11 +88,11 @@ export async function runWebGl2BoundaryRaycastPass(
 		},
 	);
 
-	const { timing } = await measureAsyncStage(
+	const { timing } = await measureAndRunWebGl2TransformFeedbackPass(
 		'geojson-boundary-raycast',
 		'precompute',
 		'webgl2',
-		async () => {
+		() => {
 			input.gl.useProgram(program);
 			input.gl.uniform4f(
 				dispatchResources.uniformLocation,
@@ -120,7 +120,6 @@ export async function runWebGl2BoundaryRaycastPass(
 			input.gl.bindBufferBase(input.gl.TRANSFORM_FEEDBACK_BUFFER, 1, null);
 			input.gl.bindVertexArray(null);
 			input.gl.finish();
-			return undefined;
 		},
 	);
 

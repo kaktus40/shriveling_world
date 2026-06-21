@@ -3,11 +3,12 @@ import rawConeAlphasKernelSource from '../../../kernels/raw-cone-alphas/webgpu.w
 import {
 	createWebGpuComputePipeline,
 	dispatchWebGpuComputePass,
+	measureAndDispatchWebGpuComputePass,
 	resolveWebGpuShaderModule,
 } from '../../../gpu';
 import type { DatasetDiagnostic } from '../../../../domain/data';
 import type { ComputeResult, StageTiming } from '../../../core';
-import { createZeroStageTiming, measureAsyncStage } from '../../../core/timing';
+import { createZeroStageTiming } from '../../../core/timing';
 import {
 	compareFloat32Buffers,
 	readBackFloat32Buffer,
@@ -92,11 +93,11 @@ export async function runWebGpuRawConeAlphaPass(
 		],
 	});
 
-	const { timing } = await measureAsyncStage(
+	const { timing } = await measureAndDispatchWebGpuComputePass(
 		'raw-cones-precompute',
 		'precompute',
 		'webgpu',
-		async () => {
+		() => {
 			dispatchWebGpuComputePass(
 				input.context.device,
 				input.context.queue,
@@ -104,7 +105,6 @@ export async function runWebGpuRawConeAlphaPass(
 				bindGroup,
 				[azimuthSampleCount, cityCount, 1],
 			);
-			return undefined;
 		},
 	);
 

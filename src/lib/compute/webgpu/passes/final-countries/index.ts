@@ -3,12 +3,13 @@ import { EARTH_RADIUS_METERS } from '../../../../shared';
 import {
 	createWebGpuComputePipeline,
 	dispatchWebGpuComputePass,
+	measureAndDispatchWebGpuComputePass,
 	resolveWebGpuShaderModule,
 } from '../../../gpu';
 import type { DatasetDiagnostic } from '../../../../domain/data';
 import type { FinalCountryPrecompute } from '../../../../domain/precompute';
 import type { ComputeOptions, ComputeResult, StageTiming } from '../../../core';
-import { createZeroStageTiming, measureAsyncStage } from '../../../core/timing';
+import { createZeroStageTiming } from '../../../core/timing';
 import type { WebGpuComputeContext, WebGpuComputeResources } from '../../types';
 import { compareFloat32Buffers, readBackFloat32Buffer } from '../../validation';
 import { createFinalCountriesDispatchResources } from './buffers';
@@ -89,11 +90,11 @@ export async function runWebGpuFinalCountriesPass(
 
 	const totalVertexFloats = countryGeometries.reduce((sum, geometry) => sum + geometry.vertices.length, 0);
 
-	const { timing } = await measureAsyncStage(
+	const { timing } = await measureAndDispatchWebGpuComputePass(
 		'final-countries-precompute',
 		'precompute',
 		'webgpu',
-		async () => {
+		() => {
 			dispatchWebGpuComputePass(
 				device,
 				queue,
@@ -101,7 +102,6 @@ export async function runWebGpuFinalCountriesPass(
 				bindGroup,
 				[Math.max(Math.ceil((totalVertexFloats / 3) / 64), 1), 1, 1],
 			);
-			return undefined;
 		},
 	);
 

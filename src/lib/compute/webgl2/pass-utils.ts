@@ -2,6 +2,8 @@ import type {
 	WebGl2RawConeAlphaDispatchResources,
 } from './buffers';
 import type { ConeShape } from '../../domain/precompute';
+import type { ComputeProfile, ComputeStage, ComputeStageScope, StageTiming } from '../core';
+import { measureAsyncStage } from '../core/timing';
 
 /** Public export documented for Typedoc. */
 export function bindRawConeAlphaTextures(
@@ -57,4 +59,16 @@ export function shapeToCode(shape: ConeShape): number {
 		default:
 			return 2;
 	}
+}
+
+/**
+ * Wraps a WebGL2 transform-feedback dispatch in the canonical timing boilerplate.
+ */
+export async function measureAndRunWebGl2TransformFeedbackPass<T>(
+	stage: ComputeStage,
+	scope: ComputeStageScope,
+	profile: ComputeProfile,
+	execute: () => void | Promise<T>,
+): Promise<{ timing: StageTiming; value: T }> {
+	return measureAsyncStage(stage, scope, profile, async () => (await execute()) as T);
 }

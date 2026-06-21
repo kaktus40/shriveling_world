@@ -3,13 +3,14 @@ import boundaryAlgebreKernelSource from '../../../kernels/boundary-algebre/webgp
 import {
 	createWebGpuComputePipeline,
 	dispatchWebGpuComputePass,
+	measureAndDispatchWebGpuComputePass,
 	resolveWebGpuShaderModule,
 } from '../../../gpu';
 import { EARTH_RADIUS_METERS } from '../../../../shared';
 import type { DatasetDiagnostic } from '../../../../domain/data';
 import { buildAzimuthIntervals, packAzimuthIntervals } from '../../../../domain/geojson';
 import type { ComputeResult, StageTiming } from '../../../core';
-import { createZeroStageTiming, measureAsyncStage } from '../../../core/timing';
+import { createZeroStageTiming } from '../../../core/timing';
 import {
 	compareFloat32Buffers,
 	readBackFloat32Buffer,
@@ -102,11 +103,11 @@ export async function runWebGpuBoundaryRaycastPass(
 		],
 	});
 
-	const { timing } = await measureAsyncStage(
+	const { timing } = await measureAndDispatchWebGpuComputePass(
 		'geojson-boundary-raycast',
 		'precompute',
 		'webgpu',
-		async () => {
+		() => {
 			dispatchWebGpuComputePass(
 				input.context.device,
 				input.context.queue,
@@ -114,7 +115,6 @@ export async function runWebGpuBoundaryRaycastPass(
 				bindGroup,
 				[azimuthSampleCount, cityCount, 1],
 			);
-			return undefined;
 		},
 	);
 

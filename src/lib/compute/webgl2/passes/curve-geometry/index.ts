@@ -4,7 +4,7 @@ import { EARTH_RADIUS_METERS } from '../../../../shared';
 import type { DatasetDiagnostic } from '../../../../domain/data';
 import { prepareCurveGeometryInput, prepareCurvePrecompute } from '../../../../domain/precompute';
 import type { ComputeOptions, ComputeResult, StageTiming } from '../../../core';
-import { measureAsyncStage } from '../../../core/timing';
+import { measureAndRunWebGl2TransformFeedbackPass } from '../../pass-utils';
 import {
 	compareFloat32Buffers,
 	readBackFloat32Buffer,
@@ -103,11 +103,11 @@ export async function runWebGl2CurveGeometryPass(
 		throw new Error('WebGL2 transform feedback allocation failed');
 	}
 
-	const { timing } = await measureAsyncStage(
+	const { timing } = await measureAndRunWebGl2TransformFeedbackPass(
 		'final-curves-precompute',
 		'precompute',
 		'webgl2',
-		async () => {
+		() => {
 			gl.useProgram(program);
 			gl.uniform4f(
 				dispatchResources.uniformLocation,
@@ -150,7 +150,6 @@ export async function runWebGl2CurveGeometryPass(
 			gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null);
 			gl.bindVertexArray(null);
 			gl.finish();
-			return undefined;
 		},
 	);
 
