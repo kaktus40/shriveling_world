@@ -18,6 +18,7 @@ import {
 	type GpuBufferAllocation,
 } from '../../buffers';
 import { createCityNed2EcefDispatchResources } from './buffers';
+import { createComputeGpuBufferContract } from '../../../gpu';
 
 export interface GpuBufferUsage {
 	readonly STORAGE: number;
@@ -50,7 +51,13 @@ export async function runWebGpuCityMatrixPass(
 		return {
 			timing: createZeroStageTiming("static-town-precompute", "precompute", "webgpu"),
 			diagnostics: [],
-			cityMatricesBuffer: { buffer: input.resources.staticInvariants.get("city-ned2ecef:matrices")!, contract: { name: "cityNed2EcefMatrices", elementType: "float32", strideBytes: 16 * Float32Array.BYTES_PER_ELEMENT, count: cityCount, linearUnit: "meters", coordinateOrder: "ecef" } as any },
+			cityMatricesBuffer: {
+				buffer: input.resources.staticInvariants.get("city-ned2ecef:matrices")!,
+				contract: createComputeGpuBufferContract('cityNed2EcefMatrices', cityCount, 'float32', 16 * Float32Array.BYTES_PER_ELEMENT, {
+					linearUnit: 'meters',
+					coordinateOrder: 'ecef',
+				}),
+			},
 		};
 	}
 	if (cityCount <= 0) {

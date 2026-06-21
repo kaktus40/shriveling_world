@@ -1,4 +1,5 @@
 import type { WebGl2CityNed2EcefDispatchResources } from '../../buffers';
+import { createComputeGpuBufferContract } from '../../../gpu';
 
 /** Input bundle required by the city NED-to-ECEF WebGL2 pass. */
 export interface WebGl2CityNed2EcefDispatchInput {
@@ -38,23 +39,15 @@ export function createCityNed2EcefDispatchResources(
 		outputBuffer,
 		program,
 		uniformLocation,
-		inputContract: {
-			name: 'cityLonLatRadians',
-			elementType: 'float32',
-			strideBytes: 2 * Float32Array.BYTES_PER_ELEMENT,
-			count: input.cityCount,
+		inputContract: createComputeGpuBufferContract('cityLonLatRadians', input.cityCount, 'float32', 2 * Float32Array.BYTES_PER_ELEMENT, {
 			angularUnit: 'radians',
 			coordinateOrder: 'longitude-latitude',
 			notes: ['PreparedDataset.cityLonLatRadians input for WebGL2 city NED-to-ECEF'],
-		},
-		outputContract: {
-			name: 'cityNed2EcefMatrices',
-			elementType: 'float32',
-			strideBytes: 16 * Float32Array.BYTES_PER_ELEMENT,
-			count: input.cityCount,
+		}),
+		outputContract: createComputeGpuBufferContract('cityNed2EcefMatrices', input.cityCount, 'float32', 16 * Float32Array.BYTES_PER_ELEMENT, {
 			linearUnit: 'meters',
 			coordinateOrder: 'ecef',
 			notes: ['Column-major NED-to-ECEF matrices per city captured with transform feedback'],
-		},
+		}),
 	};
 }

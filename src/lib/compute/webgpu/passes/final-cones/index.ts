@@ -12,6 +12,7 @@ import type { WebGpuComputeContext, WebGpuComputeResources } from '../../types';
 import { type GpuBufferAllocation } from '../../buffers';
 import { getGpuBufferUsage } from '../../../shared/compute';
 import { encodeFinalConeRestrictionMode } from '../../../shared/final-cone-restriction';
+import { createComputeGpuBufferContract } from '../../../gpu';
 
 export interface WebGpuFinalConesPassInput {
     readonly context: WebGpuComputeContext;
@@ -60,7 +61,9 @@ export async function runWebGpuFinalConesPass(
             diagnostics: [],
             finalConeGeometryEcef: {
                 buffer: emptyFinalConeGeometryEcef,
-                contract: { name: 'finalConeGeometryEcef', size: 0, usage: 'STORAGE' } as any,
+                contract: createComputeGpuBufferContract('finalConeGeometryEcef', 0, 'float32', 4 * Float32Array.BYTES_PER_ELEMENT, {
+                    notes: ['Empty final cone geometry emitted when the dataset has no cities or azimuths'],
+                }),
             },
         };
     }
@@ -135,7 +138,11 @@ export async function runWebGpuFinalConesPass(
         diagnostics: [],
         finalConeGeometryEcef: { 
             buffer: finalConeGeometryEcef, 
-            contract: { name: 'finalConeGeometryEcef', size: cityCount * azimuthSampleCount * 32, usage: 'STORAGE' } as any 
+            contract: createComputeGpuBufferContract('finalConeGeometryEcef', cityCount * azimuthSampleCount, 'float32', 4 * Float32Array.BYTES_PER_ELEMENT, {
+                linearUnit: 'meters',
+                coordinateOrder: 'ecef',
+                notes: ['Final cone geometry in display projection space, ready to display'],
+            }) 
         }
     };
 }

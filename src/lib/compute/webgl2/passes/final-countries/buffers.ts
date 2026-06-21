@@ -2,6 +2,7 @@ import type {
 	WebGl2FinalCountriesDispatchInput,
 	WebGl2FinalCountriesDispatchResources,
 } from '../../buffers';
+import { createComputeGpuBufferContract } from '../../../gpu';
 import { getOrCreateGlDoubleBuffer } from '../../../runtime/double-buffer';
 import { flattenCountryVertices } from '../../../shared/final-country-geometry';
 
@@ -55,19 +56,23 @@ export function createFinalCountriesDispatchResources(
 		projectionUniformLocation,
 		projectionSettingsALocation,
 		projectionSettingsBLocation,
-		inputVerticesContract: {
-			name: 'finalCountryInputVertices',
-			elementType: 'float32',
-			strideBytes: Float32Array.BYTES_PER_ELEMENT,
-			count: inputVertices.length,
-			notes: ['Flattened geographic vertex scalars for the final-country WebGL2 projection pass'],
-		},
-		outputVerticesContract: {
-			name: 'finalCountryOutputVertices',
-			elementType: 'float32',
-			strideBytes: Float32Array.BYTES_PER_ELEMENT,
-			count: inputVertices.length,
-			notes: ['Final country vertices projected into display space'],
-		},
+		inputVerticesContract: createComputeGpuBufferContract(
+			'finalCountryInputVertices',
+			inputVertices.length,
+			'float32',
+			Float32Array.BYTES_PER_ELEMENT,
+			{
+				notes: ['Flattened geographic vertex scalars for the final-country WebGL2 projection pass'],
+			},
+		),
+		outputVerticesContract: createComputeGpuBufferContract(
+			'finalCountryOutputVertices',
+			inputVertices.length,
+			'float32',
+			Float32Array.BYTES_PER_ELEMENT,
+			{
+				notes: ['Final country vertices projected into display space'],
+			},
+		),
 	};
 }

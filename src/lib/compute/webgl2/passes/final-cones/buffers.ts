@@ -2,6 +2,7 @@ import type {
 	WebGl2FinalConesDispatchInput,
 	WebGl2FinalConesDispatchResources,
 } from '../../buffers';
+import { createComputeGpuBufferContract } from '../../../gpu';
 
 import { getOrCreateGlDoubleBuffer } from '../../../runtime/double-buffer';
 
@@ -82,40 +83,48 @@ export function createFinalConesDispatchResources(
 		projectionSettingsALocation,
 		projectionSettingsBLocation,
 		finalConeRestrictionModeLocation,
-		ciseledConeRimEcefContract: {
-			name: 'ciseledConeRimEcef',
-			elementType: 'float32',
-			strideBytes: 4 * Float32Array.BYTES_PER_ELEMENT,
-			count: input.cityCount * input.azimuthSampleCount,
-			linearUnit: 'meters',
-			coordinateOrder: 'ecef',
-			notes: ['Ciseled cone rims reused as vertex inputs for the final pass'],
-		},
-		townBoundaryAngularContract: {
-			name: 'townBoundaryAngular',
-			elementType: 'float32',
-			strideBytes: 4 * Float32Array.BYTES_PER_ELEMENT,
-			count: input.cityCount * input.azimuthSampleCount,
-			angularUnit: 'radians',
-			notes: ['Boundary angular data reused as vertex inputs for the final pass'],
-		},
-		townBoundaryEcefContract: {
-			name: 'townBoundaryEcef',
-			elementType: 'float32',
-			strideBytes: 4 * Float32Array.BYTES_PER_ELEMENT,
-			count: input.cityCount * input.azimuthSampleCount,
-			linearUnit: 'meters',
-			coordinateOrder: 'ecef',
-			notes: ['Boundary ECEF data reused as vertex inputs for the final pass'],
-		},
-		finalConeGeometryEcefContract: {
-			name: 'finalConeGeometryEcef',
-			elementType: 'float32',
-			strideBytes: 4 * Float32Array.BYTES_PER_ELEMENT,
-			count: input.cityCount * input.azimuthSampleCount,
-			linearUnit: 'meters',
-			coordinateOrder: 'ecef',
-			notes: ['Final cone geometry in display projection space, ready to display'],
-		},
+		ciseledConeRimEcefContract: createComputeGpuBufferContract(
+			'ciseledConeRimEcef',
+			input.cityCount * input.azimuthSampleCount,
+			'float32',
+			4 * Float32Array.BYTES_PER_ELEMENT,
+			{
+				linearUnit: 'meters',
+				coordinateOrder: 'ecef',
+				notes: ['Ciseled cone rims reused as vertex inputs for the final pass'],
+			},
+		),
+		townBoundaryAngularContract: createComputeGpuBufferContract(
+			'townBoundaryAngular',
+			input.cityCount * input.azimuthSampleCount,
+			'float32',
+			4 * Float32Array.BYTES_PER_ELEMENT,
+			{
+				angularUnit: 'radians',
+				notes: ['Boundary angular data reused as vertex inputs for the final pass'],
+			},
+		),
+		townBoundaryEcefContract: createComputeGpuBufferContract(
+			'townBoundaryEcef',
+			input.cityCount * input.azimuthSampleCount,
+			'float32',
+			4 * Float32Array.BYTES_PER_ELEMENT,
+			{
+				linearUnit: 'meters',
+				coordinateOrder: 'ecef',
+				notes: ['Boundary ECEF data reused as vertex inputs for the final pass'],
+			},
+		),
+		finalConeGeometryEcefContract: createComputeGpuBufferContract(
+			'finalConeGeometryEcef',
+			input.cityCount * input.azimuthSampleCount,
+			'float32',
+			4 * Float32Array.BYTES_PER_ELEMENT,
+			{
+				linearUnit: 'meters',
+				coordinateOrder: 'ecef',
+				notes: ['Final cone geometry in display projection space, ready to display'],
+			},
+		),
 	};
 }

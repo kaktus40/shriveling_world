@@ -8,6 +8,7 @@ import {
 	packScalarsAsRgba,
 	packScalarsAsUintRgba,
 } from '../shared/resource-helpers';
+import { createComputeGpuBufferContract } from '../../../gpu';
 
 /** Creates the GPU allocations required by the final curve WebGL2 pass. */
 export function createCurveGeometryDispatchResources(
@@ -85,45 +86,55 @@ export function createCurveGeometryDispatchResources(
 		projectionUniformLocation,
 		projectionSettingsALocation,
 		projectionSettingsBLocation,
-		curveControlPointsEcefContract: {
-			name: 'curveControlPointsEcef',
-			elementType: 'float32',
-			strideBytes: 16 * Float32Array.BYTES_PER_ELEMENT,
-			count: input.curveCount,
-			linearUnit: 'meters',
-			coordinateOrder: 'ecef',
-			notes: ['Packed [A, P, Q, B] control points per curve'],
-		},
-		curveThetaRadiansContract: {
-			name: 'curveThetaRadians',
-			elementType: 'float32',
-			strideBytes: Float32Array.BYTES_PER_ELEMENT,
-			count: input.curveCount,
-			angularUnit: 'radians',
-			notes: ['Great-circle angular distance per curve'],
-		},
-		curveSpeedRatioContract: {
-			name: 'curveSpeedRatio',
-			elementType: 'float32',
-			strideBytes: Float32Array.BYTES_PER_ELEMENT,
-			count: input.curveCount,
-			notes: ['Yearly ratio maxSpeed / curveSpeed per curve'],
-		},
-		curveIdsContract: {
-			name: 'curveIds',
-			elementType: 'uint32',
-			strideBytes: Uint32Array.BYTES_PER_ELEMENT,
-			count: input.curveCount,
-			notes: ['Stable curve ids for traceability'],
-		},
-		outputContract: {
-			name: 'curveVertexPositions',
-			elementType: 'float32',
-			strideBytes: 4 * Float32Array.BYTES_PER_ELEMENT,
-			count: input.curveCount * (input.pointsPerCurve + 1),
-			linearUnit: 'meters',
-			coordinateOrder: 'ecef',
-			notes: ['Final curve geometry in display projection space, ready to display'],
-		},
+		curveControlPointsEcefContract: createComputeGpuBufferContract(
+			'curveControlPointsEcef',
+			input.curveCount,
+			'float32',
+			16 * Float32Array.BYTES_PER_ELEMENT,
+			{
+				linearUnit: 'meters',
+				coordinateOrder: 'ecef',
+				notes: ['Packed [A, P, Q, B] control points per curve'],
+			},
+		),
+		curveThetaRadiansContract: createComputeGpuBufferContract(
+			'curveThetaRadians',
+			input.curveCount,
+			'float32',
+			Float32Array.BYTES_PER_ELEMENT,
+			{
+				angularUnit: 'radians',
+				notes: ['Great-circle angular distance per curve'],
+			},
+		),
+		curveSpeedRatioContract: createComputeGpuBufferContract(
+			'curveSpeedRatio',
+			input.curveCount,
+			'float32',
+			Float32Array.BYTES_PER_ELEMENT,
+			{
+				notes: ['Yearly ratio maxSpeed / curveSpeed per curve'],
+			},
+		),
+		curveIdsContract: createComputeGpuBufferContract(
+			'curveIds',
+			input.curveCount,
+			'uint32',
+			Uint32Array.BYTES_PER_ELEMENT,
+			{
+				notes: ['Stable curve ids for traceability'],
+			},
+		),
+		outputContract: createComputeGpuBufferContract(
+			'curveVertexPositions',
+			input.curveCount * (input.pointsPerCurve + 1),
+			'float32',
+			4 * Float32Array.BYTES_PER_ELEMENT,
+			{
+				linearUnit: 'meters',
+				coordinateOrder: 'ecef',
+				notes: ['Final curve geometry in display projection space, ready to display'],
+			},
+		),
 	};
 }

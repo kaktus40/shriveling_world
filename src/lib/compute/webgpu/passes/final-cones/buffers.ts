@@ -7,6 +7,7 @@ import type {
 	GpuBufferAllocation,
 	GpuBufferUsageFlags,
 } from '../../buffers';
+import { createComputeGpuBufferContract } from '../../../gpu';
 
 /** Creates the GPU allocations required by the final-cones WGSL pass. */
 export function createFinalConesDispatchResources(
@@ -78,56 +79,36 @@ export function createFinalConesDispatchResources(
 		townBoundaryEcef: input.townBoundaryEcef,
 		uniform: {
 			buffer: uniformBuffer,
-			contract: {
-				name: 'finalConeUniforms',
-				elementType: 'float32',
-				strideBytes: 4 * Float32Array.BYTES_PER_ELEMENT,
-				count: 1,
+			contract: createComputeGpuBufferContract('finalConeUniforms', 1, 'float32', 4 * Float32Array.BYTES_PER_ELEMENT, {
 				linearUnit: 'meters',
 				notes: ['[earthRadiusMeters, cityCount, azimuthSampleCount, globeRadius] for final cone geometry emission'],
-			},
+			}),
 		},
 		projection: {
 			buffer: projectionBuffer,
-			contract: {
-				name: 'finalConeProjection',
-				elementType: 'float32',
-				strideBytes: 4 * Float32Array.BYTES_PER_ELEMENT,
-				count: 1,
+			contract: createComputeGpuBufferContract('finalConeProjection', 1, 'float32', 4 * Float32Array.BYTES_PER_ELEMENT, {
 				notes: ['[projectionInit, projectionEnd, projectionPercent, unused] for final cone geometry emission'],
-			},
+			}),
 		},
 		projectionSettings: {
 			buffer: projectionSettingsBuffer,
-			contract: {
-				name: 'finalConeProjectionSettings',
-				elementType: 'float32',
-				strideBytes: 4 * Float32Array.BYTES_PER_ELEMENT,
-				count: 2,
+			contract: createComputeGpuBufferContract('finalConeProjectionSettings', 2, 'float32', 4 * Float32Array.BYTES_PER_ELEMENT, {
 				notes: ['[referenceLongitude, referenceLatitude, referenceHeight, standardParallel1, standardParallel2, zCoefficient, unused, unused] for final cone geometry emission'],
-			},
+			}),
 		},
 		restrictionMode: {
 			buffer: restrictionModeBuffer,
-			contract: {
-				name: 'finalConeRestrictionMode',
-				elementType: 'float32',
-				strideBytes: 4 * Float32Array.BYTES_PER_ELEMENT,
-				count: 1,
+			contract: createComputeGpuBufferContract('finalConeRestrictionMode', 1, 'float32', 4 * Float32Array.BYTES_PER_ELEMENT, {
 				notes: ['Canonical final cone restriction mode encoded as a scalar uniform'],
-			},
+			}),
 		},
 		finalConeGeometryEcef: {
 			buffer: finalSet.back,
-			contract: {
-				name: 'finalConeGeometryEcef',
-				elementType: 'float32',
-				strideBytes: 4 * Float32Array.BYTES_PER_ELEMENT,
-				count: rayCount,
+			contract: createComputeGpuBufferContract('finalConeGeometryEcef', rayCount, 'float32', 4 * Float32Array.BYTES_PER_ELEMENT, {
 				linearUnit: 'meters',
 				coordinateOrder: 'ecef',
 				notes: ['Final cone geometry in display projection space, ready to display'],
-			},
+			}),
 		},
 	};
 }

@@ -12,6 +12,7 @@ import type { ComputeResult, StageTiming } from '../../../core';
 import type { WebGpuComputeContext, WebGpuComputeResources } from '../../types';
 import { type GpuBufferAllocation } from '../../buffers';
 import { getGpuBufferUsage } from '../../../shared/compute';
+import { createComputeGpuBufferContract } from '../../../gpu';
 
 export interface WebGpuCountryProjectionPassInput {
     readonly context: WebGpuComputeContext;
@@ -102,7 +103,11 @@ export async function runWebGpuCountryProjectionPass(
         diagnostics: [],
         projectedVertices: { 
             buffer: projectedVertices, 
-            contract: { name: 'projectedVertices', size: vertexCount * 16, usage: 'STORAGE' } as any 
+            contract: createComputeGpuBufferContract('projectedVertices', vertexCount, 'float32', 4 * Float32Array.BYTES_PER_ELEMENT, {
+                linearUnit: 'meters',
+                coordinateOrder: 'ecef',
+                notes: ['Projected country vertices ready for Babylon.js rendering'],
+            }),
         }
     };
 }
