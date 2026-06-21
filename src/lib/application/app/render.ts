@@ -108,14 +108,7 @@ export function buildAppBusinessLayers(
         }
 
         if (result.curveGeometry) {
-                const points: AppPoint3[] = [];
-                for (let offset = 0; offset < result.curveGeometry.positions.length; offset += 4) {
-                        points.push([
-                                result.curveGeometry.positions[offset] * ecefScale,
-                                result.curveGeometry.positions[offset + 1] * ecefScale,
-                                result.curveGeometry.positions[offset + 2] * ecefScale,
-                        ]);
-                }
+                const points = scaleEcefVec4TriplesToAppPoints(result.curveGeometry.positions);
                 layers.push({
                         name: 'curve-geometry',
                         color: [0.37, 0.89, 0.65],
@@ -152,7 +145,7 @@ export function buildAppCountryMeshDescriptors(
                         geojsonRun.boundaryPrecompute.countryGeometries;
                 for (const [countryIndex, countryGeometry] of countryGeometries.entries()) {
                         const positions = geojsonRun.finalCountries
-                                ? scaleCountryGeometryToApp(countryGeometry.vertices)
+                                ? scaleEcefVec3BufferToApp(countryGeometry.vertices)
                                 : projectCountryGeometry(countryGeometry.vertices, projectionStart, projectionEnd, projectionPercent);
                         descriptors.push({
                                 name: `countries-${runIndex}-${geojsonRun.fileName}-${countryGeometry.sourceFeatureId}-${countryGeometry.sourceContourId}-${countryIndex}`,
@@ -168,7 +161,25 @@ export function buildAppCountryMeshDescriptors(
         return descriptors;
 }
 
-function scaleCountryGeometryToApp(vertices: Float32Array): Float32Array {
+function scaleEcefVec3BufferToApp(vertices: Float32Array): Float32Array {
+        return scaleFloat32Triples(vertices);
+}
+
+function scaleEcefVec4TriplesToAppPoints(vertices: Float32Array): AppPoint3[] {
+        const points: AppPoint3[] = [];
+        const tripleCount = Math.floor(vertices.length / 4);
+        for (let index = 0; index < tripleCount; index += 1) {
+                const offset = index * 4;
+                points.push([
+                        vertices[offset] * ecefScale,
+                        vertices[offset + 1] * ecefScale,
+                        vertices[offset + 2] * ecefScale,
+                ]);
+        }
+        return points;
+}
+
+function scaleFloat32Triples(vertices: Float32Array): Float32Array {
         const scaledPositions = new Float32Array(vertices.length);
         for (let vertexIndex = 0; vertexIndex < vertices.length; vertexIndex += 3) {
                 scaledPositions[vertexIndex] = vertices[vertexIndex] * ecefScale;
@@ -243,15 +254,9 @@ export function buildAppConeMeshDescriptors(
                         const coneOpacity = isFocused ? 0.88 : 0.68;
                         
                         const bufferOffset = cityIndex * sampleCount * 16; 
-                        const rimPoints: AppPoint3[] = [];
-                        for (let sampleIndex = 0; sampleIndex < sampleCount; sampleIndex += 1) {
-                                const offset = bufferOffset + sampleIndex * 4;
-                                rimPoints.push([
-                                        finalCones.finalConeGeometryEcef[offset] * ecefScale,
-                                        finalCones.finalConeGeometryEcef[offset + 1] * ecefScale,
-                                        finalCones.finalConeGeometryEcef[offset + 2] * ecefScale,
-                                ]);
-                        }
+                        const rimPoints = scaleEcefVec4TriplesToAppPoints(
+                                finalCones.finalConeGeometryEcef.subarray(bufferOffset, bufferOffset + sampleCount * 4),
+                        );
 
                         descriptors.push({
                                 name: `final-cones-${runIndex}-${geojsonRun.fileName}-${city.cityIndex}`,
