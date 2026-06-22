@@ -40,11 +40,7 @@ export function diffComputeOptions(
 	const finalCones = boundary || coneIntersections || projection;
 	const finalCountries = boundary || projection;
 	const curveGeometry =
-		previous.curve?.enabled !== next.curve?.enabled ||
-		previous.curve?.year !== next.curve?.year ||
-		previous.curve?.pointsPerCurve !== next.curve?.pointsPerCurve ||
-		previous.curve?.curvePosition !== next.curve?.curvePosition ||
-		previous.curve?.coefficient !== next.curve?.coefficient ||
+		diffCurveGeometryOptions(previous, next) ||
 		projection;
 
 	return {
@@ -58,6 +54,24 @@ export function diffComputeOptions(
 		finalCountries,
 		curveGeometry,
 	};
+}
+
+function diffCurveGeometryOptions(previous: ComputeOptions, next: ComputeOptions): boolean {
+	if (previous.curve?.enabled !== next.curve?.enabled) {
+		return true;
+	}
+	if (previous.curve?.pointsPerCurve !== next.curve?.pointsPerCurve) {
+		return true;
+	}
+	if (previous.curve?.curvePosition !== next.curve?.curvePosition) {
+		return true;
+	}
+	if (previous.curve?.coefficient !== next.curve?.coefficient) {
+		return true;
+	}
+	const previousCurveYear = previous.curve?.year ?? (previous.curve?.enabled === true ? previous.dynamicYear : undefined);
+	const nextCurveYear = next.curve?.year ?? (next.curve?.enabled === true ? next.dynamicYear : undefined);
+	return previousCurveYear !== nextCurveYear;
 }
 
 function diffProjectionOptions(previous: ComputeOptions, next: ComputeOptions): boolean {

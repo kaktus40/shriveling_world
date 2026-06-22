@@ -19,8 +19,7 @@ The document covers the live runtime used by `workspace` and `app`:
 - WebGPU and WebGL2 keep a persistent compute session alive for the route
   lifetime when the backend is available;
 - `final-cones`, `final-countries` and `final-curves` are the final display-oriented stages;
-- country display currently relies on the boundary / projection path, while the
-  dedicated `country-projection-precompute` pass remains provisional.
+- country display is finalized by `final-countries`.
 
 ## End-To-End Order After A Dataset Change
 
@@ -116,8 +115,7 @@ Responsibility:
 - compute the GeoJSON boundary precompute contract;
 - raycast the boundary against azimuth samples;
 - decide whether the country limit is enabled at final emission time;
-- optionally pass through the provisional `country-projection-precompute`
-  kernel while the contract remains under migration.
+ 
 
 The country boundary toggle is intentionally applied at the final cone stage,
 not at the raycast stage.
@@ -161,8 +159,7 @@ Responsibility:
 - emit the dense render-ready country vertices already projected for Babylon.
 
 `final-countries-precompute` is the target final stage for the country layer.
-The internal preparation kernels can remain auxiliary, but the final emission
-contract is canonical and Babylon-ready.
+The final emission contract is canonical and Babylon-ready.
 
 ### 11. Babylon Rendering
 
@@ -388,8 +385,7 @@ The country path is intentionally split into two layers:
 - the boundary / raycast contract, which prepares the geometry inputs;
 - the final emission contract, which decides the clipping and projection mix.
 
-The provisional `country-projection-precompute` stage remains isolated until the
-contract is promoted or merged into the canonical final boundary path.
+The country path is now fully represented by `final-countries-precompute`.
 
 ## Related Documents
 

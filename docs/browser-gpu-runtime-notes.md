@@ -142,8 +142,7 @@ instead of rebuilding the backend for every year or projection change.
 - the `curve-geometry` pass is live in WebGL2, WebGPU, and the application
   renderer; the open work is now parity validation and projection-contract
   cleanup rather than pass discovery;
-- the `country-projection` helper remains an internal preparation step only;
-  the canonical country emission stage is `final-countries-precompute`, and
+- the canonical country emission stage is `final-countries-precompute`, and
   its vertices are consumed directly by the Babylon mesh adapter.
 - the remaining runtime TODO is not the presence of the adapter, but the
   eventual convergence of this adapter with the historical low-level event

@@ -63,14 +63,15 @@ Cette liste detaille les actions techniques restantes pour finaliser la branche 
 - [ ] **Parité finale du Kernel `curve-geometry`** :
     - [x] Le kernel est branché dans les profils WebGL2 et WebGPU ainsi que dans le rendu applicatif.
     - [x] Ajouter un test de caractérisation du contrat `final-curves-precompute` sur le mix de projection et l’année sélectionnée.
-    - [ ] Valider la projection des courbes avec les mêmes conventions de mix que les cônes.
-    - [ ] Vérifier le contrat de replay sur changement d'année et de projection pour éviter toute divergence entre cache annuel et rendu final.
+    - [x] Valider la projection des courbes avec les mêmes conventions de mix que les cônes.
+    - [x] Vérifier le contrat de replay sur changement d'année et de projection pour éviter toute divergence entre cache annuel et rendu final.
 
 ### 3.3 Pays : Extrusion & Projection (GPU)
 - [ ] **Finalisation du chemin `country-projection` vers `final-countries`** :
     - [x] Le kernel de préparation existe et les tests unitaires ciblés sont présents.
+    - [x] Le helper provisoire WebGPU a été supprimé du chemin runtime.
   - [x] Introduire le contrat canonique final `final-countries-precompute` pour la sortie pays.
-  - [x] Intégrer le résultat dans un contrat de phase canonique partagé, ou garder `country-projection` comme préparation interne si la projection pays ne doit plus rester un stage autonome.
+  - [x] Intégrer le résultat dans un contrat de phase canonique partagé.
   - [x] Supprimer les `any` restants et réconcilier le type de résultat avec le pipeline GeoJSON.
   - [x] **Test** : Vérifier la projection des sommets extrudés (Position vs UVs) après intégration du contrat de phase final.
 
@@ -92,7 +93,7 @@ Cette liste detaille les actions techniques restantes pour finaliser la branche 
     - [x] Créer un test d'intégration pour le pipeline WebGL2 (prérequis).
     - [x] Ajouter un test de caractérisation de parité WebGL2/WebGPU.
     - [x] Adapter `src/lib/compute/webgl2/backend.ts` pour intégrer le `WarmingOrchestrator`.
-    - [x] Appliquer la structure de double-buffering aux passes WebGL2 (final-cones, country-projection).
+    - [x] Appliquer la structure de double-buffering aux passes WebGL2 (final-cones, final-countries).
     - [x] Assurer que `runWebGl2ConeStages` vérifie le cache avant de dispatcher les shaders.
     - [x] Intégrer `curve-geometry` dans le `WarmingOrchestrator` et refactoriser `runWebGl2CurveGeometryPass` pour utiliser le cache pré-calculé.
 

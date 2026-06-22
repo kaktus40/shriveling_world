@@ -102,10 +102,6 @@ Ce document fournit une cartographie exhaustive des structures de données, de l
     *   **Sortie** : `curveVertexPositions` (vec4).
 
 ### 3.3 Pays : Extrusion & Projection (GPU)
-*   **Kernel `country-projection`** :
-    *   **Transformation** : Applique l'extrusion dynamique (height * mixFactor) et le mix de projection sur les vertices pré-calculés.
-    *   **Sortie** : Vertices projetés.
-
 *   **Kernel cible `final-countries`** :
     *   **Transformation** : Finalise la géométrie pays après la décision de limite, le mix de projection et les buffers de frontière.
     *   **Sortie** : Buffer pays final prêt pour Babylon.

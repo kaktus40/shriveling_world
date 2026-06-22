@@ -22,8 +22,8 @@ It should:
 - emit render-ready country vertices already projected in Babylon display
   space.
 
-The final contract is now canonical. The `country-projection` preparation step
-may still exist internally, but it must not own the final render contract.
+The final contract is now canonical. The country projection logic belongs to
+`final-countries` and must not be exposed as a separate runtime milestone.
 
 ## Position In The Runtime
 
@@ -31,9 +31,8 @@ The target order is:
 
 1. `geojson-boundary-precompute`
 2. `geojson-boundary-raycast`
-3. optional `country-projection-precompute` as internal preparation
-4. `final-countries-precompute`
-5. Babylon mesh update
+3. `final-countries-precompute`
+4. Babylon mesh update
 
 `final-countries-precompute` is the stage that should remain visible to the
 runtime matrix and to the replay rules. Its output is already ready for mesh

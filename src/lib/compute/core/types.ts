@@ -65,7 +65,6 @@ export type ComputeStage =
 	| 'dynamic-town-precompute'
 	| 'raw-cones-precompute'
 	| 'cone-intersections-precompute'
-	| 'country-projection-precompute'
 	| 'final-cones-precompute'
 	| 'final-countries-precompute'
 	| 'final-curves-precompute'

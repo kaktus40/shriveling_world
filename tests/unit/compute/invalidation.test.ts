@@ -74,3 +74,51 @@ test('compute stack invalidation propagates projection changes to final cones an
 	assert.equal(impact.finalCones, true);
 	assert.equal(impact.curveGeometry, true);
 });
+
+test('compute stack invalidation replays curve geometry when the selected year changes', () => {
+	const impact = diffComputeOptions(
+		options({
+			dynamicYear: 2000,
+			curve: {
+				enabled: true,
+			},
+		}),
+		options({
+			dynamicYear: 2010,
+			curve: {
+				enabled: true,
+			},
+		}),
+	);
+
+	assert.equal(impact.preparedDataset, false);
+	assert.equal(impact.dynamicTown, true);
+	assert.equal(impact.rawCones, true);
+	assert.equal(impact.finalCones, true);
+	assert.equal(impact.curveGeometry, true);
+});
+
+test('compute stack invalidation keeps curve geometry stable when the curve year is explicit', () => {
+	const impact = diffComputeOptions(
+		options({
+			dynamicYear: 2000,
+			curve: {
+				enabled: true,
+				year: 2010,
+			},
+		}),
+		options({
+			dynamicYear: 2010,
+			curve: {
+				enabled: true,
+				year: 2010,
+			},
+		}),
+	);
+
+	assert.equal(impact.preparedDataset, false);
+	assert.equal(impact.dynamicTown, true);
+	assert.equal(impact.rawCones, true);
+	assert.equal(impact.finalCones, true);
+	assert.equal(impact.curveGeometry, false);
+});

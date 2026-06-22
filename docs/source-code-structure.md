@@ -210,7 +210,6 @@ Le dossier kernels regroupe les sources shader canonique et les sous-catalogues 
 | `ciseled-cones/webgpu.wgsl` | Equivalent WGSL du cisaillement des cones. |
 | `city-ned2ecef/webgl2.vert` | Shader WebGL2 qui convertit les villes en matrices NED->ECEF. |
 | `city-ned2ecef/webgpu.wgsl` | Equivalent WGSL de la conversion NED->ECEF. |
-| `country-projection/webgpu.wgsl` | Pass WGSL de preparation ou projection pays. |
 | `curve-geometry/webgl2.vert` | Shader WebGL2 qui genere la geometie finale des courbes. |
 | `curve-geometry/webgpu.wgsl` | Equivalent WGSL de la geometie finale des courbes. |
 | `final-cones/webgl2.vert` | Shader WebGL2 de finalisation des cones pour le rendu. |
@@ -345,7 +344,6 @@ Comme pour WebGL2, chaque dossier porte une etape distincte du pipeline. Cette s
 | `ciseled-cones/index.ts` | Dispatch la passe WebGPU du cisaillement des cones. |
 | `city-ned2ecef/buffers.ts` | Prepare les allocations WebGPU de conversion NED->ECEF. |
 | `city-ned2ecef/index.ts` | Dispatch la passe WebGPU de conversion NED->ECEF. |
-| `country-projection/index.ts` | Prepare ou projette les pays dans le flux WebGPU. |
 | `curve-geometry/buffers.ts` | Prepare les buffers WebGPU pour les courbes. |
 | `curve-geometry/index.ts` | Dispatch la passe WebGPU de geometie des courbes. |
 | `final-cones/buffers.ts` | Prepare les allocations WebGPU du final-cones. |
