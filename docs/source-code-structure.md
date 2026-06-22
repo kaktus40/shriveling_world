@@ -188,12 +188,14 @@ Le backend CPU sert de reference fonctionnelle et de filet de secours. Il heberg
 
 ### `src/lib/compute/gpu/`
 
-Cette couche contient les contrats communs aux pipelines GPU. Elle sert de pont entre les types de buffers et les backends WebGL2/WebGPU.
+Cette couche contient les contrats communs aux pipelines GPU et les petits helpers de creation mutualises entre les backends. Elle sert de pont entre les types de buffers, le packing de ressources et les backends WebGL2/WebGPU.
 
 | Fichier | Rôle |
 | --- | --- |
 | `contracts.ts` | Decrit les contrats de buffers et d'allocations GPU. |
 | `index.ts` | Reexporte les contrats GPU partages. |
+| `webgpu-buffer.ts` | Factorise la creation et le remplissage des buffers WebGPU. |
+| `webgpu-pass.ts` | Factorise la creation des bind groups et l'execution des passes WebGPU. |
 
 ### `src/lib/compute/kernels/`
 
@@ -270,6 +272,7 @@ Les helpers partages entre backends CPU et GPU vivent ici. Ils encapsulent les c
 | --- | --- |
 | `compute.ts` | Regroupe les aides communes au runtime compute. |
 | `final-cone-restriction.ts` | Encode et decode le mode canonique de restriction finale des cones. |
+| `projection-uniforms.ts` | Packe les blocs uniforms de projection partages par les passes finales. |
 | `validation.ts` | Contient les utilitaires de comparaison et de validation des buffers. |
 
 ### `src/lib/compute/webgl2/`

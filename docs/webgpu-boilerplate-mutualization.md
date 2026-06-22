@@ -1,256 +1,132 @@
-# WebGPU Boilerplate Mutualization Proposal
+# Mutualisation Du Boilerplate GPU
 
-This document proposes a small "twgl-like" helper layer for the WebGPU side of the compute stack.
+Ce document decrit l'etat actuel de la reduction du boilerplate cote GPU et la strategie appliquee dans la migration.
 
-## Goal
+L'objectif n'est pas de masquer WebGL2 ou WebGPU derriere un runtime generique. L'objectif est de concentrer les morceaux repetitifs et stables dans de petits helpers explicites, tout en laissant les passes et les shaders garder leur logique metier propre.
 
-Reduce repetitive WebGPU boilerplate while keeping the execution model explicit.
+## Principes
 
-The target is not to hide WebGPU behind a generic runtime. The target is to remove repetitive code for:
+- les contrats de donnees restent canoniques dans `src/lib/compute/gpu/contracts.ts` et dans les contrats de stage du runtime;
+- les helpers ne contiennent pas la logique metier des passes;
+- les passes gardent leurs noms, leurs contrats de replay et leurs shaders;
+- les helpers partagent les gestes repetitifs: allocation, binding, packing, configuration de VAO, transform feedback, bind group et dispatch.
 
-- buffer creation;
-- shader module creation;
-- pipeline creation;
-- bind group creation;
-- dispatch and readback;
-- resource caching.
+## Helpers En Place
 
-## Principle
+### Contrats GPU
 
-The shared layer must contain declarations and builders, not business logic.
+Le fichier `src/lib/compute/gpu/contracts.ts` centralise les contrats de buffers et de passes GPU.
 
-The following should remain backend-specific:
+Les elements utiles actuellement exposes sont:
 
-- the actual WGSL shader code;
-- the pass semantics;
-- the stage replay rules;
-- the backend lifecycle;
-- the validation strategy;
-- the shape of the final compute outputs.
+- `ComputeGpuBufferContract`
+- `ComputeGpuPassContract`
+- `ComputeGpuPipelineContract`
+- `ComputeGpuBackendResources`
+- `createComputeGpuBufferContract(...)`
 
-## Recommended Split
+Ces contrats rendent explicites:
 
-### Shared contracts
+- le nom canonique du buffer ou de la passe;
+- le type d'element;
+- la taille logique et le stride;
+- les unites ou ordres de coordonnees quand ils sont pertinents;
+- les entrees, sorties et le profil de calcul associe.
 
-Keep the existing canonical contracts in the shared compute layer.
+### WebGPU
 
-These contracts already carry:
+Le fichier `src/lib/compute/gpu/webgpu-buffer.ts` factorise la creation des buffers WebGPU.
 
-- stage names;
-- profiles;
-- replay rules;
-- buffer layouts;
-- projection mix parameters;
-- yearly cache inputs;
-- final restriction modes.
+Fonctions disponibles:
 
-### WebGPU helper layer
+- `createWebGpuBuffer(device, sizeBytes, usage)`
+- `createAndWriteWebGpuBuffer(device, sizeBytes, usage, data)`
 
-Add a small helper layer under a shared GPU-oriented folder, for example:
+Le fichier `src/lib/compute/gpu/webgpu-pass.ts` factorise le partage du boilerplate WebGPU de pass.
 
-- `src/lib/compute/gpu/`
-- or `src/lib/compute/shared/gpu/`
+Fonctions disponibles:
 
-The naming should stay stable and generic. I would avoid putting these helpers inside a WebGPU-only folder if they are meant to express reusable GPU patterns.
+- `resolveWebGpuShaderModule(device, shaderModuleCache, name, source)`
+- `createWebGpuComputePipeline(device, module, entryPoint)`
+- `createWebGpuBindGroup(device, pipeline, entries)`
+- `dispatchWebGpuComputePass(device, queue, pipeline, bindGroup, dispatchSize)`
+- `measureAndDispatchWebGpuComputePass(stage, scope, profile, dispatch)`
 
-## Proposed API
+### Projection partagee
 
-### 1. Buffer contracts
+Le fichier `src/lib/compute/shared/projection-uniforms.ts` centralise le packing des uniforms de projection.
 
-Create a helper that wraps buffer metadata and creation.
+Helpers exposes:
 
-Proposed shape:
+- `packProjectionTransitionUniformBlock(...)`
+- `packProjectionSettingsUniformBlock(...)`
+- `packProjectionUniformBlock(...)`
 
-```ts
-type GpuBufferKind = 'storage' | 'uniform' | 'readback' | 'staging';
+Ces helpers assurent le meme layout entre les passes finales WebGL2 et WebGPU.
 
-interface GpuBufferContract {
-  name: string;
-  kind: GpuBufferKind;
-  sizeBytes: number;
-  usage: number;
-  notes?: readonly string[];
-}
-```
+### WebGL2
 
-Helper responsibilities:
+Le fichier `src/lib/compute/webgl2/passes/shared/resource-helpers.ts` regroupe les helpers communs aux passes WebGL2.
 
-- create the buffer;
-- validate size / usage;
-- attach the contract for diagnostics;
-- optionally cache the allocation by key.
+Fonctions disponibles:
 
-### 2. Shader module contracts
+- `configureGlVertexArray(...)`
+- `configureGlTransformFeedbackTargets(...)`
+- `writeGlProjectionUniforms(...)`
+- `createFloatTexture2D(...)`
+- `createIntTexture2D(...)`
+- `createTexture2D(...)`
+- `packScalarsAsRgba(...)`
+- `packScalarsAsUintRgba(...)`
 
-Create a helper that turns one or more shader sources into a cached module bundle.
+Ces helpers reduisent le code repetitif pour:
 
-Proposed shape:
+- la configuration des VAO;
+- le routage du transform feedback;
+- l'ecriture des uniforms de projection;
+- l'upload de textures 2D utilisees comme stockage intermediaire;
+- le packing de tableaux scalaires en textures RGBA.
 
-```ts
-interface GpuShaderModuleContract {
-  name: string;
-  source: string;
-  stage: 'compute' | 'vertex' | 'fragment';
-  notes?: readonly string[];
-}
-```
+## Ce Qui Est Mutualise
 
-Helper responsibilities:
+Les helpers actuels couvrent deja:
 
-- compile the module;
-- cache it per device;
-- keep source composition explicit;
-- allow shared snippets such as math and projection snippets.
+- la definition des contrats de buffers GPU;
+- la creation et l'initialisation des buffers WebGPU;
+- la creation des bind groups WebGPU;
+- le packing des uniforms de projection;
+- la configuration des VAO WebGL2;
+- la configuration du transform feedback WebGL2;
+- les textures de travail et leurs helpers de packing.
 
-### 3. Pipeline contracts
+Cela suffit pour reduire le boilerplate sans melanger les modeles d'execution de WebGL2 et WebGPU.
 
-Create a declarative pass descriptor.
+## Ce Qui Reste Separable
 
-Proposed shape:
+Chaque backend garde ses differences techniques:
 
-```ts
-interface GpuPassContract {
-  name: string;
-  stage: ComputeStage;
-  workgroupSize: readonly [number, number, number];
-  buffers: readonly GpuBufferContract[];
-  shaders: readonly GpuShaderModuleContract[];
-  notes?: readonly string[];
-}
-```
+- compilation shader;
+- choix des layouts;
+- execution des passes;
+- synchronisation;
+- readback;
+- detection de capacite navigateur.
 
-Helper responsibilities:
+Le code metier de chaque passe reste aussi dans son dossier propre pour conserver la lisibilite.
 
-- build or cache the pipeline;
-- build the bind group layout from the descriptor;
-- expose the resource contract for diagnostics;
-- keep the pass naming aligned with the stage matrix.
+## Etat De La Mutualisation
 
-### 4. Bind group helpers
+La base de mutualisation est maintenant concrete et verifiee par le code:
 
-Create a helper that assembles bind groups from a compact declaration.
+- les passes WebGPU partagent les helpers de buffers et de bind groups;
+- les passes WebGL2 partagent les helpers de VAO, de transform feedback et de projection;
+- les contrats de buffers sont definis une seule fois;
+- les passes finales utilisent le meme packing de projection dans les deux backends.
 
-The contract should support:
+## Pistes Eventuelles
 
-- storage buffers;
-- uniform buffers;
-- sampled textures if needed later;
-- nested resource bundles;
-- explicit binding numbers.
+Les prochaines reductions possibles doivent rester prudentes:
 
-This helper should be generic enough for the current cone, boundary, country, and curve passes.
-
-### 5. Dispatch helper
-
-Create a thin helper that executes one pass from a pipeline contract.
-
-Proposed shape:
-
-```ts
-interface GpuDispatchRequest {
-  passName: string;
-  pipeline: GPUComputePipeline;
-  bindGroup: GPUBindGroup;
-  dispatch: readonly [number, number, number];
-}
-```
-
-Helper responsibilities:
-
-- begin the compute pass;
-- bind the pipeline and group;
-- dispatch;
-- submit commands;
-- optionally expose timing hooks.
-
-### 6. Readback helper
-
-Create a helper for common GPU readback paths.
-
-Responsibilities:
-
-- copy to a staging buffer;
-- map asynchronously;
-- return `Float32Array`, `Uint32Array`, or raw `ArrayBuffer`;
-- validate expected length.
-
-## What To Share Between WebGL2 And WebGPU
-
-Do not try to share the whole execution layer.
-
-Instead share:
-
-- stage contracts;
-- buffer layout metadata;
-- projection uniform packing;
-- final cone restriction encoding;
-- readback validation logic;
-- benchmark timing adaptation;
-- diagnostic tagging;
-- shader snippet generation where the math is identical.
-
-This is the useful middle layer.
-
-## What To Keep Separate
-
-Keep these separate per backend:
-
-- shader language source files;
-- compilation APIs;
-- uniform binding APIs;
-- dispatch APIs;
-- readback APIs;
-- resource lifetime management;
-- backend availability checks.
-
-These differences matter for debugging and for browser compatibility.
-
-## Suggested File Layout
-
-If this mutualization is adopted, I would place it like this:
-
-```text
-src/lib/compute/
-  gpu/
-    contracts.ts
-    buffer-contracts.ts
-    pipeline-contracts.ts
-    shader-contracts.ts
-    dispatch.ts
-    readback.ts
-    resource-cache.ts
-```
-
-And keep the current backend folders thin:
-
-```text
-src/lib/compute/webgpu/
-  backend.ts
-  resources.ts
-  passes/
-```
-
-## Migration Order
-
-1. Extract the contracts already duplicated between passes.
-2. Introduce buffer and shader helpers for the most repetitive pass.
-3. Move only one pass first, likely `raw-cone-alphas` or `final-cones`.
-4. Keep the current backend API stable while refactoring internals.
-5. Add tests around the new helper contracts before expanding the refactor.
-
-## Success Criteria
-
-The refactor is successful if:
-
-- pass code becomes shorter and more declarative;
-- replay semantics remain unchanged;
-- resource caching stays explicit;
-- debug output becomes easier to read;
-- WebGPU code is smaller without becoming opaque;
-- WebGL2 can reuse only the contracts that truly make sense.
-
-## Final Recommendation
-
-Yes, a twgl-like helper layer is a good idea for WebGPU if it remains declarative and narrow.
-
-The right design is a helper package for contracts, creation, caching, and dispatch, not a generic GPU abstraction that hides the real backend differences.
+1. mutualiser davantage les validations de contrats;
+2. reduire encore le code de creation des ressources quand plusieurs passes partagent exactement la meme forme;
+3. documenter au niveau Typedoc tout nouvel export public avant de l'etendre a d'autres passes.
