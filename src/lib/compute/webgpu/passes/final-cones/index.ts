@@ -3,6 +3,9 @@ import {
 	createWebGpuComputePipeline,
 	dispatchWebGpuComputePass,
 	measureAndDispatchWebGpuComputePass,
+	createAndWriteWebGpuBuffer,
+	createComputeGpuBufferContract,
+	createWebGpuBuffer,
 	resolveWebGpuShaderModule,
 } from '../../../gpu';
 import type { DatasetDiagnostic } from '../../../../domain/data';
@@ -12,7 +15,6 @@ import type { WebGpuComputeContext, WebGpuComputeResources } from '../../types';
 import { type GpuBufferAllocation } from '../../buffers';
 import { getGpuBufferUsage } from '../../../shared/compute';
 import { encodeFinalConeRestrictionMode } from '../../../shared/final-cone-restriction';
-import { createComputeGpuBufferContract } from '../../../gpu';
 
 export interface WebGpuFinalConesPassInput {
     readonly context: WebGpuComputeContext;
@@ -50,17 +52,15 @@ export async function runWebGpuFinalConesPass(
     const cityCount = input.result.preparedDataset.cityCount;
     const azimuthSampleCount = input.result.rawCones?.azimuthSampleCount ?? 360;
     const finalConeRestrictionMode = encodeFinalConeRestrictionMode(input.options.finalConeRestrictionMode ?? 'country-and-cones');
+    const proj = input.options.projection;
+    const settings = proj?.settings;
 
     if (cityCount <= 0 || azimuthSampleCount <= 0) {
-        const emptyFinalConeGeometryEcef = device.createBuffer({
-            size: Float32Array.BYTES_PER_ELEMENT,
-            usage: usage.STORAGE | usage.COPY_SRC,
-        });
         return {
             timing: createZeroStageTiming('final-cones-precompute', 'precompute', 'webgpu'),
             diagnostics: [],
             finalConeGeometryEcef: {
-                buffer: emptyFinalConeGeometryEcef,
+                buffer: createWebGpuBuffer(device, Float32Array.BYTES_PER_ELEMENT, usage.STORAGE | usage.COPY_SRC),
                 contract: createComputeGpuBufferContract('finalConeGeometryEcef', 0, 'float32', 4 * Float32Array.BYTES_PER_ELEMENT, {
                     notes: ['Empty final cone geometry emitted when the dataset has no cities or azimuths'],
                 }),
@@ -69,42 +69,31 @@ export async function runWebGpuFinalConesPass(
     }
     
     // Output Buffer
-    const finalConeGeometryEcef = device.createBuffer({
-        size: cityCount * azimuthSampleCount * 32, // vec4<f32>
-        usage: usage.STORAGE | usage.COPY_SRC,
-    });
+    const finalConeGeometryEcef = createWebGpuBuffer(device, cityCount * azimuthSampleCount * 32, usage.STORAGE | usage.COPY_SRC);
 
     // Uniform buffer setup - FinalConeUniforms: 4 * vec4<f32> = 64 bytes
-    const uniformBuffer = device.createBuffer({
-        size: 64, 
-        usage: usage.UNIFORM | usage.COPY_DST,
-    });
-    const restrictionModeBuffer = device.createBuffer({
-        size: 16,
-        usage: usage.UNIFORM | usage.COPY_DST,
-    });
-    
-    // Inject projection parameters
-    const proj = input.options.projection;
-    const settings = proj?.settings;
-    const uniformData = new Float32Array([
-        // values: vec4<f32>(earthRadius, cityCount, azimuthSampleCount, globeRadius)
-        6371e3, cityCount, azimuthSampleCount, 12,
-        // projection: vec4<f32>(startModeIndex, endModeIndex, percent, 0)
-        proj?.start === 'none' ? 0 : 1, proj?.end === 'none' ? 0 : 1, proj?.percent ?? 0, 0,
-        // projection_settings_a: vec4<f32>(refLon, refLat, refHeight, zCoeff)
-        settings?.referenceLongitudeRadians ?? 0,
-        settings?.referenceLatitudeRadians ?? 0,
-        settings?.referenceHeightMeters ?? 0,
-        settings?.zCoefficient ?? 1,
-        // projection_settings_b: vec4<f32>(standardParallel1, standardParallel2, 0, 0)
-        settings?.standardParallel1Radians ?? 0,
-        settings?.standardParallel2Radians ?? 0,
-        0, 0
-    ]);
-    queue.writeBuffer(uniformBuffer, 0, uniformData);
-    queue.writeBuffer(restrictionModeBuffer, 0, new Float32Array([finalConeRestrictionMode, 0, 0, 0]));
-
+    const uniformBuffer = createAndWriteWebGpuBuffer(
+        device,
+        64,
+        usage.UNIFORM | usage.COPY_DST,
+        new Float32Array([
+            6371e3, cityCount, azimuthSampleCount, 12,
+            proj?.start === 'none' ? 0 : 1, proj?.end === 'none' ? 0 : 1, proj?.percent ?? 0, 0,
+            settings?.referenceLongitudeRadians ?? 0,
+            settings?.referenceLatitudeRadians ?? 0,
+            settings?.referenceHeightMeters ?? 0,
+            settings?.zCoefficient ?? 1,
+            settings?.standardParallel1Radians ?? 0,
+            settings?.standardParallel2Radians ?? 0,
+            0, 0,
+        ]),
+    );
+    const restrictionModeBuffer = createAndWriteWebGpuBuffer(
+        device,
+        16,
+        usage.UNIFORM | usage.COPY_DST,
+        new Float32Array([finalConeRestrictionMode, 0, 0, 0]),
+    );
     const bindGroup = device.createBindGroup({
         layout: pipeline.getBindGroupLayout(0),
         entries: [

@@ -1,5 +1,5 @@
 import type { CityNed2EcefDispatchResources, GpuBufferUsageFlags } from '../../buffers';
-import { createComputeGpuBufferContract } from '../../../gpu';
+import { createAndWriteWebGpuBuffer, createComputeGpuBufferContract, createWebGpuBuffer } from '../../../gpu';
 
 /** Input bundle required by the city NED-to-ECEF WGSL pass. */
 export interface CityNed2EcefDispatchInput {
@@ -14,21 +14,14 @@ export function createCityNed2EcefDispatchResources(
 	usage: GpuBufferUsageFlags,
 	input: CityNed2EcefDispatchInput,
 ): CityNed2EcefDispatchResources {
-	const inputBuffer = device.createBuffer({
-		size: input.cityLonLatRadians.byteLength,
-		usage: usage.STORAGE | usage.COPY_DST,
-	});
-	const outputBuffer = device.createBuffer({
-		size: input.cityCount * 16 * Float32Array.BYTES_PER_ELEMENT,
-		usage: usage.STORAGE | usage.COPY_SRC,
-	});
-	const uniformBuffer = device.createBuffer({
-		size: 16,
-		usage: usage.UNIFORM | usage.COPY_DST,
-	});
-
-	device.queue.writeBuffer(inputBuffer, 0, input.cityLonLatRadians);
-	device.queue.writeBuffer(uniformBuffer, 0, new Float32Array([input.earthRadiusMeters, 0, 0, 0]));
+	const inputBuffer = createAndWriteWebGpuBuffer(device, input.cityLonLatRadians.byteLength, usage.STORAGE | usage.COPY_DST, input.cityLonLatRadians);
+	const outputBuffer = createWebGpuBuffer(device, input.cityCount * 16 * Float32Array.BYTES_PER_ELEMENT, usage.STORAGE | usage.COPY_SRC);
+	const uniformBuffer = createAndWriteWebGpuBuffer(
+		device,
+		16,
+		usage.UNIFORM | usage.COPY_DST,
+		new Float32Array([input.earthRadiusMeters, 0, 0, 0]),
+	);
 
 	return {
 		input: {

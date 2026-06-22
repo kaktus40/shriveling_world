@@ -3,7 +3,7 @@ import type {
 	CiseledConesDispatchResources,
 	GpuBufferUsageFlags,
 } from '../../buffers';
-import { createComputeGpuBufferContract } from '../../../gpu';
+import { createComputeGpuBufferContract, createWebGpuBuffer } from '../../../gpu';
 
 import { getOrCreateGpuDoubleBuffer } from '../../../runtime/double-buffer';
 
@@ -13,38 +13,14 @@ export function createCiseledConesDispatchResources(
 	usage: GpuBufferUsageFlags,
 	input: CiseledConesDispatchInput,
 ): CiseledConesDispatchResources {
-	const cityMatricesBuffer = device.createBuffer({
-		size: input.cityNed2EcefMatrices.byteLength,
-		usage: usage.STORAGE | usage.COPY_DST,
-	});
-	const overlapCandidatesBuffer = device.createBuffer({
-		size: input.overlapCandidates.byteLength,
-		usage: usage.STORAGE | usage.COPY_DST,
-	});
-	const overlapCandidateCountsBuffer = device.createBuffer({
-		size: input.overlapCandidateCounts.byteLength,
-		usage: usage.STORAGE | usage.COPY_DST,
-	});
-	const rawConeRimBuffer = device.createBuffer({
-		size: input.rawConeRimEcef.byteLength,
-		usage: usage.STORAGE | usage.COPY_DST,
-	});
-	const uniformBuffer = device.createBuffer({
-		size: 16,
-		usage: usage.UNIFORM | usage.COPY_DST,
-	});
-	const heuristicsBuffer = device.createBuffer({
-		size: 16,
-		usage: usage.UNIFORM | usage.COPY_DST,
-	});
-	const cityPairInvariantsBuffer = device.createBuffer({
-		size: input.cityPairInvariants.byteLength,
-		usage: usage.STORAGE | usage.COPY_DST,
-	});
-	const coneAlphaRadiansBuffer = device.createBuffer({
-		size: input.coneAlphaRadians.byteLength,
-		usage: usage.STORAGE | usage.COPY_DST,
-	});
+	const cityMatricesBuffer = createWebGpuBuffer(device, input.cityNed2EcefMatrices.byteLength, usage.STORAGE | usage.COPY_DST);
+	const overlapCandidatesBuffer = createWebGpuBuffer(device, input.overlapCandidates.byteLength, usage.STORAGE | usage.COPY_DST);
+	const overlapCandidateCountsBuffer = createWebGpuBuffer(device, input.overlapCandidateCounts.byteLength, usage.STORAGE | usage.COPY_DST);
+	const rawConeRimBuffer = createWebGpuBuffer(device, input.rawConeRimEcef.byteLength, usage.STORAGE | usage.COPY_DST);
+	const cityPairInvariantsBuffer = createWebGpuBuffer(device, input.cityPairInvariants.byteLength, usage.STORAGE | usage.COPY_DST);
+	const coneAlphaRadiansBuffer = createWebGpuBuffer(device, input.coneAlphaRadians.byteLength, usage.STORAGE | usage.COPY_DST);
+	const uniformBuffer = createWebGpuBuffer(device, 16, usage.UNIFORM | usage.COPY_DST);
+	const heuristicsBuffer = createWebGpuBuffer(device, 16, usage.UNIFORM | usage.COPY_DST);
 	const distanceSize = input.cityCount * input.azimuthSampleCount * Float32Array.BYTES_PER_ELEMENT;
 	const distanceSet = getOrCreateGpuDoubleBuffer(device, 'ciseled-cones:distance', distanceSize, usage.STORAGE | usage.COPY_SRC);
 	const distanceBuffer = distanceSet.back;

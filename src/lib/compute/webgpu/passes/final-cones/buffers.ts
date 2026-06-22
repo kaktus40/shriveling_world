@@ -7,7 +7,7 @@ import type {
 	GpuBufferAllocation,
 	GpuBufferUsageFlags,
 } from '../../buffers';
-import { createComputeGpuBufferContract } from '../../../gpu';
+import { createAndWriteWebGpuBuffer, createComputeGpuBufferContract } from '../../../gpu';
 
 /** Creates the GPU allocations required by the final-cones WGSL pass. */
 export function createFinalConesDispatchResources(
@@ -25,36 +25,22 @@ export function createFinalConesDispatchResources(
 	);
 	const rawConeRimEcef = input.rawConeRimEcef;
 
-	const uniformBuffer = device.createBuffer({
-		size: 16,
-		usage: usage.UNIFORM | usage.COPY_DST,
-	});
-	const projectionBuffer = device.createBuffer({
-		size: 16,
-		usage: usage.UNIFORM | usage.COPY_DST,
-	});
-	const projectionSettingsBuffer = device.createBuffer({
-		size: 32,
-		usage: usage.UNIFORM | usage.COPY_DST,
-	});
-	const restrictionModeBuffer = device.createBuffer({
-		size: 16,
-		usage: usage.UNIFORM | usage.COPY_DST,
-	});
-
-	device.queue.writeBuffer(
-		uniformBuffer,
-		0,
+	const uniformBuffer = createAndWriteWebGpuBuffer(
+		device,
+		16,
+		usage.UNIFORM | usage.COPY_DST,
 		new Float32Array([input.earthRadiusMeters, input.cityCount, input.azimuthSampleCount, input.globeRadius]),
 	);
-	device.queue.writeBuffer(
-		projectionBuffer,
-		0,
+	const projectionBuffer = createAndWriteWebGpuBuffer(
+		device,
+		16,
+		usage.UNIFORM | usage.COPY_DST,
 		new Float32Array([input.projectionInit, input.projectionEnd, input.projectionPercent, 0]),
 	);
-	device.queue.writeBuffer(
-		projectionSettingsBuffer,
-		0,
+	const projectionSettingsBuffer = createAndWriteWebGpuBuffer(
+		device,
+		32,
+		usage.UNIFORM | usage.COPY_DST,
 		new Float32Array([
 			input.projectionReferenceLongitudeRadians,
 			input.projectionReferenceLatitudeRadians,
@@ -66,9 +52,10 @@ export function createFinalConesDispatchResources(
 			0,
 		]),
 	);
-	device.queue.writeBuffer(
-		restrictionModeBuffer,
-		0,
+	const restrictionModeBuffer = createAndWriteWebGpuBuffer(
+		device,
+		16,
+		usage.UNIFORM | usage.COPY_DST,
 		new Float32Array([input.finalConeRestrictionMode, 0, 0, 0]),
 	);
 

@@ -3,7 +3,7 @@ import type {
 	BoundaryAlgebreDispatchResources,
 	GpuBufferUsageFlags,
 } from '../../buffers';
-import { createComputeGpuBufferContract } from '../../../gpu';
+import { createAndWriteWebGpuBuffer, createComputeGpuBufferContract, createWebGpuBuffer } from '../../../gpu';
 
 /** Creates the GPU allocations required by the boundary raycast WGSL pass. */
 export function createBoundaryAlgebreDispatchResources(
@@ -13,54 +13,20 @@ export function createBoundaryAlgebreDispatchResources(
 ): BoundaryAlgebreDispatchResources {
 	const outputCount = input.cityCount * input.azimuthIntervalCount;
 	const outputStrideBytes = 4 * Float32Array.BYTES_PER_ELEMENT;
-	const cityMatricesBuffer = device.createBuffer({
-		size: input.cityNed2EcefMatrices.byteLength,
-		usage: usage.STORAGE | usage.COPY_DST,
-	});
-	const cityContourIndexesBuffer = device.createBuffer({
-		size: input.cityContourIndexes.byteLength,
-		usage: usage.STORAGE | usage.COPY_DST,
-	});
-	const contourNVectorBuffer = device.createBuffer({
-		size: input.countryContourNVectorBuffer.byteLength,
-		usage: usage.STORAGE | usage.COPY_DST,
-	});
-	const contourOffsetsBuffer = device.createBuffer({
-		size: input.countryContourOffsets.byteLength,
-		usage: usage.STORAGE | usage.COPY_DST,
-	});
-	const contourSizesBuffer = device.createBuffer({
-		size: input.countryContourSizes.byteLength,
-		usage: usage.STORAGE | usage.COPY_DST,
-	});
-	const azimuthBuffer = device.createBuffer({
-		size: input.azimuthIntervals.byteLength,
-		usage: usage.STORAGE | usage.COPY_DST,
-	});
-	const uniformBuffer = device.createBuffer({
-		size: 16,
-		usage: usage.UNIFORM | usage.COPY_DST,
-	});
-	const angularBuffer = device.createBuffer({
-		size: outputCount * outputStrideBytes,
-		usage: usage.STORAGE | usage.COPY_SRC,
-	});
-	const ecefBuffer = device.createBuffer({
-		size: outputCount * outputStrideBytes,
-		usage: usage.STORAGE | usage.COPY_SRC,
-	});
-
-	device.queue.writeBuffer(cityMatricesBuffer, 0, input.cityNed2EcefMatrices);
-	device.queue.writeBuffer(cityContourIndexesBuffer, 0, input.cityContourIndexes);
-	device.queue.writeBuffer(contourNVectorBuffer, 0, input.countryContourNVectorBuffer);
-	device.queue.writeBuffer(contourOffsetsBuffer, 0, input.countryContourOffsets);
-	device.queue.writeBuffer(contourSizesBuffer, 0, input.countryContourSizes);
-	device.queue.writeBuffer(azimuthBuffer, 0, input.azimuthIntervals);
-	device.queue.writeBuffer(
-		uniformBuffer,
-		0,
+	const cityMatricesBuffer = createAndWriteWebGpuBuffer(device, input.cityNed2EcefMatrices.byteLength, usage.STORAGE | usage.COPY_DST, input.cityNed2EcefMatrices);
+	const cityContourIndexesBuffer = createAndWriteWebGpuBuffer(device, input.cityContourIndexes.byteLength, usage.STORAGE | usage.COPY_DST, input.cityContourIndexes);
+	const contourNVectorBuffer = createAndWriteWebGpuBuffer(device, input.countryContourNVectorBuffer.byteLength, usage.STORAGE | usage.COPY_DST, input.countryContourNVectorBuffer);
+	const contourOffsetsBuffer = createAndWriteWebGpuBuffer(device, input.countryContourOffsets.byteLength, usage.STORAGE | usage.COPY_DST, input.countryContourOffsets);
+	const contourSizesBuffer = createAndWriteWebGpuBuffer(device, input.countryContourSizes.byteLength, usage.STORAGE | usage.COPY_DST, input.countryContourSizes);
+	const azimuthBuffer = createAndWriteWebGpuBuffer(device, input.azimuthIntervals.byteLength, usage.STORAGE | usage.COPY_DST, input.azimuthIntervals);
+	const uniformBuffer = createAndWriteWebGpuBuffer(
+		device,
+		16,
+		usage.UNIFORM | usage.COPY_DST,
 		new Float32Array([input.earthRadiusMeters, input.cityCount, input.azimuthIntervalCount, input.contourCount]),
 	);
+	const angularBuffer = createWebGpuBuffer(device, outputCount * outputStrideBytes, usage.STORAGE | usage.COPY_SRC);
+	const ecefBuffer = createWebGpuBuffer(device, outputCount * outputStrideBytes, usage.STORAGE | usage.COPY_SRC);
 
 	return {
 		cityMatrices: {

@@ -3,7 +3,7 @@ import type {
 	RawConeAlphaDispatchInput,
 	RawConeAlphaDispatchResources,
 } from '../../buffers';
-import { createComputeGpuBufferContract } from '../../../gpu';
+import { createAndWriteWebGpuBuffer, createComputeGpuBufferContract } from '../../../gpu';
 import { getOrCreateGpuDoubleBuffer } from '../../../runtime/double-buffer';
 
 /** Creates the GPU allocations required by the raw-cone alpha WGSL pass. */
@@ -12,43 +12,15 @@ export function createRawConeAlphaDispatchResources(
 	usage: GpuBufferUsageFlags,
 	input: RawConeAlphaDispatchInput,
 ): RawConeAlphaDispatchResources {
-	const cityLinkOffsetsBuffer = device.createBuffer({
-		size: input.cityLinkOffsets.byteLength,
-		usage: usage.STORAGE | usage.COPY_DST,
-	});
-	const cityLinkCountsBuffer = device.createBuffer({
-		size: input.cityLinkCounts.byteLength,
-		usage: usage.STORAGE | usage.COPY_DST,
-	});
-	const cityLinkAzimuthBuffer = device.createBuffer({
-		size: input.cityLinkAzimuthRadians.byteLength,
-		usage: usage.STORAGE | usage.COPY_DST,
-	});
-	const cityLinkAlphaBuffer = device.createBuffer({
-		size: input.cityLinkAlphaRadians.byteLength,
-		usage: usage.STORAGE | usage.COPY_DST,
-	});
-	const cityFastestTerrestrialAlphaBuffer = device.createBuffer({
-		size: input.cityFastestTerrestrialAlphaRadians.byteLength,
-		usage: usage.STORAGE | usage.COPY_DST,
-	});
-	const uniformBuffer = device.createBuffer({
-		size: 16,
-		usage: usage.UNIFORM | usage.COPY_DST,
-	});
-	// allocate double-buffered output for coneAlphaRadians
-	const coneAlphaSize = input.cityCount * input.azimuthSampleCount * Float32Array.BYTES_PER_ELEMENT;
-	const coneAlphaSet = getOrCreateGpuDoubleBuffer(device, 'raw-cone-alphas:coneAlphaRadians', coneAlphaSize, usage.STORAGE | usage.COPY_SRC | usage.COPY_DST);
-	const outputBuffer = coneAlphaSet.back;
-
-	device.queue.writeBuffer(cityLinkOffsetsBuffer, 0, input.cityLinkOffsets);
-	device.queue.writeBuffer(cityLinkCountsBuffer, 0, input.cityLinkCounts);
-	device.queue.writeBuffer(cityLinkAzimuthBuffer, 0, input.cityLinkAzimuthRadians);
-	device.queue.writeBuffer(cityLinkAlphaBuffer, 0, input.cityLinkAlphaRadians);
-	device.queue.writeBuffer(cityFastestTerrestrialAlphaBuffer, 0, input.cityFastestTerrestrialAlphaRadians);
-	device.queue.writeBuffer(
-		uniformBuffer,
-		0,
+	const cityLinkOffsetsBuffer = createAndWriteWebGpuBuffer(device, input.cityLinkOffsets.byteLength, usage.STORAGE | usage.COPY_DST, input.cityLinkOffsets);
+	const cityLinkCountsBuffer = createAndWriteWebGpuBuffer(device, input.cityLinkCounts.byteLength, usage.STORAGE | usage.COPY_DST, input.cityLinkCounts);
+	const cityLinkAzimuthBuffer = createAndWriteWebGpuBuffer(device, input.cityLinkAzimuthRadians.byteLength, usage.STORAGE | usage.COPY_DST, input.cityLinkAzimuthRadians);
+	const cityLinkAlphaBuffer = createAndWriteWebGpuBuffer(device, input.cityLinkAlphaRadians.byteLength, usage.STORAGE | usage.COPY_DST, input.cityLinkAlphaRadians);
+	const cityFastestTerrestrialAlphaBuffer = createAndWriteWebGpuBuffer(device, input.cityFastestTerrestrialAlphaRadians.byteLength, usage.STORAGE | usage.COPY_DST, input.cityFastestTerrestrialAlphaRadians);
+	const uniformBuffer = createAndWriteWebGpuBuffer(
+		device,
+		16,
+		usage.UNIFORM | usage.COPY_DST,
 		new Float32Array([
 			input.roadAlphaRadians,
 			input.attenuationRadians,
@@ -56,6 +28,10 @@ export function createRawConeAlphaDispatchResources(
 			input.azimuthSampleCount,
 		]),
 	);
+	// allocate double-buffered output for coneAlphaRadians
+	const coneAlphaSize = input.cityCount * input.azimuthSampleCount * Float32Array.BYTES_PER_ELEMENT;
+	const coneAlphaSet = getOrCreateGpuDoubleBuffer(device, 'raw-cone-alphas:coneAlphaRadians', coneAlphaSize, usage.STORAGE | usage.COPY_SRC | usage.COPY_DST);
+	const outputBuffer = coneAlphaSet.back;
 
 	return {
 		cityLinkOffsets: {

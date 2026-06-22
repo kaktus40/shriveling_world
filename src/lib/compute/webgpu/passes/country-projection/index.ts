@@ -5,6 +5,9 @@ import {
 	createWebGpuComputePipeline,
 	dispatchWebGpuComputePass,
 	measureAndDispatchWebGpuComputePass,
+	createAndWriteWebGpuBuffer,
+	createComputeGpuBufferContract,
+	createWebGpuBuffer,
 	resolveWebGpuShaderModule,
 } from '../../../gpu';
 import type { DatasetDiagnostic } from '../../../../domain/data';
@@ -12,7 +15,6 @@ import type { ComputeResult, StageTiming } from '../../../core';
 import type { WebGpuComputeContext, WebGpuComputeResources } from '../../types';
 import { type GpuBufferAllocation } from '../../buffers';
 import { getGpuBufferUsage } from '../../../shared/compute';
-import { createComputeGpuBufferContract } from '../../../gpu';
 
 export interface WebGpuCountryProjectionPassInput {
     readonly context: WebGpuComputeContext;
@@ -45,35 +47,29 @@ export async function runWebGpuCountryProjectionPass(
     const pipeline = await createWebGpuComputePipeline(device, shaderModule);
     
     const vertexCount = input.countryVertices.contract.count;
-    
-    // Output Buffer: 4 * f32 per vertex
-    const projectedVertices = device.createBuffer({
-        size: vertexCount * 16, 
-        usage: usage.STORAGE | usage.COPY_SRC,
-    });
-
-    // Uniform buffer setup
-    const uniformBuffer = device.createBuffer({
-        size: 64, 
-        usage: usage.UNIFORM | usage.COPY_DST,
-    });
-    
-    // Fill Uniforms - match CountryProjectionUniforms struct
     const proj = input.options.projection;
     const settings = proj?.settings;
-    const uniformData = new Float32Array([
-        proj?.start === 'none' ? 0 : 1, proj?.end === 'none' ? 0 : 1, proj?.percent ?? 0, 0,
-        settings?.referenceLongitudeRadians ?? 0,
-        settings?.referenceLatitudeRadians ?? 0,
-        settings?.referenceHeightMeters ?? 0,
-        settings?.zCoefficient ?? 1,
-        settings?.standardParallel1Radians ?? 0,
-        settings?.standardParallel2Radians ?? 0,
-        0, 0,
-        proj?.percent ?? 1.0, settings?.zCoefficient ?? 1.0, 0, 0
-    ]);
-    queue.writeBuffer(uniformBuffer, 0, uniformData);
+    
+    // Output Buffer: 4 * f32 per vertex
+    const projectedVertices = createWebGpuBuffer(device, vertexCount * 16, usage.STORAGE | usage.COPY_SRC);
 
+    // Uniform buffer setup
+    const uniformBuffer = createAndWriteWebGpuBuffer(
+        device,
+        64,
+        usage.UNIFORM | usage.COPY_DST,
+        new Float32Array([
+            proj?.start === 'none' ? 0 : 1, proj?.end === 'none' ? 0 : 1, proj?.percent ?? 0, 0,
+            settings?.referenceLongitudeRadians ?? 0,
+            settings?.referenceLatitudeRadians ?? 0,
+            settings?.referenceHeightMeters ?? 0,
+            settings?.zCoefficient ?? 1,
+            settings?.standardParallel1Radians ?? 0,
+            settings?.standardParallel2Radians ?? 0,
+            0, 0,
+            proj?.percent ?? 1.0, settings?.zCoefficient ?? 1.0, 0, 0
+        ]),
+    );
     const bindGroup = device.createBindGroup({
         layout: pipeline.getBindGroupLayout(0),
         entries: [
