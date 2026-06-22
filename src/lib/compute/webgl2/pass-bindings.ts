@@ -58,8 +58,6 @@ export function bindCiseledConesTextures(
 	gl: WebGL2RenderingContext,
 	resources: WebGl2CiseledConesDispatchResources,
 ): void {
-	gl.activeTexture(gl.TEXTURE0);
-	gl.bindTexture(gl.TEXTURE_2D, resources.cityMatricesTexture);
 	const cityMatricesLocation = gl.getUniformLocation(resources.program, 'u_cityMatrices');
 	const overlapCandidatesLocation = gl.getUniformLocation(resources.program, 'u_overlapCandidates');
 	const overlapCandidateCountsLocation = gl.getUniformLocation(resources.program, 'u_overlapCandidateCounts');

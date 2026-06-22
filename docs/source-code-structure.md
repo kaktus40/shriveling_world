@@ -313,6 +313,8 @@ Chaque sous-dossier correspond a une passe browser distincte. L'organisation res
 | `raw-cone-alphas/buffers.ts` | Prepare les buffers de calcul des alpha bruts. |
 | `raw-cone-alphas/index.ts` | Dispatch la passe WebGL2 des alpha bruts. |
 | `raw-cone-alphas/source.ts` | Centralise les sources ou snippets utilises par raw-cone-alphas. |
+| `pass-bindings.ts` | Centralise les bindings de textures et d'uniforms partages par les passes WebGL2. |
+| `programs.ts` | Centralise la compilation et l'assemblage des programmes transform-feedback WebGL2. |
 | `shared/resource-helpers.ts` | Fournit les helpers de ressources communs aux passes WebGL2. |
 
 ### `src/lib/compute/webgpu/`
