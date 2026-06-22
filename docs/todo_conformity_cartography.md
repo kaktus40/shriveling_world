@@ -37,6 +37,36 @@ Cette liste detaille les actions techniques restantes pour finaliser la branche 
   - [x] Garder `runtime/` comme nom canonique du socle partagé.
   - [x] Conserver uniquement les compatibilites transitoires nécessaires sans les exposer comme vocabulaire métier.
 
+- [ ] **Refonte fluidité d'abord autour de `app`**
+  - [ ] Faire de `app` la page principale de référence et considérer `workspace` et les autres vues comme des déclinaisons spécialisées de cette même logique d'interaction.
+  - [ ] Repartir d'une architecture où le runtime calcul reste vivant pendant toute la vie de la page, comme dans la branche `master`, avec un contexte, des programmes et des textures persistants.
+  - [ ] Revoir le contrat des événements pour distinguer clairement:
+    - [ ] changement de dataset;
+    - [ ] changement d'année;
+    - [ ] changement de mix de projection;
+    - [ ] changement des paramètres de projection;
+    - [ ] changement du profil de calcul;
+    - [ ] changement d'état d'affichage des couches métier.
+  - [ ] Supprimer tout chemin qui relance un chargement complet du workspace pour une interaction locale année/projection.
+  - [ ] Rendre les replay strictement minimaux:
+    - [ ] année: repartir du cache annuel et rejouer seulement les passes dépendantes;
+    - [ ] mix de projection: rejouer seulement les passes finales concernées;
+    - [ ] paramètres de projection: rejouer les mêmes passes finales sans reconstruire les caches amont;
+    - [ ] profil de calcul: basculer le backend sans relecture du dataset.
+  - [ ] Reprendre la logique de `GPUComputer.calculate()` comme modèle de conception:
+    - [ ] un runtime unique et persistant;
+    - [ ] update des uniforms et textures sans recréation des objets GPU;
+    - [ ] replay ciblé sur les passes finales au lieu d'une recomputation globale.
+  - [ ] Revoir l'orchestrateur `app` pour qu'il ne mélange plus chargement de dataset et replay d'interaction.
+  - [ ] Repenser les caches annuels pour qu'ils soient injectés intelligemment dans les passes finales des trois profils quand la donnée est déjà disponible.
+  - [ ] Prévoir un warm-up des kernels au démarrage de `app`, sans affichage de modale hors chargement initial du dataset.
+  - [ ] Reprendre les tests e2e en partant du comportement attendu:
+    - [ ] ouverture de `app` sans dataset chargé automatiquement;
+    - [ ] chargement explicite d'un dataset réduit;
+    - [ ] vérification de la génération des meshes Babylon;
+    - [ ] vérification de la fluidité perçue sur les changements d'année et de projection.
+  - [ ] Si la dette de structure devient trop coûteuse, créer une nouvelle branche de reprise et reconstruire l'application autour de cette cible de fluidité plutôt que d'empiler des corrections locales.
+
 - [ ] **Reprise produit**
   - [ ] Consolider l’IHM `app` pour les pays, cônes et courbes.
   - [ ] Reprendre les tests e2e réduits sur les trois profils.
