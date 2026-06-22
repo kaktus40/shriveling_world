@@ -22,7 +22,7 @@ import type { DatasetDiagnostic } from '../../domain/data';
 import type { WebGpuComputeContext, WebGpuComputeResources } from './types';
 import type { GpuBufferAllocation } from './buffers';
 import type { ComputeGpuBufferContract } from '../gpu';
-import { createWebGpuBuffer } from '../gpu';
+import { createAndWriteWebGpuBuffer } from '../gpu';
 import { runWebGpuBoundaryStages } from './boundary';
 import { runWebGpuConeStages } from './cone';
 
@@ -294,8 +294,7 @@ function createGpuBufferAllocationFromFloat32Array(
 	note: string,
 ): GpuBufferAllocation {
 	const usage = getGpuBufferUsage();
-	const buffer = createWebGpuBuffer(device, Math.max(data.byteLength, Float32Array.BYTES_PER_ELEMENT), usage.STORAGE | usage.COPY_DST);
-	device.queue.writeBuffer(buffer, 0, data);
+	const buffer = createAndWriteWebGpuBuffer(device, Math.max(data.byteLength, Float32Array.BYTES_PER_ELEMENT), usage.STORAGE | usage.COPY_DST, data);
 	const contract: ComputeGpuBufferContract = {
 		name,
 		elementType: 'float32',

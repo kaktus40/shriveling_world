@@ -3,7 +3,7 @@ import type {
 	CiseledConesDispatchResources,
 	GpuBufferUsageFlags,
 } from '../../buffers';
-import { createAndWriteWebGpuBuffer, createComputeGpuBufferContract, createWebGpuBuffer } from '../../../gpu';
+import { createAndWriteWebGpuBuffer, createComputeGpuBufferContract } from '../../../gpu';
 
 import { getOrCreateGpuDoubleBuffer } from '../../../runtime/double-buffer';
 
@@ -13,12 +13,12 @@ export function createCiseledConesDispatchResources(
 	usage: GpuBufferUsageFlags,
 	input: CiseledConesDispatchInput,
 ): CiseledConesDispatchResources {
-	const cityMatricesBuffer = createWebGpuBuffer(device, input.cityNed2EcefMatrices.byteLength, usage.STORAGE | usage.COPY_DST);
-	const overlapCandidatesBuffer = createWebGpuBuffer(device, input.overlapCandidates.byteLength, usage.STORAGE | usage.COPY_DST);
-	const overlapCandidateCountsBuffer = createWebGpuBuffer(device, input.overlapCandidateCounts.byteLength, usage.STORAGE | usage.COPY_DST);
-	const rawConeRimBuffer = createWebGpuBuffer(device, input.rawConeRimEcef.byteLength, usage.STORAGE | usage.COPY_DST);
-	const cityPairInvariantsBuffer = createWebGpuBuffer(device, input.cityPairInvariants.byteLength, usage.STORAGE | usage.COPY_DST);
-	const coneAlphaRadiansBuffer = createWebGpuBuffer(device, input.coneAlphaRadians.byteLength, usage.STORAGE | usage.COPY_DST);
+	const cityMatricesBuffer = createAndWriteWebGpuBuffer(device, input.cityNed2EcefMatrices.byteLength, usage.STORAGE | usage.COPY_DST, input.cityNed2EcefMatrices);
+	const overlapCandidatesBuffer = createAndWriteWebGpuBuffer(device, input.overlapCandidates.byteLength, usage.STORAGE | usage.COPY_DST, input.overlapCandidates);
+	const overlapCandidateCountsBuffer = createAndWriteWebGpuBuffer(device, input.overlapCandidateCounts.byteLength, usage.STORAGE | usage.COPY_DST, input.overlapCandidateCounts);
+	const rawConeRimBuffer = createAndWriteWebGpuBuffer(device, input.rawConeRimEcef.byteLength, usage.STORAGE | usage.COPY_DST, input.rawConeRimEcef);
+	const cityPairInvariantsBuffer = createAndWriteWebGpuBuffer(device, input.cityPairInvariants.byteLength, usage.STORAGE | usage.COPY_DST, input.cityPairInvariants);
+	const coneAlphaRadiansBuffer = createAndWriteWebGpuBuffer(device, input.coneAlphaRadians.byteLength, usage.STORAGE | usage.COPY_DST, input.coneAlphaRadians);
 	const uniformBuffer = createAndWriteWebGpuBuffer(
 		device,
 		16,
@@ -37,12 +37,6 @@ export function createCiseledConesDispatchResources(
 	const ciseledSize = input.cityCount * input.azimuthSampleCount * 4 * Float32Array.BYTES_PER_ELEMENT;
 	const ciseledSet = getOrCreateGpuDoubleBuffer(device, 'ciseled-cones:rim', ciseledSize, usage.STORAGE | usage.COPY_SRC | usage.COPY_DST);
 	const ciseledBuffer = ciseledSet.back;
-	device.queue.writeBuffer(cityMatricesBuffer, 0, input.cityNed2EcefMatrices);
-	device.queue.writeBuffer(overlapCandidatesBuffer, 0, input.overlapCandidates);
-	device.queue.writeBuffer(overlapCandidateCountsBuffer, 0, input.overlapCandidateCounts);
-	device.queue.writeBuffer(rawConeRimBuffer, 0, input.rawConeRimEcef);
-	device.queue.writeBuffer(cityPairInvariantsBuffer, 0, input.cityPairInvariants);
-	device.queue.writeBuffer(coneAlphaRadiansBuffer, 0, input.coneAlphaRadians);
 
 	return {
 		cityMatrices: {
