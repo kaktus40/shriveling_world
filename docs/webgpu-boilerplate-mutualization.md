@@ -10,6 +10,7 @@ L'objectif n'est pas de masquer WebGL2 ou WebGPU derriere un runtime generique. 
 - les helpers ne contiennent pas la logique metier des passes;
 - les passes gardent leurs noms, leurs contrats de replay et leurs shaders;
 - les helpers partagent les gestes repetitifs: allocation, binding, packing, configuration de VAO, transform feedback, bind group et dispatch.
+- la mutualisation reste volontairement fine pour ne pas diluer le sens des passes ni masquer les differences entre WebGL2 et WebGPU.
 
 ## Helpers En Place
 
@@ -123,6 +124,8 @@ La base de mutualisation est maintenant concrete et verifiee par le code:
 - les passes WebGL2 partagent les helpers de VAO, de transform feedback et de projection;
 - les contrats de buffers sont definis une seule fois;
 - les passes finales utilisent le meme packing de projection dans les deux backends.
+- le helper `createWebGpuShaderModuleBundle(...)` couvre le cas recurrent des modules shader nommes sans introduire de runtime WebGPU abstrait;
+- aucun autre regroupement ne s'impose pour le moment sans perdre la lisibilite des passes.
 
 ## Pistes Eventuelles
 

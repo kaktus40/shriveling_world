@@ -195,7 +195,7 @@ Cette couche contient les contrats communs aux pipelines GPU et les petits helpe
 | `contracts.ts` | Decrit les contrats de buffers et d'allocations GPU. |
 | `index.ts` | Reexporte les contrats GPU partages. |
 | `webgpu-buffer.ts` | Factorise la creation et le remplissage des buffers WebGPU. |
-| `webgpu-pass.ts` | Factorise la creation des modules shader, des bind groups et l'execution des passes WebGPU. |
+| `webgpu-pass.ts` | Factorise la creation des modules shader, le regroupement des modules nommes, les bind groups et l'execution des passes WebGPU. |
 
 ### `src/lib/compute/kernels/`
 
