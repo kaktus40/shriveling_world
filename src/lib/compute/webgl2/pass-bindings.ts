@@ -3,13 +3,30 @@ import type {
 	WebGl2CiseledConesDispatchResources,
 } from './buffers';
 
+/** Texture sampler binding used by the WebGL2 pass helpers. */
+export interface GlTextureSamplerBinding {
+	readonly unit: number;
+	readonly texture: WebGLTexture;
+	readonly uniformLocation: WebGLUniformLocation;
+}
+
+/** Binds a list of WebGL2 textures to explicit sampler uniforms. */
+export function bindGlTextureSamplers(
+	gl: WebGL2RenderingContext,
+	bindings: readonly GlTextureSamplerBinding[],
+): void {
+	for (const binding of bindings) {
+		gl.activeTexture(gl.TEXTURE0 + binding.unit);
+		gl.bindTexture(gl.TEXTURE_2D, binding.texture);
+		gl.uniform1i(binding.uniformLocation, binding.unit);
+	}
+}
+
 /** Public export documented for Typedoc. */
 export function bindBoundaryTextures(
 	gl: WebGL2RenderingContext,
 	resources: WebGl2BoundaryAlgebreDispatchResources,
 ): void {
-	gl.activeTexture(gl.TEXTURE0);
-	gl.bindTexture(gl.TEXTURE_2D, resources.cityMatricesTexture);
 	const cityMatricesLocation = gl.getUniformLocation(resources.program, 'u_cityMatrices');
 	const cityContourIndexesLocation = gl.getUniformLocation(resources.program, 'u_cityContourIndexes');
 	const contourNVectorsLocation = gl.getUniformLocation(resources.program, 'u_contourNVectors');
@@ -26,27 +43,14 @@ export function bindBoundaryTextures(
 	) {
 		throw new Error('WebGL2 boundary raycast uniform lookup failed');
 	}
-	gl.uniform1i(cityMatricesLocation, 0);
-
-	gl.activeTexture(gl.TEXTURE1);
-	gl.bindTexture(gl.TEXTURE_2D, resources.cityContourIndexesTexture);
-	gl.uniform1i(cityContourIndexesLocation, 1);
-
-	gl.activeTexture(gl.TEXTURE2);
-	gl.bindTexture(gl.TEXTURE_2D, resources.contourNVectorsTexture);
-	gl.uniform1i(contourNVectorsLocation, 2);
-
-	gl.activeTexture(gl.TEXTURE3);
-	gl.bindTexture(gl.TEXTURE_2D, resources.contourOffsetsTexture);
-	gl.uniform1i(contourOffsetsLocation, 3);
-
-	gl.activeTexture(gl.TEXTURE4);
-	gl.bindTexture(gl.TEXTURE_2D, resources.contourSizesTexture);
-	gl.uniform1i(contourSizesLocation, 4);
-
-	gl.activeTexture(gl.TEXTURE5);
-	gl.bindTexture(gl.TEXTURE_2D, resources.azimuthIntervalsTexture);
-	gl.uniform1i(azimuthIntervalsLocation, 5);
+	bindGlTextureSamplers(gl, [
+		{ unit: 0, texture: resources.cityMatricesTexture, uniformLocation: cityMatricesLocation },
+		{ unit: 1, texture: resources.cityContourIndexesTexture, uniformLocation: cityContourIndexesLocation },
+		{ unit: 2, texture: resources.contourNVectorsTexture, uniformLocation: contourNVectorsLocation },
+		{ unit: 3, texture: resources.contourOffsetsTexture, uniformLocation: contourOffsetsLocation },
+		{ unit: 4, texture: resources.contourSizesTexture, uniformLocation: contourSizesLocation },
+		{ unit: 5, texture: resources.azimuthIntervalsTexture, uniformLocation: azimuthIntervalsLocation },
+	]);
 }
 
 /** Public export documented for Typedoc. */
@@ -72,25 +76,12 @@ export function bindCiseledConesTextures(
 	) {
 		throw new Error('WebGL2 ciseled cones uniform lookup failed');
 	}
-	gl.uniform1i(cityMatricesLocation, 0);
-
-	gl.activeTexture(gl.TEXTURE1);
-	gl.bindTexture(gl.TEXTURE_2D, resources.overlapCandidatesTexture);
-	gl.uniform1i(overlapCandidatesLocation, 1);
-
-	gl.activeTexture(gl.TEXTURE2);
-	gl.bindTexture(gl.TEXTURE_2D, resources.overlapCandidateCountsTexture);
-	gl.uniform1i(overlapCandidateCountsLocation, 2);
-
-	gl.activeTexture(gl.TEXTURE3);
-	gl.bindTexture(gl.TEXTURE_2D, resources.rawConeRimEcefTexture);
-	gl.uniform1i(rawConeRimEcefLocation, 3);
-
-	gl.activeTexture(gl.TEXTURE4);
-	gl.bindTexture(gl.TEXTURE_2D, resources.cityPairInvariantsTexture);
-	gl.uniform1i(cityPairInvariantsLocation, 4);
-
-	gl.activeTexture(gl.TEXTURE5);
-	gl.bindTexture(gl.TEXTURE_2D, resources.coneAlphaRadiansTexture);
-	gl.uniform1i(coneAlphaRadiansLocation, 5);
+	bindGlTextureSamplers(gl, [
+		{ unit: 0, texture: resources.cityMatricesTexture, uniformLocation: cityMatricesLocation },
+		{ unit: 1, texture: resources.overlapCandidatesTexture, uniformLocation: overlapCandidatesLocation },
+		{ unit: 2, texture: resources.overlapCandidateCountsTexture, uniformLocation: overlapCandidateCountsLocation },
+		{ unit: 3, texture: resources.rawConeRimEcefTexture, uniformLocation: rawConeRimEcefLocation },
+		{ unit: 4, texture: resources.cityPairInvariantsTexture, uniformLocation: cityPairInvariantsLocation },
+		{ unit: 5, texture: resources.coneAlphaRadiansTexture, uniformLocation: coneAlphaRadiansLocation },
+	]);
 }

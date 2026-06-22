@@ -17,6 +17,7 @@ import { composeWebGl2VertexShaderSource } from '../../programs';
 import { createCurveGeometryDispatchResources } from './buffers';
 import type { WebGl2ComputeResources } from '../../types';
 import { runGlTransformFeedbackPass, writeGlProjectionUniforms } from '../shared/resource-helpers';
+import { bindGlTextureSamplers } from '../../pass-bindings';
 import { DEFAULT_PROJECTION_SETTINGS, projectionModeToIndex } from '$lib/shared/math';
 
 export interface WebGl2CurveGeometryPassInput {
@@ -168,8 +169,6 @@ function bindCurveGeometryTextures(
 	gl: WebGL2RenderingContext,
 	resources: WebGl2CurveGeometryDispatchResources,
 ): void {
-	gl.activeTexture(gl.TEXTURE0);
-	gl.bindTexture(gl.TEXTURE_2D, resources.curveControlPointsEcefTexture);
 	const controlPointsLocation = gl.getUniformLocation(resources.program, 'u_curveControlPointsEcef');
 	const thetaLocation = gl.getUniformLocation(resources.program, 'u_curveThetaRadians');
 	const speedRatioLocation = gl.getUniformLocation(resources.program, 'u_curveSpeedRatio');
@@ -177,19 +176,12 @@ function bindCurveGeometryTextures(
 	if (!controlPointsLocation || !thetaLocation || !speedRatioLocation || !idsLocation) {
 		throw new Error('WebGL2 curve geometry uniform lookup failed');
 	}
-	gl.uniform1i(controlPointsLocation, 0);
-
-	gl.activeTexture(gl.TEXTURE1);
-	gl.bindTexture(gl.TEXTURE_2D, resources.curveThetaRadiansTexture);
-	gl.uniform1i(thetaLocation, 1);
-
-	gl.activeTexture(gl.TEXTURE2);
-	gl.bindTexture(gl.TEXTURE_2D, resources.curveSpeedRatioTexture);
-	gl.uniform1i(speedRatioLocation, 2);
-
-	gl.activeTexture(gl.TEXTURE3);
-	gl.bindTexture(gl.TEXTURE_2D, resources.curveIdsTexture);
-	gl.uniform1i(idsLocation, 3);
+	bindGlTextureSamplers(gl, [
+		{ unit: 0, texture: resources.curveControlPointsEcefTexture, uniformLocation: controlPointsLocation },
+		{ unit: 1, texture: resources.curveThetaRadiansTexture, uniformLocation: thetaLocation },
+		{ unit: 2, texture: resources.curveSpeedRatioTexture, uniformLocation: speedRatioLocation },
+		{ unit: 3, texture: resources.curveIdsTexture, uniformLocation: idsLocation },
+	]);
 }
 
 function curvePositionToCode(position: 'above' | 'below' | 'below-when-possible' | 'stick-to-cone'): number {
