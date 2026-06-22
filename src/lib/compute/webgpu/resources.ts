@@ -9,6 +9,7 @@ import sharedMathShaderSource from '../kernels/shared/math/webgpu.wgsl?raw';
 import rayIntersectTriangleShaderSource from '../kernels/shared/ray-intersect-triangle/webgpu.wgsl?raw';
 import ciseledConesShaderSource from '../kernels/ciseled-cones/webgpu.wgsl?raw';
 import type { ComputeGpuBufferContract, ComputeGpuPipelineContract } from '../gpu';
+import { createWebGpuShaderModuleBundle } from '../gpu';
 import type { WebGpuComputeResources } from './types';
 
 function buildPassContract(
@@ -36,25 +37,15 @@ export function createWebGpuComputeResources(device: GPUDevice): WebGpuComputeRe
 	if (cached) {
 		return cached;
 	}
-	const cityMatrixModule = device.createShaderModule({ code: cityNed2EcefShaderSource });
-	const rawConeAlphaModule = device.createShaderModule({
-		code: `${sharedMathShaderSource}\n${rawConeAlphasShaderSource}`,
-	});
-	const ciseledConeModule = device.createShaderModule({
-		code: `${sharedMathShaderSource}\n${rayIntersectTriangleShaderSource}\n${ciseledConesShaderSource}`,
-	});
-	const finalConeModule = device.createShaderModule({
-		code: `${projectionShaderSource}\n${finalConesShaderSource}`,
-	});
-	const finalCountriesModule = device.createShaderModule({
-		code: `${projectionShaderSource}\n${finalCountriesShaderSource}`,
-	});
-	const boundaryModule = device.createShaderModule({
-		code: `${sharedMathShaderSource}\n${boundaryAlgebreShaderSource}`,
-	});
-	const curveGeometryProjectedModule = device.createShaderModule({
-		code: `${projectionShaderSource}\n${curveGeometryShaderSource}`,
-	});
+	const shaderModules = createWebGpuShaderModuleBundle(device, [
+		{ name: 'city-ned2ecef', source: cityNed2EcefShaderSource },
+		{ name: 'raw-cone-alphas', source: `${sharedMathShaderSource}\n${rawConeAlphasShaderSource}` },
+		{ name: 'ciseled-cones', source: `${sharedMathShaderSource}\n${rayIntersectTriangleShaderSource}\n${ciseledConesShaderSource}` },
+		{ name: 'final-cones', source: `${projectionShaderSource}\n${finalConesShaderSource}` },
+		{ name: 'final-countries', source: `${projectionShaderSource}\n${finalCountriesShaderSource}` },
+		{ name: 'boundary-algebre', source: `${sharedMathShaderSource}\n${boundaryAlgebreShaderSource}` },
+		{ name: 'curve-geometry', source: `${projectionShaderSource}\n${curveGeometryShaderSource}` },
+	]);
 
 	const buffers: readonly ComputeGpuBufferContract[] = [];
 	const resources: WebGpuComputeResources = {
@@ -84,15 +75,7 @@ export function createWebGpuComputeResources(device: GPUDevice): WebGpuComputeRe
 				]),
 			],
 		},
-		shaderModuleCache: new Map([
-			['city-ned2ecef', cityMatrixModule],
-			['raw-cone-alphas', rawConeAlphaModule],
-			['ciseled-cones', ciseledConeModule],
-			['final-cones', finalConeModule],
-			['final-countries', finalCountriesModule],
-			['boundary-algebre', boundaryModule],
-			['curve-geometry', curveGeometryProjectedModule],
-		]),
+		shaderModuleCache: shaderModules,
 		pipelineCache: new Map(),
 		bindGroupCache: new Map(),
 		staticInvariants: new Map(),

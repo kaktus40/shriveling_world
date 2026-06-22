@@ -47,6 +47,7 @@ Le fichier `src/lib/compute/gpu/webgpu-pass.ts` factorise le partage du boilerpl
 Fonctions disponibles:
 
 - `resolveWebGpuShaderModule(device, shaderModuleCache, name, source)`
+- `createWebGpuShaderModuleBundle(device, entries)`
 - `createWebGpuComputePipeline(device, module, entryPoint)`
 - `createWebGpuBindGroup(device, pipeline, entries)`
 - `dispatchWebGpuComputePass(device, queue, pipeline, bindGroup, dispatchSize)`

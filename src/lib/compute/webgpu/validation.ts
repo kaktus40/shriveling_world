@@ -1,3 +1,4 @@
+import { createWebGpuBuffer } from '../gpu';
 export { compareFloat32Buffers } from '../shared/validation';
 export { compareUint32Buffers } from '../shared/validation';
 
@@ -11,10 +12,7 @@ export async function readBackFloat32Buffer(
 		return null;
 	}
 
-	const readback = device.createBuffer({
-		size: length * Float32Array.BYTES_PER_ELEMENT,
-		usage: getMapReadUsage(device) | getCopyDstUsage(device),
-	});
+	const readback = createWebGpuBuffer(device, length * Float32Array.BYTES_PER_ELEMENT, getMapReadUsage(device) | getCopyDstUsage(device));
 	const encoder = device.createCommandEncoder();
 	encoder.copyBufferToBuffer(buffer, 0, readback, 0, length * Float32Array.BYTES_PER_ELEMENT);
 	device.queue.submit([encoder.finish()]);
@@ -38,10 +36,7 @@ export async function readBackUint32Buffer(
 		return null;
 	}
 
-	const readback = device.createBuffer({
-		size: length * Uint32Array.BYTES_PER_ELEMENT,
-		usage: getMapReadUsage(device) | getCopyDstUsage(device),
-	});
+	const readback = createWebGpuBuffer(device, length * Uint32Array.BYTES_PER_ELEMENT, getMapReadUsage(device) | getCopyDstUsage(device));
 	const encoder = device.createCommandEncoder();
 	encoder.copyBufferToBuffer(buffer, 0, readback, 0, length * Uint32Array.BYTES_PER_ELEMENT);
 	device.queue.submit([encoder.finish()]);

@@ -15,6 +15,19 @@ export function resolveWebGpuShaderModule(
 	return shaderModuleCache?.get(name) ?? device.createShaderModule({ code: source });
 }
 
+/** Creates a set of named WebGPU shader modules from source strings. */
+export function createWebGpuShaderModuleBundle(
+	device: GPUDevice,
+	entries: readonly { readonly name: string; readonly source: string }[],
+): Map<string, GPUShaderModule> {
+	return new Map(
+		entries.map((entry) => [
+			entry.name,
+			device.createShaderModule({ code: entry.source }),
+		]),
+	);
+}
+
 /** Creates a compute pipeline from a resolved shader module. */
 export async function createWebGpuComputePipeline(
 	device: GPUDevice,
