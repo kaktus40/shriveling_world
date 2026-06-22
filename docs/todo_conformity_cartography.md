@@ -6,10 +6,10 @@ Cette liste detaille les actions techniques restantes pour finaliser la branche 
 
 ## Suite Prioritaire Après `final-countries`
 
-- [ ] **Stabilisation de la compilation TypeScript**
+- [x] **Stabilisation de la compilation TypeScript**
   - [x] Corriger les erreurs `tsc` encore présentes hors du lot `final-countries`.
-  - [ ] Prioriser `src/lib/application/*`, `src/workers/compute-worker.ts` et les tests qui cassent la validation globale.
-  - [ ] Refaire un `tsc --noEmit` propre après correction.
+  - [x] Prioriser `src/lib/application/*`, `src/workers/compute-worker.ts` et les tests qui cassent la validation globale.
+  - [x] Refaire un `tsc --noEmit` propre après correction.
 
 - [x] **Branchement Babylon des pays**
   - [x] Ajouter l'adaptateur Babylon pour les pays dans `app`.
@@ -22,16 +22,16 @@ Cette liste detaille les actions techniques restantes pour finaliser la branche 
   - [x] Si le kernel GPU est retenu, remplacer la simple finalisation GeoJSON par un dispatch réel WebGL2/WebGPU.
   - [x] Harmoniser les timings, les diagnostics et les contrats de buffers entre CPU, WebGL2 et WebGPU.
 
-- [ ] **Mode canonique partagé de sortie des cônes**
-  - [ ] Ajouter un paramètre unique au kernel `final-cones` pour sélectionner le niveau de restriction à appliquer.
-  - [ ] Couvrir les 4 modes attendus par l’IHM et les profils techniques:
-    - [ ] cônes libres, équivalent `raw-cones`;
-    - [ ] cônes limités uniquement par les frontières des pays;
-    - [ ] cônes limités uniquement par les intersections avec les autres cônes;
-    - [ ] cônes limités à la fois par les frontières des pays et par les intersections inter-cônes.
-  - [ ] Propager ce contrat dans CPU, WebGL2 et WebGPU.
-  - [ ] Définir la règle de replay minimale quand seul ce paramètre change.
-  - [ ] Mettre à jour les schémas et la documentation de flux pour expliciter ce paramètre.
+- [x] **Mode canonique partagé de sortie des cônes**
+  - [x] Ajouter un paramètre unique au kernel `final-cones` pour sélectionner le niveau de restriction à appliquer.
+  - [x] Couvrir les 4 modes attendus par l’IHM et les profils techniques:
+    - [x] cônes libres, équivalent `raw-cones`;
+    - [x] cônes limités uniquement par les frontières des pays;
+    - [x] cônes limités uniquement par les intersections avec les autres cônes;
+    - [x] cônes limités à la fois par les frontières des pays et par les intersections inter-cônes.
+  - [x] Propager ce contrat dans CPU, WebGL2 et WebGPU.
+  - [x] Définir la règle de replay minimale quand seul ce paramètre change.
+  - [x] Mettre à jour les schémas et la documentation de flux pour expliciter ce paramètre.
 
 - [ ] **Nettoyage du vocabulaire runtime**
   - [ ] Supprimer les dernières mentions ambiguës de `phase-c` dans la documentation.

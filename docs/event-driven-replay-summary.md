@@ -15,4 +15,4 @@ Notes
 - Tests use a fake WebGL2 canvas to run GPU runners in CI/headless.
 - Some CPU-side timings may still be emitted when GPU is selected but filtered; the important invariant is that requested stages are executed.
 
-Next steps are tracked in docs/next-steps-todo.md and in the session todo list.
+Next steps are tracked in docs/todo_conformity_cartography.md and in the session todo list.

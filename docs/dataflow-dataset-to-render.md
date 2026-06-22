@@ -17,7 +17,7 @@ Le contrat cible de la couche pays est détaillé dans
 - Entrée: fichier(s) CSV/GeoJSON (src/lib/domain/data)
 - Préparation dataset → PreparedDataset (prepareDataset)
 - StaticTown precompute (city invariants, NED→ECEF matrices)
-- DynamicTown (par année): per-year parameters (road alpha etc.)
+- DynamicTown (par année): per-year parameters (road alpha etc.) cached by year
 - RawCones: per-city per-azimuth alpha samples + raw rim positions (ECEF meters)
 - ConeIntersections: ciseled rims, winning neighbor indices, distances (meters)
 - FinalCones: finalConeGeometryEcef (Float32Array aligned vec4 per ray) — display-space coordinates (meters)
@@ -124,14 +124,14 @@ Le contrat cible de la couche pays est détaillé dans
 
 6) Événements et étapes à déclencher
 - Dataset change (new dataset): full pipeline: ingestion → prepare → staticTown → dynamicTown → rawCones → coneIntersections → finalCones → finalCountries → finalCurves → render. Cache staticTown when dataset unchanged.
-- Year change: only dynamicTown -> rawCones -> coneIntersections -> finalCones -> finalCountries -> finalCurves (if curves enabled). Strategy: keep staticTown cached; debounce year changes (current replay delay 80ms) to coalesce rapid steps.
+- Year change: reuse the year-keyed DynamicTown cache, then replay from rawCones -> coneIntersections -> finalCones -> finalCountries -> finalCurves (if curves enabled). Strategy: keep staticTown cached; debounce year changes (current replay delay 80ms) to coalesce rapid steps.
 - Projection change: only finalCones, finalCountries and finalCurves need re-projection (projection settings applied in final stage). If projection only, avoid re-running intersections/raw cones/staticTown.
 - Small UI interactions (camera, selection) should not trigger compute; only rebind render descriptors to existing final data.
 
 7) Suggestions pour fluidité (regroupement et coalescing)
 - Cache staticTown indefinitely per dataset. Recompute only if dataset changes.
 - On year/projection rapid updates: debounce (80ms) and coalesce; run only necessary downstream stages:
-  - Year change: recompute dynamicTown -> rawCones -> intersections -> finalCones -> finalCountries (and curves if enabled)
+  - Year change: reuse dynamicTown from the cache, then recompute rawCones -> intersections -> finalCones -> finalCountries (and curves if enabled)
   - Projection change: recompute finalCones (project and clip), finalCountries and finalCurves; avoid upstream recompute
 - Prefer worker-based CPU precompute (already scaffolded) transferring final arrays (ArrayBuffer) back via transferList to main for binding into meshes; for GPU-based passes, ensure readback of front buffer to Float32Array before building App descriptors (or adapt renderer to consume GPU buffers via OffscreenWebGL if feasible)
 - Ensure double-buffer swaps occur atomically after compute and before render frame binds the data
