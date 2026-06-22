@@ -5,6 +5,7 @@ describe('app runtime', () => {
 	it('keeps one warm state per profile', async () => {
 		const runtime = createAppRuntime();
 
+		expect(runtime.computeSession.dirtyTickThreshold).toBeGreaterThan(0);
 		expect(runtime.getProfile('cpu').warm).toBe(false);
 		await runtime.ensureWarm('cpu');
 

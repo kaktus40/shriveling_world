@@ -34,8 +34,8 @@
 		<p class="eyebrow">Application</p>
 		<h1>Ready for the first dataset</h1>
 		<p class="lead">
-			This shell is intentionally minimal. The next lots will restore the persistent runtime,
-			dataset loading, Babylon adapters, and replay boundaries one by one.
+			This shell is intentionally minimal. The compute session is already persistent; the next
+			lots will attach dataset loading, Babylon adapters, and replay boundaries to it.
 		</p>
 
 		<div class="state">
@@ -43,6 +43,7 @@
 			<span>No automatic replay</span>
 			<span>Fluidity baseline only</span>
 			<span>{runtimeReady ? 'Runtime warm' : 'Runtime warming'}</span>
+			<span>{runtime?.computeSession.dirtyTickThreshold ?? 0} tick gate</span>
 		</div>
 
 		<button type="button" disabled>Load dataset</button>

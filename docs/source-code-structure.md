@@ -77,12 +77,12 @@ et en controles de lecture.
 ### `src/lib/application/runtime.ts` et `src/lib/application/replay.ts`
 
 Ces deux fichiers portent le socle persistant de la branche de reprise. Le
-premier conserve la session de runtime et l'etat de warming, le second
-coalesce les replays déclenches par les changements d'etat.
+premier conserve la session compute persistante et l'etat de warming, le
+second coalesce les replays declenches par les changements d'etat.
 
 | Fichier | Rôle |
 | --- | --- |
-| `runtime.ts` | Fait chauffer la session de calcul au montage de la page et conserve l'etat par profil. |
+| `runtime.ts` | Encapsule la session compute persistante de l'application et conserve l'etat par profil. |
 | `replay.ts` | Coalesce les changements rapides d'etat avant de lancer un replay. |
 
 ### `src/lib/application/workspace/`
