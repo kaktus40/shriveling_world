@@ -18,7 +18,7 @@ import {
 	projectionTransitionModeToIndex,
 	rebuildCountryGeometries,
 } from '../../../shared/final-country-geometry';
-import { configureGlTransformFeedbackTargets, writeGlProjectionUniforms } from '../shared/resource-helpers';
+import { runGlTransformFeedbackPass, writeGlProjectionUniforms } from '../shared/resource-helpers';
 
 /** Input contract for the WebGL2 final-country stage. */
 export interface WebGl2FinalCountriesPassInput {
@@ -119,21 +119,11 @@ export async function runWebGl2FinalCountriesPass(
 				standardParallel2Radians: projection.settings?.standardParallel2Radians ?? Math.PI / 4,
 				zCoefficient: projection.settings?.zCoefficient ?? 1,
 			});
-			gl.bindVertexArray(dispatchResources.vertexArray);
-			configureGlTransformFeedbackTargets(gl, [
+			runGlTransformFeedbackPass(gl, transformFeedback, dispatchResources.vertexArray, [
 				{ index: 0, buffer: dispatchResources.outputVerticesBuffer },
-			]);
-			gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, transformFeedback);
-			gl.enable(gl.RASTERIZER_DISCARD);
-			gl.beginTransformFeedback(gl.POINTS);
-			gl.drawArrays(gl.POINTS, 0, totalVertexFloats / 3);
-			gl.endTransformFeedback();
-			gl.disable(gl.RASTERIZER_DISCARD);
-			gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null);
-			configureGlTransformFeedbackTargets(gl, [
-				{ index: 0, buffer: null },
-			]);
-			gl.bindVertexArray(null);
+			], () => {
+				gl.drawArrays(gl.POINTS, 0, totalVertexFloats / 3);
+			});
 			gl.finish();
 		},
 	);

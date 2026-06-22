@@ -71,6 +71,37 @@ export function configureGlTransformFeedbackTargets(
 	}
 }
 
+/** Clears one list of transform-feedback buffer slots. */
+export function clearGlTransformFeedbackTargets(
+	gl: WebGL2RenderingContext,
+	targets: readonly GlTransformFeedbackTarget[],
+): void {
+	for (const target of targets) {
+		gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, target.index, null);
+	}
+}
+
+/** Runs one transform-feedback draw with the canonical WebGL2 state transitions. */
+export function runGlTransformFeedbackPass(
+	gl: WebGL2RenderingContext,
+	transformFeedback: WebGLTransformFeedback,
+	vertexArray: WebGLVertexArrayObject,
+	targets: readonly GlTransformFeedbackTarget[],
+	draw: () => void,
+): void {
+	gl.bindVertexArray(vertexArray);
+	configureGlTransformFeedbackTargets(gl, targets);
+	gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, transformFeedback);
+	gl.enable(gl.RASTERIZER_DISCARD);
+	gl.beginTransformFeedback(gl.POINTS);
+	draw();
+	gl.endTransformFeedback();
+	gl.disable(gl.RASTERIZER_DISCARD);
+	gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null);
+	clearGlTransformFeedbackTargets(gl, targets);
+	gl.bindVertexArray(null);
+}
+
 /** Writes the canonical projection transition uniforms used by the WebGL2 geometry passes. */
 export function writeGlProjectionUniforms(
 	gl: WebGL2RenderingContext,

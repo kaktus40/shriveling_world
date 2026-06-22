@@ -15,7 +15,7 @@ import {
 import { bindBoundaryTextures } from '../../pass-bindings';
 import type { WebGl2ComputeResources } from '../../types';
 import { createBoundaryAlgebreDispatchResources } from './buffers';
-import { configureGlTransformFeedbackTargets } from '../shared/resource-helpers';
+import { runGlTransformFeedbackPass } from '../shared/resource-helpers';
 
 const boundaryAlgebreVertexShaderSource = `${boundaryAlgebreMathSource}\n${boundaryAlgebreKernelSource}`;
 
@@ -88,6 +88,10 @@ export async function runWebGl2BoundaryRaycastPass(
 			earthRadiusMeters: EARTH_RADIUS_METERS,
 		},
 	);
+	const transformFeedback = input.gl.createTransformFeedback();
+	if (!transformFeedback) {
+		throw new Error('WebGL2 transform feedback allocation failed');
+	}
 
 	const { timing } = await measureAndRunWebGl2TransformFeedbackPass(
 		'geojson-boundary-raycast',
@@ -103,27 +107,12 @@ export async function runWebGl2BoundaryRaycastPass(
 				contourCount,
 			);
 			bindBoundaryTextures(input.gl, dispatchResources);
-			input.gl.bindVertexArray(dispatchResources.vertexArray);
-			configureGlTransformFeedbackTargets(input.gl, [
+			runGlTransformFeedbackPass(input.gl, transformFeedback, dispatchResources.vertexArray, [
 				{ index: 0, buffer: dispatchResources.angularOutputBuffer },
 				{ index: 1, buffer: dispatchResources.ecefOutputBuffer },
-			]);
-			const transformFeedback = input.gl.createTransformFeedback();
-			if (!transformFeedback) {
-				throw new Error('WebGL2 transform feedback allocation failed');
-			}
-			input.gl.bindTransformFeedback(input.gl.TRANSFORM_FEEDBACK, transformFeedback);
-			input.gl.enable(input.gl.RASTERIZER_DISCARD);
-			input.gl.beginTransformFeedback(input.gl.POINTS);
-			input.gl.drawArraysInstanced(input.gl.POINTS, 0, 1, cityCount * azimuthSampleCount);
-			input.gl.endTransformFeedback();
-			input.gl.disable(input.gl.RASTERIZER_DISCARD);
-			input.gl.bindTransformFeedback(input.gl.TRANSFORM_FEEDBACK, null);
-			configureGlTransformFeedbackTargets(input.gl, [
-				{ index: 0, buffer: null },
-				{ index: 1, buffer: null },
-			]);
-			input.gl.bindVertexArray(null);
+			], () => {
+				input.gl.drawArraysInstanced(input.gl.POINTS, 0, 1, cityCount * azimuthSampleCount);
+			});
 			input.gl.finish();
 		},
 	);

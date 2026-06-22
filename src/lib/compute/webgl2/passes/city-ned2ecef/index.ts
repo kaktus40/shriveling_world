@@ -12,7 +12,7 @@ import {
 } from '../../buffers';
 import type { WebGl2ComputeResources } from '../../types';
 import { createCityNed2EcefDispatchResources } from './buffers';
-import { configureGlTransformFeedbackTargets } from '../shared/resource-helpers';
+import { runGlTransformFeedbackPass } from '../shared/resource-helpers';
 
 export interface WebGl2CityMatrixPassInput {
 	readonly gl: WebGL2RenderingContext;
@@ -67,21 +67,11 @@ export async function runWebGl2CityMatrixPass(
 		() => {
 			input.gl.useProgram(program);
 			input.gl.uniform1f(dispatchResources.uniformLocation, EARTH_RADIUS_METERS);
-			input.gl.bindVertexArray(dispatchResources.vertexArray);
-			configureGlTransformFeedbackTargets(input.gl, [
+			runGlTransformFeedbackPass(input.gl, transformFeedback, dispatchResources.vertexArray, [
 				{ index: 0, buffer: dispatchResources.outputBuffer },
-			]);
-			input.gl.bindTransformFeedback(input.gl.TRANSFORM_FEEDBACK, transformFeedback);
-			input.gl.enable(input.gl.RASTERIZER_DISCARD);
-			input.gl.beginTransformFeedback(input.gl.POINTS);
-			input.gl.drawArrays(input.gl.POINTS, 0, cityCount);
-			input.gl.endTransformFeedback();
-			input.gl.disable(input.gl.RASTERIZER_DISCARD);
-			input.gl.bindTransformFeedback(input.gl.TRANSFORM_FEEDBACK, null);
-			configureGlTransformFeedbackTargets(input.gl, [
-				{ index: 0, buffer: null },
-			]);
-			input.gl.bindVertexArray(null);
+			], () => {
+				input.gl.drawArrays(input.gl.POINTS, 0, cityCount);
+			});
 			input.gl.finish();
 		},
 	);
