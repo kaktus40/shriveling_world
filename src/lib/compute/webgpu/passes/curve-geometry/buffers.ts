@@ -1,5 +1,6 @@
 import type { CurveGeometryDispatchInput, CurveGeometryDispatchResources, GpuBufferUsageFlags } from '../../buffers';
 import { createComputeGpuBufferContract } from '../../../gpu';
+import { packProjectionUniformBlock } from '../../../shared/projection-uniforms';
 
 /** Creates the GPU allocations required by the final curve WGSL pass. */
 export function createCurveGeometryDispatchResources(
@@ -49,12 +50,23 @@ export function createCurveGeometryDispatchResources(
         device.queue.writeBuffer(curveIdsBuffer, 0, input.curveIds);
         
         // Fill uniform buffer
-        const uniformData = new Float32Array([
-            input.earthRadiusMeters, input.pointsPerCurve, curvePositionToCode(input.curvePosition), input.coefficient ?? 1,
-            input.projectionInit, input.projectionEnd, input.projectionPercent, input.globeRadius,
-            input.projectionReferenceLongitudeRadians, input.projectionReferenceLatitudeRadians, input.projectionReferenceHeightMeters, input.projectionZCoefficient,
-            input.projectionStandardParallel1Radians, input.projectionStandardParallel2Radians, 0, 0
-        ]);
+        const uniformData = packProjectionUniformBlock(
+                [input.earthRadiusMeters, input.pointsPerCurve, curvePositionToCode(input.curvePosition), input.coefficient ?? 1],
+                {
+                        projectionInit: input.projectionInit,
+                        projectionEnd: input.projectionEnd,
+                        projectionPercent: input.projectionPercent,
+                        globeRadius: input.globeRadius,
+                },
+                {
+                        projectionReferenceLongitudeRadians: input.projectionReferenceLongitudeRadians,
+                        projectionReferenceLatitudeRadians: input.projectionReferenceLatitudeRadians,
+                        projectionReferenceHeightMeters: input.projectionReferenceHeightMeters,
+                        projectionStandardParallel1Radians: input.projectionStandardParallel1Radians,
+                        projectionStandardParallel2Radians: input.projectionStandardParallel2Radians,
+                        projectionZCoefficient: input.projectionZCoefficient,
+                },
+        );
         device.queue.writeBuffer(uniformBuffer, 0, uniformData);
         device.queue.writeBuffer(projectionBuffer, 0, new Float32Array([input.projectionInit, input.projectionEnd, input.projectionPercent, input.globeRadius]));
         device.queue.writeBuffer(

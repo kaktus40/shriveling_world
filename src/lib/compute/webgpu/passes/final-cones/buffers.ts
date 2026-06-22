@@ -8,6 +8,7 @@ import type {
 	GpuBufferUsageFlags,
 } from '../../buffers';
 import { createAndWriteWebGpuBuffer, createComputeGpuBufferContract } from '../../../gpu';
+import { packProjectionUniformBlock } from '../../../shared/projection-uniforms';
 
 /** Creates the GPU allocations required by the final-cones WGSL pass. */
 export function createFinalConesDispatchResources(
@@ -29,7 +30,23 @@ export function createFinalConesDispatchResources(
 		device,
 		16,
 		usage.UNIFORM | usage.COPY_DST,
-		new Float32Array([input.earthRadiusMeters, input.cityCount, input.azimuthSampleCount, input.globeRadius]),
+		packProjectionUniformBlock(
+			[input.earthRadiusMeters, input.cityCount, input.azimuthSampleCount, input.globeRadius],
+			{
+				projectionInit: input.projectionInit,
+				projectionEnd: input.projectionEnd,
+				projectionPercent: input.projectionPercent,
+				globeRadius: input.globeRadius,
+			},
+			{
+				projectionReferenceLongitudeRadians: input.projectionReferenceLongitudeRadians,
+				projectionReferenceLatitudeRadians: input.projectionReferenceLatitudeRadians,
+				projectionReferenceHeightMeters: input.projectionReferenceHeightMeters,
+				projectionStandardParallel1Radians: input.projectionStandardParallel1Radians,
+				projectionStandardParallel2Radians: input.projectionStandardParallel2Radians,
+				projectionZCoefficient: input.projectionZCoefficient,
+			},
+		),
 	);
 	const projectionBuffer = createAndWriteWebGpuBuffer(
 		device,

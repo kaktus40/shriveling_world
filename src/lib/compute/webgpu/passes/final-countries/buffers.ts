@@ -6,6 +6,7 @@ import type {
 } from '../../buffers';
 import { createAndWriteWebGpuBuffer, createComputeGpuBufferContract, createWebGpuBuffer } from '../../../gpu';
 import { flattenCountryVertices } from '../../../shared/final-country-geometry';
+import { packProjectionUniformBlock } from '../../../shared/projection-uniforms';
 
 /** Creates the GPU allocations required by the final-country WGSL pass. */
 export function createFinalCountriesDispatchResources(
@@ -21,24 +22,23 @@ export function createFinalCountriesDispatchResources(
 		device,
 		64,
 		usage.UNIFORM | usage.COPY_DST,
-		new Float32Array([
-			inputVertices.length / 3,
-			input.projectionEarthRadiusMeters,
-			countryGeometries.length,
-			input.projectionGlobeRadius,
-			input.projectionInit,
-			input.projectionEnd,
-			input.projectionPercent,
-			input.projectionGlobeRadius,
-			input.projectionReferenceLongitudeRadians,
-			input.projectionReferenceLatitudeRadians,
-			input.projectionReferenceHeightMeters,
-			input.projectionZCoefficient,
-			input.projectionStandardParallel1Radians,
-			input.projectionStandardParallel2Radians,
-			0,
-			0,
-		]),
+		packProjectionUniformBlock(
+			[inputVertices.length / 3, input.projectionEarthRadiusMeters, countryGeometries.length, input.projectionGlobeRadius],
+			{
+				projectionInit: input.projectionInit,
+				projectionEnd: input.projectionEnd,
+				projectionPercent: input.projectionPercent,
+				globeRadius: input.projectionGlobeRadius,
+			},
+			{
+				projectionReferenceLongitudeRadians: input.projectionReferenceLongitudeRadians,
+				projectionReferenceLatitudeRadians: input.projectionReferenceLatitudeRadians,
+				projectionReferenceHeightMeters: input.projectionReferenceHeightMeters,
+				projectionStandardParallel1Radians: input.projectionStandardParallel1Radians,
+				projectionStandardParallel2Radians: input.projectionStandardParallel2Radians,
+				projectionZCoefficient: input.projectionZCoefficient,
+			},
+		),
 	);
 	const outputVerticesBuffer = createWebGpuBuffer(device, Math.max(inputVertices.byteLength, Float32Array.BYTES_PER_ELEMENT), usage.STORAGE | usage.COPY_SRC);
 

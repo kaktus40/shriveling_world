@@ -16,6 +16,7 @@ import type { WebGpuComputeContext, WebGpuComputeResources } from '../../types';
 import { type GpuBufferAllocation } from '../../buffers';
 import { getGpuBufferUsage } from '../../../shared/compute';
 import { encodeFinalConeRestrictionMode } from '../../../shared/final-cone-restriction';
+import { packProjectionUniformBlock } from '../../../shared/projection-uniforms';
 
 export interface WebGpuFinalConesPassInput {
     readonly context: WebGpuComputeContext;
@@ -77,17 +78,23 @@ export async function runWebGpuFinalConesPass(
         device,
         64,
         usage.UNIFORM | usage.COPY_DST,
-        new Float32Array([
-            6371e3, cityCount, azimuthSampleCount, 12,
-            proj?.start === 'none' ? 0 : 1, proj?.end === 'none' ? 0 : 1, proj?.percent ?? 0, 0,
-            settings?.referenceLongitudeRadians ?? 0,
-            settings?.referenceLatitudeRadians ?? 0,
-            settings?.referenceHeightMeters ?? 0,
-            settings?.zCoefficient ?? 1,
-            settings?.standardParallel1Radians ?? 0,
-            settings?.standardParallel2Radians ?? 0,
-            0, 0,
-        ]),
+        packProjectionUniformBlock(
+            [6371e3, cityCount, azimuthSampleCount, 12],
+            {
+                projectionInit: proj?.start === 'none' ? 0 : 1,
+                projectionEnd: proj?.end === 'none' ? 0 : 1,
+                projectionPercent: proj?.percent ?? 0,
+                globeRadius: 12,
+            },
+            {
+                projectionReferenceLongitudeRadians: settings?.referenceLongitudeRadians ?? 0,
+                projectionReferenceLatitudeRadians: settings?.referenceLatitudeRadians ?? 0,
+                projectionReferenceHeightMeters: settings?.referenceHeightMeters ?? 0,
+                projectionStandardParallel1Radians: settings?.standardParallel1Radians ?? 0,
+                projectionStandardParallel2Radians: settings?.standardParallel2Radians ?? 0,
+                projectionZCoefficient: settings?.zCoefficient ?? 1,
+            },
+        ),
     );
     const restrictionModeBuffer = createAndWriteWebGpuBuffer(
         device,
