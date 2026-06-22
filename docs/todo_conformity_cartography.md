@@ -34,9 +34,8 @@ Cette liste detaille les actions techniques restantes pour finaliser la branche 
   - [x] Mettre à jour les schémas et la documentation de flux pour expliciter ce paramètre.
 
 - [x] **Nettoyage du vocabulaire runtime**
-  - [x] Supprimer les dernières mentions ambiguës de `phase-c` dans la documentation.
   - [x] Garder `runtime/` comme nom canonique du socle partagé.
-  - [x] Laisser `phase-c` seulement comme façade de compatibilité si nécessaire.
+  - [x] Conserver uniquement les compatibilites transitoires nécessaires sans les exposer comme vocabulaire métier.
 
 - [ ] **Reprise produit**
   - [ ] Consolider l’IHM `app` pour les pays, cônes et courbes.
@@ -67,7 +66,7 @@ Cette liste detaille les actions techniques restantes pour finaliser la branche 
     - [x] Vérifier le contrat de replay sur changement d'année et de projection pour éviter toute divergence entre cache annuel et rendu final.
 
 ### 3.3 Pays : Extrusion & Projection (GPU)
-- [ ] **Finalisation du chemin `country-projection` vers `final-countries`** :
+- [x] **Finalisation du chemin pays vers `final-countries`** :
     - [x] Le kernel de préparation existe et les tests unitaires ciblés sont présents.
     - [x] Le helper provisoire WebGPU a été supprimé du chemin runtime.
   - [x] Introduire le contrat canonique final `final-countries-precompute` pour la sortie pays.

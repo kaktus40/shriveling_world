@@ -245,13 +245,13 @@ Ces helpers factorisent les tests d'intersection rayon-triangle pour les kernels
 | `webgl2.glsl` | Implementations GLSL des intersections rayon-triangle. |
 | `webgpu.wgsl` | Implementations WGSL des intersections rayon-triangle. |
 
-### `src/lib/compute/phase-c/`
+### `src/lib/compute/runtime/compat/`
 
-Ce dossier est une facade de compatibilite autour du socle runtime partage. Il existe pour conserver les anciens imports pendant la migration.
+Ce sous-ensemble regroupe les compatibilites encore nécessaires autour du socle runtime partage. Il sert uniquement à préserver les anciens imports pendant la migration, sans introduire de nouveau vocabulaire métier.
 
 | Fichier | Rôle |
 | --- | --- |
-| `phase-c.ts` | Reexporte les primitives du runtime partage sous l'ancien nom de compatibilite. |
+| `compatibility facade` | Reexporte les primitives du runtime partage pour les anciens imports de compatibilite. |
 
 ### `src/lib/compute/runtime/`
 
