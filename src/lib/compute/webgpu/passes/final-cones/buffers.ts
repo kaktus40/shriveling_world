@@ -8,7 +8,11 @@ import type {
 	GpuBufferUsageFlags,
 } from '../../buffers';
 import { createAndWriteWebGpuBuffer, createComputeGpuBufferContract } from '../../../gpu';
-import { packProjectionUniformBlock } from '../../../shared/projection-uniforms';
+import {
+	packProjectionSettingsUniformBlock,
+	packProjectionTransitionUniformBlock,
+	packProjectionUniformBlock,
+} from '../../../shared/projection-uniforms';
 
 /** Creates the GPU allocations required by the final-cones WGSL pass. */
 export function createFinalConesDispatchResources(
@@ -52,22 +56,25 @@ export function createFinalConesDispatchResources(
 		device,
 		16,
 		usage.UNIFORM | usage.COPY_DST,
-		new Float32Array([input.projectionInit, input.projectionEnd, input.projectionPercent, 0]),
+		packProjectionTransitionUniformBlock({
+			projectionInit: input.projectionInit,
+			projectionEnd: input.projectionEnd,
+			projectionPercent: input.projectionPercent,
+			globeRadius: 0,
+		}),
 	);
 	const projectionSettingsBuffer = createAndWriteWebGpuBuffer(
 		device,
 		32,
 		usage.UNIFORM | usage.COPY_DST,
-		new Float32Array([
-			input.projectionReferenceLongitudeRadians,
-			input.projectionReferenceLatitudeRadians,
-			input.projectionReferenceHeightMeters,
-			input.projectionStandardParallel1Radians,
-			input.projectionStandardParallel2Radians,
-			input.projectionZCoefficient,
-			0,
-			0,
-		]),
+		packProjectionSettingsUniformBlock({
+			projectionReferenceLongitudeRadians: input.projectionReferenceLongitudeRadians,
+			projectionReferenceLatitudeRadians: input.projectionReferenceLatitudeRadians,
+			projectionReferenceHeightMeters: input.projectionReferenceHeightMeters,
+			projectionStandardParallel1Radians: input.projectionStandardParallel1Radians,
+			projectionStandardParallel2Radians: input.projectionStandardParallel2Radians,
+			projectionZCoefficient: input.projectionZCoefficient,
+		}),
 	);
 	const restrictionModeBuffer = createAndWriteWebGpuBuffer(
 		device,

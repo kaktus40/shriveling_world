@@ -1,6 +1,10 @@
 import type { CurveGeometryDispatchInput, CurveGeometryDispatchResources, GpuBufferUsageFlags } from '../../buffers';
 import { createComputeGpuBufferContract } from '../../../gpu';
-import { packProjectionUniformBlock } from '../../../shared/projection-uniforms';
+import {
+	packProjectionSettingsUniformBlock,
+	packProjectionTransitionUniformBlock,
+	packProjectionUniformBlock,
+} from '../../../shared/projection-uniforms';
 
 /** Creates the GPU allocations required by the final curve WGSL pass. */
 export function createCurveGeometryDispatchResources(
@@ -68,20 +72,27 @@ export function createCurveGeometryDispatchResources(
                 },
         );
         device.queue.writeBuffer(uniformBuffer, 0, uniformData);
-        device.queue.writeBuffer(projectionBuffer, 0, new Float32Array([input.projectionInit, input.projectionEnd, input.projectionPercent, input.globeRadius]));
+        device.queue.writeBuffer(
+                projectionBuffer,
+                0,
+                packProjectionTransitionUniformBlock({
+                        projectionInit: input.projectionInit,
+                        projectionEnd: input.projectionEnd,
+                        projectionPercent: input.projectionPercent,
+                        globeRadius: input.globeRadius,
+                }),
+        );
         device.queue.writeBuffer(
                 projectionSettingsBuffer,
                 0,
-                new Float32Array([
-                        input.projectionReferenceLongitudeRadians,
-                        input.projectionReferenceLatitudeRadians,
-                        input.projectionReferenceHeightMeters,
-                        input.projectionStandardParallel1Radians,
-                        input.projectionStandardParallel2Radians,
-                        input.projectionZCoefficient,
-                        0,
-                        0,
-                ]),
+                packProjectionSettingsUniformBlock({
+                        projectionReferenceLongitudeRadians: input.projectionReferenceLongitudeRadians,
+                        projectionReferenceLatitudeRadians: input.projectionReferenceLatitudeRadians,
+                        projectionReferenceHeightMeters: input.projectionReferenceHeightMeters,
+                        projectionStandardParallel1Radians: input.projectionStandardParallel1Radians,
+                        projectionStandardParallel2Radians: input.projectionStandardParallel2Radians,
+                        projectionZCoefficient: input.projectionZCoefficient,
+                }),
         );
 
         return {
