@@ -4,6 +4,7 @@ import ciseledConesShaderSource from '../../../kernels/ciseled-cones/webgpu.wgsl
 import {
 	createWebGpuComputePipeline,
 	dispatchWebGpuComputePass,
+	createWebGpuBindGroup,
 	measureAndDispatchWebGpuComputePass,
 	resolveWebGpuShaderModule,
 } from '../../../gpu';
@@ -92,21 +93,18 @@ export async function runWebGpuCiseledConePass(
 		`${sharedMathShaderSource}\n${rayIntersectTriangleShaderSource}\n${ciseledConesShaderSource}`,
 	);
 	const pipeline = await createWebGpuComputePipeline(input.context.device, shaderModule);
-	const bindGroup = input.context.device.createBindGroup({
-		layout: pipeline.getBindGroupLayout(0),
-		entries: [
-			{ binding: 0, resource: { buffer: resources.cityMatrices.buffer } },
-			{ binding: 1, resource: { buffer: resources.overlapCandidates.buffer } },
-			{ binding: 2, resource: { buffer: resources.overlapCandidateCounts.buffer } },
-			{ binding: 3, resource: { buffer: resources.rawConeRimEcef.buffer } },
-			{ binding: 4, resource: { buffer: resources.cityPairInvariants.buffer } },
-			{ binding: 5, resource: { buffer: resources.coneAlphaRadians.buffer } },
-			{ binding: 6, resource: { buffer: resources.uniform.buffer } },
-			{ binding: 7, resource: { buffer: resources.heuristics.buffer } },
-			{ binding: 8, resource: { buffer: resources.coneIntersectionDistanceMeters.buffer } },
-			{ binding: 9, resource: { buffer: resources.ciseledConeRimEcef.buffer } },
-		],
-	});
+	const bindGroup = createWebGpuBindGroup(input.context.device, pipeline, [
+		{ binding: 0, resource: { buffer: resources.cityMatrices.buffer } },
+		{ binding: 1, resource: { buffer: resources.overlapCandidates.buffer } },
+		{ binding: 2, resource: { buffer: resources.overlapCandidateCounts.buffer } },
+		{ binding: 3, resource: { buffer: resources.rawConeRimEcef.buffer } },
+		{ binding: 4, resource: { buffer: resources.cityPairInvariants.buffer } },
+		{ binding: 5, resource: { buffer: resources.coneAlphaRadians.buffer } },
+		{ binding: 6, resource: { buffer: resources.uniform.buffer } },
+		{ binding: 7, resource: { buffer: resources.heuristics.buffer } },
+		{ binding: 8, resource: { buffer: resources.coneIntersectionDistanceMeters.buffer } },
+		{ binding: 9, resource: { buffer: resources.ciseledConeRimEcef.buffer } },
+	]);
 
 	const { timing } = await measureAndDispatchWebGpuComputePass(
 		'cone-intersections-precompute',

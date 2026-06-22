@@ -3,6 +3,7 @@ import boundaryAlgebreKernelSource from '../../../kernels/boundary-algebre/webgp
 import {
 	createWebGpuComputePipeline,
 	dispatchWebGpuComputePass,
+	createWebGpuBindGroup,
 	measureAndDispatchWebGpuComputePass,
 	resolveWebGpuShaderModule,
 } from '../../../gpu';
@@ -88,20 +89,17 @@ export async function runWebGpuBoundaryRaycastPass(
 		boundaryAlgebreShaderSource,
 	);
 	const pipeline = await createWebGpuComputePipeline(input.context.device, shaderModule);
-	const bindGroup = input.context.device.createBindGroup({
-		layout: pipeline.getBindGroupLayout(0),
-		entries: [
-			{ binding: 0, resource: { buffer: buffers.cityMatrices.buffer } },
-			{ binding: 1, resource: { buffer: buffers.cityContourIndexes.buffer } },
-			{ binding: 2, resource: { buffer: buffers.contourNVectors.buffer } },
-			{ binding: 3, resource: { buffer: buffers.contourOffsets.buffer } },
-			{ binding: 4, resource: { buffer: buffers.contourSizes.buffer } },
-			{ binding: 5, resource: { buffer: buffers.azimuthIntervals.buffer } },
-			{ binding: 6, resource: { buffer: buffers.uniform.buffer } },
-			{ binding: 7, resource: { buffer: buffers.townBoundaryAngular.buffer } },
-			{ binding: 8, resource: { buffer: buffers.townBoundaryEcef.buffer } },
-		],
-	});
+	const bindGroup = createWebGpuBindGroup(input.context.device, pipeline, [
+		{ binding: 0, resource: { buffer: buffers.cityMatrices.buffer } },
+		{ binding: 1, resource: { buffer: buffers.cityContourIndexes.buffer } },
+		{ binding: 2, resource: { buffer: buffers.contourNVectors.buffer } },
+		{ binding: 3, resource: { buffer: buffers.contourOffsets.buffer } },
+		{ binding: 4, resource: { buffer: buffers.contourSizes.buffer } },
+		{ binding: 5, resource: { buffer: buffers.azimuthIntervals.buffer } },
+		{ binding: 6, resource: { buffer: buffers.uniform.buffer } },
+		{ binding: 7, resource: { buffer: buffers.townBoundaryAngular.buffer } },
+		{ binding: 8, resource: { buffer: buffers.townBoundaryEcef.buffer } },
+	]);
 
 	const { timing } = await measureAndDispatchWebGpuComputePass(
 		'geojson-boundary-raycast',

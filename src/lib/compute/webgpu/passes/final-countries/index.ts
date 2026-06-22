@@ -3,6 +3,7 @@ import { EARTH_RADIUS_METERS } from '../../../../shared';
 import {
 	createWebGpuComputePipeline,
 	dispatchWebGpuComputePass,
+	createWebGpuBindGroup,
 	measureAndDispatchWebGpuComputePass,
 	resolveWebGpuShaderModule,
 } from '../../../gpu';
@@ -79,14 +80,11 @@ export async function runWebGpuFinalCountriesPass(
 		finalCountriesShaderSource,
 	);
 	const pipeline = await createWebGpuComputePipeline(device, shaderModule);
-	const bindGroup = device.createBindGroup({
-		layout: pipeline.getBindGroupLayout(0),
-		entries: [
-			{ binding: 0, resource: { buffer: resources.inputVertices.buffer } },
-			{ binding: 1, resource: { buffer: resources.uniform.buffer } },
-			{ binding: 2, resource: { buffer: resources.outputVertices.buffer } },
-		],
-	});
+	const bindGroup = createWebGpuBindGroup(device, pipeline, [
+		{ binding: 0, resource: { buffer: resources.inputVertices.buffer } },
+		{ binding: 1, resource: { buffer: resources.uniform.buffer } },
+		{ binding: 2, resource: { buffer: resources.outputVertices.buffer } },
+	]);
 
 	const totalVertexFloats = countryGeometries.reduce((sum, geometry) => sum + geometry.vertices.length, 0);
 

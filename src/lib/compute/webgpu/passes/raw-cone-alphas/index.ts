@@ -3,6 +3,7 @@ import rawConeAlphasKernelSource from '../../../kernels/raw-cone-alphas/webgpu.w
 import {
 	createWebGpuComputePipeline,
 	dispatchWebGpuComputePass,
+	createWebGpuBindGroup,
 	measureAndDispatchWebGpuComputePass,
 	resolveWebGpuShaderModule,
 } from '../../../gpu';
@@ -80,18 +81,15 @@ export async function runWebGpuRawConeAlphaPass(
 		rawConeAlphasShaderSource,
 	);
 	const pipeline = await createWebGpuComputePipeline(input.context.device, shaderModule);
-	const bindGroup = input.context.device.createBindGroup({
-		layout: pipeline.getBindGroupLayout(0),
-		entries: [
-			{ binding: 0, resource: { buffer: resources.cityLinkOffsets.buffer } },
-			{ binding: 1, resource: { buffer: resources.cityLinkCounts.buffer } },
-			{ binding: 2, resource: { buffer: resources.cityLinkAzimuthRadians.buffer } },
-			{ binding: 3, resource: { buffer: resources.cityLinkAlphaRadians.buffer } },
-			{ binding: 4, resource: { buffer: resources.cityFastestTerrestrialAlphaRadians.buffer } },
-			{ binding: 5, resource: { buffer: resources.uniform.buffer } },
-			{ binding: 6, resource: { buffer: resources.coneAlphaRadians.buffer } },
-		],
-	});
+	const bindGroup = createWebGpuBindGroup(input.context.device, pipeline, [
+		{ binding: 0, resource: { buffer: resources.cityLinkOffsets.buffer } },
+		{ binding: 1, resource: { buffer: resources.cityLinkCounts.buffer } },
+		{ binding: 2, resource: { buffer: resources.cityLinkAzimuthRadians.buffer } },
+		{ binding: 3, resource: { buffer: resources.cityLinkAlphaRadians.buffer } },
+		{ binding: 4, resource: { buffer: resources.cityFastestTerrestrialAlphaRadians.buffer } },
+		{ binding: 5, resource: { buffer: resources.uniform.buffer } },
+		{ binding: 6, resource: { buffer: resources.coneAlphaRadians.buffer } },
+	]);
 
 	const { timing } = await measureAndDispatchWebGpuComputePass(
 		'raw-cones-precompute',

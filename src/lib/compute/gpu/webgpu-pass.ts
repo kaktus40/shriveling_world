@@ -30,6 +30,18 @@ export async function createWebGpuComputePipeline(
 	});
 }
 
+/** Creates the canonical group-0 bind group used by the migration compute passes. */
+export function createWebGpuBindGroup(
+	device: GPUDevice,
+	pipeline: GPUComputePipeline,
+	entries: GPUBindGroupEntry[],
+): GPUBindGroup {
+	return device.createBindGroup({
+		layout: pipeline.getBindGroupLayout(0),
+		entries,
+	});
+}
+
 /** Dispatches one compute pass and submits the command buffer. */
 export function dispatchWebGpuComputePass(
 	device: GPUDevice,

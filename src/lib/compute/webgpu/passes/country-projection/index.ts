@@ -4,6 +4,7 @@ import sharedMathShaderSource from '../../../kernels/shared/math/webgpu.wgsl?raw
 import {
 	createWebGpuComputePipeline,
 	dispatchWebGpuComputePass,
+	createWebGpuBindGroup,
 	measureAndDispatchWebGpuComputePass,
 	createAndWriteWebGpuBuffer,
 	createComputeGpuBufferContract,
@@ -70,14 +71,11 @@ export async function runWebGpuCountryProjectionPass(
             proj?.percent ?? 1.0, settings?.zCoefficient ?? 1.0, 0, 0
         ]),
     );
-    const bindGroup = device.createBindGroup({
-        layout: pipeline.getBindGroupLayout(0),
-        entries: [
-            { binding: 0, resource: { buffer: input.countryVertices.buffer } },
-            { binding: 1, resource: { buffer: uniformBuffer } },
-            { binding: 2, resource: { buffer: projectedVertices } },
-        ],
-    });
+    const bindGroup = createWebGpuBindGroup(device, pipeline, [
+        { binding: 0, resource: { buffer: input.countryVertices.buffer } },
+        { binding: 1, resource: { buffer: uniformBuffer } },
+        { binding: 2, resource: { buffer: projectedVertices } },
+    ]);
 
     const { timing } = await measureAndDispatchWebGpuComputePass(
 		'country-projection-precompute',

@@ -2,6 +2,7 @@ import cityNed2EcefShaderSource from '../../../kernels/city-ned2ecef/webgpu.wgsl
 import {
 	createWebGpuComputePipeline,
 	dispatchWebGpuComputePass,
+	createWebGpuBindGroup,
 	measureAndDispatchWebGpuComputePass,
 	resolveWebGpuShaderModule,
 } from '../../../gpu';
@@ -84,14 +85,11 @@ export async function runWebGpuCityMatrixPass(
 		cityNed2EcefShaderSource,
 	);
 	const pipeline = await createWebGpuComputePipeline(input.context.device, shaderModule);
-	const bindGroup = input.context.device.createBindGroup({
-		layout: pipeline.getBindGroupLayout(0),
-		entries: [
-			{ binding: 0, resource: { buffer: buffers.input.buffer } },
-			{ binding: 1, resource: { buffer: buffers.output.buffer } },
-			{ binding: 2, resource: { buffer: buffers.uniform.buffer } },
-		],
-	});
+	const bindGroup = createWebGpuBindGroup(input.context.device, pipeline, [
+		{ binding: 0, resource: { buffer: buffers.input.buffer } },
+		{ binding: 1, resource: { buffer: buffers.output.buffer } },
+		{ binding: 2, resource: { buffer: buffers.uniform.buffer } },
+	]);
 
 	const { timing } = await measureAndDispatchWebGpuComputePass(
 		'static-town-precompute',

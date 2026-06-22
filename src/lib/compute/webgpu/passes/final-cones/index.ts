@@ -2,6 +2,7 @@ import finalConesShaderSource from '../../../kernels/final-cones/webgpu.wgsl?raw
 import {
 	createWebGpuComputePipeline,
 	dispatchWebGpuComputePass,
+	createWebGpuBindGroup,
 	measureAndDispatchWebGpuComputePass,
 	createAndWriteWebGpuBuffer,
 	createComputeGpuBufferContract,
@@ -94,18 +95,15 @@ export async function runWebGpuFinalConesPass(
         usage.UNIFORM | usage.COPY_DST,
         new Float32Array([finalConeRestrictionMode, 0, 0, 0]),
     );
-    const bindGroup = device.createBindGroup({
-        layout: pipeline.getBindGroupLayout(0),
-        entries: [
-            { binding: 0, resource: { buffer: input.ciseledConeRim.buffer } },
-            { binding: 1, resource: { buffer: input.townBoundaryAngular.buffer } },
-            { binding: 2, resource: { buffer: input.townBoundaryEcef.buffer } },
-            { binding: 3, resource: { buffer: input.rawConeRim.buffer } },
-            { binding: 4, resource: { buffer: restrictionModeBuffer } },
-            { binding: 5, resource: { buffer: uniformBuffer } },
-            { binding: 6, resource: { buffer: finalConeGeometryEcef } },
-        ],
-    });
+    const bindGroup = createWebGpuBindGroup(device, pipeline, [
+        { binding: 0, resource: { buffer: input.ciseledConeRim.buffer } },
+        { binding: 1, resource: { buffer: input.townBoundaryAngular.buffer } },
+        { binding: 2, resource: { buffer: input.townBoundaryEcef.buffer } },
+        { binding: 3, resource: { buffer: input.rawConeRim.buffer } },
+        { binding: 4, resource: { buffer: restrictionModeBuffer } },
+        { binding: 5, resource: { buffer: uniformBuffer } },
+        { binding: 6, resource: { buffer: finalConeGeometryEcef } },
+    ]);
 
 	const { timing } = await measureAndDispatchWebGpuComputePass(
 		'final-cones-precompute',
