@@ -77,6 +77,12 @@ instead of rebuilding the backend for every year or projection change.
 - repeated UI edits that belong to the same interaction, such as the year rail
   or the projection rail, should be coalesced into one replay request instead
   of triggering a separate compute call for each sub-control;
+- the heavy cone/country replay should keep the historical `dirty + tickCount`
+  gate: mark the stage dirty immediately, wait for a few animation ticks, then
+  run the expensive recomputation only if the interaction remains stable;
+- the annual `t_min` cache should be filled opportunistically in the background
+  whenever the runtime has spare capacity, so the next replay can reuse it
+  without blocking the current interaction;
 - the dataset workspace should use the same replay coalescing model for
   compute-profile and cone-intersection toggles so one UI gesture does not
   schedule multiple backend runs;
@@ -120,6 +126,9 @@ instead of rebuilding the backend for every year or projection change.
   `requestIdleCallback` when available; it processes one year at a time and
   stores the warmed result in a year-keyed cache so the UI can remain usable
   while warming continues;
+- the `t_min` cache should follow the same opportunistic warming rule:
+  populate it whenever background capacity exists, and never block the visible
+  replay path waiting for it;
 - current consumption of that annual cache is still uneven:
   - WebGPU currently uses the warmed annual rim as an optimization input for
     the cone pipeline, but `final-cones` is not yet fed from that cache as a

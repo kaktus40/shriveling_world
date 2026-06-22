@@ -127,8 +127,8 @@ Le contrat cible de la couche pays est détaillé dans
 
 6) Événements et étapes à déclencher
 - Dataset change (new dataset): full pipeline: ingestion → prepare → staticTown → dynamicTown → rawCones → coneIntersections → finalCones → finalCountries → finalCurves → render. Cache staticTown when dataset unchanged.
-- Year change: reuse the year-keyed DynamicTown cache, then replay from rawCones -> coneIntersections -> finalCones -> finalCountries -> finalCurves (if curves enabled). Strategy: keep staticTown cached; debounce year changes (current replay delay 80ms) to coalesce rapid steps.
-- Projection change: only finalCones, finalCountries and finalCurves need re-projection (start/end projection settings applied in the final stage). If projection only, avoid re-running intersections/raw cones/staticTown.
+- Year change: reuse the year-keyed DynamicTown cache, then replay from rawCones -> coneIntersections -> finalCones -> finalCountries -> finalCurves (if curves enabled). Strategy: keep staticTown cached; coalesce rapid year edits onto the next animation frame so the runtime stays responsive without redoing upstream stages.
+- Projection change: only finalCones, finalCountries and finalCurves need re-projection (start/end projection settings applied in the final stage). If projection only, avoid re-running intersections/raw cones/staticTown and keep the replay queued on the next frame.
 - Small UI interactions (camera, selection) should not trigger compute; only rebind render descriptors to existing final data.
 - The Babylon viewport starts without a visible globe shell. The globe and atmosphere are shown only after a dataset is available and renderable geometry has been loaded.
 - The runtime is warmed on mount, so the browser GPU kernels stay alive between year and projection replays.
@@ -136,7 +136,7 @@ Le contrat cible de la couche pays est détaillé dans
 
 7) Suggestions pour fluidité (regroupement et coalescing)
 - Cache staticTown indefinitely per dataset. Recompute only if dataset changes.
-- On year/projection rapid updates: debounce (80ms) and coalesce; run only necessary downstream stages:
+- On year/projection rapid updates: coalesce on the next animation frame and run only necessary downstream stages:
   - Year change: reuse dynamicTown from the cache, then recompute rawCones -> intersections -> finalCones -> finalCountries (and curves if enabled)
   - Projection change: recompute finalCones (project and clip), finalCountries and finalCurves; avoid upstream recompute
 - Prefer worker-based CPU precompute (already scaffolded) transferring final arrays (ArrayBuffer) back via transferList to main for binding into meshes; for GPU-based passes, ensure readback of front buffer to Float32Array before building App descriptors (or adapt renderer to consume GPU buffers via OffscreenWebGL if feasible)

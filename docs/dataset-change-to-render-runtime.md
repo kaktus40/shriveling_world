@@ -94,6 +94,9 @@ Responsibility:
 
 This stage is the canonical year-keyed cache root. The cache should be a map
 or dictionary indexed by year.
+When background time is available, the runtime should also warm the `t_min`
+readback associated with the same year so the next replay can reuse it without
+waiting for a blocking pass.
 
 ### 5. Raw Cones Precompute
 
@@ -116,6 +119,9 @@ Responsibility:
 
 This stage can be expensive, so the annual ciseled rim is cached by year and
 used later as an optimization input for `final-cones`.
+The `t_min` readback produced here should also be cached opportunistically in
+background so the next replay can reuse it as soon as the runtime has spare
+capacity.
 
 ### 7. Boundary / Country Path
 
@@ -228,6 +234,7 @@ Value:
 - city link offsets and counts;
 - destination indexes and azimuth values;
 - yearly cone / curve precompute values.
+- annual `t_min` readback when available.
 
 Producer:
 

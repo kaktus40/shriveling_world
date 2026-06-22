@@ -86,3 +86,246 @@ respected in the rebuild:
 Do not rebuild convenience features before the fluidity baseline is restored.
 If a feature increases orchestration cost without improving the render flow,
 it stays out until the baseline is stable.
+
+## Execution Red Thread
+
+This is the practical order to follow while rebuilding the branch.
+
+1. Recreate the smallest possible `app` shell.
+- keep one route entry point only;
+- no automatic dataset load;
+- no decorative scene objects;
+- visible empty-state feedback only.
+
+2. Restore a persistent compute runtime.
+- one warmed backend per eligible profile;
+- long-lived contexts and programs;
+- stable textures and buffers;
+- no recreation on year/projection changes.
+
+3. Reintroduce replay boundaries.
+- dataset load stays a one-shot operation;
+- year changes replay from the annual cache;
+- projection changes replay only the final geometry stages;
+- projection parameter edits remain local and do not restart the whole pipeline.
+
+4. Rebuild Babylon adapters one family at a time.
+- cities first;
+- then countries;
+- then cones;
+- then curves;
+- each adapter only consumes ready geometry.
+
+5. Add reduced e2e coverage as soon as one visible path exists.
+- explicit dataset load;
+- Babylon mesh generation;
+- year replay;
+- projection replay;
+- no hidden full reloads.
+
+6. Compare against the historical `master` behavior.
+- keep the old branch as the reference for responsiveness;
+- validate that the new path preserves the same interaction feel;
+- stop adding product extras until the baseline is fluid.
+
+## Detailed Technical Lots
+
+### Lot 1: Shell and routing
+
+- [ ] Recreate the minimal `app` route entry.
+- [ ] Keep `workspace` and other views out of the initial boot path.
+- [ ] Ensure no dataset is loaded automatically on route entry.
+- [ ] Add a clear empty state for the first screen.
+- [ ] Keep the initial UI free of decorative scene objects.
+
+### Lot 2: Persistent runtime
+
+- [ ] Instantiate one compute runtime per eligible profile.
+- [ ] Warm the runtime as part of app startup.
+- [ ] Keep contexts, programs, textures, and buffers alive across interactions.
+- [ ] Avoid runtime recreation when only year or projection changes.
+- [ ] Preserve a stable backend selection contract.
+
+### Lot 3: Replay rules
+
+- [ ] Formalize the event contract for dataset, year, projection mix, projection parameters, profile, and display toggles.
+- [ ] Make dataset load the only operation that can rebuild the full workspace snapshot.
+- [ ] Make year changes start from the annual cache.
+- [ ] Make projection changes replay only the final geometry chain.
+- [ ] Keep projection parameter edits local to the same replay chain.
+- [ ] Coalesce rapid UI changes into a single replay request.
+
+### Lot 4: Annual caches and warm-up
+
+- [ ] Restore the annual cache as a first-class input for replay.
+- [ ] Make the cache a source of acceleration, not a blocking dependency.
+- [ ] Prewarm the annual data in the background after dataset load.
+- [ ] Make cache miss handling explicit and recoverable.
+- [ ] Keep the cache contract aligned with the documented stage matrix.
+
+### Lot 5: Babylon adapters
+
+- [ ] Reintroduce city markers as the first visible adapter.
+- [ ] Reintroduce country meshes as a separate adapter family.
+- [ ] Reintroduce cones as a dedicated adapter family.
+- [ ] Reintroduce curves after the other geometry families are stable.
+- [ ] Ensure Babylon consumes ready geometry only.
+- [ ] Avoid decorative meshes that do not serve the business flow.
+
+### Lot 6: Compute backend parity
+
+- [ ] Restore the `GPUComputer.calculate()` mental model in the new runtime.
+- [ ] Keep the CPU oracle for characterization.
+- [ ] Make WebGL2 and WebGPU use the same logical replay boundaries.
+- [ ] Keep shader/context initialization persistent.
+- [ ] Validate that replay only refreshes uniforms and textures when possible.
+
+### Lot 7: E2E and characterization
+
+- [ ] Add a reduced-dataset e2e scenario for `app`.
+- [ ] Verify Babylon mesh generation after explicit dataset load.
+- [ ] Verify year replay without full reload.
+- [ ] Verify projection replay without full reload.
+- [ ] Add profile-specific checks for WebGL2 and WebGPU.
+- [ ] Keep CPU fixtures small enough to remain fast and deterministic.
+- [ ] Run tests at the end of every technical lot before moving to the next one.
+- [ ] Introduce Playwright e2e as soon as the first visible `app` shell exists.
+- [ ] Use Playwright to stress year and projection changes early, not only at the end.
+- [ ] Treat any loss of fluidity on year/projection changes as a blocker for the lot in progress.
+
+### Lot 8: Documentation and acceptance
+
+- [ ] Keep the migration branch as the source of truth for the contracts.
+- [ ] Document any deviation from the historical `master` behavior.
+- [ ] Update the runtime docs when a replay boundary changes.
+- [ ] Reject feature additions that do not improve fluidity.
+- [ ] Mark a lot complete only when the code and documentation match.
+- [ ] Keep test evidence aligned with each lot so the documentation reflects what was actually validated.
+
+### Lot 9: Reuse from the migration branch
+
+- [ ] Reuse the kernel contracts already stabilized in the migration branch.
+- [ ] Reuse the replay matrix and stage boundary rules already documented there.
+- [ ] Reuse the Babylon adapter decisions that proved stable in the migration branch.
+- [ ] Reuse the reduced e2e approach and fixture strategy from the migration branch.
+- [ ] Reuse the CPU oracle behavior and the existing characterization logic.
+- [ ] Reuse only the code that improves fluidity or reduces ambiguity; do not copy over orchestration patterns that made the previous branch heavier.
+- [ ] Keep `/home/abdou/workspace/shriveling_world_migration` as the reference source for these reusable elements.
+
+#### Reuse order
+
+1. App shell and runtime glue.
+- `src/lib/application/runtime.ts`
+- `src/lib/application/replay.ts`
+- `src/lib/application/app/compute.ts`
+- `src/lib/application/app/testing.ts`
+- `src/routes/app/+page.svelte`
+
+2. Babylon adapters and scene controller.
+- `src/lib/application/app/scene.ts`
+- `src/lib/application/app/city-markers.ts`
+- `src/lib/application/app/country-meshes.ts`
+- `src/lib/application/app/cone-meshes.ts`
+- `src/lib/application/app/business-layers.ts`
+- `src/lib/components/app/AppViewport.svelte`
+- `src/lib/components/app/AppControlPanel.svelte`
+- `src/lib/components/app/AppProjectionRail.svelte`
+- `src/lib/components/app/AppYearRail.svelte`
+- `src/lib/components/app/AppModuleDock.svelte`
+- `src/lib/components/app/AppLoadingModal.svelte`
+- `src/lib/components/app/AppMeasurementViewport.svelte`
+
+3. Compute runtime and replay scaffolding.
+- `src/lib/compute/core/types.ts`
+- `src/lib/compute/core/session.ts`
+- `src/lib/compute/core/orchestrator.ts`
+- `src/lib/compute/core/annual-cache.ts`
+- `src/lib/compute/shared/compute.ts`
+- `src/lib/compute/shared/projection-uniforms.ts`
+- `src/lib/compute/webgl2/backend.ts`
+- `src/lib/compute/webgl2/boundary.ts`
+- `src/lib/compute/webgpu/backend.ts`
+- `src/lib/compute/webgpu/boundary.ts`
+- `src/lib/compute/webgpu/warming.ts`
+
+4. Final-stage contracts and adapters.
+- `src/lib/compute/webgl2/passes/final-cones/index.ts`
+- `src/lib/compute/webgl2/passes/final-countries/index.ts`
+- `src/lib/compute/webgl2/passes/curve-geometry/index.ts`
+- `src/lib/compute/webgpu/passes/final-cones/index.ts`
+- `src/lib/compute/webgpu/passes/final-countries/index.ts`
+- `src/lib/compute/webgpu/passes/curve-geometry/index.ts`
+- `src/lib/compute/kernels/shared/projection/*`
+- `src/lib/compute/kernels/shared/math/*`
+
+5. Documentation and characterization.
+- `docs/browser-gpu-runtime-stage-matrix.md`
+- `docs/dataset-change-to-render-runtime.md`
+- `docs/dataflow-dataset-to-render.md`
+- `docs/final-countries-contract.md`
+- `docs/browser-gpu-runtime-notes.md`
+- `tests/e2e/app.spec.ts`
+- `tests/integration/event-driven-replay.test.ts`
+- `tests/integration/webgl2-backend.test.ts`
+- `tests/integration/webgpu-backend-caching.test.ts`
+
+### First implementation sequence
+
+1. Restore the route skeleton.
+- `src/routes/app/+page.svelte`
+- `src/lib/application/runtime.ts`
+- `src/lib/application/replay.ts`
+
+2. Restore the runtime request layer.
+- `src/lib/application/app/compute.ts`
+- `src/lib/application/app/testing.ts`
+
+3. Restore the first visible shell components.
+- `src/lib/components/app/AppViewport.svelte`
+- `src/lib/components/app/AppLoadingModal.svelte`
+- `src/lib/components/app/AppModuleDock.svelte`
+- `src/lib/components/app/AppYearRail.svelte`
+
+4. Restore the dataset and projection controls.
+- `src/lib/components/app/AppControlPanel.svelte`
+- `src/lib/components/app/AppProjectionRail.svelte`
+- `src/lib/components/app/AppMeasurementViewport.svelte`
+
+5. Restore the Babylon scene and its first adapters.
+- `src/lib/application/app/scene.ts`
+- `src/lib/application/app/city-markers.ts`
+- `src/lib/application/app/country-meshes.ts`
+- `src/lib/application/app/cone-meshes.ts`
+- `src/lib/application/app/business-layers.ts`
+
+6. Restore the compute contracts and runtime scaffolding.
+- `src/lib/compute/core/types.ts`
+- `src/lib/compute/core/session.ts`
+- `src/lib/compute/core/orchestrator.ts`
+- `src/lib/compute/core/annual-cache.ts`
+- `src/lib/compute/shared/compute.ts`
+- `src/lib/compute/shared/projection-uniforms.ts`
+
+7. Restore the backend dispatchers.
+- `src/lib/compute/webgl2/backend.ts`
+- `src/lib/compute/webgl2/boundary.ts`
+- `src/lib/compute/webgpu/backend.ts`
+- `src/lib/compute/webgpu/boundary.ts`
+- `src/lib/compute/webgpu/warming.ts`
+
+8. Restore the final-stage passes.
+- `src/lib/compute/webgl2/passes/final-cones/index.ts`
+- `src/lib/compute/webgl2/passes/final-countries/index.ts`
+- `src/lib/compute/webgl2/passes/curve-geometry/index.ts`
+- `src/lib/compute/webgpu/passes/final-cones/index.ts`
+- `src/lib/compute/webgpu/passes/final-countries/index.ts`
+- `src/lib/compute/webgpu/passes/curve-geometry/index.ts`
+
+9. Restore the docs and tests that validate the rebuilt flow.
+- `docs/browser-gpu-runtime-stage-matrix.md`
+- `docs/dataset-change-to-render-runtime.md`
+- `docs/dataflow-dataset-to-render.md`
+- `docs/final-countries-contract.md`
+- `docs/browser-gpu-runtime-notes.md`
+- `tests/e2e/app.spec.ts`
+- `tests/integration/event-driven-replay.test.ts`
