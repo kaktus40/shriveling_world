@@ -47,7 +47,16 @@ export interface AppSceneHooks {
 
 export interface AppSceneController {
 	update(state: AppSceneState): void;
+	getStats(): AppSceneStats;
 	dispose(): void;
+}
+
+export interface AppSceneStats {
+	readonly cityMarkerCount: number;
+	readonly countryMeshCount: number;
+	readonly coneMeshCount: number;
+	readonly businessLayerMeshCount: number;
+	readonly hasRenderableDataset: boolean;
 }
 
 const globeRadius = APP_GLOBE_RADIUS;
@@ -117,6 +126,13 @@ export function createAppScene(
 	let hoveredCityIndex: number | null = null;
 	let currentState: AppSceneState = initialState;
 	let activeCityIndex = initialState.selectedCityIndex;
+	let sceneStats: AppSceneStats = {
+		cityMarkerCount: 0,
+		countryMeshCount: 0,
+		coneMeshCount: 0,
+		businessLayerMeshCount: 0,
+		hasRenderableDataset: false,
+	};
 
 	scene.onPointerObservable.add((pointerInfo) => {
 		const pickedMesh = pointerInfo.pickInfo?.pickedMesh ?? null;
@@ -295,8 +311,7 @@ export function createAppScene(
 		);
 		cityMarkers.updateSelection(activeCityIndex, hoveredCityIndex, nextState.queryMatchedCityIndexes);
 		cityMarkers.setLabelVisibility(nextState.showCityLabels);
-		businessLayers.update(
-			buildAppBusinessLayers(
+		const businessLayerDescriptors = buildAppBusinessLayers(
 			nextState.workspaceCompute?.result ?? null,
 			nextState.projectionStart,
 			nextState.projectionEnd,
@@ -304,37 +319,45 @@ export function createAppScene(
 			nextState.projectionStartSettings,
 			nextState.projectionEndSettings,
 			nextState.selectedCityIndex,
-		),
-	);
-		countryMeshes.update(
-			buildAppCountryMeshDescriptors(
+		);
+		const countryDescriptors = buildAppCountryMeshDescriptors(
 			nextState.workspaceCompute?.result ?? null,
 			nextState.projectionStart,
 			nextState.projectionEnd,
 			nextState.projectionPercent,
 			nextState.projectionStartSettings,
 			nextState.projectionEndSettings,
-		),
-	);
+		);
 		const coneDescriptors = buildAppConeMeshDescriptors(
-		nextState.workspaceCompute?.result ?? null,
-		nextState.appState?.cities ?? [],
-		nextState.projectionStart,
-		nextState.projectionEnd,
-		nextState.projectionPercent,
-		nextState.projectionStartSettings,
-		nextState.projectionEndSettings,
-		nextState.selectedCityIndex,
-		nextState.queryMatchedCityIndexes,
+			nextState.workspaceCompute?.result ?? null,
+			nextState.appState?.cities ?? [],
+			nextState.projectionStart,
+			nextState.projectionEnd,
+			nextState.projectionPercent,
+			nextState.projectionStartSettings,
+			nextState.projectionEndSettings,
+			nextState.selectedCityIndex,
+			nextState.queryMatchedCityIndexes,
 		);
 		if (coneDescriptors.length === 0) {
-		// Detect potential missing-final-cones case and provide a helpful runtime log.
-		const anyFinal = (nextState.workspaceCompute?.result?.geojsonRuns ?? []).some((r) => !!r.finalCones);
-		if (anyFinal) {
-			console.warn('createAppScene: geojsonRuns contain finalCones but no cone descriptors were produced. This may indicate final geometry is not a Float32Array (double-buffer front/back not read back).');
+			// Detect potential missing-final-cones case and provide a helpful runtime log.
+			const anyFinal = (nextState.workspaceCompute?.result?.geojsonRuns ?? []).some((r) => !!r.finalCones);
+			if (anyFinal) {
+				console.warn(
+					'createAppScene: geojsonRuns contain finalCones but no cone descriptors were produced. This may indicate final geometry is not a Float32Array (double-buffer front/back not read back).',
+				);
+			}
 		}
-		}
+		businessLayers.update(businessLayerDescriptors);
+		countryMeshes.update(countryDescriptors);
 		coneMeshes.update(coneDescriptors);
+		sceneStats = {
+			cityMarkerCount: nextState.appState?.cities.length ?? 0,
+			countryMeshCount: countryDescriptors.length,
+			coneMeshCount: coneDescriptors.length,
+			businessLayerMeshCount: businessLayerDescriptors.length,
+			hasRenderableDataset: Boolean(nextState.workspaceCompute?.result),
+		};
 	}
 
 	cityMarkers.setCities(initialState.appState?.cities ?? []);
@@ -395,6 +418,9 @@ export function createAppScene(
 	return {
 		update(state: AppSceneState) {
 			syncState(state);
+		},
+		getStats(): AppSceneStats {
+			return sceneStats;
 		},
 		dispose() {
 			resizeObserver.disconnect();

@@ -1,9 +1,12 @@
 import type { AppCameraMode, AppProjectionMode } from './page';
+import type { AppSceneStats } from './scene';
+import type { AppModuleKey } from '$lib/components/app/app-modules';
 import type { ComputeProfile } from '$lib/compute';
 
 export interface AppE2eApi {
 	readonly setDataset: (dataset: string) => Promise<void>;
 	readonly setComputeProfile: (profile: ComputeProfile) => Promise<void>;
+	readonly setActiveModule: (module: AppModuleKey | null) => Promise<void>;
 	readonly setYear: (year: number) => Promise<void>;
 	readonly setProjection: (
 		start: AppProjectionMode,
@@ -11,6 +14,7 @@ export interface AppE2eApi {
 		percent: number,
 	) => Promise<void>;
 	readonly setCameraMode: (mode: AppCameraMode) => Promise<void>;
+	readonly getSceneStats: () => AppSceneStats | null;
 }
 
 interface AppE2eWindow extends Window {

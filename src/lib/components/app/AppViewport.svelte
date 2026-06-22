@@ -8,7 +8,7 @@
 		type AppProjectionMode,
 	} from '$lib/application/app';
 	import type { AppMeasurementSelection, AppMeasurementSummary } from '$lib/application/app/measurement';
-	import type { AppSceneController, AppSceneState } from '$lib/application/app/scene';
+	import type { AppSceneController, AppSceneState, AppSceneStats } from '$lib/application/app/scene';
 	import type { WorkspaceComputeResult } from '$lib/application/workspace';
 	import type { WorkspaceCitySummary } from '$lib/application/workspace';
 	import type { ProjectionSettings } from '$lib/shared/math';
@@ -36,6 +36,7 @@
 	export let onCityIndexChange: (value: number) => void = () => undefined;
 	export let onYearChange: (value: number) => void = () => undefined;
 	export let onCameraModeChange: (value: AppCameraMode) => void = () => undefined;
+	export let onSceneStatsChange: (value: AppSceneStats) => void = () => undefined;
 
 	let canvas: HTMLCanvasElement | null = null;
 	let controller: AppSceneController | null = null;
@@ -102,6 +103,7 @@
 					},
 					onCameraModeChange: (nextMode) => onCameraModeChange(nextMode),
 				});
+				onSceneStatsChange(controller.getStats());
 				sceneError = null;
 			} catch (error) {
 				sceneError = error instanceof Error ? error.message : String(error);
@@ -114,7 +116,24 @@
 		};
 	});
 
-	$: controller?.update(getSceneState());
+	$: if (controller) {
+		controller.update({
+			appState,
+			workspaceCompute,
+			selectedYear,
+			selectedCityIndex,
+			cameraMode,
+			projectionStart,
+			projectionEnd,
+			projectionPercent,
+			projectionStartSettings,
+			projectionEndSettings,
+			measurementSelection,
+			showCityLabels,
+			queryMatchedCityIndexes,
+		});
+		onSceneStatsChange(controller.getStats());
+	}
 </script>
 
 <section class="viewport" aria-label="Babylon viewport">

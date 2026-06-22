@@ -9,8 +9,8 @@
 	import AppQueryPanel from '$lib/components/app/AppQueryPanel.svelte';
 	import AppProjectionRail from '$lib/components/app/AppProjectionRail.svelte';
 	import AppYearRail from '$lib/components/app/AppYearRail.svelte';
-	import AppViewport from '$lib/components/app/AppViewport.svelte';
-	import { primeComputeRuntime } from '$lib/application/runtime';
+import AppViewport from '$lib/components/app/AppViewport.svelte';
+import { primeComputeRuntime } from '$lib/application/runtime';
 	import {
 		loadAppPageState,
 		type AppPageState,
@@ -43,8 +43,9 @@
 		type QueryController,
 	} from '$lib/application/query';
 	import type { QueryNode } from '$lib/domain/query';
-	import type { WorkspaceComputeResult } from '$lib/application/workspace';
-	import type { WorkspaceCitySummary } from '$lib/application/workspace';
+import type { WorkspaceComputeResult } from '$lib/application/workspace';
+import type { WorkspaceCitySummary } from '$lib/application/workspace';
+import type { AppSceneStats } from '$lib/application/app/scene';
 
 	interface AppLoadingStep {
 		readonly title: string;
@@ -133,6 +134,7 @@
 	let activeModule: AppModuleKey | null = null;
 	let loadingStepIndex = -1;
 	let loadingStepDetail = '';
+	let appSceneStats: AppSceneStats | null = null;
 
 	let computeSession = createWorkspaceComputeSession();
 	const appComputeReplay = createReplayScheduler(() => {
@@ -197,6 +199,9 @@
 			setComputeProfile: async (profile: ComputeProfile) => {
 				handleComputeProfileChange(profile);
 			},
+			setActiveModule: async (module: AppModuleKey | null) => {
+				activeModule = module;
+			},
 			setYear: async (year: number) => {
 				handleYearChange(year);
 			},
@@ -208,6 +213,7 @@
 			setCameraMode: async (mode: AppCameraMode) => {
 				handleCameraModeChange(mode);
 			},
+			getSceneStats: () => appSceneStats,
 		});
 
 		return () => {
@@ -471,13 +477,16 @@
 		{measurementSelection}
 		{showCityLabels}
 		{queryMatchedCityIndexes}
-		{loading}
-		{loadingStatus}
-		{selectedCity}
-		onCityIndexChange={handleCityIndexChange}
-		onYearChange={handleYearChange}
-		onCameraModeChange={handleCameraModeChange}
-	/>
+			{loading}
+			{loadingStatus}
+			{selectedCity}
+			onSceneStatsChange={(stats) => {
+				appSceneStats = stats;
+			}}
+			onCityIndexChange={handleCityIndexChange}
+			onYearChange={handleYearChange}
+			onCameraModeChange={handleCameraModeChange}
+		/>
 
 	<div class="chrome">
 		<AppModuleDock activeModule={activeModule} onSelect={handleModuleSelect} />
