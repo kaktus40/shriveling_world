@@ -56,6 +56,7 @@ Cette liste detaille les actions techniques restantes pour finaliser la branche 
 ### 3.2 Courbes (GPU)
 - [ ] **Parité finale du Kernel `curve-geometry`** :
     - [x] Le kernel est branché dans les profils WebGL2 et WebGPU ainsi que dans le rendu applicatif.
+    - [x] Ajouter un test de caractérisation du contrat `final-curves-precompute` sur le mix de projection et l’année sélectionnée.
     - [ ] Valider la projection des courbes avec les mêmes conventions de mix que les cônes.
     - [ ] Vérifier le contrat de replay sur changement d'année et de projection pour éviter toute divergence entre cache annuel et rendu final.
 
