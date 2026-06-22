@@ -345,6 +345,7 @@ browser.
 
 | Fichier | Rôle |
 | --- | --- |
+| `index.ts` | Reexporte le runtime partage et ses helpers. |
 | `double-buffer.ts` | Gere les buffers front/back utilises pour les replays. |
 | `types.ts` | Definit les types du runtime partage. |
 | `worker-runtime.ts` | Encapsule le cycle de vie du worker de calcul. |
@@ -356,6 +357,7 @@ les contrats de projection, de validation et de finalisation partagés.
 
 | Fichier | Rôle |
 | --- | --- |
+| `index.ts` | Reexporte les helpers partages au niveau compute. |
 | `compute.ts` | Regroupe les helpers communs au runtime de calcul. |
 | `final-cone-restriction.ts` | Definit le contrat de restriction partage du final-cone. |
 | `final-country-geometry.ts` | Centralise les contrats de geometie finale pays. |
