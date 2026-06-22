@@ -1,18 +1,14 @@
 import {
 	ArcRotateCamera,
-	Color3,
 	Color4,
 	Engine,
 	HemisphericLight,
 	KeyboardEventTypes,
-	MeshBuilder,
 	PointerEventTypes,
 	Scene,
-	StandardMaterial,
 	Vector3,
 } from '@babylonjs/core';
 import type { WorkspaceComputeResult } from '$lib/application/workspace';
-import { APP_GLOBE_RADIUS } from './geometry';
 import { createAppCountryMeshController } from './country-meshes';
 import { createAppConeMeshController } from './cone-meshes';
 import { createAppBusinessLayerController } from './business-layers';
@@ -59,7 +55,6 @@ export interface AppSceneStats {
 	readonly hasRenderableDataset: boolean;
 }
 
-const globeRadius = APP_GLOBE_RADIUS;
 const orbitRadius = 28;
 const inspectRadius = 16;
 const freeRadius = 36;
@@ -92,32 +87,6 @@ export function createAppScene(
 	camera.wheelPrecision = 50;
 
 	new HemisphericLight('AppLight', new Vector3(0.3, 1, 0.2), scene).intensity = 1.2;
-
-	const globe = MeshBuilder.CreateSphere('AppGlobe', { diameter: globeRadius * 2, segments: 48 }, scene);
-	const globeMaterial = createColorMaterial(
-		scene,
-		'AppGlobeMaterial',
-		new Color3(0.06, 0.17, 0.2),
-		new Color3(0.03, 0.06, 0.08),
-	);
-	globe.material = globeMaterial;
-	globe.isVisible = Boolean(initialState.workspaceCompute?.result);
-
-	const atmosphere = MeshBuilder.CreateSphere(
-		'AppAtmosphere',
-		{ diameter: globeRadius * 2.08, segments: 48 },
-		scene,
-	);
-	const atmosphereMaterial = createColorMaterial(
-		scene,
-		'AppAtmosphereMaterial',
-		new Color3(0.11, 0.2, 0.23),
-		new Color3(0.08, 0.12, 0.15),
-		0.12,
-	);
-	atmosphere.material = atmosphereMaterial;
-	atmosphere.isPickable = false;
-	atmosphere.isVisible = Boolean(initialState.workspaceCompute?.result);
 
 	const cityMarkers = createAppCityMarkerController(scene);
 	const countryMeshes = createAppCountryMeshController(scene);
@@ -251,19 +220,6 @@ export function createAppScene(
 		}
 	}
 
-	function applyYearTone(state: AppSceneState): void {
-		const years = state.appState?.yearOptions ?? [];
-		if (years.length === 0) {
-			return;
-		}
-		const minYear = years[0] ?? state.selectedYear;
-		const maxYear = years[years.length - 1] ?? state.selectedYear;
-		const span = Math.max(1, maxYear - minYear);
-		const ratio = Math.min(1, Math.max(0, (state.selectedYear - minYear) / span));
-		globeMaterial.emissiveColor = new Color3(0.03 + ratio * 0.05, 0.06 + ratio * 0.04, 0.08 + ratio * 0.03);
-		atmosphereMaterial.emissiveColor = new Color3(0.08 + ratio * 0.04, 0.12 + ratio * 0.03, 0.15 + ratio * 0.02);
-	}
-
 	function focusSelectedCity(): void {
 		const focusCityIndex = currentState.measurementSelection.focusCityIndex ?? activeCityIndex;
 		const selectedCity = currentState.appState?.cities.find((city) => city.cityIndex === focusCityIndex);
@@ -290,9 +246,6 @@ export function createAppScene(
 		const previousDatasetName = currentState.appState?.workspace.datasetName;
 		const previousCityCount = currentState.appState?.cities.length ?? 0;
 		currentState = nextState;
-		const hasDataset = Boolean(nextState.workspaceCompute?.result);
-		globe.isVisible = hasDataset;
-		atmosphere.isVisible = hasDataset;
 		if (
 			nextState.appState?.workspace.datasetName !== previousDatasetName ||
 			(nextState.appState?.cities.length ?? 0) !== previousCityCount
@@ -301,7 +254,6 @@ export function createAppScene(
 		}
 		activeCityIndex = nextState.selectedCityIndex;
 		applyCameraMode(nextState);
-		applyYearTone(nextState);
 		cityMarkers.updateProjection(
 			nextState.projectionStart,
 			nextState.projectionEnd,
@@ -405,7 +357,6 @@ export function createAppScene(
 		),
 	);
 	applyCameraMode(initialState);
-	applyYearTone(initialState);
 	hooks.onCityPick?.(activeCityIndex);
 	hooks.onCameraModeChange?.(initialState.cameraMode);
 	engine.runRenderLoop(() => {
@@ -430,20 +381,6 @@ export function createAppScene(
 			businessLayers.dispose();
 			scene.dispose();
 			engine.dispose();
-		},
-	};
-}
-
-function createColorMaterial(
-	scene: Scene,
-	name: string,
-	diffuseColor: Color3,
-	emissiveColor: Color3,
-	alpha = 1,
-) {
-	const material = new StandardMaterial(name, scene);
-	material.diffuseColor = diffuseColor;
-	material.emissiveColor = emissiveColor;
-	material.alpha = alpha;
-	return material;
+	},
+};
 }
