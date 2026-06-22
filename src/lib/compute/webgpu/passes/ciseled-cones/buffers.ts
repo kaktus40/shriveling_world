@@ -3,7 +3,7 @@ import type {
 	CiseledConesDispatchResources,
 	GpuBufferUsageFlags,
 } from '../../buffers';
-import { createComputeGpuBufferContract, createWebGpuBuffer } from '../../../gpu';
+import { createAndWriteWebGpuBuffer, createComputeGpuBufferContract, createWebGpuBuffer } from '../../../gpu';
 
 import { getOrCreateGpuDoubleBuffer } from '../../../runtime/double-buffer';
 
@@ -19,31 +19,30 @@ export function createCiseledConesDispatchResources(
 	const rawConeRimBuffer = createWebGpuBuffer(device, input.rawConeRimEcef.byteLength, usage.STORAGE | usage.COPY_DST);
 	const cityPairInvariantsBuffer = createWebGpuBuffer(device, input.cityPairInvariants.byteLength, usage.STORAGE | usage.COPY_DST);
 	const coneAlphaRadiansBuffer = createWebGpuBuffer(device, input.coneAlphaRadians.byteLength, usage.STORAGE | usage.COPY_DST);
-	const uniformBuffer = createWebGpuBuffer(device, 16, usage.UNIFORM | usage.COPY_DST);
-	const heuristicsBuffer = createWebGpuBuffer(device, 16, usage.UNIFORM | usage.COPY_DST);
+	const uniformBuffer = createAndWriteWebGpuBuffer(
+		device,
+		16,
+		usage.UNIFORM | usage.COPY_DST,
+		new Uint32Array([input.cityCount, input.azimuthSampleCount, input.neighborLimit, 0]),
+	);
+	const heuristicsBuffer = createAndWriteWebGpuBuffer(
+		device,
+		16,
+		usage.UNIFORM | usage.COPY_DST,
+		new Float32Array([input.roadAlphaRadians, input.bilateralNeighborhoodFaceCount, input.alphaEpsilonRadians, 0]),
+	);
 	const distanceSize = input.cityCount * input.azimuthSampleCount * Float32Array.BYTES_PER_ELEMENT;
 	const distanceSet = getOrCreateGpuDoubleBuffer(device, 'ciseled-cones:distance', distanceSize, usage.STORAGE | usage.COPY_SRC);
 	const distanceBuffer = distanceSet.back;
 	const ciseledSize = input.cityCount * input.azimuthSampleCount * 4 * Float32Array.BYTES_PER_ELEMENT;
 	const ciseledSet = getOrCreateGpuDoubleBuffer(device, 'ciseled-cones:rim', ciseledSize, usage.STORAGE | usage.COPY_SRC | usage.COPY_DST);
 	const ciseledBuffer = ciseledSet.back;
-
 	device.queue.writeBuffer(cityMatricesBuffer, 0, input.cityNed2EcefMatrices);
 	device.queue.writeBuffer(overlapCandidatesBuffer, 0, input.overlapCandidates);
 	device.queue.writeBuffer(overlapCandidateCountsBuffer, 0, input.overlapCandidateCounts);
 	device.queue.writeBuffer(rawConeRimBuffer, 0, input.rawConeRimEcef);
 	device.queue.writeBuffer(cityPairInvariantsBuffer, 0, input.cityPairInvariants);
 	device.queue.writeBuffer(coneAlphaRadiansBuffer, 0, input.coneAlphaRadians);
-	device.queue.writeBuffer(
-		uniformBuffer,
-		0,
-		new Uint32Array([input.cityCount, input.azimuthSampleCount, input.neighborLimit, 0]),
-	);
-	device.queue.writeBuffer(
-		heuristicsBuffer,
-		0,
-		new Float32Array([input.roadAlphaRadians, input.bilateralNeighborhoodFaceCount, input.alphaEpsilonRadians, 0]),
-	);
 
 	return {
 		cityMatrices: {

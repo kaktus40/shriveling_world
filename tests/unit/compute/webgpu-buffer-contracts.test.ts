@@ -129,11 +129,11 @@ test('ciseled cone buffer contract stores the alpha-aware heuristics layout', ()
 	expect(resources.cityPairInvariants.contract.name).toBe('cityPairInvariants');
 	expect(resources.coneAlphaRadians.contract.name).toBe('coneAlphaRadians');
 	expect(fake.writes).toHaveLength(8);
-	expect(fake.writes[4]?.data[0]).toBeCloseTo(0.1);
-	expect(fake.writes[4]?.data[1]).toBeCloseTo(0.2);
-	expect(fake.writes[4]?.data[2]).toBeCloseTo(0.3);
-	expect(fake.writes[4]?.data[3]).toBe(0);
-	expect(fake.writes[5]?.data[0]).toBeCloseTo(0.4);
-	expect(fake.writes[6]?.data).toHaveLength(4);
-	expect(fake.writes[7]?.data).toHaveLength(4);
+	const cityPairInvariantWrite = fake.writes.find((write) => write.data.length === 4 && write.data[0] > 0.09 && write.data[0] < 0.11 && write.data[1] > 0.19 && write.data[1] < 0.21 && write.data[2] > 0.29 && write.data[2] < 0.31);
+	const heuristicsWrite = fake.writes.find((write) => write.data.length === 4 && write.data[0] > 0.49 && write.data[0] < 0.51);
+	expect(cityPairInvariantWrite?.data[0]).toBeCloseTo(0.1);
+	expect(cityPairInvariantWrite?.data[1]).toBeCloseTo(0.2);
+	expect(cityPairInvariantWrite?.data[2]).toBeCloseTo(0.3);
+	expect(cityPairInvariantWrite?.data[3]).toBe(0);
+	expect(heuristicsWrite?.data[0]).toBeCloseTo(0.5);
 });

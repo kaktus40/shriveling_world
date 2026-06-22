@@ -16,12 +16,7 @@ export function createCityNed2EcefDispatchResources(
 ): CityNed2EcefDispatchResources {
 	const inputBuffer = createAndWriteWebGpuBuffer(device, input.cityLonLatRadians.byteLength, usage.STORAGE | usage.COPY_DST, input.cityLonLatRadians);
 	const outputBuffer = createWebGpuBuffer(device, input.cityCount * 16 * Float32Array.BYTES_PER_ELEMENT, usage.STORAGE | usage.COPY_SRC);
-	const uniformBuffer = createAndWriteWebGpuBuffer(
-		device,
-		16,
-		usage.UNIFORM | usage.COPY_DST,
-		new Float32Array([input.earthRadiusMeters, 0, 0, 0]),
-	);
+	const uniformBuffer = createAndWriteWebGpuBuffer(device, 16, usage.UNIFORM | usage.COPY_DST, new Float32Array([input.earthRadiusMeters, 0, 0, 0]));
 
 	return {
 		input: {
