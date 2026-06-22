@@ -5,6 +5,7 @@ import type {
 import { createComputeGpuBufferContract } from '../../../gpu';
 import { getOrCreateGlDoubleBuffer } from '../../../runtime/double-buffer';
 import { flattenCountryVertices } from '../../../shared/final-country-geometry';
+import { configureGlVertexArray } from '../shared/resource-helpers';
 
 /** Creates the GPU allocations required by the final-country WebGL2 pass. */
 export function createFinalCountriesDispatchResources(
@@ -39,13 +40,9 @@ export function createFinalCountriesDispatchResources(
 	);
 	const outputVerticesBuffer = outputSet.back;
 
-	gl.bindVertexArray(vertexArray);
-	gl.bindBuffer(gl.ARRAY_BUFFER, inputVerticesBuffer);
-	gl.enableVertexAttribArray(0);
-	gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
-	gl.vertexAttribDivisor?.(0, 0);
-	gl.bindVertexArray(null);
-	gl.bindBuffer(gl.ARRAY_BUFFER, null);
+	configureGlVertexArray(gl, vertexArray, [
+		{ index: 0, buffer: inputVerticesBuffer, size: 3, type: gl.FLOAT, divisor: 0 },
+	]);
 
 	return {
 		vertexArray,

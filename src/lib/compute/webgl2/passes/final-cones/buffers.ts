@@ -5,6 +5,7 @@ import type {
 import { createComputeGpuBufferContract } from '../../../gpu';
 
 import { getOrCreateGlDoubleBuffer } from '../../../runtime/double-buffer';
+import { configureGlVertexArray } from '../shared/resource-helpers';
 
 /** Creates the GPU allocations required by the final-cones WebGL2 pass. */
 export function createFinalConesDispatchResources(
@@ -34,32 +35,14 @@ export function createFinalConesDispatchResources(
 
 	const outputCount = Math.max(input.cityCount * input.azimuthSampleCount, 1);
 
-	gl.bindVertexArray(vertexArray);
-
-	gl.bindBuffer(gl.ARRAY_BUFFER, input.ciseledConeRimEcef);
-	gl.enableVertexAttribArray(0);
-	gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
-	gl.vertexAttribDivisor?.(0, 1);
-
-	gl.bindBuffer(gl.ARRAY_BUFFER, rawConeRimEcefBuffer);
-	gl.enableVertexAttribArray(3);
-	gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 0, 0);
-	gl.vertexAttribDivisor?.(3, 1);
-
-	gl.bindBuffer(gl.ARRAY_BUFFER, input.townBoundaryAngular);
-	gl.enableVertexAttribArray(1);
-	gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 0, 0);
-	gl.vertexAttribDivisor?.(1, 1);
-
-	gl.bindBuffer(gl.ARRAY_BUFFER, input.townBoundaryEcef);
-	gl.enableVertexAttribArray(2);
-	gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 0, 0);
-	gl.vertexAttribDivisor?.(2, 1);
-
-	gl.bindBuffer(gl.ARRAY_BUFFER, null);
-
 	const finalSet = getOrCreateGlDoubleBuffer(gl, 'webgl2-final-cones:finalConeGeometryEcef', gl.TRANSFORM_FEEDBACK_BUFFER, outputCount * 4 * Float32Array.BYTES_PER_ELEMENT, gl.DYNAMIC_COPY);
 	finalConeGeometryEcefBuffer = finalSet.back;
+	configureGlVertexArray(gl, vertexArray, [
+		{ index: 0, buffer: input.ciseledConeRimEcef, size: 4, type: gl.FLOAT, divisor: 1 },
+		{ index: 3, buffer: rawConeRimEcefBuffer, size: 4, type: gl.FLOAT, divisor: 1 },
+		{ index: 1, buffer: input.townBoundaryAngular, size: 4, type: gl.FLOAT, divisor: 1 },
+		{ index: 2, buffer: input.townBoundaryEcef, size: 4, type: gl.FLOAT, divisor: 1 },
+	]);
 
 	gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER, finalConeGeometryEcefBuffer);
 	gl.bufferData(

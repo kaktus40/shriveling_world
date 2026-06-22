@@ -1,4 +1,39 @@
 /** Shared WebGL2 texture packing helpers for pass-local resource builders. */
+export interface GlVertexAttribBinding {
+	readonly index: number;
+	readonly buffer: WebGLBuffer;
+	readonly size: number;
+	readonly type: number;
+	readonly normalized?: boolean;
+	readonly strideBytes?: number;
+	readonly offsetBytes?: number;
+	readonly divisor?: number;
+}
+
+/** Configures a VAO with a list of ARRAY_BUFFER vertex attribute bindings. */
+export function configureGlVertexArray(
+	gl: WebGL2RenderingContext,
+	vertexArray: WebGLVertexArrayObject,
+	bindings: readonly GlVertexAttribBinding[],
+): void {
+	gl.bindVertexArray(vertexArray);
+	for (const binding of bindings) {
+		gl.bindBuffer(gl.ARRAY_BUFFER, binding.buffer);
+		gl.enableVertexAttribArray(binding.index);
+		gl.vertexAttribPointer(
+			binding.index,
+			binding.size,
+			binding.type,
+			binding.normalized ?? false,
+			binding.strideBytes ?? 0,
+			binding.offsetBytes ?? 0,
+		);
+		gl.vertexAttribDivisor?.(binding.index, binding.divisor ?? 0);
+	}
+	gl.bindBuffer(gl.ARRAY_BUFFER, null);
+	gl.bindVertexArray(null);
+}
+
 /** Creates a floating-point 2D texture with nearest filtering and clamp-to-edge wrap. */
 export function createFloatTexture2D(
 	gl: WebGL2RenderingContext,

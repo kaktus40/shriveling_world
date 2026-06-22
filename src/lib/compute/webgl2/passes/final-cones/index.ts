@@ -13,6 +13,7 @@ import {
 } from '../../buffers';
 import { createFinalConesDispatchResources } from './buffers';
 import type { WebGl2ComputeResources } from '../../types';
+import { configureGlVertexArray } from '../shared/resource-helpers';
 import { encodeFinalConeRestrictionMode } from '../../../shared/final-cone-restriction';
 import {
 	DEFAULT_PROJECTION_SETTINGS,
@@ -161,7 +162,12 @@ export async function runWebGl2FinalConePass(
 				dispatchResources.finalConeRestrictionModeLocation,
 				encodeFinalConeRestrictionMode(input.finalConeRestrictionMode ?? 'country-and-cones'),
 			);
-			bindFinalConesInputs(input.gl, dispatchResources);
+			configureGlVertexArray(input.gl, dispatchResources.vertexArray, [
+				{ index: 3, buffer: dispatchResources.rawConeRimEcefBuffer, size: 4, type: input.gl.FLOAT, divisor: 1 },
+				{ index: 0, buffer: dispatchResources.ciseledConeRimEcefBuffer, size: 4, type: input.gl.FLOAT, divisor: 1 },
+				{ index: 1, buffer: dispatchResources.townBoundaryAngularBuffer, size: 4, type: input.gl.FLOAT, divisor: 1 },
+				{ index: 2, buffer: dispatchResources.townBoundaryEcefBuffer, size: 4, type: input.gl.FLOAT, divisor: 1 },
+			]);
 			input.gl.bindVertexArray(dispatchResources.vertexArray);
 			input.gl.bindBufferBase(input.gl.TRANSFORM_FEEDBACK_BUFFER, 0, dispatchResources.finalConeGeometryEcefBuffer);
 			input.gl.bindTransformFeedback(input.gl.TRANSFORM_FEEDBACK, transformFeedback);
@@ -194,34 +200,4 @@ export async function runWebGl2FinalConePass(
 		);
 	}
 	return { timing, diagnostics };
-}
-
-function bindFinalConesInputs(
-	gl: WebGL2RenderingContext,
-	resources: WebGl2FinalConesDispatchResources,
-): void {
-	gl.bindVertexArray(resources.vertexArray);
-
-	gl.bindBuffer(gl.ARRAY_BUFFER, resources.rawConeRimEcefBuffer);
-	gl.enableVertexAttribArray(3);
-	gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 0, 0);
-	gl.vertexAttribDivisor?.(3, 1);
-
-	gl.bindBuffer(gl.ARRAY_BUFFER, resources.ciseledConeRimEcefBuffer);
-	gl.enableVertexAttribArray(0);
-	gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
-	gl.vertexAttribDivisor?.(0, 1);
-
-	gl.bindBuffer(gl.ARRAY_BUFFER, resources.townBoundaryAngularBuffer);
-	gl.enableVertexAttribArray(1);
-	gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 0, 0);
-	gl.vertexAttribDivisor?.(1, 1);
-
-	gl.bindBuffer(gl.ARRAY_BUFFER, resources.townBoundaryEcefBuffer);
-	gl.enableVertexAttribArray(2);
-	gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 0, 0);
-	gl.vertexAttribDivisor?.(2, 1);
-
-	gl.bindBuffer(gl.ARRAY_BUFFER, null);
-	gl.bindVertexArray(null);
 }

@@ -1,5 +1,6 @@
 import type { WebGl2CityNed2EcefDispatchResources } from '../../buffers';
 import { createComputeGpuBufferContract } from '../../../gpu';
+import { configureGlVertexArray } from '../shared/resource-helpers';
 
 /** Input bundle required by the city NED-to-ECEF WebGL2 pass. */
 export interface WebGl2CityNed2EcefDispatchInput {
@@ -22,15 +23,13 @@ export function createCityNed2EcefDispatchResources(
 		throw new Error('WebGL2 city NED-to-ECEF resource allocation failed');
 	}
 
-	gl.bindVertexArray(vertexArray);
 	gl.bindBuffer(gl.ARRAY_BUFFER, inputBuffer);
 	gl.bufferData(gl.ARRAY_BUFFER, input.cityLonLatRadians, gl.STATIC_DRAW);
-	gl.enableVertexAttribArray(0);
-	gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
 	gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER, outputBuffer);
 	gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER, input.cityCount * 16 * Float32Array.BYTES_PER_ELEMENT, gl.DYNAMIC_COPY);
-	gl.bindVertexArray(null);
-	gl.bindBuffer(gl.ARRAY_BUFFER, null);
+	configureGlVertexArray(gl, vertexArray, [
+		{ index: 0, buffer: inputBuffer, size: 2, type: gl.FLOAT },
+	]);
 	gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER, null);
 
 	return {
