@@ -10,6 +10,27 @@ export interface GlVertexAttribBinding {
 	readonly divisor?: number;
 }
 
+/** Canonical WebGL2 projection uniform locations used by the final geometry passes. */
+export interface GlProjectionUniformLocations {
+	readonly projection: WebGLUniformLocation;
+	readonly projectionSettingsA: WebGLUniformLocation;
+	readonly projectionSettingsB: WebGLUniformLocation;
+}
+
+/** Canonical WebGL2 projection values used by the final geometry passes. */
+export interface GlProjectionUniformValues {
+	readonly projectionInit: number;
+	readonly projectionEnd: number;
+	readonly projectionPercent: number;
+	readonly globeRadius: number;
+	readonly referenceLongitudeRadians: number;
+	readonly referenceLatitudeRadians: number;
+	readonly referenceHeightMeters: number;
+	readonly standardParallel1Radians: number;
+	readonly standardParallel2Radians: number;
+	readonly zCoefficient: number;
+}
+
 /** Configures a VAO with a list of ARRAY_BUFFER vertex attribute bindings. */
 export function configureGlVertexArray(
 	gl: WebGL2RenderingContext,
@@ -32,6 +53,35 @@ export function configureGlVertexArray(
 	}
 	gl.bindBuffer(gl.ARRAY_BUFFER, null);
 	gl.bindVertexArray(null);
+}
+
+/** Writes the canonical projection transition uniforms used by the WebGL2 geometry passes. */
+export function writeGlProjectionUniforms(
+	gl: WebGL2RenderingContext,
+	locations: GlProjectionUniformLocations,
+	values: GlProjectionUniformValues,
+): void {
+	gl.uniform4f(
+		locations.projection,
+		values.projectionInit,
+		values.projectionEnd,
+		values.projectionPercent,
+		values.globeRadius,
+	);
+	gl.uniform4f(
+		locations.projectionSettingsA,
+		values.referenceLongitudeRadians,
+		values.referenceLatitudeRadians,
+		values.referenceHeightMeters,
+		values.standardParallel1Radians,
+	);
+	gl.uniform4f(
+		locations.projectionSettingsB,
+		values.standardParallel2Radians,
+		values.zCoefficient,
+		0,
+		0,
+	);
 }
 
 /** Creates a floating-point 2D texture with nearest filtering and clamp-to-edge wrap. */

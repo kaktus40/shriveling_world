@@ -21,6 +21,7 @@ import {
 	type ProjectionSettings,
 	projectionModeToIndex,
 } from '$lib/shared/math';
+import { writeGlProjectionUniforms } from '../shared/resource-helpers';
 
 export interface WebGl2FinalConesPassInput {
 	readonly gl: WebGL2RenderingContext;
@@ -137,27 +138,22 @@ export async function runWebGl2FinalConePass(
 				azimuthSampleCount,
 				input.projectionSettings?.globeRadius ?? 1,
 			);
-			input.gl.uniform4f(
-				dispatchResources.projectionUniformLocation,
-				projectionModeToIndex(input.projectionStart ?? 'none'),
-				projectionModeToIndex(input.projectionEnd ?? 'none'),
-				input.projectionPercent ?? 0,
-				0,
-			);
-			input.gl.uniform4f(
-				dispatchResources.projectionSettingsALocation,
-				input.projectionSettings?.referenceLongitudeRadians ?? DEFAULT_PROJECTION_SETTINGS.referenceLongitudeRadians,
-				input.projectionSettings?.referenceLatitudeRadians ?? DEFAULT_PROJECTION_SETTINGS.referenceLatitudeRadians,
-				input.projectionSettings?.referenceHeightMeters ?? DEFAULT_PROJECTION_SETTINGS.referenceHeightMeters,
-				input.projectionSettings?.standardParallel1Radians ?? DEFAULT_PROJECTION_SETTINGS.standardParallel1Radians,
-			);
-			input.gl.uniform4f(
-				dispatchResources.projectionSettingsBLocation,
-				input.projectionSettings?.standardParallel2Radians ?? DEFAULT_PROJECTION_SETTINGS.standardParallel2Radians,
-				input.projectionSettings?.zCoefficient ?? DEFAULT_PROJECTION_SETTINGS.zCoefficient,
-				0,
-				0,
-			);
+			writeGlProjectionUniforms(input.gl, {
+				projection: dispatchResources.projectionUniformLocation,
+				projectionSettingsA: dispatchResources.projectionSettingsALocation,
+				projectionSettingsB: dispatchResources.projectionSettingsBLocation,
+			}, {
+				projectionInit: projectionModeToIndex(input.projectionStart ?? 'none'),
+				projectionEnd: projectionModeToIndex(input.projectionEnd ?? 'none'),
+				projectionPercent: input.projectionPercent ?? 0,
+				globeRadius: input.projectionSettings?.globeRadius ?? 1,
+				referenceLongitudeRadians: input.projectionSettings?.referenceLongitudeRadians ?? DEFAULT_PROJECTION_SETTINGS.referenceLongitudeRadians,
+				referenceLatitudeRadians: input.projectionSettings?.referenceLatitudeRadians ?? DEFAULT_PROJECTION_SETTINGS.referenceLatitudeRadians,
+				referenceHeightMeters: input.projectionSettings?.referenceHeightMeters ?? DEFAULT_PROJECTION_SETTINGS.referenceHeightMeters,
+				standardParallel1Radians: input.projectionSettings?.standardParallel1Radians ?? DEFAULT_PROJECTION_SETTINGS.standardParallel1Radians,
+				standardParallel2Radians: input.projectionSettings?.standardParallel2Radians ?? DEFAULT_PROJECTION_SETTINGS.standardParallel2Radians,
+				zCoefficient: input.projectionSettings?.zCoefficient ?? DEFAULT_PROJECTION_SETTINGS.zCoefficient,
+			});
 			input.gl.uniform1i(
 				dispatchResources.finalConeRestrictionModeLocation,
 				encodeFinalConeRestrictionMode(input.finalConeRestrictionMode ?? 'country-and-cones'),

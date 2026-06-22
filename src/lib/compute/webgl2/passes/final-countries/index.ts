@@ -18,6 +18,7 @@ import {
 	projectionTransitionModeToIndex,
 	rebuildCountryGeometries,
 } from '../../../shared/final-country-geometry';
+import { writeGlProjectionUniforms } from '../shared/resource-helpers';
 
 /** Input contract for the WebGL2 final-country stage. */
 export interface WebGl2FinalCountriesPassInput {
@@ -102,27 +103,22 @@ export async function runWebGl2FinalCountriesPass(
 				countryGeometries.length,
 				projection.settings?.globeRadius ?? 1,
 			);
-			gl.uniform4f(
-				dispatchResources.projectionUniformLocation,
-				projectionTransitionModeToIndex(projection.start),
-				projectionTransitionModeToIndex(projection.end),
-				projection.percent,
-				0,
-			);
-			gl.uniform4f(
-				dispatchResources.projectionSettingsALocation,
-				projection.settings?.referenceLongitudeRadians ?? 0,
-				projection.settings?.referenceLatitudeRadians ?? 0,
-				projection.settings?.referenceHeightMeters ?? 0,
-				projection.settings?.standardParallel1Radians ?? Math.PI / 6,
-			);
-			gl.uniform4f(
-				dispatchResources.projectionSettingsBLocation,
-				projection.settings?.standardParallel2Radians ?? Math.PI / 4,
-				projection.settings?.zCoefficient ?? 1,
-				0,
-				0,
-			);
+			writeGlProjectionUniforms(gl, {
+				projection: dispatchResources.projectionUniformLocation,
+				projectionSettingsA: dispatchResources.projectionSettingsALocation,
+				projectionSettingsB: dispatchResources.projectionSettingsBLocation,
+			}, {
+				projectionInit: projectionTransitionModeToIndex(projection.start),
+				projectionEnd: projectionTransitionModeToIndex(projection.end),
+				projectionPercent: projection.percent,
+				globeRadius: projection.settings?.globeRadius ?? 0,
+				referenceLongitudeRadians: projection.settings?.referenceLongitudeRadians ?? 0,
+				referenceLatitudeRadians: projection.settings?.referenceLatitudeRadians ?? 0,
+				referenceHeightMeters: projection.settings?.referenceHeightMeters ?? 0,
+				standardParallel1Radians: projection.settings?.standardParallel1Radians ?? Math.PI / 6,
+				standardParallel2Radians: projection.settings?.standardParallel2Radians ?? Math.PI / 4,
+				zCoefficient: projection.settings?.zCoefficient ?? 1,
+			});
 			gl.bindVertexArray(dispatchResources.vertexArray);
 			gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, dispatchResources.outputVerticesBuffer);
 			gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, transformFeedback);

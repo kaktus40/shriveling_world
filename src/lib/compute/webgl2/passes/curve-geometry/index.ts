@@ -16,6 +16,7 @@ import {
 import { composeWebGl2VertexShaderSource } from '../../programs';
 import { createCurveGeometryDispatchResources } from './buffers';
 import type { WebGl2ComputeResources } from '../../types';
+import { writeGlProjectionUniforms } from '../shared/resource-helpers';
 import { DEFAULT_PROJECTION_SETTINGS, projectionModeToIndex } from '$lib/shared/math';
 
 export interface WebGl2CurveGeometryPassInput {
@@ -116,27 +117,22 @@ export async function runWebGl2CurveGeometryPass(
 				curvePositionToCode(curveInput.curvePosition),
 				curveInput.coefficient ?? 1,
 			);
-			gl.uniform4f(
-				dispatchResources.projectionUniformLocation,
-				projectionModeToIndex(input.options.projection?.start ?? 'none'),
-				projectionModeToIndex(input.options.projection?.end ?? 'none'),
-				input.options.projection?.percent ?? 0,
-				input.options.projection?.settings?.globeRadius ?? DEFAULT_PROJECTION_SETTINGS.globeRadius,
-			);
-			gl.uniform4f(
-				dispatchResources.projectionSettingsALocation,
-				input.options.projection?.settings?.referenceLongitudeRadians ?? DEFAULT_PROJECTION_SETTINGS.referenceLongitudeRadians,
-				input.options.projection?.settings?.referenceLatitudeRadians ?? DEFAULT_PROJECTION_SETTINGS.referenceLatitudeRadians,
-				input.options.projection?.settings?.referenceHeightMeters ?? DEFAULT_PROJECTION_SETTINGS.referenceHeightMeters,
-				input.options.projection?.settings?.standardParallel1Radians ?? DEFAULT_PROJECTION_SETTINGS.standardParallel1Radians,
-			);
-			gl.uniform4f(
-				dispatchResources.projectionSettingsBLocation,
-				input.options.projection?.settings?.standardParallel2Radians ?? DEFAULT_PROJECTION_SETTINGS.standardParallel2Radians,
-				input.options.projection?.settings?.zCoefficient ?? DEFAULT_PROJECTION_SETTINGS.zCoefficient,
-				0,
-				0,
-			);
+			writeGlProjectionUniforms(gl, {
+				projection: dispatchResources.projectionUniformLocation,
+				projectionSettingsA: dispatchResources.projectionSettingsALocation,
+				projectionSettingsB: dispatchResources.projectionSettingsBLocation,
+			}, {
+				projectionInit: projectionModeToIndex(input.options.projection?.start ?? 'none'),
+				projectionEnd: projectionModeToIndex(input.options.projection?.end ?? 'none'),
+				projectionPercent: input.options.projection?.percent ?? 0,
+				globeRadius: input.options.projection?.settings?.globeRadius ?? DEFAULT_PROJECTION_SETTINGS.globeRadius,
+				referenceLongitudeRadians: input.options.projection?.settings?.referenceLongitudeRadians ?? DEFAULT_PROJECTION_SETTINGS.referenceLongitudeRadians,
+				referenceLatitudeRadians: input.options.projection?.settings?.referenceLatitudeRadians ?? DEFAULT_PROJECTION_SETTINGS.referenceLatitudeRadians,
+				referenceHeightMeters: input.options.projection?.settings?.referenceHeightMeters ?? DEFAULT_PROJECTION_SETTINGS.referenceHeightMeters,
+				standardParallel1Radians: input.options.projection?.settings?.standardParallel1Radians ?? DEFAULT_PROJECTION_SETTINGS.standardParallel1Radians,
+				standardParallel2Radians: input.options.projection?.settings?.standardParallel2Radians ?? DEFAULT_PROJECTION_SETTINGS.standardParallel2Radians,
+				zCoefficient: input.options.projection?.settings?.zCoefficient ?? DEFAULT_PROJECTION_SETTINGS.zCoefficient,
+			});
 			bindCurveGeometryTextures(gl, dispatchResources);
 			gl.bindVertexArray(dispatchResources.vertexArray);
 			gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, dispatchResources.outputBuffer);
