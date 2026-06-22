@@ -33,10 +33,10 @@ Cette liste detaille les actions techniques restantes pour finaliser la branche 
   - [x] Définir la règle de replay minimale quand seul ce paramètre change.
   - [x] Mettre à jour les schémas et la documentation de flux pour expliciter ce paramètre.
 
-- [ ] **Nettoyage du vocabulaire runtime**
-  - [ ] Supprimer les dernières mentions ambiguës de `phase-c` dans la documentation.
-  - [ ] Garder `runtime/` comme nom canonique du socle partagé.
-  - [ ] Laisser `phase-c` seulement comme façade de compatibilité si nécessaire.
+- [x] **Nettoyage du vocabulaire runtime**
+  - [x] Supprimer les dernières mentions ambiguës de `phase-c` dans la documentation.
+  - [x] Garder `runtime/` comme nom canonique du socle partagé.
+  - [x] Laisser `phase-c` seulement comme façade de compatibilité si nécessaire.
 
 - [ ] **Reprise produit**
   - [ ] Consolider l’IHM `app` pour les pays, cônes et courbes.

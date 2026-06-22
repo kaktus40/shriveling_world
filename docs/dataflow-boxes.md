@@ -153,7 +153,7 @@ Box: Engine render loop (GPU)
 - Prototype: engine.runRenderLoop(() => scene.render())
 
 ----
-Cross-cutting utilities / phase-c helpers
+Cross-cutting utilities / runtime helpers
 
 Box: getOrCreateGlDoubleBuffer / getOrCreateGpuDoubleBuffer (GPU)
 - Phrase: Registries per-context/device that allocate/return stable front/back buffer sets to support double-buffering semantics.
