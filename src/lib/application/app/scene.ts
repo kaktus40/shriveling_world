@@ -21,6 +21,7 @@ import { buildAppBusinessLayers, buildAppCountryMeshDescriptors, buildAppConeMes
 import { projectAppGeographicPoint } from './projection';
 import type { AppMeasurementSelection } from './measurement';
 import type { AppCameraMode, AppPageState, AppProjectionMode } from './page';
+import type { ProjectionSettings } from '$lib/shared/math';
 
 export interface AppSceneState {
 	readonly appState: AppPageState | null;
@@ -32,6 +33,8 @@ export interface AppSceneState {
 	readonly projectionStart: AppProjectionMode;
 	readonly projectionEnd: AppProjectionMode;
 	readonly projectionPercent: number;
+	readonly projectionStartSettings: ProjectionSettings;
+	readonly projectionEndSettings: ProjectionSettings;
 	readonly showCityLabels: boolean;
 	readonly measurementSelection: AppMeasurementSelection;
 }
@@ -206,6 +209,8 @@ export function createAppScene(
 							state.projectionStart,
 							state.projectionEnd,
 							state.projectionPercent,
+							state.projectionStartSettings,
+							state.projectionEndSettings,
 						),
 					),
 				);
@@ -256,6 +261,8 @@ export function createAppScene(
 					currentState.projectionStart,
 					currentState.projectionEnd,
 					currentState.projectionPercent,
+					currentState.projectionStartSettings,
+					currentState.projectionEndSettings,
 				),
 			),
 		);
@@ -274,32 +281,44 @@ export function createAppScene(
 		activeCityIndex = nextState.selectedCityIndex;
 		applyCameraMode(nextState);
 		applyYearTone(nextState);
-		cityMarkers.updateProjection(nextState.projectionStart, nextState.projectionEnd, nextState.projectionPercent);
+		cityMarkers.updateProjection(
+			nextState.projectionStart,
+			nextState.projectionEnd,
+			nextState.projectionPercent,
+			nextState.projectionStartSettings,
+			nextState.projectionEndSettings,
+		);
 		cityMarkers.updateSelection(activeCityIndex, hoveredCityIndex, nextState.queryMatchedCityIndexes);
 		cityMarkers.setLabelVisibility(nextState.showCityLabels);
 		businessLayers.update(
 			buildAppBusinessLayers(
-				nextState.workspaceCompute?.result ?? null,
-				nextState.projectionStart,
-				nextState.projectionEnd,
-				nextState.projectionPercent,
-				nextState.selectedCityIndex,
-			),
-		);
+			nextState.workspaceCompute?.result ?? null,
+			nextState.projectionStart,
+			nextState.projectionEnd,
+			nextState.projectionPercent,
+			nextState.projectionStartSettings,
+			nextState.projectionEndSettings,
+			nextState.selectedCityIndex,
+		),
+	);
 		countryMeshes.update(
 			buildAppCountryMeshDescriptors(
-				nextState.workspaceCompute?.result ?? null,
-				nextState.projectionStart,
-				nextState.projectionEnd,
-				nextState.projectionPercent,
-			),
-		);
+			nextState.workspaceCompute?.result ?? null,
+			nextState.projectionStart,
+			nextState.projectionEnd,
+			nextState.projectionPercent,
+			nextState.projectionStartSettings,
+			nextState.projectionEndSettings,
+		),
+	);
 		const coneDescriptors = buildAppConeMeshDescriptors(
 		nextState.workspaceCompute?.result ?? null,
 		nextState.appState?.cities ?? [],
 		nextState.projectionStart,
 		nextState.projectionEnd,
 		nextState.projectionPercent,
+		nextState.projectionStartSettings,
+		nextState.projectionEndSettings,
 		nextState.selectedCityIndex,
 		nextState.queryMatchedCityIndexes,
 		);
@@ -314,7 +333,13 @@ export function createAppScene(
 	}
 
 	cityMarkers.setCities(initialState.appState?.cities ?? []);
-	cityMarkers.updateProjection(initialState.projectionStart, initialState.projectionEnd, initialState.projectionPercent);
+	cityMarkers.updateProjection(
+		initialState.projectionStart,
+		initialState.projectionEnd,
+		initialState.projectionPercent,
+		initialState.projectionStartSettings,
+		initialState.projectionEndSettings,
+	);
 	cityMarkers.updateSelection(activeCityIndex, hoveredCityIndex, initialState.queryMatchedCityIndexes);
 	cityMarkers.setLabelVisibility(initialState.showCityLabels);
 	businessLayers.update(
@@ -323,6 +348,8 @@ export function createAppScene(
 			initialState.projectionStart,
 			initialState.projectionEnd,
 			initialState.projectionPercent,
+			initialState.projectionStartSettings,
+			initialState.projectionEndSettings,
 			initialState.selectedCityIndex,
 		),
 	);
@@ -332,6 +359,8 @@ export function createAppScene(
 			initialState.projectionStart,
 			initialState.projectionEnd,
 			initialState.projectionPercent,
+			initialState.projectionStartSettings,
+			initialState.projectionEndSettings,
 		),
 	);
 	coneMeshes.update(
@@ -341,6 +370,8 @@ export function createAppScene(
 			initialState.projectionStart,
 			initialState.projectionEnd,
 			initialState.projectionPercent,
+			initialState.projectionStartSettings,
+			initialState.projectionEndSettings,
 			initialState.selectedCityIndex,
 			initialState.queryMatchedCityIndexes,
 		),

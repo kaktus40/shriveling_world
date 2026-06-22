@@ -12,6 +12,7 @@ import type { WebGl2ComputeResources } from '../../types';
 import { composeWebGl2VertexShaderSource } from '../../programs';
 import { createFinalCountriesProgram } from '../../buffers';
 import type { WebGl2FinalCountriesDispatchResources } from '../../buffers';
+import { DEFAULT_PROJECTION_SETTINGS } from '$lib/shared/math';
 import {
 	flattenCountryVertices,
 	normalizeProjectionTransition,
@@ -41,6 +42,8 @@ export async function runWebGl2FinalCountriesPass(
 ): Promise<WebGl2FinalCountriesPassResult> {
 	const countryGeometries = input.geojsonRun.boundaryPrecompute.countryGeometries;
 	const projection = normalizeProjectionTransition(input.projection);
+	const startSettings = projection.startSettings ?? projection.settings ?? DEFAULT_PROJECTION_SETTINGS;
+	const endSettings = projection.endSettings ?? projection.settings ?? startSettings;
 	if (countryGeometries.length <= 0) {
 		return {
 			timing: {
@@ -72,14 +75,10 @@ export async function runWebGl2FinalCountriesPass(
 		projectionInit: projectionTransitionModeToIndex(projection.start),
 		projectionEnd: projectionTransitionModeToIndex(projection.end),
 		projectionPercent: projection.percent,
-		projectionGlobeRadius: projection.settings?.globeRadius ?? 1,
+		projectionGlobeRadius: startSettings.globeRadius ?? endSettings.globeRadius ?? 1,
 		projectionEarthRadiusMeters: EARTH_RADIUS_METERS,
-		projectionReferenceLongitudeRadians: projection.settings?.referenceLongitudeRadians ?? 0,
-		projectionReferenceLatitudeRadians: projection.settings?.referenceLatitudeRadians ?? 0,
-		projectionReferenceHeightMeters: projection.settings?.referenceHeightMeters ?? 0,
-		projectionStandardParallel1Radians: projection.settings?.standardParallel1Radians ?? Math.PI / 6,
-		projectionStandardParallel2Radians: projection.settings?.standardParallel2Radians ?? Math.PI / 4,
-		projectionZCoefficient: projection.settings?.zCoefficient ?? 1,
+		projectionStartSettings: startSettings,
+		projectionEndSettings: endSettings,
 	});
 	const transformFeedback = gl.createTransformFeedback();
 	if (!transformFeedback) {
@@ -105,19 +104,17 @@ export async function runWebGl2FinalCountriesPass(
 			);
 			writeGlProjectionUniforms(gl, {
 				projection: dispatchResources.projectionUniformLocation,
-				projectionSettingsA: dispatchResources.projectionSettingsALocation,
-				projectionSettingsB: dispatchResources.projectionSettingsBLocation,
+				projectionSettingsStartA: dispatchResources.projectionSettingsStartALocation,
+				projectionSettingsStartB: dispatchResources.projectionSettingsStartBLocation,
+				projectionSettingsEndA: dispatchResources.projectionSettingsEndALocation,
+				projectionSettingsEndB: dispatchResources.projectionSettingsEndBLocation,
 			}, {
 				projectionInit: projectionTransitionModeToIndex(projection.start),
 				projectionEnd: projectionTransitionModeToIndex(projection.end),
 				projectionPercent: projection.percent,
-				globeRadius: projection.settings?.globeRadius ?? 0,
-				referenceLongitudeRadians: projection.settings?.referenceLongitudeRadians ?? 0,
-				referenceLatitudeRadians: projection.settings?.referenceLatitudeRadians ?? 0,
-				referenceHeightMeters: projection.settings?.referenceHeightMeters ?? 0,
-				standardParallel1Radians: projection.settings?.standardParallel1Radians ?? Math.PI / 6,
-				standardParallel2Radians: projection.settings?.standardParallel2Radians ?? Math.PI / 4,
-				zCoefficient: projection.settings?.zCoefficient ?? 1,
+				globeRadius: startSettings.globeRadius ?? endSettings.globeRadius ?? 0,
+				startSettings,
+				endSettings,
 			});
 			runGlTransformFeedbackPass(gl, transformFeedback, dispatchResources.vertexArray, [
 				{ index: 0, buffer: dispatchResources.outputVerticesBuffer },

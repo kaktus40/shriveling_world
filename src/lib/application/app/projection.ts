@@ -43,7 +43,8 @@ export function projectAppGeographicPoint(
 	projectionStart: AppProjectionMode,
 	projectionEnd: AppProjectionMode,
 	projectionPercent: number,
-	settings: ProjectionSettings = APP_DEFAULT_PROJECTION_SETTINGS,
+	startSettings: ProjectionSettings = APP_DEFAULT_PROJECTION_SETTINGS,
+	endSettings: ProjectionSettings = startSettings,
 ): ProjectionPoint3 {
 	return projectGeographicPoint(
 		longitudeRadians,
@@ -53,9 +54,10 @@ export function projectAppGeographicPoint(
 			start: projectionStart,
 			end: projectionEnd,
 			percent: projectionPercent,
-			settings,
+			startSettings,
+			endSettings,
 		},
-		settings,
+		startSettings,
 	);
 }
 
@@ -69,13 +71,15 @@ export function projectAppEcefPoint(
 	projectionStart: AppProjectionMode,
 	projectionEnd: AppProjectionMode,
 	projectionPercent: number,
-	settings: ProjectionSettings = APP_DEFAULT_PROJECTION_SETTINGS,
+	startSettings: ProjectionSettings = APP_DEFAULT_PROJECTION_SETTINGS,
+	endSettings: ProjectionSettings = startSettings,
 ): ProjectionPoint3 {
 	return projectEcefPoint(xMeters, yMeters, zMeters, {
 		start: projectionStart,
 		end: projectionEnd,
 		percent: projectionPercent,
-		settings,
+		startSettings,
+		endSettings,
 	});
 }
 
@@ -86,4 +90,31 @@ export function mixAppProjectionPoints(
 	percent: number,
 ): ProjectionPoint3 {
 	return blendProjectionPoints(startPoint, endPoint, percent);
+}
+
+/**
+ * Blends two projection settings blocks using the requested percentage.
+ *
+ * The blend keeps the compute contract compact while still allowing the start
+ * and end projection controls to carry distinct parameter sets in the UI.
+ */
+export function blendProjectionSettings(
+	start: ProjectionSettings,
+	end: ProjectionSettings,
+	percent: number,
+): ProjectionSettings {
+	const ratio = Math.min(1, Math.max(0, percent / 100));
+	return {
+		globeRadius: lerp(start.globeRadius, end.globeRadius, ratio),
+		referenceLongitudeRadians: lerp(start.referenceLongitudeRadians, end.referenceLongitudeRadians, ratio),
+		referenceLatitudeRadians: lerp(start.referenceLatitudeRadians, end.referenceLatitudeRadians, ratio),
+		referenceHeightMeters: lerp(start.referenceHeightMeters, end.referenceHeightMeters, ratio),
+		standardParallel1Radians: lerp(start.standardParallel1Radians, end.standardParallel1Radians, ratio),
+		standardParallel2Radians: lerp(start.standardParallel2Radians, end.standardParallel2Radians, ratio),
+		zCoefficient: lerp(start.zCoefficient, end.zCoefficient, ratio),
+	};
+}
+
+function lerp(start: number, end: number, ratio: number): number {
+	return start + (end - start) * ratio;
 }

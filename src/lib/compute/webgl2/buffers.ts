@@ -1,6 +1,7 @@
 /** Public WebGL2 compute buffer contracts. Implementation details live in pass-specific modules. */
 import type { ComputeGpuBufferContract } from '../gpu';
 import type { ConeShape, CurveGeometryInput } from '../../domain/precompute';
+import type { ProjectionSettings } from '$lib/shared/math';
 
 /** WebGL2 resources required by the city NED-to-ECEF fallback pass. */
 export interface WebGl2CityNed2EcefDispatchResources {
@@ -141,12 +142,9 @@ export interface WebGl2FinalConesDispatchInput {
 	readonly projectionInit: number;
 	readonly projectionEnd: number;
 	readonly projectionPercent: number;
-	readonly projectionReferenceLongitudeRadians: number;
-	readonly projectionReferenceLatitudeRadians: number;
-	readonly projectionReferenceHeightMeters: number;
-	readonly projectionStandardParallel1Radians: number;
-	readonly projectionStandardParallel2Radians: number;
-	readonly projectionZCoefficient: number;
+	readonly projectionGlobeRadius: number;
+	readonly projectionStartSettings: ProjectionSettings;
+	readonly projectionEndSettings: ProjectionSettings;
 	readonly finalConeRestrictionMode: number;
 }
 
@@ -161,8 +159,10 @@ export interface WebGl2FinalConesDispatchResources {
 	readonly finalConeGeometryEcefBuffer: WebGLBuffer;
 	readonly uniformLocation: WebGLUniformLocation;
 	readonly projectionUniformLocation: WebGLUniformLocation;
-	readonly projectionSettingsALocation: WebGLUniformLocation;
-	readonly projectionSettingsBLocation: WebGLUniformLocation;
+	readonly projectionSettingsStartALocation: WebGLUniformLocation;
+	readonly projectionSettingsStartBLocation: WebGLUniformLocation;
+	readonly projectionSettingsEndALocation: WebGLUniformLocation;
+	readonly projectionSettingsEndBLocation: WebGLUniformLocation;
 	readonly finalConeRestrictionModeLocation: WebGLUniformLocation;
 	readonly ciseledConeRimEcefContract: ComputeGpuBufferContract;
 	readonly townBoundaryAngularContract: ComputeGpuBufferContract;
@@ -178,12 +178,8 @@ export interface WebGl2FinalCountriesDispatchInput {
 	readonly projectionPercent: number;
 	readonly projectionGlobeRadius: number;
 	readonly projectionEarthRadiusMeters: number;
-	readonly projectionReferenceLongitudeRadians: number;
-	readonly projectionReferenceLatitudeRadians: number;
-	readonly projectionReferenceHeightMeters: number;
-	readonly projectionStandardParallel1Radians: number;
-	readonly projectionStandardParallel2Radians: number;
-	readonly projectionZCoefficient: number;
+	readonly projectionStartSettings: ProjectionSettings;
+	readonly projectionEndSettings: ProjectionSettings;
 }
 
 /** WebGL2 resources required by the final-country pass. */
@@ -194,8 +190,10 @@ export interface WebGl2FinalCountriesDispatchResources {
 	readonly outputVerticesBuffer: WebGLBuffer;
 	readonly uniformLocation: WebGLUniformLocation;
 	readonly projectionUniformLocation: WebGLUniformLocation;
-	readonly projectionSettingsALocation: WebGLUniformLocation;
-	readonly projectionSettingsBLocation: WebGLUniformLocation;
+	readonly projectionSettingsStartALocation: WebGLUniformLocation;
+	readonly projectionSettingsStartBLocation: WebGLUniformLocation;
+	readonly projectionSettingsEndALocation: WebGLUniformLocation;
+	readonly projectionSettingsEndBLocation: WebGLUniformLocation;
 	readonly inputVerticesContract: ComputeGpuBufferContract;
 	readonly outputVerticesContract: ComputeGpuBufferContract;
 }
@@ -207,12 +205,8 @@ export interface WebGl2CurveGeometryDispatchInput extends CurveGeometryInput {
 	readonly projectionInit: number;
 	readonly projectionEnd: number;
 	readonly projectionPercent: number;
-	readonly projectionReferenceLongitudeRadians: number;
-	readonly projectionReferenceLatitudeRadians: number;
-	readonly projectionReferenceHeightMeters: number;
-	readonly projectionStandardParallel1Radians: number;
-	readonly projectionStandardParallel2Radians: number;
-	readonly projectionZCoefficient: number;
+	readonly projectionStartSettings: ProjectionSettings;
+	readonly projectionEndSettings: ProjectionSettings;
 }
 
 /** WebGL2 resources required by the curve-geometry fallback pass. */
@@ -226,8 +220,10 @@ export interface WebGl2CurveGeometryDispatchResources {
 	readonly outputBuffer: WebGLBuffer;
 	readonly uniformLocation: WebGLUniformLocation;
 	readonly projectionUniformLocation: WebGLUniformLocation;
-	readonly projectionSettingsALocation: WebGLUniformLocation;
-	readonly projectionSettingsBLocation: WebGLUniformLocation;
+	readonly projectionSettingsStartALocation: WebGLUniformLocation;
+	readonly projectionSettingsStartBLocation: WebGLUniformLocation;
+	readonly projectionSettingsEndALocation: WebGLUniformLocation;
+	readonly projectionSettingsEndBLocation: WebGLUniformLocation;
 	readonly curveControlPointsEcefContract: ComputeGpuBufferContract;
 	readonly curveThetaRadiansContract: ComputeGpuBufferContract;
 	readonly curveSpeedRatioContract: ComputeGpuBufferContract;

@@ -104,48 +104,49 @@ fn project_display(
 	pos: vec3<f32>,
 	globe_radius: f32,
 	earth_radius: f32,
-	reference: vec3<f32>,
-	standard_parallel1: f32,
-	standard_parallel2: f32,
+	reference_start: vec3<f32>,
+	standard_parallel1_start: f32,
+	standard_parallel2_start: f32,
+	zz_coeff_start: f32,
+	reference_end: vec3<f32>,
+	standard_parallel1_end: f32,
+	standard_parallel2_end: f32,
+	zz_coeff_end: f32,
 	projection_init: i32,
 	projection_end: i32,
 	percent: f32,
-	zz_coeff: f32,
 ) -> vec3<f32> {
 	var init_vec: vec3<f32>;
 	var end_vec: vec3<f32>;
 	if (projection_init == 0) {
 		init_vec = project_globe(pos, globe_radius, earth_radius);
 	} else if (projection_init == 1) {
-		init_vec = project_equirectangular(pos, globe_radius, earth_radius, reference, zz_coeff);
+		init_vec = project_equirectangular(pos, globe_radius, earth_radius, reference_start, zz_coeff_start);
 	} else if (projection_init == 2) {
-		init_vec = project_mercator(pos, globe_radius, earth_radius, reference.x, zz_coeff);
+		init_vec = project_mercator(pos, globe_radius, earth_radius, reference_start.x, zz_coeff_start);
 	} else if (projection_init == 3) {
-		init_vec = project_winkel_tripel(pos, globe_radius, earth_radius, reference, zz_coeff);
+		init_vec = project_winkel_tripel(pos, globe_radius, earth_radius, reference_start, zz_coeff_start);
 	} else if (projection_init == 4) {
-		init_vec = project_eckert_vi(pos, globe_radius, earth_radius, reference, zz_coeff);
+		init_vec = project_eckert_vi(pos, globe_radius, earth_radius, reference_start, zz_coeff_start);
 	} else if (projection_init == 5) {
-		init_vec = project_van_der_grinten_i(pos, globe_radius, earth_radius, reference, zz_coeff);
+		init_vec = project_van_der_grinten_i(pos, globe_radius, earth_radius, reference_start, zz_coeff_start);
 	} else {
-		init_vec = project_conic_equidistant(pos, globe_radius, earth_radius, reference, standard_parallel1, standard_parallel2, zz_coeff);
-	}
-	if (projection_init == projection_end) {
-		return init_vec;
+		init_vec = project_conic_equidistant(pos, globe_radius, earth_radius, reference_start, standard_parallel1_start, standard_parallel2_start, zz_coeff_start);
 	}
 	if (projection_end == 0) {
 		end_vec = project_globe(pos, globe_radius, earth_radius);
 	} else if (projection_end == 1) {
-		end_vec = project_equirectangular(pos, globe_radius, earth_radius, reference, zz_coeff);
+		end_vec = project_equirectangular(pos, globe_radius, earth_radius, reference_end, zz_coeff_end);
 	} else if (projection_end == 2) {
-		end_vec = project_mercator(pos, globe_radius, earth_radius, reference.x, zz_coeff);
+		end_vec = project_mercator(pos, globe_radius, earth_radius, reference_end.x, zz_coeff_end);
 	} else if (projection_end == 3) {
-		end_vec = project_winkel_tripel(pos, globe_radius, earth_radius, reference, zz_coeff);
+		end_vec = project_winkel_tripel(pos, globe_radius, earth_radius, reference_end, zz_coeff_end);
 	} else if (projection_end == 4) {
-		end_vec = project_eckert_vi(pos, globe_radius, earth_radius, reference, zz_coeff);
+		end_vec = project_eckert_vi(pos, globe_radius, earth_radius, reference_end, zz_coeff_end);
 	} else if (projection_end == 5) {
-		end_vec = project_van_der_grinten_i(pos, globe_radius, earth_radius, reference, zz_coeff);
+		end_vec = project_van_der_grinten_i(pos, globe_radius, earth_radius, reference_end, zz_coeff_end);
 	} else {
-		end_vec = project_conic_equidistant(pos, globe_radius, earth_radius, reference, standard_parallel1, standard_parallel2, zz_coeff);
+		end_vec = project_conic_equidistant(pos, globe_radius, earth_radius, reference_end, standard_parallel1_end, standard_parallel2_end, zz_coeff_end);
 	}
 	return mix(init_vec, end_vec, percent / 100.0);
 }
@@ -164,25 +165,33 @@ fn project_display_from_ecef(
 	pos: vec3<f32>,
 	globe_radius: f32,
 	earth_radius: f32,
-	reference: vec3<f32>,
-	standard_parallel1: f32,
-	standard_parallel2: f32,
+	reference_start: vec3<f32>,
+	standard_parallel1_start: f32,
+	standard_parallel2_start: f32,
+	zz_coeff_start: f32,
+	reference_end: vec3<f32>,
+	standard_parallel1_end: f32,
+	standard_parallel2_end: f32,
+	zz_coeff_end: f32,
 	projection_init: i32,
 	projection_end: i32,
 	percent: f32,
-	zz_coeff: f32,
 ) -> vec3<f32> {
 	let geographic = ecef_to_geographic(pos, earth_radius);
 	return project_display(
 		geographic,
 		globe_radius,
 		earth_radius,
-		reference,
-		standard_parallel1,
-		standard_parallel2,
+		reference_start,
+		standard_parallel1_start,
+		standard_parallel2_start,
+		zz_coeff_start,
+		reference_end,
+		standard_parallel1_end,
+		standard_parallel2_end,
+		zz_coeff_end,
 		projection_init,
 		projection_end,
 		percent,
-		zz_coeff,
 	);
 }

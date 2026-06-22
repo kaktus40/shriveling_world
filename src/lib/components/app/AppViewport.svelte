@@ -11,6 +11,7 @@
 	import type { AppSceneController, AppSceneState } from '$lib/application/app/scene';
 	import type { WorkspaceComputeResult } from '$lib/application/workspace';
 	import type { WorkspaceCitySummary } from '$lib/application/workspace';
+	import type { ProjectionSettings } from '$lib/shared/math';
 
 	export let appState: AppPageState | null = null;
 	export let workspaceCompute: WorkspaceComputeResult | null = null;
@@ -20,8 +21,11 @@
 	export let cameraMode: AppCameraMode = 'orbit';
 	export let selectedComputeProfile: 'cpu' | 'webgl2' | 'webgpu' = 'cpu';
 	export let projectionStart: AppProjectionMode = 'none';
-	export let projectionEnd: AppProjectionMode = 'equirectangular';
-	export let projectionPercent = 50;
+	export let projectionEnd: AppProjectionMode = 'none';
+	export let projectionPercent = 100;
+	export let projectionStartSettings: ProjectionSettings;
+	export let projectionEndSettings: ProjectionSettings;
+	export let warmingYear: number | null = null;
 	export let measurementSelection: AppMeasurementSelection;
 	export let queryMatchedCityIndexes: readonly number[] = [];
 	export let loading = false;
@@ -45,6 +49,8 @@
 		projectionStart,
 		projectionEnd,
 		projectionPercent,
+		projectionStartSettings,
+		projectionEndSettings,
 		measurementSelection,
 		showCityLabels,
 		queryMatchedCityIndexes,
@@ -117,6 +123,12 @@
 			<span>{selectedCity ? `${selectedCityIndex} · ${selectedCity.cityLabel}` : 'No city'}</span>
 			<span>{APP_PROJECTION_LABELS[projectionStart]} → {APP_PROJECTION_LABELS[projectionEnd]}</span>
 			<span>{projectionPercent}%</span>
+			{#if projectionStartSettings !== projectionEndSettings}
+				<span>params split</span>
+			{/if}
+			{#if warmingYear !== null}
+				<span>Warming {warmingYear}</span>
+			{/if}
 			<span>{showCityLabels ? 'city labels on' : 'city labels off'}</span>
 			<span>{queryMatchedCityIndexes.length} query match(es)</span>
 		</div>
@@ -137,6 +149,12 @@
 			</li>
 			<li>{workspaceCompute?.result.curveGeometry ? 'Curve layer ready' : 'Curve layer pending'}</li>
 			<li>{APP_PROJECTION_LABELS[projectionStart]} to {APP_PROJECTION_LABELS[projectionEnd]} at {projectionPercent}%</li>
+			{#if projectionStartSettings !== projectionEndSettings}
+				<li>Split projection settings active</li>
+			{/if}
+			{#if warmingYear !== null}
+				<li>Warming year {warmingYear}</li>
+			{/if}
 			<li>{showCityLabels ? 'City labels visible' : 'City labels hidden'}</li>
 			<li>{queryMatchedCityIndexes.length} query match(es)</li>
 			<li>

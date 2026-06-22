@@ -9,6 +9,7 @@ import {
 	ecefToAppPoint,
 } from '$lib/application/app/render';
 import {
+	APP_DEFAULT_PROJECTION_SETTINGS,
 	mixAppProjectionPoints,
 	projectAppEcefPoint,
 } from '$lib/application/app/projection';
@@ -98,7 +99,14 @@ describe('app render helpers', () => {
 	});
 
 	test('extract real business layers from compute results', () => {
-		const layers = buildAppBusinessLayers(buildMinimalComputeResult(), 'none', 'none', 100);
+		const layers = buildAppBusinessLayers(
+			buildMinimalComputeResult(),
+			'none',
+			'none',
+			100,
+			APP_DEFAULT_PROJECTION_SETTINGS,
+			APP_DEFAULT_PROJECTION_SETTINGS,
+		);
 		assert.equal(layers.length, 2);
 		assert.equal(layers[0]?.name, 'boundary-0-synthetic.geojson');
 		assert.equal(layers[1]?.name, 'curve-geometry');
@@ -115,6 +123,8 @@ describe('app render helpers', () => {
 			'none',
 			'none',
 			100,
+			APP_DEFAULT_PROJECTION_SETTINGS,
+			APP_DEFAULT_PROJECTION_SETTINGS,
 			0,
 		);
 		assert.equal(cones.length, 1);
@@ -126,20 +136,68 @@ describe('app render helpers', () => {
 	});
 
 	test('project business layer geometry with the selected projection', () => {
-		const globeLayers = buildAppBusinessLayers(buildMinimalComputeResult(), 'none', 'none', 0);
-		const cartoLayers = buildAppBusinessLayers(buildMinimalComputeResult(), 'equirectangular', 'equirectangular', 0);
+		const globeLayers = buildAppBusinessLayers(
+			buildMinimalComputeResult(),
+			'none',
+			'none',
+			0,
+			APP_DEFAULT_PROJECTION_SETTINGS,
+			APP_DEFAULT_PROJECTION_SETTINGS,
+		);
+		const cartoLayers = buildAppBusinessLayers(
+			buildMinimalComputeResult(),
+			'equirectangular',
+			'equirectangular',
+			0,
+			APP_DEFAULT_PROJECTION_SETTINGS,
+			APP_DEFAULT_PROJECTION_SETTINGS,
+		);
 		assert.notDeepEqual(globeLayers[0]?.polylines[0]?.points[1], cartoLayers[0]?.polylines[0]?.points[1]);
 	});
 
 	test('focus the selected business layer when a city is selected', () => {
-		const unfocusedLayers = buildAppBusinessLayers(buildMinimalComputeResult(), 'none', 'none', 100, null);
-		const focusedLayers = buildAppBusinessLayers(buildMinimalComputeResult(), 'none', 'none', 100, 0);
+		const unfocusedLayers = buildAppBusinessLayers(
+			buildMinimalComputeResult(),
+			'none',
+			'none',
+			100,
+			APP_DEFAULT_PROJECTION_SETTINGS,
+			APP_DEFAULT_PROJECTION_SETTINGS,
+			null,
+		);
+		const focusedLayers = buildAppBusinessLayers(
+			buildMinimalComputeResult(),
+			'none',
+			'none',
+			100,
+			APP_DEFAULT_PROJECTION_SETTINGS,
+			APP_DEFAULT_PROJECTION_SETTINGS,
+			0,
+		);
 		assert.ok((focusedLayers[0]?.opacity ?? 0) > (unfocusedLayers[0]?.opacity ?? 0));
 	});
 
 	test('blend business layer geometry between projections', () => {
-		const globePoint = projectAppEcefPoint(0, EARTH_RADIUS_METERS, 0, 'none', 'none', 0);
-		const cartoPoint = projectAppEcefPoint(0, EARTH_RADIUS_METERS, 0, 'equirectangular', 'equirectangular', 0);
+		const globePoint = projectAppEcefPoint(
+			0,
+			EARTH_RADIUS_METERS,
+			0,
+			'none',
+			'none',
+			0,
+			APP_DEFAULT_PROJECTION_SETTINGS,
+			APP_DEFAULT_PROJECTION_SETTINGS,
+		);
+		const cartoPoint = projectAppEcefPoint(
+			0,
+			EARTH_RADIUS_METERS,
+			0,
+			'equirectangular',
+			'equirectangular',
+			0,
+			APP_DEFAULT_PROJECTION_SETTINGS,
+			APP_DEFAULT_PROJECTION_SETTINGS,
+		);
 		assert.deepEqual(mixAppProjectionPoints(globePoint, cartoPoint, 50), [
 			(globePoint[0] + cartoPoint[0]) / 2,
 			(globePoint[1] + cartoPoint[1]) / 2,

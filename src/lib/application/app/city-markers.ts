@@ -12,8 +12,9 @@ import {
 import type { WorkspaceCitySummary } from '$lib/application/workspace';
 import { APP_GLOBE_RADIUS } from './geometry';
 import { applyAppStandardMaterial } from './materials';
-import { projectAppGeographicPoint } from './projection';
+import { APP_DEFAULT_PROJECTION_SETTINGS, projectAppGeographicPoint } from './projection';
 import type { AppProjectionMode } from './page';
+import type { ProjectionSettings } from '$lib/shared/math';
 
 /** Babylon adapter responsible for city markers and first-level picking. */
 export interface AppCityMarkerController {
@@ -22,6 +23,8 @@ export interface AppCityMarkerController {
 		projectionStart: AppProjectionMode,
 		projectionEnd: AppProjectionMode,
 		projectionPercent: number,
+		projectionStartSettings: ProjectionSettings,
+		projectionEndSettings: ProjectionSettings,
 	): void;
 	updateSelection(
 		activeCityIndex: number,
@@ -66,8 +69,15 @@ export function createAppCityMarkerController(scene: Scene): AppCityMarkerContro
 	let queryMatchedCityIndexes: readonly number[] = [];
 	let projectionState: ProjectionState = {
 		start: 'none',
-		end: 'equirectangular',
-		percent: 50,
+		end: 'none',
+		percent: 100,
+	};
+	let projectionSettingsState: {
+		readonly start: ProjectionSettings;
+		readonly end: ProjectionSettings;
+	} = {
+		start: APP_DEFAULT_PROJECTION_SETTINGS,
+		end: APP_DEFAULT_PROJECTION_SETTINGS,
 	};
 
 	function disposeMarkers(): void {
@@ -117,6 +127,8 @@ export function createAppCityMarkerController(scene: Scene): AppCityMarkerContro
 				projectionState.start,
 				projectionState.end,
 				projectionState.percent,
+				projectionSettingsState.start,
+				projectionSettingsState.end,
 			);
 			marker.mesh.position.copyFrom(new Vector3(...projectedPoint));
 			const labelPoint = projectAppGeographicPoint(
@@ -126,6 +138,8 @@ export function createAppCityMarkerController(scene: Scene): AppCityMarkerContro
 				projectionState.start,
 				projectionState.end,
 				projectionState.percent,
+				projectionSettingsState.start,
+				projectionSettingsState.end,
 			);
 			marker.labelMesh.position.copyFrom(new Vector3(...labelPoint));
 		}
@@ -190,11 +204,17 @@ export function createAppCityMarkerController(scene: Scene): AppCityMarkerContro
 			projectionStart: AppProjectionMode,
 			projectionEnd: AppProjectionMode,
 			projectionPercent: number,
+			projectionStartSettings: ProjectionSettings,
+			projectionEndSettings: ProjectionSettings,
 		): void {
 			projectionState = {
 				start: projectionStart,
 				end: projectionEnd,
 				percent: projectionPercent,
+			};
+			projectionSettingsState = {
+				start: projectionStartSettings,
+				end: projectionEndSettings,
 			};
 			refreshMarkerPositions();
 		},

@@ -5,8 +5,10 @@ precision highp int;
 
 uniform vec4 u_uniforms;
 uniform vec4 u_projection;
-uniform vec4 u_projection_settings_a;
-uniform vec4 u_projection_settings_b;
+uniform vec4 u_projection_settings_start_a;
+uniform vec4 u_projection_settings_start_b;
+uniform vec4 u_projection_settings_end_a;
+uniform vec4 u_projection_settings_end_b;
 uniform int u_finalConeRestrictionMode;
 
 layout(location = 0) in vec4 a_ciseledConeRimEcef;
@@ -35,13 +37,17 @@ void main() {
 		selectedPoint,
 		globeRadius,
 		earthRadiusMeters,
-		u_projection_settings_a.xyz,
-		u_projection_settings_a.w,
-		u_projection_settings_b.x,
+		u_projection_settings_start_a.xyz,
+		u_projection_settings_start_a.w,
+		u_projection_settings_start_b.x,
+		u_projection_settings_start_b.y,
+		u_projection_settings_end_a.xyz,
+		u_projection_settings_end_a.w,
+		u_projection_settings_end_b.x,
+		u_projection_settings_end_b.y,
 		int(u_projection.x),
 		int(u_projection.y),
-		u_projection.z,
-		u_projection_settings_b.y
+		u_projection.z
 	);
 	tf_finalConeGeometryEcef = vec4(projected, 1.0);
 	gl_Position = vec4(0.0);

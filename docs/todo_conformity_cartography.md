@@ -81,8 +81,8 @@ Cette liste detaille les actions techniques restantes pour finaliser la branche 
 - [x] **Optimisation du Renderer**
     - [x] Utiliser exclusivement `mesh.updateVerticesData` pour injecter les buffers GPU (Positions + UVs).
     - [x] **Test** : Vérifier que le nombre de draw calls reste stable (instanciation unique).
-- [ ] **Feedback Utilisateur (Warming UI)**
-    - [ ] Afficher un indicateur si l'annee demandee est en cours de warming.
+- [x] **Feedback Utilisateur (Warming UI)**
+    - [x] Afficher un indicateur si l'annee demandee est en cours de warming.
 
 ---
 

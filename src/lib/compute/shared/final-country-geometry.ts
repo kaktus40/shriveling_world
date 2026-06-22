@@ -1,5 +1,11 @@
 import type { CountryRenderPreGeometry } from '../../domain/geojson';
-import { projectGeographicPoint, type ProjectionTransition, type ProjectionMode, projectionModeToIndex } from '$lib/shared/math';
+import {
+	DEFAULT_PROJECTION_SETTINGS,
+	projectGeographicPoint,
+	type ProjectionTransition,
+	type ProjectionMode,
+	projectionModeToIndex,
+} from '$lib/shared/math';
 
 /**
  * Normalizes an optional projection transition by filling the default cartographic transition contract.
@@ -12,6 +18,8 @@ export function normalizeProjectionTransition(
 		end: projection?.end ?? 'none',
 		percent: projection?.percent ?? 0,
 		settings: projection?.settings,
+		startSettings: projection?.startSettings ?? projection?.settings ?? DEFAULT_PROJECTION_SETTINGS,
+		endSettings: projection?.endSettings ?? projection?.settings ?? DEFAULT_PROJECTION_SETTINGS,
 	};
 }
 

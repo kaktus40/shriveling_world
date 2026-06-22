@@ -9,8 +9,10 @@ uniform sampler2D u_curveSpeedRatio;
 uniform usampler2D u_curveIds;
 uniform vec4 u_uniforms;
 uniform vec4 u_projection;
-uniform vec4 u_projection_settings_a;
-uniform vec4 u_projection_settings_b;
+uniform vec4 u_projection_settings_start_a;
+uniform vec4 u_projection_settings_start_b;
+uniform vec4 u_projection_settings_end_a;
+uniform vec4 u_projection_settings_end_b;
 
 out vec4 tf_curveVertexPosition;
 
@@ -89,13 +91,17 @@ void main() {
 		position,
 		u_projection.w,
 		earthRadiusMeters,
-		u_projection_settings_a.xyz,
-		u_projection_settings_a.w,
-		u_projection_settings_b.x,
+		u_projection_settings_start_a.xyz,
+		u_projection_settings_start_a.w,
+		u_projection_settings_start_b.x,
+		u_projection_settings_start_b.y,
+		u_projection_settings_end_a.xyz,
+		u_projection_settings_end_a.w,
+		u_projection_settings_end_b.x,
+		u_projection_settings_end_b.y,
 		int(u_projection.x),
 		int(u_projection.y),
-		u_projection.z,
-		u_projection_settings_b.y
+		u_projection.z
 	);
 	tf_curveVertexPosition = vec4(projected, 1.0);
 	gl_Position = vec4(0.0);

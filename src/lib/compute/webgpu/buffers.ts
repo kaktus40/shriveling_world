@@ -2,6 +2,7 @@
 import type { ComputeGpuBufferContract } from '../gpu';
 import type { ConeShape, CurveGeometryInput } from '../../domain/precompute';
 import type { BoundaryPrecompute, CountryRenderPreGeometry } from '../../domain/geojson';
+import type { ProjectionSettings } from '$lib/shared/math';
 
 /** Minimal GPU buffer usage flags required by the WebGPU migration helpers. */
 export interface GpuBufferUsageFlags {
@@ -125,12 +126,8 @@ export interface FinalConesDispatchInput {
 	readonly projectionInit: number;
 	readonly projectionEnd: number;
 	readonly projectionPercent: number;
-	readonly projectionReferenceLongitudeRadians: number;
-	readonly projectionReferenceLatitudeRadians: number;
-	readonly projectionReferenceHeightMeters: number;
-	readonly projectionStandardParallel1Radians: number;
-	readonly projectionStandardParallel2Radians: number;
-	readonly projectionZCoefficient: number;
+	readonly projectionStartSettings: ProjectionSettings;
+	readonly projectionEndSettings: ProjectionSettings;
 	readonly finalConeRestrictionMode: number;
 }
 
@@ -141,8 +138,6 @@ export interface FinalConesDispatchResources {
 	readonly townBoundaryAngular: GpuBufferAllocation;
 	readonly townBoundaryEcef: GpuBufferAllocation;
 	readonly uniform: GpuBufferAllocation;
-	readonly projection: GpuBufferAllocation;
-	readonly projectionSettings: GpuBufferAllocation;
 	readonly restrictionMode: GpuBufferAllocation;
 	readonly finalConeGeometryEcef: GpuBufferAllocation;
 }
@@ -154,12 +149,8 @@ export interface CurveGeometryDispatchInput extends CurveGeometryInput {
 	readonly projectionInit: number;
 	readonly projectionEnd: number;
 	readonly projectionPercent: number;
-	readonly projectionReferenceLongitudeRadians: number;
-	readonly projectionReferenceLatitudeRadians: number;
-	readonly projectionReferenceHeightMeters: number;
-	readonly projectionStandardParallel1Radians: number;
-	readonly projectionStandardParallel2Radians: number;
-	readonly projectionZCoefficient: number;
+	readonly projectionStartSettings: ProjectionSettings;
+	readonly projectionEndSettings: ProjectionSettings;
 }
 
 /** WebGPU resources required by the curve-geometry WGSL pass. */
@@ -169,8 +160,6 @@ export interface CurveGeometryDispatchResources {
 	readonly curveSpeedRatio: GpuBufferAllocation;
 	readonly curveIds: GpuBufferAllocation;
 	readonly uniform: GpuBufferAllocation;
-	readonly projection: GpuBufferAllocation;
-	readonly projectionSettings: GpuBufferAllocation;
 	readonly curveVertexPositions: GpuBufferAllocation;
 }
 
@@ -182,12 +171,8 @@ export interface FinalCountriesDispatchInput {
 	readonly projectionPercent: number;
 	readonly projectionGlobeRadius: number;
 	readonly projectionEarthRadiusMeters: number;
-	readonly projectionReferenceLongitudeRadians: number;
-	readonly projectionReferenceLatitudeRadians: number;
-	readonly projectionReferenceHeightMeters: number;
-	readonly projectionStandardParallel1Radians: number;
-	readonly projectionStandardParallel2Radians: number;
-	readonly projectionZCoefficient: number;
+	readonly projectionStartSettings: ProjectionSettings;
+	readonly projectionEndSettings: ProjectionSettings;
 }
 
 /** WebGPU resources required by the final-country WGSL pass. */

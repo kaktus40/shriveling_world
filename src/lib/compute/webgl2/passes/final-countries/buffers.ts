@@ -16,9 +16,11 @@ export function createFinalCountriesDispatchResources(
 	const vertexArray = gl.createVertexArray();
 	const uniformLocation = gl.getUniformLocation(program, 'u_uniforms');
 	const projectionUniformLocation = gl.getUniformLocation(program, 'u_projection');
-	const projectionSettingsALocation = gl.getUniformLocation(program, 'u_projection_settings_a');
-	const projectionSettingsBLocation = gl.getUniformLocation(program, 'u_projection_settings_b');
-	if (!vertexArray || !uniformLocation || !projectionUniformLocation || !projectionSettingsALocation || !projectionSettingsBLocation) {
+	const projectionSettingsStartALocation = gl.getUniformLocation(program, 'u_projection_settings_start_a');
+	const projectionSettingsStartBLocation = gl.getUniformLocation(program, 'u_projection_settings_start_b');
+	const projectionSettingsEndALocation = gl.getUniformLocation(program, 'u_projection_settings_end_a');
+	const projectionSettingsEndBLocation = gl.getUniformLocation(program, 'u_projection_settings_end_b');
+	if (!vertexArray || !uniformLocation || !projectionUniformLocation || !projectionSettingsStartALocation || !projectionSettingsStartBLocation || !projectionSettingsEndALocation || !projectionSettingsEndBLocation) {
 		throw new Error('WebGL2 final countries resource allocation failed');
 	}
 
@@ -51,8 +53,10 @@ export function createFinalCountriesDispatchResources(
 		outputVerticesBuffer,
 		uniformLocation,
 		projectionUniformLocation,
-		projectionSettingsALocation,
-		projectionSettingsBLocation,
+		projectionSettingsStartALocation,
+		projectionSettingsStartBLocation,
+		projectionSettingsEndALocation,
+		projectionSettingsEndBLocation,
 		inputVerticesContract: createComputeGpuBufferContract(
 			'finalCountryInputVertices',
 			inputVertices.length,

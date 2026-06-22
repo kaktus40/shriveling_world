@@ -48,9 +48,9 @@ work aligns the code path with the contract.
 | raw cone parameters | - | - | - | - | - | - | U / SB | U / SB | - | - |
 | cone intersection heuristics | - | - | - | - | - | - | - | U / SB | - | - |
 | country boundary enable / boundary limit flag | - | - | - | - | - | - | - | - | U / SB | U / SB | - |
-| projection mix start / end / percent / settings | - | - | - | - | - | - | - | - | U / SB | U / SB | U / SB |
-| country finalization / country projection settings | - | - | - | - | - | - | - | - | U / SB | U / SB | - |
-| curve controls / curve year / coefficient / projection mix | - | - | - | - | - | - | - | - | - | - | U / SB |
+| projection mix start / end / percent / start-end settings | - | - | - | - | - | - | - | - | U / SB | U / SB | U / SB |
+| country finalization / country start-end projection settings | - | - | - | - | - | - | - | - | U / SB | U / SB | - |
+| curve controls / curve year / coefficient / start-end projection mix | - | - | - | - | - | - | - | - | - | - | U / SB |
 | benchmark / diagnostics | CPU | CPU | CPU | CPU | CPU | CPU | CPU | CPU | CPU | CPU | CPU |
 
 ## Replay Rules
@@ -70,8 +70,8 @@ an input changes.
 | cone intersection strategy / alpha heuristic | `cone-intersections-precompute` | Keep the same runtime, replay the ciseled / intersection stage and downstream outputs. |
 | shared final cone restriction mode (`raw`, `country-only`, `cones-only`, `country-and-cones`) | `final-cones-precompute` | The final cone emission stage chooses one global restriction mode for all cones in the frame: no restriction, only country clipping, only cone-vs-cone clipping, or both. This parameter does not rebuild the upstream caches; it only replays the final emission path and the dependent render buffers. |
 | country boundary enable / boundary limit flag | `final-cones-precompute` then `final-countries-precompute` | The country clipping decision is applied at final emission time; the country layer can be replayed independently once the final country contract is available and its vertices are already ready for Babylon. |
-| projection mix or projection settings | `final-cones-precompute` then `final-countries-precompute` | The projection formulas are applied at final cone, final country and final curve emission; the Babylon adapters consume the resulting vertices directly. |
-| curve parameters / year / projection mix | `final-curves-precompute` | Only the final curve stage must be replayed. |
+| projection mix or projection settings | `final-cones-precompute`, `final-countries-precompute`, `final-curves-precompute` | The final stages consume the selected projection start/end pair and their own parameter blocks; replay only the affected final stage when the change is local, otherwise replay the three final emission stages together. |
+| curve parameters / year / projection mix | `final-curves-precompute` | The curve final stage is parameterized by the selected year and projection pair, so only that final stage needs replay when curve visibility or curve parameters change. |
 | compute profile (`cpu`, `webgl2`, `webgpu`) | profile-specific warm backend | The active runtime is swapped, but the same stage contract is replayed without re-reading the dataset. |
 
 ## Practical Consequence

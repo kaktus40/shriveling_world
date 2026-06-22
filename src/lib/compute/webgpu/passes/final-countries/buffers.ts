@@ -6,7 +6,10 @@ import type {
 } from '../../buffers';
 import { createAndWriteWebGpuBuffer, createComputeGpuBufferContract, createWebGpuBuffer } from '../../../gpu';
 import { flattenCountryVertices } from '../../../shared/final-country-geometry';
-import { packProjectionUniformBlock } from '../../../shared/projection-uniforms';
+import {
+	packProjectionDualSettingsUniformBlock,
+	toProjectionSettingsUniformInput,
+} from '../../../shared/projection-uniforms';
 
 /** Creates the GPU allocations required by the final-country WGSL pass. */
 export function createFinalCountriesDispatchResources(
@@ -20,9 +23,9 @@ export function createFinalCountriesDispatchResources(
 	const inputVerticesBuffer = createAndWriteWebGpuBuffer(device, Math.max(inputVertices.byteLength, Float32Array.BYTES_PER_ELEMENT), usage.STORAGE | usage.COPY_DST, inputVertices);
 	const uniformBuffer = createAndWriteWebGpuBuffer(
 		device,
-		64,
+		96,
 		usage.UNIFORM | usage.COPY_DST,
-		packProjectionUniformBlock(
+		packProjectionDualSettingsUniformBlock(
 			[inputVertices.length / 3, input.projectionEarthRadiusMeters, countryGeometries.length, input.projectionGlobeRadius],
 			{
 				projectionInit: input.projectionInit,
@@ -31,12 +34,8 @@ export function createFinalCountriesDispatchResources(
 				globeRadius: input.projectionGlobeRadius,
 			},
 			{
-				projectionReferenceLongitudeRadians: input.projectionReferenceLongitudeRadians,
-				projectionReferenceLatitudeRadians: input.projectionReferenceLatitudeRadians,
-				projectionReferenceHeightMeters: input.projectionReferenceHeightMeters,
-				projectionStandardParallel1Radians: input.projectionStandardParallel1Radians,
-				projectionStandardParallel2Radians: input.projectionStandardParallel2Radians,
-				projectionZCoefficient: input.projectionZCoefficient,
+				start: toProjectionSettingsUniformInput(input.projectionStartSettings),
+				end: toProjectionSettingsUniformInput(input.projectionEndSettings),
 			},
 		),
 	);
@@ -51,8 +50,8 @@ export function createFinalCountriesDispatchResources(
 		),
 		uniform: bufferAllocation(
 			uniformBuffer,
-			createComputeGpuBufferContract('finalCountriesUniforms', 1, 'float32', 64, {
-				notes: ['[vertexCount, earthRadiusMeters, countryCount, globeRadius] for final country geometry emission'],
+			createComputeGpuBufferContract('finalCountriesUniforms', 1, 'float32', 96, {
+				notes: ['[vertexCount, earthRadiusMeters, countryCount, globeRadius, projection, startSettings, endSettings] for final country geometry emission'],
 			}),
 		),
 		outputVertices: bufferAllocation(

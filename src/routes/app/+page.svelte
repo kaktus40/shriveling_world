@@ -16,6 +16,7 @@
 		type AppCameraMode,
 		type AppProjectionMode,
 	} from '$lib/application/app';
+	import { APP_DEFAULT_PROJECTION_SETTINGS, type ProjectionSettings } from '$lib/application/app/projection';
 	import { installAppE2eApi } from '$lib/application/app/testing';
 	import { createWorkspaceComputeSession } from '$lib/application/workspace';
 	import {
@@ -56,8 +57,10 @@
 	let cameraMode: AppCameraMode = 'orbit';
 	let selectedComputeProfile: ComputeProfile = 'cpu';
 	let projectionStart: AppProjectionMode = 'none';
-	let projectionEnd: AppProjectionMode = 'equirectangular';
-	let projectionPercent = 50;
+	let projectionEnd: AppProjectionMode = 'none';
+	let projectionPercent = 100;
+	let projectionStartSettings: ProjectionSettings = APP_DEFAULT_PROJECTION_SETTINGS;
+	let projectionEndSettings: ProjectionSettings = APP_DEFAULT_PROJECTION_SETTINGS;
 	let showCityLabels = false;
 	let queryTree: QueryNode | null = null;
 	let queryResult: QueryExecutionResult | null = null;
@@ -67,6 +70,7 @@
 	let queryController: QueryController | null = null;
 	let measurementSelection: AppMeasurementSelection = createDefaultAppMeasurementSelection(0);
 	let loading = false;
+	let warmingYear: number | null = null;
 	let errorMessage = '';
 	let selectedCity: WorkspaceCitySummary | null = null;
 	let selectedYearLabel: number | string = '';
@@ -151,6 +155,7 @@
 		}
 
 		loading = true;
+		warmingYear = null;
 		errorMessage = '';
 		try {
 			const loaded = await loadAppPageState(fetch, selectedDataset);
@@ -162,6 +167,8 @@
 			projectionStart = loaded.selection.projectionStart;
 			projectionEnd = loaded.selection.projectionEnd;
 			projectionPercent = loaded.selection.projectionPercent;
+			projectionStartSettings = loaded.selection.projectionStartSettings;
+			projectionEndSettings = loaded.selection.projectionEndSettings;
 			showCityLabels = loaded.selection.showCityLabels;
 			queryTree = createDefaultQueryTree(loaded.querySnapshot.fields);
 			measurementSelection = createDefaultAppMeasurementSelection(loaded.selection.cityIndex);
@@ -184,6 +191,7 @@
 	async function reloadAppCompute(state: AppPageState, year: number): Promise<void> {
 		const requestId = ++computeRequestId;
 		loading = true;
+		warmingYear = year;
 		errorMessage = '';
 		try {
 			const loadedCompute = await loadAppSceneCompute(state.workspace, {
@@ -192,6 +200,8 @@
 				projectionStart,
 				projectionEnd,
 				projectionPercent,
+				projectionStartSettings,
+				projectionEndSettings,
 			}, computeSession);
 			if (requestId !== computeRequestId) {
 				return;
@@ -206,6 +216,7 @@
 		} finally {
 			if (requestId === computeRequestId) {
 				loading = false;
+				warmingYear = null;
 			}
 		}
 	}
@@ -261,6 +272,14 @@
 	function handleProjectionPercentChange(next: number): void {
 		projectionPercent = next;
 		appComputeReplay.request();
+	}
+
+	function handleProjectionStartSettingsChange(next: ProjectionSettings): void {
+		projectionStartSettings = next;
+	}
+
+	function handleProjectionEndSettingsChange(next: ProjectionSettings): void {
+		projectionEndSettings = next;
 	}
 
 	function handleShowCityLabelsChange(next: boolean): void {
@@ -338,6 +357,8 @@
 		projectionStart = appState?.selection.projectionStart ?? projectionStart;
 		projectionEnd = appState?.selection.projectionEnd ?? projectionEnd;
 		projectionPercent = appState?.selection.projectionPercent ?? projectionPercent;
+		projectionStartSettings = appState?.selection.projectionStartSettings ?? projectionStartSettings;
+		projectionEndSettings = appState?.selection.projectionEndSettings ?? projectionEndSettings;
 		showCityLabels = appState?.selection.showCityLabels ?? showCityLabels;
 		measurementSelection = resetAppMeasurementSelection(selectedCityIndex);
 		appComputeReplay.request();
@@ -365,6 +386,9 @@
 		{projectionStart}
 		{projectionEnd}
 		{projectionPercent}
+		{projectionStartSettings}
+		{projectionEndSettings}
+		{warmingYear}
 		{measurementSelection}
 		{showCityLabels}
 		{queryMatchedCityIndexes}
@@ -382,6 +406,7 @@
 			yearOptions={appState?.yearOptions ?? []}
 			{selectedYear}
 			{loading}
+			{warmingYear}
 			onYearChange={handleYearChange}
 		/>
 
@@ -444,10 +469,14 @@
 			{projectionStart}
 			{projectionEnd}
 			{projectionPercent}
+			{projectionStartSettings}
+			{projectionEndSettings}
 			{loading}
 			onProjectionStartChange={handleProjectionStartChange}
 			onProjectionEndChange={handleProjectionEndChange}
 			onProjectionPercentChange={handleProjectionPercentChange}
+			onProjectionStartSettingsChange={handleProjectionStartSettingsChange}
+			onProjectionEndSettingsChange={handleProjectionEndSettingsChange}
 		/>
 	</div>
 

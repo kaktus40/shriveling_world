@@ -69,21 +69,15 @@ export async function runWebGpuCurveGeometryPass(
 	const dispatchResources = createCurveGeometryDispatchResources(input.context.device, input.usage, {
 		...curveInput,
 		earthRadiusMeters: EARTH_RADIUS_METERS,
-		globeRadius: input.options.projection?.settings?.globeRadius ?? DEFAULT_PROJECTION_SETTINGS.globeRadius,
+		globeRadius: input.options.projection?.startSettings?.globeRadius
+			?? input.options.projection?.endSettings?.globeRadius
+			?? input.options.projection?.settings?.globeRadius
+			?? DEFAULT_PROJECTION_SETTINGS.globeRadius,
 		projectionInit: projectionModeToIndex(input.options.projection?.start ?? 'none'),
 		projectionEnd: projectionModeToIndex(input.options.projection?.end ?? 'none'),
 		projectionPercent: input.options.projection?.percent ?? 0,
-		projectionReferenceLongitudeRadians:
-			input.options.projection?.settings?.referenceLongitudeRadians ?? DEFAULT_PROJECTION_SETTINGS.referenceLongitudeRadians,
-		projectionReferenceLatitudeRadians:
-			input.options.projection?.settings?.referenceLatitudeRadians ?? DEFAULT_PROJECTION_SETTINGS.referenceLatitudeRadians,
-		projectionReferenceHeightMeters:
-			input.options.projection?.settings?.referenceHeightMeters ?? DEFAULT_PROJECTION_SETTINGS.referenceHeightMeters,
-		projectionStandardParallel1Radians:
-			input.options.projection?.settings?.standardParallel1Radians ?? DEFAULT_PROJECTION_SETTINGS.standardParallel1Radians,
-		projectionStandardParallel2Radians:
-			input.options.projection?.settings?.standardParallel2Radians ?? DEFAULT_PROJECTION_SETTINGS.standardParallel2Radians,
-		projectionZCoefficient: input.options.projection?.settings?.zCoefficient ?? DEFAULT_PROJECTION_SETTINGS.zCoefficient,
+		projectionStartSettings: input.options.projection?.startSettings ?? input.options.projection?.settings ?? DEFAULT_PROJECTION_SETTINGS,
+		projectionEndSettings: input.options.projection?.endSettings ?? input.options.projection?.settings ?? DEFAULT_PROJECTION_SETTINGS,
 	});
 	const shaderModule = resolveWebGpuShaderModule(
 		input.context.device,

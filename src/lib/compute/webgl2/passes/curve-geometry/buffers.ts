@@ -53,15 +53,19 @@ export function createCurveGeometryDispatchResources(
 	const outputBuffer = gl.createBuffer();
 	const uniformLocation = gl.getUniformLocation(program, 'u_uniforms');
 	const projectionUniformLocation = gl.getUniformLocation(program, 'u_projection');
-	const projectionSettingsALocation = gl.getUniformLocation(program, 'u_projection_settings_a');
-	const projectionSettingsBLocation = gl.getUniformLocation(program, 'u_projection_settings_b');
+	const projectionSettingsStartALocation = gl.getUniformLocation(program, 'u_projection_settings_start_a');
+	const projectionSettingsStartBLocation = gl.getUniformLocation(program, 'u_projection_settings_start_b');
+	const projectionSettingsEndALocation = gl.getUniformLocation(program, 'u_projection_settings_end_a');
+	const projectionSettingsEndBLocation = gl.getUniformLocation(program, 'u_projection_settings_end_b');
 	if (
 		!vertexArray ||
 		!outputBuffer ||
 		!uniformLocation ||
 		!projectionUniformLocation ||
-		!projectionSettingsALocation ||
-		!projectionSettingsBLocation
+		!projectionSettingsStartALocation ||
+		!projectionSettingsStartBLocation ||
+		!projectionSettingsEndALocation ||
+		!projectionSettingsEndBLocation
 	) {
 		throw new Error('WebGL2 curve geometry resource allocation failed');
 	}
@@ -84,8 +88,10 @@ export function createCurveGeometryDispatchResources(
 		outputBuffer,
 		uniformLocation,
 		projectionUniformLocation,
-		projectionSettingsALocation,
-		projectionSettingsBLocation,
+		projectionSettingsStartALocation,
+		projectionSettingsStartBLocation,
+		projectionSettingsEndALocation,
+		projectionSettingsEndBLocation,
 		curveControlPointsEcefContract: createComputeGpuBufferContract(
 			'curveControlPointsEcef',
 			input.curveCount,

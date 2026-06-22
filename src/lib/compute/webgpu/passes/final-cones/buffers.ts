@@ -9,9 +9,8 @@ import type {
 } from '../../buffers';
 import { createAndWriteWebGpuBuffer, createComputeGpuBufferContract } from '../../../gpu';
 import {
-	packProjectionSettingsUniformBlock,
-	packProjectionTransitionUniformBlock,
-	packProjectionUniformBlock,
+	packProjectionDualSettingsUniformBlock,
+	toProjectionSettingsUniformInput,
 } from '../../../shared/projection-uniforms';
 
 /** Creates the GPU allocations required by the final-cones WGSL pass. */
@@ -32,9 +31,9 @@ export function createFinalConesDispatchResources(
 
 	const uniformBuffer = createAndWriteWebGpuBuffer(
 		device,
-		16,
+		96,
 		usage.UNIFORM | usage.COPY_DST,
-		packProjectionUniformBlock(
+		packProjectionDualSettingsUniformBlock(
 			[input.earthRadiusMeters, input.cityCount, input.azimuthSampleCount, input.globeRadius],
 			{
 				projectionInit: input.projectionInit,
@@ -43,38 +42,10 @@ export function createFinalConesDispatchResources(
 				globeRadius: input.globeRadius,
 			},
 			{
-				projectionReferenceLongitudeRadians: input.projectionReferenceLongitudeRadians,
-				projectionReferenceLatitudeRadians: input.projectionReferenceLatitudeRadians,
-				projectionReferenceHeightMeters: input.projectionReferenceHeightMeters,
-				projectionStandardParallel1Radians: input.projectionStandardParallel1Radians,
-				projectionStandardParallel2Radians: input.projectionStandardParallel2Radians,
-				projectionZCoefficient: input.projectionZCoefficient,
+				start: toProjectionSettingsUniformInput(input.projectionStartSettings),
+				end: toProjectionSettingsUniformInput(input.projectionEndSettings),
 			},
 		),
-	);
-	const projectionBuffer = createAndWriteWebGpuBuffer(
-		device,
-		16,
-		usage.UNIFORM | usage.COPY_DST,
-		packProjectionTransitionUniformBlock({
-			projectionInit: input.projectionInit,
-			projectionEnd: input.projectionEnd,
-			projectionPercent: input.projectionPercent,
-			globeRadius: 0,
-		}),
-	);
-	const projectionSettingsBuffer = createAndWriteWebGpuBuffer(
-		device,
-		32,
-		usage.UNIFORM | usage.COPY_DST,
-		packProjectionSettingsUniformBlock({
-			projectionReferenceLongitudeRadians: input.projectionReferenceLongitudeRadians,
-			projectionReferenceLatitudeRadians: input.projectionReferenceLatitudeRadians,
-			projectionReferenceHeightMeters: input.projectionReferenceHeightMeters,
-			projectionStandardParallel1Radians: input.projectionStandardParallel1Radians,
-			projectionStandardParallel2Radians: input.projectionStandardParallel2Radians,
-			projectionZCoefficient: input.projectionZCoefficient,
-		}),
 	);
 	const restrictionModeBuffer = createAndWriteWebGpuBuffer(
 		device,
@@ -90,21 +61,9 @@ export function createFinalConesDispatchResources(
 		townBoundaryEcef: input.townBoundaryEcef,
 		uniform: {
 			buffer: uniformBuffer,
-			contract: createComputeGpuBufferContract('finalConeUniforms', 1, 'float32', 4 * Float32Array.BYTES_PER_ELEMENT, {
+			contract: createComputeGpuBufferContract('finalConeUniforms', 1, 'float32', 96, {
 				linearUnit: 'meters',
-				notes: ['[earthRadiusMeters, cityCount, azimuthSampleCount, globeRadius] for final cone geometry emission'],
-			}),
-		},
-		projection: {
-			buffer: projectionBuffer,
-			contract: createComputeGpuBufferContract('finalConeProjection', 1, 'float32', 4 * Float32Array.BYTES_PER_ELEMENT, {
-				notes: ['[projectionInit, projectionEnd, projectionPercent, unused] for final cone geometry emission'],
-			}),
-		},
-		projectionSettings: {
-			buffer: projectionSettingsBuffer,
-			contract: createComputeGpuBufferContract('finalConeProjectionSettings', 2, 'float32', 4 * Float32Array.BYTES_PER_ELEMENT, {
-				notes: ['[referenceLongitude, referenceLatitude, referenceHeight, standardParallel1, standardParallel2, zCoefficient, unused, unused] for final cone geometry emission'],
+				notes: ['[earthRadiusMeters, cityCount, azimuthSampleCount, globeRadius, projection, startSettings, endSettings] for final cone geometry emission'],
 			}),
 		},
 		restrictionMode: {

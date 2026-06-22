@@ -100,41 +100,53 @@ vec3 project_conic_equidistant(in vec3 pos, in float globeRadius, in float earth
 	return resultat;
 }
 
-vec3 project_display(in vec3 pos, in float globeRadius, in float earthRadius, in vec3 reference, in float standardParallel1, in float standardParallel2, in int projectionInit, in int projectionEnd, in float percent, in float zzCoeff) {
+vec3 project_display(
+	in vec3 pos,
+	in float globeRadius,
+	in float earthRadius,
+	in vec3 referenceStart,
+	in float standardParallel1Start,
+	in float standardParallel2Start,
+	in float zzCoeffStart,
+	in vec3 referenceEnd,
+	in float standardParallel1End,
+	in float standardParallel2End,
+	in float zzCoeffEnd,
+	in int projectionInit,
+	in int projectionEnd,
+	in float percent,
+) {
 	vec3 initVec;
 	vec3 endVec;
 	if(projectionInit == 0) {
 		initVec = project_globe(pos, globeRadius, earthRadius);
 	} else if(projectionInit == 1) {
-		initVec = project_equirectangular(pos, globeRadius, earthRadius, reference, zzCoeff);
+		initVec = project_equirectangular(pos, globeRadius, earthRadius, referenceStart, zzCoeffStart);
 	} else if(projectionInit == 2) {
-		initVec = project_mercator(pos, globeRadius, earthRadius, reference.x, zzCoeff);
+		initVec = project_mercator(pos, globeRadius, earthRadius, referenceStart.x, zzCoeffStart);
 	} else if(projectionInit == 3) {
-		initVec = project_winkel_tripel(pos, globeRadius, earthRadius, reference, zzCoeff);
+		initVec = project_winkel_tripel(pos, globeRadius, earthRadius, referenceStart, zzCoeffStart);
 	} else if(projectionInit == 4) {
-		initVec = project_eckert_vi(pos, globeRadius, earthRadius, reference, zzCoeff);
+		initVec = project_eckert_vi(pos, globeRadius, earthRadius, referenceStart, zzCoeffStart);
 	} else if(projectionInit == 5) {
-		initVec = project_van_der_grinten_i(pos, globeRadius, earthRadius, reference, zzCoeff);
+		initVec = project_van_der_grinten_i(pos, globeRadius, earthRadius, referenceStart, zzCoeffStart);
 	} else {
-		initVec = project_conic_equidistant(pos, globeRadius, earthRadius, reference, standardParallel1, standardParallel2, zzCoeff);
-	}
-	if(projectionInit == projectionEnd) {
-		return initVec;
+		initVec = project_conic_equidistant(pos, globeRadius, earthRadius, referenceStart, standardParallel1Start, standardParallel2Start, zzCoeffStart);
 	}
 	if(projectionEnd == 0) {
 		endVec = project_globe(pos, globeRadius, earthRadius);
 	} else if(projectionEnd == 1) {
-		endVec = project_equirectangular(pos, globeRadius, earthRadius, reference, zzCoeff);
+		endVec = project_equirectangular(pos, globeRadius, earthRadius, referenceEnd, zzCoeffEnd);
 	} else if(projectionEnd == 2) {
-		endVec = project_mercator(pos, globeRadius, earthRadius, reference.x, zzCoeff);
+		endVec = project_mercator(pos, globeRadius, earthRadius, referenceEnd.x, zzCoeffEnd);
 	} else if(projectionEnd == 3) {
-		endVec = project_winkel_tripel(pos, globeRadius, earthRadius, reference, zzCoeff);
+		endVec = project_winkel_tripel(pos, globeRadius, earthRadius, referenceEnd, zzCoeffEnd);
 	} else if(projectionEnd == 4) {
-		endVec = project_eckert_vi(pos, globeRadius, earthRadius, reference, zzCoeff);
+		endVec = project_eckert_vi(pos, globeRadius, earthRadius, referenceEnd, zzCoeffEnd);
 	} else if(projectionEnd == 5) {
-		endVec = project_van_der_grinten_i(pos, globeRadius, earthRadius, reference, zzCoeff);
+		endVec = project_van_der_grinten_i(pos, globeRadius, earthRadius, referenceEnd, zzCoeffEnd);
 	} else {
-		endVec = project_conic_equidistant(pos, globeRadius, earthRadius, reference, standardParallel1, standardParallel2, zzCoeff);
+		endVec = project_conic_equidistant(pos, globeRadius, earthRadius, referenceEnd, standardParallel1End, standardParallel2End, zzCoeffEnd);
 	}
 	return mix(initVec, endVec, percent / 100.0);
 }
@@ -149,9 +161,39 @@ vec3 ecef_to_geographic(in vec3 pos, in float earthRadius) {
 	return vec3(longitude, latitude, radius - earthRadius);
 }
 
-vec3 project_display_from_ecef(in vec3 pos, in float globeRadius, in float earthRadius, in vec3 reference, in float standardParallel1, in float standardParallel2, in int projectionInit, in int projectionEnd, in float percent, in float zzCoeff) {
+vec3 project_display_from_ecef(
+	in vec3 pos,
+	in float globeRadius,
+	in float earthRadius,
+	in vec3 referenceStart,
+	in float standardParallel1Start,
+	in float standardParallel2Start,
+	in float zzCoeffStart,
+	in vec3 referenceEnd,
+	in float standardParallel1End,
+	in float standardParallel2End,
+	in float zzCoeffEnd,
+	in int projectionInit,
+	in int projectionEnd,
+	in float percent,
+) {
 	vec3 geographic = ecef_to_geographic(pos, earthRadius);
-	return project_display(geographic, globeRadius, earthRadius, reference, standardParallel1, standardParallel2, projectionInit, projectionEnd, percent, zzCoeff);
+	return project_display(
+		geographic,
+		globeRadius,
+		earthRadius,
+		referenceStart,
+		standardParallel1Start,
+		standardParallel2Start,
+		zzCoeffStart,
+		referenceEnd,
+		standardParallel1End,
+		standardParallel2End,
+		zzCoeffEnd,
+		projectionInit,
+		projectionEnd,
+		percent,
+	);
 }
 
 #pragma glslify: export(project_display)

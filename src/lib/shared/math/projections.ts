@@ -45,6 +45,8 @@ export interface ProjectionTransition {
 	readonly end: ProjectionMode;
 	readonly percent: number;
 	readonly settings?: ProjectionSettings;
+	readonly startSettings?: ProjectionSettings;
+	readonly endSettings?: ProjectionSettings;
 }
 
 /** Projects the 3D globe shell used as the historical `none` projection. */
@@ -245,22 +247,21 @@ export function projectGeographicPoint(
 	transition: ProjectionTransition,
 	settings: ProjectionSettings = DEFAULT_PROJECTION_SETTINGS,
 ): ProjectionPoint3 {
+	const startSettings = transition.startSettings ?? transition.settings ?? settings;
+	const endSettings = transition.endSettings ?? transition.settings ?? startSettings;
 	const startPoint = projectProjectionModePoint(
 		longitudeRadians,
 		latitudeRadians,
 		heightMeters,
 		transition.start,
-		settings,
+		startSettings,
 	);
-	if (transition.start === transition.end) {
-		return startPoint;
-	}
 	const endPoint = projectProjectionModePoint(
 		longitudeRadians,
 		latitudeRadians,
 		heightMeters,
 		transition.end,
-		settings,
+		endSettings,
 	);
 	return blendProjectionPoints(startPoint, endPoint, transition.percent);
 }

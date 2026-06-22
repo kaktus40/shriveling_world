@@ -84,21 +84,15 @@ export async function runWebGl2CurveGeometryPass(
 	const dispatchResources = createCurveGeometryDispatchResources(gl, program, {
 		...curveInput,
 		earthRadiusMeters: EARTH_RADIUS_METERS,
-		globeRadius: input.options.projection?.settings?.globeRadius ?? DEFAULT_PROJECTION_SETTINGS.globeRadius,
+		globeRadius: input.options.projection?.startSettings?.globeRadius
+			?? input.options.projection?.endSettings?.globeRadius
+			?? input.options.projection?.settings?.globeRadius
+			?? DEFAULT_PROJECTION_SETTINGS.globeRadius,
 		projectionInit: projectionModeToIndex(input.options.projection?.start ?? 'none'),
 		projectionEnd: projectionModeToIndex(input.options.projection?.end ?? 'none'),
 		projectionPercent: input.options.projection?.percent ?? 0,
-		projectionReferenceLongitudeRadians:
-			input.options.projection?.settings?.referenceLongitudeRadians ?? DEFAULT_PROJECTION_SETTINGS.referenceLongitudeRadians,
-		projectionReferenceLatitudeRadians:
-			input.options.projection?.settings?.referenceLatitudeRadians ?? DEFAULT_PROJECTION_SETTINGS.referenceLatitudeRadians,
-		projectionReferenceHeightMeters:
-			input.options.projection?.settings?.referenceHeightMeters ?? DEFAULT_PROJECTION_SETTINGS.referenceHeightMeters,
-		projectionStandardParallel1Radians:
-			input.options.projection?.settings?.standardParallel1Radians ?? DEFAULT_PROJECTION_SETTINGS.standardParallel1Radians,
-		projectionStandardParallel2Radians:
-			input.options.projection?.settings?.standardParallel2Radians ?? DEFAULT_PROJECTION_SETTINGS.standardParallel2Radians,
-		projectionZCoefficient: input.options.projection?.settings?.zCoefficient ?? DEFAULT_PROJECTION_SETTINGS.zCoefficient,
+		projectionStartSettings: input.options.projection?.startSettings ?? input.options.projection?.settings ?? DEFAULT_PROJECTION_SETTINGS,
+		projectionEndSettings: input.options.projection?.endSettings ?? input.options.projection?.settings ?? DEFAULT_PROJECTION_SETTINGS,
 	});
 	const transformFeedback = gl.createTransformFeedback();
 	if (!transformFeedback) {
@@ -120,19 +114,20 @@ export async function runWebGl2CurveGeometryPass(
 			);
 			writeGlProjectionUniforms(gl, {
 				projection: dispatchResources.projectionUniformLocation,
-				projectionSettingsA: dispatchResources.projectionSettingsALocation,
-				projectionSettingsB: dispatchResources.projectionSettingsBLocation,
+				projectionSettingsStartA: dispatchResources.projectionSettingsStartALocation,
+				projectionSettingsStartB: dispatchResources.projectionSettingsStartBLocation,
+				projectionSettingsEndA: dispatchResources.projectionSettingsEndALocation,
+				projectionSettingsEndB: dispatchResources.projectionSettingsEndBLocation,
 			}, {
 				projectionInit: projectionModeToIndex(input.options.projection?.start ?? 'none'),
 				projectionEnd: projectionModeToIndex(input.options.projection?.end ?? 'none'),
 				projectionPercent: input.options.projection?.percent ?? 0,
-				globeRadius: input.options.projection?.settings?.globeRadius ?? DEFAULT_PROJECTION_SETTINGS.globeRadius,
-				referenceLongitudeRadians: input.options.projection?.settings?.referenceLongitudeRadians ?? DEFAULT_PROJECTION_SETTINGS.referenceLongitudeRadians,
-				referenceLatitudeRadians: input.options.projection?.settings?.referenceLatitudeRadians ?? DEFAULT_PROJECTION_SETTINGS.referenceLatitudeRadians,
-				referenceHeightMeters: input.options.projection?.settings?.referenceHeightMeters ?? DEFAULT_PROJECTION_SETTINGS.referenceHeightMeters,
-				standardParallel1Radians: input.options.projection?.settings?.standardParallel1Radians ?? DEFAULT_PROJECTION_SETTINGS.standardParallel1Radians,
-				standardParallel2Radians: input.options.projection?.settings?.standardParallel2Radians ?? DEFAULT_PROJECTION_SETTINGS.standardParallel2Radians,
-				zCoefficient: input.options.projection?.settings?.zCoefficient ?? DEFAULT_PROJECTION_SETTINGS.zCoefficient,
+				globeRadius: input.options.projection?.startSettings?.globeRadius
+					?? input.options.projection?.endSettings?.globeRadius
+					?? input.options.projection?.settings?.globeRadius
+					?? DEFAULT_PROJECTION_SETTINGS.globeRadius,
+				startSettings: input.options.projection?.startSettings ?? input.options.projection?.settings ?? DEFAULT_PROJECTION_SETTINGS,
+				endSettings: input.options.projection?.endSettings ?? input.options.projection?.settings ?? DEFAULT_PROJECTION_SETTINGS,
 			});
 			bindCurveGeometryTextures(gl, dispatchResources);
 			runGlTransformFeedbackPass(gl, transformFeedback, dispatchResources.vertexArray, [

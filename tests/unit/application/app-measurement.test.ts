@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { buildAppMeasurementSummary, createDefaultAppMeasurementSelection, resetAppMeasurementSelection, setAppMeasurementFocusCity, setAppMeasurementLocalRotation, setAppMeasurementSlot } from '$lib/application/app/measurement';
+import { APP_DEFAULT_PROJECTION_SETTINGS } from '$lib/application/app/projection';
 import type { AppPageState } from '$lib/application/app';
 
 function buildAppState(): AppPageState {
@@ -24,6 +25,8 @@ function buildAppState(): AppPageState {
 			projectionStart: 'none',
 			projectionEnd: 'equirectangular',
 			projectionPercent: 50,
+			projectionStartSettings: APP_DEFAULT_PROJECTION_SETTINGS,
+			projectionEndSettings: APP_DEFAULT_PROJECTION_SETTINGS,
 			showCityLabels: false,
 		},
 	};

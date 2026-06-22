@@ -28,13 +28,15 @@ test('curve geometry resources and shaders stay aligned on the final-curves cont
 
 	assert.ok(webgpuPass.includes("input.options.curve?.year ?? input.result.dynamicTown?.year ?? input.result.preparedDataset.speedTimeline.span.beginYear"));
 	assert.ok(webgpuPass.includes('projectionPercent: input.options.projection?.percent ?? 0'));
-	assert.ok(webgpuBuffers.includes('packProjectionUniformBlock'));
+	assert.ok(webgpuBuffers.includes('packProjectionDualSettingsUniformBlock'));
 
 	assert.ok(webgl2Shader.includes('project_display_from_ecef'));
 	assert.ok(webgl2Shader.includes('u_projection'));
-	assert.ok(webgl2Shader.includes('u_projection_settings_a'));
+	assert.ok(webgl2Shader.includes('u_projection_settings_start_a'));
+	assert.ok(webgl2Shader.includes('u_projection_settings_end_a'));
 
 	assert.ok(webgpuShader.includes('project_display_from_ecef'));
 	assert.ok(webgpuShader.includes('uniforms.projection'));
-	assert.ok(webgpuShader.includes('uniforms.projection_settings_a'));
+	assert.ok(webgpuShader.includes('uniforms.projection_settings_start_a'));
+	assert.ok(webgpuShader.includes('uniforms.projection_settings_end_a'));
 });

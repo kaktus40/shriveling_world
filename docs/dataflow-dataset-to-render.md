@@ -66,13 +66,13 @@ Le contrat cible de la couche pays est détaillé dans
 
 - Final cones (projection & country clipping)
   - computeFinalConePrecomputeCpu(coneIntersections, boundaryRaycast, earthRadiusMeters, projection) -> FinalConePrecompute
-    - Converts ciseled rims, clips by boundary, applies the selected projection mix and emits Babylon-ready cone vertices
+    - Converts ciseled rims, clips by boundary, applies the selected start/end projection pair and emits Babylon-ready cone vertices
     - finalConeGeometryEcef: Float32Array (vec4 per ray) — consumer-ready
   - runWebGl2FinalConePass / runWebGpu final-cones WGSL/GLSL produce buffers (transform feedback or GPU storage buffer). In Phase-C these writes target double-buffer.back and orchestrator swaps to .front after compute.
 
 - Final countries (boundary finalization & projection)
   - computeFinalCountryPrecomputeCpu(boundaryPrecompute, projection) -> FinalCountryPrecompute
-    - Finalizes the country display geometry after boundary clipping and projection mix application
+    - Finalizes the country display geometry after boundary clipping and start/end projection application
     - countryGeometries[*].vertices are already projected and can be injected directly into Babylon meshes
   - target GPU kernels: final-countries WGSL/GLSL produce the render-ready country vertices and follow the same replay rules as final-cones
 
@@ -115,7 +115,7 @@ Le contrat cible de la couche pays est détaillé dans
 
 - createAppCurveMeshController(scene: Scene): AppCurveMeshController
   - update(curves: AppCurveMeshDescriptor[]) → void
-  - Internally: update curve vertices and reuse the same Babylon mesh shells when the year or projection mix changes
+  - Internally: update curve vertices and reuse the same Babylon mesh shells when the year or start/end projection pair changes
 
 5) Points d'attention / bugs observés
 - Mismatch type: some GPU backends currently produce GPU buffers (GPUBuffer / WebGLBuffer) not converted to Float32Array — renderer expects Float32Array and skips if not one. (cônes manquants symptom)
@@ -125,7 +125,7 @@ Le contrat cible de la couche pays est détaillé dans
 6) Événements et étapes à déclencher
 - Dataset change (new dataset): full pipeline: ingestion → prepare → staticTown → dynamicTown → rawCones → coneIntersections → finalCones → finalCountries → finalCurves → render. Cache staticTown when dataset unchanged.
 - Year change: reuse the year-keyed DynamicTown cache, then replay from rawCones -> coneIntersections -> finalCones -> finalCountries -> finalCurves (if curves enabled). Strategy: keep staticTown cached; debounce year changes (current replay delay 80ms) to coalesce rapid steps.
-- Projection change: only finalCones, finalCountries and finalCurves need re-projection (projection settings applied in final stage). If projection only, avoid re-running intersections/raw cones/staticTown.
+- Projection change: only finalCones, finalCountries and finalCurves need re-projection (start/end projection settings applied in the final stage). If projection only, avoid re-running intersections/raw cones/staticTown.
 - Small UI interactions (camera, selection) should not trigger compute; only rebind render descriptors to existing final data.
 
 7) Suggestions pour fluidité (regroupement et coalescing)

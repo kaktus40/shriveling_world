@@ -1,8 +1,10 @@
 struct FinalConeUniforms {
         values: vec4<f32>, // earthRadius, cityCount, azimuthSampleCount, globeRadius
         projection: vec4<f32>, // startModeIndex, endModeIndex, percent, 0
-        projection_settings_a: vec4<f32>, // refLon, refLat, refHeight, zCoeff
-        projection_settings_b: vec4<f32>, // standardParallel1, standardParallel2, 0, 0
+        projection_settings_start_a: vec4<f32>, // refLon, refLat, refHeight, standardParallel1
+        projection_settings_start_b: vec4<f32>, // standardParallel2, zCoeff, 0, 0
+        projection_settings_end_a: vec4<f32>, // refLon, refLat, refHeight, standardParallel1
+        projection_settings_end_b: vec4<f32>, // standardParallel2, zCoeff, 0, 0
 }
 
 @group(0) @binding(0) var<storage, read> ciseled_cone_rim_ecef: array<vec4<f32>>;
@@ -47,13 +49,17 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
                 final_rim.xyz,
                 uniforms.values.w,
                 uniforms.values.x,
-                uniforms.projection_settings_a.xyz,
-                uniforms.projection_settings_a.w,
-                uniforms.projection_settings_b.x,
+                uniforms.projection_settings_start_a.xyz,
+                uniforms.projection_settings_start_a.w,
+                uniforms.projection_settings_start_b.x,
+                uniforms.projection_settings_start_b.y,
+                uniforms.projection_settings_end_a.xyz,
+                uniforms.projection_settings_end_a.w,
+                uniforms.projection_settings_end_b.x,
+                uniforms.projection_settings_end_b.y,
                 i32(uniforms.projection.x),
                 i32(uniforms.projection.y),
                 uniforms.projection.z,
-                uniforms.projection_settings_b.y,
         );
 
         // UV Calculation (Equirectangular)

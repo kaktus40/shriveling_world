@@ -42,6 +42,8 @@ export interface WorkspaceComputeRequest {
 	projectionEnd?: ProjectionMode;
 	projectionPercent?: number;
 	projectionSettings?: ProjectionSettings;
+	projectionStartSettings?: ProjectionSettings;
+	projectionEndSettings?: ProjectionSettings;
 	curve?: {
 		enabled?: boolean;
 		year?: number;
@@ -102,6 +104,8 @@ export async function computeWorkspaceDataset(
 							end: request.projectionEnd,
 							percent: request.projectionPercent ?? 0,
 							settings: request.projectionSettings,
+							startSettings: request.projectionStartSettings ?? request.projectionSettings,
+							endSettings: request.projectionEndSettings ?? request.projectionSettings,
 						}
 						: undefined,
 				rawCone: {

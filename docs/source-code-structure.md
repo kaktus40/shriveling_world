@@ -43,7 +43,7 @@ Ce sous-dossier porte la surface operationnelle de l'application Babylon. Il tra
 | `measurement-geometry.ts` | Contient les calculs vectoriels necessaires aux outils de mesure 3D. |
 | `measurement.ts` | Gere l'etat et les operations des outils de mesure visibles dans l'app. |
 | `page.ts` | Definit l'etat canonique de la page application, ses modes et ses selections. |
-| `projection.ts` | Convertit les points geographiques ou ECEF dans l'espace Babylon de l'application. |
+| `projection.ts` | Convertit les points geographiques ou ECEF dans l'espace Babylon de l'application. Les projections de depart et d'arrivee gardent leurs propres parametres jusqu'au dernier mix. |
 | `query.ts` | Branche la couche de requete metier a l'interface application. |
 | `render.ts` | Transforme les resultats de calcul en descripteurs renderables pour Babylon. |
 | `scene.ts` | Construit la scene Babylon, son camera, ses couches et sa boucle de rendu. |
@@ -106,7 +106,7 @@ Ces composants constituent le chrome visuel de l'application Babylon. Ils gèren
 | `AppMeasurementPanel.svelte` | Affiche et pilote les outils de mesure 3D. |
 | `AppMeasurementViewport.svelte` | Rend le viewport secondaire dedie aux mesures. |
 | `AppModuleDock.svelte` | Propose le dock d'icones pour ouvrir les modules applicatifs. |
-| `AppProjectionRail.svelte` | Affiche le rail de projection et le variateur de mix cartographique. |
+| `AppProjectionRail.svelte` | Affiche le rail de projection et le variateur de mix cartographique, avec les parametres propres a chaque projection. |
 | `AppQueryPanel.svelte` | Gere l'interface de requete metier de l'application. |
 | `AppViewport.svelte` | Heberge le canvas Babylon et synchronise le rendu avec l'etat applicatif. |
 | `AppYearRail.svelte` | Propose la barre horizontale de selection d'annee. |
@@ -435,7 +435,7 @@ Les helpers partages rassemblent les constantes et math utilises partout dans le
 | `math/README.md` | Documente le contrat des helpers math partages. |
 | `math/angles.ts` | Fournit les conversions et operations sur les angles. |
 | `math/index.ts` | Reexporte les primitives math communes. |
-| `math/projections.ts` | Contient les formules de projection partagees. |
+| `math/projections.ts` | Contient les formules de projection partagees et applique le mix final seulement apres evaluation de chaque projection avec ses parametres propres. |
 | `spherical.ts` | Fournit les fonctions de calcul spheriques. |
 | `vector3.ts` | Propose des helpers de manipulation de vecteurs 3D. |
 

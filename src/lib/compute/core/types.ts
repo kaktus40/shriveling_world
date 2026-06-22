@@ -159,6 +159,8 @@ export interface ComputeProjectionOptions {
 	readonly end: ProjectionMode;
 	readonly percent: number;
 	readonly settings?: ProjectionSettings;
+	readonly startSettings?: ProjectionSettings;
+	readonly endSettings?: ProjectionSettings;
 }
 
 /** Options shared by the current compute stack compatibility surface. */

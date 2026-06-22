@@ -2,6 +2,7 @@
 	export let yearOptions: readonly number[] = [];
 	export let selectedYear = 0;
 	export let loading = false;
+	export let warmingYear: number | null = null;
 	export let onYearChange: (value: number) => void = () => undefined;
 
 	$: selectedIndex = Math.max(0, yearOptions.indexOf(selectedYear));
@@ -20,7 +21,12 @@
 			<p class="eyebrow">Time</p>
 			<h2>Year</h2>
 		</div>
-		<div class="summary">{selectedLabel}</div>
+		<div class="summary">
+			<span>{selectedLabel}</span>
+			{#if warmingYear !== null}
+				<span class="warming" aria-live="polite">Warming {warmingYear}</span>
+			{/if}
+		</div>
 	</div>
 
 	<div class="rail">
@@ -49,9 +55,9 @@
 		right: 0;
 		z-index: 4;
 		padding: 0.55rem calc(var(--app-projection-rail-width, 12.25rem) + 0.75rem) 0.45rem 1rem;
-		background: linear-gradient(180deg, rgba(8, 12, 16, 0.75), rgba(8, 12, 16, 0.34));
-		border-bottom: 1px solid rgba(138, 168, 178, 0.18);
-		backdrop-filter: blur(14px);
+		background: transparent;
+		border: none;
+		backdrop-filter: none;
 		pointer-events: auto;
 	}
 
@@ -78,11 +84,24 @@
 	}
 
 	.summary {
-		padding: 0.28rem 0.55rem;
-		border-radius: 999px;
-		background: rgba(255, 255, 255, 0.06);
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		padding: 0.1rem 0;
+		border-radius: 0;
+		background: transparent;
 		color: #bbd2d5;
 		font-size: 0.8rem;
+	}
+
+	.warming {
+		padding: 0.08rem 0.32rem;
+		border-radius: 0;
+		background: transparent;
+		color: #c9fffb;
+		border: none;
+		font-size: 0.72rem;
+		white-space: nowrap;
 	}
 
 	.rail {

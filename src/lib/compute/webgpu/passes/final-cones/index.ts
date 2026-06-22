@@ -16,7 +16,11 @@ import type { WebGpuComputeContext, WebGpuComputeResources } from '../../types';
 import { type GpuBufferAllocation } from '../../buffers';
 import { getGpuBufferUsage } from '../../../shared/compute';
 import { encodeFinalConeRestrictionMode } from '../../../shared/final-cone-restriction';
-import { packProjectionUniformBlock } from '../../../shared/projection-uniforms';
+import { DEFAULT_PROJECTION_SETTINGS, projectionModeToIndex } from '$lib/shared/math';
+import {
+	packProjectionDualSettingsUniformBlock,
+	toProjectionSettingsUniformInput,
+} from '../../../shared/projection-uniforms';
 
 export interface WebGpuFinalConesPassInput {
     readonly context: WebGpuComputeContext;
@@ -55,7 +59,9 @@ export async function runWebGpuFinalConesPass(
     const azimuthSampleCount = input.result.rawCones?.azimuthSampleCount ?? 360;
     const finalConeRestrictionMode = encodeFinalConeRestrictionMode(input.options.finalConeRestrictionMode ?? 'country-and-cones');
     const proj = input.options.projection;
-    const settings = proj?.settings;
+    const startSettings = proj?.startSettings ?? proj?.settings;
+    const endSettings = proj?.endSettings ?? proj?.settings ?? startSettings;
+    const globeRadius = startSettings?.globeRadius ?? endSettings?.globeRadius ?? DEFAULT_PROJECTION_SETTINGS.globeRadius;
 
     if (cityCount <= 0 || azimuthSampleCount <= 0) {
         return {
@@ -73,26 +79,22 @@ export async function runWebGpuFinalConesPass(
     // Output Buffer
     const finalConeGeometryEcef = createWebGpuBuffer(device, cityCount * azimuthSampleCount * 32, usage.STORAGE | usage.COPY_SRC);
 
-    // Uniform buffer setup - FinalConeUniforms: 4 * vec4<f32> = 64 bytes
+    // Uniform buffer setup - FinalConeUniforms: 6 * vec4<f32> = 96 bytes
     const uniformBuffer = createAndWriteWebGpuBuffer(
         device,
-        64,
+        96,
         usage.UNIFORM | usage.COPY_DST,
-        packProjectionUniformBlock(
-            [6371e3, cityCount, azimuthSampleCount, 12],
+        packProjectionDualSettingsUniformBlock(
+            [6371e3, cityCount, azimuthSampleCount, globeRadius],
             {
-                projectionInit: proj?.start === 'none' ? 0 : 1,
-                projectionEnd: proj?.end === 'none' ? 0 : 1,
+                projectionInit: projectionModeToIndex(proj?.start ?? 'none'),
+                projectionEnd: projectionModeToIndex(proj?.end ?? 'none'),
                 projectionPercent: proj?.percent ?? 0,
-                globeRadius: 12,
+                globeRadius,
             },
             {
-                projectionReferenceLongitudeRadians: settings?.referenceLongitudeRadians ?? 0,
-                projectionReferenceLatitudeRadians: settings?.referenceLatitudeRadians ?? 0,
-                projectionReferenceHeightMeters: settings?.referenceHeightMeters ?? 0,
-                projectionStandardParallel1Radians: settings?.standardParallel1Radians ?? 0,
-                projectionStandardParallel2Radians: settings?.standardParallel2Radians ?? 0,
-                projectionZCoefficient: settings?.zCoefficient ?? 1,
+                start: toProjectionSettingsUniformInput(startSettings ?? DEFAULT_PROJECTION_SETTINGS),
+                end: toProjectionSettingsUniformInput(endSettings ?? DEFAULT_PROJECTION_SETTINGS),
             },
         ),
     );

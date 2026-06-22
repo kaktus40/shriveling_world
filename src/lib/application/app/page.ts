@@ -7,6 +7,8 @@ import {
 	type WorkspaceCitySummary,
 } from '$lib/application/workspace';
 import type { ComputeProfile } from '$lib/compute';
+import type { ProjectionSettings } from '$lib/shared/math';
+import { APP_DEFAULT_PROJECTION_SETTINGS } from './projection';
 import { buildAppQueryState, type AppQueryState } from './query';
 
 /** Canonical camera modes exposed by the application shell. */
@@ -60,6 +62,8 @@ export interface AppSelectionState {
 	readonly projectionStart: AppProjectionMode;
 	readonly projectionEnd: AppProjectionMode;
 	readonly projectionPercent: number;
+	readonly projectionStartSettings: ProjectionSettings;
+	readonly projectionEndSettings: ProjectionSettings;
 	readonly showCityLabels: boolean;
 }
 
@@ -110,8 +114,10 @@ export async function loadAppPageState(
 			cameraMode: 'orbit',
 			computeProfile: 'cpu',
 			projectionStart: 'none',
-			projectionEnd: 'equirectangular',
-			projectionPercent: 50,
+			projectionEnd: 'none',
+			projectionPercent: 100,
+			projectionStartSettings: APP_DEFAULT_PROJECTION_SETTINGS,
+			projectionEndSettings: APP_DEFAULT_PROJECTION_SETTINGS,
 			showCityLabels: false,
 		},
 	};

@@ -18,7 +18,7 @@ It should:
 
 - consume the prepared country geometry;
 - consume the boundary / clipping decision;
-- consume the selected projection mix and projection settings;
+- consume the selected projection start/end pair and their respective projection settings;
 - emit render-ready country vertices already projected in Babylon display
   space.
 
@@ -46,7 +46,8 @@ The final country stage should receive:
 - country contour buffers;
 - boundary enable / disable flag;
 - projection start / end / mix;
-- projection settings;
+- projection start settings;
+- projection end settings;
 - year-specific state only if the country display slice depends on it.
 
 The stage must not rebuild the country topology. It should only finalize the

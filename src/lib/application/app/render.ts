@@ -5,9 +5,10 @@ import {
 	scaleEcefFloat32TriplesToApp,
 	scaleEcefVec4TriplesToAppPoints,
 } from './geometry';
-import { projectAppEcefPoint, projectAppGeographicPoint } from './projection';
+import { APP_DEFAULT_PROJECTION_SETTINGS, projectAppEcefPoint, projectAppGeographicPoint } from './projection';
 import type { AppProjectionMode } from './page';
 import type { WorkspaceCitySummary } from '$lib/application/workspace';
+import type { ProjectionSettings } from '$lib/shared/math';
 
 /** Immutable 3D point used by the Babylon scene adapters. */
 export type AppPoint3 = readonly [number, number, number];
@@ -66,8 +67,10 @@ export function ecefToAppPoint(xMeters: number, yMeters: number, zMeters: number
 export function buildAppBusinessLayers(
         result: ComputeResult | null,
         projectionStart: AppProjectionMode = 'none',
-        projectionEnd: AppProjectionMode = 'equirectangular',
-        projectionPercent = 50,
+        projectionEnd: AppProjectionMode = 'none',
+        projectionPercent = 100,
+        projectionStartSettings: ProjectionSettings = APP_DEFAULT_PROJECTION_SETTINGS,
+        projectionEndSettings: ProjectionSettings = projectionStartSettings,
         focusCityIndex: number | null = null,
 ): readonly AppBusinessLayerDescriptor[] {
         if (!result) {
@@ -91,6 +94,8 @@ export function buildAppBusinessLayers(
                                         projectionStart,
                                         projectionEnd,
                                         projectionPercent,
+                                        projectionStartSettings,
+                                        projectionEndSettings,
                                 ));
                         }
                         if (points.length > 1) {
@@ -135,8 +140,10 @@ export function buildAppBusinessLayers(
 export function buildAppCountryMeshDescriptors(
         result: ComputeResult | null,
         projectionStart: AppProjectionMode = 'none',
-        projectionEnd: AppProjectionMode = 'equirectangular',
-        projectionPercent = 50,
+        projectionEnd: AppProjectionMode = 'none',
+        projectionPercent = 100,
+        projectionStartSettings: ProjectionSettings = APP_DEFAULT_PROJECTION_SETTINGS,
+        projectionEndSettings: ProjectionSettings = projectionStartSettings,
 ): readonly AppCountryMeshDescriptor[] {
         if (!result) {
                 return [];
@@ -150,7 +157,14 @@ export function buildAppCountryMeshDescriptors(
                 for (const [countryIndex, countryGeometry] of countryGeometries.entries()) {
                         const positions = geojsonRun.finalCountries
                                 ? scaleEcefFloat32TriplesToApp(countryGeometry.vertices, ecefScale)
-                                : projectCountryGeometry(countryGeometry.vertices, projectionStart, projectionEnd, projectionPercent);
+                                : projectCountryGeometry(
+                                        countryGeometry.vertices,
+                                        projectionStart,
+                                        projectionEnd,
+                                        projectionPercent,
+                                        projectionStartSettings,
+                                        projectionEndSettings,
+                                );
                         descriptors.push({
                                 name: `countries-${runIndex}-${geojsonRun.fileName}-${countryGeometry.sourceFeatureId}-${countryGeometry.sourceContourId}-${countryIndex}`,
                                 color: [0.22, 0.58, 0.75],
@@ -170,6 +184,8 @@ function projectCountryGeometry(
         projectionStart: AppProjectionMode,
         projectionEnd: AppProjectionMode,
         projectionPercent: number,
+        projectionStartSettings: ProjectionSettings,
+        projectionEndSettings: ProjectionSettings,
 ): Float32Array {
         const projectedPositions = new Float32Array(vertices.length);
         for (let vertexIndex = 0; vertexIndex < vertices.length; vertexIndex += 3) {
@@ -180,6 +196,8 @@ function projectCountryGeometry(
                         projectionStart,
                         projectionEnd,
                         projectionPercent,
+                        projectionStartSettings,
+                        projectionEndSettings,
                 );
                 projectedPositions[vertexIndex] = x;
                 projectedPositions[vertexIndex + 1] = y;
@@ -195,8 +213,10 @@ export function buildAppConeMeshDescriptors(
         result: ComputeResult | null,
         cities: readonly WorkspaceCitySummary[],
         projectionStart: AppProjectionMode = 'none',
-        projectionEnd: AppProjectionMode = 'equirectangular',
-        projectionPercent = 50,
+        projectionEnd: AppProjectionMode = 'none',
+        projectionPercent = 100,
+        projectionStartSettings: ProjectionSettings = APP_DEFAULT_PROJECTION_SETTINGS,
+        projectionEndSettings: ProjectionSettings = projectionStartSettings,
         focusCityIndex: number | null = null,
         queryMatchedCityIndexes: readonly number[] = [],
 ): readonly AppConeMeshDescriptor[] {
@@ -248,6 +268,8 @@ export function buildAppConeMeshDescriptors(
                                         projectionStart,
                                         projectionEnd,
                                         projectionPercent,
+                                        projectionStartSettings,
+                                        projectionEndSettings,
                                 ),
                                 bufferOffset,
                                 sampleCount,

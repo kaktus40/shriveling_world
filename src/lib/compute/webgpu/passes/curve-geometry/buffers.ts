@@ -1,9 +1,8 @@
 import type { CurveGeometryDispatchInput, CurveGeometryDispatchResources, GpuBufferUsageFlags } from '../../buffers';
 import { createAndWriteWebGpuBuffer, createComputeGpuBufferContract, createWebGpuBuffer } from '../../../gpu';
 import {
-	packProjectionSettingsUniformBlock,
-	packProjectionTransitionUniformBlock,
-	packProjectionUniformBlock,
+	packProjectionDualSettingsUniformBlock,
+	toProjectionSettingsUniformInput,
 } from '../../../shared/projection-uniforms';
 
 /** Creates the GPU allocations required by the final curve WGSL pass. */
@@ -18,9 +17,9 @@ export function createCurveGeometryDispatchResources(
 	const curveIdsBuffer = createAndWriteWebGpuBuffer(device, input.curveIds.byteLength, usage.STORAGE | usage.COPY_DST, input.curveIds);
 	const uniformBuffer = createAndWriteWebGpuBuffer(
 		device,
-		64,
+		96,
 		usage.UNIFORM | usage.COPY_DST,
-		packProjectionUniformBlock(
+		packProjectionDualSettingsUniformBlock(
 			[input.earthRadiusMeters, input.pointsPerCurve, curvePositionToCode(input.curvePosition), input.coefficient ?? 1],
 			{
 				projectionInit: input.projectionInit,
@@ -29,38 +28,10 @@ export function createCurveGeometryDispatchResources(
 				globeRadius: input.globeRadius,
 			},
 			{
-				projectionReferenceLongitudeRadians: input.projectionReferenceLongitudeRadians,
-				projectionReferenceLatitudeRadians: input.projectionReferenceLatitudeRadians,
-				projectionReferenceHeightMeters: input.projectionReferenceHeightMeters,
-				projectionStandardParallel1Radians: input.projectionStandardParallel1Radians,
-				projectionStandardParallel2Radians: input.projectionStandardParallel2Radians,
-				projectionZCoefficient: input.projectionZCoefficient,
+				start: toProjectionSettingsUniformInput(input.projectionStartSettings),
+				end: toProjectionSettingsUniformInput(input.projectionEndSettings),
 			},
 		),
-	);
-	const projectionBuffer = createAndWriteWebGpuBuffer(
-		device,
-		16,
-		usage.UNIFORM | usage.COPY_DST,
-		packProjectionTransitionUniformBlock({
-			projectionInit: input.projectionInit,
-			projectionEnd: input.projectionEnd,
-			projectionPercent: input.projectionPercent,
-			globeRadius: input.globeRadius,
-		}),
-	);
-	const projectionSettingsBuffer = createAndWriteWebGpuBuffer(
-		device,
-		32,
-		usage.UNIFORM | usage.COPY_DST,
-		packProjectionSettingsUniformBlock({
-			projectionReferenceLongitudeRadians: input.projectionReferenceLongitudeRadians,
-			projectionReferenceLatitudeRadians: input.projectionReferenceLatitudeRadians,
-			projectionReferenceHeightMeters: input.projectionReferenceHeightMeters,
-			projectionStandardParallel1Radians: input.projectionStandardParallel1Radians,
-			projectionStandardParallel2Radians: input.projectionStandardParallel2Radians,
-			projectionZCoefficient: input.projectionZCoefficient,
-		}),
 	);
 	const outputBuffer = createWebGpuBuffer(
 		device,
@@ -98,21 +69,9 @@ export function createCurveGeometryDispatchResources(
                 },
                 uniform: {
 				buffer: uniformBuffer,
-				contract: createComputeGpuBufferContract('curveGeometryUniforms', 4, 'float32', 16 * Float32Array.BYTES_PER_ELEMENT, {
-						notes: ['[values: 4f32], [projection: 4f32], [proj_settings_a: 4f32], [proj_settings_b: 4f32]'],
+				contract: createComputeGpuBufferContract('curveGeometryUniforms', 4, 'float32', 96, {
+						notes: ['[values: 4f32], [projection: 4f32], [startSettings: 8f32], [endSettings: 8f32]'],
 				}),
-                },
-                projection: {
-                        buffer: projectionBuffer,
-                        contract: createComputeGpuBufferContract('curveGeometryProjection', 1, 'float32', 4 * Float32Array.BYTES_PER_ELEMENT, {
-                                notes: ['[projectionInit, projectionEnd, projectionPercent, globeRadius]'],
-                        }),
-                },
-                projectionSettings: {
-                        buffer: projectionSettingsBuffer,
-                        contract: createComputeGpuBufferContract('curveGeometryProjectionSettings', 2, 'float32', 4 * Float32Array.BYTES_PER_ELEMENT, {
-                                notes: ['[referenceLongitude, referenceLatitude, referenceHeight, standardParallel1, standardParallel2, zCoefficient, unused, unused]'],
-                        }),
                 },
                 curveVertexPositions: {
                         buffer: outputBuffer,

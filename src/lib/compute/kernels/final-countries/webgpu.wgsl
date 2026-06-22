@@ -1,8 +1,10 @@
 struct FinalCountriesUniforms {
 	values: vec4<f32>,
 	projection: vec4<f32>,
-	projection_settings_a: vec4<f32>,
-	projection_settings_b: vec4<f32>,
+	projection_settings_start_a: vec4<f32>,
+	projection_settings_start_b: vec4<f32>,
+	projection_settings_end_a: vec4<f32>,
+	projection_settings_end_b: vec4<f32>,
 }
 
 @group(0) @binding(0) var<storage, read> input_vertices: array<f32>;
@@ -27,13 +29,17 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 		geographic,
 		uniforms.values.w,
 		uniforms.values.y,
-		uniforms.projection_settings_a.xyz,
-		uniforms.projection_settings_a.w,
-		uniforms.projection_settings_b.x,
+		uniforms.projection_settings_start_a.xyz,
+		uniforms.projection_settings_start_a.w,
+		uniforms.projection_settings_start_b.x,
+		uniforms.projection_settings_start_b.y,
+		uniforms.projection_settings_end_a.xyz,
+		uniforms.projection_settings_end_a.w,
+		uniforms.projection_settings_end_b.x,
+		uniforms.projection_settings_end_b.y,
 		i32(uniforms.projection.x),
 		i32(uniforms.projection.y),
 		uniforms.projection.z,
-		uniforms.projection_settings_b.y,
 	);
 	output_vertices[base] = projected.x;
 	output_vertices[base + 1u] = projected.y;

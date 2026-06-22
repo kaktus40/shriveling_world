@@ -13,8 +13,20 @@ export interface GlVertexAttribBinding {
 /** Canonical WebGL2 projection uniform locations used by the final geometry passes. */
 export interface GlProjectionUniformLocations {
 	readonly projection: WebGLUniformLocation;
-	readonly projectionSettingsA: WebGLUniformLocation;
-	readonly projectionSettingsB: WebGLUniformLocation;
+	readonly projectionSettingsStartA: WebGLUniformLocation;
+	readonly projectionSettingsStartB: WebGLUniformLocation;
+	readonly projectionSettingsEndA: WebGLUniformLocation;
+	readonly projectionSettingsEndB: WebGLUniformLocation;
+}
+
+/** Canonical WebGL2 projection settings block used by the final geometry passes. */
+export interface GlProjectionSettingsUniformValues {
+	readonly referenceLongitudeRadians: number;
+	readonly referenceLatitudeRadians: number;
+	readonly referenceHeightMeters: number;
+	readonly standardParallel1Radians: number;
+	readonly standardParallel2Radians: number;
+	readonly zCoefficient: number;
 }
 
 /** Canonical WebGL2 projection values used by the final geometry passes. */
@@ -23,12 +35,8 @@ export interface GlProjectionUniformValues {
 	readonly projectionEnd: number;
 	readonly projectionPercent: number;
 	readonly globeRadius: number;
-	readonly referenceLongitudeRadians: number;
-	readonly referenceLatitudeRadians: number;
-	readonly referenceHeightMeters: number;
-	readonly standardParallel1Radians: number;
-	readonly standardParallel2Radians: number;
-	readonly zCoefficient: number;
+	readonly startSettings: GlProjectionSettingsUniformValues;
+	readonly endSettings: GlProjectionSettingsUniformValues;
 }
 
 /** Transform feedback target binding used by the WebGL2 passes. */
@@ -116,16 +124,30 @@ export function writeGlProjectionUniforms(
 		values.globeRadius,
 	);
 	gl.uniform4f(
-		locations.projectionSettingsA,
-		values.referenceLongitudeRadians,
-		values.referenceLatitudeRadians,
-		values.referenceHeightMeters,
-		values.standardParallel1Radians,
+		locations.projectionSettingsStartA,
+		values.startSettings.referenceLongitudeRadians,
+		values.startSettings.referenceLatitudeRadians,
+		values.startSettings.referenceHeightMeters,
+		values.startSettings.standardParallel1Radians,
 	);
 	gl.uniform4f(
-		locations.projectionSettingsB,
-		values.standardParallel2Radians,
-		values.zCoefficient,
+		locations.projectionSettingsStartB,
+		values.startSettings.standardParallel2Radians,
+		values.startSettings.zCoefficient,
+		0,
+		0,
+	);
+	gl.uniform4f(
+		locations.projectionSettingsEndA,
+		values.endSettings.referenceLongitudeRadians,
+		values.endSettings.referenceLatitudeRadians,
+		values.endSettings.referenceHeightMeters,
+		values.endSettings.standardParallel1Radians,
+	);
+	gl.uniform4f(
+		locations.projectionSettingsEndB,
+		values.endSettings.standardParallel2Radians,
+		values.endSettings.zCoefficient,
 		0,
 		0,
 	);

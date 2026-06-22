@@ -79,7 +79,8 @@ export async function runWebGl2BoundaryStages(
 			projectionStart: projection?.start,
 			projectionEnd: projection?.end,
 			projectionPercent: projection?.percent,
-			projectionSettings: projection?.settings,
+			projectionStartSettings: projection?.startSettings ?? projection?.settings,
+			projectionEndSettings: projection?.endSettings ?? projection?.settings,
 		});
 		return {
 			timing: boundaryPass.timing,

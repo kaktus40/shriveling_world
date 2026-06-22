@@ -1,3 +1,5 @@
+import type { ProjectionSettings } from '$lib/shared/math';
+
 /** Values required by the canonical projection transition block. */
 export interface ProjectionTransitionUniformInput {
 	readonly projectionInit: number;
@@ -14,6 +16,26 @@ export interface ProjectionSettingsUniformInput {
 	readonly projectionStandardParallel1Radians: number;
 	readonly projectionStandardParallel2Radians: number;
 	readonly projectionZCoefficient: number;
+}
+
+/** Values required by the canonical start/end projection settings blocks. */
+export interface ProjectionSettingsPairUniformInput {
+	readonly start: ProjectionSettingsUniformInput;
+	readonly end: ProjectionSettingsUniformInput;
+}
+
+/** Converts the canonical projection settings object to the packed uniform layout. */
+export function toProjectionSettingsUniformInput(
+	settings: ProjectionSettings,
+): ProjectionSettingsUniformInput {
+	return {
+		projectionReferenceLongitudeRadians: settings.referenceLongitudeRadians,
+		projectionReferenceLatitudeRadians: settings.referenceLatitudeRadians,
+		projectionReferenceHeightMeters: settings.referenceHeightMeters,
+		projectionStandardParallel1Radians: settings.standardParallel1Radians,
+		projectionStandardParallel2Radians: settings.standardParallel2Radians,
+		projectionZCoefficient: settings.zCoefficient,
+	};
 }
 
 /** Packs the 4-float projection transition block. */
@@ -44,14 +66,15 @@ export function packProjectionSettingsUniformBlock(
 	]);
 }
 
-/** Packs the canonical 16-float projection uniform block used by the final geometry passes. */
-export function packProjectionUniformBlock(
+/** Packs the canonical 24-float projection uniform block used when start and end settings differ. */
+export function packProjectionDualSettingsUniformBlock(
 	values: readonly [number, number, number, number],
 	projection: ProjectionTransitionUniformInput,
-	settings: ProjectionSettingsUniformInput,
+	settings: ProjectionSettingsPairUniformInput,
 ): Float32Array {
 	const projectionTransition = packProjectionTransitionUniformBlock(projection);
-	const projectionSettings = packProjectionSettingsUniformBlock(settings);
+	const startSettings = packProjectionSettingsUniformBlock(settings.start);
+	const endSettings = packProjectionSettingsUniformBlock(settings.end);
 	return new Float32Array([
 		values[0],
 		values[1],
@@ -61,13 +84,21 @@ export function packProjectionUniformBlock(
 		projectionTransition[1],
 		projectionTransition[2],
 		projectionTransition[3],
-		projectionSettings[0],
-		projectionSettings[1],
-		projectionSettings[2],
-		projectionSettings[3],
-		projectionSettings[4],
-		projectionSettings[5],
-		projectionSettings[6],
-		projectionSettings[7],
+		startSettings[0],
+		startSettings[1],
+		startSettings[2],
+		startSettings[3],
+		startSettings[4],
+		startSettings[5],
+		startSettings[6],
+		startSettings[7],
+		endSettings[0],
+		endSettings[1],
+		endSettings[2],
+		endSettings[3],
+		endSettings[4],
+		endSettings[5],
+		endSettings[6],
+		endSettings[7],
 	]);
 }

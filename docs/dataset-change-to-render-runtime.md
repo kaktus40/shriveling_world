@@ -265,10 +265,10 @@ profile changes.
 | --- | --- | --- |
 | dataset | ingestion / base-network | The whole dataset contract changes. |
 | year | raw-cones-precompute | The yearly cache already exists, so only downstream passes need replay. |
-| projection mix | final-cones-precompute | Projection is applied at final cone emission. |
+| projection mix | final-cones-precompute | Projection start/end settings are applied at final cone emission; the same contract is also replayed by the final country and final curve stages when their render payloads depend on the projection pair. |
 | shared final cone restriction mode (`raw`, `country-only`, `cones-only`, `country-and-cones`) | final-cones-precompute | The restriction mode only changes the final cone emission contract for all cones in the frame, not the upstream yearly or boundary caches. |
-| country projection mix / country finalization settings | final-countries-precompute | The country layer is finalized independently once the country contract is available. |
-| projection mix with curve visibility | final-curves-precompute | Curves consume the same selected projection slice. |
+| country projection mix / country finalization settings | final-countries-precompute | The country layer is finalized independently once the country contract is available, using the selected start/end projection settings. |
+| projection mix with curve visibility | final-curves-precompute | Curves consume the selected projection pair and the curve-specific parameters. |
 | country boundary flag | final-cones-precompute | The country limit is decided at final emission. |
 | cone heuristic | cone-intersections-precompute | The ciseled rim and downstream geometry change. |
 | profile | backend-specific warm runtime | Keep the dataset, swap the compute backend. |

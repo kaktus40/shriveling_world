@@ -1,20 +1,86 @@
 <script lang="ts">
 	import {
+		APP_DEFAULT_PROJECTION_SETTINGS,
 		APP_PROJECTION_LABELS,
 		APP_PROJECTION_MODES,
 		type AppProjectionMode,
 	} from '$lib/application/app';
+	import type { ProjectionSettings } from '$lib/shared/math';
+
+	type ProjectionSection = 'start' | 'end';
+	type ProjectionSettingKey = keyof ProjectionSettings;
+
+	interface ProjectionField {
+		readonly key: ProjectionSettingKey;
+		readonly label: string;
+		readonly step: number;
+		readonly unit: 'scalar' | 'deg' | 'm';
+		readonly min?: number;
+	}
+
+	const PROJECTION_FIELDS: readonly ProjectionField[] = [
+		{ key: 'globeRadius', label: 'Globe radius', step: 0.1, unit: 'scalar', min: 0.1 },
+		{ key: 'referenceLongitudeRadians', label: 'Reference longitude', step: 0.1, unit: 'deg' },
+		{ key: 'referenceLatitudeRadians', label: 'Reference latitude', step: 0.1, unit: 'deg' },
+		{ key: 'referenceHeightMeters', label: 'Reference height', step: 100, unit: 'm' },
+		{ key: 'standardParallel1Radians', label: 'Standard parallel 1', step: 0.1, unit: 'deg' },
+		{ key: 'standardParallel2Radians', label: 'Standard parallel 2', step: 0.1, unit: 'deg' },
+		{ key: 'zCoefficient', label: 'Z coefficient', step: 0.1, unit: 'scalar', min: 0 },
+	];
 
 	export let projectionStart: AppProjectionMode = 'none';
-	export let projectionEnd: AppProjectionMode = 'equirectangular';
-	export let projectionPercent = 50;
+	export let projectionEnd: AppProjectionMode = 'none';
+	export let projectionPercent = 100;
+	export let projectionStartSettings: ProjectionSettings = APP_DEFAULT_PROJECTION_SETTINGS;
+	export let projectionEndSettings: ProjectionSettings = APP_DEFAULT_PROJECTION_SETTINGS;
 	export let loading = false;
 	export let onProjectionStartChange: (value: AppProjectionMode) => void = () => undefined;
 	export let onProjectionEndChange: (value: AppProjectionMode) => void = () => undefined;
 	export let onProjectionPercentChange: (value: number) => void = () => undefined;
+	export let onProjectionStartSettingsChange: (value: ProjectionSettings) => void = () => undefined;
+	export let onProjectionEndSettingsChange: (value: ProjectionSettings) => void = () => undefined;
 
 	function updatePercent(value: number): void {
 		onProjectionPercentChange(Math.max(0, Math.min(100, value)));
+	}
+
+	function readProjectionSetting(
+		settings: ProjectionSettings,
+		field: ProjectionField,
+	): number {
+		const value = settings[field.key];
+		return field.unit === 'deg' ? (value * 180) / Math.PI : value;
+	}
+
+	function writeProjectionSetting(
+		section: ProjectionSection,
+		field: ProjectionField,
+		value: number,
+	): void {
+		if (!Number.isFinite(value)) {
+			return;
+		}
+		const nextValue = field.unit === 'deg' ? (value * Math.PI) / 180 : value;
+		const source = section === 'start' ? projectionStartSettings : projectionEndSettings;
+		const nextSettings = { ...source, [field.key]: nextValue } as ProjectionSettings;
+		if (section === 'start') {
+			onProjectionStartSettingsChange(nextSettings);
+		} else {
+			onProjectionEndSettingsChange(nextSettings);
+		}
+	}
+
+	function projectionParameterSummary(mode: AppProjectionMode): string {
+		switch (mode) {
+			case 'none':
+				return '3D globe mode with the shared radius contract.';
+			case 'Mercator':
+				return 'Uses the reference meridian and Z scaling.';
+			case 'conicEquidistant':
+				return 'Uses the two standard parallels and the reference origin.';
+			default:
+				return 'Uses the shared reference origin, height and Z scaling.';
+		}
 	}
 </script>
 
@@ -24,8 +90,8 @@
 		<h2>Projection</h2>
 	</div>
 
-	<div class="mode mode-start">
-		<label>
+	<div class="block">
+		<div class="block-header">
 			<span>Start</span>
 			<select
 				value={projectionStart}
@@ -37,7 +103,26 @@
 					<option value={mode}>{APP_PROJECTION_LABELS[mode]}</option>
 				{/each}
 			</select>
-		</label>
+		</div>
+		{#if projectionStart !== 'none'}
+			<p class="hint">{projectionParameterSummary(projectionStart)}</p>
+			<div class="settings-grid">
+				{#each PROJECTION_FIELDS as field}
+					<label class="setting">
+						<span>{field.label}</span>
+						<input
+							type="number"
+							step={field.step}
+							min={field.min}
+							value={readProjectionSetting(projectionStartSettings, field)}
+							disabled={loading}
+							on:input={(event) =>
+								writeProjectionSetting('start', field, Number((event.currentTarget as HTMLInputElement).value))}
+						/>
+					</label>
+				{/each}
+			</div>
+		{/if}
 	</div>
 
 	<div class="slider">
@@ -53,8 +138,8 @@
 		<div class="percent">{projectionPercent}%</div>
 	</div>
 
-	<div class="mode mode-end">
-		<label>
+	<div class="block">
+		<div class="block-header">
 			<span>End</span>
 			<select
 				value={projectionEnd}
@@ -66,7 +151,26 @@
 					<option value={mode}>{APP_PROJECTION_LABELS[mode]}</option>
 				{/each}
 			</select>
-		</label>
+		</div>
+		{#if projectionEnd !== 'none'}
+			<p class="hint">{projectionParameterSummary(projectionEnd)}</p>
+			<div class="settings-grid">
+				{#each PROJECTION_FIELDS as field}
+					<label class="setting">
+						<span>{field.label}</span>
+						<input
+							type="number"
+							step={field.step}
+							min={field.min}
+							value={readProjectionSetting(projectionEndSettings, field)}
+							disabled={loading}
+							on:input={(event) =>
+								writeProjectionSetting('end', field, Number((event.currentTarget as HTMLInputElement).value))}
+						/>
+					</label>
+				{/each}
+			</div>
+		{/if}
 	</div>
 </section>
 
@@ -74,19 +178,20 @@
 	.projection-rail {
 		position: fixed;
 		right: 0;
-		top: 0;
+		top: var(--app-year-rail-height, 4.75rem);
 		z-index: 4;
-		height: 100vh;
-		width: var(--app-projection-rail-width, 12.25rem);
-		padding: 1rem 0.8rem 1rem 0.9rem;
+		height: calc(100vh - var(--app-year-rail-height, 4.75rem));
+		width: var(--app-projection-rail-width, 16.5rem);
+		padding: 0.75rem 0.75rem 0.85rem 0.9rem;
 		display: grid;
-		grid-template-rows: auto auto 1fr auto;
+		grid-template-rows: auto auto auto;
 		align-items: start;
 		gap: 0.75rem;
-		background: linear-gradient(270deg, rgba(8, 12, 16, 0.76), rgba(8, 12, 16, 0.26));
-		border-left: 1px solid rgba(138, 168, 178, 0.18);
-		backdrop-filter: blur(14px);
+		background: transparent;
+		border: none;
+		backdrop-filter: none;
 		pointer-events: auto;
+		overflow: hidden auto;
 	}
 
 	.head {
@@ -109,33 +214,54 @@
 		letter-spacing: 0.03em;
 	}
 
-	.mode {
+	.block {
 		display: grid;
-		align-items: center;
+		gap: 0.45rem;
 	}
 
-	label {
+	.block-header {
 		display: grid;
-		gap: 0.25rem;
+		gap: 0.3rem;
 	}
 
-	label span,
-	.percent {
+	.block-header > span,
+	.setting span,
+	.percent,
+	.hint {
 		color: #bbd2d5;
 		font-size: 0.7rem;
 		text-transform: uppercase;
 		letter-spacing: 0.06em;
 	}
 
-	select {
+	.hint {
+		margin: 0;
+		text-transform: none;
+		letter-spacing: 0.02em;
+		color: #8fbabb;
+	}
+
+	select,
+	input[type='number'] {
 		width: 100%;
 		padding: 0.42rem 0.48rem;
-		border-radius: 0.65rem;
+		border-radius: 0.6rem;
 		border: 1px solid rgba(138, 168, 178, 0.2);
-		background: rgba(10, 16, 21, 0.92);
+		background: rgba(10, 16, 21, 0.7);
 		color: #eef6f6;
 		font: inherit;
 		font-size: 0.76rem;
+	}
+
+	.settings-grid {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0.4rem 0.5rem;
+	}
+
+	.setting {
+		display: grid;
+		gap: 0.18rem;
 	}
 
 	.slider {
@@ -143,13 +269,13 @@
 		justify-items: center;
 		align-content: center;
 		gap: 0.45rem;
+		padding: 0.25rem 0;
 	}
 
 	input[type='range'] {
-		width: 1.4rem;
-		height: calc(100vh - 11rem);
-		max-height: 46rem;
-		min-height: 18rem;
+		width: 1.5rem;
+		height: min(28rem, calc(100vh - var(--app-year-rail-height, 4.75rem) - 10rem));
+		min-height: 12rem;
 		writing-mode: vertical-lr;
 		direction: rtl;
 		accent-color: #d78d48;
