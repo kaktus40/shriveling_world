@@ -11,6 +11,7 @@ import { composeWebGl2VertexShaderSource } from '../../programs';
 import { bindCiseledConesTextures } from '../../pass-bindings';
 import type { WebGl2ComputeResources } from '../../types';
 import { createCiseledConesDispatchResources } from './buffers';
+import { configureGlTransformFeedbackTargets } from '../shared/resource-helpers';
 
 export interface WebGl2CiseledConePassInput {
 	readonly gl: WebGL2RenderingContext;
@@ -120,8 +121,10 @@ export async function runWebGl2CiseledConePass(
 			);
 			bindCiseledConesTextures(input.gl, dispatchResources);
 			input.gl.bindVertexArray(dispatchResources.vertexArray);
-			input.gl.bindBufferBase(input.gl.TRANSFORM_FEEDBACK_BUFFER, 0, dispatchResources.coneIntersectionDistanceMetersBuffer);
-			input.gl.bindBufferBase(input.gl.TRANSFORM_FEEDBACK_BUFFER, 1, dispatchResources.ciseledConeRimEcefBuffer);
+			configureGlTransformFeedbackTargets(input.gl, [
+				{ index: 0, buffer: dispatchResources.coneIntersectionDistanceMetersBuffer },
+				{ index: 1, buffer: dispatchResources.ciseledConeRimEcefBuffer },
+			]);
 			input.gl.bindTransformFeedback(input.gl.TRANSFORM_FEEDBACK, transformFeedback);
 			input.gl.enable(input.gl.RASTERIZER_DISCARD);
 			input.gl.beginTransformFeedback(input.gl.POINTS);
@@ -129,8 +132,10 @@ export async function runWebGl2CiseledConePass(
 			input.gl.endTransformFeedback();
 			input.gl.disable(input.gl.RASTERIZER_DISCARD);
 			input.gl.bindTransformFeedback(input.gl.TRANSFORM_FEEDBACK, null);
-			input.gl.bindBufferBase(input.gl.TRANSFORM_FEEDBACK_BUFFER, 0, null);
-			input.gl.bindBufferBase(input.gl.TRANSFORM_FEEDBACK_BUFFER, 1, null);
+			configureGlTransformFeedbackTargets(input.gl, [
+				{ index: 0, buffer: null },
+				{ index: 1, buffer: null },
+			]);
 			input.gl.bindVertexArray(null);
 			input.gl.finish();
 		},

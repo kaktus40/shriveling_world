@@ -16,7 +16,7 @@ import {
 import { composeWebGl2VertexShaderSource } from '../../programs';
 import { createCurveGeometryDispatchResources } from './buffers';
 import type { WebGl2ComputeResources } from '../../types';
-import { writeGlProjectionUniforms } from '../shared/resource-helpers';
+import { configureGlTransformFeedbackTargets, writeGlProjectionUniforms } from '../shared/resource-helpers';
 import { DEFAULT_PROJECTION_SETTINGS, projectionModeToIndex } from '$lib/shared/math';
 
 export interface WebGl2CurveGeometryPassInput {
@@ -135,7 +135,9 @@ export async function runWebGl2CurveGeometryPass(
 			});
 			bindCurveGeometryTextures(gl, dispatchResources);
 			gl.bindVertexArray(dispatchResources.vertexArray);
-			gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, dispatchResources.outputBuffer);
+			configureGlTransformFeedbackTargets(gl, [
+				{ index: 0, buffer: dispatchResources.outputBuffer },
+			]);
 			gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, transformFeedback);
 			gl.enable(gl.RASTERIZER_DISCARD);
 			gl.beginTransformFeedback(gl.POINTS);
@@ -143,7 +145,9 @@ export async function runWebGl2CurveGeometryPass(
 			gl.endTransformFeedback();
 			gl.disable(gl.RASTERIZER_DISCARD);
 			gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null);
-			gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null);
+			configureGlTransformFeedbackTargets(gl, [
+				{ index: 0, buffer: null },
+			]);
 			gl.bindVertexArray(null);
 			gl.finish();
 		},

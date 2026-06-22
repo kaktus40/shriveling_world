@@ -3,6 +3,7 @@ import projectionShaderSource from '../../../kernels/shared/projection/webgpu.wg
 import {
 	createWebGpuComputePipeline,
 	dispatchWebGpuComputePass,
+	createWebGpuBindGroup,
 	measureAndDispatchWebGpuComputePass,
 	resolveWebGpuShaderModule,
 } from '../../../gpu';
@@ -91,17 +92,14 @@ export async function runWebGpuCurveGeometryPass(
 		`${projectionShaderSource}\n${curveGeometryShaderSource}`,
 	);
 	const pipeline = await createWebGpuComputePipeline(input.context.device, shaderModule);
-	const bindGroup = input.context.device.createBindGroup({
-		layout: pipeline.getBindGroupLayout(0),
-		entries: [
-			{ binding: 0, resource: { buffer: dispatchResources.curveControlPointsEcef.buffer } },
-			{ binding: 1, resource: { buffer: dispatchResources.curveThetaRadians.buffer } },
-			{ binding: 2, resource: { buffer: dispatchResources.curveSpeedRatio.buffer } },
-			{ binding: 3, resource: { buffer: dispatchResources.curveIds.buffer } },
-			{ binding: 4, resource: { buffer: dispatchResources.uniform.buffer } },
-			{ binding: 5, resource: { buffer: dispatchResources.curveVertexPositions.buffer } },
-		],
-	});
+	const bindGroup = createWebGpuBindGroup(input.context.device, pipeline, [
+		{ binding: 0, resource: { buffer: dispatchResources.curveControlPointsEcef.buffer } },
+		{ binding: 1, resource: { buffer: dispatchResources.curveThetaRadians.buffer } },
+		{ binding: 2, resource: { buffer: dispatchResources.curveSpeedRatio.buffer } },
+		{ binding: 3, resource: { buffer: dispatchResources.curveIds.buffer } },
+		{ binding: 4, resource: { buffer: dispatchResources.uniform.buffer } },
+		{ binding: 5, resource: { buffer: dispatchResources.curveVertexPositions.buffer } },
+	]);
 
 	const { timing } = await measureAndDispatchWebGpuComputePass(
 		'final-curves-precompute',

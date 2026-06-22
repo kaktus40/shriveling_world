@@ -31,6 +31,12 @@ export interface GlProjectionUniformValues {
 	readonly zCoefficient: number;
 }
 
+/** Transform feedback target binding used by the WebGL2 passes. */
+export interface GlTransformFeedbackTarget {
+	readonly index: number;
+	readonly buffer: WebGLBuffer | null;
+}
+
 /** Configures a VAO with a list of ARRAY_BUFFER vertex attribute bindings. */
 export function configureGlVertexArray(
 	gl: WebGL2RenderingContext,
@@ -53,6 +59,16 @@ export function configureGlVertexArray(
 	}
 	gl.bindBuffer(gl.ARRAY_BUFFER, null);
 	gl.bindVertexArray(null);
+}
+
+/** Binds or clears one list of transform-feedback buffers. */
+export function configureGlTransformFeedbackTargets(
+	gl: WebGL2RenderingContext,
+	targets: readonly GlTransformFeedbackTarget[],
+): void {
+	for (const target of targets) {
+		gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, target.index, target.buffer);
+	}
 }
 
 /** Writes the canonical projection transition uniforms used by the WebGL2 geometry passes. */

@@ -21,7 +21,7 @@ import {
 	type ProjectionSettings,
 	projectionModeToIndex,
 } from '$lib/shared/math';
-import { writeGlProjectionUniforms } from '../shared/resource-helpers';
+import { configureGlTransformFeedbackTargets, writeGlProjectionUniforms } from '../shared/resource-helpers';
 
 export interface WebGl2FinalConesPassInput {
 	readonly gl: WebGL2RenderingContext;
@@ -165,7 +165,9 @@ export async function runWebGl2FinalConePass(
 				{ index: 2, buffer: dispatchResources.townBoundaryEcefBuffer, size: 4, type: input.gl.FLOAT, divisor: 1 },
 			]);
 			input.gl.bindVertexArray(dispatchResources.vertexArray);
-			input.gl.bindBufferBase(input.gl.TRANSFORM_FEEDBACK_BUFFER, 0, dispatchResources.finalConeGeometryEcefBuffer);
+			configureGlTransformFeedbackTargets(input.gl, [
+				{ index: 0, buffer: dispatchResources.finalConeGeometryEcefBuffer },
+			]);
 			input.gl.bindTransformFeedback(input.gl.TRANSFORM_FEEDBACK, transformFeedback);
 			input.gl.enable(input.gl.RASTERIZER_DISCARD);
 			input.gl.beginTransformFeedback(input.gl.POINTS);
@@ -173,7 +175,9 @@ export async function runWebGl2FinalConePass(
 			input.gl.endTransformFeedback();
 			input.gl.disable(input.gl.RASTERIZER_DISCARD);
 			input.gl.bindTransformFeedback(input.gl.TRANSFORM_FEEDBACK, null);
-			input.gl.bindBufferBase(input.gl.TRANSFORM_FEEDBACK_BUFFER, 0, null);
+			configureGlTransformFeedbackTargets(input.gl, [
+				{ index: 0, buffer: null },
+			]);
 			input.gl.bindVertexArray(null);
 			input.gl.finish();
 		},
