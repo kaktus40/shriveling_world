@@ -15,6 +15,7 @@ import type {
 	ComputeInput,
 	ComputeOptions,
 	ComputeResult,
+	ComputeProgressEvent,
 	ComputeStage,
 	StageTiming,
 } from '../core';
@@ -85,13 +86,30 @@ export class WebGpuComputeBackend implements ComputeBackend {
 		selection?: ComputeProfileSelection,
 	): Promise<ComputeResult> {
 		const context = await this.ensureContext();
+		const emitProgress = (event: ComputeProgressEvent): void => {
+			options.onProgress?.(event);
+		};
 		const delegatedSelection: ComputeProfileSelection =
 			selection ?? {
 				selected: 'webgpu',
 				fallbackUsed: false,
 				capabilities: webgpuCapabilities(true),
 			};
+		emitProgress({
+			stage: 'csv-ingestion',
+			scope: 'ingestion',
+			profile: this.profile,
+			status: 'started',
+			detail: 'Delegating dataset ingestion to the CPU reference backend.',
+		});
 		const result = await this.#cpuBackend.computeFrame(input, options, delegatedSelection);
+		emitProgress({
+			stage: 'prepared-dataset',
+			scope: 'precompute',
+			profile: this.profile,
+			status: 'completed',
+			detail: 'CPU reference data is ready for WebGPU passes.',
+		});
 		
 		if ((options as any)._invalidateStatic) {
 			this.#resources?.staticInvariants?.clear();
@@ -128,19 +146,48 @@ export class WebGpuComputeBackend implements ComputeBackend {
 			: null;
 
 		if (options.curve?.enabled === true && result.staticTown && result.curveGeometry) {
+			emitProgress({
+				stage: 'final-curves-precompute',
+				scope: 'precompute',
+				profile: this.profile,
+				status: 'started',
+				detail: 'Dispatching WebGPU curve geometry pass.',
+			});
 			const curvePass = await runWebGpuCurveGeometryPass({
 				context,
 				result,
 				options,
 				resources,
 				usage: getGpuBufferUsage(),
+				onProgress: (detail) =>
+					emitProgress({
+						stage: 'final-curves-precompute',
+						scope: 'precompute',
+						profile: this.profile,
+						status: 'started',
+						detail,
+					}),
 			});
 			extraTimings.push(curvePass.timing);
 			compareDiagnostics.push(...curvePass.diagnostics);
+			emitProgress({
+				stage: 'final-curves-precompute',
+				scope: 'precompute',
+				profile: this.profile,
+				status: 'completed',
+				detail: 'WebGPU curve geometry pass completed.',
+			});
 		}
 
 		for (const geojsonRun of result.geojsonRuns) {
 			// Boundary/Clipping pass
+			emitProgress({
+				stage: 'geojson-boundary-raycast',
+				scope: 'precompute',
+				profile: this.profile,
+				status: 'started',
+				detail: 'Dispatching WebGPU boundary and final geometry passes.',
+			});
 			const boundaryPass = await runWebGpuBoundaryStages(
 				context,
 				result,
@@ -160,6 +207,14 @@ export class WebGpuComputeBackend implements ComputeBackend {
 					townBoundaryAngular: boundaryPass.townBoundaryAngular,
 					townBoundaryEcef: boundaryPass.townBoundaryEcef,
 					options,
+					onProgress: (detail) =>
+						emitProgress({
+							stage: 'final-cones-precompute',
+							scope: 'precompute',
+							profile: this.profile,
+							status: 'started',
+							detail,
+						}),
 				});
 				extraTimings.push(finalConesPass.timing);
 				compareDiagnostics.push(...finalConesPass.diagnostics);
@@ -169,6 +224,13 @@ export class WebGpuComputeBackend implements ComputeBackend {
 				extraTimings.push(...boundaryPass.extraTimings);
 			}
 			compareDiagnostics.push(...boundaryPass.diagnostics);
+			emitProgress({
+				stage: 'final-cones-precompute',
+				scope: 'precompute',
+				profile: this.profile,
+				status: 'completed',
+				detail: 'WebGPU final cone and country passes completed.',
+			});
 		}
 
 		return {

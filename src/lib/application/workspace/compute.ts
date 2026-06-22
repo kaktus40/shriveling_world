@@ -6,6 +6,7 @@ import {
 	type ComputeSession,
 	type ComputeBenchmarkReport,
 	type ComputeConeIntersectionStrategy,
+	type ComputeProgressEvent,
 	type ComputeProfile,
 	type ComputeProfileSelection,
 	type ComputeResult,
@@ -44,6 +45,7 @@ export interface WorkspaceComputeRequest {
 	projectionSettings?: ProjectionSettings;
 	projectionStartSettings?: ProjectionSettings;
 	projectionEndSettings?: ProjectionSettings;
+	onProgress?: (event: ComputeProgressEvent) => void;
 	curve?: {
 		enabled?: boolean;
 		year?: number;
@@ -108,6 +110,7 @@ export async function computeWorkspaceDataset(
 							endSettings: request.projectionEndSettings ?? request.projectionSettings,
 						}
 						: undefined,
+				onProgress: request.onProgress,
 				rawCone: {
 						shape: coneOptions.shape,
 						azimuthSampleCount: coneOptions.azimuthSampleCount,

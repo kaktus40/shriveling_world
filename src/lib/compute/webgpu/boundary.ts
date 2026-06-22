@@ -23,6 +23,15 @@ export async function runWebGpuBoundaryStages(
 	finalCountries?: ComputeResult['geojsonRuns'][number]['finalCountries'];
 }> {
 	const shouldRun = (stage: ComputeStage) => !options.passFilter || options.passFilter.includes(stage);
+	const emitProgress = (stage: ComputeStage, detail: string): void => {
+		options.onProgress?.({
+			stage,
+			scope: 'precompute',
+			profile: 'webgpu',
+			status: 'started',
+			detail,
+		});
+	};
 	if (!shouldRun('geojson-boundary-raycast')) {
 		return {
 			timing: {
@@ -49,6 +58,7 @@ export async function runWebGpuBoundaryStages(
 	let extraTimings = boundaryPass.extraTimings ? [...boundaryPass.extraTimings] : undefined;
 	let diagnostics = [...boundaryPass.diagnostics];
 	if (!finalCountries && shouldRun('final-countries-precompute')) {
+		emitProgress('final-countries-precompute', 'Preparing WebGPU final countries sub-pass.');
 		const finalCountriesPass = await runWebGpuFinalCountriesPass({
 			context,
 			geojsonRun,
@@ -56,6 +66,15 @@ export async function runWebGpuBoundaryStages(
 			options: {
 				...options,
 				projection,
+			},
+			onProgress: (detail) => {
+				options.onProgress?.({
+					stage: 'final-countries-precompute',
+					scope: 'precompute',
+					profile: 'webgpu',
+					status: 'started',
+					detail,
+				});
 			},
 		});
 		finalCountries = finalCountriesPass.finalCountries;

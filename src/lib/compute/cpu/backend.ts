@@ -31,6 +31,7 @@ import {
 	type ComputeBackendDescriptor,
 	type ComputeBackendRegistry,
 	type ComputeBenchmarkReport,
+	type ComputeProgressEvent,
 	type ComputeCapabilities,
 	type ComputeInput,
 	type ComputeOptions,
@@ -68,6 +69,9 @@ export class CpuComputeBackend implements ComputeBackend {
 		}
 
 		const sourceFiles = [...input.sourceFiles];
+		const emitProgress = (event: ComputeProgressEvent): void => {
+			options.onProgress?.(event);
+		};
 		const { value: inspectedFiles, timing: csvTiming } = measureStage(
 			'csv-ingestion',
 			'ingestion',
@@ -76,6 +80,13 @@ export class CpuComputeBackend implements ComputeBackend {
 		);
 		const diagnostics: DatasetDiagnostic[] = [];
 		const timings: StageTiming[] = [csvTiming];
+		emitProgress({
+			stage: 'csv-ingestion',
+			scope: 'ingestion',
+			profile: this.profile,
+			status: 'completed',
+			detail: 'Dataset files have been ingested.',
+		});
 
 		const { value: manifest, timing: manifestTiming } = measureStage(
 			'dataset-manifest',
@@ -85,6 +96,13 @@ export class CpuComputeBackend implements ComputeBackend {
 		);
 		timings.push(manifestTiming);
 		diagnostics.push(...manifest.diagnostics);
+		emitProgress({
+			stage: 'dataset-manifest',
+			scope: 'ingestion',
+			profile: this.profile,
+			status: 'completed',
+			detail: 'Dataset manifest has been validated.',
+		});
 
 		if (!manifest.valid) {
 			throw new Error(`Dataset manifest is invalid: ${JSON.stringify(manifest.diagnostics, null, 2)}`);
@@ -106,6 +124,13 @@ export class CpuComputeBackend implements ComputeBackend {
 
 		timings.push(assemblyTiming);
 		diagnostics.push(...baseNetwork.diagnostics);
+		emitProgress({
+			stage: 'base-network-assembly',
+			scope: 'ingestion',
+			profile: this.profile,
+			status: 'completed',
+			detail: 'Base network has been assembled.',
+		});
 
 		const { value: preparedDataset, timing: preparedTiming } = measureStage(
 			'prepared-dataset',
@@ -115,6 +140,13 @@ export class CpuComputeBackend implements ComputeBackend {
 		);
 		timings.push(preparedTiming);
 		diagnostics.push(...preparedDataset.diagnostics);
+		emitProgress({
+			stage: 'prepared-dataset',
+			scope: 'precompute',
+			profile: this.profile,
+			status: 'completed',
+			detail: 'Prepared dataset snapshot is ready.',
+		});
 		const hasFilter = Array.isArray(options.passFilter);
 		const inFilter = (stage: string) => !hasFilter || (options.passFilter as readonly string[]).includes(stage as any);
 		const finalConeRestrictionMode = options.finalConeRestrictionMode ?? 'country-and-cones';
@@ -143,6 +175,13 @@ export class CpuComputeBackend implements ComputeBackend {
 		let staticTown: StaticTownPrecompute | undefined;
 		let annualCache: ReturnType<typeof createComputeAnnualCache> | null = null;
 		if (needStaticTown) {
+			emitProgress({
+				stage: 'static-town-precompute',
+				scope: 'precompute',
+				profile: this.profile,
+				status: 'started',
+				detail: 'Building static-town data shared by all years.',
+			});
 			const staticTimingResult = await measureAsyncStage(
 				'static-town-precompute',
 				'precompute',
@@ -169,6 +208,13 @@ export class CpuComputeBackend implements ComputeBackend {
 			);
 			staticTown = staticTimingResult.value;
 			timings.push(staticTimingResult.timing);
+			emitProgress({
+				stage: 'static-town-precompute',
+				scope: 'precompute',
+				profile: this.profile,
+				status: 'completed',
+				detail: 'Static-town data has been prepared.',
+			});
 
 			const annualCacheKey = createComputeAnnualCacheKey({
 				sourceFiles,
@@ -192,6 +238,13 @@ export class CpuComputeBackend implements ComputeBackend {
 			Number.isFinite(dynamicYear) &&
 			(inFilter('dynamic-town-precompute') || needRawCones || needConeIntersections || needFinalCones || needFinalCurves)
 		) {
+			emitProgress({
+				stage: 'dynamic-town-precompute',
+				scope: 'precompute',
+				profile: this.profile,
+				status: 'started',
+				detail: `Reusing yearly data for ${dynamicYear}.`,
+			});
 			const dynamicTiming = measureStage(
 				'dynamic-town-precompute',
 				'precompute',
@@ -200,9 +253,23 @@ export class CpuComputeBackend implements ComputeBackend {
 			);
 			dynamicTown = dynamicTiming.value;
 			timings.push(dynamicTiming.timing);
+			emitProgress({
+				stage: 'dynamic-town-precompute',
+				scope: 'precompute',
+				profile: this.profile,
+				status: 'completed',
+				detail: `Year ${dynamicYear} cache entry is ready.`,
+			});
 		}
 
 		if (needRawCones && options.rawCone && dynamicTown && staticTown) {
+			emitProgress({
+				stage: 'raw-cones-precompute',
+				scope: 'precompute',
+				profile: this.profile,
+				status: 'started',
+				detail: 'Generating raw cone alphas and rim buffers.',
+			});
 			const rawConeTiming = await measureAsyncStage(
 				'raw-cones-precompute',
 				'precompute',
@@ -234,9 +301,23 @@ export class CpuComputeBackend implements ComputeBackend {
 			);
 			rawCones = rawConeTiming.value;
 			timings.push(rawConeTiming.timing);
+			emitProgress({
+				stage: 'raw-cones-precompute',
+				scope: 'precompute',
+				profile: this.profile,
+				status: 'completed',
+				detail: 'Raw cones are ready for intersection filtering.',
+			});
 		}
 
 		if (needConeIntersections && options.coneIntersection?.enabled !== false && rawCones && dynamicTown && staticTown) {
+			emitProgress({
+				stage: 'cone-intersections-precompute',
+				scope: 'interactive',
+				profile: this.profile,
+				status: 'started',
+				detail: 'Filtering cones against other cones.',
+			});
 			const coneIntersectionResult = await measureAsyncStage(
 				'cone-intersections-precompute',
 				'interactive',
@@ -272,6 +353,13 @@ export class CpuComputeBackend implements ComputeBackend {
 			);
 			coneIntersections = coneIntersectionResult.value;
 			timings.push(coneIntersectionResult.timing);
+			emitProgress({
+				stage: 'cone-intersections-precompute',
+				scope: 'interactive',
+				profile: this.profile,
+				status: 'completed',
+				detail: 'Cone intersections are ready.',
+			});
 		}
 
 		if (needFinalCountries) {
@@ -312,6 +400,13 @@ export class CpuComputeBackend implements ComputeBackend {
 						},
 					);
 					timings.push(finalCountriesTiming.timing);
+					emitProgress({
+						stage: 'final-countries-precompute',
+						scope: 'precompute',
+						profile: this.profile,
+						status: 'completed',
+						detail: 'Country geometry is ready for Babylon.',
+					});
 					return { ...geojsonRun, finalCountries: finalCountriesTiming.value };
 				}),
 			);
@@ -321,6 +416,13 @@ export class CpuComputeBackend implements ComputeBackend {
 			geojsonRuns = await Promise.all(
 				geojsonRuns.map(async (geojsonRun) => {
 					if (needFinalCones) {
+						emitProgress({
+							stage: 'final-cones-precompute',
+							scope: 'precompute',
+							profile: this.profile,
+							status: 'started',
+							detail: 'Building final cones with projection mix and country restrictions.',
+						});
 						const finalConesTiming = await measureAsyncStage(
 							'final-cones-precompute',
 							'precompute',
@@ -364,6 +466,13 @@ export class CpuComputeBackend implements ComputeBackend {
 							},
 						);
 						timings.push(finalConesTiming.timing);
+						emitProgress({
+							stage: 'final-cones-precompute',
+							scope: 'precompute',
+							profile: this.profile,
+							status: 'completed',
+							detail: 'Final cones are ready for Babylon meshes.',
+						});
 						geojsonRun = { ...geojsonRun, finalCones: finalConesTiming.value };
 					}
 					return geojsonRun;
@@ -372,6 +481,13 @@ export class CpuComputeBackend implements ComputeBackend {
 		}
 
 		if (options.curve?.enabled === true) {
+			emitProgress({
+				stage: 'final-curves-precompute',
+				scope: 'precompute',
+				profile: this.profile,
+				status: 'started',
+				detail: 'Preparing curve geometry with the selected projection mix.',
+			});
 			const curvePrecompute =
 				this.#curvePrecompute ?? annualCache?.curvePrecompute ?? createComputeAnnualCache(preparedDataset, staticTown as StaticTownPrecompute).curvePrecompute;
 			const curveGeometryResult = await measureAsyncStage(
@@ -415,6 +531,13 @@ export class CpuComputeBackend implements ComputeBackend {
 			curveGeometry = curveGeometryResult.value;
 			timings.push(curveGeometryResult.timing);
 			diagnostics.push(...tagDiagnostics(curvePrecompute.diagnostics, this.profile));
+			emitProgress({
+				stage: 'final-curves-precompute',
+				scope: 'precompute',
+				profile: this.profile,
+				status: 'completed',
+				detail: 'Curve geometry is ready for Babylon.',
+			});
 		}
 
 		const notes = ['CPU reference backend'];

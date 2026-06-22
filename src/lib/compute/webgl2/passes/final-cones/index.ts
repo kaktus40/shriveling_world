@@ -38,6 +38,7 @@ export interface WebGl2FinalConesPassInput {
 	readonly projectionStartSettings?: ProjectionSettings;
 	readonly projectionEndSettings?: ProjectionSettings;
 	readonly finalConeRestrictionMode?: 'raw' | 'country-only' | 'cones-only' | 'country-and-cones';
+	readonly onProgress?: (detail: string) => void;
 }
 
 export interface WebGl2FinalConesPassResult {
@@ -49,6 +50,9 @@ export interface WebGl2FinalConesPassResult {
 export async function runWebGl2FinalConePass(
 	input: WebGl2FinalConesPassInput,
 ): Promise<WebGl2FinalConesPassResult> {
+	const emitProgress = (detail: string): void => {
+		input.onProgress?.(detail);
+	};
 	const staticTown = input.result.staticTown;
 	if (!staticTown) {
 		return {
@@ -96,6 +100,7 @@ export async function runWebGl2FinalConePass(
 	}
 
 	const program = input.resources.programCache?.get('final-cones') ?? createFinalConesProgram(input.gl, finalConesVertexShaderSource);
+	emitProgress('Preparing WebGL2 final cones dispatch resources.');
 	const dispatchResources = createFinalConesDispatchResources(input.gl, program, {
 		rawConeRimEcef: input.rawConeRimEcefBuffer,
 		ciseledConeRimEcef: input.ciseledConeRimEcefBuffer,
@@ -118,6 +123,7 @@ export async function runWebGl2FinalConePass(
 		throw new Error('WebGL2 transform feedback allocation failed');
 	}
 
+	emitProgress('Dispatching WebGL2 final cones transform feedback pass.');
 	const { timing } = await measureAndRunWebGl2TransformFeedbackPass(
 		'final-cones-precompute',
 		'precompute',
@@ -165,6 +171,7 @@ export async function runWebGl2FinalConePass(
 	);
 
 	const diagnostics: DatasetDiagnostic[] = [];
+	emitProgress('Reading back WebGL2 final cones output.');
 	const finalReadback = readBackFloat32Buffer(
 		input.gl,
 		input.gl.TRANSFORM_FEEDBACK_BUFFER,
@@ -180,5 +187,6 @@ export async function runWebGl2FinalConePass(
 			),
 		);
 	}
+	emitProgress('WebGL2 final cones pass completed.');
 	return { timing, diagnostics };
 }

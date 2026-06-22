@@ -112,7 +112,7 @@ export async function loadAppPageState(
 			year: yearOptions[0] ?? summary.yearBegin,
 			cityIndex: 0,
 			cameraMode: 'orbit',
-			computeProfile: 'cpu',
+			computeProfile: 'webgpu',
 			projectionStart: 'none',
 			projectionEnd: 'none',
 			projectionPercent: 100,

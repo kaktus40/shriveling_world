@@ -23,6 +23,15 @@ export async function runWebGl2BoundaryStages(
 	finalCountries?: ComputeResult['geojsonRuns'][number]['finalCountries'];
 }> {
 	const shouldRun = (stage: ComputeStage) => !options.passFilter || options.passFilter.includes(stage);
+	const emitProgress = (stage: ComputeStage, detail: string): void => {
+		options.onProgress?.({
+			stage,
+			scope: stage === 'final-cones-precompute' ? 'precompute' : 'precompute',
+			profile: 'webgl2',
+			status: 'started',
+			detail,
+		});
+	};
 	if (!shouldRun('geojson-boundary-raycast')) {
 		return {
 			timing: {
@@ -49,11 +58,21 @@ export async function runWebGl2BoundaryStages(
 	let extraTimings = boundaryPass.extraTimings ? [...boundaryPass.extraTimings] : undefined;
 	let diagnostics = [...boundaryPass.diagnostics];
 	if (!finalCountries && shouldRun('final-countries-precompute')) {
+		emitProgress('final-countries-precompute', 'Preparing WebGL2 final countries sub-pass.');
 		const finalCountriesPass = await runWebGl2FinalCountriesPass({
 			gl: gl,
 			geojsonRun,
 			resources,
 			projection,
+			onProgress: (detail) => {
+				options.onProgress?.({
+					stage: 'final-countries-precompute',
+					scope: 'precompute',
+					profile: 'webgl2',
+					status: 'started',
+					detail,
+				});
+			},
 		});
 		finalCountries = finalCountriesPass.finalCountries;
 		extraTimings = [...(extraTimings ?? []), finalCountriesPass.timing];
@@ -61,6 +80,7 @@ export async function runWebGl2BoundaryStages(
 	}
 
 	if (ciseledConeRimEcefBuffer && geojsonRun.finalCones && shouldRun('final-cones-precompute')) {
+		emitProgress('final-cones-precompute', 'Preparing WebGL2 final cones sub-pass.');
 		const finalPass = await runWebGl2FinalConePass({
 			gl,
 			result,
@@ -81,6 +101,15 @@ export async function runWebGl2BoundaryStages(
 			projectionPercent: projection?.percent,
 			projectionStartSettings: projection?.startSettings ?? projection?.settings,
 			projectionEndSettings: projection?.endSettings ?? projection?.settings,
+			onProgress: (detail) => {
+				options.onProgress?.({
+					stage: 'final-cones-precompute',
+					scope: 'precompute',
+					profile: 'webgl2',
+					status: 'started',
+					detail,
+				});
+			},
 		});
 		return {
 			timing: boundaryPass.timing,

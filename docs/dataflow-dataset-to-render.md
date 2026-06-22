@@ -25,6 +25,7 @@ Le contrat cible de la couche pays est détaillé dans
 - FinalCurves: curveVertexPositions (Float32Array) — display-space curve geometry
 - Render adapter: buildAppConeMeshDescriptors / buildAppCountryMeshDescriptors / buildAppCurveMeshDescriptors convert the final buffers into Babylon meshes
 - App IHM: the projection rail only reveals the settings required by the selected projection at each end of the mix. Hidden parameters remain internal to the projection contract and do not clutter the user interface.
+- App IHM: the loading modal is shown only for explicit dataset validation; year and projection changes reuse the warm runtime without reopening a modal.
 
 2) Types clés (qualifiés)
 - Float32Array: vecteurs/positions en mètres (ECEF) ou radians selon le contexte
@@ -129,6 +130,8 @@ Le contrat cible de la couche pays est détaillé dans
 - Year change: reuse the year-keyed DynamicTown cache, then replay from rawCones -> coneIntersections -> finalCones -> finalCountries -> finalCurves (if curves enabled). Strategy: keep staticTown cached; debounce year changes (current replay delay 80ms) to coalesce rapid steps.
 - Projection change: only finalCones, finalCountries and finalCurves need re-projection (start/end projection settings applied in the final stage). If projection only, avoid re-running intersections/raw cones/staticTown.
 - Small UI interactions (camera, selection) should not trigger compute; only rebind render descriptors to existing final data.
+- The Babylon viewport starts without a visible globe shell. The globe and atmosphere are shown only after a dataset is available and renderable geometry has been loaded.
+- The runtime is warmed on mount, so the browser GPU kernels stay alive between year and projection replays.
 - The Babylon viewport starts without a visible globe shell. The globe and atmosphere are shown only after a dataset is available and renderable geometry has been loaded.
 
 7) Suggestions pour fluidité (regroupement et coalescing)

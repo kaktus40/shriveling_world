@@ -81,8 +81,8 @@ session each.
 
 As long as the route remains mounted:
 
-- the session should be prewarmed on mount so the available browser GPU
-  backends are ready before the first user-driven recomputation;
+- the compute session is warmed on mount so the browser GPU backends are ready
+  before the first replay;
 - the backend should stay warm;
 - edits that belong to one interaction, such as the year rail or the
   projection rail, should be coalesced before the replay request is fired;
@@ -98,14 +98,16 @@ As long as the route remains mounted:
 - cone and curve refreshes triggered by the same year/projection interaction
   should stay on the same replay request so the renderer receives a coherent
   updated frame without an extra runtime pass;
+- the loading modal is only tied to explicit dataset loading and must not
+  appear for year or projection replays;
 - the country-boundary decision remains a final-stage concern and does not
   force a return to the boundary raycast when only the country limit flag
   changes;
 - the curve geometry slice is replayed from its own final stage when the curve
   controls or the selected year / projection slice change.
- - Babylon support probing must use a throwaway canvas and never consume the
-   render canvas itself, otherwise the viewport can self-sabotage its own
-   context creation.
+- Babylon support probing must use a throwaway canvas and never consume the
+  render canvas itself, otherwise the viewport can self-sabotage its own
+  context creation.
 
 ## Runtime Notes
 

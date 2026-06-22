@@ -30,6 +30,7 @@ export interface WebGpuCurveGeometryPassInput {
 	readonly options: ComputeOptions;
 	readonly resources: WebGpuComputeResources;
 	readonly usage: GpuBufferUsageFlags;
+	readonly onProgress?: (detail: string) => void;
 }
 
 export interface WebGpuCurveGeometryPassResult {
@@ -42,6 +43,9 @@ export interface WebGpuCurveGeometryPassResult {
 export async function runWebGpuCurveGeometryPass(
 	input: WebGpuCurveGeometryPassInput,
 ): Promise<WebGpuCurveGeometryPassResult> {
+	const emitProgress = (detail: string): void => {
+		input.onProgress?.(detail);
+	};
 	const staticTown = input.result.staticTown;
 	const curveGeometry = input.result.curveGeometry;
 	if (!staticTown || !curveGeometry) {
@@ -95,6 +99,7 @@ export async function runWebGpuCurveGeometryPass(
 		{ binding: 5, resource: { buffer: dispatchResources.curveVertexPositions.buffer } },
 	]);
 
+	emitProgress('Dispatching WebGPU curve geometry compute pass.');
 	const { timing } = await measureAndDispatchWebGpuComputePass(
 		'final-curves-precompute',
 		'precompute',
@@ -110,6 +115,7 @@ export async function runWebGpuCurveGeometryPass(
 		},
 	);
 
+	emitProgress('Reading back WebGPU curve geometry output.');
 	const diagnostics: DatasetDiagnostic[] = [];
 	const readback = await readBackFloat32Buffer(
 		input.context.device,
@@ -127,6 +133,7 @@ export async function runWebGpuCurveGeometryPass(
 	}
 
 	diagnostics.push(...tagDiagnostics(curvePrecompute.diagnostics, 'webgpu'));
+	emitProgress('WebGPU curve geometry pass completed.');
 	return { timing, diagnostics, curveVertexPositions: dispatchResources.curveVertexPositions };
 }
 

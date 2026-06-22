@@ -5,6 +5,7 @@
 	import type { AppModuleKey } from '$lib/components/app/app-modules';
 	import AppMeasurementPanel from '$lib/components/app/AppMeasurementPanel.svelte';
 	import AppMeasurementViewport from '$lib/components/app/AppMeasurementViewport.svelte';
+	import AppLoadingModal from '$lib/components/app/AppLoadingModal.svelte';
 	import AppQueryPanel from '$lib/components/app/AppQueryPanel.svelte';
 	import AppProjectionRail from '$lib/components/app/AppProjectionRail.svelte';
 	import AppYearRail from '$lib/components/app/AppYearRail.svelte';
@@ -32,7 +33,7 @@
 	import { collectAppQueryMatchedCityIndexes } from '$lib/application/app/query';
 	import { loadAppSceneCompute } from '$lib/application/app/compute';
 	import { createReplayScheduler } from '$lib/application/replay';
-	import type { ComputeProfile } from '$lib/compute';
+	import type { ComputeProfile, ComputeProgressEvent, ComputeStage } from '$lib/compute';
 	import {
 		createDefaultQueryTree,
 		createQueryController,
@@ -45,6 +46,54 @@
 	import type { WorkspaceComputeResult } from '$lib/application/workspace';
 	import type { WorkspaceCitySummary } from '$lib/application/workspace';
 
+	interface AppLoadingStep {
+		readonly title: string;
+		readonly detail: string;
+	}
+
+	const APP_LOADING_STEPS: readonly AppLoadingStep[] = [
+		{
+			title: 'Confirm dataset',
+			detail: 'Freeze the selected dataset choice before loading starts.',
+		},
+		{
+			title: 'Read dataset archive',
+			detail: 'Fetch the archive and extract the dataset payload from storage.',
+		},
+		{
+			title: 'Build workspace snapshot',
+			detail: 'Recreate the city graph, yearly selections, and query snapshot from the dataset.',
+		},
+		{
+			title: 'Reset transient tools',
+			detail: 'Clear measurement, query, and camera state before compute results are rebuilt.',
+		},
+		{
+			title: 'Run initial compute',
+			detail: 'Execute the active year and projection mix on the selected profile.',
+		},
+		{
+			title: 'Assemble render payloads',
+			detail: 'Convert compute results into Babylon-ready geometry, textures, and labels.',
+		},
+	];
+
+	const LOAD_STAGE_STEP_INDEX: Partial<Record<ComputeStage, number>> = {
+		'csv-ingestion': 1,
+		'dataset-manifest': 1,
+		'base-network-assembly': 2,
+		'prepared-dataset': 2,
+		'static-town-precompute': 4,
+		'dynamic-town-precompute': 4,
+		'raw-cones-precompute': 4,
+		'cone-intersections-precompute': 4,
+		'geojson-boundary-precompute': 4,
+		'geojson-boundary-raycast': 4,
+		'final-countries-precompute': 4,
+		'final-cones-precompute': 4,
+		'final-curves-precompute': 4,
+	};
+
 	export let data: {
 		datasets: string[];
 	};
@@ -52,10 +101,11 @@
 	let appState: AppPageState | null = null;
 	let workspaceCompute: WorkspaceComputeResult | null = null;
 	let selectedDataset = '';
+	let pendingDataset = '';
 	let selectedYear = 0;
 	let selectedCityIndex = 0;
 	let cameraMode: AppCameraMode = 'orbit';
-	let selectedComputeProfile: ComputeProfile = 'cpu';
+	let selectedComputeProfile: ComputeProfile = 'webgpu';
 	let projectionStart: AppProjectionMode = 'none';
 	let projectionEnd: AppProjectionMode = 'none';
 	let projectionPercent = 100;
@@ -70,6 +120,7 @@
 	let queryController: QueryController | null = null;
 	let measurementSelection: AppMeasurementSelection = createDefaultAppMeasurementSelection(0);
 	let loading = false;
+	let loadingStatus = '';
 	let warmingYear: number | null = null;
 	let errorMessage = '';
 	let selectedCity: WorkspaceCitySummary | null = null;
@@ -79,7 +130,9 @@
 	let queryCityIds: readonly number[] = [];
 	let queryCityCodes: readonly number[] = [];
 	let measurementSummary: AppMeasurementSummary | null = null;
-	let activeModule: AppModuleKey | null = null; // start with scene closed
+	let activeModule: AppModuleKey | null = null;
+	let loadingStepIndex = -1;
+	let loadingStepDetail = '';
 
 	let computeSession = createWorkspaceComputeSession();
 	const appComputeReplay = createReplayScheduler(() => {
@@ -93,12 +146,31 @@
 	$: queryCityCodes = appState?.cities.map((city) => city.cityCode) ?? [];
 	$: measurementSummary = buildAppMeasurementSummary(appState, measurementSelection);
 
+	function setLoadingStep(stepIndex: number, detail?: string): void {
+		loadingStepIndex = stepIndex;
+		loadingStepDetail = detail ?? APP_LOADING_STEPS[stepIndex]?.detail ?? '';
+		loadingStatus = APP_LOADING_STEPS[stepIndex]?.title ?? '';
+	}
+
+	function handleComputeProgress(event: ComputeProgressEvent): void {
+		if (!loading) {
+			return;
+		}
+		const stepIndex = LOAD_STAGE_STEP_INDEX[event.stage];
+		if (stepIndex === undefined) {
+			return;
+		}
+		const baseDetail = APP_LOADING_STEPS[stepIndex]?.detail ?? '';
+		const statusPrefix = event.status === 'started' ? 'In progress' : 'Completed';
+		setLoadingStep(stepIndex, `${statusPrefix}: ${event.detail || baseDetail}`);
+	}
+
 	onMount(() => {
 		queryWorker = createQueryWorkerClient();
 		// restore persisted compute profile selection if present
 		try {
 			const stored = localStorage.getItem('computeProfile');
-			if (stored === 'cpu' || stored === 'webgl2' || stored === 'webgpu') {
+			if (stored === 'webgl2' || stored === 'webgpu') {
 				selectedComputeProfile = stored;
 			}
 		} catch {}
@@ -149,17 +221,22 @@
 		};
 	});
 
-	async function reloadApp(): Promise<void> {
-		if (!selectedDataset) {
+	async function reloadApp(datasetName: string = pendingDataset): Promise<void> {
+		if (!datasetName) {
 			return;
 		}
 
 		loading = true;
+		setLoadingStep(0, `Validating ${datasetName} and locking the selection.`);
 		warmingYear = null;
 		errorMessage = '';
 		try {
-			const loaded = await loadAppPageState(fetch, selectedDataset);
+			setLoadingStep(1, `Reading ${datasetName} and extracting the archived dataset.`);
+			const loaded = await loadAppPageState(fetch, datasetName);
+			setLoadingStep(2, 'Rebuilding the workspace snapshot, city graph, and query inputs.');
 			appState = loaded;
+			selectedDataset = datasetName;
+			pendingDataset = datasetName;
 			selectedYear = loaded.selection.year;
 			selectedCityIndex = loaded.selection.cityIndex;
 			cameraMode = loaded.selection.cameraMode;
@@ -175,6 +252,7 @@
 			queryResult = null;
 			queryError = '';
 			queryController?.reset();
+			setLoadingStep(3, 'Resetting measurement, query, and camera state.');
 			await reloadAppCompute(loaded, selectedYear);
 		} catch (error) {
 			appState = null;
@@ -185,12 +263,14 @@
 			errorMessage = error instanceof Error ? error.message : String(error);
 		} finally {
 			loading = false;
+			loadingStatus = '';
+			loadingStepIndex = -1;
+			loadingStepDetail = '';
 		}
 	}
 
 	async function reloadAppCompute(state: AppPageState, year: number): Promise<void> {
 		const requestId = ++computeRequestId;
-		loading = true;
 		warmingYear = year;
 		errorMessage = '';
 		try {
@@ -202,6 +282,7 @@
 				projectionPercent,
 				projectionStartSettings,
 				projectionEndSettings,
+				onProgress: handleComputeProgress,
 			}, computeSession);
 			if (requestId !== computeRequestId) {
 				return;
@@ -215,20 +296,17 @@
 			errorMessage = error instanceof Error ? error.message : String(error);
 		} finally {
 			if (requestId === computeRequestId) {
-				loading = false;
 				warmingYear = null;
 			}
 		}
 	}
 
 	function handleDatasetChange(next: string): void {
-		if (next === selectedDataset) {
-			return;
-		}
-		selectedDataset = next;
-		if (selectedDataset) {
-			void reloadApp();
-		}
+		pendingDataset = next;
+	}
+
+	function handleDatasetValidate(): void {
+		void reloadApp(pendingDataset);
 	}
 
 	function handleYearChange(next: number): void {
@@ -350,6 +428,7 @@
 	}
 
 	function resetScene(): void {
+		pendingDataset = selectedDataset || appState?.selection.datasetName || pendingDataset;
 		selectedYear = appState?.selection.year ?? selectedYear;
 		selectedCityIndex = appState?.selection.cityIndex ?? selectedCityIndex;
 		cameraMode = appState?.selection.cameraMode ?? 'orbit';
@@ -393,6 +472,7 @@
 		{showCityLabels}
 		{queryMatchedCityIndexes}
 		{loading}
+		{loadingStatus}
 		{selectedCity}
 		onCityIndexChange={handleCityIndexChange}
 		onYearChange={handleYearChange}
@@ -415,6 +495,7 @@
 			{appState}
 			datasets={data.datasets}
 			{selectedDataset}
+			{pendingDataset}
 			{selectedCityIndex}
 			{cameraMode}
 			{selectedComputeProfile}
@@ -423,8 +504,10 @@
 			{projectionPercent}
 			{showCityLabels}
 			{loading}
+			{loadingStatus}
 			{selectedCity}
 			onDatasetChange={handleDatasetChange}
+			onDatasetValidate={handleDatasetValidate}
 			onCityIndexChange={handleCityIndexChange}
 			onCameraModeChange={handleCameraModeChange}
 			onComputeProfileChange={handleComputeProfileChange}
@@ -480,9 +563,19 @@
 		/>
 	</div>
 
+	<AppLoadingModal
+		open={loading}
+		title="Loading dataset"
+		status={loadingStatus}
+		steps={APP_LOADING_STEPS}
+		currentStepIndex={loadingStepIndex}
+		currentDetail={loadingStepDetail}
+	/>
+
 	<AppMeasurementViewport
 		measurementSummary={measurementSummary}
 		{loading}
+		open={activeModule === 'measurement'}
 		onFocusPoint={(cityIndex) => {
 			selectedCityIndex = cityIndex;
 			measurementSelection = setAppMeasurementFocusCity(measurementSelection, cityIndex);

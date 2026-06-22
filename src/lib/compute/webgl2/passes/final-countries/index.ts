@@ -27,6 +27,7 @@ export interface WebGl2FinalCountriesPassInput {
 	readonly geojsonRun: ComputeResult['geojsonRuns'][number];
 	readonly resources: WebGl2ComputeResources;
 	readonly projection?: ComputeProjectionOptions;
+	readonly onProgress?: (detail: string) => void;
 }
 
 /** Output contract for the WebGL2 final-country stage. */
@@ -40,6 +41,9 @@ export interface WebGl2FinalCountriesPassResult {
 export async function runWebGl2FinalCountriesPass(
 	input: WebGl2FinalCountriesPassInput,
 ): Promise<WebGl2FinalCountriesPassResult> {
+	const emitProgress = (detail: string): void => {
+		input.onProgress?.(detail);
+	};
 	const countryGeometries = input.geojsonRun.boundaryPrecompute.countryGeometries;
 	const projection = normalizeProjectionTransition(input.projection);
 	const startSettings = projection.startSettings ?? projection.settings ?? DEFAULT_PROJECTION_SETTINGS;
@@ -89,6 +93,7 @@ export async function runWebGl2FinalCountriesPass(
 	const projectedExpected = computeFinalCountryPrecomputeCpu(input.geojsonRun.boundaryPrecompute, projection).countryGeometries;
 	const expectedVertices = flattenCountryVertices(projectedExpected);
 
+	emitProgress('Dispatching WebGL2 final countries transform feedback pass.');
 	const { timing } = await measureAndRunWebGl2TransformFeedbackPass(
 		'final-countries-precompute',
 		'precompute',
@@ -126,6 +131,7 @@ export async function runWebGl2FinalCountriesPass(
 	);
 
 	const diagnostics: DatasetDiagnostic[] = [];
+	emitProgress('Reading back WebGL2 final countries output.');
 	const readback = readBackFloat32Buffer(
 		gl,
 		gl.TRANSFORM_FEEDBACK_BUFFER,
@@ -136,6 +142,7 @@ export async function runWebGl2FinalCountriesPass(
 	if (readback) {
 		diagnostics.push(...compareFloat32Buffers('webgl2-final-country-vertices', expectedVertices, readback));
 	}
+	emitProgress('WebGL2 final countries pass completed.');
 
 	const finalCountryGeometries = rebuildCountryGeometries(countryGeometries, projectedVertices);
 	return {

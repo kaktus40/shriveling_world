@@ -27,6 +27,8 @@ Objectifs:
   entre `workspace` et `app` selon l effet du controle.
 - Les modules visibles dans `app` s ouvrent par icone de bord d ecran; le nom du
   module apparait au survol de l icone, puis le panneau s ouvre au clic.
+- Le panneau de mesure, souvent percu comme une fenetre "Tools", reste cache
+  au demarrage et n apparait que lorsque le module de mesure est active.
 - Les changements structurels declenchent une invalidation explicite.
 - Les changements purement visuels re-renderisent seulement la scene.
 - Les actions export/import restent des boutons explicites.
@@ -54,6 +56,16 @@ Elle doit rester simple:
 - requeteur de surface pour accentuer ou masquer des cones;
 - outils de mesure surimprimes;
 - export rapide si necessaire.
+
+La grande fenetre "Application" dans le viewport est le cockpit de lecture de
+la scene. Elle resume l etat courant du dataset, du profil, de la projection et
+du chargement sans servir de panneau de configuration principal. Elle doit
+rester lisible, informative et passive: les controles vivent dans le dock et
+les rails, pas dans cette zone.
+L utilisateur peut masquer cette fenetre par un clic sur sa croix de
+fermeture. Elle se rouvre automatiquement lors d un nouveau chargement de
+dataset, puis reste cachable sans revenir sur les replays de l annee ou de la
+projection.
 
 ### 2. `workspace`
 
@@ -125,6 +137,10 @@ Elle est repartie entre `workspace` et `app`:
 - changement purement visuel:
   - met a jour la scene;
   - ne modifie pas le precalcul.
+- chargement de dataset:
+  - affiche une modale de progression detaillee;
+  - montre les etapes deja effectuees, l etape courante et les etapes restantes;
+  - ne doit pas reapparaitre lors des changements d annee ou de projection.
 
 ### Regles D Ergonomie
 

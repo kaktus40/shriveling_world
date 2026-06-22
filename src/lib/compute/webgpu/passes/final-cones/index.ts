@@ -31,6 +31,7 @@ export interface WebGpuFinalConesPassInput {
     readonly townBoundaryAngular: GpuBufferAllocation;
     readonly townBoundaryEcef: GpuBufferAllocation;
     readonly options: any; // ComputeOptions
+    readonly onProgress?: (detail: string) => void;
 }
 
 export interface WebGpuFinalConesPassResult {
@@ -43,10 +44,14 @@ export interface WebGpuFinalConesPassResult {
 export async function runWebGpuFinalConesPass(
     input: WebGpuFinalConesPassInput,
 ): Promise<WebGpuFinalConesPassResult> {
+    const emitProgress = (detail: string): void => {
+        input.onProgress?.(detail);
+    };
     const { device, queue } = input.context;
     const usage = getGpuBufferUsage();
     
     // Shader compilation
+    emitProgress('Preparing WebGPU final cones pipeline.');
     const shaderModule = resolveWebGpuShaderModule(
         device,
         input.resources.shaderModuleCache,
@@ -114,6 +119,7 @@ export async function runWebGpuFinalConesPass(
         { binding: 6, resource: { buffer: finalConeGeometryEcef } },
     ]);
 
+	emitProgress('Dispatching WebGPU final cones compute pass.');
 	const { timing } = await measureAndDispatchWebGpuComputePass(
 		'final-cones-precompute',
 		'precompute',
@@ -129,6 +135,7 @@ export async function runWebGpuFinalConesPass(
 		},
 	);
 
+    emitProgress('WebGPU final cones pass completed.');
     return {
         timing,
         diagnostics: [],

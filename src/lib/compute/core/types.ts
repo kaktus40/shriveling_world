@@ -163,6 +163,15 @@ export interface ComputeProjectionOptions {
 	readonly endSettings?: ProjectionSettings;
 }
 
+/** One progress update emitted by the compute runtime. */
+export interface ComputeProgressEvent {
+	readonly stage: ComputeStage;
+	readonly scope: ComputeStageScope;
+	readonly profile: ComputeProfile;
+	readonly status: 'started' | 'completed';
+	readonly detail: string;
+}
+
 /** Options shared by the current compute stack compatibility surface. */
 export interface ComputeOptions extends ComputeBoundaryOptions, ComputePrecomputeOptions {
 	readonly profileRequest?: ComputeProfileRequest;
@@ -173,6 +182,7 @@ export interface ComputeOptions extends ComputeBoundaryOptions, ComputePrecomput
 	readonly projection?: ComputeProjectionOptions;
 	/** Optional filter of stages to run during this computeFrame. When present, only stages listed will be executed. */
 	readonly passFilter?: readonly ComputeStage[];
+	readonly onProgress?: (event: ComputeProgressEvent) => void;
 }
 
 /** Result of one boundary-oriented compute frame while the current compatibility vocabulary remains in place. */

@@ -18,9 +18,13 @@ The document covers the live runtime used by `workspace` and `app`:
 - CPU prepares the canonical dataset and the yearly dynamic cache;
 - WebGPU and WebGL2 keep a persistent compute session alive for the route
   lifetime when the backend is available;
+- the compute session is warmed on mount so browser kernels stay ready before
+  the first user-driven replay;
 - `final-cones`, `final-countries` and `final-curves` are the final display-oriented stages;
 - country display is finalized by `final-countries`.
 - The Babylon viewport starts without a visible globe shell; the globe and atmosphere are revealed only after a dataset is loaded and renderable geometry exists.
+- The loading modal is reserved for explicit dataset validation. Year and
+  projection changes must reuse the live runtime without reopening a modal.
 
 ## End-To-End Order After A Dataset Change
 
@@ -40,6 +44,10 @@ the top. The cached state from the previous dataset is not reusable.
 11. Recompute `final-countries-precompute`.
 12. Recompute `final-curves-precompute`.
 13. Create, update, or dispose Babylon meshes and overlays.
+
+The live runtime stays alive after the dataset load. Year and projection
+changes only refresh the affected inputs and replay the downstream stages; they
+do not restart the loading flow.
 
 ## What Each Stage Contributes
 
@@ -164,6 +172,7 @@ The final emission contract is canonical and Babylon-ready.
 The app projection rail only exposes the parameters needed by the selected
 projection at each end of the mix; the remaining settings stay internal to the
 projection contract.
+The loading modal does not appear again when year or projection sliders move.
 
 ### 11. Babylon Rendering
 
@@ -198,6 +207,9 @@ the pipeline.
 - The country and cone meshes keep the historical world-map texture contract:
   UVs are derived from geographic coordinates and the Babylon materials reuse
   the shared earth map texture.
+- The dataset loading modal is not reused for replay interactions; the compute
+  session remains warm and the meshes are refreshed silently on year or
+  projection changes.
 
 This keeps Babylon on the presentation side: it owns allocation, update, and
 disposal of meshes, but never the calculation of the geometry itself.

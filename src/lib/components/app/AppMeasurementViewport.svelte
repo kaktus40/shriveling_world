@@ -3,6 +3,7 @@
 
 	export let measurementSummary: AppMeasurementSummary | null = null;
 	export let loading = false;
+	export let open = false;
 	export let onFocusPoint: (cityIndex: number) => void = () => undefined;
 
 	let hovered = false;
@@ -49,6 +50,7 @@
 </script>
 
 <section
+	class:hidden={!open}
 	class:expanded={hovered}
 	class="measurement-viewport"
 	role="group"
@@ -126,6 +128,10 @@
 		display: flex;
 		flex-direction: column;
 		gap: 0.55rem;
+	}
+
+	.hidden {
+		display: none;
 	}
 
 	.measurement-viewport:hover,

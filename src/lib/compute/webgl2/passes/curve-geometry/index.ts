@@ -25,6 +25,7 @@ export interface WebGl2CurveGeometryPassInput {
 	readonly result: ComputeResult;
 	readonly options: ComputeOptions;
 	readonly resources: WebGl2ComputeResources;
+	readonly onProgress?: (detail: string) => void;
 }
 
 export interface WebGl2CurveGeometryPassResult {
@@ -36,6 +37,9 @@ export interface WebGl2CurveGeometryPassResult {
 export async function runWebGl2CurveGeometryPass(
 	input: WebGl2CurveGeometryPassInput,
 ): Promise<WebGl2CurveGeometryPassResult> {
+	const emitProgress = (detail: string): void => {
+		input.onProgress?.(detail);
+	};
 	const staticTown = input.result.staticTown;
 	const curveGeometry = input.result.curveGeometry;
 	if (!staticTown || !curveGeometry) {
@@ -81,6 +85,7 @@ export async function runWebGl2CurveGeometryPass(
 			gl,
 			composeWebGl2VertexShaderSource(projectionWebGl2ShaderSource, curveGeometryVertexShaderSource),
 		);
+	emitProgress('Preparing WebGL2 curve geometry dispatch resources.');
 	const dispatchResources = createCurveGeometryDispatchResources(gl, program, {
 		...curveInput,
 		earthRadiusMeters: EARTH_RADIUS_METERS,
@@ -99,6 +104,7 @@ export async function runWebGl2CurveGeometryPass(
 		throw new Error('WebGL2 transform feedback allocation failed');
 	}
 
+	emitProgress('Dispatching WebGL2 curve geometry transform feedback pass.');
 	const { timing } = await measureAndRunWebGl2TransformFeedbackPass(
 		'final-curves-precompute',
 		'precompute',
@@ -140,6 +146,7 @@ export async function runWebGl2CurveGeometryPass(
 	);
 
 	const diagnostics: DatasetDiagnostic[] = [];
+	emitProgress('Reading back WebGL2 curve geometry output.');
 	const readback = readBackFloat32Buffer(
 		gl,
 		gl.TRANSFORM_FEEDBACK_BUFFER,
@@ -157,6 +164,7 @@ export async function runWebGl2CurveGeometryPass(
 	}
 
 	diagnostics.push(...tagDiagnostics(curvePrecompute.diagnostics, 'webgl2'));
+	emitProgress('WebGL2 curve geometry pass completed.');
 	return { timing, diagnostics };
 }
 

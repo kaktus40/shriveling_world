@@ -7,6 +7,7 @@ import type { ComputeSession } from '$lib/compute';
 import type { WorkspaceDatasetSnapshot } from '$lib/application/workspace';
 import { APP_DEFAULT_PROJECTION_SETTINGS, blendProjectionSettings } from './projection';
 import type { ProjectionMode, ProjectionSettings } from '$lib/shared/math';
+import type { ComputeProgressEvent } from '$lib/compute';
 
 /** Input used by the operational app to refresh real computed geometry. */
 export interface AppSceneComputeRequest {
@@ -19,6 +20,7 @@ export interface AppSceneComputeRequest {
 	readonly projectionPercent?: number;
 	readonly projectionStartSettings?: ProjectionSettings;
 	readonly projectionEndSettings?: ProjectionSettings;
+	readonly onProgress?: (event: ComputeProgressEvent) => void;
 }
 
 /**
@@ -51,6 +53,7 @@ export async function loadAppSceneCompute(
 			),
 			projectionStartSettings: request.projectionStartSettings ?? APP_DEFAULT_PROJECTION_SETTINGS,
 			projectionEndSettings: request.projectionEndSettings ?? APP_DEFAULT_PROJECTION_SETTINGS,
+			onProgress: request.onProgress,
 			curve: {
 				enabled: true,
 				year: request.year,

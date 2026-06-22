@@ -30,6 +30,7 @@ export interface WebGpuFinalCountriesPassInput {
 	readonly geojsonRun: ComputeResult['geojsonRuns'][number];
 	readonly resources: WebGpuComputeResources;
 	readonly options?: ComputeOptions;
+	readonly onProgress?: (detail: string) => void;
 }
 
 /** Output contract for the WebGPU final-country stage. */
@@ -43,6 +44,9 @@ export interface WebGpuFinalCountriesPassResult {
 export async function runWebGpuFinalCountriesPass(
 	input: WebGpuFinalCountriesPassInput,
 ): Promise<WebGpuFinalCountriesPassResult> {
+	const emitProgress = (detail: string): void => {
+		input.onProgress?.(detail);
+	};
 	const countryGeometries = input.geojsonRun.boundaryPrecompute.countryGeometries;
 	if (countryGeometries.length <= 0) {
 		return {
@@ -87,6 +91,7 @@ export async function runWebGpuFinalCountriesPass(
 
 	const totalVertexFloats = countryGeometries.reduce((sum, geometry) => sum + geometry.vertices.length, 0);
 
+	emitProgress('Dispatching WebGPU final countries compute pass.');
 	const { timing } = await measureAndDispatchWebGpuComputePass(
 		'final-countries-precompute',
 		'precompute',
@@ -103,6 +108,7 @@ export async function runWebGpuFinalCountriesPass(
 	);
 
 	const diagnostics: DatasetDiagnostic[] = [];
+	emitProgress('Reading back WebGPU final countries output.');
 	const vertexReadback = (
 		totalVertexFloats > 0 ? await readBackFloat32Buffer(device, resources.outputVertices.buffer, totalVertexFloats) : new Float32Array(0)
 	) ?? new Float32Array(0);
@@ -116,6 +122,7 @@ export async function runWebGpuFinalCountriesPass(
 		countryGeometries,
 		vertexReadback.length > 0 ? vertexReadback : projectCountryVertices(sourceVertices, projection),
 	);
+	emitProgress('WebGPU final countries pass completed.');
 
 	return {
 		timing,

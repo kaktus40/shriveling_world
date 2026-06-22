@@ -13,6 +13,7 @@ import type {
         ComputeInput,
         ComputeOptions,
         ComputeResult,
+        ComputeProgressEvent,
         StageTiming,
 } from '../core';
 import type { DatasetDiagnostic } from '../../domain/data';
@@ -61,6 +62,9 @@ export class WebGl2ComputeBackend implements ComputeBackend {
 	        selection?: ComputeProfileSelection,
 	): Promise<ComputeResult> {
 	        this.#ciseledConeRimEcefBuffer = null;
+	        const emitProgress = (event: ComputeProgressEvent): void => {
+	                options.onProgress?.(event);
+	        };
 	        const available = await this.ensureAvailable();
 	        if (!available) {
 	                throw new Error('WebGL2 compute backend unavailable: no WebGL2 context could be created');
@@ -70,9 +74,23 @@ export class WebGl2ComputeBackend implements ComputeBackend {
 			selection ?? {
 				selected: 'webgl2',
 				fallbackUsed: false,
-				capabilities: webgl2Capabilities(true),
-			};
+			capabilities: webgl2Capabilities(true),
+		};
+		emitProgress({
+			stage: 'csv-ingestion',
+			scope: 'ingestion',
+			profile: this.profile,
+			status: 'started',
+			detail: 'Delegating dataset ingestion to the CPU reference backend.',
+		});
 		const result = await this.#cpuBackend.computeFrame(input, options, delegatedSelection);
+		emitProgress({
+			stage: 'prepared-dataset',
+			scope: 'precompute',
+			profile: this.profile,
+			status: 'completed',
+			detail: 'CPU reference data is ready for WebGL2 passes.',
+		});
 
 		const dynamicYear = options.dynamicYear ?? result.preparedDataset.speedTimeline.span.beginYear;
 		const cachedAnnualRim = this.#annualCiseledRimCache.get(dynamicYear);
@@ -92,17 +110,46 @@ export class WebGl2ComputeBackend implements ComputeBackend {
 			this.#annualCiseledRimCache.set(dynamicYear, result.coneIntersections.ciseledConeRimEcef);
 		}
 		if (options.curve?.enabled === true && result.staticTown && result.curveGeometry) {
+			emitProgress({
+				stage: 'final-curves-precompute',
+				scope: 'precompute',
+				profile: this.profile,
+				status: 'started',
+				detail: 'Dispatching WebGL2 curve geometry pass.',
+			});
 			const curvePass = await runWebGl2CurveGeometryPass({
 				gl: this.ensureGl(),
 				result,
 				options,
 				resources,
+				onProgress: (detail) =>
+					emitProgress({
+						stage: 'final-curves-precompute',
+						scope: 'precompute',
+						profile: this.profile,
+						status: 'started',
+						detail,
+					}),
 			});
 			extraTimings.push(curvePass.timing);
 			compareDiagnostics.push(...curvePass.diagnostics);
+			emitProgress({
+				stage: 'final-curves-precompute',
+				scope: 'precompute',
+				profile: this.profile,
+				status: 'completed',
+				detail: 'WebGL2 curve geometry pass completed.',
+			});
 		}
 
 		for (const geojsonRun of result.geojsonRuns) {
+			emitProgress({
+				stage: 'geojson-boundary-raycast',
+				scope: 'precompute',
+				profile: this.profile,
+				status: 'started',
+				detail: 'Dispatching WebGL2 boundary and final geometry passes.',
+			});
 			const boundaryPass = await runWebGl2BoundaryStages(
 				this.ensureGl(),
 				result,
@@ -118,6 +165,13 @@ export class WebGl2ComputeBackend implements ComputeBackend {
 				extraTimings.push(...boundaryPass.extraTimings);
 			}
 			compareDiagnostics.push(...boundaryPass.diagnostics);
+			emitProgress({
+				stage: 'final-cones-precompute',
+				scope: 'precompute',
+				profile: this.profile,
+				status: 'completed',
+				detail: 'WebGL2 final cone and country passes completed.',
+			});
 		}
 
 		return {

@@ -19,13 +19,14 @@
 	export let selectedYearLabel: number | string = '';
 	export let selectedCityIndex = 0;
 	export let cameraMode: AppCameraMode = 'orbit';
-	export let selectedComputeProfile: 'cpu' | 'webgl2' | 'webgpu' = 'cpu';
+	export let selectedComputeProfile: 'cpu' | 'webgl2' | 'webgpu' = 'webgpu';
 	export let projectionStart: AppProjectionMode = 'none';
 	export let projectionEnd: AppProjectionMode = 'none';
 	export let projectionPercent = 100;
 	export let projectionStartSettings: ProjectionSettings;
 	export let projectionEndSettings: ProjectionSettings;
 	export let warmingYear: number | null = null;
+	export let loadingStatus = '';
 	export let measurementSelection: AppMeasurementSelection;
 	export let queryMatchedCityIndexes: readonly number[] = [];
 	export let loading = false;
@@ -39,6 +40,8 @@
 	let canvas: HTMLCanvasElement | null = null;
 	let controller: AppSceneController | null = null;
 	let sceneError: string | null = null;
+	let applicationInfoOpen = false;
+	let activeDatasetName = '';
 
 	const getSceneState = (): AppSceneState => ({
 		appState,
@@ -55,6 +58,14 @@
 		showCityLabels,
 		queryMatchedCityIndexes,
 	});
+
+	$: {
+		const datasetName = appState?.selection.datasetName ?? '';
+		if (datasetName !== activeDatasetName) {
+			activeDatasetName = datasetName;
+			applicationInfoOpen = datasetName.length > 0;
+		}
+	}
 
 	onMount(() => {
 		const canvasElement = canvas;
@@ -134,41 +145,58 @@
 		</div>
 	</div>
 
-	<div class="scene-info">
-		<h1>Application</h1>
-		<p>
-			The renderer consumes ready-to-display geometry. Use the edge dock and the projection rails
-			to adjust the dataset, camera and first interaction level without collapsing the scene.
-		</p>
-		<ul>
-			<li>{appState ? `${appState.summary.cityCount} cities loaded` : 'No dataset loaded yet'}</li>
-			<li>{appState ? `${appState.summary.edgeCount} edges ready` : 'Waiting for compute data'}</li>
-			<li>
-				{workspaceCompute?.result.geojsonRuns.reduce((count, run) => count + (run.finalCones ? 1 : 0), 0) ?? 0}
-				final cone layer(s)
-			</li>
-			<li>{workspaceCompute?.result.curveGeometry ? 'Curve layer ready' : 'Curve layer pending'}</li>
-			<li>{APP_PROJECTION_LABELS[projectionStart]} to {APP_PROJECTION_LABELS[projectionEnd]} at {projectionPercent}%</li>
-			{#if projectionStartSettings !== projectionEndSettings}
-				<li>Split projection settings active</li>
-			{/if}
-			{#if warmingYear !== null}
-				<li>Warming year {warmingYear}</li>
-			{/if}
-			<li>{showCityLabels ? 'City labels visible' : 'City labels hidden'}</li>
-			<li>{queryMatchedCityIndexes.length} query match(es)</li>
-			<li>
-				{measurementSummary?.centralAngleDegrees == null
-					? 'Measurement plane pending'
-					: `A/O/B ${measurementSummary.centralAngleDegrees.toFixed(2)}°`}
-			</li>
-			<li>Selection index {selectedCityIndex}</li>
-			<li>Keyboard: `+/-` zoom, `[`/`]` year, `1/2/3` camera mode</li>
-		</ul>
-	</div>
+	{#if applicationInfoOpen}
+		<div class="scene-info" role="region" aria-label="Application summary">
+			<header class="scene-info-head">
+				<div>
+					<h1>Application</h1>
+					<p>
+						The renderer consumes ready-to-display geometry. Use the edge dock and the projection
+						rails to adjust the dataset, camera and first interaction level without collapsing the scene.
+					</p>
+				</div>
+				<button
+					type="button"
+					class="scene-info-close"
+					aria-label="Hide application summary"
+					on:click={() => (applicationInfoOpen = false)}
+				>
+					×
+				</button>
+			</header>
+			<ul>
+				<li>{appState ? `${appState.summary.cityCount} cities loaded` : 'No dataset loaded yet'}</li>
+				<li>{appState ? `${appState.summary.edgeCount} edges ready` : 'Waiting for compute data'}</li>
+				<li>
+					{workspaceCompute?.result.geojsonRuns.reduce((count, run) => count + (run.finalCones ? 1 : 0), 0) ?? 0}
+					final cone layer(s)
+				</li>
+				<li>{workspaceCompute?.result.curveGeometry ? 'Curve layer ready' : 'Curve layer pending'}</li>
+				<li>{APP_PROJECTION_LABELS[projectionStart]} to {APP_PROJECTION_LABELS[projectionEnd]} at {projectionPercent}%</li>
+				{#if projectionStartSettings !== projectionEndSettings}
+					<li>Split projection settings active</li>
+				{/if}
+				{#if warmingYear !== null}
+					<li>Warming year {warmingYear}</li>
+				{/if}
+				<li>{showCityLabels ? 'City labels visible' : 'City labels hidden'}</li>
+				<li>{queryMatchedCityIndexes.length} query match(es)</li>
+				<li>
+					{measurementSummary?.centralAngleDegrees == null
+						? 'Measurement plane pending'
+						: `A/O/B ${measurementSummary.centralAngleDegrees.toFixed(2)}°`}
+				</li>
+				<li>Selection index {selectedCityIndex}</li>
+				<li>Keyboard: `+/-` zoom, `[`/`]` year, `1/2/3` camera mode</li>
+			</ul>
+		</div>
+	{/if}
 
 	{#if loading}
-		<div class="scene-loading" role="status">Loading application dataset…</div>
+		<div class="scene-loading" role="status">
+			<strong>Loading dataset</strong>
+			<span>{loadingStatus || 'Preparing the dataset snapshot...'}</span>
+		</div>
 	{/if}
 
 	{#if sceneError}
@@ -245,6 +273,13 @@
 		box-shadow: 0 1rem 2rem rgba(0, 0, 0, 0.24);
 	}
 
+	.scene-info-head {
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 1rem;
+	}
+
 	.scene-info h1 {
 		margin: 0 0 0.4rem;
 		font-size: 1.45rem;
@@ -255,6 +290,25 @@
 		margin: 0;
 		color: #b6c8cb;
 		line-height: 1.5;
+	}
+
+	.scene-info-close {
+		border: 1px solid rgba(138, 168, 178, 0.24);
+		border-radius: 999px;
+		background: rgba(255, 255, 255, 0.04);
+		color: #e5efef;
+		width: 2rem;
+		height: 2rem;
+		flex: 0 0 auto;
+		cursor: pointer;
+		font: inherit;
+		line-height: 1;
+	}
+
+	.scene-info-close:hover,
+	.scene-info-close:focus-visible {
+		background: rgba(255, 255, 255, 0.08);
+		border-color: rgba(138, 168, 178, 0.38);
 	}
 
 	.scene-info ul {
@@ -277,6 +331,23 @@
 		font-size: 0.95rem;
 		letter-spacing: 0.05em;
 		text-transform: uppercase;
+	}
+
+	.scene-loading strong,
+	.scene-loading span {
+		display: block;
+	}
+
+	.scene-loading strong {
+		font-size: 0.95rem;
+	}
+
+	.scene-loading span {
+		font-size: 0.8rem;
+		letter-spacing: 0.02em;
+		text-transform: none;
+		color: #b6d0d3;
+		margin-top: 0.2rem;
 	}
 
 	.scene-error {

@@ -2,7 +2,6 @@
 	import {
 		APP_CAMERA_MODES,
 		APP_COMPUTE_PROFILE_LABELS,
-		APP_COMPUTE_PROFILES,
 		APP_PROJECTION_LABELS,
 		type AppCameraMode,
 		type AppPageState,
@@ -14,17 +13,20 @@
 	export let appState: AppPageState | null = null;
 	export let datasets: readonly string[] = [];
 	export let selectedDataset = '';
+	export let pendingDataset = '';
 	export let selectedCityIndex = 0;
 	export let cameraMode: AppCameraMode = 'orbit';
-	export let selectedComputeProfile: ComputeProfile = 'cpu';
+	export let selectedComputeProfile: ComputeProfile = 'webgpu';
 	export let projectionStart: AppProjectionMode = 'none';
 	export let projectionEnd: AppProjectionMode = 'equirectangular';
 	export let projectionPercent = 50;
 	export let showCityLabels = false;
 	export let loading = false;
+	export let loadingStatus = '';
 	export let selectedCity: WorkspaceCitySummary | null = null;
 	export let open = false;
 	export let onDatasetChange: (value: string) => void = () => undefined;
+	export let onDatasetValidate: () => void = () => undefined;
 	export let onCityIndexChange: (value: number) => void = () => undefined;
 	export let onCameraModeChange: (value: AppCameraMode) => void = () => undefined;
 	export let onComputeProfileChange: (value: ComputeProfile) => void = () => undefined;
@@ -50,11 +52,13 @@
 			<p class="eyebrow">Application controls</p>
 			<h2>Dataset and camera</h2>
 		</div>
-		<button type="button" class="action" on:click={onResetScene}>Reset scene</button>
+		<div class="actions">
+			<button type="button" class="action" on:click={onResetScene}>Reset scene</button>
+		</div>
 	</header>
 
 	<div class="teaser">
-		<span>{selectedDataset || 'No dataset selected'}</span>
+		<span>{pendingDataset === selectedDataset ? (selectedDataset || 'No dataset selected') : `${pendingDataset || 'No dataset selected'} (pending)`}</span>
 		<span>{selectedCity ? `${selectedCityIndex} · ${selectedCity.cityLabel}` : 'No city'}</span>
 		<span>{cameraModeLabels[cameraMode]}</span>
 		<span>{APP_COMPUTE_PROFILE_LABELS[selectedComputeProfile]}</span>
@@ -65,14 +69,18 @@
 	</div>
 
 	{#if !appState}
-		<div class="status-note" role="note">No dataset loaded. Choose one to open the scene.</div>
+		<div class="status-note" role="note">
+			{loading
+				? loadingStatus || 'Dataset loading in progress...'
+				: 'No dataset loaded. Choose one and validate it to open the scene.'}
+		</div>
 	{/if}
 
 	<div class="controls">
 		<label>
 			<span>Dataset</span>
 			<select
-				value={selectedDataset}
+				value={pendingDataset}
 				disabled={loading}
 				on:change={(event) =>
 					onDatasetChange((event.currentTarget as HTMLSelectElement).value)}
@@ -92,9 +100,8 @@
 				on:change={(event) =>
 					onComputeProfileChange((event.currentTarget as HTMLSelectElement).value as ComputeProfile)}
 			>
-				{#each APP_COMPUTE_PROFILES as profile}
-					<option value={profile}>{APP_COMPUTE_PROFILE_LABELS[profile]}</option>
-				{/each}
+				<option value="webgl2">{APP_COMPUTE_PROFILE_LABELS.webgl2}</option>
+				<option value="webgpu">{APP_COMPUTE_PROFILE_LABELS.webgpu}</option>
 			</select>
 		</label>
 
@@ -149,6 +156,18 @@
 		</label>
 	</div>
 
+	<div class="validation">
+		<button
+			type="button"
+			class="validate"
+			disabled={loading || !pendingDataset}
+			on:click={onDatasetValidate}
+		>
+			Load dataset
+		</button>
+		<p>Validate the selected dataset before opening the scene.</p>
+	</div>
+
 	<div class="hints">
 		<p>Use the edge dock to open this module.</p>
 		<p>Orbit camera, wheel zoom, city picking, and display blending are the first interaction level.</p>
@@ -177,6 +196,11 @@
 		justify-content: space-between;
 		align-items: flex-start;
 		gap: 0.75rem;
+	}
+
+	.actions {
+		display: flex;
+		justify-content: flex-end;
 	}
 
 	.eyebrow {
@@ -228,6 +252,11 @@
 		gap: 0.35rem;
 	}
 
+	.validation {
+		display: grid;
+		gap: 0.35rem;
+	}
+
 	.toggle {
 		display: inline-flex;
 		align-items: center;
@@ -242,6 +271,28 @@
 
 	.toggle input {
 		accent-color: #88d6d2;
+	}
+
+	.validate {
+		border: 1px solid rgba(138, 168, 178, 0.26);
+		border-radius: 0.8rem;
+		background: linear-gradient(180deg, rgba(35, 106, 104, 0.95), rgba(14, 51, 50, 0.95));
+		color: #f0fbfb;
+		padding: 0.65rem 0.9rem;
+		font: inherit;
+		font-weight: 700;
+		cursor: pointer;
+	}
+
+	.validate:disabled {
+		opacity: 0.5;
+		cursor: not-allowed;
+	}
+
+	.validation p {
+		margin: 0;
+		font-size: 0.8rem;
+		color: #aabdc1;
 	}
 
 	.teaser span,
