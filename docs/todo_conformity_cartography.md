@@ -41,6 +41,12 @@ Cette liste detaille les actions techniques restantes pour finaliser la branche 
 - [ ] **Reprise produit**
   - [ ] Consolider l’IHM `app` pour les pays, cônes et courbes.
   - [ ] Reprendre les tests e2e réduits sur les trois profils.
+  - [ ] Mettre à jour les tests e2e Playwright pour couvrir les kernels WebGL2 et WebGPU avec des datasets réduits.
+    - [ ] Prévoir au moins un scénario par profil pour `final-cones`, `final-countries` et `final-curves`.
+    - [ ] Vérifier l’initialisation des contextes sans chargement automatique de dataset.
+    - [ ] Utiliser des fixtures réduites pour rester compatibles avec le profil CPU et garder les temps de test bornés.
+    - [ ] Valider le replay année/projection et un contrôle de rendu minimal après chaque changement d’état.
+    - [ ] Couvrir les erreurs de compilation / readback shader sur WebGL2 et WebGPU.
   - [ ] Valider la fluidité des changements d’année et de projection après branchement complet.
 
 ---
@@ -66,7 +72,7 @@ Cette liste detaille les actions techniques restantes pour finaliser la branche 
   - [x] Introduire le contrat canonique final `final-countries-precompute` pour la sortie pays.
   - [x] Intégrer le résultat dans un contrat de phase canonique partagé, ou garder `country-projection` comme préparation interne si la projection pays ne doit plus rester un stage autonome.
   - [x] Supprimer les `any` restants et réconcilier le type de résultat avec le pipeline GeoJSON.
-  - [ ] **Test** : Vérifier la projection des sommets extrudés (Position vs UVs) après intégration du contrat de phase final.
+  - [x] **Test** : Vérifier la projection des sommets extrudés (Position vs UVs) après intégration du contrat de phase final.
 
 ---
 
