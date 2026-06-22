@@ -106,9 +106,9 @@ Ces composants constituent le chrome visuel de l'application Babylon. Ils gèren
 | `AppMeasurementPanel.svelte` | Affiche et pilote les outils de mesure 3D. |
 | `AppMeasurementViewport.svelte` | Rend le viewport secondaire dedie aux mesures. |
 | `AppModuleDock.svelte` | Propose le dock d'icones pour ouvrir les modules applicatifs. |
-| `AppProjectionRail.svelte` | Affiche le rail de projection et le variateur de mix cartographique, avec les parametres propres a chaque projection. |
+| `AppProjectionRail.svelte` | Affiche le rail de projection et le variateur de mix cartographique. Chaque projection n'expose que ses parametres utiles pour garder l'IHM lisible. |
 | `AppQueryPanel.svelte` | Gere l'interface de requete metier de l'application. |
-| `AppViewport.svelte` | Heberge le canvas Babylon et synchronise le rendu avec l'etat applicatif. |
+| `AppViewport.svelte` | Heberge le canvas Babylon et synchronise le rendu avec l'etat applicatif. Le viewport demarre sans globe visible tant qu'aucun dataset n'est charge. |
 | `AppYearRail.svelte` | Propose la barre horizontale de selection d'annee. |
 | `app-modules.ts` | Definie les modules visibles dans le dock applicatif. |
 

@@ -20,6 +20,7 @@ The document covers the live runtime used by `workspace` and `app`:
   lifetime when the backend is available;
 - `final-cones`, `final-countries` and `final-curves` are the final display-oriented stages;
 - country display is finalized by `final-countries`.
+- The Babylon viewport starts without a visible globe shell; the globe and atmosphere are revealed only after a dataset is loaded and renderable geometry exists.
 
 ## End-To-End Order After A Dataset Change
 
@@ -160,6 +161,9 @@ Responsibility:
 
 `final-countries-precompute` is the target final stage for the country layer.
 The final emission contract is canonical and Babylon-ready.
+The app projection rail only exposes the parameters needed by the selected
+projection at each end of the mix; the remaining settings stay internal to the
+projection contract.
 
 ### 11. Babylon Rendering
 
@@ -191,6 +195,9 @@ the pipeline.
 - Final geometry payloads are injected only after the compute chain reaches
   `final-cones-precompute`, `final-countries-precompute` and
   `final-curves-precompute`.
+- The country and cone meshes keep the historical world-map texture contract:
+  UVs are derived from geographic coordinates and the Babylon materials reuse
+  the shared earth map texture.
 
 This keeps Babylon on the presentation side: it owns allocation, update, and
 disposal of meshes, but never the calculation of the geometry itself.

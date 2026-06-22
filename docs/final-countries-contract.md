@@ -21,6 +21,9 @@ It should:
 - consume the selected projection start/end pair and their respective projection settings;
 - emit render-ready country vertices already projected in Babylon display
   space.
+- Only the projection parameters required by the selected projection mode
+  should be surfaced in the IHM; the rest remain part of the internal
+  projection contract.
 
 The final contract is now canonical. The country projection logic belongs to
 `final-countries` and must not be exposed as a separate runtime milestone.
@@ -74,6 +77,9 @@ Babylon should receive the country output through a dedicated adapter:
 - dispose obsolete meshes when the dataset changes;
 - update vertex payloads when year or projection changes only affect the final
   geometry.
+- The country meshes reuse the historical world-map texture contract:
+  geographic UVs are preserved and the shared earth map texture is used for
+  display.
 
 The renderer remains a consumer. It must not own the country projection logic.
 

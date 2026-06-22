@@ -92,6 +92,7 @@ export function createAppScene(
 		new Color3(0.03, 0.06, 0.08),
 	);
 	globe.material = globeMaterial;
+	globe.isVisible = Boolean(initialState.workspaceCompute?.result);
 
 	const atmosphere = MeshBuilder.CreateSphere(
 		'AppAtmosphere',
@@ -107,6 +108,7 @@ export function createAppScene(
 	);
 	atmosphere.material = atmosphereMaterial;
 	atmosphere.isPickable = false;
+	atmosphere.isVisible = Boolean(initialState.workspaceCompute?.result);
 
 	const cityMarkers = createAppCityMarkerController(scene);
 	const countryMeshes = createAppCountryMeshController(scene);
@@ -272,6 +274,9 @@ export function createAppScene(
 		const previousDatasetName = currentState.appState?.workspace.datasetName;
 		const previousCityCount = currentState.appState?.cities.length ?? 0;
 		currentState = nextState;
+		const hasDataset = Boolean(nextState.workspaceCompute?.result);
+		globe.isVisible = hasDataset;
+		atmosphere.isVisible = hasDataset;
 		if (
 			nextState.appState?.workspace.datasetName !== previousDatasetName ||
 			(nextState.appState?.cities.length ?? 0) !== previousCityCount

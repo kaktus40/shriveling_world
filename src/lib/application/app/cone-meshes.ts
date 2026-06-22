@@ -4,7 +4,7 @@ import {
         StandardMaterial,
         VertexData,
 } from '@babylonjs/core';
-import { applyAppStandardMaterial } from './materials';
+import { applyAppStandardMaterial, getAppEarthTexture } from './materials';
 import type { AppColor3, AppConeMeshDescriptor } from './render';
 
 /** Babylon adapter responsible for the cone meshes used by the operational app. */
@@ -51,7 +51,7 @@ export function createAppConeMeshController(scene: Scene): AppConeMeshController
 
         function createOrUpdateMesh(descriptor: AppConeMeshDescriptor, globalBuffer?: GPUBuffer | WebGLBuffer): void {
                 const sampleCount = descriptor.sampleCount;
-                if (sampleCount < 3 || descriptor.rimPoints.length < 3) {
+                if (sampleCount < 3 || descriptor.rimPoints.length < 3 || descriptor.uvs.length !== (sampleCount + 1) * 2) {
                         return;
                 }
                 if (typeof (scene as unknown as { getEngine?: () => unknown }).getEngine !== 'function') {
@@ -92,6 +92,7 @@ export function createAppConeMeshController(scene: Scene): AppConeMeshController
                 const vertexData = new VertexData();
                 vertexData.positions = Array.from(positions);
                 vertexData.indices = Array.from(indices);
+                vertexData.uvs = Array.from(descriptor.uvs);
                 vertexData.applyToMesh(mesh, false);
 
                 const material = new StandardMaterial(`ConeMaterial-${descriptor.name}`, scene);
@@ -127,5 +128,6 @@ function applyMaterial(material: StandardMaterial, color: AppColor3, opacity: nu
                 diffuseColor: color,
                 emissiveScale: 0.35,
                 alpha: opacity,
+                texture: getAppEarthTexture(material.getScene()),
         });
 }

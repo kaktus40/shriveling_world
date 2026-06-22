@@ -1,5 +1,5 @@
 import { Mesh, Scene, StandardMaterial, VertexData } from '@babylonjs/core';
-import { applyAppStandardMaterial } from './materials';
+import { applyAppStandardMaterial, getAppEarthTexture } from './materials';
 import type { AppColor3, AppCountryMeshDescriptor } from './render';
 
 /** Babylon adapter responsible for the filled country meshes used by the operational app. */
@@ -31,6 +31,7 @@ export function createAppCountryMeshController(scene: Scene): AppCountryMeshCont
 			emissiveScale: 0.22,
 			alpha: opacity,
 			backFaceCulling: false,
+			texture: getAppEarthTexture(scene),
 		});
 	}
 

@@ -24,6 +24,7 @@ Le contrat cible de la couche pays est détaillé dans
 - FinalCountries: countryGeometries[*].vertices — display-space country geometry already projected for Babylon
 - FinalCurves: curveVertexPositions (Float32Array) — display-space curve geometry
 - Render adapter: buildAppConeMeshDescriptors / buildAppCountryMeshDescriptors / buildAppCurveMeshDescriptors convert the final buffers into Babylon meshes
+- App IHM: the projection rail only reveals the settings required by the selected projection at each end of the mix. Hidden parameters remain internal to the projection contract and do not clutter the user interface.
 
 2) Types clés (qualifiés)
 - Float32Array: vecteurs/positions en mètres (ECEF) ou radians selon le contexte
@@ -75,6 +76,7 @@ Le contrat cible de la couche pays est détaillé dans
     - Finalizes the country display geometry after boundary clipping and start/end projection application
     - countryGeometries[*].vertices are already projected and can be injected directly into Babylon meshes
   - target GPU kernels: final-countries WGSL/GLSL produce the render-ready country vertices and follow the same replay rules as final-cones
+  - the country meshes keep the historical world-map texture contract: the vertices are UV-mapped from geographic coordinates and Babylon reuses the shared earth map texture
 
 - Final curves (similar path) -> CurveVertexBuffer (Float32Array positions)
   - final curve vertices are emitted in display space and can be copied directly into Babylon curve meshes
@@ -127,6 +129,7 @@ Le contrat cible de la couche pays est détaillé dans
 - Year change: reuse the year-keyed DynamicTown cache, then replay from rawCones -> coneIntersections -> finalCones -> finalCountries -> finalCurves (if curves enabled). Strategy: keep staticTown cached; debounce year changes (current replay delay 80ms) to coalesce rapid steps.
 - Projection change: only finalCones, finalCountries and finalCurves need re-projection (start/end projection settings applied in the final stage). If projection only, avoid re-running intersections/raw cones/staticTown.
 - Small UI interactions (camera, selection) should not trigger compute; only rebind render descriptors to existing final data.
+- The Babylon viewport starts without a visible globe shell. The globe and atmosphere are shown only after a dataset is available and renderable geometry has been loaded.
 
 7) Suggestions pour fluidité (regroupement et coalescing)
 - Cache staticTown indefinitely per dataset. Recompute only if dataset changes.

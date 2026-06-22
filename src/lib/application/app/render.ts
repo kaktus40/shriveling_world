@@ -54,9 +54,33 @@ export interface AppConeMeshDescriptor {
         readonly bufferOffset: number;
         readonly sampleCount: number;
         readonly rimPoints: readonly AppPoint3[];
+        readonly uvs: Float32Array;
 }
 
 const ecefScale = APP_GLOBE_RADIUS / EARTH_RADIUS_METERS;
+
+/** Converts one Babylon app-space point to an equirectangular texture coordinate. */
+export function appPointToWorldUv([x, y, z]: AppPoint3): readonly [number, number] {
+	const radius = Math.hypot(x, y, z);
+	if (radius <= 0) {
+		return [0.5, 0.5];
+	}
+	const longitude = Math.atan2(-y, x);
+	const latitude = Math.asin(Math.max(-1, Math.min(1, z / radius)));
+	return [longitude / (2 * Math.PI) + 0.5, latitude / Math.PI + 0.5];
+}
+
+/** Converts a sequence of Babylon app-space points to world-map UVs. */
+export function buildWorldUvsFromAppPoints(points: readonly AppPoint3[]): Float32Array {
+	const uvs = new Float32Array(points.length * 2);
+	for (let pointIndex = 0; pointIndex < points.length; pointIndex += 1) {
+		const [u, v] = appPointToWorldUv(points[pointIndex]);
+		const offset = pointIndex * 2;
+		uvs[offset] = u;
+		uvs[offset + 1] = v;
+	}
+	return uvs;
+}
 
 /** Converts one ECEF point in meters to the app globe space. */
 export function ecefToAppPoint(xMeters: number, yMeters: number, zMeters: number): AppPoint3 {
@@ -254,6 +278,17 @@ export function buildAppConeMeshDescriptors(
                         finalCones.finalConeGeometryEcef.subarray(bufferOffset, bufferOffset + sampleCount * 4),
                         ecefScale,
                 );
+                        const apex = projectAppGeographicPoint(
+                                city.longitudeRadians,
+                                city.latitudeRadians,
+                                0,
+                                projectionStart,
+                                projectionEnd,
+                                projectionPercent,
+                                projectionStartSettings,
+                                projectionEndSettings,
+                        );
+                        const uvs = buildWorldUvsFromAppPoints([apex, ...rimPoints]);
 
                         descriptors.push({
                                 name: `final-cones-${runIndex}-${geojsonRun.fileName}-${city.cityIndex}`,
@@ -261,19 +296,11 @@ export function buildAppConeMeshDescriptors(
                                 cityCode: city.cityCode,
                                 color: coneColor,
                                 opacity: coneOpacity,
-                                apex: projectAppGeographicPoint(
-                                        city.longitudeRadians,
-                                        city.latitudeRadians,
-                                        0,
-                                        projectionStart,
-                                        projectionEnd,
-                                        projectionPercent,
-                                        projectionStartSettings,
-                                        projectionEndSettings,
-                                ),
+                                apex,
                                 bufferOffset,
                                 sampleCount,
                                 rimPoints,
+                                uvs,
                         });
                 }
         }

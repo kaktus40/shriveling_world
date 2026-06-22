@@ -18,15 +18,54 @@
 		readonly min?: number;
 	}
 
-	const PROJECTION_FIELDS: readonly ProjectionField[] = [
-		{ key: 'globeRadius', label: 'Globe radius', step: 0.1, unit: 'scalar', min: 0.1 },
-		{ key: 'referenceLongitudeRadians', label: 'Reference longitude', step: 0.1, unit: 'deg' },
-		{ key: 'referenceLatitudeRadians', label: 'Reference latitude', step: 0.1, unit: 'deg' },
-		{ key: 'referenceHeightMeters', label: 'Reference height', step: 100, unit: 'm' },
-		{ key: 'standardParallel1Radians', label: 'Standard parallel 1', step: 0.1, unit: 'deg' },
-		{ key: 'standardParallel2Radians', label: 'Standard parallel 2', step: 0.1, unit: 'deg' },
-		{ key: 'zCoefficient', label: 'Z coefficient', step: 0.1, unit: 'scalar', min: 0 },
-	];
+	const PROJECTION_FIELDS: Record<ProjectionSettingKey, ProjectionField> = {
+		globeRadius: { key: 'globeRadius', label: 'Globe radius', step: 0.1, unit: 'scalar', min: 0.1 },
+		referenceLongitudeRadians: { key: 'referenceLongitudeRadians', label: 'Reference longitude', step: 0.1, unit: 'deg' },
+		referenceLatitudeRadians: { key: 'referenceLatitudeRadians', label: 'Reference latitude', step: 0.1, unit: 'deg' },
+		referenceHeightMeters: { key: 'referenceHeightMeters', label: 'Reference height', step: 100, unit: 'm' },
+		standardParallel1Radians: { key: 'standardParallel1Radians', label: 'Standard parallel 1', step: 0.1, unit: 'deg' },
+		standardParallel2Radians: { key: 'standardParallel2Radians', label: 'Standard parallel 2', step: 0.1, unit: 'deg' },
+		zCoefficient: { key: 'zCoefficient', label: 'Z coefficient', step: 0.1, unit: 'scalar', min: 0 },
+	};
+
+	const PROJECTION_MODE_FIELDS: Record<AppProjectionMode, readonly ProjectionField[]> = {
+		none: [],
+		equirectangular: [
+			PROJECTION_FIELDS.referenceLongitudeRadians,
+			PROJECTION_FIELDS.referenceLatitudeRadians,
+			PROJECTION_FIELDS.referenceHeightMeters,
+			PROJECTION_FIELDS.zCoefficient,
+		],
+		Mercator: [
+			PROJECTION_FIELDS.referenceLongitudeRadians,
+			PROJECTION_FIELDS.referenceHeightMeters,
+			PROJECTION_FIELDS.zCoefficient,
+		],
+		Winkel: [
+			PROJECTION_FIELDS.referenceLongitudeRadians,
+			PROJECTION_FIELDS.referenceLatitudeRadians,
+			PROJECTION_FIELDS.referenceHeightMeters,
+			PROJECTION_FIELDS.zCoefficient,
+		],
+		Eckert: [
+			PROJECTION_FIELDS.referenceLongitudeRadians,
+			PROJECTION_FIELDS.referenceHeightMeters,
+			PROJECTION_FIELDS.zCoefficient,
+		],
+		vanDerGrinten: [
+			PROJECTION_FIELDS.referenceLongitudeRadians,
+			PROJECTION_FIELDS.referenceHeightMeters,
+			PROJECTION_FIELDS.zCoefficient,
+		],
+		conicEquidistant: [
+			PROJECTION_FIELDS.referenceLongitudeRadians,
+			PROJECTION_FIELDS.referenceLatitudeRadians,
+			PROJECTION_FIELDS.referenceHeightMeters,
+			PROJECTION_FIELDS.standardParallel1Radians,
+			PROJECTION_FIELDS.standardParallel2Radians,
+			PROJECTION_FIELDS.zCoefficient,
+		],
+	};
 
 	export let projectionStart: AppProjectionMode = 'none';
 	export let projectionEnd: AppProjectionMode = 'none';
@@ -82,6 +121,10 @@
 				return 'Uses the shared reference origin, height and Z scaling.';
 		}
 	}
+
+	function visibleProjectionFields(mode: AppProjectionMode): readonly ProjectionField[] {
+		return PROJECTION_MODE_FIELDS[mode];
+	}
 </script>
 
 <section class="projection-rail" role="group" aria-label="Projection control">
@@ -107,7 +150,7 @@
 		{#if projectionStart !== 'none'}
 			<p class="hint">{projectionParameterSummary(projectionStart)}</p>
 			<div class="settings-grid">
-				{#each PROJECTION_FIELDS as field}
+				{#each visibleProjectionFields(projectionStart) as field}
 					<label class="setting">
 						<span>{field.label}</span>
 						<input
@@ -155,7 +198,7 @@
 		{#if projectionEnd !== 'none'}
 			<p class="hint">{projectionParameterSummary(projectionEnd)}</p>
 			<div class="settings-grid">
-				{#each PROJECTION_FIELDS as field}
+				{#each visibleProjectionFields(projectionEnd) as field}
 					<label class="setting">
 						<span>{field.label}</span>
 						<input
