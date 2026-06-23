@@ -4,11 +4,12 @@
 	export let open = false;
 	export let summary: DatasetLoadSummary | null = null;
 	export let title = 'Dataset summary';
+	export let dataTestId: string | null = null;
 	export let onClose: (() => void) | null = null;
 </script>
 
 {#if open && summary}
-	<div class="overlay" role="presentation">
+	<div class="overlay" role="presentation" data-testid={dataTestId ?? undefined}>
 		<div class="modal" role="dialog" aria-modal="true" aria-label={title}>
 			<p class="eyebrow">Load complete</p>
 			<h2>{title}</h2>

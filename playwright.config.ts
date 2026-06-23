@@ -4,7 +4,6 @@ import { defineConfig, devices } from '@playwright/test';
 const port = 4173;
 const baseURL = `http://127.0.0.1:${port}`;
 const braveExecutablePath = ['/usr/bin/brave', '/usr/bin/brave-browser'].find((path) => existsSync(path));
-const firefoxExecutablePath = ['/usr/bin/firefox'].find((path) => existsSync(path));
 
 export default defineConfig({
 	testDir: './tests/e2e',
@@ -42,14 +41,7 @@ export default defineConfig({
 		{
 			name: 'firefox',
 			use: {
-				...devices['Desktop Firefox'],
-				...(firefoxExecutablePath
-					? {
-							launchOptions: {
-								executablePath: firefoxExecutablePath
-							}
-						}
-					: {})
+				...devices['Desktop Firefox']
 			}
 		}
 	],

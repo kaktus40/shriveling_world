@@ -116,7 +116,13 @@
 
 <main class="app-shell" aria-label="Application shell">
 	<div class="toolbar">
-		<button class="load-button" type="button" on:click={loadReducedDataset} disabled={loading}>
+		<button
+			class="load-button"
+			type="button"
+			data-testid="load-reduced-dataset"
+			on:click={loadReducedDataset}
+			disabled={loading}
+		>
 			{loading ? 'Loading dataset...' : loadedDataset ? 'Reload reduced dataset' : 'Load reduced dataset'}
 		</button>
 	</div>
@@ -139,11 +145,17 @@
 
 	<AppCityPreviewPanel dataset={loadedDataset} />
 
-	<AppLoadingModal open={loading} title="Loading reduced dataset" steps={loadingSteps} />
+	<AppLoadingModal
+		open={loading}
+		title="Loading reduced dataset"
+		steps={loadingSteps}
+		dataTestId="dataset-loading-modal"
+	/>
 	<AppDatasetSummaryModal
 		open={summaryOpen}
 		summary={datasetSummary}
 		title="Reduced dataset summary"
+		dataTestId="dataset-summary-modal"
 		onClose={() => {
 			summaryOpen = false;
 		}}

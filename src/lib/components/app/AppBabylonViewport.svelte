@@ -427,7 +427,7 @@
 	});
 </script>
 
-<section class="viewport" bind:this={host} aria-label="Babylon city viewport">
+<section class="viewport" bind:this={host} aria-label="Babylon city viewport" data-testid="babylon-viewport">
 	<header class="viewport-header">
 		<div>
 			<p class="eyebrow">Babylon viewport</p>
@@ -447,7 +447,7 @@
 	</header>
 
 	<div class="canvas-shell">
-		<canvas bind:this={canvas} aria-label="Babylon 3D canvas"></canvas>
+		<canvas bind:this={canvas} aria-label="Babylon 3D canvas" data-testid="babylon-canvas"></canvas>
 		{#if !dataset}
 			<div class="empty-state">
 				<p>No dataset loaded yet.</p>

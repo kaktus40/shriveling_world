@@ -4,12 +4,13 @@
 	export let open = false;
 	export let steps: readonly LoadingStep[] = [];
 	export let title = 'Loading dataset';
+	export let dataTestId: string | null = null;
 
 	$: activeStep = steps.find((step) => step.state === 'active') ?? null;
 </script>
 
 {#if open}
-	<div class="overlay" role="presentation">
+	<div class="overlay" role="presentation" data-testid={dataTestId ?? undefined}>
 		<div class="modal" role="dialog" aria-modal="true" aria-label={title}>
 			<p class="eyebrow">Dataset load</p>
 			<h2>{title}</h2>
