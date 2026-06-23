@@ -1,6 +1,7 @@
 <script lang="ts">
 	export let runtimeReady = false;
 	export let dirtyTickThreshold = 0;
+	export let datasetKey: string | null = null;
 </script>
 
 <section class="panel" aria-label="Application landing state">
@@ -17,6 +18,9 @@
 		<span>Fluidity baseline only</span>
 		<span>{runtimeReady ? 'Runtime warm' : 'Runtime warming'}</span>
 		<span>{dirtyTickThreshold} tick gate</span>
+		{#if datasetKey}
+			<span>Dataset: {datasetKey}</span>
+		{/if}
 	</div>
 
 	<button type="button" disabled>Load dataset</button>

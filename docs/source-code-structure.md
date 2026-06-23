@@ -86,6 +86,18 @@ second coalesce les replays declenches par les changements d'etat.
 | `runtime.ts` | Encapsule la session compute persistante de l'application et conserve l'etat par profil. |
 | `replay.ts` | Coalesce les changements rapides d'etat avant de lancer un replay. |
 
+### `src/lib/application/app/`
+
+Ce sous-dossier rassemble le socle specifique a la page `app`: runtime
+persistant, dataset réduit de validation et helpers de demarrage de la
+surface.
+
+| Fichier | Rôle |
+| --- | --- |
+| `datasets.ts` | Fournit le dataset réduit de validation et son precompute. |
+| `index.ts` | Reexporte les helpers app. |
+| `runtime.ts` | Encapsule le cycle de vie du runtime persistant de la page application. |
+
 ### `src/lib/application/workspace/`
 
 Cette couche prepare les donnees de calcul de fond. Elle gere les catalogues de
@@ -159,6 +171,7 @@ et le viewport secondaire de mesure.
 | `AppViewport.svelte` | Heberge le canvas Babylon et synchronise le rendu avec l'etat applicatif. Le viewport demarre sans globe visible tant qu'aucun dataset n'est charge. |
 | `AppYearRail.svelte` | Propose la barre horizontale de selection d'annee. |
 | `app-modules.ts` | Definit les modules visibles dans le dock applicatif. |
+| `loading.ts` | Definit le contrat de progression de chargement partage par la modale. |
 
 ### `src/lib/components/query/`
 
@@ -695,6 +708,7 @@ principal.
 
 | Fichier | Rôle |
 | --- | --- |
+| `app-datasets.test.ts` | Verifie le dataset reduit et son precompute pour la page app. |
 | `replay.test.ts` | Verifie le scheduler de replay. |
 | `runtime.test.ts` | Verifie la session runtime persistante. |
 
