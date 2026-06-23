@@ -56,6 +56,9 @@ Elle doit rester simple:
 - requeteur de surface pour accentuer ou masquer des cones;
 - outils de mesure surimprimes;
 - export rapide si necessaire.
+- quand le dataset est charge explicitement, une fenetre de recapitulatif
+  affiche les objets récupérés, les erreurs eventuelles et l etat du warming
+  avant de laisser la main a l utilisateur.
 
 La grande fenetre "Application" dans le viewport est le cockpit de lecture de
 la scene. Elle resume l etat courant du dataset, du profil, de la projection et
@@ -141,6 +144,8 @@ Elle est repartie entre `workspace` et `app`:
   - affiche une modale de progression detaillee;
   - montre les etapes deja effectuees, l etape courante et les etapes restantes;
   - ne doit pas reapparaitre lors des changements d annee ou de projection.
+  - affiche ensuite une fenetre de recapitulatif avec les compteurs utiles du
+    dataset charge, y compris les erreurs et l etat du warming.
 
 ### Regles D Ergonomie
 

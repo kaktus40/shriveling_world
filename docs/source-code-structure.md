@@ -162,6 +162,7 @@ et le viewport secondaire de mesure.
 | Fichier | Rôle |
 | --- | --- |
 | `AppControlPanel.svelte` | Regroupe les controles scene, dataset, profil et options globales. |
+| `AppDatasetSummaryModal.svelte` | Resume le contenu du dataset charge et l'etat du warming apres chargement. |
 | `AppLandingState.svelte` | Affiche l'etat minimal de la page application avant chargement de dataset. |
 | `AppLoadingModal.svelte` | Affiche les etapes detaillees du chargement de dataset. |
 | `AppMeasurementPanel.svelte` | Affiche et pilote les outils de mesure 3D. |
@@ -173,6 +174,7 @@ et le viewport secondaire de mesure.
 | `AppYearRail.svelte` | Propose la barre horizontale de selection d'annee. |
 | `app-modules.ts` | Definit les modules visibles dans le dock applicatif. |
 | `loading.ts` | Definit le contrat de progression de chargement partage par la modale. |
+| `summary.ts` | Definit le contrat de recapitulatif affiche apres le chargement. |
 
 ### `src/lib/components/query/`
 

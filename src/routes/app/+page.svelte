@@ -8,14 +8,18 @@
 	import type { AppRuntimeSession } from '$lib/application/runtime';
 	import type { PreparedDataset } from '$lib/domain/data';
 	import AppLandingState from '$lib/components/app/AppLandingState.svelte';
+	import AppDatasetSummaryModal from '$lib/components/app/AppDatasetSummaryModal.svelte';
 	import AppLoadingModal from '$lib/components/app/AppLoadingModal.svelte';
 	import type { LoadingStep } from '$lib/components/app/loading';
+	import type { DatasetLoadSummary } from '$lib/components/app/summary';
 
 	let shellRuntime: AppShellRuntime | null = null;
 	let runtime: AppRuntimeSession | null = null;
 	let runtimeReady = false;
 	let loading = false;
 	let loadedDataset: PreparedDataset | null = null;
+	let datasetSummary: DatasetLoadSummary | null = null;
+	let summaryOpen = false;
 	let loadingSteps: LoadingStep[] = [];
 
 	function setLoadingSteps(activeIndex: number): void {
@@ -44,16 +48,41 @@
 		}
 
 		loading = true;
+		summaryOpen = false;
+		datasetSummary = null;
 		loadedDataset = null;
 
-		loadedDataset = await loadReducedAppDataset(async (phaseIndex) => {
-			setLoadingSteps(phaseIndex);
-			await tick();
-		});
+		try {
+			loadedDataset = await loadReducedAppDataset(async (phaseIndex) => {
+				setLoadingSteps(phaseIndex);
+				await tick();
+			});
 
-		setLoadingSteps(3);
-		await tick();
-		loading = false;
+			datasetSummary = {
+				datasetKey: loadedDataset.datasetKey,
+				cityCount: loadedDataset.cities.length,
+				edgeCount: loadedDataset.edges.length,
+				countryCount: null,
+				errorCount: 0,
+				warmingReady: runtimeReady,
+			};
+
+			setLoadingSteps(3);
+			await tick();
+		} catch (error) {
+			datasetSummary = {
+				datasetKey: 'demo-reduced',
+				cityCount: 0,
+				edgeCount: 0,
+				countryCount: null,
+				errorCount: 1,
+				warmingReady: runtimeReady,
+			};
+			console.error('Reduced dataset loading failed', error);
+		} finally {
+			loading = false;
+			summaryOpen = true;
+		}
 	}
 
 	onMount(() => {
@@ -96,6 +125,14 @@
 	/>
 
 	<AppLoadingModal open={loading} title="Loading reduced dataset" steps={loadingSteps} />
+	<AppDatasetSummaryModal
+		open={summaryOpen}
+		summary={datasetSummary}
+		title="Reduced dataset summary"
+		onClose={() => {
+			summaryOpen = false;
+		}}
+	/>
 </main>
 
 <style>

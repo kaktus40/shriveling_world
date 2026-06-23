@@ -4,6 +4,8 @@
 	export let open = false;
 	export let steps: readonly LoadingStep[] = [];
 	export let title = 'Loading dataset';
+
+	$: activeStep = steps.find((step) => step.state === 'active') ?? null;
 </script>
 
 {#if open}
@@ -11,6 +13,9 @@
 		<div class="modal" role="dialog" aria-modal="true" aria-label={title}>
 			<p class="eyebrow">Dataset load</p>
 			<h2>{title}</h2>
+			{#if activeStep}
+				<p class="current">Current action: {activeStep.label}</p>
+			{/if}
 			<ul>
 				{#each steps as step}
 					<li data-state={step.state}>
@@ -53,6 +58,11 @@
 
 	h2 {
 		margin: 0 0 1rem;
+	}
+
+	.current {
+		margin: 0 0 1rem;
+		color: #d4e7e8;
 	}
 
 	ul {
