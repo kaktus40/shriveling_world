@@ -14,11 +14,11 @@
 	import AppCityPreviewPanel from '$lib/components/app/AppCityPreviewPanel.svelte';
 	import AppCountryTextureMixer from '$lib/components/app/AppCountryTextureMixer.svelte';
 	import AppDatasetStatusCard from '$lib/components/app/AppDatasetStatusCard.svelte';
-	import AppLandingState from '$lib/components/app/AppLandingState.svelte';
-	import AppReplayControls from '$lib/components/app/AppReplayControls.svelte';
 	import AppProjectionRail from '$lib/components/app/AppProjectionRail.svelte';
+	import AppYearRail from '$lib/components/app/AppYearRail.svelte';
 	import AppDatasetSummaryModal from '$lib/components/app/AppDatasetSummaryModal.svelte';
 	import AppLoadingModal from '$lib/components/app/AppLoadingModal.svelte';
+	import { draggablePanel } from '$lib/actions/draggable';
 	import type { LoadingIssue, LoadingIssueGroup, LoadingStep } from '$lib/components/app/loading';
 	import type { DatasetLoadSummary } from '$lib/components/app/summary';
 	import {
@@ -74,7 +74,7 @@
 	let countryExtrusionPercent = $state(100);
 	let selectedDatasetKey = $state<AppDatasetKey>(REDUCED_APP_DATASET_KEY);
 	let datasetOptions = $state<AppDatasetOption[]>([DEMO_DATASET_OPTION]);
-	let activePanel = $state<'overview' | 'replay' | 'status' | 'cities' | null>(null);
+	let activePanel = $state<'launch' | 'status' | 'cities' | 'countries' | null>(null);
 
 	function formatProjectionSummary(): string {
 		return `${APP_PROJECTION_LABELS[projectionStart]} → ${APP_PROJECTION_LABELS[projectionEnd]} at ${projectionPercent}%`;
@@ -281,10 +281,10 @@
 </svelte:head>
 
 <main class="app-shell" aria-label="Application shell">
-		<AppBabylonViewport
-			dataset={loadedDataset}
-			countryGeometries={loadedDataset?.countryGeometries ?? null}
-			countryGeojson={loadedDataset?.countryGeojson ?? null}
+	<AppBabylonViewport
+		dataset={loadedDataset}
+		countryGeometries={loadedDataset?.countryGeometries ?? null}
+		countryGeojson={loadedDataset?.countryGeojson ?? null}
 			countryMaterialOpacity={countryMaterialOpacityPercent / 100}
 			countryExtrusionPercent={countryExtrusionPercent}
 			activeYear={selectedYear}
@@ -293,97 +293,42 @@
 			projectionStart={projectionStart}
 			projectionEnd={projectionEnd}
 			projectionPercent={projectionPercent}
-			projectionStartSettings={projectionStartSettings}
-			projectionEndSettings={projectionEndSettings}
-		/>
+		projectionStartSettings={projectionStartSettings}
+		projectionEndSettings={projectionEndSettings}
+	/>
 
-	<AppLaunchPanel
-		datasetOptions={datasetOptions}
-		profileOptions={PROFILE_OPTIONS}
-		selectedDatasetKey={selectedDatasetKey}
-		selectedProfile={selectedProfile}
+	<AppYearRail
+		yearOptions={loadedDataset?.yearValues ?? []}
+		selectedYear={selectedYear}
 		loading={loading}
-		loadedDatasetKey={loadedDataset?.appDatasetKey ?? null}
-		onDatasetSelect={(datasetKey) => {
-			selectedDatasetKey = datasetKey;
+		warmingYear={null}
+		onYearChange={(year) => {
+			selectedYear = year;
 		}}
-		onProfileSelect={(profile) => {
-			selectedProfile = profile;
-		}}
-		onLaunch={loadSelectedDataset}
 	/>
 
 	<nav class="dock dock-left dock-secondary" aria-label="App commands">
 		<button
 			type="button"
 			class="dock-button"
-			title="Application overview"
-			aria-label="Application overview"
-			aria-pressed={activePanel === 'overview'}
-			onclick={() => togglePanel('overview')}
+			title="Load dataset"
+			aria-label="Load dataset"
+			aria-pressed={activePanel === 'launch'}
+			data-testid="launch-panel-toggle"
+			onclick={() => togglePanel('launch')}
 		>
-			⌂
+			⬚
 		</button>
 		<button
 			type="button"
 			class="dock-button"
-			title="Replay controls"
-			aria-label="Replay controls"
-			aria-pressed={activePanel === 'replay'}
-			onclick={() => togglePanel('replay')}
+			title="Countries"
+			aria-label="Countries"
+			aria-pressed={activePanel === 'countries'}
+			onclick={() => togglePanel('countries')}
 		>
-			⟳
+			◫
 		</button>
-		<button
-			type="button"
-			class="dock-button"
-			title="Projection controls"
-			aria-label="Projection controls"
-			aria-pressed="true"
-			disabled
-		>
-			◧
-		</button>
-	</nav>
-
-	<section class="projection-overlay" aria-label="Projection controls always visible">
-		<AppProjectionRail
-			floating={true}
-			projectionStart={projectionStart}
-			projectionEnd={projectionEnd}
-			projectionPercent={projectionPercent}
-			projectionStartSettings={projectionStartSettings}
-			projectionEndSettings={projectionEndSettings}
-			onProjectionStartChange={(projection) => {
-				projectionStart = projection;
-			}}
-			onProjectionEndChange={(projection) => {
-				projectionEnd = projection;
-			}}
-			onProjectionPercentChange={(percent) => {
-				projectionPercent = percent;
-			}}
-			onProjectionStartSettingsChange={(settings) => {
-				projectionStartSettings = settings;
-			}}
-			onProjectionEndSettingsChange={(settings) => {
-				projectionEndSettings = settings;
-			}}
-		/>
-	</section>
-
-	<AppCountryTextureMixer
-		opacityPercent={countryMaterialOpacityPercent}
-		extrusionPercent={countryExtrusionPercent}
-		onOpacityPercentChange={(value) => {
-			countryMaterialOpacityPercent = value;
-		}}
-		onExtrusionPercentChange={(value) => {
-			countryExtrusionPercent = value;
-		}}
-	/>
-
-	<nav class="dock dock-right" aria-label="Dataset commands">
 		<button
 			type="button"
 			class="dock-button"
@@ -406,40 +351,59 @@
 		</button>
 	</nav>
 
-	{#if activePanel === 'overview'}
-		<section class="panel panel-left" aria-label="Application overview">
-			<button class="panel-close" type="button" aria-label="Close overview" onclick={() => (activePanel = null)}>×</button>
-			<AppLandingState
-				runtimeReady={runtimeReady}
-				dirtyTickThreshold={runtime?.computeSession.dirtyTickThreshold ?? 0}
-				datasetKey={loadedDataset?.datasetKey ?? null}
-				activeYear={selectedYear}
-				activeProjection={formatProjectionSummary()}
-				activeProfile={selectedProfile}
-			/>
-		</section>
-	{/if}
+	<AppProjectionRail
+		projectionStart={projectionStart}
+		projectionEnd={projectionEnd}
+		projectionPercent={projectionPercent}
+		projectionStartSettings={projectionStartSettings}
+		projectionEndSettings={projectionEndSettings}
+		onProjectionStartChange={(projection) => {
+			projectionStart = projection;
+		}}
+		onProjectionEndChange={(projection) => {
+			projectionEnd = projection;
+		}}
+		onProjectionPercentChange={(percent) => {
+			projectionPercent = percent;
+		}}
+		onProjectionStartSettingsChange={(settings) => {
+			projectionStartSettings = settings;
+		}}
+		onProjectionEndSettingsChange={(settings) => {
+			projectionEndSettings = settings;
+		}}
+	/>
 
-	{#if activePanel === 'replay'}
-		<section class="panel panel-left" aria-label="Replay controls">
-			<button class="panel-close" type="button" aria-label="Close replay controls" onclick={() => (activePanel = null)}>×</button>
-			<AppReplayControls
-				years={loadedDataset?.yearValues ?? []}
-				selectedYear={selectedYear}
+	{#if activePanel === 'launch'}
+		<section class="panel panel-left" aria-label="Dataset launch" use:draggablePanel>
+			<button class="panel-close" data-panel-close type="button" aria-label="Close launch panel" onclick={() => (activePanel = null)}>×</button>
+			<div class="panel-head" data-drag-handle>
+				<p>Launch</p>
+			</div>
+			<AppLaunchPanel
+				datasetOptions={datasetOptions}
+				profileOptions={PROFILE_OPTIONS}
+				selectedDatasetKey={selectedDatasetKey}
 				selectedProfile={selectedProfile}
-				onYearChange={(year) => {
-					selectedYear = year;
+				loading={loading}
+				loadedDatasetKey={loadedDataset?.appDatasetKey ?? null}
+				onDatasetSelect={(datasetKey) => {
+					selectedDatasetKey = datasetKey;
 				}}
-				onProfileChange={(profile) => {
+				onProfileSelect={(profile) => {
 					selectedProfile = profile;
 				}}
+				onLaunch={loadSelectedDataset}
 			/>
 		</section>
 	{/if}
 
 	{#if activePanel === 'status'}
-		<section class="panel panel-left" aria-label="Dataset status">
-			<button class="panel-close" type="button" aria-label="Close dataset status" onclick={() => (activePanel = null)}>×</button>
+		<section class="panel panel-left" aria-label="Dataset status" use:draggablePanel>
+			<button class="panel-close" data-panel-close type="button" aria-label="Close dataset status" onclick={() => (activePanel = null)}>×</button>
+			<div class="panel-head" data-drag-handle>
+				<p>Status</p>
+			</div>
 			<AppDatasetStatusCard
 				summary={datasetSummary}
 				onShowDetails={() => {
@@ -451,13 +415,32 @@
 	{/if}
 
 	{#if activePanel === 'cities'}
-		<section class="panel panel-right" aria-label="Prepared cities">
-			<button class="panel-close" type="button" aria-label="Close city preview" onclick={() => (activePanel = null)}>×</button>
+		<section class="panel panel-right" aria-label="Prepared cities" use:draggablePanel>
+			<button class="panel-close" data-panel-close type="button" aria-label="Close city preview" onclick={() => (activePanel = null)}>×</button>
+			<div class="panel-head" data-drag-handle>
+				<p>Cities</p>
+			</div>
 			<AppCityPreviewPanel dataset={loadedDataset} />
 		</section>
 	{/if}
 
-		<AppLoadingModal
+	{#if activePanel === 'countries'}
+		<section class="panel panel-right" aria-label="Country controls" use:draggablePanel>
+			<button class="panel-close" data-panel-close type="button" aria-label="Close country controls" onclick={() => (activePanel = null)}>×</button>
+			<AppCountryTextureMixer
+				opacityPercent={countryMaterialOpacityPercent}
+				extrusionPercent={countryExtrusionPercent}
+				onOpacityPercentChange={(value) => {
+					countryMaterialOpacityPercent = value;
+				}}
+				onExtrusionPercentChange={(value) => {
+					countryExtrusionPercent = value;
+				}}
+			/>
+		</section>
+	{/if}
+
+	<AppLoadingModal
 		open={loading}
 		title="Loading dataset"
 		steps={loadingSteps}
@@ -519,11 +502,6 @@
 		bottom: 1rem;
 	}
 
-	.dock-right {
-		top: 1rem;
-		right: 1rem;
-	}
-
 	.dock-button {
 		width: 2.45rem;
 		height: 2.45rem;
@@ -560,6 +538,26 @@
 		border: 1px solid rgba(138, 168, 178, 0.12);
 	}
 
+	.panel-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		padding: 0.25rem 0.4rem 0.5rem;
+		color: #e5efef;
+		cursor: grab;
+		user-select: none;
+		touch-action: none;
+	}
+
+	.panel-head p {
+		margin: 0;
+		font-size: 0.68rem;
+		text-transform: uppercase;
+		letter-spacing: 0.08em;
+		color: #88d6d2;
+	}
+
 	.panel-left {
 		left: 1rem;
 		top: 4rem;
@@ -568,14 +566,6 @@
 	.panel-right {
 		right: 1rem;
 		top: 4rem;
-	}
-
-	.projection-overlay {
-		position: fixed;
-		z-index: 5;
-		right: 0;
-		top: 1rem;
-		pointer-events: auto;
 	}
 
 	.panel-close {

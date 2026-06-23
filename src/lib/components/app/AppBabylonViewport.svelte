@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import type GeoJSON from 'geojson';
+	import { VertexData as BabylonVertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 	import {
 		APP_DEFAULT_PROJECTION_SETTINGS,
 		APP_COUNTRY_EXTRUSION_LIMIT_METERS,
@@ -39,7 +40,6 @@
 		StandardMaterial: typeof import('@babylonjs/core/Materials/standardMaterial').StandardMaterial;
 		DynamicTexture: typeof import('@babylonjs/core/Materials/Textures/dynamicTexture').DynamicTexture;
 		Texture: typeof import('@babylonjs/core/Materials/Textures/texture').Texture;
-		VertexData: typeof import('@babylonjs/core/Meshes/mesh.vertexData').VertexData;
 		Color3: typeof import('@babylonjs/core/Maths/math.color').Color3;
 		Color4: typeof import('@babylonjs/core/Maths/math.color').Color4;
 		AbstractMesh: typeof import('@babylonjs/core/Meshes/abstractMesh').AbstractMesh;
@@ -200,7 +200,7 @@
 			if (!source) {
 				continue;
 			}
-			const vertexData = new babylon.VertexData();
+			const vertexData = new BabylonVertexData();
 			vertexData.positions = Array.from(projectCountryGeometryVertices(source));
 			vertexData.indices = Array.from(source.indexes);
 			vertexData.uvs = Array.from(source.uvs);
@@ -225,7 +225,7 @@
 			return;
 		}
 
-		const { Mesh, StandardMaterial, VertexData, Color3 } = babylonApi;
+		const { Mesh, StandardMaterial, Color3 } = babylonApi;
 		disposeCountryLayer();
 		countryArtifacts = [];
 		countryMaterial = new StandardMaterial('country-material', sceneInstance);
@@ -254,7 +254,7 @@
 		}
 
 		for (const source of countryGeometries) {
-			const vertexData = new VertexData();
+			const vertexData = new BabylonVertexData();
 			vertexData.positions = Array.from(projectCountryGeometryVertices(source));
 			vertexData.indices = Array.from(source.indexes);
 			vertexData.uvs = Array.from(source.uvs);
@@ -424,7 +424,6 @@
 					lightModule,
 					meshBuilderModule,
 					meshModule,
-					vertexDataModule,
 					abstractMeshModule,
 					materialModule,
 					textureModule,
@@ -438,7 +437,6 @@
 					import('@babylonjs/core/Lights/hemisphericLight'),
 					import('@babylonjs/core/Meshes/meshBuilder'),
 					import('@babylonjs/core/Meshes/mesh'),
-					import('@babylonjs/core/Meshes/mesh.vertexData'),
 					import('@babylonjs/core/Meshes/abstractMesh'),
 					import('@babylonjs/core/Materials/standardMaterial'),
 					import('@babylonjs/core/Materials/Textures/dynamicTexture'),
@@ -458,7 +456,6 @@
 					HemisphericLight: lightModule.HemisphericLight,
 					MeshBuilder: meshBuilderModule.MeshBuilder,
 					Mesh: meshModule.Mesh,
-					VertexData: vertexDataModule.VertexData,
 					AbstractMesh: abstractMeshModule.AbstractMesh,
 					StandardMaterial: materialModule.StandardMaterial,
 					DynamicTexture: textureModule.DynamicTexture,

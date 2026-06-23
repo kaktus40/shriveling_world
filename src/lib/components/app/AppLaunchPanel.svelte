@@ -61,8 +61,14 @@
 	</div>
 
 	<div class="actions">
-		<button type="button" class="primary" onclick={onLaunch} disabled={loading}>
-			{loadedDatasetKey ? `Reload ${loadedDatasetKey}` : 'Validate'}
+		<button
+			type="button"
+			class="primary"
+			data-testid="load-dataset-confirm"
+			onclick={onLaunch}
+			disabled={loading}
+		>
+			Charger
 		</button>
 		{#if loadedDatasetKey}
 			<p class="status">Current dataset: {loadedDatasetKey}</p>
@@ -72,17 +78,6 @@
 
 <style>
 	.launch {
-		position: fixed;
-		z-index: 6;
-		top: 1rem;
-		left: 1rem;
-		width: min(16.5rem, calc(100vw - 2rem));
-		padding: 0.7rem 0.75rem 0.8rem;
-		border-radius: 0.9rem;
-		background: rgba(8, 12, 16, 0.58);
-		border: 1px solid rgba(138, 168, 178, 0.11);
-		backdrop-filter: blur(0.55rem);
-		box-shadow: 0 0.7rem 1.4rem rgba(0, 0, 0, 0.18);
 		display: grid;
 		gap: 0.55rem;
 	}
@@ -90,6 +85,7 @@
 	.headline {
 		display: grid;
 		gap: 0.22rem;
+		cursor: default;
 	}
 
 	.eyebrow,

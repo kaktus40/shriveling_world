@@ -187,6 +187,39 @@ This is the practical order to follow while rebuilding the branch.
 - [ ] Keep shader/context initialization persistent.
 - [ ] Validate that replay only refreshes uniforms and textures when possible.
 
+### Next Session Reentry Point
+
+The next concrete work item after the current state is:
+
+- Lot 6: Compute backend parity
+- then Lot 7: E2E and characterization
+
+Start by checking the remaining WebGL2 / WebGPU backend parity gaps against the
+CPU oracle, then resume the reduced-dataset Playwright coverage once the replay
+contract is stable again.
+
+### Immediate Follow-Up
+
+After the current country material and extrusion work, the next practical
+sequence is:
+
+1. Verify the country rendering visually in `app`.
+- confirm that opacity affects every face of the extruded country mesh;
+- confirm that the extrusion remains readable with `Mesh.DOUBLESIDE`.
+
+2. Re-stabilize interaction fluidity.
+- year slider;
+- projection mix;
+- no UI blocking while values change.
+
+3. Consolidate the Babylon country contract.
+- keep the synthetic country texture as the single country material contract.
+
+4. Then move to the other geometry layers.
+- cones;
+- curves;
+- then targeted e2e tests on year / projection changes.
+
 ### Lot 7: E2E and characterization
 
 - [ ] Add a reduced-dataset e2e scenario for `app`.

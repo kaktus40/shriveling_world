@@ -24,7 +24,12 @@
 </script>
 
 <section class="mixer" aria-label="Country texture mixer">
-	<p class="eyebrow">Countries</p>
+	<div class="header" data-drag-handle>
+		<div>
+			<p class="eyebrow">Countries</p>
+			<h2>Country material</h2>
+		</div>
+	</div>
 	<div class="slider-labels" aria-hidden="true">
 		<span>Transparent</span>
 		<span>Opaque</span>
@@ -58,18 +63,17 @@
 
 <style>
 	.mixer {
-		position: fixed;
-		right: 1rem;
-		bottom: 1rem;
-		z-index: 6;
 		display: grid;
 		gap: 0.45rem;
-		padding: 0.85rem 0.95rem;
-		border-radius: 1rem;
-		background: rgba(8, 12, 16, 0.34);
-		backdrop-filter: blur(0.55rem);
-		border: 1px solid rgba(138, 168, 178, 0.12);
-		width: min(18rem, calc(100vw - 2rem));
+	}
+
+	.header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		cursor: grab;
+		user-select: none;
+		touch-action: none;
 	}
 
 	.eyebrow {
