@@ -83,6 +83,9 @@ instead of rebuilding the backend for every year or projection change.
 - the annual `t_min` cache should be filled opportunistically in the background
   whenever the runtime has spare capacity, so the next replay can reuse it
   without blocking the current interaction;
+- annual cache entries stay year-keyed and carry only the internal compute
+  payload for that year; angular values remain in radians, and human-facing
+  controls perform any display conversion at the edge only;
 - the dataset workspace should use the same replay coalescing model for
   compute-profile and cone-intersection toggles so one UI gesture does not
   schedule multiple backend runs;
@@ -157,6 +160,12 @@ instead of rebuilding the backend for every year or projection change.
   cleanup rather than pass discovery;
 - the canonical country emission stage is `final-countries-precompute`, and
   its vertices are consumed directly by the Babylon mesh adapter.
+- the app country layer now uses a synthetic earth-map-plus-boundaries texture
+  and a dedicated opacity slider, while a separate extrusion slider controls
+  only the lower country layer.
+- the app country extrusion ceiling is centralized from the historical
+  `intrudedHeightRatio = 0.99` rule so the lower layer can be pushed toward the
+  Earth center without drifting between adapters.
 - the remaining runtime TODO is not the presence of the adapter, but the
   eventual convergence of this adapter with the historical low-level event
   model so that the same fluid update semantics are preserved end to end.

@@ -4,7 +4,7 @@
     "type": "module",
     "description": "Shriveling world migration worktree based on SvelteKit, explicit data domains, and staged CPU/GPU precompute pipelines.",
     "scripts": {
-        "dev": "vite dev",
+        "dev": "npm run build:datasets && vite dev",
         "build": "npm run build:datasets && vite build",
         "preview": "vite preview",
         "build:datasets": "node scripts/build-datasets.mjs",

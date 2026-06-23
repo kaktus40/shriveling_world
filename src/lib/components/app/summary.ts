@@ -4,6 +4,7 @@ export interface DatasetLoadSummary {
 	readonly cityCount: number;
 	readonly edgeCount: number;
 	readonly countryCount: number | null;
+	readonly warningCount: number;
 	readonly errorCount: number;
 	readonly warmingReady: boolean;
 }

@@ -14,6 +14,7 @@
 		readonly key: ProjectionSettingKey;
 		readonly label: string;
 		readonly step: number;
+		/** UI-only display unit; internal settings stay in radians/meters. */
 		readonly unit: 'scalar' | 'deg' | 'm';
 		readonly min?: number;
 	}
@@ -73,6 +74,7 @@
 	export let projectionStartSettings: ProjectionSettings = APP_DEFAULT_PROJECTION_SETTINGS;
 	export let projectionEndSettings: ProjectionSettings = APP_DEFAULT_PROJECTION_SETTINGS;
 	export let loading = false;
+	export let floating = true;
 	export let onProjectionStartChange: ((value: AppProjectionMode) => void) | null = null;
 	export let onProjectionEndChange: ((value: AppProjectionMode) => void) | null = null;
 	export let onProjectionPercentChange: ((value: number) => void) | null = null;
@@ -120,7 +122,13 @@
 	}
 </script>
 
-<section class="projection-rail" role="group" aria-label="Projection control" data-testid="projection-rail">
+<section
+	class:projection-rail={floating}
+	class:projection-panel={!floating}
+	role="group"
+	aria-label="Projection control"
+	data-testid="projection-rail"
+>
 	<div class="head">
 		<p class="eyebrow">Display</p>
 		<h2>Projection</h2>
@@ -233,6 +241,20 @@
 		backdrop-filter: none;
 		pointer-events: auto;
 		overflow: hidden auto;
+	}
+
+	.projection-panel {
+		position: static;
+		width: min(100%, 18rem);
+		height: auto;
+		padding: 0.15rem;
+		display: grid;
+		grid-template-rows: auto auto auto;
+		gap: 0.75rem;
+		background: transparent;
+		border: 0;
+		backdrop-filter: none;
+		overflow: visible;
 	}
 
 	.head {

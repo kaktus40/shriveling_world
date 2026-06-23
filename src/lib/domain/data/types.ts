@@ -13,6 +13,12 @@ export interface SourceEdgeRecord {
 	readonly destinationCode: string;
 }
 
+/** Raw file extracted from a bundled dataset archive. */
+export interface SourceFile {
+	readonly name: string;
+	readonly text: string;
+}
+
 /** Raw dataset before ingestion validation. */
 export interface SourceDataset {
 	readonly datasetKey: string;
@@ -52,4 +58,3 @@ export interface PreparedDataset {
 	readonly yearlyRoadAlphaRadians: ReadonlyMap<number, Float32Array>;
 	readonly yearValues: readonly number[];
 }
-

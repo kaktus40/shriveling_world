@@ -3,8 +3,7 @@ import type { SourceDataset } from '$lib/domain/data';
 /** Reduced dataset used by the app shell to validate the explicit loading flow. */
 export const REDUCED_APP_DATASET_KEY = 'demo-reduced';
 
-/** Creates the built-in reduced dataset for the app shell. */
-export function createReducedAppDataset(): SourceDataset {
+function parseReducedDatasetSource(): SourceDataset {
 	return {
 		datasetKey: REDUCED_APP_DATASET_KEY,
 		cities: [
@@ -25,4 +24,9 @@ export function createReducedAppDataset(): SourceDataset {
 		],
 		edges: [{ originCode: 'AMS', destinationCode: 'BRU' }],
 	};
+}
+
+/** Creates the built-in reduced dataset for the app shell. */
+export function createReducedAppDataset(): SourceDataset {
+	return parseReducedDatasetSource();
 }

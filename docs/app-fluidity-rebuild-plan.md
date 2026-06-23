@@ -158,6 +158,8 @@ This is the practical order to follow while rebuilding the branch.
 ### Lot 4: Annual caches and warm-up
 
 - [ ] Restore the annual cache as a first-class input for replay.
+- [ ] Keep annual cache entries year-keyed and radians-first inside the runtime;
+      convert only at the UI boundary.
 - [ ] Make the cache a source of acceleration, not a blocking dependency.
 - [ ] Prewarm the annual data in the background after dataset load.
 - [ ] Make cache miss handling explicit and recoverable.
@@ -171,6 +173,11 @@ This is the practical order to follow while rebuilding the branch.
 - [ ] Reintroduce curves after the other geometry families are stable.
 - [ ] Ensure Babylon consumes ready geometry only.
 - [ ] Avoid decorative meshes that do not serve the business flow.
+- [ ] Keep the country adapter aligned with the historical two-layer extrusion
+      model: fixed upper layer, lower layer extruded toward the Earth center
+      up to the canonical application limit.
+- [ ] Keep the country material as one synthetic texture built from the earth
+      map and the country boundary overlay, with opacity driven by one slider.
 
 ### Lot 6: Compute backend parity
 
@@ -198,6 +205,9 @@ This is the practical order to follow while rebuilding the branch.
 - [ ] Keep the migration branch as the source of truth for the contracts.
 - [ ] Document any deviation from the historical `master` behavior.
 - [ ] Update the runtime docs when a replay boundary changes.
+- [ ] Document the canonical country texture synthesis and the extrusion limit
+      constant so the app, workspace, and future Rust port share the same
+      country contract.
 - [ ] Reject feature additions that do not improve fluidity.
 - [ ] Mark a lot complete only when the code and documentation match.
 - [ ] Keep test evidence aligned with each lot so the documentation reflects what was actually validated.

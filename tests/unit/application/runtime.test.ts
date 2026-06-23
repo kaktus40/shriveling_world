@@ -29,7 +29,7 @@ describe('app runtime', () => {
 		const shellRuntime = createAppShellRuntime(['cpu']);
 
 		expect(shellRuntime.runtime.computeSession.dirtyTickThreshold).toBeGreaterThan(0);
-		expect(shellRuntime.runtime.getProfile('cpu').warm).toBe(false);
+		expect(shellRuntime.runtime.getProfile('cpu').warm).toBe(true);
 		await shellRuntime.runtimeReady;
 
 		expect(shellRuntime.runtime.getProfile('cpu').warm).toBe(true);

@@ -25,6 +25,11 @@ The document covers the live runtime used by `workspace` and `app`:
 - The Babylon viewport starts without a visible globe shell; the globe and atmosphere are revealed only after a dataset is loaded and renderable geometry exists.
 - The loading modal is reserved for explicit dataset validation. Year and
   projection changes must reuse the live runtime without reopening a modal.
+- The country material is synthesized from the earth map plus the country
+  boundary overlay drawn from `boundaries.json`.
+- The country extrusion uses the historical two-layer model: the upper layer
+  stays fixed, while the lower layer is pushed toward the Earth center up to
+  the canonical application limit.
 
 ## End-To-End Order After A Dataset Change
 
@@ -178,6 +183,8 @@ The final emission contract is canonical and Babylon-ready.
 The app projection rail only exposes the parameters needed by the selected
 projection at each end of the mix; the remaining settings stay internal to the
 projection contract.
+All angular quantities inside the runtime stay in radians. Degrees are only
+used by the human-facing controls and examples.
 The loading modal does not appear again when year or projection sliders move.
 
 ### 11. Babylon Rendering
@@ -213,6 +220,11 @@ the pipeline.
 - The country and cone meshes keep the historical world-map texture contract:
   UVs are derived from geographic coordinates and the Babylon materials reuse
   the shared earth map texture.
+- The country mesh uses one synthetic texture in app: the earth map is the
+  base, the country boundaries are drawn in black with a white outline, and
+  the material opacity is controlled by the country slider.
+- The country extrusion slider only adjusts the lower country layer; the upper
+  country layer remains fixed to preserve the historical shape contract.
 - The dataset loading modal is not reused for replay interactions; the compute
   session remains warm and the meshes are refreshed silently on year or
   projection changes.

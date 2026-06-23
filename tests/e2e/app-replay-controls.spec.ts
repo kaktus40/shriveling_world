@@ -49,6 +49,9 @@ test('changes projection without reopening the loading flow', async ({ page }) =
 	await expect(page.getByTestId('projection-end-setting-referenceLatitudeRadians')).toBeVisible();
 	await expect(page.getByTestId('projection-end-setting-standardParallel1Radians')).toHaveCount(0);
 	await expect(page.getByTestId('babylon-viewport')).toContainText('Mercator → Winkel Tripel at 40%');
+	await expect(page.getByTestId('babylon-viewport')).toContainText(
+		'Rendering 2 prepared cities in Babylon using Mercator → Winkel Tripel at 40%.',
+	);
 	await expect(page.getByTestId('babylon-viewport')).toContainText('Cities injected: 2');
 	await expect(page.getByTestId('dataset-loading-modal')).toHaveCount(0);
 });

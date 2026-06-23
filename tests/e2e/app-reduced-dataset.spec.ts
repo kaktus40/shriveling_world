@@ -17,6 +17,8 @@ test('loads the reduced dataset and renders Babylon city artifacts', async ({ pa
 	await expect(viewport).toContainText('Dataset: demo-reduced', { timeout: 15_000 });
 	await expect(viewport).toContainText('Scene ready: yes', { timeout: 15_000 });
 	await expect(viewport).toContainText('Cities injected: 2', { timeout: 15_000 });
+	await expect(page.getByRole('region', { name: 'Loaded dataset status' })).toContainText('Countries');
+	await expect(page.getByRole('region', { name: 'Loaded dataset status' })).toContainText('2');
 	await expect(viewport).toContainText('Countries layer: yes', { timeout: 15_000 });
 	await expect(viewport).toContainText('Globe 3D → Globe 3D at 100%');
 	await expect(page.getByLabel('City preview')).toContainText('Amsterdam');

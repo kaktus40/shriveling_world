@@ -14,6 +14,7 @@
 			<div><span>Cities</span><strong>{summary.cityCount}</strong></div>
 			<div><span>Edges</span><strong>{summary.edgeCount}</strong></div>
 			<div><span>Countries</span><strong>{summary.countryCount ?? 'n/a'}</strong></div>
+			<div><span>Warnings</span><strong>{summary.warningCount}</strong></div>
 			<div><span>Errors</span><strong>{summary.errorCount}</strong></div>
 			<div><span>Warming</span><strong>{summary.warmingReady ? 'ready' : 'warming'}</strong></div>
 		</div>

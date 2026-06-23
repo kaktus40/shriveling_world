@@ -1,6 +1,16 @@
-	<script lang="ts">
+<script lang="ts">
 	import { onMount } from 'svelte';
+	import type GeoJSON from 'geojson';
+	import {
+		APP_DEFAULT_PROJECTION_SETTINGS,
+		APP_COUNTRY_EXTRUSION_LIMIT_METERS,
+		projectAppGeographicPoint,
+		type AppProjectionMode,
+		type ProjectionSettings,
+	} from '$lib/application/app';
 	import type { PreparedDataset } from '$lib/domain/data';
+	import type { CountryRenderPreGeometry } from '$lib/domain/geojson';
+	import { createCountrySyntheticTexture } from './country-texture';
 	type BabylonEngine = import('@babylonjs/core/Engines/engine').Engine;
 	type BabylonScene = import('@babylonjs/core/scene').Scene;
 	type BabylonMesh = import('@babylonjs/core/Meshes/mesh').Mesh;
@@ -9,6 +19,15 @@
 	export let activeYear: number | null = null;
 	export let activeProjection: string | null = null;
 	export let activeProfile: string | null = null;
+	export let countryGeometries: readonly CountryRenderPreGeometry[] | null = null;
+	export let projectionStart: AppProjectionMode = 'none';
+	export let projectionEnd: AppProjectionMode = 'none';
+	export let projectionPercent = 100;
+	export let projectionStartSettings: ProjectionSettings = APP_DEFAULT_PROJECTION_SETTINGS;
+	export let projectionEndSettings: ProjectionSettings = APP_DEFAULT_PROJECTION_SETTINGS;
+	export let countryGeojson: GeoJSON.FeatureCollection | null = null;
+	export let countryMaterialOpacity = 1;
+	export let countryExtrusionPercent = 100;
 
 	type BabylonModule = {
 		Engine: typeof import('@babylonjs/core/Engines/engine').Engine;
@@ -20,6 +39,7 @@
 		StandardMaterial: typeof import('@babylonjs/core/Materials/standardMaterial').StandardMaterial;
 		DynamicTexture: typeof import('@babylonjs/core/Materials/Textures/dynamicTexture').DynamicTexture;
 		Texture: typeof import('@babylonjs/core/Materials/Textures/texture').Texture;
+		VertexData: typeof import('@babylonjs/core/Meshes/mesh.vertexData').VertexData;
 		Color3: typeof import('@babylonjs/core/Maths/math.color').Color3;
 		Color4: typeof import('@babylonjs/core/Maths/math.color').Color4;
 		AbstractMesh: typeof import('@babylonjs/core/Meshes/abstractMesh').AbstractMesh;
@@ -29,6 +49,11 @@
 	type CityArtifact = {
 		marker: BabylonMesh;
 		label: BabylonMesh;
+	};
+
+	type CountryArtifact = {
+		mesh: BabylonMesh;
+		source: CountryRenderPreGeometry;
 	};
 
 	let host: HTMLElement | null = null;
@@ -41,22 +66,13 @@
 	let webgl2Available = false;
 	let webgl1Available = false;
 	let countryLayerReady = false;
+	let countryMaterial: import('@babylonjs/core/Materials/standardMaterial').StandardMaterial | null = null;
+	let countryTexture: import('@babylonjs/core/Materials/Textures/dynamicTexture').DynamicTexture | null = null;
 	let renderedDatasetKey: string | null = null;
 	let renderedCityCount = 0;
 	let cityArtifacts: CityArtifact[] = [];
-	let countryArtifacts: BabylonMesh[] = [];
+	let countryArtifacts: CountryArtifact[] = [];
 	let resizeObserver: ResizeObserver | null = null;
-
-	const globeRadius = 1.25;
-
-	function toWorldPosition(latitudeRadians: number, longitudeRadians: number, radius: number): { x: number; y: number; z: number } {
-		const cosLatitude = Math.cos(latitudeRadians);
-		return {
-			x: radius * cosLatitude * Math.cos(longitudeRadians),
-			y: radius * Math.sin(latitudeRadians),
-			z: radius * cosLatitude * Math.sin(longitudeRadians),
-		};
-	}
 
 	function disposeCityArtifacts(): void {
 		for (const artifact of cityArtifacts) {
@@ -67,34 +83,16 @@
 		renderedCityCount = 0;
 	}
 
-	function disposeCountryArtifacts(): void {
+	function disposeCountryLayer(): void {
 		for (const artifact of countryArtifacts) {
-			artifact.dispose(true, true);
+			artifact.mesh.dispose(true, true);
 		}
 		countryArtifacts = [];
+		countryMaterial?.dispose();
+		countryMaterial = null;
+		countryTexture?.dispose();
+		countryTexture = null;
 		countryLayerReady = false;
-	}
-
-	function applyGeographicSphereUvs(countryShell: BabylonMesh): void {
-		const positions = countryShell.getVerticesData('position');
-		if (!positions) {
-			return;
-		}
-
-		const uvs: number[] = [];
-		for (let index = 0; index < positions.length; index += 3) {
-			const x = positions[index] ?? 0;
-			const y = positions[index + 1] ?? 0;
-			const z = positions[index + 2] ?? 0;
-			const radius = Math.hypot(x, y, z) || globeRadius;
-			const longitude = Math.atan2(z, x);
-			const latitude = Math.asin(Math.max(-1, Math.min(1, y / radius)));
-			const u = (longitude + Math.PI) / (2 * Math.PI);
-			const v = (latitude + Math.PI / 2) / Math.PI;
-			uvs.push(u, v);
-		}
-
-		countryShell.setVerticesData('uv', new Float32Array(uvs), true);
 	}
 
 	function detectWebGlSupport(): { webgl2: boolean; webgl1: boolean } {
@@ -165,38 +163,147 @@
 		return plane;
 	}
 
-	function createCountryLayer(
-		babylonApi: BabylonModule,
-		sceneInstance: BabylonScene,
-		currentDataset: PreparedDataset,
-	): void {
-		if (countryLayerReady) {
+	function clampPercent(value: number): number {
+		return Math.max(0, Math.min(100, value));
+	}
+
+	function projectCountryGeometryVertices(source: CountryRenderPreGeometry): Float32Array {
+		const projected = new Float32Array(source.vertices.length);
+		const extrusionMeters = APP_COUNTRY_EXTRUSION_LIMIT_METERS * (clampPercent(countryExtrusionPercent) / 100);
+		for (let index = 0; index < source.vertices.length; index += 3) {
+			const vertexIndex = index / 3;
+			const heightMeters = vertexIndex >= source.bottomVertexCount ? -extrusionMeters : 0;
+			const [x, y, z] = projectAppGeographicPoint(
+				source.vertices[index] ?? 0,
+				source.vertices[index + 1] ?? 0,
+				heightMeters,
+				projectionStart,
+				projectionEnd,
+				projectionPercent,
+				projectionStartSettings,
+				projectionEndSettings,
+			);
+			projected[index] = x;
+			projected[index + 1] = y;
+			projected[index + 2] = z;
+		}
+		return projected;
+	}
+
+	function updateCountryLayerProjection(): void {
+		if (!babylon || !countryLayerReady || !countryArtifacts.length || !countryGeometries) {
 			return;
 		}
 
-		const { MeshBuilder, StandardMaterial, Texture, Color3 } = babylonApi;
-		const countryShell = MeshBuilder.CreateSphere(
-			'app-babylon-country-layer',
-			{ diameter: globeRadius * 2.01, segments: 96 },
-			sceneInstance,
-		);
-		countryShell.isPickable = false;
+		for (const artifact of countryArtifacts) {
+			const source = artifact.source;
+			if (!source) {
+				continue;
+			}
+			const vertexData = new babylon.VertexData();
+			vertexData.positions = Array.from(projectCountryGeometryVertices(source));
+			vertexData.indices = Array.from(source.indexes);
+			vertexData.uvs = Array.from(source.uvs);
+			vertexData.applyToMesh(artifact.mesh, false);
+			artifact.mesh.refreshBoundingInfo();
+		}
+	}
 
-		const material = new StandardMaterial('app-babylon-country-layer-material', sceneInstance);
-		material.backFaceCulling = true;
-		material.diffuseColor = new Color3(1, 1, 1);
-		material.emissiveColor = new Color3(0.08, 0.09, 0.11);
-		material.specularColor = new Color3(0.12, 0.12, 0.12);
-		material.alpha = 0.95;
-		const countryTexture = new Texture('/assets/earthmap4k.jpg', sceneInstance);
-		countryTexture.hasAlpha = false;
-		material.diffuseTexture = countryTexture;
-		countryShell.material = material;
-		applyGeographicSphereUvs(countryShell);
+	function applyCountryMaterialOpacity(): void {
+		if (!countryLayerReady || !countryMaterial) {
+			return;
+		}
+		const opacity = Math.max(0, Math.min(1, countryMaterialOpacity));
+		countryMaterial.alpha = opacity;
+		status = `Rendering ${countryArtifacts.length} countries with synthetic country material opacity ${Math.round(
+			opacity * 100,
+		)}%.`;
+	}
 
-		countryArtifacts = [countryShell];
+	function createCountryLayer(babylonApi: BabylonModule, sceneInstance: BabylonScene): void {
+		if (countryLayerReady || !countryGeometries || countryGeometries.length === 0) {
+			return;
+		}
+
+		const { Mesh, StandardMaterial, VertexData, Color3 } = babylonApi;
+		disposeCountryLayer();
+		countryArtifacts = [];
+		countryMaterial = new StandardMaterial('country-material', sceneInstance);
+		countryMaterial.backFaceCulling = false;
+		countryMaterial.disableLighting = true;
+		countryMaterial.diffuseColor = new Color3(1, 1, 1);
+		countryMaterial.emissiveColor = new Color3(1, 1, 1);
+		countryMaterial.specularColor = new Color3(0, 0, 0);
+		countryMaterial.alpha = Math.max(0, Math.min(1, countryMaterialOpacity));
+		countryMaterial.disableDepthWrite = false;
+
+		if (countryGeojson) {
+			const pendingMaterial = countryMaterial;
+			void createCountrySyntheticTexture(sceneInstance, countryGeojson).then((texture) => {
+				if (!countryMaterial || countryMaterial !== pendingMaterial) {
+					texture.dispose();
+					return;
+				}
+				countryTexture?.dispose();
+				countryTexture = texture;
+				countryMaterial.diffuseTexture = texture;
+				countryMaterial.emissiveTexture = texture;
+				applyCountryMaterialOpacity();
+			});
+		}
+
+		for (const source of countryGeometries) {
+			const vertexData = new VertexData();
+			vertexData.positions = Array.from(projectCountryGeometryVertices(source));
+			vertexData.indices = Array.from(source.indexes);
+			vertexData.uvs = Array.from(source.uvs);
+			const mesh = new Mesh(`country-${source.sourceFeatureId}-${source.sourceContourId}`, sceneInstance);
+			mesh.isPickable = false;
+			mesh.renderingGroupId = 0;
+			vertexData.applyToMesh(mesh, false);
+			mesh.material = countryMaterial;
+
+			countryArtifacts.push({ mesh, source });
+		}
 		countryLayerReady = true;
-		status = `Rendering countries with world map texture for ${currentDataset.datasetKey}.`;
+		status = `Rendering ${countryArtifacts.length} countries with a synthetic map texture.`;
+		applyCountryMaterialOpacity();
+	}
+
+	function projectCityPosition(city: PreparedDataset['cities'][number]): { x: number; y: number; z: number } {
+		const [x, y, z] = projectAppGeographicPoint(
+			city.longitudeRadians,
+			city.latitudeRadians,
+			0,
+			projectionStart,
+			projectionEnd,
+			projectionPercent,
+			projectionStartSettings,
+			projectionEndSettings,
+		);
+		return { x, y, z };
+	}
+
+	function updateCityArtifactPositions(currentDataset: PreparedDataset): void {
+		if (!babylon || cityArtifacts.length !== currentDataset.cities.length) {
+			return;
+		}
+		const { Vector3 } = babylon;
+
+		for (let index = 0; index < currentDataset.cities.length; index += 1) {
+			const city = currentDataset.cities[index];
+			const artifact = cityArtifacts[index];
+			if (!city || !artifact) {
+				continue;
+			}
+			const position = projectCityPosition(city);
+			artifact.marker.position = new Vector3(position.x, position.y, position.z);
+			artifact.label.position = new Vector3(position.x, position.y + 0.1, position.z);
+		}
+
+		status = `Rendering ${currentDataset.cities.length} prepared cities in Babylon using ${activeProjection ?? 'Globe 3D'}.`;
+		renderedDatasetKey = currentDataset.datasetKey;
+		renderedCityCount = currentDataset.cities.length;
 	}
 
 	function createCityArtifacts(babylonApi: BabylonModule, sceneInstance: BabylonScene, currentDataset: PreparedDataset): void {
@@ -205,7 +312,7 @@
 		disposeCityArtifacts();
 
 		for (const city of currentDataset.cities) {
-			const position = toWorldPosition(city.latitudeRadians, city.longitudeRadians, globeRadius + 0.04);
+			const position = projectCityPosition(city);
 			const marker = MeshBuilder.CreateSphere(
 				`city-marker-${city.code}`,
 				{ diameter: 0.05, segments: 12 },
@@ -231,7 +338,7 @@
 		}
 		renderedDatasetKey = currentDataset.datasetKey;
 		renderedCityCount = currentDataset.cities.length;
-		status = `Rendering ${currentDataset.cities.length} prepared cities in Babylon.`;
+		status = `Rendering ${currentDataset.cities.length} prepared cities in Babylon using ${activeProjection ?? 'Globe 3D'}.`;
 	}
 
 	function syncViewport(currentDataset: PreparedDataset | null): void {
@@ -241,21 +348,38 @@
 
 		if (!currentDataset) {
 			renderedDatasetKey = null;
-			disposeCountryArtifacts();
+			disposeCountryLayer();
 			disposeCityArtifacts();
 			status = 'Load a reduced dataset to display the Babylon city viewport.';
 			return;
 		}
 
-		createCountryLayer(babylon, scene, currentDataset);
+		if (currentDataset.datasetKey !== renderedDatasetKey || !countryLayerReady) {
+			disposeCountryLayer();
+			createCountryLayer(babylon, scene);
+		}
+		updateCountryLayerProjection();
 
-		if (currentDataset.datasetKey !== renderedDatasetKey) {
+		if (currentDataset.datasetKey !== renderedDatasetKey || cityArtifacts.length !== currentDataset.cities.length) {
 			createCityArtifacts(babylon, scene, currentDataset);
+		} else {
+			updateCityArtifactPositions(currentDataset);
 		}
 	}
 
 	$: if (babylon && sceneReady && scene) {
+		projectionStart;
+		projectionEnd;
+		projectionPercent;
+		projectionStartSettings;
+		projectionEndSettings;
+		countryMaterialOpacity;
+		countryExtrusionPercent;
+		updateCountryLayerProjection();
 		syncViewport(dataset);
+		if (countryLayerReady && countryMaterial) {
+			applyCountryMaterialOpacity();
+		}
 	}
 
 	onMount(() => {
@@ -265,7 +389,7 @@
 			sceneReady = false;
 			resizeObserver?.disconnect();
 			resizeObserver = null;
-			disposeCountryArtifacts();
+			disposeCountryLayer();
 			disposeCityArtifacts();
 			engine?.stopRenderLoop();
 			scene?.dispose();
@@ -298,6 +422,7 @@
 					lightModule,
 					meshBuilderModule,
 					meshModule,
+					vertexDataModule,
 					abstractMeshModule,
 					materialModule,
 					textureModule,
@@ -311,6 +436,7 @@
 					import('@babylonjs/core/Lights/hemisphericLight'),
 					import('@babylonjs/core/Meshes/meshBuilder'),
 					import('@babylonjs/core/Meshes/mesh'),
+					import('@babylonjs/core/Meshes/mesh.vertexData'),
 					import('@babylonjs/core/Meshes/abstractMesh'),
 					import('@babylonjs/core/Materials/standardMaterial'),
 					import('@babylonjs/core/Materials/Textures/dynamicTexture'),
@@ -330,6 +456,7 @@
 					HemisphericLight: lightModule.HemisphericLight,
 					MeshBuilder: meshBuilderModule.MeshBuilder,
 					Mesh: meshModule.Mesh,
+					VertexData: vertexDataModule.VertexData,
 					AbstractMesh: abstractMeshModule.AbstractMesh,
 					StandardMaterial: materialModule.StandardMaterial,
 					DynamicTexture: textureModule.DynamicTexture,
@@ -388,19 +515,6 @@
 
 				const light = new babylon.HemisphericLight('app-babylon-light', new babylon.Vector3(0, 1, 0), scene);
 				light.intensity = 0.95;
-
-				const globe = babylon.MeshBuilder.CreateSphere(
-					'app-babylon-globe',
-					{ diameter: globeRadius * 2, segments: 64 },
-					scene,
-				);
-				globe.isPickable = false;
-
-				const globeMaterial = new babylon.StandardMaterial('app-babylon-globe-material', scene);
-				globeMaterial.diffuseColor = new babylon.Color3(0.08, 0.16, 0.2);
-				globeMaterial.emissiveColor = new babylon.Color3(0.03, 0.05, 0.08);
-				globeMaterial.specularColor = new babylon.Color3(0.2, 0.3, 0.32);
-				globe.material = globeMaterial;
 
 				sceneReady = true;
 				status = support.webgl2 ? 'Babylon scene ready on WebGL2.' : 'Babylon scene ready on WebGL1.';
@@ -465,23 +579,24 @@
 
 <style>
 	.viewport {
-		width: min(100%, 72rem);
-		display: grid;
-		gap: 0.85rem;
-		padding: 1.1rem;
-		border-radius: 1.35rem;
+		position: fixed;
+		inset: 0;
+		z-index: 0;
+		overflow: hidden;
 		background:
-			linear-gradient(180deg, rgba(6, 14, 18, 0.96), rgba(6, 10, 14, 0.92)),
-			radial-gradient(circle at top right, rgba(73, 163, 160, 0.16), transparent 30%);
-		border: 1px solid rgba(138, 168, 178, 0.18);
-		box-shadow: 0 1.4rem 2.6rem rgba(0, 0, 0, 0.3);
+			linear-gradient(180deg, rgba(6, 14, 18, 0.82), rgba(6, 10, 14, 0.96)),
+			radial-gradient(circle at top right, rgba(73, 163, 160, 0.16), transparent 34%);
 	}
 
 	.viewport-header {
+		position: absolute;
+		inset: 1rem 1rem auto 1rem;
+		z-index: 2;
 		display: flex;
 		align-items: flex-start;
 		justify-content: space-between;
 		gap: 1rem;
+		pointer-events: none;
 	}
 
 	.eyebrow {
@@ -509,6 +624,7 @@
 		display: grid;
 		gap: 0.45rem;
 		justify-items: end;
+		pointer-events: auto;
 	}
 
 	.diagnostics ul {
@@ -524,19 +640,19 @@
 	}
 
 	.canvas-shell {
-		position: relative;
-		min-height: 31rem;
-		border-radius: 1rem;
+		position: absolute;
+		inset: 0;
 		overflow: hidden;
 		background:
-			radial-gradient(circle at center, rgba(32, 72, 82, 0.62), rgba(2, 5, 8, 0.96) 66%);
-		border: 1px solid rgba(138, 168, 178, 0.14);
+			radial-gradient(circle at center, rgba(32, 72, 82, 0.36), rgba(2, 5, 8, 0.96) 66%);
 	}
 
 	canvas {
+		position: absolute;
+		inset: 0;
 		display: block;
 		width: 100%;
-		height: 31rem;
+		height: 100%;
 		outline: none;
 		touch-action: none;
 	}
