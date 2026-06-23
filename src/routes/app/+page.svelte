@@ -12,10 +12,17 @@
 	import AppDatasetStatusCard from '$lib/components/app/AppDatasetStatusCard.svelte';
 	import AppLandingState from '$lib/components/app/AppLandingState.svelte';
 	import AppReplayControls from '$lib/components/app/AppReplayControls.svelte';
+	import AppProjectionRail from '$lib/components/app/AppProjectionRail.svelte';
 	import AppDatasetSummaryModal from '$lib/components/app/AppDatasetSummaryModal.svelte';
 	import AppLoadingModal from '$lib/components/app/AppLoadingModal.svelte';
 	import type { LoadingStep } from '$lib/components/app/loading';
 	import type { DatasetLoadSummary } from '$lib/components/app/summary';
+	import {
+		APP_DEFAULT_PROJECTION_SETTINGS,
+		APP_PROJECTION_LABELS,
+		type AppProjectionMode,
+		type ProjectionSettings,
+	} from '$lib/application/app';
 	import type { AppRuntimeProfile } from '$lib/application/runtime';
 
 	let shellRuntime: AppShellRuntime | null = null;
@@ -27,8 +34,16 @@
 	let summaryOpen = false;
 	let loadingSteps: LoadingStep[] = [];
 	let selectedYear: number | null = null;
-	let selectedProjection = 'globe';
+	let projectionStart: AppProjectionMode = 'none';
+	let projectionEnd: AppProjectionMode = 'none';
+	let projectionPercent = 100;
+	let projectionStartSettings: ProjectionSettings = APP_DEFAULT_PROJECTION_SETTINGS;
+	let projectionEndSettings: ProjectionSettings = APP_DEFAULT_PROJECTION_SETTINGS;
 	let selectedProfile: AppRuntimeProfile = 'webgl2';
+
+	function formatProjectionSummary(): string {
+		return `${APP_PROJECTION_LABELS[projectionStart]} → ${APP_PROJECTION_LABELS[projectionEnd]} at ${projectionPercent}%`;
+	}
 
 	function setLoadingSteps(activeIndex: number): void {
 		loadingSteps = [
@@ -66,7 +81,11 @@
 				await tick();
 			});
 			selectedYear = loadedDataset.yearValues[0] ?? null;
-			selectedProjection = 'globe';
+			projectionStart = 'none';
+			projectionEnd = 'none';
+			projectionPercent = 100;
+			projectionStartSettings = APP_DEFAULT_PROJECTION_SETTINGS;
+			projectionEndSettings = APP_DEFAULT_PROJECTION_SETTINGS;
 			selectedProfile = 'webgl2';
 
 			datasetSummary = {
@@ -140,23 +159,42 @@
 		dirtyTickThreshold={runtime?.computeSession.dirtyTickThreshold ?? 0}
 		datasetKey={loadedDataset?.datasetKey ?? null}
 		activeYear={selectedYear}
-		activeProjection={selectedProjection}
+		activeProjection={formatProjectionSummary()}
 		activeProfile={selectedProfile}
 	/>
 
 	<AppReplayControls
 		years={loadedDataset?.yearValues ?? []}
 		selectedYear={selectedYear}
-		selectedProjection={selectedProjection}
 		selectedProfile={selectedProfile}
 		onYearChange={(year) => {
 			selectedYear = year;
 		}}
-		onProjectionChange={(projection) => {
-			selectedProjection = projection;
-		}}
 		onProfileChange={(profile) => {
 			selectedProfile = profile;
+		}}
+	/>
+
+	<AppProjectionRail
+		projectionStart={projectionStart}
+		projectionEnd={projectionEnd}
+		projectionPercent={projectionPercent}
+		projectionStartSettings={projectionStartSettings}
+		projectionEndSettings={projectionEndSettings}
+		onProjectionStartChange={(projection) => {
+			projectionStart = projection;
+		}}
+		onProjectionEndChange={(projection) => {
+			projectionEnd = projection;
+		}}
+		onProjectionPercentChange={(percent) => {
+			projectionPercent = percent;
+		}}
+		onProjectionStartSettingsChange={(settings) => {
+			projectionStartSettings = settings;
+		}}
+		onProjectionEndSettingsChange={(settings) => {
+			projectionEndSettings = settings;
 		}}
 	/>
 
@@ -171,7 +209,7 @@
 	<AppBabylonViewport
 		dataset={loadedDataset}
 		activeYear={selectedYear}
-		activeProjection={selectedProjection}
+		activeProjection={formatProjectionSummary()}
 		activeProfile={selectedProfile}
 	/>
 

@@ -3,17 +3,10 @@
 
 	export let years: readonly number[] = [];
 	export let selectedYear: number | null = null;
-	export let selectedProjection = 'globe';
 	export let selectedProfile: AppRuntimeProfile = 'webgl2';
 
 	export let onYearChange: ((year: number) => void) | null = null;
-	export let onProjectionChange: ((projection: string) => void) | null = null;
 	export let onProfileChange: ((profile: AppRuntimeProfile) => void) | null = null;
-
-	const projectionOptions = [
-		{ value: 'globe', label: 'Globe' },
-		{ value: 'cartographic', label: 'Cartographic' },
-	];
 </script>
 
 {#if years.length > 0}
@@ -28,20 +21,6 @@
 			>
 				{#each years as year}
 					<option value={year}>{year}</option>
-				{/each}
-			</select>
-		</div>
-
-		<div class="group">
-			<label for="app-projection-select">Projection</label>
-			<select
-				id="app-projection-select"
-				data-testid="projection-select"
-				value={selectedProjection}
-				on:change={(event) => onProjectionChange?.((event.currentTarget as HTMLSelectElement).value)}
-			>
-				{#each projectionOptions as option}
-					<option value={option.value}>{option.label}</option>
 				{/each}
 			</select>
 		</div>

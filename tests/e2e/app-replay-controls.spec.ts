@@ -34,9 +34,21 @@ test('changes year without rebuilding the dataset shell', async ({ page }) => {
 test('changes projection without reopening the loading flow', async ({ page }) => {
 	await loadReducedDataset(page);
 
-	await page.getByTestId('projection-select').selectOption('cartographic');
+	await page.getByTestId('projection-start-select').selectOption('Mercator');
+	await page.getByTestId('projection-end-select').selectOption('Winkel');
+	await page.getByTestId('projection-percent-slider').evaluate((element) => {
+		const input = element as HTMLInputElement;
+		input.value = '40';
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+	});
 
-	await expect(page.getByTestId('babylon-viewport')).toContainText('Projection: cartographic');
+	await expect(page.getByTestId('projection-start-setting-referenceLongitudeRadians')).toBeVisible();
+	await expect(page.getByTestId('projection-start-setting-referenceHeightMeters')).toBeVisible();
+	await expect(page.getByTestId('projection-start-setting-zCoefficient')).toBeVisible();
+	await expect(page.getByTestId('projection-start-setting-standardParallel1Radians')).toHaveCount(0);
+	await expect(page.getByTestId('projection-end-setting-referenceLatitudeRadians')).toBeVisible();
+	await expect(page.getByTestId('projection-end-setting-standardParallel1Radians')).toHaveCount(0);
+	await expect(page.getByTestId('babylon-viewport')).toContainText('Mercator → Winkel Tripel at 40%');
 	await expect(page.getByTestId('babylon-viewport')).toContainText('Cities injected: 2');
 	await expect(page.getByTestId('dataset-loading-modal')).toHaveCount(0);
 });
