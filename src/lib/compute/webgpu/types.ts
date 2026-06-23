@@ -1,11 +1,7 @@
 import type { ComputeBackendProfile } from '../core/types';
-import type { GpuBufferContract, GpuPassContract } from '../gpu/contracts';
+import type { GpuBackendState } from '../gpu/contracts';
 
 /** Persistent WebGPU backend state. */
-export interface WebGpuBackendState {
+export interface WebGpuBackendState extends GpuBackendState {
 	readonly profile: ComputeBackendProfile;
-	readonly warm: boolean;
-	readonly passes: readonly GpuPassContract[];
-	readonly buffers: readonly GpuBufferContract[];
 }
-

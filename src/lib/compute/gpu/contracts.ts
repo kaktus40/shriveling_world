@@ -18,3 +18,10 @@ export interface GpuPassRuntime {
 	readonly buffers: readonly GpuBufferContract[];
 }
 
+/** Shared backend state for browser GPU runtimes. */
+export interface GpuBackendState {
+	readonly profile: ComputeBackendProfile;
+	readonly warm: boolean;
+	readonly passes: readonly GpuPassContract[];
+	readonly buffers: readonly GpuBufferContract[];
+}
