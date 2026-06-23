@@ -2,6 +2,9 @@
 	export let runtimeReady = false;
 	export let dirtyTickThreshold = 0;
 	export let datasetKey: string | null = null;
+	export let activeYear: number | null = null;
+	export let activeProjection: string | null = null;
+	export let activeProfile: string | null = null;
 </script>
 
 <section class="panel" aria-label="Application landing state">
@@ -20,6 +23,15 @@
 		<span>{dirtyTickThreshold} tick gate</span>
 		{#if datasetKey}
 			<span>Dataset: {datasetKey}</span>
+		{/if}
+		{#if activeYear !== null}
+			<span>Year: {activeYear}</span>
+		{/if}
+		{#if activeProjection}
+			<span>Projection: {activeProjection}</span>
+		{/if}
+		{#if activeProfile}
+			<span>Profile: {activeProfile}</span>
 		{/if}
 	</div>
 

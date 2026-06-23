@@ -11,10 +11,12 @@
 	import AppCityPreviewPanel from '$lib/components/app/AppCityPreviewPanel.svelte';
 	import AppDatasetStatusCard from '$lib/components/app/AppDatasetStatusCard.svelte';
 	import AppLandingState from '$lib/components/app/AppLandingState.svelte';
+	import AppReplayControls from '$lib/components/app/AppReplayControls.svelte';
 	import AppDatasetSummaryModal from '$lib/components/app/AppDatasetSummaryModal.svelte';
 	import AppLoadingModal from '$lib/components/app/AppLoadingModal.svelte';
 	import type { LoadingStep } from '$lib/components/app/loading';
 	import type { DatasetLoadSummary } from '$lib/components/app/summary';
+	import type { AppRuntimeProfile } from '$lib/application/runtime';
 
 	let shellRuntime: AppShellRuntime | null = null;
 	let runtime: AppRuntimeSession | null = null;
@@ -24,6 +26,9 @@
 	let datasetSummary: DatasetLoadSummary | null = null;
 	let summaryOpen = false;
 	let loadingSteps: LoadingStep[] = [];
+	let selectedYear: number | null = null;
+	let selectedProjection = 'globe';
+	let selectedProfile: AppRuntimeProfile = 'webgl2';
 
 	function setLoadingSteps(activeIndex: number): void {
 		loadingSteps = [
@@ -60,6 +65,9 @@
 				setLoadingSteps(phaseIndex);
 				await tick();
 			});
+			selectedYear = loadedDataset.yearValues[0] ?? null;
+			selectedProjection = 'globe';
+			selectedProfile = 'webgl2';
 
 			datasetSummary = {
 				datasetKey: loadedDataset.datasetKey,
@@ -131,6 +139,25 @@
 		runtimeReady={runtimeReady}
 		dirtyTickThreshold={runtime?.computeSession.dirtyTickThreshold ?? 0}
 		datasetKey={loadedDataset?.datasetKey ?? null}
+		activeYear={selectedYear}
+		activeProjection={selectedProjection}
+		activeProfile={selectedProfile}
+	/>
+
+	<AppReplayControls
+		years={loadedDataset?.yearValues ?? []}
+		selectedYear={selectedYear}
+		selectedProjection={selectedProjection}
+		selectedProfile={selectedProfile}
+		onYearChange={(year) => {
+			selectedYear = year;
+		}}
+		onProjectionChange={(projection) => {
+			selectedProjection = projection;
+		}}
+		onProfileChange={(profile) => {
+			selectedProfile = profile;
+		}}
 	/>
 
 	<AppDatasetStatusCard
@@ -141,7 +168,12 @@
 		onReload={loadReducedDataset}
 	/>
 
-	<AppBabylonViewport dataset={loadedDataset} />
+	<AppBabylonViewport
+		dataset={loadedDataset}
+		activeYear={selectedYear}
+		activeProjection={selectedProjection}
+		activeProfile={selectedProfile}
+	/>
 
 	<AppCityPreviewPanel dataset={loadedDataset} />
 

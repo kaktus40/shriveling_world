@@ -6,6 +6,9 @@
 	type BabylonMesh = import('@babylonjs/core/Meshes/mesh').Mesh;
 
 	export let dataset: PreparedDataset | null = null;
+	export let activeYear: number | null = null;
+	export let activeProjection: string | null = null;
+	export let activeProfile: string | null = null;
 
 	type BabylonModule = {
 		Engine: typeof import('@babylonjs/core/Engines/engine').Engine;
@@ -442,6 +445,9 @@
 				<li>Countries layer: {countryLayerReady ? 'yes' : 'no'}</li>
 				<li>Dataset: {dataset?.datasetKey ?? 'none'}</li>
 				<li>Cities injected: {renderedCityCount}</li>
+				<li>Year: {activeYear ?? 'none'}</li>
+				<li>Projection: {activeProjection ?? 'none'}</li>
+				<li>Profile: {activeProfile ?? 'none'}</li>
 			</ul>
 		</div>
 	</header>
