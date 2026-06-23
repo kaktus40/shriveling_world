@@ -162,6 +162,7 @@ et le viewport secondaire de mesure.
 | Fichier | Rôle |
 | --- | --- |
 | `AppControlPanel.svelte` | Regroupe les controles scene, dataset, profil et options globales. |
+| `AppCityPreviewPanel.svelte` | Affiche les villes preparees et leurs coordonnees de reference. |
 | `AppDatasetStatusCard.svelte` | Affiche l'etat persistant du dataset charge et les actions associées. |
 | `AppDatasetSummaryModal.svelte` | Resume le contenu du dataset charge et l'etat du warming apres chargement. |
 | `AppLandingState.svelte` | Affiche l'etat minimal de la page application avant chargement de dataset. |

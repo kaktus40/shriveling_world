@@ -7,6 +7,7 @@
 	} from '$lib/application/app';
 	import type { AppRuntimeSession } from '$lib/application/runtime';
 	import type { PreparedDataset } from '$lib/domain/data';
+	import AppCityPreviewPanel from '$lib/components/app/AppCityPreviewPanel.svelte';
 	import AppDatasetStatusCard from '$lib/components/app/AppDatasetStatusCard.svelte';
 	import AppLandingState from '$lib/components/app/AppLandingState.svelte';
 	import AppDatasetSummaryModal from '$lib/components/app/AppDatasetSummaryModal.svelte';
@@ -132,6 +133,8 @@
 		}}
 		onReload={loadReducedDataset}
 	/>
+
+	<AppCityPreviewPanel dataset={loadedDataset} />
 
 	<AppLoadingModal open={loading} title="Loading reduced dataset" steps={loadingSteps} />
 	<AppDatasetSummaryModal
