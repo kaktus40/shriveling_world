@@ -67,6 +67,7 @@ et en controles de lecture.
 | `index.ts` | Reexporte la surface applicative pour simplifier les imports. |
 | `measurement-geometry.ts` | Contient les calculs vectoriels necessaires aux outils de mesure 3D. |
 | `measurement.ts` | Gere l'etat et les operations des outils de mesure visibles dans l'app. |
+| `runtime.ts` | Encapsule le cycle de vie du runtime persistant de la page application. |
 | `page.ts` | Definit l'etat canonique de la page application, ses modes et ses selections. |
 | `projection.ts` | Convertit les points geographiques ou ECEF dans l'espace Babylon de l'application. Les projections de depart et d'arrivee gardent leurs propres parametres jusqu'au dernier mix. |
 | `query.ts` | Branche la couche de requete metier a l'interface application. |

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createAppRuntime, warmAppRuntime } from '$lib/application/runtime';
+import { createAppShellRuntime } from '$lib/application/app';
 
 describe('app runtime', () => {
 	it('keeps one warm state per profile', async () => {
@@ -22,5 +23,16 @@ describe('app runtime', () => {
 		expect(runtime.getProfile('webgl2').warm).toBe(true);
 		expect(runtime.getProfile('webgpu').warm).toBe(true);
 		expect(runtime.getProfile('cpu').warm).toBe(false);
+	});
+
+	it('creates the app shell runtime as a warmable lifecycle', async () => {
+		const shellRuntime = createAppShellRuntime(['cpu']);
+
+		expect(shellRuntime.runtime.computeSession.dirtyTickThreshold).toBeGreaterThan(0);
+		expect(shellRuntime.runtime.getProfile('cpu').warm).toBe(false);
+		await shellRuntime.runtimeReady;
+
+		expect(shellRuntime.runtime.getProfile('cpu').warm).toBe(true);
+		await shellRuntime.dispose();
 	});
 });

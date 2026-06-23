@@ -1,21 +1,25 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { createAppRuntime, warmAppRuntime, type AppRuntimeSession } from '$lib/application/runtime';
+	import { createAppShellRuntime, type AppShellRuntime } from '$lib/application/app';
+	import type { AppRuntimeSession } from '$lib/application/runtime';
 
+	let shellRuntime: AppShellRuntime | null = null;
 	let runtime: AppRuntimeSession | null = null;
 	let runtimeReady = false;
 
 	onMount(() => {
 		let mounted = true;
-		runtime = createAppRuntime();
-		void warmAppRuntime(runtime, ['cpu', 'webgl2', 'webgpu']).finally(() => {
+		shellRuntime = createAppShellRuntime();
+		runtime = shellRuntime.runtime;
+		void shellRuntime.runtimeReady.finally(() => {
 			if (mounted) {
 				runtimeReady = true;
 			}
 		});
 		return () => {
 			mounted = false;
-			void runtime?.dispose();
+			void shellRuntime?.dispose();
+			shellRuntime = null;
 			runtime = null;
 		};
 	});
