@@ -78,6 +78,7 @@ Le contrat cible de la couche pays est détaillé dans
     - countryGeometries[*].vertices are already projected and can be injected directly into Babylon meshes
   - target GPU kernels: final-countries WGSL/GLSL produce the render-ready country vertices and follow the same replay rules as final-cones
   - the country meshes keep the historical world-map texture contract: the vertices are UV-mapped from geographic coordinates and Babylon reuses the shared earth map texture
+  - the Babylon globe shell keeps a separate UV adapter contract: its sphere mapping is an application concern and must not be confused with the final country projection contract
 
 - Final curves (similar path) -> CurveVertexBuffer (Float32Array positions)
   - final curve vertices are emitted in display space and can be copied directly into Babylon curve meshes
@@ -135,7 +136,6 @@ Le contrat cible de la couche pays est détaillé dans
 - Small UI interactions (camera, selection) should not trigger compute; only rebind render descriptors to existing final data.
 - The Babylon viewport starts without a visible globe shell. The globe and atmosphere are shown only after a dataset is available and renderable geometry has been loaded.
 - The runtime is warmed on mount, so the browser GPU kernels stay alive between year and projection replays.
-- The Babylon viewport starts without a visible globe shell. The globe and atmosphere are shown only after a dataset is available and renderable geometry has been loaded.
 
 7) Suggestions pour fluidité (regroupement et coalescing)
 - Cache staticTown indefinitely per dataset. Recompute only if dataset changes.

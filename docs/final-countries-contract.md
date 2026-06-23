@@ -81,6 +81,10 @@ Babylon should receive the country output through a dedicated adapter:
   geographic UVs are preserved and the shared earth map texture is used for
   display.
 
+The Babylon globe shell itself keeps its own UV adapter contract. Its sphere
+mapping is an application concern and must not be conflated with the final
+country projection contract.
+
 The renderer remains a consumer. It must not own the country projection logic.
 
 ## Related Documents
