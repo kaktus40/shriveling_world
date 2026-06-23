@@ -146,6 +146,8 @@ Elle est repartie entre `workspace` et `app`:
   - ne doit pas reapparaitre lors des changements d annee ou de projection.
   - affiche ensuite une fenetre de recapitulatif avec les compteurs utiles du
     dataset charge, y compris les erreurs et l etat du warming.
+  - laisse aussi un panneau persistant dans la page pour garder visibles les
+    indicateurs de chargement et les actions de relecture.
 
 ### Regles D Ergonomie
 

@@ -7,6 +7,7 @@
 	} from '$lib/application/app';
 	import type { AppRuntimeSession } from '$lib/application/runtime';
 	import type { PreparedDataset } from '$lib/domain/data';
+	import AppDatasetStatusCard from '$lib/components/app/AppDatasetStatusCard.svelte';
 	import AppLandingState from '$lib/components/app/AppLandingState.svelte';
 	import AppDatasetSummaryModal from '$lib/components/app/AppDatasetSummaryModal.svelte';
 	import AppLoadingModal from '$lib/components/app/AppLoadingModal.svelte';
@@ -122,6 +123,14 @@
 		runtimeReady={runtimeReady}
 		dirtyTickThreshold={runtime?.computeSession.dirtyTickThreshold ?? 0}
 		datasetKey={loadedDataset?.datasetKey ?? null}
+	/>
+
+	<AppDatasetStatusCard
+		summary={datasetSummary}
+		onShowDetails={() => {
+			summaryOpen = true;
+		}}
+		onReload={loadReducedDataset}
 	/>
 
 	<AppLoadingModal open={loading} title="Loading reduced dataset" steps={loadingSteps} />
