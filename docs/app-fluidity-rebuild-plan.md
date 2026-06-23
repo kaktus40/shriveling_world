@@ -44,6 +44,10 @@ respected in the rebuild:
 - Babylon receives ready-to-display geometry and must not recreate the full
   scene on each interaction;
 - the CPU profile remains the oracle and the fallback for characterization.
+- country meshes are cleared and regenerated once at the end of stage 2 after
+  dataset ingestion and preparation have stabilized;
+- the country render contract is the synthetic texture composed from the earth
+  map and the boundary overlay, with one Babylon mesh per country.
 
 ## Rebuild Phases
 
@@ -173,6 +177,8 @@ This is the practical order to follow while rebuilding the branch.
 - [ ] Reintroduce curves after the other geometry families are stable.
 - [ ] Ensure Babylon consumes ready geometry only.
 - [ ] Avoid decorative meshes that do not serve the business flow.
+- [ ] Clear the Babylon country mesh list and rebuild it once at the end of
+      stage 2, with one mesh per country.
 - [ ] Keep the country adapter aligned with the historical two-layer extrusion
       model: fixed upper layer, lower layer extruded toward the Earth center
       up to the canonical application limit.

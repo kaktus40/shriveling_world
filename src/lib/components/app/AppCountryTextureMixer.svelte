@@ -27,14 +27,14 @@
 	<div class="header" data-drag-handle>
 		<div>
 			<p class="eyebrow">Countries</p>
-			<h2>Country material</h2>
+			<h2>Country controls</h2>
 		</div>
 	</div>
 	<div class="slider-labels" aria-hidden="true">
-		<span>Transparent</span>
-		<span>Opaque</span>
+		<span>Earth map</span>
+		<span>Synthetic overlay</span>
 	</div>
-	<label class="label" for="country-texture-opacity-slider">Material opacity</label>
+	<label class="label" for="country-texture-opacity-slider">Synthetic texture opacity</label>
 	<input
 		id="country-texture-opacity-slider"
 		data-testid="country-texture-opacity-slider"
@@ -45,9 +45,9 @@
 		value={opacityPercent}
 		on:input={(event) => updateOpacityPercent(Number((event.currentTarget as HTMLInputElement).value))}
 	/>
-	<div class="value">{opacityPercent}% visible</div>
+	<div class="value">{opacityPercent}% synthetic</div>
 
-	<label class="label" for="country-extrusion-slider">Country extrusion</label>
+	<label class="label" for="country-extrusion-slider">Country extrusion depth</label>
 	<input
 		id="country-extrusion-slider"
 		data-testid="country-extrusion-slider"

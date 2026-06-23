@@ -79,6 +79,8 @@ Le contrat cible de la couche pays est détaillé dans
   - target GPU kernels: final-countries WGSL/GLSL produce the render-ready country vertices and follow the same replay rules as final-cones
   - the country meshes keep the historical world-map texture contract: the vertices are UV-mapped from geographic coordinates and Babylon reuses the shared earth map texture
   - the Babylon globe shell keeps a separate UV adapter contract: its sphere mapping is an application concern and must not be confused with the final country projection contract
+  - after stage 2, the Babylon adapter clears the current country mesh list and rebuilds one mesh per country from the prepared geometries; this rebuild happens once per dataset load, not on every year or projection replay
+  - the synthetic country texture remains the only Babylon material contract for countries; it is built from the earth map and the boundary overlay before the meshes are bound
 
 - Final curves (similar path) -> CurveVertexBuffer (Float32Array positions)
   - final curve vertices are emitted in display space and can be copied directly into Babylon curve meshes

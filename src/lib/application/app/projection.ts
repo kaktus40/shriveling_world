@@ -79,15 +79,21 @@ export function projectGlobePoint(
 	return sphericalToCartesian(longitudeRadians, latitudeRadians, radius);
 }
 
-/** Projects an equirectangular view. */
+/**
+ * Projects an equirectangular view.
+ *
+ * The app shell keeps the projected longitude mirrored so east/west remains
+ * visually aligned with the historical Babylon display contract.
+ */
 export function projectEquirectangularPoint(
 	longitudeRadians: number,
 	latitudeRadians: number,
 	heightMeters: number,
 	settings: ProjectionSettings,
 ): ProjectionPoint3 {
+	const mirroredLongitudeOffset = settings.referenceLongitudeRadians - longitudeRadians;
 	return [
-		(longitudeRadians - settings.referenceLongitudeRadians) *
+		mirroredLongitudeOffset *
 			Math.cos(settings.referenceLatitudeRadians) *
 			settings.globeRadius,
 		(latitudeRadians - settings.referenceLatitudeRadians) * settings.globeRadius,
@@ -97,7 +103,12 @@ export function projectEquirectangularPoint(
 	];
 }
 
-/** Projects a Mercator view. */
+/**
+ * Projects a Mercator view.
+ *
+ * The longitude axis stays mirrored to preserve the application-wide
+ * east/west orientation used by the Babylon adapter.
+ */
 export function projectMercatorPoint(
 	longitudeRadians: number,
 	latitudeRadians: number,
@@ -106,8 +117,9 @@ export function projectMercatorPoint(
 ): ProjectionPoint3 {
 	const mercatorLatitudeClampRadians = (85 * Math.PI) / 180;
 	const clampedLatitude = Math.max(-mercatorLatitudeClampRadians, Math.min(mercatorLatitudeClampRadians, latitudeRadians));
+	const mirroredLongitudeOffset = settings.referenceLongitudeRadians - longitudeRadians;
 	return [
-		(longitudeRadians - settings.referenceLongitudeRadians) * settings.globeRadius,
+		mirroredLongitudeOffset * settings.globeRadius,
 		Math.log(Math.tan(Math.PI / 4 + clampedLatitude / 2)) * settings.globeRadius,
 		((heightMeters - settings.referenceHeightMeters) / EARTH_RADIUS_METERS) *
 			settings.globeRadius *
@@ -115,20 +127,20 @@ export function projectMercatorPoint(
 	];
 }
 
-/** Projects a Winkel Tripel view. */
+/** Projects a Winkel Tripel view with the application longitude convention. */
 export function projectWinkelTripelPoint(
 	longitudeRadians: number,
 	latitudeRadians: number,
 	heightMeters: number,
 	settings: ProjectionSettings,
 ): ProjectionPoint3 {
+	const mirroredLongitudeOffset = settings.referenceLongitudeRadians - longitudeRadians;
 	const cosPhi = Math.cos(latitudeRadians);
 	const sinPhi = Math.sin(latitudeRadians);
 	const alpha = Math.acos(cosPhi * Math.cos(longitudeRadians / 2));
 	const cardinalAlpha = Math.abs(alpha) < 1e-7 ? 1 : Math.sin(alpha) / alpha;
 	return [
-		(((longitudeRadians - settings.referenceLongitudeRadians) *
-			Math.cos(settings.referenceLatitudeRadians)) +
+		((mirroredLongitudeOffset * Math.cos(settings.referenceLatitudeRadians)) +
 			(2 * cosPhi * Math.sin(longitudeRadians / 2)) / cardinalAlpha) *
 			(settings.globeRadius / 2),
 		((latitudeRadians - settings.referenceLatitudeRadians) + sinPhi / cardinalAlpha) *
@@ -139,7 +151,7 @@ export function projectWinkelTripelPoint(
 	];
 }
 
-/** Projects an Eckert VI view. */
+/** Projects an Eckert VI view with the application longitude convention. */
 export function projectEckertVIPoint(
 	longitudeRadians: number,
 	latitudeRadians: number,
@@ -148,6 +160,7 @@ export function projectEckertVIPoint(
 ): ProjectionPoint3 {
 	const eckertDeltaConst = 2.57079632679489661923;
 	const eckertConst = 2.26750802723822639138;
+	const mirroredLongitudeOffset = settings.referenceLongitudeRadians - longitudeRadians;
 	let theta = settings.referenceLatitudeRadians;
 	for (let iteration = 0; iteration < 40; iteration += 1) {
 		const denominator = 1 + Math.cos(theta);
@@ -156,7 +169,7 @@ export function projectEckertVIPoint(
 			(denominator === 0 ? 1 : denominator);
 	}
 	return [
-		((longitudeRadians - settings.referenceLongitudeRadians) * (1 + Math.cos(theta)) * settings.globeRadius) /
+		(mirroredLongitudeOffset * (1 + Math.cos(theta)) * settings.globeRadius) /
 			eckertConst,
 		(2 * theta * settings.globeRadius) / eckertConst,
 		((heightMeters - settings.referenceHeightMeters) / EARTH_RADIUS_METERS) *
@@ -165,7 +178,7 @@ export function projectEckertVIPoint(
 	];
 }
 
-/** Projects a van der Grinten I view. */
+/** Projects a van der Grinten I view with the application longitude convention. */
 export function projectVanDerGrintenIPoint(
 	longitudeRadians: number,
 	latitudeRadians: number,
@@ -174,18 +187,19 @@ export function projectVanDerGrintenIPoint(
 ): ProjectionPoint3 {
 	const pi = Math.PI;
 	const safeLatitude = Math.max(-1.5707963267948966, Math.min(1.5707963267948966, latitudeRadians));
+	const mirroredLongitudeOffset = settings.referenceLongitudeRadians - longitudeRadians;
 	const theta = Math.asin(Math.abs((2 * safeLatitude) / pi));
 	let x = 0;
 	let y = 0;
 	if (
-		Math.abs(longitudeRadians - settings.referenceLongitudeRadians) < 1e-6 ||
+		Math.abs(mirroredLongitudeOffset) < 1e-6 ||
 		Math.abs(theta - pi / 2) < 1e-6
 	) {
 		y = Math.sign(safeLatitude) * pi * settings.globeRadius * Math.tan(theta / 2);
 	} else if (Math.abs(safeLatitude) < 1e-6) {
-		x = (longitudeRadians - settings.referenceLongitudeRadians) * settings.globeRadius;
+		x = mirroredLongitudeOffset * settings.globeRadius;
 	} else {
-		const delta = longitudeRadians - settings.referenceLongitudeRadians;
+		const delta = mirroredLongitudeOffset;
 		const A = 0.5 * Math.abs(pi / delta - delta / pi);
 		const sinTheta = Math.sin(theta);
 		const cosTheta = Math.cos(theta);
@@ -212,7 +226,7 @@ export function projectVanDerGrintenIPoint(
 	];
 }
 
-/** Projects a conic equidistant view. */
+/** Projects a conic equidistant view with the application longitude convention. */
 export function projectConicEquidistantPoint(
 	longitudeRadians: number,
 	latitudeRadians: number,
@@ -224,7 +238,7 @@ export function projectConicEquidistantPoint(
 		(settings.standardParallel2Radians - settings.standardParallel1Radians || 1);
 	const g = Math.cos(settings.standardParallel1Radians) / n + settings.standardParallel1Radians;
 	const rho0 = g - settings.referenceLatitudeRadians;
-	const theta = n * (longitudeRadians - settings.referenceLongitudeRadians);
+	const theta = n * (settings.referenceLongitudeRadians - longitudeRadians);
 	const rho = g - latitudeRadians;
 	return [
 		rho * Math.sin(theta) * settings.globeRadius,
@@ -277,7 +291,12 @@ export function projectAppLonLatPoint(
 	return projectProjectionModePoint(longitudeRadians, latitudeRadians, heightMeters, projectionMode, settings);
 }
 
-/** Projects one geographic point and blends the selected start/end projections. */
+/**
+ * Projects one geographic point and blends the selected start/end projections.
+ *
+ * The helper keeps the application longitude convention consistent across both
+ * projection endpoints before the final blend is applied.
+ */
 export function projectAppGeographicPoint(
 	longitudeRadians: number,
 	latitudeRadians: number,

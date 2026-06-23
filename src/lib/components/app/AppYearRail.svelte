@@ -57,9 +57,6 @@
 		right: 1rem;
 		z-index: 4;
 		padding: 0.55rem 0.8rem 0.45rem;
-		background: rgba(8, 12, 16, 0.34);
-		backdrop-filter: blur(0.55rem);
-		border: 1px solid rgba(138, 168, 178, 0.12);
 		border-radius: 1rem;
 		display: grid;
 		gap: 0.45rem;

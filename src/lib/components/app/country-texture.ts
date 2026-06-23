@@ -5,11 +5,13 @@ type BabylonScene = import('@babylonjs/core/scene').Scene;
 type BabylonDynamicTexture = import('@babylonjs/core/Materials/Textures/dynamicTexture').DynamicTexture;
 type BabylonStandardMaterial = import('@babylonjs/core/Materials/standardMaterial').StandardMaterial;
 
+/** Options used to size a raster texture derived from country GeoJSON data. */
 interface CountryTextureOptions {
 	readonly width?: number;
 	readonly height?: number;
 }
 
+/** Options used to compose the synthetic country texture contract. */
 interface CountryTextureMixOptions {
 	readonly earthMapUrl?: string;
 	readonly mixRatio?: number;
@@ -17,6 +19,7 @@ interface CountryTextureMixOptions {
 	readonly height?: number;
 }
 
+/** Options used to build the standalone country boundary material. */
 interface BoundaryMaterialOptions {
 	readonly mixRatio?: number;
 }
@@ -34,6 +37,7 @@ function hashString(value: string): number {
 	return Math.abs(hash);
 }
 
+/** Returns a stable feature key used to derive texture colors. */
 function featureKey(feature: GeoJSON.Feature, index: number): string {
 	return typeof feature.properties?.ADM0_A3 === 'string'
 		? feature.properties.ADM0_A3
@@ -44,6 +48,7 @@ function featureKey(feature: GeoJSON.Feature, index: number): string {
 				: `country-${index}`;
 }
 
+/** Derives a deterministic fill color from a GeoJSON feature. */
 function featureColor(feature: GeoJSON.Feature, index: number): string {
 	const hash = hashString(featureKey(feature, index));
 	const hue = hash % 360;
@@ -52,6 +57,7 @@ function featureColor(feature: GeoJSON.Feature, index: number): string {
 	return `hsl(${hue} ${saturation}% ${lightness}%)`;
 }
 
+/** Loads one image element for texture compositing. */
 function loadImage(source: string): Promise<HTMLImageElement> {
 	return new Promise((resolve, reject) => {
 		const image = new Image();
@@ -63,6 +69,7 @@ function loadImage(source: string): Promise<HTMLImageElement> {
 	});
 }
 
+/** Projects longitude/latitude radians to raster coordinates. */
 function projectLongitudeLatitudeToCanvas(
 	longitudeRadians: number,
 	latitudeRadians: number,
@@ -76,6 +83,7 @@ function projectLongitudeLatitudeToCanvas(
 	return [x, y];
 }
 
+/** Draws one polygon ring into the country raster canvas. */
 function drawRing(
 	context: CanvasRenderingContext2D,
 	ring: readonly GeoJSON.Position[],
@@ -103,6 +111,7 @@ function drawRing(
 	context.closePath();
 }
 
+/** Draws one filled polygon with even-odd fill behavior. */
 function drawPolygon(
 	context: CanvasRenderingContext2D,
 	polygon: readonly GeoJSON.Position[][],
@@ -121,6 +130,7 @@ function drawPolygon(
 	context.stroke();
 }
 
+/** Builds a colored country fill texture from the input GeoJSON. */
 function drawCountryRaster(
 	context: CanvasRenderingContext2D,
 	geojson: GeoJSON.FeatureCollection,
@@ -153,6 +163,7 @@ function drawCountryRaster(
 	context.restore();
 }
 
+/** Builds the high-contrast overlay used by the country material. */
 function drawBoundaryMaterialTexture(
 	context: CanvasRenderingContext2D,
 	geojson: GeoJSON.FeatureCollection,
@@ -281,6 +292,7 @@ function drawBoundaryOverlayTexture(
 	});
 }
 
+/** Creates a Babylon dynamic texture from a drawing callback. */
 function createCanvasTexture(
 	scene: BabylonScene,
 	name: string,
@@ -328,7 +340,11 @@ export async function createEarthMapTexture(
 	return texture;
 }
 
-/** Creates a synthetic country texture by compositing the earth map with boundary outlines. */
+/**
+ * Creates the canonical country material texture by compositing the earth map
+ * and the boundary overlay. Babylon country meshes consume this texture as
+ * their single material contract.
+ */
 export async function createCountrySyntheticTexture(
 	scene: BabylonScene,
 	geojson: GeoJSON.FeatureCollection,

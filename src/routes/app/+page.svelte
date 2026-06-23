@@ -71,7 +71,7 @@
 	let projectionEndSettings = $state<ProjectionSettings>(APP_DEFAULT_PROJECTION_SETTINGS);
 	let selectedProfile = $state<AppRuntimeProfile>('webgl2');
 	let countryMaterialOpacityPercent = $state(100);
-	let countryExtrusionPercent = $state(100);
+	let countryExtrusionPercent = $state(5);
 	let selectedDatasetKey = $state<AppDatasetKey>(REDUCED_APP_DATASET_KEY);
 	let datasetOptions = $state<AppDatasetOption[]>([DEMO_DATASET_OPTION]);
 	let activePanel = $state<'launch' | 'status' | 'cities' | 'countries' | null>(null);

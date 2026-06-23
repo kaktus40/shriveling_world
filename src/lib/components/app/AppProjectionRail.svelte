@@ -82,7 +82,13 @@
 	export let onProjectionEndSettingsChange: ((value: ProjectionSettings) => void) | null = null;
 
 	function updatePercent(value: number): void {
-		onProjectionPercentChange?.(Math.max(0, Math.min(100, value)));
+		// The slider is visually inverted in the UI, so the stored percentage
+		// remains the projection mix ratio expected by the render pipeline.
+		onProjectionPercentChange?.(Math.max(0, Math.min(100, 100 - value)));
+	}
+
+	function projectionSliderValue(): number {
+		return 100 - projectionPercent;
 	}
 
 	function readProjectionSetting(settings: ProjectionSettings, field: ProjectionField): number {
@@ -178,7 +184,7 @@
 			min="0"
 			max="100"
 			step="1"
-			value={projectionPercent}
+			value={projectionSliderValue()}
 			disabled={loading}
 			on:input={(event) => updatePercent(Number((event.currentTarget as HTMLInputElement).value))}
 		/>

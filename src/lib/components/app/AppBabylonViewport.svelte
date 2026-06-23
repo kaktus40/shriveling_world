@@ -226,6 +226,8 @@
 		}
 
 		const { Mesh, StandardMaterial, Color3 } = babylonApi;
+		// Country meshes are rebuilt only after a dataset load completes so the
+		// Babylon scene keeps a single stable mesh per country until the next load.
 		disposeCountryLayer();
 		countryArtifacts = [];
 		countryMaterial = new StandardMaterial('country-material', sceneInstance);
