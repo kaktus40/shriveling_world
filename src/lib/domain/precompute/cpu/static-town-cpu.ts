@@ -1,7 +1,7 @@
 import type { PreparedDataset } from '../../data';
 import type { StaticTownPrecompute, StaticTownPrecomputeOptions } from '../types';
+import { createNedBasis } from '../../../compute/shared/geo';
 
-const EARTH_RADIUS_METERS = 6_371_000;
 const TWO_PI = Math.PI * 2;
 
 function createVector(x: number, y: number, z: number): [number, number, number] {
@@ -13,35 +13,18 @@ function normalize(vector: [number, number, number]): [number, number, number] {
 	return [vector[0] / length, vector[1] / length, vector[2] / length];
 }
 
-function sphericalToCartesian(longitudeRadians: number, latitudeRadians: number): [number, number, number] {
-	const cosLatitude = Math.cos(latitudeRadians);
-	return [
-		EARTH_RADIUS_METERS * cosLatitude * Math.cos(longitudeRadians),
-		EARTH_RADIUS_METERS * cosLatitude * Math.sin(longitudeRadians),
-		EARTH_RADIUS_METERS * Math.sin(latitudeRadians),
-	];
-}
-
 function toNedBasis(longitudeRadians: number, latitudeRadians: number): {
 	readonly north: [number, number, number];
 	readonly east: [number, number, number];
 	readonly down: [number, number, number];
 	readonly position: [number, number, number];
 } {
-	const cosLatitude = Math.cos(latitudeRadians);
-	const sinLatitude = Math.sin(latitudeRadians);
-	const cosLongitude = Math.cos(longitudeRadians);
-	const sinLongitude = Math.sin(longitudeRadians);
-
-	const north = normalize(createVector(-sinLatitude * cosLongitude, -sinLatitude * sinLongitude, cosLatitude));
-	const east = normalize(createVector(-sinLongitude, cosLongitude, 0));
-	const down = normalize(createVector(-cosLatitude * cosLongitude, -cosLatitude * sinLongitude, -sinLatitude));
-
+	const basis = createNedBasis(longitudeRadians, latitudeRadians, 6_371_000);
 	return {
-		north,
-		east,
-		down,
-		position: sphericalToCartesian(longitudeRadians, latitudeRadians),
+		north: normalize(createVector(...basis.north)),
+		east: normalize(createVector(...basis.east)),
+		down: normalize(createVector(...basis.down)),
+		position: basis.position,
 	};
 }
 

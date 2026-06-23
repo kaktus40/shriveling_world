@@ -162,6 +162,7 @@ et le viewport secondaire de mesure.
 | Fichier | Rôle |
 | --- | --- |
 | `AppControlPanel.svelte` | Regroupe les controles scene, dataset, profil et options globales. |
+| `AppBabylonViewport.svelte` | Rend le viewport Babylon principal avec la couche pays texturée, les villes chargees et leurs labels. |
 | `AppCityPreviewPanel.svelte` | Affiche les villes preparees et leurs coordonnees de reference. |
 | `AppDatasetStatusCard.svelte` | Affiche l'etat persistant du dataset charge et les actions associées. |
 | `AppDatasetSummaryModal.svelte` | Resume le contenu du dataset charge et l'etat du warming apres chargement. |
@@ -374,11 +375,16 @@ browser.
 
 Ces helpers sont consommés par plusieurs backends et kernels. Ils centralisent
 les contrats de projection, de validation et de finalisation partagés.
+Les formules geometriques partages doivent rester explicites et ne pas etre
+detournees pour corriger le globe Babylon. Pour l'affichage de la sphère, les
+UV sont recalcules a partir des coordonnees geographiques du maillage afin de
+respecter la mappemonde et d'eviter les inversions nord/sud ou est/ouest.
 
 | Fichier | Rôle |
 | --- | --- |
 | `index.ts` | Reexporte les helpers partages au niveau compute. |
 | `compute.ts` | Regroupe les helpers communs au runtime de calcul. |
+| `geo.ts` | Centralise les conversions geometriques partagees et la base locale NED. |
 | `final-cone-restriction.ts` | Definit le contrat de restriction partage du final-cone. |
 | `final-country-geometry.ts` | Centralise les contrats de geometie finale pays. |
 | `projection-uniforms.ts` | Construit les uniformes de projection partages. |

@@ -7,6 +7,7 @@
 	} from '$lib/application/app';
 	import type { AppRuntimeSession } from '$lib/application/runtime';
 	import type { PreparedDataset } from '$lib/domain/data';
+	import AppBabylonViewport from '$lib/components/app/AppBabylonViewport.svelte';
 	import AppCityPreviewPanel from '$lib/components/app/AppCityPreviewPanel.svelte';
 	import AppDatasetStatusCard from '$lib/components/app/AppDatasetStatusCard.svelte';
 	import AppLandingState from '$lib/components/app/AppLandingState.svelte';
@@ -133,6 +134,8 @@
 		}}
 		onReload={loadReducedDataset}
 	/>
+
+	<AppBabylonViewport dataset={loadedDataset} />
 
 	<AppCityPreviewPanel dataset={loadedDataset} />
 
