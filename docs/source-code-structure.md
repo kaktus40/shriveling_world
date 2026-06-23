@@ -149,6 +149,7 @@ et le viewport secondaire de mesure.
 | Fichier | Rôle |
 | --- | --- |
 | `AppControlPanel.svelte` | Regroupe les controles scene, dataset, profil et options globales. |
+| `AppLandingState.svelte` | Affiche l'etat minimal de la page application avant chargement de dataset. |
 | `AppLoadingModal.svelte` | Affiche les etapes detaillees du chargement de dataset. |
 | `AppMeasurementPanel.svelte` | Affiche et pilote les outils de mesure 3D. |
 | `AppMeasurementViewport.svelte` | Rend le viewport secondaire dedie aux mesures. |
