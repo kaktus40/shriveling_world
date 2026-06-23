@@ -568,7 +568,7 @@ src/lib/compute/webgpu/passes/
 ## `src/lib/domain/`
 
 Cette couche contient les contrats metier de plus bas niveau. Elle decrit les
-donnees, les geometies GeoJSON, les precomputes et le moteur de requete.
+donnees et les precomputes qui servent de base aux kernels et aux adapters.
 
 ### `src/lib/domain/data/`
 
@@ -578,27 +578,10 @@ snapshots coherents.
 
 | Fichier | Rôle |
 | --- | --- |
-| `assembly.ts` | Assemble le graphe de base a partir des fichiers sources. |
-| `csv.ts` | Parse les fichiers CSV des datasets. |
+| `ingestion.ts` | Valide le dataset source avant preparation. |
 | `index.ts` | Reexporte les primitives data. |
-| `inspection.ts` | Detecte et normalise les fichiers utiles d'un dataset. |
-| `preparation.ts` | Produit les snapshots preparés utilisables par le compute. |
-| `prepared-dataset.ts` | Definit la structure du dataset prepare. |
-| `prepared-views.ts` | Expose les vues derivees du dataset prepare. |
+| `preparation.ts` | Produit les snapshots prepares utilisables par le compute. |
 | `types.ts` | Regroupe les types du domaine data. |
-
-### `src/lib/domain/geojson/`
-
-Ce dossier porte la representation metier des geometies GeoJSON et des calculs
-associes a la boundary et aux intersections.
-
-| Fichier | Rôle |
-| --- | --- |
-| `boundary-raycast.ts` | Definie le calcul de raycast contre les frontieres. |
-| `geometry.ts` | Regroupe les helpers de geometie GeoJSON. |
-| `index.ts` | Reexporte les primitives GeoJSON. |
-| `precompute.ts` | Decrit les precomputes GeoJSON utilises par les backends. |
-| `types.ts` | Regroupe les types GeoJSON du domaine. |
 
 ### `src/lib/domain/precompute/`
 
@@ -622,27 +605,16 @@ WebGPU.
 | `cpu/cone-intersection-validation.ts` | Valide les contrats d'intersection. |
 | `cpu/curve-cpu.ts` | Contient le precompute CPU des courbes. |
 | `cpu/dynamic-town-cpu.ts` | Contient le cache annuel dynamique CPU. |
-| `cpu/final-cone-cpu.ts` | Contient la finalisation CPU des cones. |
-| `cpu/final-country-cpu.ts` | Contient la finalisation CPU des pays. |
-| `cpu/final-curve-cpu.ts` | Contient la finalisation CPU des courbes. |
+| `cpu/final-cones-cpu.ts` | Construit la geometrie finale des cones avec le mix de projection et la restriction globale. |
+| `cpu/final-countries-cpu.ts` | Construit la geometrie finale des pays avec projection et extrusion. |
+| `cpu/final-curves-cpu.ts` | Construit la geometrie finale des courbes et son cache annuel. |
 | `cpu/index.ts` | Reexporte les precomputes CPU. |
 | `cpu/overlap-cpu.ts` | Gere les calculs de recouvrement CPU. |
 | `cpu/raw-cone-cpu.ts` | Contient le precompute brut des cones. |
 | `cpu/static-town-cpu.ts` | Contient le precompute statique des villes. |
+| `cpu/projection.ts` | Applique le mix de projection aux geometies finales. |
 | `index.ts` | Reexporte le domaine de precompute. |
 | `types.ts` | Regroupe les types de precompute. |
-| `views.ts` | Definit les vues metier des precomputes. |
-
-### `src/lib/domain/query/`
-
-Ce dossier regroupe le moteur de requete metier partage. Il reste independant
-du framework de presentation.
-
-| Fichier | Rôle |
-| --- | --- |
-| `evaluator.ts` | Evalue un arbre de requete sur un snapshot. |
-| `index.ts` | Reexporte les primitives de requete. |
-| `types.ts` | Regroupe les types du domaine requete. |
 
 ## `src/lib/shared/`
 
@@ -710,129 +682,38 @@ Cette zone contient des pages de validation locale ou de prototypage.
 
 ## `tests/`
 
-Les tests se repartissent entre characterization, integration, unit et e2e.
-Ils valident les contrats de replay, la parite des backends et le rendu Babylon.
+La suite de tests actuelle est volontairement reduite dans cette branche de
+reconstruction. Elle couvre le noyau compute, le domaine data et le domaine
+precompute pour garder les contrats de base stables avant l'extension e2e.
 
-### `tests/e2e/`
+### `tests/unit/application/`
 
-Ces tests pilotent `app` de bout en bout avec des datasets reduits. Ils
-valident que le chargement, le rendu Babylon et les replays restent fluides.
-
-| Fichier | Rôle |
-| --- | --- |
-| `app.spec.ts` | Verifie le chargement explicite d'un dataset reduit et la generation des meshes Babylon. |
-| `home.spec.ts` | Verifie la page d'accueil ou le point d'entree de la navigation. |
-| `support.ts` | Fournit les helpers partages des tests e2e. |
-| `workspace.spec.ts` | Verifie le comportement de la page workspace. |
-
-### `tests/integration/`
-
-Ces tests valident le comportement des backends, du runtime et des replays
-avec des contrats plus proches de la production.
+Ces tests valident les helpers d'application qui restent utiles au runtime
+principal.
 
 | Fichier | Rôle |
 | --- | --- |
-| `cpu-backend-worker-preference.test.ts` | Verifie la preference de backend CPU dans les cas de secours. |
-| `data-pipeline.test.ts` | Verifie le pipeline de donnees de bout en bout. |
-| `event-driven-replay.test.ts` | Verifie la reprise minimale des stages apres changement d'etat. |
-| `full-compute-pipeline.test.ts` | Verifie le pipeline complet de calcul. |
-| `pipeline-persistence.test.ts` | Verifie la persistence du runtime et des caches. |
-| `webgl2-backend.test.ts` | Verifie le backend WebGL2 et ses passes. |
-| `webgpu-backend-caching.test.ts` | Verifie le cache et le warm-up WebGPU. |
-| `worker-fallback.test.ts` | Verifie les chemins de repli des workers. |
+| `replay.test.ts` | Verifie le scheduler de replay. |
+| `runtime.test.ts` | Verifie la session runtime persistante. |
 
-### `tests/unit/`
+### `tests/unit/compute/`
 
-Les tests unitaires decrivent les contrats fins du domaine, des kernels et des
-adaptateurs. Ils servent de garde-fou contre les regressions locales.
+Les tests compute protegent les contrats du noyau persistant et du profil
+selector.
 
 | Fichier | Rôle |
 | --- | --- |
-| `application/app-babylon.test.ts` | Verifie la projection vers Babylon. |
-| `application/app-geometry.test.ts` | Verifie les helpers geometriques de l'app. |
-| `application/app-measurement.test.ts` | Verifie les outils de mesure. |
-| `application/app-projection.test.ts` | Verifie les projections de la surface app. |
-| `application/app-query.test.ts` | Verifie la couche de requete de l'app. |
-| `application/app-render.test.ts` | Verifie la construction des descripteurs de rendu. |
-| `application/cone-meshes.test.ts` | Verifie les adapters de cones Babylon. |
-| `application/query-snapshot.test.ts` | Verifie le snapshot de requete. |
-| `application/replay.test.ts` | Verifie le scheduler de replay. |
-| `application/workspace-annual-cache.test.ts` | Verifie le cache annuel workspace. |
-| `application/workspace-invalidation.test.ts` | Verifie les invalidations de workspace. |
-| `application/workspace-precompute.test.ts` | Verifie les étapes de precompute workspace. |
-| `application/workspace-synthetic-presets.test.ts` | Verifie les presets synthetic. |
-| `application/workspace-synthetic-replay.test.ts` | Verifie le replay synthetic. |
-| `application/workspace-synthetic.test.ts` | Verifie les helpers synthetic. |
-| `application/workspace.test.ts` | Verifie le socle workspace. |
-| `compute/benchmark-parity.test.ts` | Compare les benchmark entre profils. |
-| `compute/cpu-backend.test.ts` | Verifie le backend CPU. |
-| `compute/curve-geometry-contracts.test.ts` | Verifie le contrat de geometie des courbes. |
-| `compute/final-cones-pass.test.ts` | Verifie la passe finale des cones. |
-| `compute/invalidation.test.ts` | Verifie les regles d'invalidation. |
-| `compute/orchestrator-invalidation.test.ts` | Verifie l'orchestrateur et ses invalidations. |
-| `compute/pass-filter-boundary.test.ts` | Verifie le filtrage des passes boundary. |
-| `compute/probe-webgl2-availability.test.ts` | Verifie la detection WebGL2. |
-| `compute/probe-webgpu-availability.test.ts` | Verifie la detection WebGPU. |
-| `compute/profile-selector.test.ts` | Verifie la selection de profil. |
-| `compute/shared-projection-kernels.test.ts` | Verifie les kernels de projection partages. |
-| `compute/shared-shader-math.test.ts` | Verifie les helpers math des shaders. |
-| `compute/validation.test.ts` | Verifie les contrats de validation. |
-| `compute/webgl2-backend.test.ts` | Verifie le backend WebGL2. |
-| `compute/webgl2-buffer-contracts.test.ts` | Verifie les contrats de buffers WebGL2. |
-| `compute/webgl2-final-cones-readback.test.ts` | Verifie le readback des cones finaux WebGL2. |
-| `compute/webgpu-backend.test.ts` | Verifie le backend WebGPU. |
-| `compute/webgpu-boundary-readback.test.ts` | Verifie le readback boundary WebGPU. |
-| `compute/webgpu-buffer-contracts.test.ts` | Verifie les contrats de buffers WebGPU. |
-| `compute/webgpu-ciseled-readback.test.ts` | Verifie le readback ciseled WebGPU. |
-| `compute/webgpu-city-matrix-readback.test.ts` | Verifie le readback de la matrice ville WebGPU. |
-| `compute/webgpu-warming-queue.test.ts` | Verifie la file de warming WebGPU. |
-| `compute/webgpu-warming.test.ts` | Verifie le warming WebGPU. |
-| `data/preparation.test.ts` | Verifie la preparation des datasets. |
-| `geojson/boundary-raycast.test.ts` | Verifie les raycasts GeoJSON. |
-| `geojson/precompute.test.ts` | Verifie les precomputes GeoJSON. |
-| `precompute/cone-intersection-cpu.test.ts` | Verifie les intersections de cones CPU. |
-| `precompute/curve-geometry-cpu.test.ts` | Verifie la geometie CPU des courbes. |
-| `precompute/dynamic-town-cpu.test.ts` | Verifie le cache annuel dynamique CPU. |
-| `precompute/final-cone-cpu.test.ts` | Verifie la finalisation CPU des cones. |
-| `precompute/final-country-cpu.test.ts` | Verifie la finalisation CPU des pays. |
-| `precompute/raw-cone-cpu.test.ts` | Verifie le precompute brut des cones. |
-| `precompute/ray-range-heuristics.test.ts` | Verifie les heuristiques de sweep et de rayon. |
-| `precompute/static-town-cpu.test.ts` | Verifie le precompute statique des villes. |
-| `query/ast-evaluator.test.ts` | Verifie l'evaluateur d'AST de requete. |
-| `query/query-tree.test.ts` | Verifie la structure d'arbre de requete. |
-| `shared/angles.test.ts` | Verifie les helpers d'angles. |
-| `shared/spherical.test.ts` | Verifie les helpers spherical. |
+| `core.test.ts` | Verifie les contrats du coeur compute. |
 
-### `tests/characterization/`
+### `tests/unit/domain/`
 
-Les tests de caracterisation figent les comportements de reference issus de la
-migration et des datasets de comparaison.
+Ces tests fixent le contrat d'entree des datasets et des precomputes
+canoniques.
 
 | Fichier | Rôle |
 | --- | --- |
-| `backend-parity.test.ts` | Compare les sorties CPU/GPU sur des fixtures reduites. |
-| `fixture-30-europe.json` | Fixture de reference Europe. |
-| `fixture-30-world.json` | Fixture de reference monde. |
-| `reference-europe-1m.json` | Reference de caracterisation Europe. |
-| `reference-world-1m.json` | Reference de caracterisation monde. |
-| `summary.json` | Resume des caracterisations. |
-
-### `tests/fixtures/`
-
-Ces fichiers fournissent les jeux de donnees reduits utilises par les tests.
-Ils doivent rester petits et stables pour garder la suite rapide.
-
-| Fichier | Rôle |
-| --- | --- |
-| `fixtures-manifest.json` | Catalogue des fixtures disponibles. |
-
-### `tests/conformance/`
-
-Ce dossier regroupe les tests de conformite contracts and docs.
-
-| Fichier | Rôle |
-| --- | --- |
-| `cpu-gpu/README.md` | Explique la logique de conformite CPU/GPU. |
+| `data.test.ts` | Verifie l'ingestion et la preparation des datasets. |
+| `precompute.test.ts` | Verifie les contrats de precompute du domaine. |
 
 ## `docs/`
 

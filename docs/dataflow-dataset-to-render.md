@@ -22,7 +22,7 @@ Le contrat cible de la couche pays est détaillé dans
 - ConeIntersections: ciseled rims, winning neighbor indices, distances (meters)
 - FinalCones: finalConeGeometryEcef (Float32Array aligned vec4 per ray) — display-space coordinates (meters)
 - FinalCountries: countryGeometries[*].vertices — display-space country geometry already projected for Babylon
-- FinalCurves: curveVertexPositions (Float32Array) — display-space curve geometry
+- FinalCurves: curveVertexPositions (Float32Array) — display-space curve geometry, backed by a year-keyed cache when available
 - Render adapter: buildAppConeMeshDescriptors / buildAppCountryMeshDescriptors / buildAppCurveMeshDescriptors convert the final buffers into Babylon meshes
 - App IHM: the projection rail only reveals the settings required by the selected projection at each end of the mix. Hidden parameters remain internal to the projection contract and do not clutter the user interface.
 - App IHM: the loading modal is shown only for explicit dataset validation; year and projection changes reuse the warm runtime without reopening a modal.
@@ -81,6 +81,9 @@ Le contrat cible de la couche pays est détaillé dans
 
 - Final curves (similar path) -> CurveVertexBuffer (Float32Array positions)
   - final curve vertices are emitted in display space and can be copied directly into Babylon curve meshes
+  - the curve final stage may reuse a year-keyed cache of curve prerequisites
+    so the year change only refreshes the final curve replay instead of
+    rebuilding the whole curve setup
 
 - Orchestration & session
   - CpuComputeBackend.computeFrame(...) : orchestrates parse→static→dynamic→raw→intersections→final steps; uses createInprocessWorker() or real Worker to offload CPU-heavy steps

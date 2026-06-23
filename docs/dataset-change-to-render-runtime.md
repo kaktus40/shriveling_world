@@ -233,7 +233,7 @@ Value:
 - road alpha radians;
 - city link offsets and counts;
 - destination indexes and azimuth values;
-- yearly cone / curve precompute values.
+- yearly cone / curve precompute values;
 - annual `t_min` readback when available.
 
 Producer:
@@ -272,11 +272,14 @@ Key:
 
 Value:
 
-- curve control / replay prerequisites for the selected projection mix.
+- curve control / replay prerequisites for the selected projection mix;
+- annual curve geometry prerequisites and cached curve vertices when
+  precompute can be reused.
 
 Producer:
 
-- dynamic yearly precompute path
+- dynamic yearly precompute path;
+- `final-curves-precompute` when the curve cache is populated on demand.
 
 Consumers:
 

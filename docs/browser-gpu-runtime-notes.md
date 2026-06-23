@@ -126,6 +126,10 @@ instead of rebuilding the backend for every year or projection change.
   `requestIdleCallback` when available; it processes one year at a time and
   stores the warmed result in a year-keyed cache so the UI can remain usable
   while warming continues;
+- the curve final stage should also maintain a year-keyed cache of curve
+  prerequisites so the visible curve geometry can be replayed without
+  redoing the whole curve setup when the year changes; the CPU side now
+  exposes a dedicated annual cache helper for that stage;
 - the `t_min` cache should follow the same opportunistic warming rule:
   populate it whenever background capacity exists, and never block the visible
   replay path waiting for it;
