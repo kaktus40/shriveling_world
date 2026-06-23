@@ -234,6 +234,7 @@
 		countryMaterial.diffuseColor = new Color3(1, 1, 1);
 		countryMaterial.emissiveColor = new Color3(1, 1, 1);
 		countryMaterial.specularColor = new Color3(0, 0, 0);
+		countryMaterial.sideOrientation = Mesh.DOUBLESIDE;
 		countryMaterial.alpha = Math.max(0, Math.min(1, countryMaterialOpacity));
 		countryMaterial.disableDepthWrite = false;
 
@@ -260,6 +261,7 @@
 			const mesh = new Mesh(`country-${source.sourceFeatureId}-${source.sourceContourId}`, sceneInstance);
 			mesh.isPickable = false;
 			mesh.renderingGroupId = 0;
+			mesh.sideOrientation = Mesh.DOUBLESIDE;
 			vertexData.applyToMesh(mesh, false);
 			mesh.material = countryMaterial;
 
