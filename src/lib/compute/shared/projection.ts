@@ -1,12 +1,17 @@
-import type { ProjectionPair } from '../types';
+/** Minimal projection mix contract shared by final display stages. */
+export interface ProjectionMixContract {
+	readonly begin: number;
+	readonly end: number;
+	readonly percent: number;
+}
 
 /** Computes the effective mix factor used by final display stages. */
-export function computeProjectionMixFactor(projection: ProjectionPair): number {
+export function computeProjectionMixFactor(projection: ProjectionMixContract): number {
 	return projection.begin + ((projection.end - projection.begin) * projection.percent) / 100;
 }
 
 /** Applies the projection mix factor to a flat xyz buffer. */
-export function projectFlatVertices(vertices: Float32Array, projection: ProjectionPair): Float32Array {
+export function projectFlatVertices(vertices: Float32Array, projection: ProjectionMixContract): Float32Array {
 	const factor = computeProjectionMixFactor(projection);
 	const result = new Float32Array(vertices.length);
 	for (let index = 0; index < vertices.length; index += 3) {
@@ -19,4 +24,3 @@ export function projectFlatVertices(vertices: Float32Array, projection: Projecti
 	}
 	return result;
 }
-

@@ -4,7 +4,7 @@ import type {
 	FinalConesPrecompute,
 	ProjectionPair,
 } from '../types';
-import { projectFlatVertices } from './projection';
+import { projectFlatVertices } from '../../../compute/shared/projection';
 
 function getRestrictionWeight(mode: FinalConeRestrictionMode): number {
 	switch (mode) {
@@ -44,4 +44,3 @@ export function computeFinalConesPrecomputeCpu(
 		tMin: input.tMin,
 	};
 }
-

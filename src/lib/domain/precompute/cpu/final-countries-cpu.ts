@@ -1,5 +1,5 @@
 import type { CountryGeometryInput, FinalCountriesPrecompute, ProjectionPair } from '../types';
-import { projectFlatVertices } from './projection';
+import { projectFlatVertices } from '../../../compute/shared/projection';
 
 /** Builds the final country geometry after the projection mix and extrusion are applied. */
 export function computeFinalCountriesPrecomputeCpu(
@@ -22,4 +22,3 @@ export function computeFinalCountriesPrecomputeCpu(
 		countryUvCoordinates: input.countryUvCoordinates,
 	};
 }
-

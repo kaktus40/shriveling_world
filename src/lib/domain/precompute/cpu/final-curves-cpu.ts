@@ -1,6 +1,6 @@
 import { createAnnualCache, type AnnualCache } from '../../../compute/core';
+import { projectFlatVertices } from '../../../compute/shared/projection';
 import type { CurveGeometryInput, FinalCurvesAnnualCacheEntry, FinalCurvesPrecompute, ProjectionPair } from '../types';
-import { projectFlatVertices } from './projection';
 
 /** Builds the final curve geometry for the selected year and projection mix. */
 export function computeFinalCurvesPrecomputeCpu(

@@ -387,6 +387,7 @@ respecter la mappemonde et d'eviter les inversions nord/sud ou est/ouest.
 | `geo.ts` | Centralise les conversions geometriques partagees et la base locale NED. |
 | `final-cone-restriction.ts` | Definit le contrat de restriction partage du final-cone. |
 | `final-country-geometry.ts` | Centralise les contrats de geometie finale pays. |
+| `projection.ts` | Calcule le mix de projection partage et l'applique aux buffers plats des stages finaux. |
 | `projection-uniforms.ts` | Construit les uniformes de projection partages. |
 | `validation.ts` | Valide les contrats d'entree et de sortie du pipeline. |
 
