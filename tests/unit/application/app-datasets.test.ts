@@ -10,8 +10,8 @@ describe('app datasets', () => {
 		expect(source.edges).toHaveLength(1);
 	});
 
-	it('prepares the reduced dataset for the app shell', () => {
-		const prepared = loadReducedAppDataset();
+	it('prepares the reduced dataset for the app shell', async () => {
+		const prepared = await loadReducedAppDataset();
 
 		expect(prepared.datasetKey).toBe('demo-reduced');
 		expect(prepared.cities.map((city) => city.code)).toEqual(['AMS', 'BRU']);

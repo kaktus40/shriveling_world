@@ -1,4 +1,4 @@
-import { ingestDataset, prepareDataset, type PreparedDataset, type SourceDataset } from '$lib/domain/data';
+import type { SourceDataset } from '$lib/domain/data';
 
 /** Reduced dataset used by the app shell to validate the explicit loading flow. */
 export const REDUCED_APP_DATASET_KEY = 'demo-reduced';
@@ -25,9 +25,4 @@ export function createReducedAppDataset(): SourceDataset {
 		],
 		edges: [{ originCode: 'AMS', destinationCode: 'BRU' }],
 	};
-}
-
-/** Ingests and prepares the reduced app dataset. */
-export function loadReducedAppDataset(): PreparedDataset {
-	return prepareDataset(ingestDataset(createReducedAppDataset()));
 }

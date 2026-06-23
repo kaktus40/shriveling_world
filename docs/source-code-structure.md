@@ -96,6 +96,7 @@ surface.
 | --- | --- |
 | `datasets.ts` | Fournit le dataset réduit de validation et son precompute. |
 | `index.ts` | Reexporte les helpers app. |
+| `load-reduced-dataset.ts` | Charge le dataset réduit avec progression explicite. |
 | `runtime.ts` | Encapsule le cycle de vie du runtime persistant de la page application. |
 
 ### `src/lib/application/workspace/`
@@ -709,6 +710,7 @@ principal.
 | Fichier | Rôle |
 | --- | --- |
 | `app-datasets.test.ts` | Verifie le dataset reduit et son precompute pour la page app. |
+| `app-loading.test.ts` | Verifie la progression de chargement du dataset reduit. |
 | `replay.test.ts` | Verifie le scheduler de replay. |
 | `runtime.test.ts` | Verifie la session runtime persistante. |
 

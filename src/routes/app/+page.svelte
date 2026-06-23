@@ -2,11 +2,11 @@
 	import { tick, onMount } from 'svelte';
 	import {
 		createAppShellRuntime,
-		createReducedAppDataset,
+		loadReducedAppDataset,
 		type AppShellRuntime,
 	} from '$lib/application/app';
 	import type { AppRuntimeSession } from '$lib/application/runtime';
-	import { ingestDataset, prepareDataset, type PreparedDataset } from '$lib/domain/data';
+	import type { PreparedDataset } from '$lib/domain/data';
 	import AppLandingState from '$lib/components/app/AppLandingState.svelte';
 	import AppLoadingModal from '$lib/components/app/AppLoadingModal.svelte';
 	import type { LoadingStep } from '$lib/components/app/loading';
@@ -46,18 +46,10 @@
 		loading = true;
 		loadedDataset = null;
 
-		setLoadingSteps(0);
-		await tick();
-
-		const source = createReducedAppDataset();
-
-		setLoadingSteps(1);
-		await tick();
-		const ingested = ingestDataset(source);
-
-		setLoadingSteps(2);
-		await tick();
-		loadedDataset = prepareDataset(ingested);
+		loadedDataset = await loadReducedAppDataset(async (phaseIndex) => {
+			setLoadingSteps(phaseIndex);
+			await tick();
+		});
 
 		setLoadingSteps(3);
 		await tick();
