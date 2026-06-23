@@ -296,6 +296,7 @@ src/lib/compute/gpu/
 | --- | --- |
 | `contracts.ts` | Decrit les contrats de buffers et d'allocations GPU. |
 | `backend-factory.ts` | Construit les squelettes communs des backends WebGL2 et WebGPU. |
+| `layout.ts` | Fournit les descripteurs communs de ressources et de buffers. |
 | `index.ts` | Reexporte les contrats GPU partages. |
 | `shared-pass-factory.ts` | Definie le cadre mutualise de creation des passes entre WebGL2 et WebGPU. |
 | `webgl2-pass.ts` | Factorise la creation des programmes, des binding points et du lancement des passes WebGL2. |

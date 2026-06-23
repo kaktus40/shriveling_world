@@ -25,3 +25,14 @@ export interface GpuBackendState {
 	readonly passes: readonly GpuPassContract[];
 	readonly buffers: readonly GpuBufferContract[];
 }
+
+/** Minimal resource registry shared by browser GPU shells. */
+export interface GpuResourceRegistry {
+	readonly names: readonly string[];
+}
+
+/** Minimal buffer layout shared by browser GPU shells. */
+export interface GpuBufferLayout {
+	readonly name: string;
+	readonly byteLength: number;
+}
