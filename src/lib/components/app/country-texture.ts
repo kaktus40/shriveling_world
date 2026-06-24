@@ -6,13 +6,13 @@ type BabylonDynamicTexture = import('@babylonjs/core/Materials/Textures/dynamicT
 type BabylonStandardMaterial = import('@babylonjs/core/Materials/standardMaterial').StandardMaterial;
 
 /** Options used to size a raster texture derived from country GeoJSON data. */
-interface CountryTextureOptions {
+export interface CountryTextureOptions {
 	readonly width?: number;
 	readonly height?: number;
 }
 
 /** Options used to compose the synthetic country texture contract. */
-interface CountryTextureMixOptions {
+export interface CountryTextureMixOptions {
 	readonly earthMapUrl?: string;
 	readonly mixRatio?: number;
 	readonly width?: number;
@@ -20,7 +20,7 @@ interface CountryTextureMixOptions {
 }
 
 /** Options used to build the standalone country boundary material. */
-interface BoundaryMaterialOptions {
+export interface BoundaryMaterialOptions {
 	readonly mixRatio?: number;
 }
 

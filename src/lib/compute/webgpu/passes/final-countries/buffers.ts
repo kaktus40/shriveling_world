@@ -1,18 +1,12 @@
-import type { AppProjectionMode, ProjectionSettings } from '$lib/application/app/projection';
-import type { CountryRenderPreGeometry } from '$lib/domain/geojson';
+import type { ProjectionSettings } from '$lib/application/app/projection';
 import type { FinalCountries } from '$lib/domain/precompute';
+import type { FinalCountriesContractInput } from '../../../shared/final-country-geometry';
 
 /** Input contract for the WebGPU final-country kernel. */
-export interface WebGpuFinalCountriesPassInput {
+export interface WebGpuFinalCountriesPassInput extends FinalCountriesContractInput {
 	readonly device: GPUDevice;
-	readonly countryGeometries: readonly CountryRenderPreGeometry[];
-	readonly projectionStart: AppProjectionMode;
-	readonly projectionEnd: AppProjectionMode;
-	readonly projectionPercent: number;
 	readonly projectionStartSettings: ProjectionSettings;
 	readonly projectionEndSettings: ProjectionSettings;
-	readonly extrusionPercent: number;
-	readonly datasetKey: string;
 }
 
 /** Output contract for the WebGPU final-country kernel. */

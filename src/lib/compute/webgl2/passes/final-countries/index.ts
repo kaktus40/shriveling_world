@@ -1,7 +1,7 @@
 import finalCountriesFragmentShaderSource from '../../../kernels/final-countries/webgl2.frag?raw';
 import projectionWebGl2ShaderSource from '../../../kernels/shared/projection/webgl2.glsl?raw';
 import { APP_COUNTRY_EXTRUSION_LIMIT_METERS } from '$lib/application/app/geometry';
-import type { AppProjectionMode, ProjectionSettings } from '$lib/application/app/projection';
+import type { ProjectionSettings } from '$lib/application/app/projection';
 import { EARTH_RADIUS_METERS } from '$lib/compute/shared/constants';
 import {
 	bindWebGl2TextureSamplers,
@@ -16,30 +16,9 @@ import {
 	writeWebGl2ProjectionUniforms,
 	WEBGL2_FULLSCREEN_VERTEX_SHADER_SOURCE,
 } from '../../pass-utils';
+import { buildFinalCountries, projectionModeToIndex } from '../../../shared/final-country-geometry';
 import type { CountryRenderPreGeometry } from '$lib/domain/geojson';
-import type { FinalCountries } from '$lib/domain/precompute';
 import type { WebGl2FinalCountriesPassInput, WebGl2FinalCountriesPassResult } from './buffers';
-
-function projectionModeToIndex(mode: AppProjectionMode): number {
-	switch (mode) {
-		case 'none':
-			return 0;
-		case 'equirectangular':
-			return 1;
-		case 'Mercator':
-			return 2;
-		case 'Winkel':
-			return 3;
-		case 'Eckert':
-			return 4;
-		case 'vanDerGrinten':
-			return 5;
-		case 'conicEquidistant':
-			return 6;
-		default:
-			return 0;
-	}
-}
 
 function getCountryGeometryCounts(countryGeometries: readonly CountryRenderPreGeometry[]): Uint32Array {
 	const counts = new Uint32Array(countryGeometries.length);
@@ -96,31 +75,6 @@ function buildCountryVertexTexturePayload(
 	return payload;
 }
 
-function flattenCountryIndices(countryGeometries: readonly CountryRenderPreGeometry[]): Uint32Array {
-	const totalLength = countryGeometries.reduce((sum, geometry) => sum + geometry.indexes.length, 0);
-	const indices = new Uint32Array(totalLength);
-	let indexOffset = 0;
-	let vertexOffset = 0;
-	for (const geometry of countryGeometries) {
-		for (let localIndex = 0; localIndex < geometry.indexes.length; localIndex += 1) {
-			indices[indexOffset++] = (geometry.indexes[localIndex] ?? 0) + vertexOffset / 3;
-		}
-		vertexOffset += geometry.vertices.length;
-	}
-	return indices;
-}
-
-function flattenCountryUvs(countryGeometries: readonly CountryRenderPreGeometry[]): Float32Array {
-	const totalLength = countryGeometries.reduce((sum, geometry) => sum + geometry.uvs.length, 0);
-	const uvs = new Float32Array(totalLength);
-	let offset = 0;
-	for (const geometry of countryGeometries) {
-		uvs.set(geometry.uvs, offset);
-		offset += geometry.uvs.length;
-	}
-	return uvs;
-}
-
 function flattenProjectedCountryVertices(
 	countryGeometries: readonly CountryRenderPreGeometry[],
 	projectedPixels: Float32Array,
@@ -143,26 +97,6 @@ function flattenProjectedCountryVertices(
 		}
 	}
 	return flattened;
-}
-
-function buildFinalCountries(
-	input: WebGl2FinalCountriesPassInput,
-	projectedVertices: Float32Array,
-): FinalCountries {
-	const extrusionHeightMeters =
-		APP_COUNTRY_EXTRUSION_LIMIT_METERS * (Math.max(0, Math.min(100, input.extrusionPercent)) / 100);
-	return {
-		datasetKey: input.datasetKey,
-		projection: {
-			begin: projectionModeToIndex(input.projectionStart),
-			end: projectionModeToIndex(input.projectionEnd),
-			percent: input.projectionPercent,
-		},
-		extrusionHeightMeters,
-		countryVertexPositions: projectedVertices,
-		countryTriangleIndices: flattenCountryIndices(input.countryGeometries),
-		countryUvCoordinates: flattenCountryUvs(input.countryGeometries),
-	};
 }
 
 /** Runs the WebGL2 native final-country shader and returns Babylon-ready buffers. */

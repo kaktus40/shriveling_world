@@ -1,18 +1,12 @@
-import type { AppProjectionMode, ProjectionSettings } from '$lib/application/app/projection';
-import type { CountryRenderPreGeometry } from '$lib/domain/geojson';
+import type { ProjectionSettings } from '$lib/application/app/projection';
 import type { FinalCountries } from '$lib/domain/precompute';
+import type { FinalCountriesContractInput } from '../../../shared/final-country-geometry';
 
 /** Input contract for the WebGL2 final-country kernel. */
-export interface WebGl2FinalCountriesPassInput {
+export interface WebGl2FinalCountriesPassInput extends FinalCountriesContractInput {
 	readonly gl: WebGL2RenderingContext;
-	readonly countryGeometries: readonly CountryRenderPreGeometry[];
-	readonly projectionStart: AppProjectionMode;
-	readonly projectionEnd: AppProjectionMode;
-	readonly projectionPercent: number;
 	readonly projectionStartSettings: ProjectionSettings;
 	readonly projectionEndSettings: ProjectionSettings;
-	readonly extrusionPercent: number;
-	readonly datasetKey: string;
 }
 
 /** Output contract for the WebGL2 final-country kernel. */

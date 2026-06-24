@@ -1,4 +1,5 @@
-type DraggableOptions = {
+/** Options controlling the draggable panel action. */
+export type DraggableOptions = {
 	readonly handleSelector?: string;
 };
 

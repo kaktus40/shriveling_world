@@ -7,6 +7,7 @@ import {
 } from '$lib/application/app/projection';
 import type { CountryRenderPreGeometry } from '$lib/domain/geojson';
 import type { FinalCountries } from '$lib/domain/precompute';
+import type { ProjectionPair } from '$lib/domain/precompute';
 
 /** Input contract used by the country finalization kernels. */
 export interface FinalCountryGeometryInput {
@@ -30,6 +31,86 @@ export interface FinalCountryGeometryOutput {
 export interface FinalCountryGeometryPackage {
 	readonly countryGeometries: readonly CountryRenderPreGeometry[];
 	readonly finalCountries: FinalCountries;
+}
+
+/** Minimal input required to rebuild the shared FinalCountries contract. */
+export interface FinalCountriesContractInput {
+	readonly countryGeometries: readonly CountryRenderPreGeometry[];
+	readonly datasetKey: string;
+	readonly projectionStart: AppProjectionMode;
+	readonly projectionEnd: AppProjectionMode;
+	readonly projectionPercent: number;
+	readonly extrusionPercent: number;
+}
+
+/** Maps an application projection mode to the canonical final-country index. */
+export function projectionModeToIndex(mode: AppProjectionMode): number {
+	switch (mode) {
+		case 'none':
+			return 0;
+		case 'equirectangular':
+			return 1;
+		case 'Mercator':
+			return 2;
+		case 'Winkel':
+			return 3;
+		case 'Eckert':
+			return 4;
+		case 'vanDerGrinten':
+			return 5;
+		case 'conicEquidistant':
+			return 6;
+		default:
+			return 0;
+	}
+}
+
+/** Flattens stable country triangle indices into one Babylon-ready buffer. */
+export function flattenCountryIndices(countryGeometries: readonly CountryRenderPreGeometry[]): Uint32Array {
+	const totalLength = countryGeometries.reduce((sum, geometry) => sum + geometry.indexes.length, 0);
+	const indices = new Uint32Array(totalLength);
+	let indexOffset = 0;
+	let vertexOffset = 0;
+	for (const geometry of countryGeometries) {
+		for (let localIndex = 0; localIndex < geometry.indexes.length; localIndex += 1) {
+			indices[indexOffset++] = (geometry.indexes[localIndex] ?? 0) + vertexOffset / 3;
+		}
+		vertexOffset += geometry.vertices.length;
+	}
+	return indices;
+}
+
+/** Flattens stable country UV coordinates into one Babylon-ready buffer. */
+export function flattenCountryUvs(countryGeometries: readonly CountryRenderPreGeometry[]): Float32Array {
+	const totalLength = countryGeometries.reduce((sum, geometry) => sum + geometry.uvs.length, 0);
+	const uvs = new Float32Array(totalLength);
+	let offset = 0;
+	for (const geometry of countryGeometries) {
+		uvs.set(geometry.uvs, offset);
+		offset += geometry.uvs.length;
+	}
+	return uvs;
+}
+
+/** Rebuilds the canonical `FinalCountries` contract from the final-country output. */
+export function buildFinalCountries(
+	input: FinalCountriesContractInput,
+	countryVertexPositions: Float32Array,
+	extrusionHeightMeters = APP_COUNTRY_EXTRUSION_LIMIT_METERS * (clampPercent(input.extrusionPercent) / 100),
+): FinalCountries {
+	const projection: ProjectionPair = {
+		begin: projectionModeToIndex(input.projectionStart),
+		end: projectionModeToIndex(input.projectionEnd),
+		percent: input.projectionPercent,
+	};
+	return {
+		datasetKey: input.datasetKey,
+		projection,
+		extrusionHeightMeters,
+		countryVertexPositions,
+		countryTriangleIndices: flattenCountryIndices(input.countryGeometries),
+		countryUvCoordinates: flattenCountryUvs(input.countryGeometries),
+	};
 }
 
 function clampPercent(value: number): number {
