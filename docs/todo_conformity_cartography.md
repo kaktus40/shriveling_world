@@ -2,6 +2,11 @@
 
 Cette liste detaille les actions techniques restantes pour finaliser la branche de migration.
 
+The cone, curve, and country pipelines are fed by the same dataset and must
+be treated as three parallel branches of the same Babylon scene. Shared events
+such as dataset and year changes should fan out to the three pipelines in
+parallel, then converge on the Babylon adapters together.
+
 ---
 
 ## Suite Prioritaire Après `final-countries`
@@ -93,6 +98,7 @@ Cette liste detaille les actions techniques restantes pour finaliser la branche 
 - [x] **Implementation Kernel `final-cones`**
     - [x] UV Calculation (Sphérique)
     - [x] Câblage projection et clipping
+    - [ ] Garder le pipeline des cônes coordonne en parallelle avec les courbes et les pays sur les evenements partages.
 
 ### 3.2 Courbes (GPU)
 - [ ] **Parité finale du Kernel `curve-geometry`** :
@@ -100,6 +106,7 @@ Cette liste detaille les actions techniques restantes pour finaliser la branche 
     - [x] Ajouter un test de caractérisation du contrat `final-curves-precompute` sur le mix de projection et l’année sélectionnée.
     - [x] Valider la projection des courbes avec les mêmes conventions de mix que les cônes.
     - [x] Vérifier le contrat de replay sur changement d'année et de projection pour éviter toute divergence entre cache annuel et rendu final.
+    - [ ] Garder le pipeline des courbes coordonne en parallelle avec les cônes et les pays sur les evenements partages.
 
 ### 3.3 Pays : Extrusion & Projection (GPU)
 - [x] **Finalisation du chemin pays vers `final-countries`** :
@@ -109,6 +116,7 @@ Cette liste detaille les actions techniques restantes pour finaliser la branche 
   - [x] Intégrer le résultat dans un contrat de phase canonique partagé.
   - [x] Supprimer les `any` restants et réconcilier le type de résultat avec le pipeline GeoJSON.
   - [x] **Test** : Vérifier la projection des sommets extrudés (Position vs UVs) après intégration du contrat de phase final.
+  - [ ] Garder le pipeline des pays coordonne en parallelle avec les cônes et les courbes sur les evenements partages.
 
 ---
 

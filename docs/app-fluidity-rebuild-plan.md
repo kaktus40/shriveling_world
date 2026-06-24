@@ -31,6 +31,28 @@ The target behavior is the historical `master` model:
 - minimal replay from the first affected stage;
 - no full reload for local interaction changes.
 
+The application scene is fed by three parallel business pipelines built from
+the same dataset:
+
+- cones;
+- curves;
+- countries.
+
+These pipelines must remain independent in their internal replay boundaries
+while still being coordinated for shared events, so a dataset or year change
+can replay the three branches in parallel before Babylon consumes the final
+outputs.
+
+## Order Of Geometry Lots
+
+The next business sequence to follow is fixed as:
+
+1. cones;
+2. curves.
+
+This order is the reference for the remaining geometry lots and their e2e
+checks.
+
 ## Reference Rules
 
 The following rules are fixed by the migration documentation and must be
@@ -188,6 +210,53 @@ This is the practical order to follow while rebuilding the branch.
       up to the canonical application limit.
 - [ ] Keep the country material as one synthetic texture built from the earth
       map and the country boundary overlay, with opacity driven by one slider.
+
+### Lot 5b: Cone Path Detail
+
+This lot must respect the stage contract documented in
+[`docs/final-cones-flow.md`](/home/abdou/workspace/shriveling_world_app-fluidity-rebuild/docs/final-cones-flow.md).
+
+The cone pipeline runs in parallel with the curve and country pipelines from
+the same dataset, and replay scheduling must keep that fan-out explicit.
+
+- [ ] Keep dataset ingestion as the only entry point that can rebuild the full workspace snapshot.
+- [ ] Preserve the prepared dataset as the stable source for city indices, edge indices, and profile selection.
+- [ ] Keep the static-town stage responsible for the persistent spatial invariants reused downstream.
+- [ ] Ensure city matrices and ordered-pair invariants remain stable across yearly replay.
+- [ ] Keep the yearly cache keyed by year and built from the static town invariants.
+- [ ] Preserve Road alpha and yearly dynamic link state as the replay boundary for year changes.
+- [ ] Keep the raw-cone stage responsible for yearly cone bases and cone parameters.
+- [ ] Preserve the three cone shapes and the azimuth sampling contract across profiles.
+- [ ] Keep cone intersections responsible for ciseled rims and pruning diagnostics.
+- [ ] Preserve the oracle, symmetric-order, alpha-aware, and block-pruned contracts as comparable profiles.
+- [ ] Keep the boundary raycast contract separate from cone intersection heuristics.
+- [ ] Keep the final cone stage limited to render-ready vertex emission.
+- [ ] Preserve the global restriction mode as the canonical runtime parameter for cones.
+- [ ] Make Babylon consume only the final cone output.
+- [ ] Keep one mesh per cone and avoid recreating the whole scene on local replay.
+- [ ] Keep the cone branch replayed in parallel with the curve and country branches for shared events that affect all three pipelines.
+- [ ] Add reduced-dataset e2e coverage for the cone path in `app`.
+- [ ] Validate dataset load, year replay, projection replay, and restriction-mode replay with Playwright.
+
+#### Cone Replay Rules
+
+- [ ] Dataset change: replay from ingestion.
+- [ ] Year change: replay from `raw-cones-precompute` unless the yearly cache is already warm.
+- [ ] Projection change: replay `final-cones`.
+- [ ] Projection-parameter change: replay `final-cones`.
+- [ ] Global restriction mode change: replay `final-cones`.
+- [ ] Boundary toggle change: replay `final-cones`.
+- [ ] Cone intersection heuristic change: replay `cone-intersections-precompute` and downstream stages.
+- [ ] Shared dataset or year changes: replay the cone, curve, and country pipelines in parallel, then hand the resulting buffers to Babylon together.
+
+#### Cone Lot Files
+
+- [`docs/final-cones-flow.md`](/home/abdou/workspace/shriveling_world_app-fluidity-rebuild/docs/final-cones-flow.md)
+- [`src/lib/compute/webgl2/passes/final-cones/index.ts`](/home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/lib/compute/webgl2/passes/final-cones/index.ts)
+- [`src/lib/compute/webgpu/passes/final-cones/index.ts`](/home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/lib/compute/webgpu/passes/final-cones/index.ts)
+- [`src/lib/components/app/AppBabylonViewport.svelte`](/home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/lib/components/app/AppBabylonViewport.svelte)
+- [`docs/dataflow-dataset-to-render.md`](/home/abdou/workspace/shriveling_world_app-fluidity-rebuild/docs/dataflow-dataset-to-render.md)
+- [`docs/dataset-change-to-render-runtime.md`](/home/abdou/workspace/shriveling_world_app-fluidity-rebuild/docs/dataset-change-to-render-runtime.md)
 
 ### Lot 6: Compute backend parity
 
