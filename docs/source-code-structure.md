@@ -63,6 +63,7 @@ et en controles de lecture.
 | `compute.ts` | Lance le calcul du workspace depuis la page application avec les options operationnelles par defaut. |
 | `cone-meshes.ts` | Construit les meshes de cones Babylon a partir du buffer final calcule. |
 | `country-meshes.ts` | Construit les meshes de pays Babylon a partir des geometies finales pays. |
+| `events.ts` | Centralise les evenements utilisateurs de la page `app` et leur traduction en replay. |
 | `geometry.ts` | Centralise les constantes geometriques de l'espace Babylon de l'application. |
 | `index.ts` | Reexporte la surface applicative pour simplifier les imports. |
 | `measurement-geometry.ts` | Contient les calculs vectoriels necessaires aux outils de mesure 3D. |

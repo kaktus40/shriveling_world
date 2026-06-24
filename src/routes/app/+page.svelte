@@ -2,12 +2,15 @@
 	import { tick, onMount } from 'svelte';
 	import {
 		createAppShellRuntime,
+		createAppEventController,
+		createAppShellController,
 		createAppReplayCoordinator,
-		loadAppDataset,
 		loadDatasetCatalog,
 		REDUCED_APP_DATASET_KEY,
 		type AppDatasetKey,
 		type AppShellRuntime,
+		type AppEventController,
+		type AppShellController,
 		type AppReplayCoordinator,
 	} from '$lib/application/app';
 	import type { AppRuntimeSession } from '$lib/application/runtime';
@@ -21,20 +24,15 @@
 	import AppDatasetSummaryModal from '$lib/components/app/AppDatasetSummaryModal.svelte';
 	import AppLoadingModal from '$lib/components/app/AppLoadingModal.svelte';
 	import { draggablePanel } from '$lib/actions/draggable';
-	import type { LoadingIssue, LoadingIssueGroup, LoadingStep } from '$lib/components/app/loading';
+	import type { LoadingIssue, LoadingStep } from '$lib/components/app/loading';
 	import type { DatasetLoadSummary } from '$lib/components/app/summary';
 	import {
 		APP_DEFAULT_PROJECTION_SETTINGS,
-		APP_PROJECTION_LABELS,
 		type AppProjectionMode,
 		type ProjectionSettings,
 	} from '$lib/application/app';
 	import type { AppRuntimeProfile } from '$lib/application/runtime';
-	import type {
-		AppDatasetLoadEventIssue,
-		AppDatasetLoadEventPhase,
-		PreparedAppDataset,
-	} from '$lib/application/app/load-reduced-dataset';
+	import type { PreparedAppDataset } from '$lib/application/app/load-reduced-dataset';
 
 	interface AppDatasetOption {
 		key: AppDatasetKey;
@@ -79,167 +77,11 @@
 	let datasetOptions = $state<AppDatasetOption[]>([DEMO_DATASET_OPTION]);
 	let activePanel = $state<'launch' | 'status' | 'cities' | 'countries' | null>(null);
 	let replayCoordinator: AppReplayCoordinator | null = null;
-
-	function formatProjectionSummary(): string {
-		return `${APP_PROJECTION_LABELS[projectionStart]} → ${APP_PROJECTION_LABELS[projectionEnd]} at ${projectionPercent}%`;
-	}
-
-	function formatDatasetLabel(datasetKey: string): string {
-		if (datasetKey === REDUCED_APP_DATASET_KEY) {
-			return DEMO_DATASET_OPTION.label;
-		}
-		return datasetKey;
-	}
+	let appEvents: AppEventController | null = null;
+	let shellController = $state<AppShellController | null>(null);
 
 	function togglePanel(panel: NonNullable<typeof activePanel>): void {
 		activePanel = activePanel === panel ? null : panel;
-	}
-
-	function setLoadingSteps(activeIndex: number): void {
-		loadingSteps = [
-			{
-				label: 'Resolve source',
-				detail: 'Locate the selected dataset archive and the country boundary payload.',
-				state: activeIndex > 0 ? 'done' : activeIndex === 0 ? 'active' : 'pending',
-			},
-			{
-				label: 'Ingest records',
-				detail: 'Normalize city and edge rows into a stable in-memory snapshot.',
-				state: activeIndex > 1 ? 'done' : activeIndex === 1 ? 'active' : 'pending',
-			},
-			{
-				label: 'Prepare runtime seed',
-				detail: 'Build the stable indices and yearly cache inputs for later stages.',
-				state: activeIndex > 2 ? 'done' : activeIndex === 2 ? 'active' : 'pending',
-			},
-			{
-				label: 'Load country GeoJSON',
-				detail: 'Parse the boundary collection used to generate the Babylon country meshes.',
-				state: activeIndex > 3 ? 'done' : activeIndex === 3 ? 'active' : 'pending',
-			},
-			{
-				label: 'Triangulate countries',
-				detail: 'Generate the render-ready contours and intermediate triangulation points.',
-				state: activeIndex > 4 ? 'done' : activeIndex === 4 ? 'active' : 'pending',
-			},
-			{
-				label: 'Finalize handoff',
-				detail: 'Publish the prepared dataset to the persistent render runtime.',
-				state: activeIndex > 5 ? 'done' : activeIndex === 5 ? 'active' : 'pending',
-			},
-		];
-	}
-
-	function groupLoadingIssues(items: readonly LoadingIssue[]): LoadingIssueGroup[] {
-		const groups = new Map<string, LoadingIssue[]>();
-		for (const issue of items) {
-			const source = issue.source ?? 'general';
-			const current = groups.get(source) ?? [];
-			current.push(issue);
-			groups.set(source, current);
-		}
-
-		return Array.from(groups.entries()).map(([source, items]) => ({
-			source,
-			warnings: items.filter((issue) => issue.level === 'warning').length,
-			errors: items.filter((issue) => issue.level === 'error').length,
-			totalCount: items.length,
-			summaries: Array.from(
-				items.reduce((summaryMap, issue) => {
-					const summaryKey = `${issue.level}::${issue.message}`;
-					const current = summaryMap.get(summaryKey);
-					if (current) {
-						current.count += 1;
-						return summaryMap;
-					}
-					summaryMap.set(summaryKey, {
-						level: issue.level,
-						message: issue.message,
-						count: 1,
-					});
-					return summaryMap;
-				}, new Map<string, { level: 'warning' | 'error'; message: string; count: number }>() )
-					.values(),
-			)
-				.sort((left, right) => right.count - left.count || left.message.localeCompare(right.message))
-				.slice(0, 4),
-			items: items.slice(0, 20),
-		}));
-	}
-
-	async function loadSelectedDataset(): Promise<void> {
-		if (loading) {
-			return;
-		}
-
-		loading = true;
-		summaryOpen = false;
-		datasetSummary = null;
-		loadedDataset = null;
-		loadingIssues = [];
-		setLoadingSteps(0);
-		const pendingLoadingIssues: AppDatasetLoadEventIssue[] = [];
-		const flushLoadingIssues = async (): Promise<void> => {
-			if (pendingLoadingIssues.length === 0) {
-				return;
-			}
-			loadingIssues = [...loadingIssues, ...pendingLoadingIssues];
-			pendingLoadingIssues.length = 0;
-			await tick();
-		};
-
-		try {
-			loadedDataset = await loadAppDataset(selectedDatasetKey, async (event: number | AppDatasetLoadEventPhase | AppDatasetLoadEventIssue) => {
-				if (typeof event === 'number') {
-					setLoadingSteps(event);
-				} else if (event.kind === 'phase') {
-					await flushLoadingIssues();
-					setLoadingSteps(event.phaseIndex);
-				} else {
-					pendingLoadingIssues.push(event);
-				}
-			});
-			await flushLoadingIssues();
-			selectedYear = loadedDataset.yearValues[0] ?? null;
-			projectionStart = 'none';
-			projectionEnd = 'none';
-			projectionPercent = 100;
-			projectionStartSettings = APP_DEFAULT_PROJECTION_SETTINGS;
-			projectionEndSettings = APP_DEFAULT_PROJECTION_SETTINGS;
-			if (selectedProfile !== 'webgpu' && selectedProfile !== 'webgl2') {
-				selectedProfile = 'webgl2';
-			}
-
-			datasetSummary = {
-				datasetKey: loadedDataset.appDatasetKey,
-				cityCount: loadedDataset.cities.length,
-				edgeCount: loadedDataset.edges.length,
-				countryCount: loadedDataset.countryCount,
-				warningCount: loadingIssues.filter((issue) => issue.level === 'warning').length,
-				errorCount: 0,
-				warmingReady: runtimeReady,
-			};
-
-			setLoadingSteps(5);
-			await tick();
-			replayCoordinator?.request({ datasetChanged: true });
-		} catch (error) {
-			await flushLoadingIssues();
-			datasetSummary = {
-				datasetKey: selectedDatasetKey,
-				cityCount: 0,
-				edgeCount: 0,
-				countryCount: null,
-				warningCount: loadingIssues.filter((issue) => issue.level === 'warning').length,
-				errorCount: 1,
-				warmingReady: runtimeReady,
-			};
-			console.error('Dataset loading failed', error);
-		} finally {
-			await flushLoadingIssues();
-			loading = false;
-			summaryOpen = true;
-		}
 	}
 
 	onMount(() => {
@@ -249,6 +91,112 @@
 		replayCoordinator = createAppReplayCoordinator(runtime.computeSession, () => {
 			viewportReplayNonce += 1;
 		});
+		appEvents = createAppEventController({
+			setSelectedDatasetKey: (datasetKey) => {
+				selectedDatasetKey = datasetKey;
+			},
+			setSelectedProfile: (profile: AppRuntimeProfile) => {
+				selectedProfile = profile;
+			},
+			setSelectedYear: (year) => {
+				selectedYear = year;
+			},
+			setProjectionStart: (projection) => {
+				projectionStart = projection;
+			},
+			setProjectionEnd: (projection) => {
+				projectionEnd = projection;
+			},
+			setProjectionPercent: (percent) => {
+				projectionPercent = percent;
+			},
+			setProjectionStartSettings: (settings) => {
+				projectionStartSettings = settings;
+			},
+			setProjectionEndSettings: (settings) => {
+				projectionEndSettings = settings;
+			},
+			setCountryMaterialOpacityPercent: (percent) => {
+				countryMaterialOpacityPercent = percent;
+			},
+			setCountryExtrusionPercent: (percent) => {
+				countryExtrusionPercent = percent;
+			},
+			requestReplay: (input) => {
+				replayCoordinator?.request(input);
+			},
+		});
+		shellController = createAppShellController({
+			getSelectedDatasetKey: () => selectedDatasetKey,
+			setSelectedDatasetKey: (datasetKey) => {
+				selectedDatasetKey = datasetKey;
+			},
+			getSelectedProfile: () => selectedProfile,
+			setSelectedProfile: (profile: AppRuntimeProfile) => {
+				selectedProfile = profile;
+			},
+			getSelectedYear: () => selectedYear,
+			setSelectedYear: (year) => {
+				selectedYear = year;
+			},
+			getProjectionStart: () => projectionStart,
+			setProjectionStart: (projection) => {
+				projectionStart = projection;
+			},
+			getProjectionEnd: () => projectionEnd,
+			setProjectionEnd: (projection) => {
+				projectionEnd = projection;
+			},
+			getProjectionPercent: () => projectionPercent,
+			setProjectionPercent: (percent) => {
+				projectionPercent = percent;
+			},
+			getProjectionStartSettings: () => projectionStartSettings,
+			setProjectionStartSettings: (settings) => {
+				projectionStartSettings = settings;
+			},
+			getProjectionEndSettings: () => projectionEndSettings,
+			setProjectionEndSettings: (settings) => {
+				projectionEndSettings = settings;
+			},
+			getCountryMaterialOpacityPercent: () => countryMaterialOpacityPercent,
+			setCountryMaterialOpacityPercent: (percent) => {
+				countryMaterialOpacityPercent = percent;
+			},
+			getCountryExtrusionPercent: () => countryExtrusionPercent,
+			setCountryExtrusionPercent: (percent) => {
+				countryExtrusionPercent = percent;
+			},
+			getRuntimeReady: () => runtimeReady,
+			getLoading: () => loading,
+			setLoading: (nextLoading) => {
+				loading = nextLoading;
+			},
+			setLoadingSteps: (steps) => {
+				loadingSteps = steps;
+			},
+			setLoadingIssues: (issues) => {
+				loadingIssues = issues;
+			},
+			appendLoadingIssues: (issues) => {
+				loadingIssues = [...loadingIssues, ...issues];
+			},
+			flushLoadingIssues: async () => {
+				await tick();
+			},
+			setSummaryOpen: (open) => {
+				summaryOpen = open;
+			},
+			setLoadedDataset: (dataset) => {
+				loadedDataset = dataset;
+			},
+			setDatasetSummary: (summary) => {
+				datasetSummary = summary;
+			},
+			requestReplay: (input) => {
+				replayCoordinator?.request(input);
+			},
+		});
 		void loadDatasetCatalog(fetch)
 			.then((catalog) => {
 				if (!mounted) {
@@ -256,7 +204,7 @@
 				}
 				datasetOptions = [DEMO_DATASET_OPTION, ...catalog.filter((name) => name !== REDUCED_APP_DATASET_KEY).map((name) => ({
 					key: name,
-					label: formatDatasetLabel(name),
+					label: shellController?.formatDatasetLabel(name) ?? name,
 				}))];
 				if (!datasetOptions.some((option) => option.key === selectedDatasetKey)) {
 					selectedDatasetKey = datasetOptions[0]?.key ?? REDUCED_APP_DATASET_KEY;
@@ -278,6 +226,8 @@
 			mounted = false;
 			replayCoordinator?.dispose();
 			replayCoordinator = null;
+			appEvents = null;
+			shellController = null;
 			void shellRuntime?.dispose();
 			shellRuntime = null;
 			runtime = null;
@@ -301,7 +251,7 @@
 			countryMaterialOpacity={countryMaterialOpacityPercent / 100}
 			countryExtrusionPercent={countryExtrusionPercent}
 			activeYear={selectedYear}
-			activeProjection={formatProjectionSummary()}
+		activeProjection={shellController?.formatProjectionSummary() ?? ''}
 			activeProfile={selectedProfile}
 			projectionStart={projectionStart}
 			projectionEnd={projectionEnd}
@@ -316,10 +266,9 @@
 		selectedYear={selectedYear}
 		loading={loading}
 		warmingYear={null}
-		onYearChange={(year) => {
-			selectedYear = year;
-			replayCoordinator?.request({ yearChanged: true });
-		}}
+			onYearChange={(year) => {
+				appEvents?.setYear(year);
+			}}
 	/>
 
 	<nav class="dock dock-left dock-secondary" aria-label="App commands">
@@ -330,7 +279,7 @@
 			aria-label="Load dataset"
 			aria-pressed={activePanel === 'launch'}
 			data-testid="launch-panel-toggle"
-			onclick={() => togglePanel('launch')}
+		onclick={() => togglePanel('launch')}
 		>
 			⬚
 		</button>
@@ -340,7 +289,7 @@
 			title="Countries"
 			aria-label="Countries"
 			aria-pressed={activePanel === 'countries'}
-			onclick={() => togglePanel('countries')}
+		onclick={() => togglePanel('countries')}
 		>
 			◫
 		</button>
@@ -350,7 +299,7 @@
 			title="Dataset status"
 			aria-label="Dataset status"
 			aria-pressed={activePanel === 'status'}
-			onclick={() => togglePanel('status')}
+		onclick={() => togglePanel('status')}
 		>
 			ℹ
 		</button>
@@ -360,7 +309,7 @@
 			title="Prepared cities"
 			aria-label="Prepared cities"
 			aria-pressed={activePanel === 'cities'}
-			onclick={() => togglePanel('cities')}
+		onclick={() => togglePanel('cities')}
 		>
 			◌
 		</button>
@@ -373,24 +322,19 @@
 		projectionStartSettings={projectionStartSettings}
 		projectionEndSettings={projectionEndSettings}
 		onProjectionStartChange={(projection) => {
-			projectionStart = projection;
-			replayCoordinator?.request({ projectionChanged: true });
+			appEvents?.setProjectionStart(projection);
 		}}
 		onProjectionEndChange={(projection) => {
-			projectionEnd = projection;
-			replayCoordinator?.request({ projectionChanged: true });
+			appEvents?.setProjectionEnd(projection);
 		}}
 		onProjectionPercentChange={(percent) => {
-			projectionPercent = percent;
-			replayCoordinator?.request({ projectionChanged: true });
+			appEvents?.setProjectionPercent(percent);
 		}}
 		onProjectionStartSettingsChange={(settings) => {
-			projectionStartSettings = settings;
-			replayCoordinator?.request({ projectionChanged: true });
+			appEvents?.setProjectionStartSettings(settings);
 		}}
 		onProjectionEndSettingsChange={(settings) => {
-			projectionEndSettings = settings;
-			replayCoordinator?.request({ projectionChanged: true });
+			appEvents?.setProjectionEndSettings(settings);
 		}}
 	/>
 
@@ -401,21 +345,20 @@
 				<p>Launch</p>
 			</div>
 			<AppLaunchPanel
-				datasetOptions={datasetOptions}
-				profileOptions={PROFILE_OPTIONS}
-				selectedDatasetKey={selectedDatasetKey}
-				selectedProfile={selectedProfile}
-				loading={loading}
-				loadedDatasetKey={loadedDataset?.appDatasetKey ?? null}
-				onDatasetSelect={(datasetKey) => {
-					selectedDatasetKey = datasetKey;
-				}}
-				onProfileSelect={(profile) => {
-					selectedProfile = profile;
-					replayCoordinator?.request({ profileChanged: true });
-				}}
-				onLaunch={loadSelectedDataset}
-			/>
+					datasetOptions={datasetOptions}
+					profileOptions={PROFILE_OPTIONS}
+					selectedDatasetKey={selectedDatasetKey}
+					selectedProfile={selectedProfile}
+					loading={loading}
+					loadedDatasetKey={loadedDataset?.appDatasetKey ?? null}
+					onDatasetSelect={(datasetKey) => {
+						appEvents?.selectDataset(datasetKey);
+					}}
+					onProfileSelect={(profile) => {
+						appEvents?.selectProfile(profile);
+					}}
+					onLaunch={() => shellController?.loadSelectedDataset()}
+				/>
 		</section>
 	{/if}
 
@@ -430,7 +373,7 @@
 				onShowDetails={() => {
 					summaryOpen = true;
 				}}
-				onReload={loadSelectedDataset}
+			onReload={() => shellController?.loadSelectedDataset()}
 			/>
 		</section>
 	{/if}
@@ -448,17 +391,16 @@
 	{#if activePanel === 'countries'}
 		<section class="panel panel-right" aria-label="Country controls" use:draggablePanel>
 			<button class="panel-close" data-panel-close type="button" aria-label="Close country controls" onclick={() => (activePanel = null)}>×</button>
-			<AppCountryTextureMixer
-				opacityPercent={countryMaterialOpacityPercent}
-				extrusionPercent={countryExtrusionPercent}
-				onOpacityPercentChange={(value) => {
-					countryMaterialOpacityPercent = value;
-				}}
-				onExtrusionPercentChange={(value) => {
-					countryExtrusionPercent = value;
-					replayCoordinator?.request({ countryExtrusionChanged: true });
-				}}
-			/>
+				<AppCountryTextureMixer
+					opacityPercent={countryMaterialOpacityPercent}
+					extrusionPercent={countryExtrusionPercent}
+					onOpacityPercentChange={(value) => {
+						appEvents?.setCountryMaterialOpacityPercent(value);
+					}}
+					onExtrusionPercentChange={(value) => {
+						appEvents?.setCountryExtrusionPercent(value);
+					}}
+				/>
 		</section>
 	{/if}
 
@@ -467,7 +409,7 @@
 		title="Loading dataset"
 		steps={loadingSteps}
 		issues={loadingIssues}
-		issueGroups={groupLoadingIssues(loadingIssues)}
+		issueGroups={shellController?.groupLoadingIssues(loadingIssues) ?? []}
 		dataTestId="dataset-loading-modal"
 	/>
 	<AppDatasetSummaryModal

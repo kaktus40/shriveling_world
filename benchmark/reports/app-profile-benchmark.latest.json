@@ -1,0 +1,62 @@
+[
+  {
+    "profile": "cpu",
+    "steps": [
+      {
+        "name": "dataset-load",
+        "durationMs": 365
+      },
+      {
+        "name": "country-finalization",
+        "durationMs": 8
+      }
+    ],
+    "datasetKey": "World_1M",
+    "year": null,
+    "projection": "CPU oracle",
+    "countryReplayCount": null,
+    "notes": "Browser-side CPU oracle benchmark, not a UI profile."
+  },
+  {
+    "profile": "webgl2",
+    "steps": [
+      {
+        "name": "dataset-load",
+        "durationMs": 4277
+      },
+      {
+        "name": "year-replay",
+        "durationMs": 90
+      },
+      {
+        "name": "projection-replay",
+        "durationMs": 3300
+      }
+    ],
+    "datasetKey": "World_1M",
+    "year": 1955,
+    "projection": "Mercator → Winkel Tripel at 40%",
+    "countryReplayCount": 2
+  },
+  {
+    "profile": "webgpu",
+    "steps": [
+      {
+        "name": "dataset-load",
+        "durationMs": 1036
+      },
+      {
+        "name": "year-replay",
+        "durationMs": 49
+      },
+      {
+        "name": "projection-replay",
+        "durationMs": 3955
+      }
+    ],
+    "datasetKey": "World_1M",
+    "year": 1955,
+    "projection": "Mercator → Winkel Tripel at 40%",
+    "countryReplayCount": 2
+  }
+]

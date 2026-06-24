@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="fr">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width,initial-scale=1">
+	<title>App Profile Benchmark</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #071013;
+			--panel: rgba(10, 20, 24, 0.82);
+			--panel-border: rgba(138, 168, 178, 0.18);
+			--text: #e5efef;
+			--muted: #9cb3b8;
+			--accent: #88d6d2;
+			--shadow: 0 24px 80px rgba(0, 0, 0, 0.35);
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+			color: var(--text);
+			background:
+				radial-gradient(circle at top left, rgba(136, 214, 210, 0.18), transparent 30%),
+				radial-gradient(circle at bottom right, rgba(143, 162, 255, 0.14), transparent 28%),
+				var(--bg);
+		}
+		main {
+			max-width: 1280px;
+			margin: 0 auto;
+			padding: 2rem 1.25rem 3rem;
+		}
+		header {
+			display: grid;
+			gap: 0.75rem;
+			margin-bottom: 1.5rem;
+		}
+		.kicker {
+			margin: 0;
+			text-transform: uppercase;
+			letter-spacing: 0.18em;
+			font-size: 0.72rem;
+			color: var(--accent);
+		}
+		h1 {
+			margin: 0;
+			font-size: clamp(2rem, 4vw, 3.5rem);
+			line-height: 0.95;
+		}
+		.subtitle {
+			margin: 0;
+			max-width: 72ch;
+			color: var(--muted);
+			line-height: 1.55;
+		}
+		.meta-strip {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 0.75rem;
+			color: var(--muted);
+			font-size: 0.88rem;
+		}
+		.meta-pill {
+			padding: 0.4rem 0.7rem;
+			border: 1px solid var(--panel-border);
+			border-radius: 999px;
+			background: rgba(255,255,255,0.03);
+		}
+		.grid {
+			display: grid;
+			grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+			gap: 1rem;
+			margin: 1.5rem 0 2rem;
+		}
+		.card, .panel {
+			border: 1px solid var(--panel-border);
+			border-radius: 1.1rem;
+			background: var(--panel);
+			box-shadow: var(--shadow);
+			backdrop-filter: blur(14px);
+		}
+		.card {
+			padding: 1rem;
+			position: relative;
+			overflow: hidden;
+		}
+		.card::before {
+			content: "";
+			position: absolute;
+			inset: 0 auto auto 0;
+			width: 100%;
+			height: 3px;
+			background: linear-gradient(90deg, var(--accent), rgba(255,255,255,0));
+		}
+		.card-head {
+			display: flex;
+			align-items: flex-start;
+			justify-content: space-between;
+			gap: 1rem;
+		}
+		.eyebrow {
+			margin: 0 0 0.2rem;
+			font-size: 0.7rem;
+			text-transform: uppercase;
+			letter-spacing: 0.12em;
+			color: var(--accent);
+		}
+		h2 {
+			margin: 0;
+			font-size: 1.15rem;
+		}
+		.total {
+			font-size: 1.4rem;
+			font-weight: 700;
+			white-space: nowrap;
+		}
+		.meta {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 0.6rem 0.8rem;
+			margin: 0.9rem 0 1rem;
+		}
+		.meta div {
+			display: grid;
+			gap: 0.14rem;
+		}
+		.meta span {
+			font-size: 0.72rem;
+			color: var(--muted);
+			text-transform: uppercase;
+			letter-spacing: 0.08em;
+		}
+		.meta strong {
+			font-size: 0.92rem;
+			font-weight: 600;
+		}
+		.bars {
+			display: grid;
+			gap: 0.5rem;
+		}
+		.bar-row {
+			display: grid;
+			grid-template-columns: 1fr 3fr auto;
+			gap: 0.55rem;
+			align-items: center;
+			font-size: 0.84rem;
+		}
+		.bar-track {
+			height: 0.65rem;
+			border-radius: 999px;
+			background: rgba(255,255,255,0.08);
+			overflow: hidden;
+		}
+		.bar-fill {
+			height: 100%;
+			border-radius: inherit;
+			background: linear-gradient(90deg, var(--accent), rgba(255,255,255,0.16));
+		}
+		.note, .foot, .panel-note {
+			margin: 0.85rem 0 0;
+			color: var(--muted);
+			line-height: 1.5;
+			font-size: 0.84rem;
+		}
+		.panel {
+			padding: 1rem;
+		}
+		.panel h3 {
+			margin: 0 0 0.75rem;
+			font-size: 1rem;
+		}
+		table {
+			width: 100%;
+			border-collapse: collapse;
+			font-size: 0.88rem;
+		}
+		th, td {
+			padding: 0.75rem 0.7rem;
+			border-bottom: 1px solid rgba(138,168,178,0.14);
+			text-align: left;
+			vertical-align: top;
+		}
+		th {
+			color: var(--muted);
+			font-size: 0.72rem;
+			text-transform: uppercase;
+			letter-spacing: 0.08em;
+		}
+		td.metric {
+			font-variant-numeric: tabular-nums;
+			font-weight: 600;
+		}
+		td.fastest {
+			color: #caffd4;
+		}
+		td.missing {
+			color: #7f9398;
+		}
+		section.panel-grid {
+			display: grid;
+			grid-template-columns: 1fr;
+			gap: 1rem;
+		}
+		@media (min-width: 980px) {
+			section.panel-grid {
+				grid-template-columns: 1.35fr 0.65fr;
+			}
+		}
+		.summary-list {
+			display: grid;
+			gap: 0.65rem;
+		}
+		.summary-row {
+			display: flex;
+			align-items: center;
+			gap: 0.75rem;
+		}
+		.summary-row .label {
+			min-width: 6.5rem;
+			font-size: 0.88rem;
+		}
+		.summary-row .track {
+			flex: 1;
+			height: 0.8rem;
+			border-radius: 999px;
+			background: rgba(255,255,255,0.08);
+			overflow: hidden;
+		}
+		.summary-row .fill {
+			height: 100%;
+			border-radius: inherit;
+			background: linear-gradient(90deg, var(--accent), rgba(255,255,255,0.16));
+		}
+		.summary-row .value {
+			min-width: 5.75rem;
+			text-align: right;
+			font-variant-numeric: tabular-nums;
+			font-weight: 600;
+		}
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<p class="kicker">Playwright benchmark report</p>
+			<h1>App profile timings</h1>
+			<p class="subtitle">
+				Comparison of the browser-facing replay pipeline across compute profiles, using the larger dataset
+				World_1M. The HTML is self-contained so it can be opened directly from
+				<code>benchmark/reports</code>.
+			</p>
+			<div class="meta-strip">
+				<span class="meta-pill">Generated at 2026-06-24T15:08:10.237Z</span>
+				<span class="meta-pill">Profiles 3</span>
+				<span class="meta-pill">Dataset World_1M</span>
+			</div>
+		</header>
+
+		<section class="grid" aria-label="Profile summary">
+			
+						<article class="card" style="--accent:#f2c97d">
+							<div class="card-head">
+								<div>
+									<p class="eyebrow">CPU oracle</p>
+									<h2>cpu</h2>
+								</div>
+								<div class="total">373 ms</div>
+							</div>
+							<div class="summary-list" aria-label="cpu total comparison">
+								<div class="summary-row">
+									<span class="label">Share</span>
+									<div class="track"><div class="fill" style="width:5%"></div></div>
+									<span class="value">2 steps</span>
+								</div>
+								<div class="summary-row">
+									<span class="label">Fastest</span>
+									<div class="track"><div class="fill" style="width:5%"></div></div>
+									<span class="value">373 ms</span>
+								</div>
+							</div>
+						</article>
+					
+						<article class="card" style="--accent:#88d6d2">
+							<div class="card-head">
+								<div>
+									<p class="eyebrow">WebGL2</p>
+									<h2>webgl2</h2>
+								</div>
+								<div class="total">7,667 ms</div>
+							</div>
+							<div class="summary-list" aria-label="webgl2 total comparison">
+								<div class="summary-row">
+									<span class="label">Share</span>
+									<div class="track"><div class="fill" style="width:100%"></div></div>
+									<span class="value">3 steps</span>
+								</div>
+								<div class="summary-row">
+									<span class="label">Fastest</span>
+									<div class="track"><div class="fill" style="width:5%"></div></div>
+									<span class="value">373 ms</span>
+								</div>
+							</div>
+						</article>
+					
+						<article class="card" style="--accent:#8fa2ff">
+							<div class="card-head">
+								<div>
+									<p class="eyebrow">WebGPU</p>
+									<h2>webgpu</h2>
+								</div>
+								<div class="total">5,040 ms</div>
+							</div>
+							<div class="summary-list" aria-label="webgpu total comparison">
+								<div class="summary-row">
+									<span class="label">Share</span>
+									<div class="track"><div class="fill" style="width:66%"></div></div>
+									<span class="value">3 steps</span>
+								</div>
+								<div class="summary-row">
+									<span class="label">Fastest</span>
+									<div class="track"><div class="fill" style="width:5%"></div></div>
+									<span class="value">373 ms</span>
+								</div>
+							</div>
+						</article>
+					
+		</section>
+
+		<section class="panel-grid">
+			<article class="panel">
+				<h3>Step comparison</h3>
+				<table>
+					<thead>
+						<tr>
+							<th>Step</th>
+							<th>CPU oracle</th><th>WebGL2</th><th>WebGPU</th>
+						</tr>
+					</thead>
+					<tbody>
+						
+									<tr>
+										<td><strong>dataset-load</strong></td>
+										<td class="metric fastest">365 ms</td><td class="metric">4,277 ms</td><td class="metric">1,036 ms</td>
+									</tr>
+								
+									<tr>
+										<td><strong>country-finalization</strong></td>
+										<td class="metric fastest">8 ms</td><td class="missing">—</td><td class="missing">—</td>
+									</tr>
+								
+									<tr>
+										<td><strong>year-replay</strong></td>
+										<td class="missing">—</td><td class="metric">90 ms</td><td class="metric fastest">49 ms</td>
+									</tr>
+								
+									<tr>
+										<td><strong>projection-replay</strong></td>
+										<td class="missing">—</td><td class="metric fastest">3,300 ms</td><td class="metric">3,955 ms</td>
+									</tr>
+								
+					</tbody>
+				</table>
+			</article>
+
+			<aside class="panel">
+				<h3>Report notes</h3>
+				<div class="panel-note">
+					<p>Le dataset de référence utilisé pour ce benchmark est plus lourd que <code>demo-reduced</code> afin de faire ressortir les écarts entre profils.</p>
+					<p>Le rapport JSON reste la source de vérité et la page HTML sert d’analyse visuelle rapide.</p>
+				</div>
+				<div class="panel-note">
+					<p><strong>Dataset:</strong> World_1M</p>
+					<p><strong>Generated:</strong> 2026-06-24T15:08:10.237Z</p>
+				</div>
+			</aside>
+		</section>
+
+		<section class="grid" aria-label="Profile details">
+			
+		<article class="card" style="--accent:#f2c97d">
+			<div class="card-head">
+				<div>
+					<p class="eyebrow">CPU oracle</p>
+					<h2>cpu</h2>
+				</div>
+				<div class="total">373 ms</div>
+			</div>
+			<div class="meta">
+				<div><span>Dataset</span><strong>World_1M</strong></div>
+				<div><span>Year</span><strong>n/a</strong></div>
+				<div><span>Projection</span><strong>CPU oracle</strong></div>
+				<div><span>Replays</span><strong>n/a</strong></div>
+			</div>
+			<div class="bars" aria-label="cpu timings">
+				
+							<div class="bar-row">
+								<span>dataset-load</span>
+								<div class="bar-track"><div class="bar-fill" style="width:100%"></div></div>
+								<strong>365 ms</strong>
+							</div>
+						
+							<div class="bar-row">
+								<span>country-finalization</span>
+								<div class="bar-track"><div class="bar-fill" style="width:6%"></div></div>
+								<strong>8 ms</strong>
+							</div>
+						
+			</div>
+			<p class="note">Browser-side CPU oracle benchmark, not a UI profile.</p>
+			<p class="foot">Measured in 2 steps.</p>
+		</article>
+	
+		<article class="card" style="--accent:#88d6d2">
+			<div class="card-head">
+				<div>
+					<p class="eyebrow">WebGL2</p>
+					<h2>webgl2</h2>
+				</div>
+				<div class="total">7,667 ms</div>
+			</div>
+			<div class="meta">
+				<div><span>Dataset</span><strong>World_1M</strong></div>
+				<div><span>Year</span><strong>1955</strong></div>
+				<div><span>Projection</span><strong>Mercator → Winkel Tripel at 40%</strong></div>
+				<div><span>Replays</span><strong>2</strong></div>
+			</div>
+			<div class="bars" aria-label="webgl2 timings">
+				
+							<div class="bar-row">
+								<span>dataset-load</span>
+								<div class="bar-track"><div class="bar-fill" style="width:100%"></div></div>
+								<strong>4,277 ms</strong>
+							</div>
+						
+							<div class="bar-row">
+								<span>year-replay</span>
+								<div class="bar-track"><div class="bar-fill" style="width:6%"></div></div>
+								<strong>90 ms</strong>
+							</div>
+						
+							<div class="bar-row">
+								<span>projection-replay</span>
+								<div class="bar-track"><div class="bar-fill" style="width:77%"></div></div>
+								<strong>3,300 ms</strong>
+							</div>
+						
+			</div>
+			
+			<p class="foot">Measured in 3 steps.</p>
+		</article>
+	
+		<article class="card" style="--accent:#8fa2ff">
+			<div class="card-head">
+				<div>
+					<p class="eyebrow">WebGPU</p>
+					<h2>webgpu</h2>
+				</div>
+				<div class="total">5,040 ms</div>
+			</div>
+			<div class="meta">
+				<div><span>Dataset</span><strong>World_1M</strong></div>
+				<div><span>Year</span><strong>1955</strong></div>
+				<div><span>Projection</span><strong>Mercator → Winkel Tripel at 40%</strong></div>
+				<div><span>Replays</span><strong>2</strong></div>
+			</div>
+			<div class="bars" aria-label="webgpu timings">
+				
+							<div class="bar-row">
+								<span>dataset-load</span>
+								<div class="bar-track"><div class="bar-fill" style="width:26%"></div></div>
+								<strong>1,036 ms</strong>
+							</div>
+						
+							<div class="bar-row">
+								<span>year-replay</span>
+								<div class="bar-track"><div class="bar-fill" style="width:6%"></div></div>
+								<strong>49 ms</strong>
+							</div>
+						
+							<div class="bar-row">
+								<span>projection-replay</span>
+								<div class="bar-track"><div class="bar-fill" style="width:100%"></div></div>
+								<strong>3,955 ms</strong>
+							</div>
+						
+			</div>
+			
+			<p class="foot">Measured in 3 steps.</p>
+		</article>
+	
+		</section>
+	</main>
+</body>
+</html>

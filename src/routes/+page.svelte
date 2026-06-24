@@ -15,7 +15,10 @@
 			be restored first, then the persistent compute and Babylon adapters will return in ordered
 			lots.
 		</p>
-		<a class="primary" href="/app">Open app</a>
+		<div class="actions">
+			<a class="primary" href="/app">Open app</a>
+			<a class="secondary" href="/benchmark">Open benchmark</a>
+		</div>
 	</section>
 </main>
 
@@ -74,6 +77,25 @@
 		border-radius: 999px;
 		background: #88d6d2;
 		color: #041113;
+		text-decoration: none;
+		font-weight: 700;
+	}
+
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.75rem;
+	}
+
+	.secondary {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		padding: 0.8rem 1.2rem;
+		border-radius: 999px;
+		border: 1px solid rgba(136, 214, 210, 0.35);
+		background: rgba(136, 214, 210, 0.08);
+		color: #dff5f4;
 		text-decoration: none;
 		font-weight: 700;
 	}
