@@ -114,6 +114,9 @@ As long as the route remains mounted:
 - Babylon support probing must use a throwaway canvas and never consume the
   render canvas itself, otherwise the viewport can self-sabotage its own
   context creation.
+- WebGL2 final emission stages currently converge on the same MRT fragment
+  shader shape. This makes the country pass a valid reference for the future
+  cone and curve passes, but the CPU readback remains the bottleneck to watch.
 
 ## Runtime Notes
 
@@ -147,3 +150,6 @@ flow:
 - the remaining runtime work is to keep the event-driven year/projection flow
   aligned across `app`, `workspace`, CPU, WebGL2 and WebGPU so the same warm
   runtime and replay semantics remain visible at the route level.
+- for WebGL2, prefer a generic helper that owns framebuffer creation, color
+  attachment setup, draw-buffer selection and targeted `readPixels`; do not
+  repeat that plumbing inside each final stage.

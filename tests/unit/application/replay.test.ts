@@ -16,7 +16,7 @@ describe('replay scheduler', () => {
 		scheduled[0]?.();
 		expect(run).not.toHaveBeenCalled();
 
-		expect(scheduled).toHaveLength(1);
+		expect(scheduled).toHaveLength(2);
 		scheduled[0]?.();
 		await Promise.resolve();
 
@@ -31,13 +31,17 @@ describe('replay scheduler', () => {
 		}, 1);
 
 		scheduler.request();
+		expect(scheduled).toHaveLength(1);
 		scheduled.shift()?.();
+		expect(scheduled).toHaveLength(1);
 		scheduled.shift()?.();
+		await Promise.resolve();
 		await Promise.resolve();
 		scheduler.request();
 
 		expect(scheduled).toHaveLength(1);
 		scheduled.shift()?.();
+		expect(scheduled).toHaveLength(1);
 		scheduled.shift()?.();
 		await Promise.resolve();
 

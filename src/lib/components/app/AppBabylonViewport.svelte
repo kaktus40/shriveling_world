@@ -29,6 +29,7 @@
 	export let countryGeojson: GeoJSON.FeatureCollection | null = null;
 	export let countryMaterialOpacity = 1;
 	export let countryExtrusionPercent = 100;
+	export let replayNonce = 0;
 
 	type BabylonModule = {
 		Engine: typeof import('@babylonjs/core/Engines/engine').Engine;
@@ -66,6 +67,9 @@
 	let status = 'Babylon viewport warming up...';
 	let webgl2Available = false;
 	let webgl1Available = false;
+	let webgl2Context: WebGL2RenderingContext | null = null;
+	let computeWebgl2Context: WebGL2RenderingContext | null = null;
+	let computeCanvas: HTMLCanvasElement | null = null;
 	let countryLayerReady = false;
 	let countryMaterial: import('@babylonjs/core/Materials/standardMaterial').StandardMaterial | null = null;
 	let countryTexture: import('@babylonjs/core/Materials/Textures/dynamicTexture').DynamicTexture | null = null;
@@ -142,14 +146,23 @@
 	}
 
 	function getWebGl2Context(): WebGL2RenderingContext | null {
-		if (!engine) {
-			return null;
+		return computeWebgl2Context ?? webgl2Context;
+	}
+
+	function ensureComputeWebGl2Context(): WebGL2RenderingContext | null {
+		if (computeWebgl2Context) {
+			return computeWebgl2Context;
 		}
-		try {
-			return engine.getContext('webgl2') as WebGL2RenderingContext | null;
-		} catch {
-			return null;
+		if (!computeCanvas) {
+			computeCanvas = document.createElement('canvas');
 		}
+		computeWebgl2Context = computeCanvas.getContext('webgl2', {
+			antialias: true,
+			alpha: true,
+			stencil: true,
+			preserveDrawingBuffer: true,
+		}) as WebGL2RenderingContext | null;
+		return computeWebgl2Context;
 	}
 
 	async function ensureWebGpuDevice(): Promise<GPUDevice | null> {
@@ -189,7 +202,7 @@
 		}
 
 		const profile = resolveFinalCountryProfile();
-		const webGl2Context = getWebGl2Context();
+		const webGl2Context = profile === 'webgl2' ? ensureComputeWebGl2Context() : getWebGl2Context();
 		const webGpuDevice = profile === 'webgpu' || (profile === 'webgl2' && !webGl2Context)
 			? await ensureWebGpuDevice()
 			: null;
@@ -277,10 +290,8 @@
 			positionOffset,
 			positionOffset + source.vertices.length,
 		);
-		artifact.mesh.updateMeshPositions((positions) => {
-			positions.set(nextPositions);
-		}, true);
-		artifact.mesh.refreshBoundingInfo();
+		artifact.mesh.updateVerticesData('position', nextPositions, true, false);
+		artifact.mesh.refreshBoundingInfo(true);
 		if (meshIndex === 0) {
 			recordCountryTransfer(nextPositions);
 		}
@@ -440,7 +451,7 @@
 		status = `Rendering ${currentDataset.cities.length} prepared cities in Babylon using ${activeProjection ?? 'Globe 3D'}.`;
 	}
 
-	function syncViewport(currentDataset: PreparedDataset | null): void {
+	async function syncViewport(currentDataset: PreparedDataset | null): Promise<void> {
 		if (!babylon || !sceneReady || !scene) {
 			return;
 		}
@@ -457,7 +468,7 @@
 		if (forceRebuild) {
 			disposeCountryLayer();
 		}
-		void buildOrRefreshCountryLayer(forceRebuild);
+		await buildOrRefreshCountryLayer(forceRebuild);
 
 		if (currentDataset.datasetKey !== renderedDatasetKey || cityArtifacts.length !== currentDataset.cities.length) {
 			createCityArtifacts(babylon, scene, currentDataset);
@@ -467,14 +478,8 @@
 	}
 
 	$: if (babylon && sceneReady && scene) {
-		activeProfile;
-		projectionStart;
-		projectionEnd;
-		projectionPercent;
-		projectionStartSettings;
-		projectionEndSettings;
-		countryExtrusionPercent;
-		syncViewport(dataset);
+		replayNonce;
+		void syncViewport(dataset);
 	}
 
 	$: if (countryLayerReady && countryMaterial) {
@@ -497,6 +502,9 @@
 			scene = null;
 			engine = null;
 			babylon = null;
+			webgl2Context = null;
+			computeWebgl2Context = null;
+			computeCanvas = null;
 			renderedDatasetKey = null;
 		};
 
@@ -572,7 +580,7 @@
 					stencil: true,
 					preserveDrawingBuffer: true,
 				};
-				const webgl2Context = canvas.getContext('webgl2', contextOptions) as WebGL2RenderingContext | null;
+				webgl2Context = canvas.getContext('webgl2', contextOptions) as WebGL2RenderingContext | null;
 				const webgl1Context = webgl2Context
 					? null
 					: (canvas.getContext('webgl', contextOptions) ??
@@ -584,6 +592,7 @@
 				}
 				webgl2Available = Boolean(webgl2Context);
 				webgl1Available = !webgl2Available && Boolean(webgl1Context);
+				computeWebgl2Context = ensureComputeWebGl2Context();
 
 				engine = new babylon.Engine(context, true, {
 					preserveDrawingBuffer: true,
@@ -617,7 +626,9 @@
 
 				sceneReady = true;
 				status = support.webgl2 ? 'Babylon scene ready on WebGL2.' : 'Babylon scene ready on WebGL1.';
-				syncViewport(dataset);
+				if (!dataset) {
+					syncViewport(dataset);
+				}
 
 				resizeObserver = new ResizeObserver(() => {
 					engine?.resize();

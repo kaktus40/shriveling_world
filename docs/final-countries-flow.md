@@ -19,6 +19,19 @@ to be mirrored by the cone and curve flow documents.
 | Final country kernel | Prepared country geometry, projection start/end, projection mix, extrusion percent | Render-ready country positions | Internal oracle only | Yes, via `runWebGl2FinalCountriesPass` | Yes, via `runWebGpuFinalCountriesPass` | Only vertex positions are replayed; indices and UVs stay stable. |
 | Babylon adapter | Final country output | Babylon meshes | No kernel | No kernel | No kernel | Injects the final vertices into one mesh per country. |
 
+WebGL2 implementation note:
+
+- the current WebGL2 path is a reusable MRT fragment-shader compute contract;
+- the output is read back on the CPU before Babylon mesh updates, so `ReadPixels`
+  remains the visible stall point;
+- the WebGL2 fullscreen quad must stay bound until the draw call completes;
+  otherwise the fragment pass can silently read back zeros even when the inputs
+  and uniforms are correct;
+- keep the WebGL2 counts texture simple and float-backed when possible; the
+  important contract is the Babylon-ready `Float32Array` output, not the
+  sampler type itself;
+- the same helper shape is intended for future cone and curve final stages.
+
 ## Replay Rules
 
 - Dataset change: replay from ingestion.

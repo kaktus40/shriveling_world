@@ -8,6 +8,8 @@
         "build": "npm run build:datasets && vite build",
         "preview": "vite preview",
         "build:datasets": "node scripts/build-datasets.mjs",
+        "lint": "npm run lint:replay-gate",
+        "lint:replay-gate": "node scripts/lint-replay-gate.mjs",
         "docs:api": "typedoc",
         "test": "vitest run tests/unit",
         "test:integration": "vitest run tests/integration",

@@ -2,11 +2,13 @@
 	import { tick, onMount } from 'svelte';
 	import {
 		createAppShellRuntime,
+		createAppReplayCoordinator,
 		loadAppDataset,
 		loadDatasetCatalog,
 		REDUCED_APP_DATASET_KEY,
 		type AppDatasetKey,
 		type AppShellRuntime,
+		type AppReplayCoordinator,
 	} from '$lib/application/app';
 	import type { AppRuntimeSession } from '$lib/application/runtime';
 	import AppBabylonViewport from '$lib/components/app/AppBabylonViewport.svelte';
@@ -72,9 +74,11 @@
 	let selectedProfile = $state<AppRuntimeProfile>('webgl2');
 	let countryMaterialOpacityPercent = $state(100);
 	let countryExtrusionPercent = $state(5);
+	let viewportReplayNonce = $state(0);
 	let selectedDatasetKey = $state<AppDatasetKey>(REDUCED_APP_DATASET_KEY);
 	let datasetOptions = $state<AppDatasetOption[]>([DEMO_DATASET_OPTION]);
 	let activePanel = $state<'launch' | 'status' | 'cities' | 'countries' | null>(null);
+	let replayCoordinator: AppReplayCoordinator | null = null;
 
 	function formatProjectionSummary(): string {
 		return `${APP_PROJECTION_LABELS[projectionStart]} → ${APP_PROJECTION_LABELS[projectionEnd]} at ${projectionPercent}%`;
@@ -218,6 +222,7 @@
 
 			setLoadingSteps(5);
 			await tick();
+			replayCoordinator?.request({ datasetChanged: true });
 		} catch (error) {
 			await flushLoadingIssues();
 			datasetSummary = {
@@ -241,6 +246,9 @@
 		let mounted = true;
 		shellRuntime = createAppShellRuntime();
 		runtime = shellRuntime.runtime;
+		replayCoordinator = createAppReplayCoordinator(runtime.computeSession, () => {
+			viewportReplayNonce += 1;
+		});
 		void loadDatasetCatalog(fetch)
 			.then((catalog) => {
 				if (!mounted) {
@@ -268,6 +276,8 @@
 		});
 		return () => {
 			mounted = false;
+			replayCoordinator?.dispose();
+			replayCoordinator = null;
 			void shellRuntime?.dispose();
 			shellRuntime = null;
 			runtime = null;
@@ -298,6 +308,7 @@
 			projectionPercent={projectionPercent}
 		projectionStartSettings={projectionStartSettings}
 		projectionEndSettings={projectionEndSettings}
+		replayNonce={viewportReplayNonce}
 	/>
 
 	<AppYearRail
@@ -307,6 +318,7 @@
 		warmingYear={null}
 		onYearChange={(year) => {
 			selectedYear = year;
+			replayCoordinator?.request({ yearChanged: true });
 		}}
 	/>
 
@@ -362,18 +374,23 @@
 		projectionEndSettings={projectionEndSettings}
 		onProjectionStartChange={(projection) => {
 			projectionStart = projection;
+			replayCoordinator?.request({ projectionChanged: true });
 		}}
 		onProjectionEndChange={(projection) => {
 			projectionEnd = projection;
+			replayCoordinator?.request({ projectionChanged: true });
 		}}
 		onProjectionPercentChange={(percent) => {
 			projectionPercent = percent;
+			replayCoordinator?.request({ projectionChanged: true });
 		}}
 		onProjectionStartSettingsChange={(settings) => {
 			projectionStartSettings = settings;
+			replayCoordinator?.request({ projectionChanged: true });
 		}}
 		onProjectionEndSettingsChange={(settings) => {
 			projectionEndSettings = settings;
+			replayCoordinator?.request({ projectionChanged: true });
 		}}
 	/>
 
@@ -395,6 +412,7 @@
 				}}
 				onProfileSelect={(profile) => {
 					selectedProfile = profile;
+					replayCoordinator?.request({ profileChanged: true });
 				}}
 				onLaunch={loadSelectedDataset}
 			/>
@@ -438,6 +456,7 @@
 				}}
 				onExtrusionPercentChange={(value) => {
 					countryExtrusionPercent = value;
+					replayCoordinator?.request({ countryExtrusionChanged: true });
 				}}
 			/>
 		</section>

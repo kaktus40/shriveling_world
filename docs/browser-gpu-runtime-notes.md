@@ -39,13 +39,28 @@ instead of rebuilding the backend for every year or projection change.
 
 ## WebGL2
 
-- transform-feedback programs must be linked with both a vertex shader and a
-  fragment shader, even when rasterization is discarded;
+- the current final-country path uses a render-to-texture WebGL2 contract:
+  a fullscreen launch quad, an MRT framebuffer, fragment-shader compute and
+  a readback step into Babylon-ready buffers;
+- the final-country WebGL2 path requires the fullscreen VAO to remain bound
+  for the actual draw call; unbinding it before `drawArrays` produces an empty
+  readback even when the textures and uniforms are valid;
+- for the country pass, the counts texture is easiest to keep as a float
+  sampler on the WebGL2 side; the WebGPU path can stay on its storage-buffer
+  contract, but both backends should emit the same Babylon-ready `Float32Array`
+  payload;
+- that contract is intentionally generic so the future cone and curve final
+  stages can reuse the same texture/attachment/readback boilerplate instead of
+  rebuilding a one-off pipeline per pass;
+- the historical `GPUComputer.calculate()` mental model still applies: one
+  persistent runtime stays alive, a 2D table of inputs is traversed, and the
+  replay only refreshes the affected stages;
+- the WebGL2 path still pays a `ReadPixels` synchronization cost when the
+  Babylon-ready data is read back on the CPU, so the current guidance is to
+  minimize replay frequency rather than expect the readback to disappear;
 - the context should be created from a persistent canvas or offscreen canvas;
 - a backend that can no longer produce a context must fail explicitly rather
   than recreating hidden one-shot canvases on each compute call.
-- the GPU pass that replaces the historical `GPUComputer.calculate()` flow
-  should iterate over the full 2D output table in the same session.
 - the 2D table traversal must stay compatible with a persistent canvas/context;
   changing the year updates the inputs and replays the affected passes, but it
   does not recreate the context.
@@ -100,6 +115,8 @@ instead of rebuilding the backend for every year or projection change.
 - `final-cones`, `final-countries` and `final-curves` are the places where
   projection formulas are applied for their respective final display layers,
   but the session that drives them must remain alive between recomputations.
+  For WebGL2, prefer one shared MRT helper for these final stages so their
+  runtime contracts stay aligned.
 - the Babylon adapters must consume those final vertices directly; they should
   not reproject country, cone, or curve payloads on the main thread.
 - the minimal replay stage for each user change is documented in the stage
@@ -169,6 +186,14 @@ instead of rebuilding the backend for every year or projection change.
 - the remaining runtime TODO is not the presence of the adapter, but the
   eventual convergence of this adapter with the historical low-level event
   model so that the same fluid update semantics are preserved end to end.
+- WebGL2 feedback to carry forward for cones and curves:
+  - use the same MRT + fragment-shader compute pattern for the final display
+    passes;
+  - keep the runtime persistent and only swap inputs between replays;
+  - treat `ReadPixels` as the unavoidable CPU handoff point, not as a place to
+    rebuild the backend or the Babylon scene;
+  - keep the replay gate above the GPU layer so the expensive path is not
+    triggered on every UI micro-change.
 
 ## Validation Snapshot
 
