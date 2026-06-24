@@ -26,9 +26,23 @@ describe('app runtime', () => {
 	});
 
 	it('creates the app shell runtime as a warmable lifecycle', async () => {
-		const shellRuntime = createAppShellRuntime(['cpu']);
+		const shellRuntime = createAppShellRuntime();
 
 		expect(shellRuntime.runtime.computeSession.dirtyTickThreshold).toBeGreaterThan(0);
+		expect(shellRuntime.runtime.getProfile('webgl2').warm).toBe(true);
+		expect(shellRuntime.runtime.getProfile('webgpu').warm).toBe(true);
+		expect(shellRuntime.runtime.getProfile('cpu').warm).toBe(false);
+		await shellRuntime.runtimeReady;
+
+		expect(shellRuntime.runtime.getProfile('webgl2').warm).toBe(true);
+		expect(shellRuntime.runtime.getProfile('webgpu').warm).toBe(true);
+		expect(shellRuntime.runtime.getProfile('cpu').warm).toBe(false);
+		await shellRuntime.dispose();
+	});
+
+	it('can still warm cpu explicitly for oracle workflows', async () => {
+		const shellRuntime = createAppShellRuntime(['cpu']);
+
 		expect(shellRuntime.runtime.getProfile('cpu').warm).toBe(true);
 		await shellRuntime.runtimeReady;
 

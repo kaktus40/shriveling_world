@@ -16,7 +16,7 @@ to be mirrored by the cone and curve flow documents.
 | --- | --- | --- | --- | --- | --- | --- |
 | Dataset ingestion | Dataset files, embedded GeoJSON, profile selection | Prepared dataset | No kernel | No kernel | No kernel | Loads the country source data and diagnostics. |
 | Country boundary precompute | GeoJSON features | `CountryRenderPreGeometry[]` | CPU only | No kernel | No kernel | Builds stable topology, UVs, and triangle indices once. |
-| Final country kernel | Prepared country geometry, projection start/end, projection mix, extrusion percent | Render-ready country positions | Yes | Yes, via `runWebGl2FinalCountriesPass` | Yes, via `runWebGpuFinalCountriesPass` | Only vertex positions are replayed; indices and UVs stay stable. |
+| Final country kernel | Prepared country geometry, projection start/end, projection mix, extrusion percent | Render-ready country positions | Internal oracle only | Yes, via `runWebGl2FinalCountriesPass` | Yes, via `runWebGpuFinalCountriesPass` | Only vertex positions are replayed; indices and UVs stay stable. |
 | Babylon adapter | Final country output | Babylon meshes | No kernel | No kernel | No kernel | Injects the final vertices into one mesh per country. |
 
 ## Replay Rules
@@ -26,6 +26,7 @@ to be mirrored by the cone and curve flow documents.
 - Projection-parameter change: replay `final-countries`.
 - Country extrusion change: replay `final-countries`.
 - Country opacity change: no replay, only material alpha updates.
+- The CPU path is reserved for tests and benchmarks; it is not a user-facing profile in the application shell.
 
 ## Files Involved
 

@@ -77,7 +77,7 @@ an input changes.
 | country extrusion percent | `final-countries` | The extrusion slider only changes the final country vertex replay. The stable country topology stays frozen. |
 | projection mix or projection settings | `final-cones-precompute`, `final-countries`, `final-curves-precompute` | The final stages consume the selected projection start/end pair and their own parameter blocks; replay only the affected final stage when the change is local, otherwise replay the three final emission stages together. |
 | curve parameters / year / projection mix | `final-curves-precompute` | The curve final stage is parameterized by the selected year and projection pair, so only that final stage needs replay when curve visibility or curve parameters change. |
-| compute profile (`cpu`, `webgl2`, `webgpu`) | profile-specific warm backend | The active runtime is swapped, but the same stage contract is replayed without re-reading the dataset. |
+| compute profile (`webgl2`, `webgpu`) | profile-specific warm backend | The active runtime is swapped, but the same stage contract is replayed without re-reading the dataset. The CPU backend remains internal to tests and benchmarks. |
 
 ## Practical Consequence
 
@@ -96,8 +96,9 @@ As long as the route remains mounted:
   resolves to one backend replay;
 - changing the year should not recreate the runtime and should reuse the yearly cache already prepared by `dynamic-town-precompute`;
 - changing the projection mix should not recreate the runtime;
-- changing the profile should only swap the active backend, not the data
-  contract;
+- changing the profile should only swap the active browser backend, not the
+  data contract; the CPU backend stays internal to characterization tests and
+  benchmarks;
 - the compute passes remain event-driven and replay only from the first affected
   stage.
 - cone and curve refreshes triggered by the same year/projection interaction

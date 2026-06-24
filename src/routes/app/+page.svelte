@@ -202,6 +202,9 @@
 			projectionPercent = 100;
 			projectionStartSettings = APP_DEFAULT_PROJECTION_SETTINGS;
 			projectionEndSettings = APP_DEFAULT_PROJECTION_SETTINGS;
+			if (selectedProfile !== 'webgpu' && selectedProfile !== 'webgl2') {
+				selectedProfile = 'webgl2';
+			}
 
 			datasetSummary = {
 				datasetKey: loadedDataset.appDatasetKey,

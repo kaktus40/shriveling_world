@@ -5,7 +5,12 @@ import {
 	type ComputeSessionProfileState,
 } from '$lib/compute/core';
 
-/** Profiles that may host a persistent runtime in the rebuilt app. */
+/**
+ * Profiles that may host a persistent runtime in the rebuilt app.
+ *
+ * The CPU profile remains available to tests and benchmarks through the
+ * compute layer, but it is not exposed as an application choice.
+ */
 export type AppRuntimeProfile = ComputeBackendProfile;
 
 /** Snapshot of the warm state for one profile. */
@@ -41,7 +46,12 @@ export function createAppRuntime(): AppRuntimeSession {
 	};
 }
 
-/** Warms every profile that can be enabled by the current browser. */
+/**
+ * Warms every profile requested by the caller.
+ *
+ * The application shell only passes browser-facing profiles here; test code
+ * may still warm `cpu` explicitly when it needs an oracle.
+ */
 export async function warmAppRuntime(
 	session: AppRuntimeSession,
 	profiles: readonly AppRuntimeProfile[],

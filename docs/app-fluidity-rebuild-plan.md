@@ -43,7 +43,8 @@ respected in the rebuild:
   projection pair contract;
 - Babylon receives ready-to-display geometry and must not recreate the full
   scene on each interaction;
-- the CPU profile remains the oracle and the fallback for characterization.
+- the CPU profile remains the oracle and the fallback for characterization,
+  but it is not exposed to the end user in the application shell;
 - country meshes are cleared and regenerated once at the end of stage 2 after
   dataset ingestion and preparation have stabilized;
 - the country render contract is the synthetic texture composed from the earth

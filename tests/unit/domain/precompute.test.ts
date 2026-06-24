@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { APP_DEFAULT_PROJECTION_SETTINGS } from '$lib/application/app/projection';
 import { ingestDataset, prepareDataset } from '$lib/domain/data';
 import {
 	computeDynamicTownPrecomputeForYearCpu,
@@ -73,12 +74,22 @@ describe('domain precompute', () => {
 	it('builds final geometry for countries, curves, and cones', () => {
 		const projection = { begin: 1, end: 2, percent: 50 };
 		const countries = computeFinalCountriesCpu(
-			{
-				countryVertexPositions: new Float32Array([1, 2, 3, 4, 5, 6]),
-				countryTriangleIndices: new Uint32Array([0, 1, 2]),
-				countryUvCoordinates: new Float32Array([0, 0, 1, 1]),
-			},
-			projection,
+			[
+				{
+					sourceFeatureId: 1,
+					sourceContourId: 1,
+					vertices: new Float32Array([1, 2, 3, 4, 5, 6]),
+					uvs: new Float32Array([0, 0, 1, 1]),
+					indexes: new Uint32Array([0, 1, 2]),
+					bottomVertexCount: 1,
+					extruded: { begin: 0, end: 1 },
+				},
+			],
+			'none',
+			'equirectangular',
+			50,
+			APP_DEFAULT_PROJECTION_SETTINGS,
+			APP_DEFAULT_PROJECTION_SETTINGS,
 			25,
 			'demo',
 		);

@@ -3,6 +3,7 @@
 	import type GeoJSON from 'geojson';
 	import {
 		APP_DEFAULT_PROJECTION_SETTINGS,
+		projectAppGeographicPoint,
 		projectFinalCountries,
 		type AppProjectionMode,
 		type ProjectionSettings,
@@ -76,6 +77,8 @@
 	let webGpuDevicePromise: Promise<GPUDevice | null> | null = null;
 	let countryProjectionToken = 0;
 	let resizeObserver: ResizeObserver | null = null;
+	let lastCountryBufferSignature: string | null = null;
+	let countryReplayCount = 0;
 
 	function disposeCityArtifacts(): void {
 		for (const artifact of cityArtifacts) {
@@ -97,6 +100,22 @@
 		countryTexture?.dispose();
 		countryTexture = null;
 		countryLayerReady = false;
+		lastCountryBufferSignature = null;
+		countryReplayCount = 0;
+	}
+
+	function signatureFromFloat32Array(values: Float32Array, sampleCount = 12): string {
+		const limit = Math.min(sampleCount, values.length);
+		const samples: number[] = [];
+		for (let index = 0; index < limit; index += 1) {
+			samples.push(Number((values[index] ?? 0).toFixed(4)));
+		}
+		return `${values.length}:${samples.join(',')}`;
+	}
+
+	function recordCountryTransfer(values: Float32Array): void {
+		lastCountryBufferSignature = signatureFromFloat32Array(values);
+		countryReplayCount += 1;
 	}
 
 	function detectWebGlSupport(): { webgl2: boolean; webgl1: boolean } {
@@ -157,11 +176,11 @@
 		return webGpuDevicePromise;
 	}
 
-	function resolveFinalCountryProfile(): 'cpu' | 'webgl2' | 'webgpu' {
-		if (activeProfile === 'webgpu' || activeProfile === 'webgl2' || activeProfile === 'cpu') {
+	function resolveFinalCountryProfile(): 'webgl2' | 'webgpu' {
+		if (activeProfile === 'webgpu' || activeProfile === 'webgl2') {
 			return activeProfile;
 		}
-		return 'cpu';
+		return 'webgl2';
 	}
 
 	async function resolveFinalCountries(): Promise<FinalCountries | null> {
@@ -258,8 +277,13 @@
 			positionOffset,
 			positionOffset + source.vertices.length,
 		);
-		artifact.mesh.updateVerticesData('position', Array.from(nextPositions), false, false);
+		artifact.mesh.updateMeshPositions((positions) => {
+			positions.set(nextPositions);
+		}, true);
 		artifact.mesh.refreshBoundingInfo();
+		if (meshIndex === 0) {
+			recordCountryTransfer(nextPositions);
+		}
 	}
 
 	async function buildOrRefreshCountryLayer(forceRebuild = false): Promise<void> {
@@ -281,7 +305,6 @@
 		if (!finalCountries || revision !== countryProjectionToken || !babylon || !scene) {
 			return;
 		}
-
 		const { Mesh, StandardMaterial, Color3, VertexData } = babylon;
 		if (forceRebuild || countryArtifacts.length !== countryGeometries.length || !countryMaterial) {
 			if (!forceRebuild) {
@@ -327,7 +350,7 @@
 				mesh.isPickable = false;
 				mesh.renderingGroupId = 0;
 				mesh.sideOrientation = Mesh.DOUBLESIDE;
-				vertexData.applyToMesh(mesh, false);
+				vertexData.applyToMesh(mesh, true);
 				mesh.material = countryMaterial;
 				countryArtifacts.push({ mesh, source });
 				positionOffset += source.vertices.length;
@@ -559,7 +582,6 @@
 					status = 'Babylon viewport initialization failed: the Babylon canvas could not create a WebGL context.';
 					return;
 				}
-
 				webgl2Available = Boolean(webgl2Context);
 				webgl1Available = !webgl2Available && Boolean(webgl1Context);
 
@@ -621,7 +643,14 @@
 	});
 </script>
 
-<section class="viewport" bind:this={host} aria-label="Babylon city viewport" data-testid="babylon-viewport">
+<section
+	class="viewport"
+	bind:this={host}
+	aria-label="Babylon city viewport"
+	data-testid="babylon-viewport"
+	data-country-replay-count={countryReplayCount}
+	data-country-buffer-signature={lastCountryBufferSignature ?? ''}
+>
 	<header class="viewport-header">
 		<div>
 			<p class="eyebrow">Babylon viewport</p>

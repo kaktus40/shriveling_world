@@ -7,7 +7,13 @@ export interface AppShellRuntime {
 	dispose(): Promise<void>;
 }
 
-const DEFAULT_APP_RUNTIME_PROFILES: readonly AppRuntimeProfile[] = ['cpu', 'webgl2', 'webgpu'];
+/**
+ * Browser-facing profiles warmed by the application shell.
+ *
+ * The CPU backend is intentionally excluded from the visible app surface and
+ * remains reserved for characterization and oracle tests.
+ */
+const DEFAULT_APP_RUNTIME_PROFILES: readonly AppRuntimeProfile[] = ['webgl2', 'webgpu'];
 
 /** Creates the persistent runtime lifecycle for the app shell. */
 export function createAppShellRuntime(
