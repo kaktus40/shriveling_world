@@ -39,7 +39,7 @@ respected in the rebuild:
 - `dynamic-town-precompute` owns the year-keyed cache;
 - `raw-cones-precompute` is the first replay point for year changes;
 - `final-cones-precompute` owns the four-state global restriction mode;
-- `final-countries-precompute` and `final-curves-precompute` consume the same
+- `final-countries` and `final-curves-precompute` consume the same
   projection pair contract;
 - Babylon receives ready-to-display geometry and must not recreate the full
   scene on each interaction;
@@ -48,6 +48,9 @@ respected in the rebuild:
   dataset ingestion and preparation have stabilized;
 - the country render contract is the synthetic texture composed from the earth
   map and the boundary overlay, with one Babylon mesh per country.
+- the country final stage only reprojects vertex positions and extrusion depth;
+  stable country triangle indices and UVs are frozen after stage 2 and are
+  injected once when the Babylon country mesh list is created.
 
 ## Rebuild Phases
 
@@ -192,6 +195,9 @@ This is the practical order to follow while rebuilding the branch.
 - [ ] Make WebGL2 and WebGPU use the same logical replay boundaries.
 - [ ] Keep shader/context initialization persistent.
 - [ ] Validate that replay only refreshes uniforms and textures when possible.
+- [ ] Priority 1: turn the country path into a real GPU-backed final stage
+      (`final-countries`) so the Babylon country meshes are fed by the same
+      replay model as the cones and curves.
 
 ### Next Session Reentry Point
 
@@ -217,6 +223,11 @@ sequence is:
 - year slider;
 - projection mix;
 - no UI blocking while values change.
+
+3. Promote the country finalization path to a real GPU pass.
+- make `final-countries` the runtime-owned final stage for country vertices;
+- keep the Babylon adapter as a consumer of ready geometry only;
+- align WebGL2 and WebGPU around the same country replay boundary.
 
 3. Consolidate the Babylon country contract.
 - keep the synthetic country texture as the single country material contract.

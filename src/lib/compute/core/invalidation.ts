@@ -7,6 +7,7 @@ export interface ComputeInvalidationInput {
 	readonly projectionChanged?: boolean;
 	readonly profileChanged?: boolean;
 	readonly countryBoundaryChanged?: boolean;
+	readonly countryExtrusionChanged?: boolean;
 	readonly curveVisibilityChanged?: boolean;
 }
 
@@ -25,12 +26,11 @@ export function resolveReplayBoundary(input: ComputeInvalidationInput): ComputeR
 	if (input.yearChanged) {
 		return buildBoundary('year', 'raw-cones-precompute');
 	}
-	if (input.projectionChanged || input.countryBoundaryChanged) {
-		return buildBoundary('projection', 'final-cones-precompute');
+	if (input.projectionChanged || input.countryBoundaryChanged || input.countryExtrusionChanged) {
+		return buildBoundary(input.countryExtrusionChanged ? 'country-extrusion' : 'projection', 'final-countries');
 	}
 	if (input.curveVisibilityChanged) {
 		return buildBoundary('display', 'final-curves-precompute');
 	}
 	return buildBoundary('display', 'final-cones-precompute');
 }
-

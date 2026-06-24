@@ -16,17 +16,34 @@ The goal is to mirror the structure already used by `final-cones` and
 
 It should:
 
-- consume the prepared country geometry;
+- consume the prepared country geometry produced by stage 2;
 - consume the boundary / clipping decision;
 - consume the selected projection start/end pair and their respective projection settings;
-- emit render-ready country vertices already projected in Babylon display
-  space.
+- consume the country extrusion depth;
+- emit render-ready country vertex positions already projected in Babylon
+  display space.
 - Only the projection parameters required by the selected projection mode
   should be surfaced in the IHM; the rest remain part of the internal
   projection contract.
 
+The final country stage does not own the stable topology contract:
+
+- triangle indices are already frozen after stage 2 and are injected once in
+  Babylon when the country mesh list is created;
+- geographic UV coordinates are already frozen after stage 2 and are injected
+  once alongside the indices;
+- the final pass only updates the projected vertex positions and the
+  extrusion-dependent coordinates.
+
 The final contract is now canonical. The country projection logic belongs to
 `final-countries` and must not be exposed as a separate runtime milestone.
+The shared implementation lives in
+[`src/lib/compute/shared/final-country-geometry.ts`](/home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/lib/compute/shared/final-country-geometry.ts)
+and is dispatched by the profile-specific native GPU kernels:
+
+- [`src/lib/compute/webgl2/passes/final-countries/index.ts`](/home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/lib/compute/webgl2/passes/final-countries/index.ts)
+- [`src/lib/compute/webgpu/passes/final-countries/index.ts`](/home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/lib/compute/webgpu/passes/final-countries/index.ts)
+- The shader sources live under [`src/lib/compute/kernels/final-countries/`](/home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/lib/compute/kernels/final-countries) and use the same projection formulas as the historical migration shaders.
 
 ## Position In The Runtime
 
@@ -34,27 +51,26 @@ The target order is:
 
 1. `geojson-boundary-precompute`
 2. `geojson-boundary-raycast`
-3. `final-countries-precompute`
+3. `final-countries`
 4. Babylon mesh update
 
-`final-countries-precompute` is the stage that should remain visible to the
-runtime matrix and to the replay rules. Its output is already ready for mesh
+`final-countries` is the stage that should remain visible to the runtime
+matrix and to the replay rules. Its output is already ready for mesh
 injection.
 
 ## Input Model
 
 The final country stage should receive:
 
-- prepared country geometry;
-- country contour buffers;
+- prepared country geometry with stable indices and UVs already fixed;
 - boundary enable / disable flag;
 - projection start / end / mix;
 - projection start settings;
 - projection end settings;
-- year-specific state only if the country display slice depends on it.
+- extrusion depth;
 
 The stage must not rebuild the country topology. It should only finalize the
-geometry for display.
+vertex positions for display.
 
 ## Output Model
 
@@ -86,6 +102,25 @@ mapping is an application concern and must not be conflated with the final
 country projection contract.
 
 The renderer remains a consumer. It must not own the country projection logic.
+
+## Replay Rules
+
+`final-countries` must replay when:
+
+- the dataset changes;
+- the projection mix changes;
+- the projection parameters change;
+- the country extrusion depth changes;
+- the active compute profile changes;
+- the country boundary restriction contract changes.
+
+`final-countries` must not replay when:
+
+- only the country opacity changes;
+- only the Babylon window state changes;
+- only the dataset summary or panel layout changes;
+- only the stable country indices or UVs are being rebound to already created
+  meshes.
 
 ## Related Documents
 

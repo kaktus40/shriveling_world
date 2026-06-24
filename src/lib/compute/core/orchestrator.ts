@@ -35,15 +35,16 @@ export function createComputeOrchestrator(backends: readonly ComputeBackend[]): 
 				case 'year':
 					return buildBoundary(reason, 'raw-cones-precompute');
 				case 'projection':
-					return buildBoundary(reason, 'final-cones-precompute');
+					return buildBoundary(reason, 'final-countries');
+				case 'country-extrusion':
+					return buildBoundary(reason, 'final-countries');
 				case 'profile':
 					return buildBoundary(reason, 'ingestion');
 				case 'background-warmup':
 				case 'display':
 				default:
-					return buildBoundary(reason, 'final-cones-precompute');
+					return buildBoundary(reason, 'final-countries');
 			}
 		},
 	};
 }
-

@@ -42,7 +42,7 @@ export type FinalConeRestrictionMode =
 	| 'country-and-cones';
 
 /** Country geometry output ready for Babylon adapters. */
-export interface FinalCountriesPrecompute {
+export interface FinalCountries {
 	readonly datasetKey: string;
 	readonly projection: ProjectionPair;
 	readonly extrusionHeightMeters: number;

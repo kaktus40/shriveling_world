@@ -22,6 +22,9 @@ The document covers the live runtime used by `workspace` and `app`:
   the first user-driven replay;
 - `final-cones`, `final-countries` and `final-curves` are the final display-oriented stages;
 - country display is finalized by `final-countries`.
+- The upstream static-town and dynamic-town flows are documented separately in
+  [`docs/static-town-flow.md`](static-town-flow.md) and
+  [`docs/dynamic-town-flow.md`](dynamic-town-flow.md).
 - The Babylon viewport starts without a visible globe shell; the globe and atmosphere are revealed only after a dataset is loaded and renderable geometry exists.
 - The loading modal is reserved for explicit dataset validation. Year and
   projection changes must reuse the live runtime without reopening a modal.
@@ -46,7 +49,7 @@ the top. The cached state from the previous dataset is not reusable.
 8. Recompute `cone-intersections-precompute`.
 9. Recompute boundary / country data.
 10. Recompute `final-cones-precompute`.
-11. Recompute `final-countries-precompute`.
+11. Recompute `final-countries`.
 12. Recompute `final-curves-precompute`.
 13. Create, update, or dispose Babylon meshes and overlays.
 
@@ -178,7 +181,7 @@ Responsibility:
 - apply the selected projection mix and settings;
 - emit the dense render-ready country vertices already projected for Babylon.
 
-`final-countries-precompute` is the target final stage for the country layer.
+`final-countries` is the target final stage for the country layer.
 The final emission contract is canonical and Babylon-ready.
 The app projection rail only exposes the parameters needed by the selected
 projection at each end of the mix; the remaining settings stay internal to the
@@ -215,7 +218,7 @@ the pipeline.
   is committed to the scene.
 - New meshes are created or rehydrated from the new topology.
 - Final geometry payloads are injected only after the compute chain reaches
-  `final-cones-precompute`, `final-countries-precompute` and
+  `final-cones-precompute`, `final-countries` and
   `final-curves-precompute`.
 - The country and cone meshes keep the historical world-map texture contract:
   UVs are derived from geographic coordinates and the Babylon materials reuse
@@ -308,7 +311,7 @@ profile changes.
 | year | raw-cones-precompute | The yearly cache already exists, so only downstream passes need replay. |
 | projection mix | final-cones-precompute | Projection start/end settings are applied at final cone emission; the same contract is also replayed by the final country and final curve stages when their render payloads depend on the projection pair. |
 | shared final cone restriction mode (`raw`, `country-only`, `cones-only`, `country-and-cones`) | final-cones-precompute | The restriction mode only changes the final cone emission contract for all cones in the frame, not the upstream yearly or boundary caches. |
-| country projection mix / country finalization settings | final-countries-precompute | The country layer is finalized independently once the country contract is available, using the selected start/end projection settings. |
+| country projection mix / country finalization settings | final-countries | The country layer is finalized independently once the country contract is available, using the selected start/end projection settings. |
 | projection mix with curve visibility | final-curves-precompute | Curves consume the selected projection pair and the curve-specific parameters. |
 | country boundary flag | final-cones-precompute | The country limit is decided at final emission. |
 | cone heuristic | cone-intersections-precompute | The ciseled rim and downstream geometry change. |
@@ -333,91 +336,15 @@ This makes the application usable even when the user lands on an unwarmed year.
 
 ## Replay Timeline
 
-```mermaid
-flowchart LR
-    A[Dataset change] --> B[Invalidate dataset-scoped state]
-    B --> C[Ingestion / base-network]
-    C --> D[Prepared dataset]
-    D --> E[Static town precompute]
-    E --> F[Background warmup]
-    F --> G[Dynamic town precompute<br/>year-keyed cache]
-    G --> H[Raw cones precompute]
-    H --> I[Cone intersections precompute]
-    I --> J[Annual ciseled rim cache]
-    I --> K[Boundary / country path]
-    K --> L[Final cones precompute]
-    L --> M[Final curves precompute]
-    M --> N[Babylon meshes / overlays]
-
-    F -. when available .-> J
-    G -. year change reuses .-> H
-    J -. cache hit .-> L
-    G -. curve year slice .-> M
-```
+![Dataset change replay timeline](diagrams/runtime/dataset-change-replay-timeline.svg)
 
 ## Year Change Path
 
-```mermaid
-sequenceDiagram
-    participant UI as User Interface
-    participant RT as Persistent Runtime
-    participant DY as Dynamic Town Cache
-    participant CO as Cone Pipeline
-    participant FC as Final Cones
-    participant CV as Final Curves
-
-    UI->>RT: change year
-    RT->>DY: read year-keyed cache
-    alt cache hit
-        DY-->>RT: dynamic state for year
-    else cache miss
-        RT->>DY: warm or compute the year entry
-        DY-->>RT: dynamic state for year
-    end
-    RT->>CO: replay raw cones
-    RT->>CO: replay cone intersections if needed
-    RT->>FC: inject annual ciseled rim when available
-    RT->>CV: inject curve prerequisites for year
-    FC-->>UI: updated cone geometry
-    CV-->>UI: updated curve geometry
-```
+![Year change path](diagrams/runtime/dataset-change-year-path.svg)
 
 ## Cache And Replay Overview
 
-```plantuml
-@startuml
-title Dataset to Render Runtime
-
-component "Dataset change" as dataset
-component "Ingestion / base-network" as ingest
-component "Prepared dataset" as prepared
-component "Static town precompute" as staticTown
-component "Dynamic town cache\\n(year-keyed)" as dynamicCache
-component "Raw cones precompute" as rawCones
-component "Cone intersections precompute" as coneIntersections
-component "Annual ciseled rim cache\\n(year-keyed)" as rimCache
-component "Boundary / country path" as boundary
-component "Final cones" as finalCones
-component "Curve cache\\n(year-keyed)" as curveCache
-component "Final curves" as finalCurves
-component "Babylon renderer" as renderer
-
-dataset --> ingest
-ingest --> prepared
-prepared --> staticTown
-staticTown --> dynamicCache
-dynamicCache --> rawCones
-rawCones --> coneIntersections
-coneIntersections --> rimCache
-coneIntersections --> boundary
-rimCache --> finalCones
-boundary --> finalCones
-dynamicCache --> curveCache
-curveCache --> finalCurves
-finalCones --> renderer
-finalCurves --> renderer
-@enduml
-```
+![Dataset change cache overview](diagrams/runtime/dataset-change-cache-overview.svg)
 
 ## Country Path Notes
 
@@ -426,7 +353,7 @@ The country path is intentionally split into two layers:
 - the boundary / raycast contract, which prepares the geometry inputs;
 - the final emission contract, which decides the clipping and projection mix.
 
-The country path is now fully represented by `final-countries-precompute`.
+The country path is now fully represented by `final-countries`.
 
 ## Related Documents
 

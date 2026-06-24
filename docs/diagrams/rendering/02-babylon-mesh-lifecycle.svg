@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1360" height="240" viewBox="0 0 1360 240" role="img" aria-label="Babylon mesh lifecycle">
+  <defs>
+    <style>
+      .bg { fill: #07161a; }
+      .box { fill: #12322f; stroke: #8ee5d1; stroke-width: 2; rx: 16; ry: 16; }
+      .title { fill: #effffa; font: 700 17px sans-serif; }
+      .text { fill: #bfeee1; font: 13px sans-serif; }
+      .arrow { stroke: #8ee5d1; stroke-width: 3; fill: none; marker-end: url(#arrowhead); }
+    </style>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#8ee5d1" />
+    </marker>
+  </defs>
+  <rect class="bg" x="0" y="0" width="1360" height="240" />
+  <rect class="box" x="20" y="70" width="180" height="96" rx="16" ry="16" />
+  <rect class="box" x="240" y="70" width="180" height="96" rx="16" ry="16" />
+  <rect class="box" x="460" y="70" width="180" height="96" rx="16" ry="16" />
+  <rect class="box" x="680" y="70" width="180" height="96" rx="16" ry="16" />
+  <rect class="box" x="900" y="70" width="180" height="96" rx="16" ry="16" />
+  <rect class="box" x="1120" y="70" width="220" height="96" rx="16" ry="16" />
+  <path class="arrow" d="M200 118 L240 118" />
+  <path class="arrow" d="M420 118 L460 118" />
+  <path class="arrow" d="M640 118 L680 118" />
+  <path class="arrow" d="M860 118 L900 118" />
+  <path class="arrow" d="M1080 118 L1120 118" />
+  <text class="title" x="110" y="110" text-anchor="middle">Create</text>
+  <text class="text" x="110" y="133" text-anchor="middle">Stable shells</text>
+  <text class="title" x="330" y="110" text-anchor="middle">Update</text>
+  <text class="text" x="330" y="133" text-anchor="middle">Vertex payloads</text>
+  <text class="title" x="550" y="110" text-anchor="middle">Materials</text>
+  <text class="text" x="550" y="133" text-anchor="middle">Textures / opacity</text>
+  <text class="title" x="770" y="110" text-anchor="middle">Overlays</text>
+  <text class="text" x="770" y="133" text-anchor="middle">Labels / controls</text>
+  <text class="title" x="990" y="110" text-anchor="middle">Dispose</text>
+  <text class="text" x="990" y="133" text-anchor="middle">Dataset switch</text>
+  <text class="title" x="1230" y="110" text-anchor="middle">Frame</text>
+  <text class="text" x="1230" y="133" text-anchor="middle">Visible scene</text>
+</svg>

@@ -12,6 +12,9 @@ chaîne:
 
 Le contrat cible de la couche pays est détaillé dans
 [`docs/final-countries-contract.md`](final-countries-contract.md).
+Les chaînes équivalentes pour les cônes et les courbes sont décrites dans
+[`docs/final-cones-flow.md`](final-cones-flow.md) et
+[`docs/final-curves-flow.md`](final-curves-flow.md).
 
 1) Vue synthétique
 - Entrée: fichier(s) CSV/GeoJSON (src/lib/domain/data)
@@ -21,7 +24,7 @@ Le contrat cible de la couche pays est détaillé dans
 - RawCones: per-city per-azimuth alpha samples + raw rim positions (ECEF meters)
 - ConeIntersections: ciseled rims, winning neighbor indices, distances (meters)
 - FinalCones: finalConeGeometryEcef (Float32Array aligned vec4 per ray) — display-space coordinates (meters)
-- FinalCountries: countryGeometries[*].vertices — display-space country geometry already projected for Babylon
+- FinalCountries: countryGeometries[*].vertices — display-space country geometry already projected for Babylon by the shared `final-countries` kernel
 - FinalCurves: curveVertexPositions (Float32Array) — display-space curve geometry, backed by a year-keyed cache when available
 - Render adapter: buildAppConeMeshDescriptors / buildAppCountryMeshDescriptors / buildAppCurveMeshDescriptors convert the final buffers into Babylon meshes
 - App IHM: the projection rail only reveals the settings required by the selected projection at each end of the mix. Hidden parameters remain internal to the projection contract and do not clutter the user interface.
@@ -73,13 +76,14 @@ Le contrat cible de la couche pays est détaillé dans
   - runWebGl2FinalConePass / runWebGpu final-cones WGSL/GLSL produce buffers (transform feedback or GPU storage buffer). In Phase-C these writes target double-buffer.back and orchestrator swaps to .front after compute.
 
 - Final countries (boundary finalization & projection)
-  - computeFinalCountryPrecomputeCpu(boundaryPrecompute, projection) -> FinalCountryPrecompute
-    - Finalizes the country display geometry after boundary clipping and start/end projection application
-    - countryGeometries[*].vertices are already projected and can be injected directly into Babylon meshes
-  - target GPU kernels: final-countries WGSL/GLSL produce the render-ready country vertices and follow the same replay rules as final-cones
+  - computeFinalCountriesCpu(boundaryPrecompute, projection, extrusionHeightMeters) -> FinalCountries
+    - Finalizes only the country display vertices after boundary clipping, start/end projection application, and extrusion handling
+    - countryGeometries[*].indexes and countryGeometries[*].uvs are already stable after stage 2 and are injected once into Babylon meshes
+  - runWebGl2FinalCountriesPass / runWebGpuFinalCountriesPass dispatch the native WebGL2 / WebGPU `final-countries` kernels and follow the same replay rules as final-cones
   - the country meshes keep the historical world-map texture contract: the vertices are UV-mapped from geographic coordinates and Babylon reuses the shared earth map texture
   - the Babylon globe shell keeps a separate UV adapter contract: its sphere mapping is an application concern and must not be confused with the final country projection contract
   - after stage 2, the Babylon adapter clears the current country mesh list and rebuilds one mesh per country from the prepared geometries; this rebuild happens once per dataset load, not on every year or projection replay
+  - the final country stage does not recalculate the stable topology contract: triangle indices and UVs remain fixed after stage 2 and only the vertex positions are replayed
   - the synthetic country texture remains the only Babylon material contract for countries; it is built from the earth map and the boundary overlay before the meshes are bound
 
 - Final curves (similar path) -> CurveVertexBuffer (Float32Array positions)
@@ -152,11 +156,8 @@ Le contrat cible de la couche pays est détaillé dans
 - On finalCones path: if finalCones exists but not a Float32Array, log origin backend and whether a .front exists (for GPU path)
 
 9) Diagram (synthèse)
-- see docs/diagrams/rendering/01-dataset-change-to-render.mermaid and
-  docs/diagrams/rendering/01-dataset-change-to-render.puml for the full flow
-  (Files -> prepareDataset -> staticTown -> dynamicTown(year) -> rawCones ->
-  coneIntersections -> finalCones/finalCountries/finalCurves -> build
-  descriptors -> Babylon meshes -> frame)
+- ![Dataset change to render](diagrams/rendering/01-dataset-change-to-render.svg)
+- ![Babylon mesh lifecycle](diagrams/rendering/02-babylon-mesh-lifecycle.svg)
 
 ---
 Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>

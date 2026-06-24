@@ -158,7 +158,7 @@ instead of rebuilding the backend for every year or projection change.
 - the `curve-geometry` pass is live in WebGL2, WebGPU, and the application
   renderer; the open work is now parity validation and projection-contract
   cleanup rather than pass discovery;
-- the canonical country emission stage is `final-countries-precompute`, and
+- the canonical country emission stage is `final-countries`, and
   its vertices are consumed directly by the Babylon mesh adapter.
 - the app country layer now uses a synthetic earth-map-plus-boundaries texture
   and a dedicated opacity slider, while a separate extrusion slider controls

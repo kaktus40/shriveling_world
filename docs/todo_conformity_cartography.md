@@ -6,6 +6,12 @@ Cette liste detaille les actions techniques restantes pour finaliser la branche 
 
 ## Suite Prioritaire Après `final-countries`
 
+- [ ] **Priority 1: déclinaison GPU du chemin pays**
+  - [x] Transformer `final-countries` en vrai pass runtime WebGL2/WebGPU.
+  - [x] Factoriser la logique de finalisation pays dans `compute/shared` et l’exposer par des wrappers `runWebGl2FinalCountriesPass` / `runWebGpuFinalCountriesPass`.
+  - [ ] Faire alimenter Babylon uniquement par la sortie de ce pass.
+  - [ ] Vérifier la parité de replay entre CPU, WebGL2 et WebGPU sur les changements de dataset, projection et paramètres pays.
+
 - [x] **Stabilisation de la compilation TypeScript**
   - [x] Corriger les erreurs `tsc` encore présentes hors du lot `final-countries`.
   - [x] Prioriser `src/lib/application/*`, `src/workers/compute-worker.ts` et les tests qui cassent la validation globale.
@@ -99,7 +105,7 @@ Cette liste detaille les actions techniques restantes pour finaliser la branche 
 - [x] **Finalisation du chemin pays vers `final-countries`** :
     - [x] Le kernel de préparation existe et les tests unitaires ciblés sont présents.
     - [x] Le helper provisoire WebGPU a été supprimé du chemin runtime.
-  - [x] Introduire le contrat canonique final `final-countries-precompute` pour la sortie pays.
+  - [x] Introduire le contrat canonique final `final-countries` pour la sortie pays.
   - [x] Intégrer le résultat dans un contrat de phase canonique partagé.
   - [x] Supprimer les `any` restants et réconcilier le type de résultat avec le pipeline GeoJSON.
   - [x] **Test** : Vérifier la projection des sommets extrudés (Position vs UVs) après intégration du contrat de phase final.

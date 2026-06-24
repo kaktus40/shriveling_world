@@ -1,0 +1,38 @@
+# Final Countries Flow
+
+This document tracks the country path from dataset ingestion to Babylon mesh
+consumption.
+
+It is the reference follow-up document for the country domain and the template
+to be mirrored by the cone and curve flow documents.
+
+## Flow Diagram
+
+![Final countries flow](diagrams/runtime/final-countries-flow.svg)
+
+## Stage Table
+
+| Stage | Input | Output | CPU | WebGL2 | WebGPU | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| Dataset ingestion | Dataset files, embedded GeoJSON, profile selection | Prepared dataset | No kernel | No kernel | No kernel | Loads the country source data and diagnostics. |
+| Country boundary precompute | GeoJSON features | `CountryRenderPreGeometry[]` | CPU only | No kernel | No kernel | Builds stable topology, UVs, and triangle indices once. |
+| Final country kernel | Prepared country geometry, projection start/end, projection mix, extrusion percent | Render-ready country positions | Yes | Yes, via `runWebGl2FinalCountriesPass` | Yes, via `runWebGpuFinalCountriesPass` | Only vertex positions are replayed; indices and UVs stay stable. |
+| Babylon adapter | Final country output | Babylon meshes | No kernel | No kernel | No kernel | Injects the final vertices into one mesh per country. |
+
+## Replay Rules
+
+- Dataset change: replay from ingestion.
+- Projection change: replay `final-countries`.
+- Projection-parameter change: replay `final-countries`.
+- Country extrusion change: replay `final-countries`.
+- Country opacity change: no replay, only material alpha updates.
+
+## Files Involved
+
+- [`src/lib/compute/shared/final-country-geometry.ts`](/home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/lib/compute/shared/final-country-geometry.ts)
+- [`src/lib/compute/webgl2/passes/final-countries/index.ts`](/home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/lib/compute/webgl2/passes/final-countries/index.ts)
+- [`src/lib/compute/webgpu/passes/final-countries/index.ts`](/home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/lib/compute/webgpu/passes/final-countries/index.ts)
+- [`src/lib/components/app/AppBabylonViewport.svelte`](/home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/lib/components/app/AppBabylonViewport.svelte)
+- [`docs/final-countries-contract.md`](/home/abdou/workspace/shriveling_world_app-fluidity-rebuild/docs/final-countries-contract.md)
+- [`docs/final-cones-flow.md`](/home/abdou/workspace/shriveling_world_app-fluidity-rebuild/docs/final-cones-flow.md)
+- [`docs/final-curves-flow.md`](/home/abdou/workspace/shriveling_world_app-fluidity-rebuild/docs/final-curves-flow.md)

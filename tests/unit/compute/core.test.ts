@@ -36,7 +36,11 @@ describe('compute core', () => {
 		});
 		expect(resolveReplayBoundary({ projectionChanged: true })).toEqual({
 			reason: 'projection',
-			stage: 'final-cones-precompute',
+			stage: 'final-countries',
+		});
+		expect(resolveReplayBoundary({ countryExtrusionChanged: true })).toEqual({
+			reason: 'country-extrusion',
+			stage: 'final-countries',
 		});
 		expect(resolveReplayBoundary({ curveVisibilityChanged: true })).toEqual({
 			reason: 'display',

@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="260" viewBox="0 0 1440 260" role="img" aria-label="Final cones flow">
+  <defs>
+    <style>
+      .bg { fill: #07161a; }
+      .box { fill: #10263c; stroke: #8fb8ff; stroke-width: 2; rx: 16; ry: 16; }
+      .title { fill: #f0f6ff; font: 700 18px sans-serif; }
+      .text { fill: #c2d8ff; font: 14px sans-serif; }
+      .arrow { stroke: #8fb8ff; stroke-width: 3; fill: none; marker-end: url(#arrowhead); }
+    </style>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#8fb8ff" />
+    </marker>
+  </defs>
+  <rect class="bg" x="0" y="0" width="1440" height="260" />
+  <rect class="box" x="20" y="70" width="180" height="96" rx="16" ry="16" />
+  <rect class="box" x="220" y="70" width="180" height="96" rx="16" ry="16" />
+  <rect class="box" x="420" y="70" width="180" height="96" rx="16" ry="16" />
+  <rect class="box" x="620" y="70" width="180" height="96" rx="16" ry="16" />
+  <rect class="box" x="820" y="70" width="180" height="96" rx="16" ry="16" />
+  <rect class="box" x="1020" y="70" width="180" height="96" rx="16" ry="16" />
+  <rect class="box" x="1220" y="70" width="200" height="96" rx="16" ry="16" />
+  <path class="arrow" d="M200 118 L220 118" />
+  <path class="arrow" d="M400 118 L420 118" />
+  <path class="arrow" d="M600 118 L620 118" />
+  <path class="arrow" d="M800 118 L820 118" />
+  <path class="arrow" d="M1000 118 L1020 118" />
+  <path class="arrow" d="M1200 118 L1220 118" />
+  <text class="title" x="110" y="110" text-anchor="middle">Prepared dataset</text>
+  <text class="text" x="110" y="135" text-anchor="middle">Cities and edges</text>
+  <text class="title" x="310" y="110" text-anchor="middle">Static town</text>
+  <text class="text" x="310" y="135" text-anchor="middle">Stable invariants</text>
+  <text class="title" x="510" y="110" text-anchor="middle">Dynamic town</text>
+  <text class="text" x="510" y="135" text-anchor="middle">Year-keyed cache</text>
+  <text class="title" x="710" y="110" text-anchor="middle">Raw cones</text>
+  <text class="text" x="710" y="135" text-anchor="middle">Per-year cone basis</text>
+  <text class="title" x="910" y="110" text-anchor="middle">Cone intersections</text>
+  <text class="text" x="910" y="135" text-anchor="middle">Ciseled rim cache</text>
+  <text class="title" x="1110" y="110" text-anchor="middle">final-cones</text>
+  <text class="text" x="1110" y="135" text-anchor="middle">Projected vertices</text>
+  <text class="title" x="1320" y="110" text-anchor="middle">Babylon meshes</text>
+  <text class="text" x="1320" y="135" text-anchor="middle">Stable cone shells</text>
+</svg>

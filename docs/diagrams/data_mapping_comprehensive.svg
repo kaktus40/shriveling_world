@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1480" height="220" viewBox="0 0 1480 220" role="img" aria-label="Data mapping comprehensive">
+  <defs>
+    <style>
+      .bg { fill: #07161a; }
+      .box { fill: #2a1731; stroke: #d6a0ff; stroke-width: 2; rx: 16; ry: 16; }
+      .title { fill: #fff2ff; font: 700 17px sans-serif; }
+      .text { fill: #efceff; font: 13px sans-serif; }
+      .arrow { stroke: #d6a0ff; stroke-width: 3; fill: none; marker-end: url(#arrowhead); }
+    </style>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#d6a0ff" />
+    </marker>
+  </defs>
+  <rect class="bg" x="0" y="0" width="1480" height="220" />
+  <rect class="box" x="20" y="68" width="170" height="84" rx="16" ry="16" />
+  <rect class="box" x="220" y="68" width="170" height="84" rx="16" ry="16" />
+  <rect class="box" x="420" y="68" width="170" height="84" rx="16" ry="16" />
+  <rect class="box" x="620" y="68" width="170" height="84" rx="16" ry="16" />
+  <rect class="box" x="820" y="68" width="170" height="84" rx="16" ry="16" />
+  <rect class="box" x="1020" y="68" width="170" height="84" rx="16" ry="16" />
+  <rect class="box" x="1220" y="68" width="240" height="84" rx="16" ry="16" />
+  <path class="arrow" d="M190 110 L220 110" />
+  <path class="arrow" d="M390 110 L420 110" />
+  <path class="arrow" d="M590 110 L620 110" />
+  <path class="arrow" d="M790 110 L820 110" />
+  <path class="arrow" d="M990 110 L1020 110" />
+  <path class="arrow" d="M1190 110 L1220 110" />
+  <text class="title" x="105" y="103" text-anchor="middle">Contract</text>
+  <text class="text" x="105" y="126" text-anchor="middle">Input model</text>
+  <text class="title" x="305" y="103" text-anchor="middle">Static town</text>
+  <text class="text" x="305" y="126" text-anchor="middle">Geometric invariants</text>
+  <text class="title" x="505" y="103" text-anchor="middle">Boundary</text>
+  <text class="text" x="505" y="126" text-anchor="middle">GeoJSON mapping</text>
+  <text class="title" x="705" y="103" text-anchor="middle">Cones</text>
+  <text class="text" x="705" y="126" text-anchor="middle">Final emission</text>
+  <text class="title" x="905" y="103" text-anchor="middle">Countries</text>
+  <text class="text" x="905" y="126" text-anchor="middle">Stable topology</text>
+  <text class="title" x="1105" y="103" text-anchor="middle">Curves</text>
+  <text class="text" x="1105" y="126" text-anchor="middle">Year keyed cache</text>
+  <text class="title" x="1340" y="103" text-anchor="middle">Renderer</text>
+  <text class="text" x="1340" y="126" text-anchor="middle">Babylon binding</text>
+</svg>

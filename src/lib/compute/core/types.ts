@@ -10,7 +10,7 @@ export type ComputeStageName =
 	| 'raw-cones-precompute'
 	| 'cone-intersections-precompute'
 	| 'final-cones-precompute'
-	| 'final-countries-precompute'
+	| 'final-countries'
 	| 'final-curves-precompute';
 
 /** Reasons that can trigger a replay request. */
@@ -18,6 +18,7 @@ export type ComputeReplayReason =
 	| 'dataset'
 	| 'year'
 	| 'projection'
+	| 'country-extrusion'
 	| 'profile'
 	| 'display'
 	| 'background-warmup';
@@ -44,4 +45,3 @@ export interface ComputeReplayBoundary {
 	readonly stage: ComputeStageName;
 	readonly reason: ComputeReplayReason;
 }
-

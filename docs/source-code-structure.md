@@ -285,6 +285,7 @@ Structure cible autour de ce coeur:
 src/lib/compute/gpu/
   contracts.ts
   index.ts
+  runtime.ts
   shared-pass-factory.ts
   webgl2-pass.ts
   webgl2-buffer.ts
@@ -298,6 +299,7 @@ src/lib/compute/gpu/
 | `backend-factory.ts` | Construit les squelettes communs des backends WebGL2 et WebGPU. |
 | `layout.ts` | Fournit les descripteurs communs de ressources et de buffers. |
 | `index.ts` | Reexporte les contrats GPU partages. |
+| `runtime.ts` | Fournit les helpers de dispatch WebGPU mutualises pour les kernels natifs. |
 | `shared-pass-factory.ts` | Definie le cadre mutualise de creation des passes entre WebGL2 et WebGPU. |
 | `webgl2-pass.ts` | Factorise la creation des programmes, des binding points et du lancement des passes WebGL2. |
 | `webgl2-buffer.ts` | Factorise la creation et le remplissage des buffers WebGL2. |
@@ -789,8 +791,8 @@ contrat de replay ou de structure de dossiers.
 
 | Fichier | Rôle |
 | --- | --- |
-| `data_flow_comprehensive.mermaid` | Diagramme Mermaid du flux global des donnees. |
-| `data_mapping_comprehensive.plantuml` | Diagramme PlantUML des correspondances de donnees. |
+| `data_flow_comprehensive.svg` | Diagramme image du flux global des donnees. |
+| `data_mapping_comprehensive.svg` | Diagramme image des correspondances de donnees. |
 | `dataflow.svg` | Version SVG d'un diagramme de dataflow. |
 
 ## `docs/typedoc/`

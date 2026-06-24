@@ -1,13 +1,13 @@
-import type { CountryGeometryInput, FinalCountriesPrecompute, ProjectionPair } from '../types';
+import type { CountryGeometryInput, FinalCountries, ProjectionPair } from '../types';
 import { projectFlatVertices } from '../../../compute/shared/projection';
 
 /** Builds the final country geometry after the projection mix and extrusion are applied. */
-export function computeFinalCountriesPrecomputeCpu(
+export function computeFinalCountriesCpu(
 	input: CountryGeometryInput,
 	projection: ProjectionPair,
 	extrusionHeightMeters: number,
 	datasetKey = 'unknown',
-): FinalCountriesPrecompute {
+): FinalCountries {
 	const countryVertexPositions = projectFlatVertices(input.countryVertexPositions, projection);
 	for (let index = 2; index < countryVertexPositions.length; index += 3) {
 		countryVertexPositions[index] = (countryVertexPositions[index] ?? 0) + extrusionHeightMeters;

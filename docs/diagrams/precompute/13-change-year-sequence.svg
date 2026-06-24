@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="240" viewBox="0 0 1320 240" role="img" aria-label="Year change sequence">
+  <defs>
+    <style>
+      .bg { fill: #07161a; }
+      .box { fill: #10263c; stroke: #8fb8ff; stroke-width: 2; rx: 16; ry: 16; }
+      .title { fill: #f0f6ff; font: 700 17px sans-serif; }
+      .text { fill: #c2d8ff; font: 13px sans-serif; }
+      .arrow { stroke: #8fb8ff; stroke-width: 3; fill: none; marker-end: url(#arrowhead); }
+    </style>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#8fb8ff" />
+    </marker>
+  </defs>
+  <rect class="bg" x="0" y="0" width="1320" height="240" />
+  <rect class="box" x="20" y="72" width="180" height="92" rx="16" ry="16" />
+  <rect class="box" x="240" y="72" width="180" height="92" rx="16" ry="16" />
+  <rect class="box" x="460" y="72" width="180" height="92" rx="16" ry="16" />
+  <rect class="box" x="680" y="72" width="180" height="92" rx="16" ry="16" />
+  <rect class="box" x="900" y="72" width="180" height="92" rx="16" ry="16" />
+  <rect class="box" x="1120" y="72" width="180" height="92" rx="16" ry="16" />
+  <path class="arrow" d="M200 118 L240 118" />
+  <path class="arrow" d="M420 118 L460 118" />
+  <path class="arrow" d="M640 118 L680 118" />
+  <path class="arrow" d="M860 118 L900 118" />
+  <path class="arrow" d="M1080 118 L1120 118" />
+  <text class="title" x="110" y="110" text-anchor="middle">UI</text>
+  <text class="text" x="110" y="133" text-anchor="middle">Change year</text>
+  <text class="title" x="330" y="110" text-anchor="middle">Dynamic cache</text>
+  <text class="text" x="330" y="133" text-anchor="middle">Read year entry</text>
+  <text class="title" x="550" y="110" text-anchor="middle">Raw cones</text>
+  <text class="text" x="550" y="133" text-anchor="middle">Replay downstream</text>
+  <text class="title" x="770" y="110" text-anchor="middle">Intersections</text>
+  <text class="text" x="770" y="133" text-anchor="middle">If needed</text>
+  <text class="title" x="990" y="110" text-anchor="middle">Finals</text>
+  <text class="text" x="990" y="133" text-anchor="middle">Inject year state</text>
+  <text class="title" x="1210" y="110" text-anchor="middle">Render</text>
+  <text class="text" x="1210" y="133" text-anchor="middle">Updated frame</text>
+</svg>

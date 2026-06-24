@@ -3,7 +3,7 @@ import { ingestDataset, prepareDataset } from '$lib/domain/data';
 import {
 	computeDynamicTownPrecomputeForYearCpu,
 	computeFinalConesPrecomputeCpu,
-	computeFinalCountriesPrecomputeCpu,
+	computeFinalCountriesCpu,
 	computeFinalCurvesPrecomputeCpu,
 	computeStaticTownPrecomputeCpu,
 	createFinalCurvesAnnualCacheCpu,
@@ -72,7 +72,7 @@ describe('domain precompute', () => {
 
 	it('builds final geometry for countries, curves, and cones', () => {
 		const projection = { begin: 1, end: 2, percent: 50 };
-		const countries = computeFinalCountriesPrecomputeCpu(
+		const countries = computeFinalCountriesCpu(
 			{
 				countryVertexPositions: new Float32Array([1, 2, 3, 4, 5, 6]),
 				countryTriangleIndices: new Uint32Array([0, 1, 2]),

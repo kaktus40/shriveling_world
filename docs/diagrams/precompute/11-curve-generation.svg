@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="240" viewBox="0 0 1320 240" role="img" aria-label="Curve generation">
+  <defs>
+    <style>
+      .bg { fill: #07161a; }
+      .box { fill: #2a1731; stroke: #d6a0ff; stroke-width: 2; rx: 16; ry: 16; }
+      .title { fill: #fff2ff; font: 700 18px sans-serif; }
+      .text { fill: #efceff; font: 14px sans-serif; }
+      .arrow { stroke: #d6a0ff; stroke-width: 3; fill: none; marker-end: url(#arrowhead); }
+    </style>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#d6a0ff" />
+    </marker>
+  </defs>
+  <rect class="bg" x="0" y="0" width="1320" height="240" />
+  <rect class="box" x="20" y="70" width="220" height="96" rx="16" ry="16" />
+  <rect class="box" x="280" y="70" width="220" height="96" rx="16" ry="16" />
+  <rect class="box" x="540" y="70" width="220" height="96" rx="16" ry="16" />
+  <rect class="box" x="800" y="70" width="220" height="96" rx="16" ry="16" />
+  <rect class="box" x="1060" y="70" width="240" height="96" rx="16" ry="16" />
+  <path class="arrow" d="M240 118 L280 118" />
+  <path class="arrow" d="M500 118 L540 118" />
+  <path class="arrow" d="M760 118 L800 118" />
+  <path class="arrow" d="M1020 118 L1060 118" />
+  <text class="title" x="130" y="110" text-anchor="middle">Curve precompute</text>
+  <text class="text" x="130" y="135" text-anchor="middle">Controls and year tables</text>
+  <text class="title" x="390" y="110" text-anchor="middle">Curve kernel</text>
+  <text class="text" x="390" y="135" text-anchor="middle">Year + projection mix</text>
+  <text class="title" x="650" y="110" text-anchor="middle">Curve vertices</text>
+  <text class="text" x="650" y="135" text-anchor="middle">Render-ready payload</text>
+  <text class="title" x="910" y="110" text-anchor="middle">Babylon adapter</text>
+  <text class="text" x="910" y="135" text-anchor="middle">Stable mesh shells</text>
+  <text class="title" x="1180" y="110" text-anchor="middle">Render</text>
+  <text class="text" x="1180" y="135" text-anchor="middle">Visible curves</text>
+</svg>

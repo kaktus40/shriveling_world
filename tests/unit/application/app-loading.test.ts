@@ -15,6 +15,6 @@ describe('app dataset loading', () => {
 		});
 
 		expect(prepared.datasetKey).toBe('demo-reduced');
-		expect(phases).toEqual([0, 1, 2, 3, 4]);
+		expect(phases).toEqual([0, 1, 2, 3, 4, 5]);
 	});
 });

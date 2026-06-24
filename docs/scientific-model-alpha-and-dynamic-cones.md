@@ -22,8 +22,8 @@ Schéma synthétique:
 
 ![Alpha, cones dynamiques et courbes](diagrams/precompute/08-alpha-dynamic-cones-curves.png)
 
-Source PlantUML:
-`docs/diagrams/precompute/08-alpha-dynamic-cones-curves.puml`.
+Source image:
+`docs/diagrams/precompute/08-alpha-dynamic-cones-curves.png`.
 
 ## Definition De L'Angle Alpha
 
