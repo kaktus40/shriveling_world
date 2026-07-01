@@ -9,9 +9,9 @@ async function loadReducedDataset(page: Page): Promise<void> {
 	await page.getByTestId('load-dataset-confirm').click();
 
 	const summaryModal = page.getByTestId('dataset-summary-modal');
-	if (await summaryModal.count()) {
-		await summaryModal.getByRole('button', { name: 'Continue' }).click();
-	}
+	await expect(summaryModal).toBeVisible({ timeout: 15_000 });
+	await summaryModal.getByRole('button', { name: 'Continue' }).click();
+	await expect(summaryModal).toBeHidden();
 
 	await expect(page.getByTestId('babylon-viewport')).toContainText('Dataset: demo-reduced', {
 		timeout: 15_000,
@@ -24,7 +24,13 @@ async function loadReducedDataset(page: Page): Promise<void> {
 test('changes year without rebuilding the dataset shell', async ({ page }) => {
 	await loadReducedDataset(page);
 
-	await page.getByTestId('year-select').selectOption('2025');
+	await page
+		.getByTestId('year-slider')
+		.evaluate((element) => {
+			const input = element as HTMLInputElement;
+			input.value = input.max;
+			input.dispatchEvent(new Event('input', { bubbles: true }));
+		});
 
 	await expect(page.getByTestId('babylon-viewport')).toContainText('Year: 2025');
 	await expect(page.getByTestId('babylon-viewport')).toContainText('Dataset: demo-reduced');

@@ -52,6 +52,8 @@
 				<button
 					type="button"
 					class:active={selectedProfile === option.key}
+					aria-pressed={selectedProfile === option.key ? 'true' : 'false'}
+					data-testid="profile-{option.key}"
 					onclick={() => onProfileSelect(option.key)}
 				>
 					{option.label}

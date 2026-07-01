@@ -39,6 +39,7 @@
 			step="1"
 			value={selectedIndex}
 			disabled={loading || yearOptions.length === 0}
+			data-testid="year-slider"
 			on:input={(event) => updateYear(Number((event.currentTarget as HTMLInputElement).value))}
 		/>
 	</div>

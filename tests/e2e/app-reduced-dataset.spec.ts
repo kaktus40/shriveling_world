@@ -20,9 +20,9 @@ test('loads the reduced dataset and renders Babylon city artifacts', async ({ pa
 	await expect(viewport).toContainText('Cities injected: 2', { timeout: 15_000 });
 
 	const summaryModal = page.getByTestId('dataset-summary-modal');
-	if (await summaryModal.count()) {
-		await summaryModal.getByRole('button', { name: 'Continue' }).click();
-	}
+	await expect(summaryModal).toBeVisible({ timeout: 15_000 });
+	await summaryModal.getByRole('button', { name: 'Continue' }).click();
+	await expect(summaryModal).toBeHidden();
 
 	await page.getByLabel('Dataset status').click();
 	await expect(page.getByRole('region', { name: 'Loaded dataset status' })).toContainText('Countries');

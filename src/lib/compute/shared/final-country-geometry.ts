@@ -98,6 +98,29 @@ export function buildFinalCountries(
 	countryVertexPositions: Float32Array,
 	extrusionHeightMeters = APP_COUNTRY_EXTRUSION_LIMIT_METERS * (clampPercent(input.extrusionPercent) / 100),
 ): FinalCountries {
+	return buildFinalCountriesWithCachedTopology(
+		input,
+		countryVertexPositions,
+		flattenCountryIndices(input.countryGeometries),
+		flattenCountryUvs(input.countryGeometries),
+		extrusionHeightMeters,
+	);
+}
+
+/**
+ * Builds `FinalCountries` reusing pre-flattened topology.
+ *
+ * Country triangle indices and UVs are invariant across projection and extrusion
+ * replays, so persistent GPU passes compute them once at preparation time and
+ * reuse them on every replay instead of re-allocating and copying them.
+ */
+export function buildFinalCountriesWithCachedTopology(
+	input: FinalCountriesContractInput,
+	countryVertexPositions: Float32Array,
+	cachedCountryTriangleIndices: Uint32Array,
+	cachedCountryUvCoordinates: Float32Array,
+	extrusionHeightMeters = APP_COUNTRY_EXTRUSION_LIMIT_METERS * (clampPercent(input.extrusionPercent) / 100),
+): FinalCountries {
 	const projection: ProjectionPair = {
 		begin: projectionModeToIndex(input.projectionStart),
 		end: projectionModeToIndex(input.projectionEnd),
@@ -108,8 +131,8 @@ export function buildFinalCountries(
 		projection,
 		extrusionHeightMeters,
 		countryVertexPositions,
-		countryTriangleIndices: flattenCountryIndices(input.countryGeometries),
-		countryUvCoordinates: flattenCountryUvs(input.countryGeometries),
+		countryTriangleIndices: cachedCountryTriangleIndices,
+		countryUvCoordinates: cachedCountryUvCoordinates,
 	};
 }
 

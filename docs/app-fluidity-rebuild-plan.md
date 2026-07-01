@@ -53,6 +53,49 @@ The next business sequence to follow is fixed as:
 This order is the reference for the remaining geometry lots and their e2e
 checks.
 
+## Resumption Status
+
+The country pipeline is considered mature and is the only business branch
+currently rendered end to end. The cones and curves pipelines are not yet
+implemented in the runtime.
+
+Already in place:
+
+- application shell, routing, launch panel, and loading modal;
+- persistent compute session with a coalesced replay scheduler and dirty gate;
+- city markers adapter (Babylon);
+- country pipeline end to end: ingestion, preparation, geojson meshing, and a
+  real `final-countries` GPU pass for both WebGPU and WebGL2, plus the CPU
+  path;
+- synthetic country texture (earth map plus boundary overlay), one mesh per
+  country, stable triangle indices and UVs injected once;
+- shared projection kernels (seven projections plus blend) for both WGSL and
+  GLSL;
+- reduced-dataset e2e coverage and a profile benchmark harness.
+
+Not yet in place (the remaining work):
+
+- static-town and dynamic-town wired into the runtime (the CPU oracle exists
+  but is naive and is not connected to the GPU path);
+- raw-cones stage (absent);
+- cone-intersections stage (absent);
+- final-cones stage (CPU placeholder only, not wired to GPU);
+- boundary raycast (absent);
+- final-curves and curve-geometry (CPU placeholder only, not wired to GPU);
+- cone and curve Babylon adapters;
+- annual warming for cones and curves (a `WarmingOrchestrator` class exists
+  but is not instantiated);
+- backend-parity characterization tests (placeholders only).
+
+Known defects to fix before extending (see Lot 0):
+
+- `vite.config.js` declares a non-existent `src/workers/compute-worker.ts`;
+- `scripts/dataset-files.ts`, `characterize-datasets.ts`, and
+  `create-reduced-dataset-fixtures.ts` import symbols that no longer exist;
+- the e2e selector `year-select` does not match `AppYearRail.svelte`;
+- `shader_tmp.wgsl` at the repo root is an obsolete draft and must be removed
+  once `kernels/final-cones/` is in place.
+
 ## Reference Rules
 
 The following rules are fixed by the migration documentation and must be
@@ -74,6 +117,37 @@ respected in the rebuild:
 - the country final stage only reprojects vertex positions and extrusion depth;
   stable country triangle indices and UVs are frozen after stage 2 and are
   injected once when the Babylon country mesh list is created.
+
+## Profile Independence And Per-Profile Contracts
+
+The three compute profiles are written independently. Their internal GPU
+contracts do not have to match. What must match is:
+
+- the stage decomposition (the same named stages in the same order);
+- the boundary contract of each stage (what it consumes and what it emits);
+- the shape of the display-ready geometry handed to Babylon.
+
+Concretely, the WebGPU path may use storage buffers, compute shaders, and its
+own bind group layouts, while the WebGL2 path uses transform feedback or
+packed textures with its own layouts. They do not need to share a single GPU
+buffer abstraction, and they must not be forced behind a shared GPU contract
+layer if that layer adds orchestration cost.
+
+The shared surface between profiles is intentionally limited to:
+
+- the canonical stage names and replay rules (see Reference Rules);
+- the domain-level stage boundary contract: for each stage, its input buffers,
+  output buffers, units, and the replay trigger that re-enters at this stage;
+- the CPU oracle, which is the single source of truth for numerical parity;
+- the Babylon adapter input contract (one `Float32Array` per object family).
+
+This amends the migration's `compute-factorization-strategy.md`, which pushed
+for a unified GPU contract. The rebuild favors a thinner shared layer and
+profile-local implementations, because the objective is reactivity, not
+backend symmetry. The only thing that must stay symmetric across profiles is
+the replay boundary: a given interaction must re-enter at the same logical
+stage regardless of the active profile, and Babylon must receive updated
+geometry within the same frame budget.
 
 ## Rebuild Phases
 
@@ -197,18 +271,20 @@ This is the practical order to follow while rebuilding the branch.
 
 ### Lot 5: Babylon adapters
 
-- [ ] Reintroduce city markers as the first visible adapter.
-- [ ] Reintroduce country meshes as a separate adapter family.
-- [ ] Reintroduce cones as a dedicated adapter family.
-- [ ] Reintroduce curves after the other geometry families are stable.
-- [ ] Ensure Babylon consumes ready geometry only.
-- [ ] Avoid decorative meshes that do not serve the business flow.
-- [ ] Clear the Babylon country mesh list and rebuild it once at the end of
+- [x] Reintroduce city markers as the first visible adapter.
+- [x] Reintroduce country meshes as a separate adapter family.
+- [ ] Reintroduce cones as a dedicated adapter family (see Cone And Curve
+      Resumption Plan, Lot C2).
+- [ ] Reintroduce curves after the other geometry families are stable (see
+      Lot V1).
+- [x] Ensure Babylon consumes ready geometry only.
+- [x] Avoid decorative meshes that do not serve the business flow.
+- [x] Clear the Babylon country mesh list and rebuild it once at the end of
       stage 2, with one mesh per country.
-- [ ] Keep the country adapter aligned with the historical two-layer extrusion
+- [x] Keep the country adapter aligned with the historical two-layer extrusion
       model: fixed upper layer, lower layer extruded toward the Earth center
       up to the canonical application limit.
-- [ ] Keep the country material as one synthetic texture built from the earth
+- [x] Keep the country material as one synthetic texture built from the earth
       map and the country boundary overlay, with opacity driven by one slider.
 
 ### Lot 5b: Cone Path Detail
@@ -262,50 +338,315 @@ the same dataset, and replay scheduling must keep that fan-out explicit.
 
 - [ ] Restore the `GPUComputer.calculate()` mental model in the new runtime.
 - [ ] Keep the CPU oracle for characterization.
-- [ ] Make WebGL2 and WebGPU use the same logical replay boundaries.
+- [ ] Make WebGL2 and WebGPU re-enter at the same logical replay boundaries.
+      They keep their own GPU buffer contracts (see Profile Independence And
+      Per-Profile Contracts); only the stage boundary contract is shared.
 - [ ] Keep shader/context initialization persistent.
 - [ ] Validate that replay only refreshes uniforms and textures when possible.
-- [ ] Priority 1: turn the country path into a real GPU-backed final stage
-      (`final-countries`) so the Babylon country meshes are fed by the same
-      replay model as the cones and curves.
+- [x] Priority 1 (country): the `final-countries` GPU pass is in place for
+      both WebGPU and WebGL2 and feeds the Babylon country meshes.
+- [ ] Priority 2: extend the same persistent replay model to cones and curves
+      (see Cone And Curve Resumption Plan, Lots C3 and C5).
 
-### Next Session Reentry Point
+## Code To Reuse For The Cone And Curve Pipelines
 
-The next concrete work item after the current state is:
+The migration branch at `/home/abdou/workspace/shriveling_world_migration` is
+the primary source of reusable code for cones and curves. The original
+`shriveling_world` branch is kept only as an algorithmic reference; its
+Three.js plus `twgl.js` code is not copied.
 
-- Lot 6: Compute backend parity
-- then Lot 7: E2E and characterization
+Status legend: **REUSE** = reuse as-is; **ADAPT** = reuse with light
+adaptation; **REF** = algorithmic reference only (reimplement); **HAVE** =
+already present in the rebuild; **SKIP** = duplicate, do not bring over.
 
-Start by checking the remaining WebGL2 / WebGPU backend parity gaps against the
-CPU oracle, then resume the reduced-dataset Playwright coverage once the replay
-contract is stable again.
+### Foundations (shared across stages)
 
-### Immediate Follow-Up
+| Source (migration `src/lib/...`) | Lanes | Status | Note |
+|---|---|---|---|
+| `domain/precompute/types.ts` | shared | ADAPT | merge with rebuild `types.ts` |
+| `compute/core/types.ts` | shared | ADAPT | extend rebuild core types with the stage boundary contract |
+| `compute/shared/compute.ts` | shared | REUSE | replace rebuild stub |
+| `compute/shared/validation.ts` | shared | REUSE | CPU<->GPU buffer comparison |
+| `compute/shared/final-cone-restriction.ts` | shared | REUSE | encode/decode the four restriction modes |
+| `compute/runtime/double-buffer.ts` | WGPU+WGL2 | ADAPT | replace rebuild stub |
+| `compute/runtime/worker-runtime.ts` | CPU | ADAPT | needs `compute/cpu/cone.ts` |
+| `compute/gpu/contracts.ts` | shared | ADAPT | borrow the richer buffer descriptor only |
+| `compute/gpu/webgpu-pass.ts`, `webgpu-buffer.ts` | WGPU | SKIP | covered by rebuild `gpu/runtime.ts` |
+| `compute/webgl2/passes/shared/resource-helpers.ts` | WGL2 | SKIP | covered by rebuild `webgl2/pass-utils.ts` |
+| `kernels/shared/math/{webgpu.wgsl,webgl2.glsl}` | shared | ADAPT | extend rebuild math (40 -> 88 lanes) |
+| `kernels/shared/projection/*` | shared | HAVE | rebuild version is the reference |
+| `kernels/shared/ray-intersect-triangle/*` | shared | REUSE | absent from rebuild |
+| `domain/geojson/boundary-raycast.ts` | CPU | ADAPT | needs `shared/spherical` plus `shared/vector3` |
+| `shared/math/projections.ts` (`projectEcefPoint`) | shared | ADAPT | rebuild has only `projectFlatVertices` |
 
-After the current country material and extrusion work, the next practical
-sequence is:
+### Stage 1-2: static-town, dynamic-town
 
-1. Verify the country rendering visually in `app`.
-- confirm that opacity affects every face of the extruded country mesh;
-- confirm that the extrusion remains readable with `Mesh.DOUBLESIDE`.
+| Source (migration `src/lib/...`) | Lanes | Status | Note |
+|---|---|---|---|
+| `domain/precompute/cpu/static-town-cpu.ts` | CPU | ADAPT | replace the naive rebuild version |
+| `domain/precompute/cpu/overlap-cpu.ts` | CPU | REUSE | sector-balanced neighbor selection |
+| `domain/precompute/cpu/dynamic-town-cpu.ts` | CPU | ADAPT | fix min-alpha and Road bound |
+| `kernels/city-ned2ecef/webgpu.wgsl` | WGPU | REUSE | |
+| `kernels/city-ned2ecef/webgl2.vert` | WGL2 | ADAPT | body is a skeleton, complete `main` |
 
-2. Re-stabilize interaction fluidity.
-- year slider;
-- projection mix;
-- no UI blocking while values change.
+### Stage 3: raw-cones
 
-3. Promote the country finalization path to a real GPU pass.
-- make `final-countries` the runtime-owned final stage for country vertices;
-- keep the Babylon adapter as a consumer of ready geometry only;
-- align WebGL2 and WebGPU around the same country replay boundary.
+| Source (migration `src/lib/...`) | Lanes | Status | Note |
+|---|---|---|---|
+| `domain/precompute/cpu/raw-cone-cpu.ts` | CPU | REUSE | three cone shapes plus complex smoothstep |
+| `kernels/raw-cone-alphas/webgpu.wgsl` | WGPU | REUSE | needs extended `shared/math` |
+| `kernels/raw-cone-alphas/webgl2.vert` | WGL2 | ADAPT | strip the `#version` directive |
 
-3. Consolidate the Babylon country contract.
-- keep the synthetic country texture as the single country material contract.
+### Stage 4: cone-intersections (ciseled cones)
 
-4. Then move to the other geometry layers.
-- cones;
-- curves;
-- then targeted e2e tests on year / projection changes.
+| Source (migration `src/lib/...`) | Lanes | Status | Note |
+|---|---|---|---|
+| `domain/precompute/cpu/cone-intersection-constants.ts` | shared | REUSE | |
+| `domain/precompute/cpu/cone-intersection-support.ts` | CPU | REUSE | Moeller-Trumbore double-sided |
+| `domain/precompute/cpu/cone-intersection-validation.ts` | shared | REUSE | |
+| `domain/precompute/cpu/cone-intersection-traversal.ts` | CPU | REUSE | alpha-aware face ordering |
+| `domain/precompute/cpu/cone-intersection-oracle.ts` | CPU | REUSE | parity source of truth |
+| `domain/precompute/cpu/cone-intersection-symmetric.ts` | CPU | REUSE | |
+| `domain/precompute/cpu/cone-intersection-alpha-aware.ts` | CPU | REUSE | |
+| `domain/precompute/cpu/cone-intersection-block-pruned.ts` | CPU | REUSE | recommended production strategy |
+| `compute/cpu/cone.ts` | CPU | ADAPT | stage dispatcher (new folder) |
+| `kernels/ciseled-cones/webgpu.wgsl` | WGPU | REUSE | needs `shared/math` plus `shared/ray-intersect-triangle` |
+| `kernels/ciseled-cones/webgl2.vert` | WGL2 | REUSE | |
+
+### Stage 5: final-cones
+
+| Source (migration `src/lib/...`) | Lanes | Status | Note |
+|---|---|---|---|
+| `domain/precompute/cpu/final-cone-cpu.ts` | CPU | ADAPT | replace rebuild placeholder |
+| `kernels/final-cones/webgpu.wgsl` | WGPU | ADAPT | align projection call with rebuild |
+| `kernels/final-cones/webgl2.vert` | WGL2 | ADAPT | align projection call with rebuild |
+
+### Stage 6: final-curves
+
+| Source (migration `src/lib/...`) | Lanes | Status | Note |
+|---|---|---|---|
+| `domain/precompute/cpu/curve-cpu.ts` | CPU | REUSE | control points plus Bezier plus OM' height |
+| `domain/precompute/cpu/final-curve-cpu.ts` | CPU | REUSE | sample then project |
+| `kernels/curve-geometry/webgpu.wgsl` | WGPU | ADAPT | align projection call with rebuild |
+| `kernels/curve-geometry/webgl2.vert` | WGL2 | ADAPT | align projection call with rebuild |
+
+### GPU passes and backends
+
+Each migration pass follows the same `index.ts` plus `buffers.ts` pattern. The
+shader logic and binding layout are reusable; the TypeScript glue must be
+rewritten on top of the rebuild `gpu/runtime.ts` (WebGPU) and
+`webgl2/pass-utils.ts` (WebGL2) helpers. Do not port the migration GPU helper
+layer.
+
+| Source (migration `src/lib/compute/...`) | Status |
+|---|---|
+| `webgpu/passes/{city-ned2ecef,raw-cone-alphas,ciseled-cones,final-cones,curve-geometry}/` | ADAPT |
+| `webgl2/passes/{city-ned2ecef,raw-cone-alphas,ciseled-cones,final-cones,curve-geometry}/` | ADAPT |
+| `webgpu/cone.ts`, `webgl2/cone.ts` | ADAPT |
+| `webgpu/backend.ts`, `webgl2/backend.ts` | ADAPT (respect the persistence rule, see Lot 6) |
+| `webgpu/warming.ts` | REUSE |
+
+### Babylon adapters and replay
+
+| Source (migration `src/lib/...`) | Status | Note |
+|---|---|---|
+| `application/app/cone-meshes.ts` | ADAPT | cone mesh controller |
+| `application/app/business-layers.ts` | ADAPT | curve and border polylines |
+| `application/replay.ts` | ADAPT | merge with the existing rebuild replay |
+| `application/runtime.ts` | HAVE | rebuild version is richer |
+| `testing/ray-range-heuristics.ts` | REUSE | reasoning harness for ciseled cones |
+
+### Original branch (algorithmic reference only, do not copy)
+
+Read for understanding when a kernel needs clarification.
+
+| Source (original `src/...`) | Use |
+|---|---|
+| `application/cone/mesherEngine.ts` | the four-stage cone sequence reference |
+| `application/cone/shaders/{rawCones,ciseledCones,finalCones,displayedCones}.frag` | GLSL reference for each stage |
+| `application/cone/curveMeshShader.ts` | OM' height derivation reference |
+| `application/common/gpuComputer.ts` | the `calculate()` persistence model reference |
+| `routes/test/{coneTestGenerator,rayRangeHeuristics}.ts` | superseded by migration `testing/ray-range-heuristics.ts` |
+
+## Cone And Curve Resumption Plan
+
+The country pipeline is mature. The remaining work is the cone pipeline, then
+the curve pipeline, each delivered as a visible vertical slice before any
+profile parity is required.
+
+The guiding rule is reactivity: a visible Babylon object must appear as soon
+as a stage boundary has output, and a local interaction must re-enter at the
+shallowest stage that can produce it. Profile parity is a finishing step, not
+a prerequisite for visibility.
+
+### Lot 0: Hygiene and re-baseline (blocking)
+
+- [ ] Remove the phantom worker input from `vite.config.js`.
+- [ ] Fix or remove the broken dataset scripts (`dataset-files.ts`,
+      `characterize-datasets.ts`, `create-reduced-dataset-fixtures.ts`).
+- [x] Align the year e2e selector with `AppYearRail.svelte`: the rail exposes a
+      `data-testid="year-slider"` range input, driven by index.
+- [x] Expose `data-testid="profile-{key}"` and `aria-pressed` on the launch
+      panel profile buttons.
+- [x] Make the dataset summary modal dismissal deterministic in e2e (wait for
+      visible, then close) instead of the racy `count()` check; the modal always
+      opens in the `loadSelectedDataset` finally block.
+- [x] Extend `signatureFromFloat32Array` to sample head and tail so extrusion
+      changes (which only move the extruded, trailing vertices) are reflected in
+      `data-country-buffer-signature`.
+- [ ] Delete `shader_tmp.wgsl` once `kernels/final-cones/` is imported.
+- [ ] Green `validate`, `test`, and `test:e2e` (brave profile is green; the
+      broken dataset scripts above still block full green).
+
+### Lot P: Country finalization persistence
+
+The country pipeline is functionally complete but its GPU passes are not
+persistent: every projection or extrusion replay recompiles the shader,
+reallocates the input and output buffers and textures, rebuilds the static
+vertex payload, and tears everything down after the pass. The measured cost is
+~3300 ms (WebGL2) and ~3955 ms (WebGPU) per projection change, versus 8 ms for
+the CPU oracle. This is the dominant fluidity blocker on the country path.
+
+Apply the `GPUComputer.calculate()` persistence model to the country
+finalization, with one context object per profile. A dataset change resets the
+whole runtime, so the context is not keyed by dataset; it is a single live slot
+invalidated when the geometry signature changes.
+
+- [x] Split each GPU pass into `prepare*Context` (allocate static resources
+      once: shader, pipeline or program, static input buffer or texture,
+      output buffer or texture, uniform buffer or locations, bind group or
+      framebuffer) and `run*Pass` (rewrite uniforms in place, re-dispatch,
+      readback).
+- [x] Keep the static country vertex payload uploaded once per dataset.
+- [x] Rewrite only the uniform block on projection and extrusion changes.
+- [x] Remove the WebGL2 `gl.finish()` pipeline stall from the hot path.
+- [x] Hold the active context in a single runtime slot; dispose and rebuild
+      when the profile, the device or GL context, or the geometry signature
+      changes; dispose on unmount.
+- [x] Cache invariant triangle indices and UVs at preparation time; do not
+      re-flatten them on every replay.
+- [x] Acceptance: country finalization drops from seconds to single-digit
+      milliseconds. Measured in-browser on `World_1M` (8766 vertices) under
+      swiftshader: WebGPU ~6 ms warm (cold ~89 ms), WebGL2 ~12 ms warm
+      (cold ~150 ms), CPU ~2 ms warm. The country e2e chain (projection and
+      extrusion replay) is green. The full UI `projection-replay` benchmark
+      figure is pending the cones/curves pipelines, which make its
+      `year-replay` step meaningful.
+
+### Lot P2: Country GPU-to-mesh bypass (mechanism for cones)
+
+The persistent finalization still reads the result back to a `Float32Array`
+before feeding Babylon (`updateVerticesData` per mesh). The readback dominates
+the remaining warm cost and will not scale to the cone pipeline (361 vertices
+per city times up to 5000 cities). Establish the direct native-buffer binding
+on the country path first, where the geometry is small and easy to validate,
+so the mechanism is proven before the cones reuse it.
+
+- [ ] Output the final-country positions into a native buffer that Babylon can
+      bind directly: `GPUBuffer` (WebGPU, `STORAGE | VERTEX`) wrapped through a
+      `WebGPUDataBuffer`, and a `WebGLBuffer` produced by a transform-feedback
+      variant of the WebGL2 pass.
+- [ ] Switch the country adapter to a shared-positions model: one shared
+      positions `VertexBuffer` (native, no ownership taken) plus one shared
+      invariant UV buffer, bound to all country meshes, each mesh keeping its
+      own global triangle indices (`flattenCountryIndices` already produces
+      global indices).
+- [ ] On replay, the compute writes into the same buffer; Babylon reads it at
+      render. No readback, no `updateVerticesData`.
+- [ ] Keep a readback branch for the CPU oracle and for any backend that cannot
+      expose a native buffer.
+- [ ] Acceptance: WebGPU country finalization warm cost drops below the readback
+      floor; visual parity with the readback path on the country e2e chain.
+
+### Lot C1: Foundations and CPU reference (cones)
+
+Bring the shared foundations and the full CPU oracle first. The CPU path is
+the fastest way to get visible cones and is the parity reference for every GPU
+pass added later.
+
+- [ ] Extend `kernels/shared/math` (WGSL plus GLSL) from the migration.
+- [ ] Merge `domain/precompute/types.ts` and extend `compute/core/types.ts`
+      with the stage boundary contract (per stage: input, output, units,
+      replay trigger). Keep this contract shared; keep GPU buffer contracts
+      profile-local.
+- [ ] Port the `shared/{spherical,vector3,math}` TypeScript helpers consumed
+      by the CPU oracle.
+- [ ] Port the static-town and dynamic-town CPU oracles; enforce the min-alpha
+      and Road bound (do not reproduce the historical max-alpha bug).
+- [ ] Port `raw-cone-cpu`, the `cone-intersection-*` set, `boundary-raycast`,
+      and `final-cone-cpu`.
+- [ ] Port `compute/cpu/cone.ts` as the CPU stage dispatcher.
+- [ ] Wire the CPU cone path into the runtime on the reduced dataset.
+- [ ] Acceptance: CPU cones produced as `Float32Array` on the reduced dataset.
+
+### Lot C2: Cone Babylon adapter and visible slice
+
+- [ ] Port `application/app/cone-meshes.ts` (one mesh per cone, cached index
+      buffer, position-only refresh).
+- [ ] Connect the adapter to the CPU cone output.
+- [ ] Add a reduced-dataset e2e asserting cones are visible after an explicit
+      dataset load.
+- [ ] Acceptance: cones visible in `app` on the reduced dataset.
+
+### Lot C3: Cone replay boundaries
+
+- [ ] Wire cone replay into the coalesced scheduler.
+- [ ] Dataset change: full cone chain.
+- [ ] Year change: re-enter at `raw-cones-precompute` from the annual cache.
+- [ ] Projection and restriction-mode change: re-enter at `final-cones`.
+- [ ] Acceptance: year and projection changes do not reload the dataset and do
+      not block the frame budget.
+
+### Lot C4: Cone annual cache and warming
+
+- [ ] Instantiate `WarmingOrchestrator` for cones on dataset load.
+- [ ] Cache ciseled rims per year (`Map<year, Float32Array>`).
+- [ ] Keep boundary toggle and restriction mode as cache-preserving reductions.
+- [ ] Acceptance: scrubbing the year slider stays within frame budget on the
+      reduced dataset.
+
+### Lot C5: Cone GPU passes (profile by profile)
+
+Each profile implements its own passes and its own GPU contracts. The only
+shared surface is the stage boundary contract from Lot C1 and the
+`Float32Array` shape consumed by the adapter.
+
+- [ ] WebGPU: `city-ned2ecef`, `raw-cone-alphas`, `ciseled-cones`,
+      `final-cones`, using storage buffers and compute shaders.
+- [ ] WebGL2: the same stages, using transform feedback or packed textures.
+- [ ] Keep shader and context initialization persistent across replays.
+- [ ] Readback to `Float32Array` before handing geometry to the adapter.
+- [ ] Acceptance: GPU cones match the CPU oracle on the reduced dataset, with
+      zero missed intersections versus the oracle.
+
+### Lot V1: Curve pipeline
+
+The curve branch shares static-town and dynamic-town with cones. It diverges
+at `final-curves` and `curve-geometry`.
+
+- [ ] Port `curve-cpu` and `final-curve-cpu`.
+- [ ] Port `kernels/curve-geometry` (WGSL plus GLSL), aligning the projection
+      call with the rebuild.
+- [ ] Port `application/app/business-layers.ts`.
+- [ ] Replay boundaries: dataset full chain; year and projection re-enter at
+      `final-curves`; visibility toggle is Babylon-only.
+- [ ] Acceptance: curves visible in `app`; the visibility toggle does not
+      trigger compute.
+
+### Lot Q: Characterization and conformance
+
+- [ ] Write `tests/characterization/backend-parity.test.ts` (currently a
+      placeholder) on the reduced 30-city fixture and on `World_1M`.
+- [ ] Write `tests/conformance/cpu-gpu/` parity checks: zero missed
+      intersections versus the oracle.
+- [ ] Use the existing profile benchmark as a non-regression gate for
+      fluidity on year and projection changes.
+
+### Reentry point
+
+Start at Lot 0, then Lot C1. The first visible milestone is cones rendered
+from the CPU path on the reduced dataset (end of Lot C2). Everything after
+that hardens replay, warming, and profile parity without blocking visibility.
 
 ### Lot 7: E2E and characterization
 
@@ -334,7 +675,10 @@ sequence is:
 
 ### Lot 9: Reuse from the migration branch
 
-- [ ] Reuse the kernel contracts already stabilized in the migration branch.
+- [ ] Reuse the kernel code and the stage boundary contracts stabilized in
+      the migration branch. The shared GPU buffer contract layer is not reused
+      verbatim (see Profile Independence And Per-Profile Contracts); each
+      profile keeps its own GPU contracts.
 - [ ] Reuse the replay matrix and stage boundary rules already documented there.
 - [ ] Reuse the Babylon adapter decisions that proved stable in the migration branch.
 - [ ] Reuse the reduced e2e approach and fixture strategy from the migration branch.

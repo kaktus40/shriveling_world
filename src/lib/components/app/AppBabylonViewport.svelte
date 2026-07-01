@@ -5,6 +5,7 @@
 		APP_DEFAULT_PROJECTION_SETTINGS,
 		projectAppGeographicPoint,
 		projectFinalCountries,
+		disposeCountryFinalizationRuntime,
 		type AppProjectionMode,
 		type ProjectionSettings,
 	} from '$lib/application/app';
@@ -95,6 +96,7 @@
 
 	function disposeCountryLayer(): void {
 		countryProjectionToken += 1;
+		disposeCountryFinalizationRuntime();
 		for (const artifact of countryArtifacts) {
 			artifact.mesh.dispose(true, true);
 		}
@@ -109,10 +111,16 @@
 	}
 
 	function signatureFromFloat32Array(values: Float32Array, sampleCount = 12): string {
-		const limit = Math.min(sampleCount, values.length);
+		const half = Math.floor(sampleCount / 2);
+		const headLimit = Math.min(half, values.length);
+		const tailLimit = Math.min(half, values.length);
 		const samples: number[] = [];
-		for (let index = 0; index < limit; index += 1) {
+		for (let index = 0; index < headLimit; index += 1) {
 			samples.push(Number((values[index] ?? 0).toFixed(4)));
+		}
+		const tailStart = Math.max(0, values.length - tailLimit);
+		for (let index = 0; index < tailLimit; index += 1) {
+			samples.push(Number((values[tailStart + index] ?? 0).toFixed(4)));
 		}
 		return `${values.length}:${samples.join(',')}`;
 	}

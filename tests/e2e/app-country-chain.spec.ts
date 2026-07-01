@@ -9,10 +9,9 @@ async function loadReducedDatasetWithCountryTrace(page: Page): Promise<void> {
 	await page.getByTestId('load-dataset-confirm').click();
 
 	const summaryModal = page.getByTestId('dataset-summary-modal');
-	if (await summaryModal.count()) {
-		await summaryModal.getByRole('button', { name: 'Continue' }).click();
-		await expect(summaryModal).toBeHidden();
-	}
+	await expect(summaryModal).toBeVisible({ timeout: 15_000 });
+	await summaryModal.getByRole('button', { name: 'Continue' }).click();
+	await expect(summaryModal).toBeHidden();
 
 	await expect(page.getByTestId('babylon-viewport')).toContainText('Dataset: demo-reduced', {
 		timeout: 15_000,
