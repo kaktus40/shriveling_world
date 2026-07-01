@@ -1,0 +1,22 @@
+L'objectif de ce projet est de migrer l'application construite /home/abdou/workspace/shriveling_world/ vers babylonJS avec prise en compte des avancées effectuées en WebGPU pour les calculs intenses. Les bases scientifiques sont résumées dans le blog suivant: https://timespace.hypotheses.org/author/timespace .
+La finalité de l'application est de montrer à partir de dataset, les courbes et cones temporels en 3D ou en projection cartographique. Les datasets définissent une période de temps, des villes, des moyens de transport avec leurs vitesses et l'application génère les représentations de cones et de courbes en fonction. L'utilisateur doit pouvoir manipuler la modélisation à travers des évènements qui influent sur l'affichage du modèle.
+Quatre étapes principales sont définies entre l'ingestion des données et l'affichage:
+ 1 - l'ingestion des données qui permet de construire le réseau de base
+ 2 - la préparation qui permet d'enrichir le réseau de base avec des éléments qui facilitent les calculs intensifs
+ 3 - calculs intensifs qui mettent à jour le modèle en fonction de la configuration/évenements observés par l'application
+ 4 - affichage du modèle 
+ Il faut rajouter une étape intermédiaire entre 2 et 3 (2bis) qui consiste à mettre en cache des éléments nécessaires pour l'étape 3.
+ L'application définit 3 profils qui désignent les moyens employés pour passer les 4 étapes :
+ 	- profil CPU qui emploie que le CPU pour toutes les étapes. Ce profil n'est employé que dans le cadre des tests de l'application pour être oracle de tests sur des datasets réduits (moins de 30 villes)
+ 	- profil webGL2: dans ce profil on emploie au maximum les capacités du GPU via webGL2 pour faire les calculs intensifs
+ 	- profils Webgpu: dans ce profil on emploie au maximum les capacités du GPU via webGPU pour faire les calculs intensifs
+Il est à noté que les profils sont indépendants et donc chaque profil doit être écrit indépendamment des autres pour optimiser les capacités de chaque profils( usage de computer shader en WEBGPU avec entrées et sorties différentes de l'usage de fragment shader en WEBGL2)
+Il y a 3 pipelines de traitements pour chacun des objets traités par l'application. Ces pipelines doivent être orchestrées car certaines données contenues dans un pipeline peuvent être nécessaires pour avancer dans d'autres pipelines:
+ - pipeline des pays ingère les geojson pour aboutir à l'affichage des pays
+ - pipeline des cônes ingère les fichiers csv pour aboutir à l'affichage des cônes
+ - pipeline des courbes débute avec le pipeline des cônes pour aboutir à l'affichage des courbes.
+
+La gestion évènementielle est primordiale pour assurer une fluidité d'affichage et pour obtenir une application réactive aux demandes de l'utilisateur.
+
+
+Les dossiers /home/abdou/workspace/shriveling_world_migration et /home/abdou/workspace/shriveling_world sont présents à titre d'archive et ne doivent pas être modifiés. 
