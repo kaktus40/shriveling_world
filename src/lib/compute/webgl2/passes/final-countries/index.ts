@@ -116,6 +116,11 @@ export function prepareWebGl2FinalCountriesContext(
 		throw new Error('WebGL2: failed to create transform feedback object');
 	}
 
+	const vertexArray = gl.createVertexArray();
+	if (!vertexArray) {
+		throw new Error('WebGL2: failed to create vertex array object');
+	}
+
 	const uniformLocations = getUniformLocations(gl, program);
 
 	return {
@@ -123,6 +128,7 @@ export function prepareWebGl2FinalCountriesContext(
 		gl,
 		program,
 		transformFeedback,
+		vertexArray,
 		inputTexture,
 		outputBuffer,
 		vertexCount: totalVertices,
@@ -155,6 +161,7 @@ export function disposeWebGl2FinalCountriesContext(context: WebGl2FinalCountries
 	}
 	const gl = context.gl;
 	gl.deleteTransformFeedback(context.transformFeedback);
+	gl.deleteVertexArray(context.vertexArray);
 	gl.deleteBuffer(context.outputBuffer);
 	gl.deleteTexture(context.inputTexture);
 	gl.deleteProgram(context.program);
@@ -178,12 +185,9 @@ export async function runWebGl2FinalCountriesPass(
 	const savedTexture2D = gl.getParameter(gl.TEXTURE_BINDING_2D);
 	const savedVertexArray = gl.getParameter(gl.VERTEX_ARRAY_BINDING);
 	const savedTransformFeedback = gl.getParameter(gl.TRANSFORM_FEEDBACK_BINDING);
-	const savedArrayBuffer = gl.getParameter(gl.ARRAY_BUFFER_BINDING);
-	const savedElementArrayBuffer = gl.getParameter(gl.ELEMENT_ARRAY_BUFFER_BINDING);
 
-	// Create a temporary VAO for the TF pass so we don't rely on the default VAO
-	const tmpVao = gl.createVertexArray();
-	gl.bindVertexArray(tmpVao);
+	// Bind our persistent VAO for the TF pass
+	gl.bindVertexArray(context.vertexArray);
 
 	gl.useProgram(program);
 
@@ -215,16 +219,15 @@ export async function runWebGl2FinalCountriesPass(
 
 	gl.disable(gl.RASTERIZER_DISCARD);
 
-	// Restore all modified GL state for Babylon
+	// Restore GL state for Babylon (only what Babylon manages itself)
+	// Do NOT restore ARRAY_BUFFER / ELEMENT_ARRAY_BUFFER — Babylon rebinds these
+	// before each draw call, and saved references may be stale (deleted objects).
 	gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null);
 	gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, savedTransformFeedback);
 	gl.bindTexture(gl.TEXTURE_2D, savedTexture2D as WebGLTexture | null);
 	gl.activeTexture(savedActiveTexture as number);
 	gl.useProgram(savedProgram as WebGLProgram | null);
-	gl.bindBuffer(gl.ARRAY_BUFFER, savedArrayBuffer as WebGLBuffer | null);
-	gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, savedElementArrayBuffer as WebGLBuffer | null);
 	gl.bindVertexArray(savedVertexArray as WebGLVertexArrayObject | null);
-	gl.deleteVertexArray(tmpVao);
 
 	const bindableBuffer = context.backend.asBindable(context.outputBuffer, context.vertexCount * 3);
 	return { bindableBuffer };

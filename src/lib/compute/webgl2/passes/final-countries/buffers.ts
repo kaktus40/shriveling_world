@@ -13,6 +13,7 @@ export interface WebGl2FinalCountriesContext {
 	readonly gl: WebGL2RenderingContext;
 	readonly program: WebGLProgram;
 	readonly transformFeedback: WebGLTransformFeedback;
+	readonly vertexArray: WebGLVertexArrayObject;
 	readonly inputTexture: WebGLTexture;
 	readonly outputBuffer: WebGLBuffer;
 	readonly vertexCount: number;
