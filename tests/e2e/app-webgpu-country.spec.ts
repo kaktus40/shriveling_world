@@ -29,14 +29,13 @@ test.describe('WebGPU country rendering', () => {
 			return;
 		}
 
-		// Switch to WebGPU profile
+		// Open launch panel, switch to WebGPU profile, then load dataset
+		await page.getByTestId('launch-panel-toggle').click();
 		await page.getByTestId('profile-webgpu').click();
 		await expect(page.getByTestId('babylon-viewport')).toContainText('Profile: webgpu', {
 			timeout: 30_000,
 		});
 
-		// Load dataset
-		await page.getByTestId('launch-panel-toggle').click();
 		await page.getByTestId('load-dataset-confirm').click();
 
 		const summaryModal = page.getByTestId('dataset-summary-modal');
@@ -48,7 +47,6 @@ test.describe('WebGPU country rendering', () => {
 			timeout: 30_000,
 		});
 
-		// Verifies the country layer has output by checking the buffer signature attribute
 		await expect(page.getByTestId('babylon-viewport')).toContainText('Profile: webgpu');
 		await expect(page.getByTestId('babylon-viewport')).toContainText('Countries layer: yes', {
 			timeout: 30_000,
