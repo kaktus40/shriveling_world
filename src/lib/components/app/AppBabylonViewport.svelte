@@ -13,7 +13,9 @@
 	import type { CountryRenderPreGeometry } from '$lib/domain/geojson';
 	import type { FinalCountries } from '$lib/domain/precompute';
 	import { createCountrySyntheticTexture } from './country-texture';
-	type BabylonEngine = import('@babylonjs/core/Engines/engine').Engine;
+	import { createBabylonEngine } from '$lib/compute/backends/engine-factory';
+	import type { BabylonEngineHandle } from '$lib/compute/backends/types';
+	type BabylonEngine = import('@babylonjs/core/Engines/abstractEngine').AbstractEngine;
 	type BabylonScene = import('@babylonjs/core/scene').Scene;
 	type BabylonMesh = import('@babylonjs/core/Meshes/mesh').Mesh;
 
@@ -33,7 +35,6 @@
 	export let replayNonce = 0;
 
 	type BabylonModule = {
-		Engine: typeof import('@babylonjs/core/Engines/engine').Engine;
 		Scene: typeof import('@babylonjs/core/scene').Scene;
 		ArcRotateCamera: typeof import('@babylonjs/core/Cameras/arcRotateCamera').ArcRotateCamera;
 		HemisphericLight: typeof import('@babylonjs/core/Lights/hemisphericLight').HemisphericLight;
@@ -61,6 +62,7 @@
 
 	let host: HTMLElement | null = null;
 	let canvas: HTMLCanvasElement | null = null;
+	let engineHandle: BabylonEngineHandle | null = null;
 	let engine: BabylonEngine | null = null;
 	let scene: BabylonScene | null = null;
 	let babylon: BabylonModule | null = null;
@@ -69,8 +71,6 @@
 	let webgl2Available = false;
 	let webgl1Available = false;
 	let webgl2Context: WebGL2RenderingContext | null = null;
-	let computeWebgl2Context: WebGL2RenderingContext | null = null;
-	let computeCanvas: HTMLCanvasElement | null = null;
 	let countryLayerReady = false;
 	let countryMaterial: import('@babylonjs/core/Materials/standardMaterial').StandardMaterial | null = null;
 	let countryTexture: import('@babylonjs/core/Materials/Textures/dynamicTexture').DynamicTexture | null = null;
@@ -78,8 +78,6 @@
 	let renderedCityCount = 0;
 	let cityArtifacts: CityArtifact[] = [];
 	let countryArtifacts: CountryArtifact[] = [];
-	let webGpuDevice: GPUDevice | null = null;
-	let webGpuDevicePromise: Promise<GPUDevice | null> | null = null;
 	let countryProjectionToken = 0;
 	let resizeObserver: ResizeObserver | null = null;
 	let lastCountryBufferSignature: string | null = null;
@@ -154,47 +152,7 @@
 	}
 
 	function getWebGl2Context(): WebGL2RenderingContext | null {
-		return computeWebgl2Context ?? webgl2Context;
-	}
-
-	function ensureComputeWebGl2Context(): WebGL2RenderingContext | null {
-		if (computeWebgl2Context) {
-			return computeWebgl2Context;
-		}
-		if (!computeCanvas) {
-			computeCanvas = document.createElement('canvas');
-		}
-		computeWebgl2Context = computeCanvas.getContext('webgl2', {
-			antialias: true,
-			alpha: true,
-			stencil: true,
-			preserveDrawingBuffer: true,
-		}) as WebGL2RenderingContext | null;
-		return computeWebgl2Context;
-	}
-
-	async function ensureWebGpuDevice(): Promise<GPUDevice | null> {
-		if (webGpuDevice) {
-			return webGpuDevice;
-		}
-		if (webGpuDevicePromise) {
-			return webGpuDevicePromise;
-		}
-		if (!navigator.gpu) {
-			return null;
-		}
-		webGpuDevicePromise = (async () => {
-			const adapter = await navigator.gpu.requestAdapter();
-			if (!adapter) {
-				return null;
-			}
-			const device = await adapter.requestDevice();
-			webGpuDevice = device;
-			return device;
-		})().finally(() => {
-			webGpuDevicePromise = null;
-		});
-		return webGpuDevicePromise;
+		return webgl2Context;
 	}
 
 	function resolveFinalCountryProfile(): 'webgl2' | 'webgpu' {
@@ -210,9 +168,9 @@
 		}
 
 		const profile = resolveFinalCountryProfile();
-		const webGl2Context = profile === 'webgl2' ? ensureComputeWebGl2Context() : getWebGl2Context();
-		const webGpuDevice = profile === 'webgpu' || (profile === 'webgl2' && !webGl2Context)
-			? await ensureWebGpuDevice()
+		const webGl2ContextValue = profile === 'webgl2' ? webgl2Context : null;
+		const webGpuDeviceValue = profile === 'webgpu' && engine
+			? (engine as unknown as { _device: GPUDevice })._device ?? null
 			: null;
 		return projectFinalCountries({
 			countryGeometries,
@@ -224,8 +182,8 @@
 			projectionStartSettings,
 			projectionEndSettings,
 			extrusionPercent: countryExtrusionPercent,
-			webGl2Context,
-			webGpuDevice,
+			webGl2Context: webGl2ContextValue,
+			webGpuDevice: webGpuDeviceValue,
 		});
 	}
 
@@ -506,13 +464,12 @@
 			disposeCityArtifacts();
 			engine?.stopRenderLoop();
 			scene?.dispose();
-			engine?.dispose();
+			engineHandle?.dispose();
+			engineHandle = null;
 			scene = null;
 			engine = null;
 			babylon = null;
 			webgl2Context = null;
-			computeWebgl2Context = null;
-			computeCanvas = null;
 			renderedDatasetKey = null;
 		};
 
@@ -532,7 +489,6 @@
 				}
 
 				const [
-					engineModule,
 					sceneModule,
 					cameraModule,
 					lightModule,
@@ -546,7 +502,6 @@
 					colorModule,
 					vectorModule,
 				] = await Promise.all([
-					import('@babylonjs/core/Engines/engine'),
 					import('@babylonjs/core/scene'),
 					import('@babylonjs/core/Cameras/arcRotateCamera'),
 					import('@babylonjs/core/Lights/hemisphericLight'),
@@ -566,7 +521,6 @@
 				}
 
 				babylon = {
-					Engine: engineModule.Engine,
 					Scene: sceneModule.Scene,
 					ArcRotateCamera: cameraModule.ArcRotateCamera,
 					HemisphericLight: lightModule.HemisphericLight,
@@ -582,32 +536,37 @@
 					Vector3: vectorModule.Vector3,
 				};
 
-				const contextOptions = {
-					antialias: true,
-					alpha: true,
-					stencil: true,
-					preserveDrawingBuffer: true,
-				};
-				webgl2Context = canvas.getContext('webgl2', contextOptions) as WebGL2RenderingContext | null;
-				const webgl1Context = webgl2Context
-					? null
-					: (canvas.getContext('webgl', contextOptions) ??
-							canvas.getContext('experimental-webgl', contextOptions)) as WebGLRenderingContext | null;
-				const context = webgl2Context ?? webgl1Context;
-				if (!context) {
-					status = 'Babylon viewport initialization failed: the Babylon canvas could not create a WebGL context.';
-					return;
-				}
-				webgl2Available = Boolean(webgl2Context);
-				webgl1Available = !webgl2Available && Boolean(webgl1Context);
-				computeWebgl2Context = ensureComputeWebGl2Context();
+				if (resolveFinalCountryProfile() === 'webgpu') {
+					const handle = await createBabylonEngine('webgpu', canvas);
+					engineHandle = handle;
+					engine = handle.engine;
+					webgl2Context = null;
+					webgl2Available = false;
+					webgl1Available = false;
+				} else {
+					const contextOptions = {
+						antialias: true,
+						alpha: true,
+						stencil: true,
+						preserveDrawingBuffer: true,
+					};
+					webgl2Context = canvas.getContext('webgl2', contextOptions) as WebGL2RenderingContext | null;
+					const webgl1Context = webgl2Context
+						? null
+						: (canvas.getContext('webgl', contextOptions) ??
+								canvas.getContext('experimental-webgl', contextOptions)) as WebGLRenderingContext | null;
+					const context = webgl2Context ?? webgl1Context;
+					if (!context) {
+						status = 'Babylon viewport initialization failed: the Babylon canvas could not create a WebGL context.';
+						return;
+					}
+					webgl2Available = Boolean(webgl2Context);
+					webgl1Available = !webgl2Available && Boolean(webgl1Context);
 
-				engine = new babylon.Engine(context, true, {
-					preserveDrawingBuffer: true,
-					stencil: true,
-					antialias: true,
-					powerPreference: 'high-performance',
-				});
+					const handle = await createBabylonEngine('webgl2', canvas);
+					engineHandle = handle;
+					engine = handle.engine;
+				}
 
 				scene = new babylon.Scene(engine);
 				scene.clearColor = new babylon.Color4(0.02, 0.05, 0.07, 1);
@@ -633,7 +592,11 @@
 				light.intensity = 0.95;
 
 				sceneReady = true;
-				status = support.webgl2 ? 'Babylon scene ready on WebGL2.' : 'Babylon scene ready on WebGL1.';
+				status = resolveFinalCountryProfile() === 'webgpu'
+					? 'Babylon scene ready on WebGPU.'
+					: support.webgl2
+						? 'Babylon scene ready on WebGL2.'
+						: 'Babylon scene ready on WebGL1.';
 				if (!dataset) {
 					syncViewport(dataset);
 				}

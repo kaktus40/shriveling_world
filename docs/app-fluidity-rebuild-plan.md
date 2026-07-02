@@ -567,12 +567,12 @@ Decisions (locked):
 
 Sub-lots:
 
-- [ ] **R0** Capability probe + engine factory (profile→engine) + persistent
+- [x] **R0** Capability probe + engine factory (profile→engine) + persistent
       engine registry + idle warm-up of the second engine (`OffscreenCanvas`) +
       `ComputeBackend` interface.
-- [ ] **R1** `WebGpuBackend` (`ComputeShader` + `StorageBuffer`) + `BindableBuffer`
+- [x] **R1** `WebGpuBackend` (`ComputeShader` + `StorageBuffer`) + `BindableBuffer`
       contract; prove a computed buffer bound directly on a mesh.
-- [ ] **R2** Retire the separate compute contexts (`ensureComputeWebGl2Context`,
+- [x] **R2** Retire the separate compute contexts (`ensureComputeWebGl2Context`,
       `computeCanvas`, standalone `ensureWebGpuDevice`); compute hosted by the
       renderer engine.
 - [ ] **R3** Viewport lifecycle refactor: persistent engines, switch = reset

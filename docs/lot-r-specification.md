@@ -1,7 +1,8 @@
 # Lot R — Spécification : unification compute ↔ rendu via le moteur Babylon
 
-Statut : **planifié** (non entamé). À réaliser avant le Lot C5 (cones), dont il est
-le bénéficiaire principal. Les pays (Lot P) en sont le premier client de validation.
+Statut : **en cours** (R0 terminé, R1 terminé, R2 terminé, R3 suivant). À réaliser
+avant le Lot C5 (cones), dont il est le bénéficiaire principal. Les pays (Lot P)
+en sont le premier client de validation.
 
 ## 1. Contexte et justification
 
@@ -151,13 +152,21 @@ Boundary de reset = **premier stage GPU** (boundary raycast / static-town).
 
 - **R0** — Probe capacités + factory `Engine` (profil → moteur) + registre
   d'engines persistant + préchauffe idle du second engine (`OffscreenCanvas`) +
-  interface `ComputeBackend`.
+  interface `ComputeBackend`. ✓ *Terminé : `probeGpuCapabilities`,
+  `createBabylonEngine`, `BabylonEngineRegistry`, `BindableBuffer`, 5 unit
+  tests.*
 - **R1** — `WebGpuBackend` : `ComputeShader` + `StorageBuffer` ; contrat
   `BindableBuffer` ; preuve d'un buffer calculé bindé directement sur un mesh
-  (valider les flags `BUFFER_CREATIONFLAG_VERTEX` du `StorageBuffer`).
+  (valider les flags `BUFFER_CREATIONFLAG_VERTEX` du `StorageBuffer`). ✓
+  *Terminé : `WebGpuComputeBackend` (createVertexStorageBuffer avec READ|WRITE,
+  createComputeShader, asBindable) ; preuves R1 (update→bind) et R1b (compute
+  shader→bind) passent en e2e Playwright.*
 - **R2** — Retrait des contextes compute séparés (`ensureComputeWebGl2Context`,
   `computeCanvas`, `ensureWebGpuDevice` standalone) ; compute hébergé par
-  l'engine du moteur.
+  l'engine du moteur. ✓ *Terminé : `createBabylonEngine` remplace la création
+  directe du moteur ; pour `webgpu` le `GPUDevice` provient du
+  `WebGPUEngine._device`, pour `webgl2` le contexte est celui du canvas
+  principal ; `engineHandle` assure le dispose propre.*
 - **R3** — Refactor lifecycle viewport : engines persistants, switch =
   reset compute-GPU + meshes + recompute sur l'engine cible, matières /
   `DynamicTexture` pays validées en `WebGPUEngine`.
