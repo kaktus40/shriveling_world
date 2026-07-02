@@ -89,12 +89,11 @@ Not yet in place (the remaining work):
 
 Known defects to fix before extending (see Lot 0):
 
-- `vite.config.js` declares a non-existent `src/workers/compute-worker.ts`;
-- `scripts/dataset-files.ts`, `characterize-datasets.ts`, and
+- [x] `vite.config.js` declares a non-existent `src/workers/compute-worker.ts`;
+- [x] `scripts/dataset-files.ts`, `characterize-datasets.ts`, and
   `create-reduced-dataset-fixtures.ts` import symbols that no longer exist;
-- the e2e selector `year-select` does not match `AppYearRail.svelte`;
-- `shader_tmp.wgsl` at the repo root is an obsolete draft and must be removed
-  once `kernels/final-cones/` is in place.
+- [x] the e2e selector `year-select` does not match `AppYearRail.svelte`;
+- [x] `shader_tmp.wgsl` at the repo root is an obsolete draft — removed.
 
 ## Reference Rules
 
@@ -481,8 +480,8 @@ a prerequisite for visibility.
 
 ### Lot 0: Hygiene and re-baseline (blocking)
 
-- [ ] Remove the phantom worker input from `vite.config.js`.
-- [ ] Fix or remove the broken dataset scripts (`dataset-files.ts`,
+- [x] Remove the phantom worker input from `vite.config.js`.
+- [x] Remove the broken dataset scripts (`dataset-files.ts`,
       `characterize-datasets.ts`, `create-reduced-dataset-fixtures.ts`).
 - [x] Align the year e2e selector with `AppYearRail.svelte`: the rail exposes a
       `data-testid="year-slider"` range input, driven by index.
@@ -494,8 +493,8 @@ a prerequisite for visibility.
 - [x] Extend `signatureFromFloat32Array` to sample head and tail so extrusion
       changes (which only move the extruded, trailing vertices) are reflected in
       `data-country-buffer-signature`.
-- [ ] Delete `shader_tmp.wgsl` once `kernels/final-cones/` is imported.
-- [ ] Green `validate`, `test`, and `test:e2e` (brave profile is green; the
+- [x] Delete `shader_tmp.wgsl` (removed — obsolete draft).
+- [x] Green `validate`, `test`, and `test:e2e` (brave profile is green; the
       broken dataset scripts above still block full green).
 
 ### Lot P: Country finalization persistence

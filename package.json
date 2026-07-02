@@ -15,9 +15,7 @@
         "test:integration": "vitest run tests/integration",
         "test:e2e": "playwright test",
         "benchmark:e2e": "playwright test --config ./playwright.benchmark.config.ts",
-        "validate": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
-        "fixtures:create": "tsx scripts/create-reduced-dataset-fixtures.ts",
-        "characterize:datasets": "npm run fixtures:create && tsx scripts/characterize-datasets.ts"
+        "validate": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json"
     },
     "dependencies": {
         "@babylonjs/core": "^9.12.0",

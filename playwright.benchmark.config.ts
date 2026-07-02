@@ -1,9 +1,7 @@
-import { existsSync } from 'node:fs';
 import { defineConfig, devices } from '@playwright/test';
 
 const port = 4174;
 const baseURL = `http://127.0.0.1:${port}`;
-const braveExecutablePath = ['/usr/bin/brave', '/usr/bin/brave-browser'].find((path) => existsSync(path));
 
 export default defineConfig({
 	testDir: './benchmark',
@@ -13,29 +11,24 @@ export default defineConfig({
 	retries: process.env.CI ? 1 : 0,
 	workers: 1,
 	reporter: 'list',
-	use: {
-		baseURL,
-		trace: 'on-first-retry',
-	},
+	use: { baseURL, trace: 'on-first-retry' },
 	projects: [
 		{
 			name: 'benchmark',
 			use: {
-				...devices['Desktop Chrome'],
-				...(braveExecutablePath
-					? {
-							launchOptions: {
-								executablePath: braveExecutablePath,
-								args: [
-									'--no-sandbox',
-									'--enable-webgl',
-									'--ignore-gpu-blocklist',
-									'--use-angle=swiftshader',
-									'--enable-unsafe-webgpu',
-								],
-							},
-						}
-					: {}),
+				headless: false,
+				launchOptions: {
+					executablePath: '/usr/bin/brave',
+					args: [
+						'--no-sandbox',
+						'--ozone-platform=x11',
+						'--enable-unsafe-webgpu',
+						'--ignore-gpu-blocklist',
+						'--use-gl=angle',
+						'--use-angle=vulkan',
+						'--enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan,WebGPU,UnsafeWebGPU',
+					],
+				},
 			},
 		},
 	],
