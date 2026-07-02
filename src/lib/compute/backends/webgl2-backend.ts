@@ -1,7 +1,4 @@
 import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
-import { WebGLDataBuffer } from '@babylonjs/core/Meshes/WebGL/webGLDataBuffer';
-import type { DataBuffer } from '@babylonjs/core/Buffers/dataBuffer';
-import type { BindableBuffer } from './types';
 import { createWebGl2Program } from '$lib/compute/webgl2/pass-utils';
 
 export interface WebGl2TfDescriptor {
@@ -45,13 +42,5 @@ export class WebGl2ComputeBackend {
 			descriptor.fragmentSource,
 			descriptor.varyings,
 		);
-	}
-
-	asBindable(glBuffer: WebGLBuffer, vertexCount: number): BindableBuffer {
-		return {
-			kind: 'native',
-			dataBuffer: new WebGLDataBuffer(glBuffer) as unknown as DataBuffer,
-			vertexCount,
-		};
 	}
 }

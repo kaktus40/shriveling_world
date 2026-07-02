@@ -2,7 +2,7 @@ import type { CountryRenderPreGeometry } from '$lib/domain/geojson';
 import { computeFinalCountriesCpu } from '$lib/domain/precompute/cpu';
 import type { FinalCountries } from '$lib/domain/precompute';
 import type { AppProjectionMode, ProjectionSettings } from './projection';
-import { finalizeCountryGeometry, type FinalCountryGeometryInput } from '$lib/compute/shared/final-country-geometry';
+import { finalizeCountryGeometry, projectionModeToIndex, type FinalCountryGeometryInput } from '$lib/compute/shared/final-country-geometry';
 import {
 	disposeWebGl2FinalCountriesContext,
 	prepareWebGl2FinalCountriesContext,
@@ -18,6 +18,7 @@ import type { WebGpuFinalCountriesContext } from '$lib/compute/webgpu/passes/fin
 import type { WebGpuComputeBackend } from '$lib/compute/backends/webgpu-backend';
 import type { WebGl2ComputeBackend } from '$lib/compute/backends/webgl2-backend';
 import type { BindableBuffer } from '$lib/compute/backends/types';
+import { APP_COUNTRY_EXTRUSION_LIMIT_METERS } from './geometry';
 
 export type FinalCountryRuntimeProfile = 'cpu' | 'webgl2' | 'webgpu';
 
@@ -162,19 +163,31 @@ export async function projectFinalCountries(input: FinalCountryLayerInput): Prom
 	if (backend === 'webgl2') {
 		const context = ensureWebGl2Context(input);
 		if (context) {
-			return {
-				kind: 'native',
-				bindableBuffer: (await runWebGl2FinalCountriesPass(context, {
-					countryGeometries: input.countryGeometries,
-					datasetKey: input.datasetKey,
-					projectionStart: input.projectionStart,
-					projectionEnd: input.projectionEnd,
-					projectionPercent: input.projectionPercent,
-					projectionStartSettings: input.projectionStartSettings,
-					projectionEndSettings: input.projectionEndSettings,
-					extrusionPercent: input.extrusionPercent,
-				})).bindableBuffer,
+			const passResult = await runWebGl2FinalCountriesPass(context, {
+				countryGeometries: input.countryGeometries,
+				datasetKey: input.datasetKey,
+				projectionStart: input.projectionStart,
+				projectionEnd: input.projectionEnd,
+				projectionPercent: input.projectionPercent,
+				projectionStartSettings: input.projectionStartSettings,
+				projectionEndSettings: input.projectionEndSettings,
+				extrusionPercent: input.extrusionPercent,
+			});
+			const clampedExtrusionPercent = Math.max(0, Math.min(100, input.extrusionPercent));
+			const extrusionHeightMeters = APP_COUNTRY_EXTRUSION_LIMIT_METERS * (clampedExtrusionPercent / 100);
+			const finalCountries: FinalCountries = {
+				datasetKey: input.datasetKey,
+				projection: {
+					begin: projectionModeToIndex(input.projectionStart),
+					end: projectionModeToIndex(input.projectionEnd),
+					percent: input.projectionPercent,
+				},
+				extrusionHeightMeters,
+				countryVertexPositions: passResult.positions,
+				countryTriangleIndices: context.cachedCountryTriangleIndices,
+				countryUvCoordinates: context.cachedCountryUvCoordinates,
 			};
+			return { kind: 'cpureadback', finalCountries };
 		}
 	}
 

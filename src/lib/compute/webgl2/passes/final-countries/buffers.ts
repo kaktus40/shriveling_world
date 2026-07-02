@@ -2,7 +2,6 @@ import type { CountryRenderPreGeometry } from '$lib/domain/geojson';
 import type { WebGl2ComputeBackend } from '$lib/compute/backends/webgl2-backend';
 import type { FinalCountriesContractInput } from '../../../shared/final-country-geometry';
 import type { ProjectionSettings } from '$lib/application/app/projection';
-import type { BindableBuffer } from '$lib/compute/backends/types';
 
 /**
  * Static WebGL2 TF resources allocated once per dataset for the final-country
@@ -40,7 +39,7 @@ export interface WebGl2FinalCountriesDispatchInput extends FinalCountriesContrac
 	readonly projectionEndSettings: ProjectionSettings;
 }
 
-/** Output contract — native buffer bound directly as vertex buffer. */
+/** Output contract — readback positions used by the proven CPU-readback mesh path. */
 export interface WebGl2FinalCountriesPassResult {
-	readonly bindableBuffer: BindableBuffer;
+	readonly positions: Float32Array;
 }

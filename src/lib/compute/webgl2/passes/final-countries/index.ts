@@ -12,7 +12,7 @@ import {
 import { EARTH_RADIUS_METERS } from '$lib/compute/shared/constants';
 import type { ProjectionSettings } from '$lib/application/app/projection';
 import type { WebGl2ComputeBackend } from '$lib/compute/backends/webgl2-backend';
-import { createWebGl2Texture2D, writeWebGl2ProjectionUniforms, composeWebGl2ShaderSourceWithVersion, stripWebGl2VersionDirective } from '$lib/compute/webgl2/pass-utils';
+import { createWebGl2Texture2D, readBackWebGl2Float32Buffer, composeWebGl2ShaderSourceWithVersion, stripWebGl2VersionDirective } from '$lib/compute/webgl2/pass-utils';
 import projectionWebGl2ShaderSource from '../../../kernels/shared/projection/webgl2.glsl?raw';
 import finalCountriesVertexWebGl2 from '../../../kernels/final-countries/webgl2.vert?raw';
 import type {
@@ -229,6 +229,14 @@ export async function runWebGl2FinalCountriesPass(
 	gl.useProgram(savedProgram as WebGLProgram | null);
 	gl.bindVertexArray(savedVertexArray as WebGLVertexArrayObject | null);
 
-	const bindableBuffer = context.backend.asBindable(context.outputBuffer, context.vertexCount * 3);
-	return { bindableBuffer };
+	// Read back TF output to Float32Array — used by the proven CPU-readback mesh path.
+	// Avoids WebGLDataBuffer/Babylon reference-counting incompatibility.
+	const positions = readBackWebGl2Float32Buffer(
+		gl,
+		gl.ARRAY_BUFFER,
+		context.outputBuffer,
+		context.vertexCount * 3,
+	);
+
+	return { positions };
 }
