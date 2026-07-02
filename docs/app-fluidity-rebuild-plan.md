@@ -533,30 +533,59 @@ invalidated when the geometry signature changes.
       figure is pending the cones/curves pipelines, which make its
       `year-replay` step meaningful.
 
-### Lot P2: Country GPU-to-mesh bypass (mechanism for cones)
+### Lot P2: Country GPU-to-mesh bypass — superseded by Lot R
 
-The persistent finalization still reads the result back to a `Float32Array`
-before feeding Babylon (`updateVerticesData` per mesh). The readback dominates
-the remaining warm cost and will not scale to the cone pipeline (361 vertices
-per city times up to 5000 cities). Establish the direct native-buffer binding
-on the country path first, where the geometry is small and easy to validate,
-so the mechanism is proven before the cones reuse it.
+> Superseded. Lot P2 assumed the compute output buffer could be bound directly
+> on Babylon meshes. Analysis showed Babylon renders in WebGL while compute runs
+> on a separate WebGPU device / WebGL2 context, so no GPU resource is sharable
+> and the readback is the only compute→Babylon bridge today. Lot R replaces this
+> lot with the proper architecture (engine-per-profile, compute hosted on the
+> renderer engine). See [`docs/lot-r-specification.md`](./lot-r-specification.md).
 
-- [ ] Output the final-country positions into a native buffer that Babylon can
-      bind directly: `GPUBuffer` (WebGPU, `STORAGE | VERTEX`) wrapped through a
-      `WebGPUDataBuffer`, and a `WebGLBuffer` produced by a transform-feedback
-      variant of the WebGL2 pass.
-- [ ] Switch the country adapter to a shared-positions model: one shared
-      positions `VertexBuffer` (native, no ownership taken) plus one shared
-      invariant UV buffer, bound to all country meshes, each mesh keeping its
-      own global triangle indices (`flattenCountryIndices` already produces
-      global indices).
-- [ ] On replay, the compute writes into the same buffer; Babylon reads it at
-      render. No readback, no `updateVerticesData`.
-- [ ] Keep a readback branch for the CPU oracle and for any backend that cannot
-      expose a native buffer.
-- [ ] Acceptance: WebGPU country finalization warm cost drops below the readback
-      floor; visual parity with the readback path on the country e2e chain.
+### Lot R: Compute-render unification via the Babylon engine
+
+Unify compute and render on one Babylon engine per profile so the compute
+output binds directly on the meshes (no readback), and mutualize the GPU
+boilerplate into a local per-profile `ComputeBackend`. Prerequisite for the
+cone GPU passes (Lot C5); the country path (Lot P) is the first validation
+client. Full specification: [`docs/lot-r-specification.md`](./lot-r-specification.md).
+
+Decisions (locked):
+
+- engine-per-profile: `webgpu`→`WebGPUEngine` + `ComputeShader` + `StorageBuffer`
+  bound directly; `webgl2`→`WebGL Engine` + transform-feedback on the engine GL
+  context; `cpu`→oracle readback;
+- engines persist in a registry (compiled pipelines survive switches); a single
+  engine renders; the non-default engine is pre-warmed in `requestIdleCallback`
+  (pipelines only, on `OffscreenCanvas`);
+- profile switch resets the GPU-compute outputs (boundary raycast → final,
+  including the 2bis ciseled-rim cache) and the meshes, keeps the CPU prefix
+  (ingestion + `prepared-dataset` + geojson triangulation), and recomputes on
+  the target warm engine (option X: recompute, no CPU cache);
+- `WebGPU = ComputeShader only` (no readback fallback); WebGL2 TF is done in
+  this lot, after WebGPU validation.
+
+Sub-lots:
+
+- [ ] **R0** Capability probe + engine factory (profile→engine) + persistent
+      engine registry + idle warm-up of the second engine (`OffscreenCanvas`) +
+      `ComputeBackend` interface.
+- [ ] **R1** `WebGpuBackend` (`ComputeShader` + `StorageBuffer`) + `BindableBuffer`
+      contract; prove a computed buffer bound directly on a mesh.
+- [ ] **R2** Retire the separate compute contexts (`ensureComputeWebGl2Context`,
+      `computeCanvas`, standalone `ensureWebGpuDevice`); compute hosted by the
+      renderer engine.
+- [ ] **R3** Viewport lifecycle refactor: persistent engines, switch = reset
+      compute-GPU + meshes + recompute on the target engine; validate country
+      materials and `DynamicTexture` under `WebGPUEngine`.
+- [ ] **R4** Country path as first client: `final-countries` via `ComputeShader`
+      → `StorageBuffer` bound directly; parity vs CPU oracle; remove the webgpu
+      readback.
+- [ ] **R5** `WebGl2Backend`: raw transform-feedback on the engine GL context
+      (rigorous GL state save/restore).
+- [ ] **R6** Tests and parity: webgpu-direct vs CPU oracle (zero missed vertex);
+      country e2e across the three profiles; benchmark (country finalization
+      webgpu below the readback floor).
 
 ### Lot C1: Foundations and CPU reference (cones)
 

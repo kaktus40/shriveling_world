@@ -31,7 +31,9 @@ Refer to these documents for deep architectural dives:
 | **Renderer Evaluation** | `docs/renderer-evaluation.md` |
 
 ## 4. Renderer Integration
-The Babylon.js renderer is a passive consumer of ready-to-display geometry and does not participate in upstream compute. The country finalization follows the historical `GPUComputer.calculate()` persistence model: each GPU profile compiles its shader and allocates its buffers and static topology once per dataset (`prepare*Context`), then only rewrites uniforms and re-dispatches on replay (`run*Pass`). The result is currently read back to a `Float32Array` and injected with `updateVerticesData`; direct native-buffer linkage (`mesh.setVerticesBuffer` from a `GPUBuffer`/`WebGLBuffer`, accepting `GPUBuffer | WebGLBuffer` to stay backend-agnostic) is the next step, tracked as Lot P2, so the mechanism is validated on the country path before the cones reuse it.
+The Babylon.js renderer is a passive consumer of ready-to-display geometry and does not participate in upstream compute. The country finalization follows the historical `GPUComputer.calculate()` persistence model: each GPU profile compiles its shader and allocates its buffers and static topology once per dataset (`prepare*Context`), then only rewrites uniforms and re-dispatches on replay (`run*Pass`). The result is currently read back to a `Float32Array` and injected with `updateVerticesData`.
+
+A direct, zero-copy compute→mesh binding is blocked today because Babylon renders in WebGL while compute runs on a separate WebGPU device / WebGL2 context (no shared GPU resource). Lot R removes that wall by hosting compute on the renderer's own engine, one engine per profile (`WebGPUEngine` + `ComputeShader` + `StorageBuffer` for webgpu, `WebGL Engine` + transform-feedback for webgl2), with a local per-profile `ComputeBackend`. Specification: `docs/lot-r-specification.md`.
 
 ## 5. Getting Started
 1. Install dependencies: `npm install`
