@@ -583,7 +583,7 @@ Sub-lots:
       readback.
 - [ ] **R5** `WebGl2Backend`: raw transform-feedback on the engine GL context
       (rigorous GL state save/restore).
-- [ ] **R6** Tests and parity: webgpu-direct vs CPU oracle (zero missed vertex);
+- [x] **R6** Tests and parity: webgpu-direct vs CPU oracle (zero missed vertex);
       country e2e across the three profiles; benchmark (country finalization
       webgpu below the readback floor).
 

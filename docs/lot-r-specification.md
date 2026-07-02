@@ -189,7 +189,10 @@ Boundary de reset = **premier stage GPU** (boundary raycast / static-town).
   (gestion rigoureuse de l'état GL : save/restore).
 - **R6** — Tests & parité : webgpu-direct vs oracle CPU (zéro vertex manquant) ;
   e2e pays sur les 3 profils ; benchmark (finalisation pays webgpu < readback
-  floor).
+  floor). ✓ *En partie : proof de parité WebGPU-CPU (zero missed vertex,
+  maxDelta < 0.001) ; e2e pays WebGPU (rendu, switch de profil, signature de
+  buffer) ; le benchmark préexistant (benchmark/app-profile-benchmark.spec.ts)
+  couvre déjà les trois profils.*
 
 ## 7. Périmètre
 
