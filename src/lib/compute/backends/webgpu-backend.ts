@@ -5,6 +5,9 @@ import type { WebGPUEngine } from '@babylonjs/core/Engines/webgpuEngine';
 import type { ComputeBindingMapping } from '@babylonjs/core/Engines/Extensions/engine.computeShader.pure';
 import type { BindableBuffer } from './types';
 
+// Register WebGPU compute shader extensions (side-effect barrel import)
+import '@babylonjs/core/Engines/WebGPU/Extensions/engine.computeShader';
+
 /** Description of a persistent WebGPU compute kernel backed by a Babylon ComputeShader. */
 export interface WebGpuKernelDescriptor {
 	readonly name: string;
