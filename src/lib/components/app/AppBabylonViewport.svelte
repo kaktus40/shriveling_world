@@ -14,6 +14,7 @@
 	import type { CountryRenderPreGeometry } from '$lib/domain/geojson';
 	import type { FinalCountries } from '$lib/domain/precompute';
 	import type { BindableBuffer } from '$lib/compute/backends/types';
+	import type { CountryComputeKernel } from '$lib/compute/backends/compute-backend';
 	import { WebGpuComputeBackend } from '$lib/compute/backends/webgpu-backend';
 	import { WebGl2ComputeBackend } from '$lib/compute/backends/webgl2-backend';
 	import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
@@ -117,7 +118,7 @@
 		lastCountryBufferSignature = null;
 		countryReplayCount = 0;
 		currentNativeBuffer = null;
-		webGpuBackendCache = null;
+		activeKernel = null;
 	}
 
 	function signatureFromFloat32Array(values: Float32Array, sampleCount = 12): string {
@@ -175,8 +176,7 @@
 	}
 
 	let currentNativeBuffer: BindableBuffer | null = null;
-	let webGpuBackendCache: WebGpuComputeBackend | null = null;
-	let webGl2BackendCache: WebGl2ComputeBackend | null = null;
+	let activeKernel: CountryComputeKernel | null = null;
 
 	async function resolveFinalCountries(): Promise<FinalCountriesResult | null> {
 		if (!countryGeometries || countryGeometries.length === 0) {
@@ -194,8 +194,7 @@
 			projectionStartSettings,
 			projectionEndSettings,
 			extrusionPercent: countryExtrusionPercent,
-			webGl2Backend: profile === 'webgl2' ? webGl2BackendCache : null,
-			webGpuBackend: profile === 'webgpu' ? webGpuBackendCache : null,
+			kernel: activeKernel,
 		});
 	}
 
@@ -227,17 +226,15 @@
 			await tick();
 
 			if (newProfile === 'webgpu') {
-				webGpuBackendCache = null;
-				webGl2BackendCache = null;
+				activeKernel = null;
 				engineRegistry.dispose('webgl2');
 				const handle = await engineRegistry.reassign('webgpu', canvas);
 				engineHandle = handle;
 				engine = handle.engine;
-				webGpuBackendCache = new WebGpuComputeBackend(engine as import('@babylonjs/core/Engines/webgpuEngine').WebGPUEngine);
+				activeKernel = new WebGpuComputeBackend(engine as import('@babylonjs/core/Engines/webgpuEngine').WebGPUEngine);
 				webgl2Context = null;
 			} else {
-				webGpuBackendCache = null;
-				webGl2BackendCache = null;
+				activeKernel = null;
 				const contextOptions = {
 					antialias: true,
 					alpha: true,
@@ -258,7 +255,7 @@
 				engineHandle = handle;
 				engine = handle.engine;
 				if (webgl2Context) {
-					webGl2BackendCache = new WebGl2ComputeBackend(engine, webgl2Context);
+					activeKernel = new WebGl2ComputeBackend(engine, webgl2Context);
 				}
 			}
 
@@ -680,8 +677,7 @@
 			engine = null;
 			babylon = null;
 			webgl2Context = null;
-			webGpuBackendCache = null;
-			webGl2BackendCache = null;
+			activeKernel = null;
 			renderedDatasetKey = null;
 		};
 
@@ -753,6 +749,7 @@
 					const handle = await engineRegistry.obtain('webgpu', canvas);
 					engineHandle = handle;
 					engine = handle.engine;
+					activeKernel = new WebGpuComputeBackend(engine as import('@babylonjs/core/Engines/webgpuEngine').WebGPUEngine);
 					webgl2Context = null;
 					webgl2Available = false;
 					webgl1Available = false;
@@ -780,7 +777,7 @@
 					engineHandle = handle;
 					engine = handle.engine;
 					if (webgl2Context) {
-						webGl2BackendCache = new WebGl2ComputeBackend(engine, webgl2Context);
+						activeKernel = new WebGl2ComputeBackend(engine, webgl2Context);
 					}
 				}
 

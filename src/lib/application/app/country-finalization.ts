@@ -2,23 +2,13 @@ import type { CountryRenderPreGeometry } from '$lib/domain/geojson';
 import { computeFinalCountriesCpu } from '$lib/domain/precompute/cpu';
 import type { FinalCountries } from '$lib/domain/precompute';
 import type { AppProjectionMode, ProjectionSettings } from './projection';
-import { finalizeCountryGeometry, projectionModeToIndex, type FinalCountryGeometryInput } from '$lib/compute/shared/final-country-geometry';
 import {
-	disposeWebGl2FinalCountriesContext,
-	prepareWebGl2FinalCountriesContext,
-	runWebGl2FinalCountriesPass,
-} from '$lib/compute/webgl2/passes/final-countries';
-import {
-	disposeWebGpuFinalCountriesContext,
-	prepareWebGpuFinalCountriesContext,
-	runWebGpuFinalCountriesPass,
-} from '$lib/compute/webgpu/passes/final-countries';
-import type { WebGl2FinalCountriesContext } from '$lib/compute/webgl2/passes/final-countries/buffers';
-import type { WebGpuFinalCountriesContext } from '$lib/compute/webgpu/passes/final-countries/buffers';
-import type { WebGpuComputeBackend } from '$lib/compute/backends/webgpu-backend';
-import type { WebGl2ComputeBackend } from '$lib/compute/backends/webgl2-backend';
+	finalizeCountryGeometry,
+	buildFinalCountriesWithCachedTopology,
+	type FinalCountryGeometryInput,
+} from '$lib/compute/shared/final-country-geometry';
+import type { CountryComputeKernel, FinalCountriesDispatchInput } from '$lib/compute/backends/compute-backend';
 import type { BindableBuffer } from '$lib/compute/backends/types';
-import { APP_COUNTRY_EXTRUSION_LIMIT_METERS } from './geometry';
 
 export type FinalCountryRuntimeProfile = 'cpu' | 'webgl2' | 'webgpu';
 
@@ -32,97 +22,97 @@ export interface FinalCountryLayerInput {
 	readonly projectionStartSettings: ProjectionSettings;
 	readonly projectionEndSettings: ProjectionSettings;
 	readonly extrusionPercent: number;
-	readonly webGpuBackend?: WebGpuComputeBackend | null;
-	readonly webGl2Backend?: WebGl2ComputeBackend | null;
+	readonly kernel?: CountryComputeKernel | null;
 }
 
-type CountryFinalizationRuntime =
-	| {
-			readonly backend: 'webgpu';
-			readonly device: WebGpuComputeBackend;
-			readonly signature: string;
-			readonly context: WebGpuFinalCountriesContext;
-	  }
-	| {
-			readonly backend: 'webgl2';
-			readonly gl: WebGl2ComputeBackend;
-			readonly signature: string;
-			readonly context: WebGl2FinalCountriesContext;
-	  };
+export type FinalCountriesResult =
+	| { readonly kind: 'cpureadback'; readonly finalCountries: FinalCountries }
+	| { readonly kind: 'native'; readonly bindableBuffer: BindableBuffer };
 
-let countryFinalizationRuntime: CountryFinalizationRuntime | null = null;
+// ── Runtime cache ─────────────────────────────────────────────────────────
+
+interface CachedKernel {
+	readonly kernel: CountryComputeKernel;
+	readonly signature: string;
+	readonly context: import('$lib/compute/backends/compute-backend').PreparedCountryContext;
+}
+
+let cachedKernel: CachedKernel | null = null;
 
 function geometrySignature(input: FinalCountryLayerInput): string {
-	const totalVertices = input.countryGeometries.reduce((sum, geometry) => sum + geometry.vertices.length, 0);
+	const totalVertices = input.countryGeometries.reduce((sum, g) => sum + g.vertices.length, 0);
 	return `${input.datasetKey}|${input.countryGeometries.length}|${totalVertices}`;
 }
 
 export function disposeCountryFinalizationRuntime(): void {
-	if (!countryFinalizationRuntime) {
-		return;
+	if (cachedKernel) {
+		cachedKernel.kernel.dispose(cachedKernel.context);
+		cachedKernel = null;
 	}
-	if (countryFinalizationRuntime.backend === 'webgpu') {
-		disposeWebGpuFinalCountriesContext(countryFinalizationRuntime.context);
-	} else {
-		disposeWebGl2FinalCountriesContext(countryFinalizationRuntime.context);
-	}
-	countryFinalizationRuntime = null;
 }
 
-function resolveCountryBackend(input: FinalCountryLayerInput): 'webgpu' | 'webgl2' | 'cpu' {
-	if (input.profile === 'webgpu') {
-		return input.webGpuBackend ? 'webgpu' : input.webGl2Backend ? 'webgl2' : 'cpu';
-	}
-	if (input.profile === 'webgl2') {
-		return input.webGl2Backend ? 'webgl2' : input.webGpuBackend ? 'webgpu' : 'cpu';
-	}
-	return 'cpu';
+function resolveKernel(input: FinalCountryLayerInput): CountryComputeKernel | null {
+	const kernel = input.kernel;
+	if (!kernel) return null;
+	if (input.profile === kernel.profile) return kernel;
+	// Profile mismatch — the caller switched profiles since last dispatch
+	return null;
 }
 
-function ensureWebGpuContext(input: FinalCountryLayerInput): WebGpuFinalCountriesContext | null {
-	const backend = input.webGpuBackend;
-	if (!backend) {
-		return null;
-	}
+function ensureContext(input: FinalCountryLayerInput, kernel: CountryComputeKernel) {
 	const signature = geometrySignature(input);
-	if (
-		countryFinalizationRuntime?.backend === 'webgpu' &&
-		countryFinalizationRuntime.device === backend &&
-		countryFinalizationRuntime.signature === signature
-	) {
-		return countryFinalizationRuntime.context;
+	if (cachedKernel?.kernel === kernel && cachedKernel?.signature === signature) {
+		return cachedKernel.context;
 	}
 	disposeCountryFinalizationRuntime();
-	const context = prepareWebGpuFinalCountriesContext(backend, input.countryGeometries);
+	const context = kernel.prepare(input.countryGeometries);
 	if (context) {
-		countryFinalizationRuntime = { backend: 'webgpu', device: backend, signature, context };
+		cachedKernel = { kernel, signature, context };
 	}
 	return context;
 }
 
-function ensureWebGl2Context(input: FinalCountryLayerInput): WebGl2FinalCountriesContext | null {
-	const backend = input.webGl2Backend;
-	if (!backend) {
-		return null;
-	}
-	const signature = geometrySignature(input);
-	if (
-		countryFinalizationRuntime?.backend === 'webgl2' &&
-		countryFinalizationRuntime.gl === backend &&
-		countryFinalizationRuntime.signature === signature
-	) {
-		return countryFinalizationRuntime.context;
-	}
-	disposeCountryFinalizationRuntime();
-	const context = prepareWebGl2FinalCountriesContext(backend, input.countryGeometries);
-	if (context) {
-		countryFinalizationRuntime = { backend: 'webgl2', gl: backend, signature, context };
-	}
-	return context;
+function buildDispatchInput(input: FinalCountryLayerInput): FinalCountriesDispatchInput {
+	return {
+		countryGeometries: input.countryGeometries,
+		datasetKey: input.datasetKey,
+		projectionStart: input.projectionStart,
+		projectionEnd: input.projectionEnd,
+		projectionPercent: input.projectionPercent,
+		projectionStartSettings: input.projectionStartSettings,
+		projectionEndSettings: input.projectionEndSettings,
+		extrusionPercent: input.extrusionPercent,
+	};
 }
 
-function buildCpuFinalCountries(input: FinalCountryLayerInput): FinalCountries {
-	return computeFinalCountriesCpu(
+// ── Public API ────────────────────────────────────────────────────────────
+
+export async function projectFinalCountries(input: FinalCountryLayerInput): Promise<FinalCountriesResult | null> {
+	const kernel = resolveKernel(input);
+
+	if (kernel) {
+		const context = ensureContext(input, kernel);
+		if (context) {
+			const result = await kernel.dispatch(context, buildDispatchInput(input));
+
+			if (result.kind === 'native') {
+				return { kind: 'native', bindableBuffer: result.bindableBuffer };
+			}
+
+			// readback — construct FinalCountries from GPU positions + cached topology
+			const dispatchInput = buildDispatchInput(input);
+			const finalCountries = buildFinalCountriesWithCachedTopology(
+				dispatchInput,
+				result.positions,
+				context.cachedCountryTriangleIndices,
+				context.cachedCountryUvCoordinates,
+			);
+			return { kind: 'cpureadback', finalCountries };
+		}
+	}
+
+	// CPU fallback
+	const finalCountries = computeFinalCountriesCpu(
 		input.countryGeometries,
 		input.projectionStart,
 		input.projectionEnd,
@@ -132,66 +122,6 @@ function buildCpuFinalCountries(input: FinalCountryLayerInput): FinalCountries {
 		input.extrusionPercent,
 		input.datasetKey,
 	);
-}
-
-export type FinalCountriesResult =
-	| { readonly kind: 'cpureadback'; readonly finalCountries: FinalCountries }
-	| { readonly kind: 'native'; readonly bindableBuffer: BindableBuffer };
-
-export async function projectFinalCountries(input: FinalCountryLayerInput): Promise<FinalCountriesResult | null> {
-	const backend = resolveCountryBackend(input);
-
-	if (backend === 'webgpu') {
-		const context = ensureWebGpuContext(input);
-		if (context) {
-			return {
-				kind: 'native',
-				bindableBuffer: (await runWebGpuFinalCountriesPass(context, {
-					countryGeometries: input.countryGeometries,
-					datasetKey: input.datasetKey,
-					projectionStart: input.projectionStart,
-					projectionEnd: input.projectionEnd,
-					projectionPercent: input.projectionPercent,
-					projectionStartSettings: input.projectionStartSettings,
-					projectionEndSettings: input.projectionEndSettings,
-					extrusionPercent: input.extrusionPercent,
-				})).bindableBuffer,
-			};
-		}
-	}
-
-	if (backend === 'webgl2') {
-		const context = ensureWebGl2Context(input);
-		if (context) {
-			const passResult = await runWebGl2FinalCountriesPass(context, {
-				countryGeometries: input.countryGeometries,
-				datasetKey: input.datasetKey,
-				projectionStart: input.projectionStart,
-				projectionEnd: input.projectionEnd,
-				projectionPercent: input.projectionPercent,
-				projectionStartSettings: input.projectionStartSettings,
-				projectionEndSettings: input.projectionEndSettings,
-				extrusionPercent: input.extrusionPercent,
-			});
-			const clampedExtrusionPercent = Math.max(0, Math.min(100, input.extrusionPercent));
-			const extrusionHeightMeters = APP_COUNTRY_EXTRUSION_LIMIT_METERS * (clampedExtrusionPercent / 100);
-			const finalCountries: FinalCountries = {
-				datasetKey: input.datasetKey,
-				projection: {
-					begin: projectionModeToIndex(input.projectionStart),
-					end: projectionModeToIndex(input.projectionEnd),
-					percent: input.projectionPercent,
-				},
-				extrusionHeightMeters,
-				countryVertexPositions: passResult.positions,
-				countryTriangleIndices: context.cachedCountryTriangleIndices,
-				countryUvCoordinates: context.cachedCountryUvCoordinates,
-			};
-			return { kind: 'cpureadback', finalCountries };
-		}
-	}
-
-	const finalCountries = buildCpuFinalCountries(input);
 	return { kind: 'cpureadback', finalCountries };
 }
 

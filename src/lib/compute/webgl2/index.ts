@@ -2,7 +2,6 @@ export * from './backend';
 export * from './boundary';
 export * from './buffers';
 export * from './cone';
-export * from './passes/final-countries';
 export * from './pass-bindings';
 export * from './pass-utils';
 export * from './programs';

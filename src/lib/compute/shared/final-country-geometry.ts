@@ -8,6 +8,12 @@ import {
 import type { CountryRenderPreGeometry } from '$lib/domain/geojson';
 import type { FinalCountries } from '$lib/domain/precompute';
 import type { ProjectionPair } from '$lib/domain/precompute';
+import { EARTH_RADIUS_METERS } from '$lib/compute/shared/constants';
+import {
+	packProjectionDualSettingsUniformBlock,
+	toProjectionSettingsUniformInput,
+} from '$lib/compute/shared/projection-uniforms';
+import type { FinalCountriesDispatchInput } from '$lib/compute/backends/compute-backend';
 
 /** Input contract used by the country finalization kernels. */
 export interface FinalCountryGeometryInput {
@@ -138,6 +144,69 @@ export function buildFinalCountriesWithCachedTopology(
 
 function clampPercent(value: number): number {
 	return Math.max(0, Math.min(100, value));
+}
+
+// ── Shared kernel helpers (used by both WebGPU and WebGL2 passes) ──────────
+
+/** Float count of the shared dual-projection uniform block (6 vec4s). */
+export const COUNTRY_UNIFORM_FLOAT_COUNT = 24;
+
+/**
+ * Packs all country vertex data into a flat `Float32Array` with a 4-float
+ * stride per vertex: `[longitude, latitude, z, isExtruded]`.
+ *
+ * Shared by both WebGPU (storage buffer upload) and WebGL2 (RGBA32F texture).
+ */
+export function buildCountryVertexPayload(
+	countryGeometries: readonly CountryRenderPreGeometry[],
+): Float32Array {
+	const totalVertices = countryGeometries.reduce((sum, g) => sum + g.vertices.length / 3, 0);
+	const payload = new Float32Array(totalVertices * 4);
+	let offset = 0;
+	for (const geometry of countryGeometries) {
+		const vertexCount = geometry.vertices.length / 3;
+		const bottomVertexCount = geometry.bottomVertexCount;
+		for (let index = 0; index < vertexCount; index += 1) {
+			const base = index * 3;
+			payload[offset++] = geometry.vertices[base] ?? 0;
+			payload[offset++] = geometry.vertices[base + 1] ?? 0;
+			payload[offset++] = geometry.vertices[base + 2] ?? 0;
+			payload[offset++] = index >= bottomVertexCount ? 1 : 0;
+		}
+	}
+	return payload;
+}
+
+/**
+ * Builds the 24-float uniform block consumed by both the WGSL and GLSL
+ * final-country kernels.
+ *
+ * Layout (6 `vec4`s):
+ * - `[0..3]` totalVertices, earthRadius, extrusionHeight, globeRadius
+ * - `[4..7]` projectionInit, projectionEnd, projectionPercent, globeRadius
+ * - `[8..15]` start reference + standardParallels + zCoeff
+ * - `[16..23]` end reference + standardParallels + zCoeff
+ */
+export function buildCountryUniformBlock(input: FinalCountriesDispatchInput): Float32Array {
+	const totalVertices = input.countryGeometries.reduce(
+		(sum, g) => sum + g.vertices.length / 3,
+		0,
+	);
+	const extrusionHeightMeters =
+		APP_COUNTRY_EXTRUSION_LIMIT_METERS * (Math.max(0, Math.min(100, input.extrusionPercent)) / 100);
+	return packProjectionDualSettingsUniformBlock(
+		[totalVertices, EARTH_RADIUS_METERS, extrusionHeightMeters, input.projectionStartSettings.globeRadius],
+		{
+			projectionInit: projectionModeToIndex(input.projectionStart),
+			projectionEnd: projectionModeToIndex(input.projectionEnd),
+			projectionPercent: input.projectionPercent,
+			globeRadius: input.projectionStartSettings.globeRadius,
+		},
+		{
+			start: toProjectionSettingsUniformInput(input.projectionStartSettings),
+			end: toProjectionSettingsUniformInput(input.projectionEndSettings),
+		},
+	);
 }
 
 /**

@@ -4,11 +4,27 @@ import { Constants } from '@babylonjs/core/Engines/constants';
 import type { WebGPUEngine } from '@babylonjs/core/Engines/webgpuEngine';
 import type { ComputeBindingMapping } from '@babylonjs/core/Engines/Extensions/engine.computeShader.pure';
 import type { BindableBuffer } from './types';
+import type {
+	CountryComputeKernel,
+	FinalCountriesDispatchInput,
+	FinalCountriesDispatchResult,
+	PreparedCountryContext,
+} from './compute-backend';
+import {
+	buildCountryUniformBlock,
+	buildCountryVertexPayload,
+	flattenCountryIndices,
+	flattenCountryUvs,
+} from '$lib/compute/shared/final-country-geometry';
+import finalCountriesShaderSource from '$lib/compute/kernels/final-countries/webgpu.wgsl?raw';
+import sharedProjectionWebGpuShaderSource from '$lib/compute/kernels/shared/projection/webgpu.wgsl?raw';
 
 // Register WebGPU compute shader extensions (side-effect barrel import)
 import '@babylonjs/core/Engines/WebGPU/Extensions/engine.computeShader';
 
-/** Description of a persistent WebGPU compute kernel backed by a Babylon ComputeShader. */
+// ── Public types ──────────────────────────────────────────────────────────
+
+/** Description of a persistent WebGPU compute kernel. */
 export interface WebGpuKernelDescriptor {
 	readonly name: string;
 	readonly wgsl: string;
@@ -16,16 +32,27 @@ export interface WebGpuKernelDescriptor {
 	readonly entryPoint?: string;
 }
 
+// ── Internal context ──────────────────────────────────────────────────────
+
+interface WebGpuCountryResources {
+	readonly computeShader: ComputeShader;
+	readonly inputStorage: StorageBuffer;
+	readonly uniformStorage: StorageBuffer;
+	readonly outputStorage: StorageBuffer;
+}
+
+export interface WebGpuCountryContext extends PreparedCountryContext {
+	readonly resources: WebGpuCountryResources;
+}
+
+// ── Backend ───────────────────────────────────────────────────────────────
+
 /**
  * WebGPU compute backend. Hosts `ComputeShader` kernels on the renderer's own
  * `WebGPUEngine` (shared device) and produces `StorageBuffer`s that Babylon can
  * bind directly as vertex buffers, removing the compute→render readback.
- *
- * The backend only owns the boilerplate (shader compilation, storage-buffer
- * allocation, binding). Kernel WGSL sources and binding layouts are provided by
- * the callers (final-countries in R4, cones/curves later).
  */
-export class WebGpuComputeBackend {
+export class WebGpuComputeBackend implements CountryComputeKernel {
 	readonly profile = 'webgpu' as const;
 
 	constructor(private readonly engine: WebGPUEngine) {}
@@ -34,7 +61,8 @@ export class WebGpuComputeBackend {
 		return this.engine;
 	}
 
-	/** Allocates a storage buffer that is also readable as a vertex buffer. */
+	// ── Raw buffer / shader factory (reusable by future kernels) ───────────
+
 	createVertexStorageBuffer(byteLength: number, label?: string): StorageBuffer {
 		return new StorageBuffer(
 			this.engine,
@@ -46,7 +74,6 @@ export class WebGpuComputeBackend {
 		);
 	}
 
-	/** Compiles a WGSL kernel into a persistent ComputeShader. */
 	createComputeShader(descriptor: WebGpuKernelDescriptor): ComputeShader {
 		return new ComputeShader(
 			descriptor.name,
@@ -59,8 +86,97 @@ export class WebGpuComputeBackend {
 		);
 	}
 
-	/** Wraps a computed storage buffer as a directly bindable output. */
-	asBindable(storageBuffer: StorageBuffer, vertexCount: number): BindableBuffer {
-		return { kind: 'native', dataBuffer: storageBuffer.getBuffer(), vertexCount };
+	// ── CountryComputeKernel implementation ────────────────────────────────
+
+	prepare(geometries: readonly import('$lib/domain/geojson').CountryRenderPreGeometry[]): WebGpuCountryContext | null {
+		const vertexPayload = buildCountryVertexPayload(geometries);
+		if (vertexPayload.length === 0) {
+			return null;
+		}
+
+		const vertexCount = vertexPayload.length / 4;
+		const inputStorage = new StorageBuffer(
+			this.engine,
+			vertexPayload.byteLength,
+			Constants.BUFFER_CREATIONFLAG_STORAGE | Constants.BUFFER_CREATIONFLAG_WRITE,
+			'final-countries-input',
+		);
+		inputStorage.update(vertexPayload);
+
+		const uniformStorage = new StorageBuffer(
+			this.engine,
+			24 * Float32Array.BYTES_PER_ELEMENT,
+			Constants.BUFFER_CREATIONFLAG_STORAGE | Constants.BUFFER_CREATIONFLAG_WRITE,
+			'final-countries-uniforms',
+		);
+
+		const outputStorage = this.createVertexStorageBuffer(
+			vertexCount * 3 * Float32Array.BYTES_PER_ELEMENT,
+			'final-countries-output',
+		);
+
+		const computeShader = this.createComputeShader({
+			name: 'final-countries',
+			wgsl: [sharedProjectionWebGpuShaderSource, finalCountriesShaderSource].join('\n'),
+			bindingsMapping: {
+				input_vertices: { group: 0, binding: 0 },
+				uniforms: { group: 0, binding: 1 },
+				output_vertices: { group: 0, binding: 2 },
+			},
+		});
+
+		const resources: WebGpuCountryResources = { computeShader, inputStorage, uniformStorage, outputStorage };
+
+		return {
+			vertexCount,
+			resources,
+			cachedCountryTriangleIndices: flattenCountryIndices(geometries),
+			cachedCountryUvCoordinates: flattenCountryUvs(geometries),
+		};
+	}
+
+	dispose(context: PreparedCountryContext): void {
+		const ctx = context as WebGpuCountryContext;
+		ctx.resources.inputStorage.dispose();
+		ctx.resources.uniformStorage.dispose();
+		ctx.resources.outputStorage.dispose();
+	}
+
+	async dispatch(
+		context: PreparedCountryContext,
+		input: FinalCountriesDispatchInput,
+	): Promise<FinalCountriesDispatchResult> {
+		const ctx = context as WebGpuCountryContext;
+		const cs = ctx.resources.computeShader;
+
+		ctx.resources.uniformStorage.update(buildCountryUniformBlock(input));
+
+		cs.setStorageBuffer('input_vertices', ctx.resources.inputStorage);
+		cs.setStorageBuffer('uniforms', ctx.resources.uniformStorage);
+		cs.setStorageBuffer('output_vertices', ctx.resources.outputStorage);
+
+		if (!cs.isReady()) {
+			await new Promise<void>((resolve, reject) => {
+				let waited = 0;
+				const poll = () => {
+					if (cs.isReady()) { resolve(); return; }
+					waited += 50;
+					if (waited > 10_000) { reject(new Error('Compute shader not ready after 10 s')); return; }
+					setTimeout(poll, 50);
+				};
+				poll();
+			});
+		}
+
+		if (!cs.dispatch(Math.max(Math.ceil(ctx.vertexCount / 64), 1), 1, 1)) {
+			throw new Error('WebGPU final-countries dispatch failed');
+		}
+
+		const bindableBuffer: BindableBuffer = {
+			kind: 'native',
+			dataBuffer: ctx.resources.outputStorage.getBuffer(),
+			vertexCount: ctx.vertexCount * 3,
+		};
+		return { kind: 'native', bindableBuffer };
 	}
 }
