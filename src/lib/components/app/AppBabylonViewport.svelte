@@ -13,7 +13,7 @@
 	import type { CountryRenderPreGeometry } from '$lib/domain/geojson';
 	import type { FinalCountries } from '$lib/domain/precompute';
 	import { createCountrySyntheticTexture } from './country-texture';
-	import { createBabylonEngine } from '$lib/compute/backends/engine-factory';
+	import { createBabylonEngine, BabylonEngineRegistry } from '$lib/compute/backends/engine-factory';
 	import type { BabylonEngineHandle } from '$lib/compute/backends/types';
 	type BabylonEngine = import('@babylonjs/core/Engines/abstractEngine').AbstractEngine;
 	type BabylonScene = import('@babylonjs/core/scene').Scene;
@@ -60,10 +60,13 @@
 		source: CountryRenderPreGeometry;
 	};
 
+	const engineRegistry = new BabylonEngineRegistry();
+
 	let host: HTMLElement | null = null;
 	let canvas: HTMLCanvasElement | null = null;
 	let engineHandle: BabylonEngineHandle | null = null;
 	let engine: BabylonEngine | null = null;
+	let currentProfile: string | null = null;
 	let scene: BabylonScene | null = null;
 	let babylon: BabylonModule | null = null;
 	let sceneReady = false;
@@ -82,6 +85,8 @@
 	let resizeObserver: ResizeObserver | null = null;
 	let lastCountryBufferSignature: string | null = null;
 	let countryReplayCount = 0;
+	let cancelled = false;
+	let switchInProgress = false;
 
 	function disposeCityArtifacts(): void {
 		for (const artifact of cityArtifacts) {
@@ -185,6 +190,96 @@
 			webGl2Context: webGl2ContextValue,
 			webGpuDevice: webGpuDeviceValue,
 		});
+	}
+
+	function warmSecondaryProfile(primaryProfile: string): void {
+		if (typeof OffscreenCanvas === 'undefined' || typeof requestIdleCallback === 'undefined') return;
+		const secondary: 'webgl2' | 'webgpu' = primaryProfile === 'webgpu' ? 'webgl2' : 'webgpu';
+		requestIdleCallback(() => {
+			try {
+				const offscreen = new OffscreenCanvas(1, 1);
+				void engineRegistry.obtain(secondary, offscreen);
+			} catch {
+				/* warm-up is optional */
+			}
+		}, { timeout: 3000 });
+	}
+
+	async function switchProfile(newProfile: string): Promise<void> {
+		if (switchInProgress || !canvas || !engine || !babylon || cancelled) return;
+		switchInProgress = true;
+		try {
+			engine.stopRenderLoop();
+			sceneReady = false;
+			disposeCountryLayer();
+			disposeCityArtifacts();
+			disposeCountryFinalizationRuntime();
+			scene?.dispose();
+			scene = null;
+
+			if (newProfile === 'webgpu') {
+				const handle = await engineRegistry.reassign('webgpu', canvas);
+				engineHandle = handle;
+				engine = handle.engine;
+				webgl2Context = null;
+			} else {
+				const contextOptions = {
+					antialias: true,
+					alpha: true,
+					stencil: true,
+					preserveDrawingBuffer: true,
+				};
+				webgl2Context = canvas.getContext('webgl2', contextOptions) as WebGL2RenderingContext | null;
+				const webgl1Context = webgl2Context
+					? null
+					: (canvas.getContext('webgl', contextOptions) ??
+							canvas.getContext('experimental-webgl', contextOptions)) as WebGLRenderingContext | null;
+				if (!webgl2Context && !webgl1Context) {
+					status = `Profile switch to ${newProfile} failed: no WebGL context.`;
+					return;
+				}
+				const handle = await engineRegistry.reassign('webgl2', canvas);
+				engineHandle = handle;
+				engine = handle.engine;
+			}
+
+			scene = new babylon.Scene(engine);
+			scene.clearColor = new babylon.Color4(0.02, 0.05, 0.07, 1);
+
+			const camera = new babylon.ArcRotateCamera(
+				'app-babylon-camera',
+				Math.PI / 2.2,
+				Math.PI / 2.7,
+				3.3,
+				babylon.Vector3.Zero(),
+				scene,
+			);
+			camera.attachControl(canvas, true);
+			camera.beta = Math.PI / 3.1;
+			camera.lowerBetaLimit = 0.25;
+			camera.upperBetaLimit = Math.PI - 0.25;
+			camera.lowerRadiusLimit = 1.8;
+			camera.upperRadiusLimit = 8;
+			camera.wheelPrecision = 55;
+			camera.panningSensibility = 0;
+
+			const light = new babylon.HemisphericLight('app-babylon-light', new babylon.Vector3(0, 1, 0), scene);
+			light.intensity = 0.95;
+
+			status = newProfile === 'webgpu' ? 'Babylon scene ready on WebGPU.' : 'Babylon scene ready on WebGL2.';
+			currentProfile = activeProfile;
+			sceneReady = true;
+
+			engine.runRenderLoop(() => {
+				scene?.render();
+			});
+
+			if (!dataset) {
+				void syncViewport(dataset);
+			}
+		} finally {
+			switchInProgress = false;
+		}
 	}
 
 	function createLabelPlane(
@@ -453,9 +548,11 @@
 		applyCountryMaterialOpacity();
 	}
 
-	onMount(() => {
-		let cancelled = false;
+	$: if (activeProfile && activeProfile !== currentProfile && engine && babylon && currentProfile !== null) {
+		void switchProfile(activeProfile);
+	}
 
+	onMount(() => {
 		const cleanup = (): void => {
 			sceneReady = false;
 			resizeObserver?.disconnect();
@@ -464,7 +561,7 @@
 			disposeCityArtifacts();
 			engine?.stopRenderLoop();
 			scene?.dispose();
-			engineHandle?.dispose();
+			engineRegistry.dispose();
 			engineHandle = null;
 			scene = null;
 			engine = null;
@@ -536,8 +633,9 @@
 					Vector3: vectorModule.Vector3,
 				};
 
-				if (resolveFinalCountryProfile() === 'webgpu') {
-					const handle = await createBabylonEngine('webgpu', canvas);
+				const initialProfile = resolveFinalCountryProfile();
+				if (initialProfile === 'webgpu') {
+					const handle = await engineRegistry.obtain('webgpu', canvas);
 					engineHandle = handle;
 					engine = handle.engine;
 					webgl2Context = null;
@@ -563,7 +661,7 @@
 					webgl2Available = Boolean(webgl2Context);
 					webgl1Available = !webgl2Available && Boolean(webgl1Context);
 
-					const handle = await createBabylonEngine('webgl2', canvas);
+					const handle = await engineRegistry.obtain('webgl2', canvas);
 					engineHandle = handle;
 					engine = handle.engine;
 				}
@@ -591,8 +689,9 @@
 				const light = new babylon.HemisphericLight('app-babylon-light', new babylon.Vector3(0, 1, 0), scene);
 				light.intensity = 0.95;
 
+				currentProfile = activeProfile;
 				sceneReady = true;
-				status = resolveFinalCountryProfile() === 'webgpu'
+				status = initialProfile === 'webgpu'
 					? 'Babylon scene ready on WebGPU.'
 					: support.webgl2
 						? 'Babylon scene ready on WebGL2.'
@@ -609,6 +708,8 @@
 				engine.runRenderLoop(() => {
 					scene?.render();
 				});
+
+				warmSecondaryProfile(initialProfile);
 			} catch (error) {
 				status = `Babylon viewport initialization failed: ${
 					error instanceof Error ? error.message : String(error)

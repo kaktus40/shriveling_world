@@ -89,6 +89,22 @@ export class BabylonEngineRegistry {
 		return handle;
 	}
 
+	/** Replaces the handle for a profile with a fresh engine on the given canvas.
+	 *  Disposes the previous handle, if one exists. */
+	async reassign(
+		profile: ComputeBackendProfile,
+		canvas: HTMLCanvasElement | OffscreenCanvas,
+	): Promise<BabylonEngineHandle> {
+		const existing = this.handles.get(profile);
+		if (existing) {
+			existing.dispose();
+			this.handles.delete(profile);
+		}
+		const handle = await this.factory(profile, canvas);
+		this.handles.set(profile, handle);
+		return handle;
+	}
+
 	/** Returns the already-created handle for the profile, if any. */
 	get(profile: ComputeBackendProfile): BabylonEngineHandle | undefined {
 		return this.handles.get(profile);

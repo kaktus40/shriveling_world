@@ -1,6 +1,6 @@
 # Lot R — Spécification : unification compute ↔ rendu via le moteur Babylon
 
-Statut : **en cours** (R0 terminé, R1 terminé, R2 terminé, R3 suivant). À réaliser
+Statut : **en cours** (R0–R3 terminés, R4 suivant). À réaliser
 avant le Lot C5 (cones), dont il est le bénéficiaire principal. Les pays (Lot P)
 en sont le premier client de validation.
 
@@ -169,7 +169,13 @@ Boundary de reset = **premier stage GPU** (boundary raycast / static-town).
   principal ; `engineHandle` assure le dispose propre.*
 - **R3** — Refactor lifecycle viewport : engines persistants, switch =
   reset compute-GPU + meshes + recompute sur l'engine cible, matières /
-  `DynamicTexture` pays validées en `WebGPUEngine`.
+  `DynamicTexture` pays validées en `WebGPUEngine`. ✓ *Terminé :
+  `BabylonEngineRegistry` remplace `createBabylonEngine` direct ; la vue
+  utilise `obtain`/`reassign` pour créer ou recréer l'engine actif ;
+  `switchProfile` arrête l'ancienne scène, obtient le moteur cible via le
+  registre, recrée la scène/caméra/lumière ; le watcher réactif `$:`
+  détecte les changements de `activeProfile` après l'init ; `warmSecondaryProfile`
+  précrée l'engine non-actif en `requestIdleCallback` sur `OffscreenCanvas`.*
 - **R4** — Pays comme premier client : `final-countries` en `ComputeShader` →
   `StorageBuffer` bindé directement ; parité vs oracle CPU ; readback webgpu
   supprimé.

@@ -575,7 +575,7 @@ Sub-lots:
 - [x] **R2** Retire the separate compute contexts (`ensureComputeWebGl2Context`,
       `computeCanvas`, standalone `ensureWebGpuDevice`); compute hosted by the
       renderer engine.
-- [ ] **R3** Viewport lifecycle refactor: persistent engines, switch = reset
+- [x] **R3** Viewport lifecycle refactor: persistent engines, switch = reset
       compute-GPU + meshes + recompute on the target engine; validate country
       materials and `DynamicTexture` under `WebGPUEngine`.
 - [ ] **R4** Country path as first client: `final-countries` via `ComputeShader`
