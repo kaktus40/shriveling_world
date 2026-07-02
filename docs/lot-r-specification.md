@@ -1,6 +1,6 @@
 # Lot R — Spécification : unification compute ↔ rendu via le moteur Babylon
 
-Statut : **en cours** (R0–R3 terminés, R4 suivant). À réaliser
+Statut : **en cours** (R0–R4 terminés, R5 suivant). À réaliser
 avant le Lot C5 (cones), dont il est le bénéficiaire principal. Les pays (Lot P)
 en sont le premier client de validation.
 
@@ -178,7 +178,13 @@ Boundary de reset = **premier stage GPU** (boundary raycast / static-town).
   précrée l'engine non-actif en `requestIdleCallback` sur `OffscreenCanvas`.*
 - **R4** — Pays comme premier client : `final-countries` en `ComputeShader` →
   `StorageBuffer` bindé directement ; parité vs oracle CPU ; readback webgpu
-  supprimé.
+  supprimé. ✓ *Terminé : WGSL `var<uniform>` → `var<storage,read>` ; pass réécrite
+  via `WebGpuComputeBackend` ; `projectFinalCountries` retourne une union
+  discriminée `cpureadback`|`native` ; `setupCountryLayer` crée des `VertexBuffer`
+  par pays partageant le `DataBuffer` natif (zero-copy, auto-update sur les
+  dispatches suivants) ; cache du `WebGpuComputeBackend` par cycle de vie
+  d'engine ; canvas remplacé par `{#key}` + `tick()` pour le switch de profil
+  (contournement du verrou du contexte canvas).*
 - **R5** — `WebGl2Backend` : transform-feedback raw sur le contexte GL du moteur
   (gestion rigoureuse de l'état GL : save/restore).
 - **R6** — Tests & parité : webgpu-direct vs oracle CPU (zéro vertex manquant) ;

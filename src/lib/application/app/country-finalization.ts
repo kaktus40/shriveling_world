@@ -15,6 +15,8 @@ import {
 } from '$lib/compute/webgpu/passes/final-countries';
 import type { WebGl2FinalCountriesContext } from '$lib/compute/webgl2/passes/final-countries/buffers';
 import type { WebGpuFinalCountriesContext } from '$lib/compute/webgpu/passes/final-countries/buffers';
+import type { WebGpuComputeBackend } from '$lib/compute/backends/webgpu-backend';
+import type { BindableBuffer } from '$lib/compute/backends/types';
 
 /** Final-country runtime profiles supported by the application shell. */
 export type FinalCountryRuntimeProfile = 'cpu' | 'webgl2' | 'webgpu';
@@ -31,13 +33,13 @@ export interface FinalCountryLayerInput {
 	readonly projectionEndSettings: ProjectionSettings;
 	readonly extrusionPercent: number;
 	readonly webGl2Context?: WebGL2RenderingContext | null;
-	readonly webGpuDevice?: GPUDevice | null;
+	readonly webGpuBackend?: WebGpuComputeBackend | null;
 }
 
 type CountryFinalizationRuntime =
 	| {
 			readonly backend: 'webgpu';
-			readonly device: GPUDevice;
+			readonly device: WebGpuComputeBackend;
 			readonly signature: string;
 			readonly context: WebGpuFinalCountriesContext;
 	  }
@@ -70,31 +72,31 @@ export function disposeCountryFinalizationRuntime(): void {
 
 function resolveCountryBackend(input: FinalCountryLayerInput): 'webgpu' | 'webgl2' | 'cpu' {
 	if (input.profile === 'webgpu') {
-		return input.webGpuDevice ? 'webgpu' : input.webGl2Context ? 'webgl2' : 'cpu';
+		return input.webGpuBackend ? 'webgpu' : input.webGl2Context ? 'webgl2' : 'cpu';
 	}
 	if (input.profile === 'webgl2') {
-		return input.webGl2Context ? 'webgl2' : input.webGpuDevice ? 'webgpu' : 'cpu';
+		return input.webGl2Context ? 'webgl2' : input.webGpuBackend ? 'webgpu' : 'cpu';
 	}
 	return 'cpu';
 }
 
 function ensureWebGpuContext(input: FinalCountryLayerInput): WebGpuFinalCountriesContext | null {
-	const device = input.webGpuDevice;
-	if (!device) {
+	const backend = input.webGpuBackend;
+	if (!backend) {
 		return null;
 	}
 	const signature = geometrySignature(input);
 	if (
 		countryFinalizationRuntime?.backend === 'webgpu' &&
-		countryFinalizationRuntime.device === device &&
+		countryFinalizationRuntime.device === backend &&
 		countryFinalizationRuntime.signature === signature
 	) {
 		return countryFinalizationRuntime.context;
 	}
 	disposeCountryFinalizationRuntime();
-	const context = prepareWebGpuFinalCountriesContext(device, input.countryGeometries);
+	const context = prepareWebGpuFinalCountriesContext(backend, input.countryGeometries);
 	if (context) {
-		countryFinalizationRuntime = { backend: 'webgpu', device, signature, context };
+		countryFinalizationRuntime = { backend: 'webgpu', device: backend, signature, context };
 	}
 	return context;
 }
@@ -133,30 +135,33 @@ function buildCpuFinalCountries(input: FinalCountryLayerInput): FinalCountries {
 	);
 }
 
+export type FinalCountriesResult =
+	| { readonly kind: 'cpureadback'; readonly finalCountries: FinalCountries }
+	| { readonly kind: 'native'; readonly bindableBuffer: BindableBuffer };
+
 /**
- * Finalizes the country layer through the persistent GPU backend when available.
- *
- * GPU resources are allocated once per dataset and reused across projection and
- * extrusion replays. A dataset change resets the runtime. The stable indices
- * and UVs are untouched; only vertex positions are replayed for the active mix.
+ * Finalizes the country layer. Returns per-country readback for CPU/WebGL2
+ * or a native BindableBuffer for WebGPU for direct mesh binding.
  */
-export async function projectFinalCountries(input: FinalCountryLayerInput): Promise<FinalCountries> {
+export async function projectFinalCountries(input: FinalCountryLayerInput): Promise<FinalCountriesResult | null> {
 	const backend = resolveCountryBackend(input);
 
 	if (backend === 'webgpu') {
 		const context = ensureWebGpuContext(input);
 		if (context) {
-			const result = await runWebGpuFinalCountriesPass(context, {
-				countryGeometries: input.countryGeometries,
-				datasetKey: input.datasetKey,
-				projectionStart: input.projectionStart,
-				projectionEnd: input.projectionEnd,
-				projectionPercent: input.projectionPercent,
-				projectionStartSettings: input.projectionStartSettings,
-				projectionEndSettings: input.projectionEndSettings,
-				extrusionPercent: input.extrusionPercent,
-			});
-			return result.finalCountries;
+			return {
+				kind: 'native',
+				bindableBuffer: (await runWebGpuFinalCountriesPass(context, {
+					countryGeometries: input.countryGeometries,
+					datasetKey: input.datasetKey,
+					projectionStart: input.projectionStart,
+					projectionEnd: input.projectionEnd,
+					projectionPercent: input.projectionPercent,
+					projectionStartSettings: input.projectionStartSettings,
+					projectionEndSettings: input.projectionEndSettings,
+					extrusionPercent: input.extrusionPercent,
+				})).bindableBuffer,
+			};
 		}
 	}
 
@@ -173,18 +178,16 @@ export async function projectFinalCountries(input: FinalCountryLayerInput): Prom
 				projectionEndSettings: input.projectionEndSettings,
 				extrusionPercent: input.extrusionPercent,
 			});
-			return result.finalCountries;
+			return { kind: 'cpureadback', finalCountries: result.finalCountries };
 		}
 	}
 
-	return buildCpuFinalCountries(input);
+	const finalCountries = buildCpuFinalCountries(input);
+	return { kind: 'cpureadback', finalCountries };
 }
 
 /**
  * Finalizes one prepared country geometry for rendering.
- *
- * The stable topology contract stays untouched: indices and UVs are preserved
- * by the caller and only vertex positions are replayed here.
  */
 export function projectFinalCountryGeometry(input: FinalCountryGeometryInput) {
 	return finalizeCountryGeometry(input);

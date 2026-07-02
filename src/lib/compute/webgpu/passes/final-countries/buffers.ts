@@ -1,20 +1,19 @@
+import type { ComputeShader } from '@babylonjs/core/Compute/computeShader';
+import type { StorageBuffer } from '@babylonjs/core/Buffers/storageBuffer';
 import type { ProjectionSettings } from '$lib/application/app/projection';
 import type { CountryRenderPreGeometry } from '$lib/domain/geojson';
-import type { FinalCountries } from '$lib/domain/precompute';
+import type { BindableBuffer } from '$lib/compute/backends/types';
 import type { FinalCountriesContractInput } from '../../../shared/final-country-geometry';
 
 /**
  * Static WebGPU resources allocated once per dataset for the final-country
- * kernel. Kept alive across projection and extrusion replays.
+ * kernel, using Babylon's ComputeShader + StorageBuffer.
  */
 export interface WebGpuFinalCountriesContext {
-	readonly device: GPUDevice;
-	readonly shaderModule: GPUShaderModule;
-	readonly pipeline: GPUComputePipeline;
-	readonly inputVertices: GPUBuffer;
-	readonly uniformBuffer: GPUBuffer;
-	readonly outputVertices: GPUBuffer;
-	readonly bindGroup: GPUBindGroup;
+	readonly computeShader: ComputeShader;
+	readonly inputStorage: StorageBuffer;
+	readonly uniformStorage: StorageBuffer;
+	readonly outputStorage: StorageBuffer;
 	readonly vertexCount: number;
 	readonly countryGeometries: readonly CountryRenderPreGeometry[];
 	readonly cachedCountryTriangleIndices: Uint32Array;
@@ -29,5 +28,5 @@ export interface WebGpuFinalCountriesDispatchInput extends FinalCountriesContrac
 
 /** Output contract for the WebGPU final-country kernel. */
 export interface WebGpuFinalCountriesPassResult {
-	readonly finalCountries: FinalCountries;
+	readonly bindableBuffer: BindableBuffer;
 }

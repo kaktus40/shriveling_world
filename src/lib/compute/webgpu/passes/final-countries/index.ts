@@ -1,18 +1,12 @@
+import { Constants } from '@babylonjs/core/Engines/constants';
+import { StorageBuffer } from '@babylonjs/core/Buffers/storageBuffer';
+import type { ComputeShader } from '@babylonjs/core/Compute/computeShader';
+import type { WebGpuComputeBackend } from '$lib/compute/backends/webgpu-backend';
 import finalCountriesShaderSource from '../../../kernels/final-countries/webgpu.wgsl?raw';
 import sharedProjectionWebGpuShaderSource from '../../../kernels/shared/projection/webgpu.wgsl?raw';
 import { APP_COUNTRY_EXTRUSION_LIMIT_METERS } from '$lib/application/app/geometry';
 import type { CountryRenderPreGeometry } from '$lib/domain/geojson';
-import { buildFinalCountriesWithCachedTopology, flattenCountryIndices, flattenCountryUvs, projectionModeToIndex } from '../../../shared/final-country-geometry';
-import {
-	createAndWriteWebGpuBuffer,
-	createWebGpuBindGroup,
-	createWebGpuBuffer,
-	createWebGpuComputePipeline,
-	createWebGpuShaderModule,
-	dispatchWebGpuComputePass,
-	WEBGPU_BUFFER_USAGE,
-	readBackFloat32Buffer,
-} from '../../../gpu/runtime';
+import { flattenCountryIndices, flattenCountryUvs, projectionModeToIndex } from '../../../shared/final-country-geometry';
 import {
 	packProjectionDualSettingsUniformBlock,
 	toProjectionSettingsUniformInput,
@@ -71,50 +65,57 @@ function buildCountryUniformBlock(input: WebGpuFinalCountriesDispatchInput): Flo
 }
 
 /**
- * Allocates the persistent WebGPU resources for the final-country kernel.
- * Returns null when the dataset has no country vertices.
+ * Allocates persistent WebGPU resources for the final-country kernel via the
+ * Babylon ComputeShader + StorageBuffer API. Returns null when the dataset
+ * has no country vertices.
  */
 export function prepareWebGpuFinalCountriesContext(
-	device: GPUDevice,
+	backend: WebGpuComputeBackend,
 	countryGeometries: readonly CountryRenderPreGeometry[],
 ): WebGpuFinalCountriesContext | null {
 	const vertexPayload = buildVertexPayload(countryGeometries);
 	if (vertexPayload.length === 0) {
 		return null;
 	}
-	const shaderModule = createWebGpuShaderModule(
-		device,
-		[sharedProjectionWebGpuShaderSource, finalCountriesShaderSource].join('\n'),
+
+	const engine = backend.getEngine();
+	const inputSize = vertexPayload.byteLength;
+	const uniformSize = COUNTRY_UNIFORM_FLOAT_COUNT * Float32Array.BYTES_PER_ELEMENT;
+	const outputFloatCount = (vertexPayload.length / 4) * 3;
+	const outputSize = outputFloatCount * Float32Array.BYTES_PER_ELEMENT;
+
+	const inputStorage = new StorageBuffer(
+		engine,
+		inputSize,
+		Constants.BUFFER_CREATIONFLAG_STORAGE | Constants.BUFFER_CREATIONFLAG_WRITE,
+		'final-countries-input',
 	);
-	const pipeline = createWebGpuComputePipeline(device, shaderModule);
-	const inputVertices = createAndWriteWebGpuBuffer(
-		device,
-		WEBGPU_BUFFER_USAGE.STORAGE | WEBGPU_BUFFER_USAGE.COPY_SRC,
-		vertexPayload,
+	inputStorage.update(vertexPayload);
+
+	const uniformStorage = new StorageBuffer(
+		engine,
+		uniformSize,
+		Constants.BUFFER_CREATIONFLAG_STORAGE | Constants.BUFFER_CREATIONFLAG_WRITE,
+		'final-countries-uniforms',
 	);
-	const uniformBuffer = createWebGpuBuffer(
-		device,
-		COUNTRY_UNIFORM_FLOAT_COUNT * Float32Array.BYTES_PER_ELEMENT,
-		WEBGPU_BUFFER_USAGE.UNIFORM | WEBGPU_BUFFER_USAGE.COPY_DST,
-	);
-	const outputVertices = createWebGpuBuffer(
-		device,
-		(vertexPayload.length / 4) * 3 * Float32Array.BYTES_PER_ELEMENT,
-		WEBGPU_BUFFER_USAGE.STORAGE | WEBGPU_BUFFER_USAGE.COPY_SRC,
-	);
-	const bindGroup = createWebGpuBindGroup(device, pipeline, [
-		{ binding: 0, buffer: inputVertices },
-		{ binding: 1, buffer: uniformBuffer },
-		{ binding: 2, buffer: outputVertices },
-	]);
+
+	const outputStorage = backend.createVertexStorageBuffer(outputSize, 'final-countries-output');
+
+	const computeShader = backend.createComputeShader({
+		name: 'final-countries',
+		wgsl: [sharedProjectionWebGpuShaderSource, finalCountriesShaderSource].join('\n'),
+		bindingsMapping: {
+			input_vertices: { group: 0, binding: 0 },
+			uniforms: { group: 0, binding: 1 },
+			output_vertices: { group: 0, binding: 2 },
+		},
+	});
+
 	return {
-		device,
-		shaderModule,
-		pipeline,
-		inputVertices,
-		uniformBuffer,
-		outputVertices,
-		bindGroup,
+		computeShader,
+		inputStorage,
+		uniformStorage,
+		outputStorage,
 		vertexCount: vertexPayload.length / 4,
 		countryGeometries,
 		cachedCountryTriangleIndices: flattenCountryIndices(countryGeometries),
@@ -127,38 +128,47 @@ export function disposeWebGpuFinalCountriesContext(context: WebGpuFinalCountries
 	if (!context) {
 		return;
 	}
-	context.inputVertices.destroy();
-	context.uniformBuffer.destroy();
-	context.outputVertices.destroy();
+	context.inputStorage.dispose();
+	context.uniformStorage.dispose();
+	context.outputStorage.dispose();
 }
 
 /**
  * Rewrites the projection uniforms, dispatches the persistent WebGPU
- * final-country kernel, and reads back Babylon-ready vertices.
+ * final-country kernel, and returns a BindableBuffer for direct mesh binding.
+ * No CPU readback.
  */
 export async function runWebGpuFinalCountriesPass(
 	context: WebGpuFinalCountriesContext,
 	input: WebGpuFinalCountriesDispatchInput,
 ): Promise<WebGpuFinalCountriesPassResult> {
-	context.device.queue.writeBuffer(context.uniformBuffer, 0, buildCountryUniformBlock(input));
-	await dispatchWebGpuComputePass(
-		context.device,
-		context.device.queue,
-		context.pipeline,
-		context.bindGroup,
-		[Math.max(Math.ceil(context.vertexCount / 64), 1), 1, 1],
-	);
-	const projectedVertices = await readBackFloat32Buffer(
-		context.device,
-		context.outputVertices,
-		context.vertexCount * 3,
-	);
+	const cs = context.computeShader;
+
+	context.uniformStorage.update(buildCountryUniformBlock(input));
+
+	cs.setStorageBuffer('input_vertices', context.inputStorage);
+	cs.setStorageBuffer('uniforms', context.uniformStorage);
+	cs.setStorageBuffer('output_vertices', context.outputStorage);
+
+	if (!cs.isReady()) {
+		await new Promise<void>((resolve, reject) => {
+			let waited = 0;
+			const poll = () => {
+				if (cs.isReady()) { resolve(); return; }
+				waited += 50;
+				if (waited > 10000) { reject(new Error('Compute shader not ready after 10s')); return; }
+				setTimeout(poll, 50);
+			};
+			poll();
+		});
+	}
+
+	if (!cs.dispatch(Math.max(Math.ceil(context.vertexCount / 64), 1), 1, 1)) {
+		throw new Error('WebGPU final-countries dispatch failed');
+	}
+
+	const vertexCount = context.vertexCount * 3;
 	return {
-		finalCountries: buildFinalCountriesWithCachedTopology(
-			input,
-			projectedVertices,
-			context.cachedCountryTriangleIndices,
-			context.cachedCountryUvCoordinates,
-		),
+		bindableBuffer: { kind: 'native', dataBuffer: context.outputStorage.getBuffer(), vertexCount },
 	};
 }

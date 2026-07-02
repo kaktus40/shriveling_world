@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import type GeoJSON from 'geojson';
 	import {
 		APP_DEFAULT_PROJECTION_SETTINGS,
@@ -8,10 +8,14 @@
 		disposeCountryFinalizationRuntime,
 		type AppProjectionMode,
 		type ProjectionSettings,
+		type FinalCountriesResult,
 	} from '$lib/application/app';
 	import type { PreparedDataset } from '$lib/domain/data';
 	import type { CountryRenderPreGeometry } from '$lib/domain/geojson';
 	import type { FinalCountries } from '$lib/domain/precompute';
+	import type { BindableBuffer } from '$lib/compute/backends/types';
+	import { WebGpuComputeBackend } from '$lib/compute/backends/webgpu-backend';
+	import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 	import { createCountrySyntheticTexture } from './country-texture';
 	import { createBabylonEngine, BabylonEngineRegistry } from '$lib/compute/backends/engine-factory';
 	import type { BabylonEngineHandle } from '$lib/compute/backends/types';
@@ -111,6 +115,8 @@
 		countryLayerReady = false;
 		lastCountryBufferSignature = null;
 		countryReplayCount = 0;
+		currentNativeBuffer = null;
+		webGpuBackendCache = null;
 	}
 
 	function signatureFromFloat32Array(values: Float32Array, sampleCount = 12): string {
@@ -167,16 +173,16 @@
 		return 'webgl2';
 	}
 
-	async function resolveFinalCountries(): Promise<FinalCountries | null> {
+	let currentNativeBuffer: BindableBuffer | null = null;
+	let webGpuBackendCache: WebGpuComputeBackend | null = null;
+
+	async function resolveFinalCountries(): Promise<FinalCountriesResult | null> {
 		if (!countryGeometries || countryGeometries.length === 0) {
 			return null;
 		}
 
 		const profile = resolveFinalCountryProfile();
 		const webGl2ContextValue = profile === 'webgl2' ? webgl2Context : null;
-		const webGpuDeviceValue = profile === 'webgpu' && engine
-			? (engine as unknown as { _device: GPUDevice })._device ?? null
-			: null;
 		return projectFinalCountries({
 			countryGeometries,
 			datasetKey: dataset?.datasetKey ?? 'unknown',
@@ -188,7 +194,7 @@
 			projectionEndSettings,
 			extrusionPercent: countryExtrusionPercent,
 			webGl2Context: webGl2ContextValue,
-			webGpuDevice: webGpuDeviceValue,
+			webGpuBackend: profile === 'webgpu' ? webGpuBackendCache : null,
 		});
 	}
 
@@ -217,12 +223,18 @@
 			scene?.dispose();
 			scene = null;
 
+			await tick();
+
 			if (newProfile === 'webgpu') {
+				webGpuBackendCache = null;
+				engineRegistry.dispose('webgl2');
 				const handle = await engineRegistry.reassign('webgpu', canvas);
 				engineHandle = handle;
 				engine = handle.engine;
+				webGpuBackendCache = new WebGpuComputeBackend(engine as import('@babylonjs/core/Engines/webgpuEngine').WebGPUEngine);
 				webgl2Context = null;
 			} else {
+				webGpuBackendCache = null;
 				const contextOptions = {
 					antialias: true,
 					alpha: true,
@@ -238,6 +250,7 @@
 					status = `Profile switch to ${newProfile} failed: no WebGL context.`;
 					return;
 				}
+				engineRegistry.dispose('webgpu');
 				const handle = await engineRegistry.reassign('webgl2', canvas);
 				engineHandle = handle;
 				engine = handle.engine;
@@ -338,6 +351,74 @@
 		)}%.`;
 	}
 
+	function setupCountryLayer(bindableBuffer: BindableBuffer): void {
+		if (!babylon || !engine) {
+			return;
+		}
+		const { Mesh, VertexData, StandardMaterial, Color3 } = babylon;
+		disposeCountryLayer();
+		countryArtifacts = [];
+		countryMaterial = new StandardMaterial('country-material', scene!);
+		countryMaterial.backFaceCulling = false;
+		countryMaterial.disableLighting = true;
+		countryMaterial.diffuseColor = new Color3(1, 1, 1);
+		countryMaterial.emissiveColor = new Color3(1, 1, 1);
+		countryMaterial.specularColor = new Color3(0, 0, 0);
+		countryMaterial.sideOrientation = Mesh.DOUBLESIDE;
+		countryMaterial.alpha = Math.max(0, Math.min(1, countryMaterialOpacity));
+		countryMaterial.disableDepthWrite = false;
+
+		if (countryGeojson) {
+			const pendingMaterial = countryMaterial;
+			void createCountrySyntheticTexture(scene!, countryGeojson).then((texture) => {
+				if (!countryMaterial || countryMaterial !== pendingMaterial) {
+					texture.dispose();
+					return;
+				}
+				countryTexture?.dispose();
+				countryTexture = texture;
+				countryMaterial.diffuseTexture = texture;
+				countryMaterial.emissiveTexture = texture;
+				applyCountryMaterialOpacity();
+			});
+		}
+
+		const data = bindableBuffer.dataBuffer;
+		const stride = 12;
+		let byteOffset = 0;
+		for (const source of countryGeometries!) {
+			const vertexCount = source.vertices.length / 3;
+			const vb = new VertexBuffer(
+				engine,
+				data,
+				VertexBuffer.PositionKind,
+				false,
+				undefined,
+				stride,
+				false,
+				byteOffset,
+				3,
+				undefined,
+				false,
+				true,
+			);
+			const vertexData = new VertexData();
+			vertexData.indices = Array.from(source.indexes);
+			vertexData.uvs = Array.from(source.uvs);
+			const mesh = new Mesh(`country-${source.sourceFeatureId}-${source.sourceContourId}`, scene!);
+			mesh.isPickable = false;
+			mesh.renderingGroupId = 0;
+			mesh.sideOrientation = Mesh.DOUBLESIDE;
+			vertexData.applyToMesh(mesh, false);
+			mesh.setVerticesBuffer(vb);
+			mesh.material = countryMaterial;
+			countryArtifacts.push({ mesh, source });
+			byteOffset += vertexCount * stride;
+		}
+		countryLayerReady = true;
+		applyCountryMaterialOpacity();
+	}
+
 	function updateCountryGeometrySlice(meshIndex: number, finalCountries: FinalCountries): void {
 		const artifact = countryArtifacts[meshIndex];
 		const source = artifact?.source;
@@ -363,9 +444,9 @@
 			return;
 		}
 		const revision = ++countryProjectionToken;
-		let finalCountries: FinalCountries | null;
+		let result: FinalCountriesResult | null;
 		try {
-			finalCountries = await resolveFinalCountries();
+			result = await resolveFinalCountries();
 		} catch (error) {
 			if (revision !== countryProjectionToken) {
 				return;
@@ -374,9 +455,23 @@
 			console.error('Country finalization failed', error);
 			return;
 		}
-		if (!finalCountries || revision !== countryProjectionToken || !babylon || !scene) {
+		if (!result || revision !== countryProjectionToken || !babylon || !scene) {
 			return;
 		}
+
+		if (result.kind === 'native') {
+			currentNativeBuffer = result.bindableBuffer;
+			if (forceRebuild || countryArtifacts.length !== countryGeometries.length || !countryMaterial) {
+				setupCountryLayer(result.bindableBuffer);
+			}
+			countryLayerReady = true;
+			status = `Rendering ${countryArtifacts.length} countries with a synthetic map texture (native).`;
+			renderedDatasetKey = dataset?.datasetKey ?? null;
+			return;
+		}
+
+		currentNativeBuffer = null;
+		const finalCountries = result.finalCountries;
 		const { Mesh, StandardMaterial, Color3, VertexData } = babylon;
 		if (forceRebuild || countryArtifacts.length !== countryGeometries.length || !countryMaterial) {
 			if (!forceRebuild) {
@@ -567,6 +662,7 @@
 			engine = null;
 			babylon = null;
 			webgl2Context = null;
+			webGpuBackendCache = null;
 			renderedDatasetKey = null;
 		};
 
@@ -756,7 +852,9 @@
 	</header>
 
 	<div class="canvas-shell">
-		<canvas bind:this={canvas} aria-label="Babylon 3D canvas" data-testid="babylon-canvas"></canvas>
+		{#key activeProfile}
+			<canvas bind:this={canvas} aria-label="Babylon 3D canvas" data-testid="babylon-canvas"></canvas>
+		{/key}
 		{#if !dataset}
 			<div class="empty-state">
 				<p>No dataset loaded yet.</p>

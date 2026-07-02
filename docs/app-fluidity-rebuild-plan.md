@@ -578,7 +578,7 @@ Sub-lots:
 - [x] **R3** Viewport lifecycle refactor: persistent engines, switch = reset
       compute-GPU + meshes + recompute on the target engine; validate country
       materials and `DynamicTexture` under `WebGPUEngine`.
-- [ ] **R4** Country path as first client: `final-countries` via `ComputeShader`
+- [x] **R4** Country path as first client: `final-countries` via `ComputeShader`
       → `StorageBuffer` bound directly; parity vs CPU oracle; remove the webgpu
       readback.
 - [ ] **R5** `WebGl2Backend`: raw transform-feedback on the engine GL context
