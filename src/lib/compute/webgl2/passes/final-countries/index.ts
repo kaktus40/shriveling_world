@@ -172,6 +172,19 @@ export async function runWebGl2FinalCountriesPass(
 	const program = context.program;
 	const loc = context.uniformLocations;
 
+	// Save GL state that we will modify
+	const savedProgram = gl.getParameter(gl.CURRENT_PROGRAM);
+	const savedActiveTexture = gl.getParameter(gl.ACTIVE_TEXTURE);
+	const savedTexture2D = gl.getParameter(gl.TEXTURE_BINDING_2D);
+	const savedVertexArray = gl.getParameter(gl.VERTEX_ARRAY_BINDING);
+	const savedTransformFeedback = gl.getParameter(gl.TRANSFORM_FEEDBACK_BINDING);
+	const savedArrayBuffer = gl.getParameter(gl.ARRAY_BUFFER_BINDING);
+	const savedElementArrayBuffer = gl.getParameter(gl.ELEMENT_ARRAY_BUFFER_BINDING);
+
+	// Create a temporary VAO for the TF pass so we don't rely on the default VAO
+	const tmpVao = gl.createVertexArray();
+	gl.bindVertexArray(tmpVao);
+
 	gl.useProgram(program);
 
 	// Write uniforms from packed block
@@ -202,9 +215,16 @@ export async function runWebGl2FinalCountriesPass(
 
 	gl.disable(gl.RASTERIZER_DISCARD);
 
-	// Unbind
+	// Restore all modified GL state for Babylon
 	gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null);
-	gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null);
+	gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, savedTransformFeedback);
+	gl.bindTexture(gl.TEXTURE_2D, savedTexture2D as WebGLTexture | null);
+	gl.activeTexture(savedActiveTexture as number);
+	gl.useProgram(savedProgram as WebGLProgram | null);
+	gl.bindBuffer(gl.ARRAY_BUFFER, savedArrayBuffer as WebGLBuffer | null);
+	gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, savedElementArrayBuffer as WebGLBuffer | null);
+	gl.bindVertexArray(savedVertexArray as WebGLVertexArrayObject | null);
+	gl.deleteVertexArray(tmpVao);
 
 	const bindableBuffer = context.backend.asBindable(context.outputBuffer, context.vertexCount * 3);
 	return { bindableBuffer };

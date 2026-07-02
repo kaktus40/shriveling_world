@@ -411,11 +411,12 @@
 			const vertexData = new VertexData();
 			vertexData.indices = Array.from(source.indexes);
 			vertexData.uvs = Array.from(source.uvs);
+			vertexData.positions = new Float32Array(vertexCount * 3);
 			const mesh = new Mesh(`country-${source.sourceFeatureId}-${source.sourceContourId}`, scene!);
 			mesh.isPickable = false;
 			mesh.renderingGroupId = 0;
 			mesh.sideOrientation = Mesh.DOUBLESIDE;
-			vertexData.applyToMesh(mesh, false);
+			vertexData.applyToMesh(mesh, true);
 			mesh.setVerticesBuffer(vb);
 			mesh.material = countryMaterial;
 			countryArtifacts.push({ mesh, source });
