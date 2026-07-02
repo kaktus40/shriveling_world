@@ -16,12 +16,11 @@ import {
 import type { WebGl2FinalCountriesContext } from '$lib/compute/webgl2/passes/final-countries/buffers';
 import type { WebGpuFinalCountriesContext } from '$lib/compute/webgpu/passes/final-countries/buffers';
 import type { WebGpuComputeBackend } from '$lib/compute/backends/webgpu-backend';
+import type { WebGl2ComputeBackend } from '$lib/compute/backends/webgl2-backend';
 import type { BindableBuffer } from '$lib/compute/backends/types';
 
-/** Final-country runtime profiles supported by the application shell. */
 export type FinalCountryRuntimeProfile = 'cpu' | 'webgl2' | 'webgpu';
 
-/** Runtime inputs required to finalize the Babylon-ready country layer. */
 export interface FinalCountryLayerInput {
 	readonly countryGeometries: readonly CountryRenderPreGeometry[];
 	readonly datasetKey: string;
@@ -32,8 +31,8 @@ export interface FinalCountryLayerInput {
 	readonly projectionStartSettings: ProjectionSettings;
 	readonly projectionEndSettings: ProjectionSettings;
 	readonly extrusionPercent: number;
-	readonly webGl2Context?: WebGL2RenderingContext | null;
 	readonly webGpuBackend?: WebGpuComputeBackend | null;
+	readonly webGl2Backend?: WebGl2ComputeBackend | null;
 }
 
 type CountryFinalizationRuntime =
@@ -45,7 +44,7 @@ type CountryFinalizationRuntime =
 	  }
 	| {
 			readonly backend: 'webgl2';
-			readonly gl: WebGL2RenderingContext;
+			readonly gl: WebGl2ComputeBackend;
 			readonly signature: string;
 			readonly context: WebGl2FinalCountriesContext;
 	  };
@@ -57,7 +56,6 @@ function geometrySignature(input: FinalCountryLayerInput): string {
 	return `${input.datasetKey}|${input.countryGeometries.length}|${totalVertices}`;
 }
 
-/** Releases the active GPU context, if any. Call on dataset reset or unmount. */
 export function disposeCountryFinalizationRuntime(): void {
 	if (!countryFinalizationRuntime) {
 		return;
@@ -72,10 +70,10 @@ export function disposeCountryFinalizationRuntime(): void {
 
 function resolveCountryBackend(input: FinalCountryLayerInput): 'webgpu' | 'webgl2' | 'cpu' {
 	if (input.profile === 'webgpu') {
-		return input.webGpuBackend ? 'webgpu' : input.webGl2Context ? 'webgl2' : 'cpu';
+		return input.webGpuBackend ? 'webgpu' : input.webGl2Backend ? 'webgl2' : 'cpu';
 	}
 	if (input.profile === 'webgl2') {
-		return input.webGl2Context ? 'webgl2' : input.webGpuBackend ? 'webgpu' : 'cpu';
+		return input.webGl2Backend ? 'webgl2' : input.webGpuBackend ? 'webgpu' : 'cpu';
 	}
 	return 'cpu';
 }
@@ -102,22 +100,22 @@ function ensureWebGpuContext(input: FinalCountryLayerInput): WebGpuFinalCountrie
 }
 
 function ensureWebGl2Context(input: FinalCountryLayerInput): WebGl2FinalCountriesContext | null {
-	const gl = input.webGl2Context;
-	if (!gl) {
+	const backend = input.webGl2Backend;
+	if (!backend) {
 		return null;
 	}
 	const signature = geometrySignature(input);
 	if (
 		countryFinalizationRuntime?.backend === 'webgl2' &&
-		countryFinalizationRuntime.gl === gl &&
+		countryFinalizationRuntime.gl === backend &&
 		countryFinalizationRuntime.signature === signature
 	) {
 		return countryFinalizationRuntime.context;
 	}
 	disposeCountryFinalizationRuntime();
-	const context = prepareWebGl2FinalCountriesContext(gl, input.countryGeometries);
+	const context = prepareWebGl2FinalCountriesContext(backend, input.countryGeometries);
 	if (context) {
-		countryFinalizationRuntime = { backend: 'webgl2', gl, signature, context };
+		countryFinalizationRuntime = { backend: 'webgl2', gl: backend, signature, context };
 	}
 	return context;
 }
@@ -139,10 +137,6 @@ export type FinalCountriesResult =
 	| { readonly kind: 'cpureadback'; readonly finalCountries: FinalCountries }
 	| { readonly kind: 'native'; readonly bindableBuffer: BindableBuffer };
 
-/**
- * Finalizes the country layer. Returns per-country readback for CPU/WebGL2
- * or a native BindableBuffer for WebGPU for direct mesh binding.
- */
 export async function projectFinalCountries(input: FinalCountryLayerInput): Promise<FinalCountriesResult | null> {
 	const backend = resolveCountryBackend(input);
 
@@ -168,17 +162,19 @@ export async function projectFinalCountries(input: FinalCountryLayerInput): Prom
 	if (backend === 'webgl2') {
 		const context = ensureWebGl2Context(input);
 		if (context) {
-			const result = await runWebGl2FinalCountriesPass(context, {
-				countryGeometries: input.countryGeometries,
-				datasetKey: input.datasetKey,
-				projectionStart: input.projectionStart,
-				projectionEnd: input.projectionEnd,
-				projectionPercent: input.projectionPercent,
-				projectionStartSettings: input.projectionStartSettings,
-				projectionEndSettings: input.projectionEndSettings,
-				extrusionPercent: input.extrusionPercent,
-			});
-			return { kind: 'cpureadback', finalCountries: result.finalCountries };
+			return {
+				kind: 'native',
+				bindableBuffer: (await runWebGl2FinalCountriesPass(context, {
+					countryGeometries: input.countryGeometries,
+					datasetKey: input.datasetKey,
+					projectionStart: input.projectionStart,
+					projectionEnd: input.projectionEnd,
+					projectionPercent: input.projectionPercent,
+					projectionStartSettings: input.projectionStartSettings,
+					projectionEndSettings: input.projectionEndSettings,
+					extrusionPercent: input.extrusionPercent,
+				})).bindableBuffer,
+			};
 		}
 	}
 
@@ -186,9 +182,6 @@ export async function projectFinalCountries(input: FinalCountryLayerInput): Prom
 	return { kind: 'cpureadback', finalCountries };
 }
 
-/**
- * Finalizes one prepared country geometry for rendering.
- */
 export function projectFinalCountryGeometry(input: FinalCountryGeometryInput) {
 	return finalizeCountryGeometry(input);
 }

@@ -15,6 +15,7 @@
 	import type { FinalCountries } from '$lib/domain/precompute';
 	import type { BindableBuffer } from '$lib/compute/backends/types';
 	import { WebGpuComputeBackend } from '$lib/compute/backends/webgpu-backend';
+	import { WebGl2ComputeBackend } from '$lib/compute/backends/webgl2-backend';
 	import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 	import { createCountrySyntheticTexture } from './country-texture';
 	import { createBabylonEngine, BabylonEngineRegistry } from '$lib/compute/backends/engine-factory';
@@ -175,6 +176,7 @@
 
 	let currentNativeBuffer: BindableBuffer | null = null;
 	let webGpuBackendCache: WebGpuComputeBackend | null = null;
+	let webGl2BackendCache: WebGl2ComputeBackend | null = null;
 
 	async function resolveFinalCountries(): Promise<FinalCountriesResult | null> {
 		if (!countryGeometries || countryGeometries.length === 0) {
@@ -182,7 +184,6 @@
 		}
 
 		const profile = resolveFinalCountryProfile();
-		const webGl2ContextValue = profile === 'webgl2' ? webgl2Context : null;
 		return projectFinalCountries({
 			countryGeometries,
 			datasetKey: dataset?.datasetKey ?? 'unknown',
@@ -193,7 +194,7 @@
 			projectionStartSettings,
 			projectionEndSettings,
 			extrusionPercent: countryExtrusionPercent,
-			webGl2Context: webGl2ContextValue,
+			webGl2Backend: profile === 'webgl2' ? webGl2BackendCache : null,
 			webGpuBackend: profile === 'webgpu' ? webGpuBackendCache : null,
 		});
 	}
@@ -227,6 +228,7 @@
 
 			if (newProfile === 'webgpu') {
 				webGpuBackendCache = null;
+				webGl2BackendCache = null;
 				engineRegistry.dispose('webgl2');
 				const handle = await engineRegistry.reassign('webgpu', canvas);
 				engineHandle = handle;
@@ -235,6 +237,7 @@
 				webgl2Context = null;
 			} else {
 				webGpuBackendCache = null;
+				webGl2BackendCache = null;
 				const contextOptions = {
 					antialias: true,
 					alpha: true,
@@ -254,6 +257,9 @@
 				const handle = await engineRegistry.reassign('webgl2', canvas);
 				engineHandle = handle;
 				engine = handle.engine;
+				if (webgl2Context) {
+					webGl2BackendCache = new WebGl2ComputeBackend(engine, webgl2Context);
+				}
 			}
 
 			scene = new babylon.Scene(engine);
@@ -465,8 +471,10 @@
 				setupCountryLayer(result.bindableBuffer);
 			}
 			countryLayerReady = true;
+			countryReplayCount += 1;
 			status = `Rendering ${countryArtifacts.length} countries with a synthetic map texture (native).`;
 			renderedDatasetKey = dataset?.datasetKey ?? null;
+			lastCountryBufferSignature = `native:${result.bindableBuffer.vertexCount}:${countryReplayCount}`;
 			return;
 		}
 
@@ -643,6 +651,16 @@
 		applyCountryMaterialOpacity();
 	}
 
+	$: if (countryLayerReady && babylon && scene) {
+		projectionStart;
+		projectionEnd;
+		projectionPercent;
+		projectionStartSettings;
+		projectionEndSettings;
+		countryExtrusionPercent;
+		void buildOrRefreshCountryLayer(false);
+	}
+
 	$: if (activeProfile && activeProfile !== currentProfile && engine && babylon && currentProfile !== null) {
 		void switchProfile(activeProfile);
 	}
@@ -663,6 +681,7 @@
 			babylon = null;
 			webgl2Context = null;
 			webGpuBackendCache = null;
+			webGl2BackendCache = null;
 			renderedDatasetKey = null;
 		};
 
@@ -760,6 +779,9 @@
 					const handle = await engineRegistry.obtain('webgl2', canvas);
 					engineHandle = handle;
 					engine = handle.engine;
+					if (webgl2Context) {
+						webGl2BackendCache = new WebGl2ComputeBackend(engine, webgl2Context);
+					}
 				}
 
 				scene = new babylon.Scene(engine);

@@ -1,50 +1,45 @@
-import type { ProjectionSettings } from '$lib/application/app/projection';
 import type { CountryRenderPreGeometry } from '$lib/domain/geojson';
-import type { FinalCountries } from '$lib/domain/precompute';
+import type { WebGl2ComputeBackend } from '$lib/compute/backends/webgl2-backend';
 import type { FinalCountriesContractInput } from '../../../shared/final-country-geometry';
-
-/** Cached WebGL2 uniform locations for the final-country kernel. */
-export interface WebGl2FinalCountriesUniformLocations {
-	readonly uniforms: WebGLUniformLocation;
-	readonly maxVertexCount: WebGLUniformLocation;
-	readonly projection: WebGLUniformLocation;
-	readonly projectionSettingsStartA: WebGLUniformLocation;
-	readonly projectionSettingsStartB: WebGLUniformLocation;
-	readonly projectionSettingsEndA: WebGLUniformLocation;
-	readonly projectionSettingsEndB: WebGLUniformLocation;
-}
+import type { ProjectionSettings } from '$lib/application/app/projection';
+import type { BindableBuffer } from '$lib/compute/backends/types';
 
 /**
- * Static WebGL2 resources allocated once per dataset for the final-country
- * kernel. Kept alive across projection and extrusion replays.
+ * Static WebGL2 TF resources allocated once per dataset for the final-country
+ * kernel.
  */
 export interface WebGl2FinalCountriesContext {
+	readonly backend: WebGl2ComputeBackend;
 	readonly gl: WebGL2RenderingContext;
 	readonly program: WebGLProgram;
-	readonly vertexArray: WebGLVertexArrayObject;
-	readonly quadBuffer: WebGLBuffer;
-	readonly countryVertexTexture: WebGLTexture;
-	readonly countryVertexCountsTexture: WebGLTexture;
-	readonly outputTexture: WebGLTexture;
-	readonly outputMetadataTexture: WebGLTexture;
-	readonly framebuffer: WebGLFramebuffer;
-	readonly uniformLocations: WebGl2FinalCountriesUniformLocations;
-	readonly countryVerticesLocation: WebGLUniformLocation;
-	readonly countryVertexCountsLocation: WebGLUniformLocation;
-	readonly maxVertexCount: number;
-	readonly countryCount: number;
+	readonly transformFeedback: WebGLTransformFeedback;
+	readonly inputTexture: WebGLTexture;
+	readonly outputBuffer: WebGLBuffer;
+	readonly vertexCount: number;
 	readonly countryGeometries: readonly CountryRenderPreGeometry[];
 	readonly cachedCountryTriangleIndices: Uint32Array;
 	readonly cachedCountryUvCoordinates: Float32Array;
+	readonly uniformLocations: WebGl2FinalCountriesUniformLocations;
 }
 
-/** Per-replay projection parameters for the WebGL2 final-country kernel. */
+/** Cached uniform locations for the TF program. */
+export interface WebGl2FinalCountriesUniformLocations {
+	readonly inputVertices: WebGLUniformLocation | null;
+	readonly uniforms: WebGLUniformLocation | null;
+	readonly projection: WebGLUniformLocation | null;
+	readonly projectionSettingsStartA: WebGLUniformLocation | null;
+	readonly projectionSettingsStartB: WebGLUniformLocation | null;
+	readonly projectionSettingsEndA: WebGLUniformLocation | null;
+	readonly projectionSettingsEndB: WebGLUniformLocation | null;
+}
+
+/** Per-replay projection input. */
 export interface WebGl2FinalCountriesDispatchInput extends FinalCountriesContractInput {
 	readonly projectionStartSettings: ProjectionSettings;
 	readonly projectionEndSettings: ProjectionSettings;
 }
 
-/** Output contract for the WebGL2 final-country kernel. */
+/** Output contract — native buffer bound directly as vertex buffer. */
 export interface WebGl2FinalCountriesPassResult {
-	readonly finalCountries: FinalCountries;
+	readonly bindableBuffer: BindableBuffer;
 }

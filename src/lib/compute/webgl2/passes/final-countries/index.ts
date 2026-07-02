@@ -1,23 +1,20 @@
-import finalCountriesFragmentShaderSource from '../../../kernels/final-countries/webgl2.frag?raw';
-import projectionWebGl2ShaderSource from '../../../kernels/shared/projection/webgl2.glsl?raw';
 import { APP_COUNTRY_EXTRUSION_LIMIT_METERS } from '$lib/application/app/geometry';
-import type { ProjectionSettings } from '$lib/application/app/projection';
-import { EARTH_RADIUS_METERS } from '$lib/compute/shared/constants';
-import {
-	bindWebGl2TextureSamplers,
-	composeWebGl2FragmentShaderSource,
-	createWebGl2FloatTexture2D,
-	createWebGl2FramebufferForTextures,
-	createWebGl2Program,
-	createWebGl2FullscreenQuadBuffer,
-	createWebGl2VertexArray,
-	ensureWebGl2FloatRenderTargets,
-	readBackWebGl2Float32Texture,
-	writeWebGl2ProjectionUniforms,
-	WEBGL2_FULLSCREEN_VERTEX_SHADER_SOURCE,
-} from '../../pass-utils';
-import { buildFinalCountriesWithCachedTopology, flattenCountryIndices, flattenCountryUvs, projectionModeToIndex } from '../../../shared/final-country-geometry';
 import type { CountryRenderPreGeometry } from '$lib/domain/geojson';
+import {
+	flattenCountryIndices,
+	flattenCountryUvs,
+	projectionModeToIndex,
+} from '../../../shared/final-country-geometry';
+import {
+	toProjectionSettingsUniformInput,
+	packProjectionDualSettingsUniformBlock,
+} from '../../../shared/projection-uniforms';
+import { EARTH_RADIUS_METERS } from '$lib/compute/shared/constants';
+import type { ProjectionSettings } from '$lib/application/app/projection';
+import type { WebGl2ComputeBackend } from '$lib/compute/backends/webgl2-backend';
+import { createWebGl2Texture2D, writeWebGl2ProjectionUniforms, composeWebGl2ShaderSourceWithVersion, stripWebGl2VersionDirective } from '$lib/compute/webgl2/pass-utils';
+import projectionWebGl2ShaderSource from '../../../kernels/shared/projection/webgl2.glsl?raw';
+import finalCountriesVertexWebGl2 from '../../../kernels/final-countries/webgl2.vert?raw';
 import type {
 	WebGl2FinalCountriesContext,
 	WebGl2FinalCountriesDispatchInput,
@@ -25,305 +22,190 @@ import type {
 	WebGl2FinalCountriesUniformLocations,
 } from './buffers';
 
-function getCountryGeometryCounts(countryGeometries: readonly CountryRenderPreGeometry[]): Uint32Array {
-	const counts = new Uint32Array(countryGeometries.length);
-	for (let index = 0; index < countryGeometries.length; index += 1) {
-		counts[index] = Math.floor((countryGeometries[index]?.vertices.length ?? 0) / 3);
-	}
-	return counts;
-}
+const TF_MINIMAL_FRAGMENT = `#version 300 es\nprecision highp float;\nvoid main() { discard; }`;
 
-function toFloat32Counts(counts: Uint32Array): Float32Array {
-	const result = new Float32Array(counts.length);
-	for (let index = 0; index < counts.length; index += 1) {
-		result[index] = counts[index] ?? 0;
-	}
-	return result;
-}
+const COUNTRY_UNIFORM_FLOAT_COUNT = 24;
 
-function getCountryVertexTextureSize(countryGeometries: readonly CountryRenderPreGeometry[]): {
-	readonly width: number;
-	readonly height: number;
-} {
-	let maxVertexCount = 0;
-	for (const geometry of countryGeometries) {
-		maxVertexCount = Math.max(maxVertexCount, Math.floor(geometry.vertices.length / 3));
-	}
-	return {
-		width: Math.max(maxVertexCount, 1),
-		height: Math.max(countryGeometries.length, 1),
-	};
-}
-
-function buildCountryVertexTexturePayload(
+function buildVertexTexturePayload(
 	countryGeometries: readonly CountryRenderPreGeometry[],
-	width: number,
-	height: number,
 ): Float32Array {
-	const payload = new Float32Array(width * height * 4);
-	for (let countryIndex = 0; countryIndex < countryGeometries.length; countryIndex += 1) {
-		const geometry = countryGeometries[countryIndex];
-		if (!geometry) {
-			continue;
-		}
-		const vertexCount = Math.floor(geometry.vertices.length / 3);
+	const totalVertices = countryGeometries.reduce((sum, geometry) => sum + geometry.vertices.length / 3, 0);
+	const payload = new Float32Array(totalVertices * 4);
+	let offset = 0;
+	for (const geometry of countryGeometries) {
+		const vertexCount = geometry.vertices.length / 3;
 		const bottomVertexCount = geometry.bottomVertexCount;
-		for (let vertexIndex = 0; vertexIndex < vertexCount; vertexIndex += 1) {
-			const base = (countryIndex * width + vertexIndex) * 4;
-			const source = vertexIndex * 3;
-			payload[base] = geometry.vertices[source] ?? 0;
-			payload[base + 1] = geometry.vertices[source + 1] ?? 0;
-			payload[base + 2] = geometry.vertices[source + 2] ?? 0;
-			payload[base + 3] = vertexIndex >= bottomVertexCount ? 1 : 0;
+		for (let index = 0; index < vertexCount; index += 1) {
+			const base = index * 3;
+			payload[offset++] = geometry.vertices[base] ?? 0;
+			payload[offset++] = geometry.vertices[base + 1] ?? 0;
+			payload[offset++] = geometry.vertices[base + 2] ?? 0;
+			payload[offset++] = index >= bottomVertexCount ? 1 : 0;
 		}
 	}
 	return payload;
 }
 
-function flattenProjectedCountryVertices(
-	countryGeometries: readonly CountryRenderPreGeometry[],
-	projectedPixels: Float32Array,
-	width: number,
-): Float32Array {
-	const totalVertices = countryGeometries.reduce((sum, geometry) => sum + geometry.vertices.length / 3, 0);
-	const flattened = new Float32Array(totalVertices * 3);
-	let destinationOffset = 0;
-	for (let countryIndex = 0; countryIndex < countryGeometries.length; countryIndex += 1) {
-		const geometry = countryGeometries[countryIndex];
-		if (!geometry) {
-			continue;
-		}
-		const vertexCount = Math.floor(geometry.vertices.length / 3);
-		for (let vertexIndex = 0; vertexIndex < vertexCount; vertexIndex += 1) {
-			const sourceOffset = (countryIndex * width + vertexIndex) * 4;
-			flattened[destinationOffset++] = projectedPixels[sourceOffset] ?? 0;
-			flattened[destinationOffset++] = projectedPixels[sourceOffset + 1] ?? 0;
-			flattened[destinationOffset++] = projectedPixels[sourceOffset + 2] ?? 0;
-		}
-	}
-	return flattened;
-}
-
-function resolveUniformLocations(
-	gl: WebGL2RenderingContext,
-	program: WebGLProgram,
-): WebGl2FinalCountriesUniformLocations {
-	const uniformsLocation = gl.getUniformLocation(program, 'u_uniforms');
-	const maxVertexCountLocation = gl.getUniformLocation(program, 'u_maxVertexCount');
-	const projectionLocation = gl.getUniformLocation(program, 'u_projection');
-	const projectionSettingsStartALocation = gl.getUniformLocation(program, 'u_projection_settings_start_a');
-	const projectionSettingsStartBLocation = gl.getUniformLocation(program, 'u_projection_settings_start_b');
-	const projectionSettingsEndALocation = gl.getUniformLocation(program, 'u_projection_settings_end_a');
-	const projectionSettingsEndBLocation = gl.getUniformLocation(program, 'u_projection_settings_end_b');
-	if (
-		!uniformsLocation ||
-		!maxVertexCountLocation ||
-		!projectionLocation ||
-		!projectionSettingsStartALocation ||
-		!projectionSettingsStartBLocation ||
-		!projectionSettingsEndALocation ||
-		!projectionSettingsEndBLocation
-	) {
-		throw new Error('WebGL2 final countries uniform allocation failed');
-	}
-	return {
-		uniforms: uniformsLocation,
-		maxVertexCount: maxVertexCountLocation,
-		projection: projectionLocation,
-		projectionSettingsStartA: projectionSettingsStartALocation,
-		projectionSettingsStartB: projectionSettingsStartBLocation,
-		projectionSettingsEndA: projectionSettingsEndALocation,
-		projectionSettingsEndB: projectionSettingsEndBLocation,
-	};
+function buildCountryUniformBlock(input: WebGl2FinalCountriesDispatchInput): Float32Array {
+	const totalVertices = input.countryGeometries.reduce(
+		(sum, geometry) => sum + geometry.vertices.length / 3,
+		0,
+	);
+	const extrusionHeightMeters =
+		APP_COUNTRY_EXTRUSION_LIMIT_METERS * (Math.max(0, Math.min(100, input.extrusionPercent)) / 100);
+	const projectionStartSettings: ProjectionSettings = input.projectionStartSettings;
+	const projectionEndSettings: ProjectionSettings = input.projectionEndSettings;
+	return packProjectionDualSettingsUniformBlock(
+		[totalVertices, EARTH_RADIUS_METERS, extrusionHeightMeters, projectionStartSettings.globeRadius],
+		{
+			projectionInit: projectionModeToIndex(input.projectionStart),
+			projectionEnd: projectionModeToIndex(input.projectionEnd),
+			projectionPercent: input.projectionPercent,
+			globeRadius: projectionStartSettings.globeRadius,
+		},
+		{
+			start: toProjectionSettingsUniformInput(projectionStartSettings),
+			end: toProjectionSettingsUniformInput(projectionEndSettings),
+		},
+	);
 }
 
 /**
- * Allocates the persistent WebGL2 resources for the final-country kernel.
- * Returns null when the dataset has no country vertices.
+ * Allocates persistent WebGL2 TF resources for the final-country kernel.
+ * Returns null when the dataset has no vertices.
  */
 export function prepareWebGl2FinalCountriesContext(
-	gl: WebGL2RenderingContext,
+	backend: WebGl2ComputeBackend,
 	countryGeometries: readonly CountryRenderPreGeometry[],
 ): WebGl2FinalCountriesContext | null {
-	const { width: maxVertexCount, height: countryCount } = getCountryVertexTextureSize(countryGeometries);
-	if (countryCount === 0 || maxVertexCount === 0) {
+	const gl = backend.getGl();
+	const totalVertices = countryGeometries.reduce((sum, geometry) => sum + geometry.vertices.length / 3, 0);
+	if (totalVertices === 0) {
 		return null;
 	}
-	ensureWebGl2FloatRenderTargets(gl);
-	const countryVertexTexture = createWebGl2FloatTexture2D(
-		gl,
-		gl.RGBA32F,
-		gl.RGBA,
-		maxVertexCount,
-		countryCount,
-		buildCountryVertexTexturePayload(countryGeometries, maxVertexCount, countryCount),
-	);
-	const countryVertexCountsTexture = createWebGl2FloatTexture2D(
-		gl,
-		gl.R32F,
-		gl.RED,
-		countryCount,
-		1,
-		toFloat32Counts(getCountryGeometryCounts(countryGeometries)),
-	);
-	const program = createWebGl2Program(
-		gl,
-		WEBGL2_FULLSCREEN_VERTEX_SHADER_SOURCE,
-		composeWebGl2FragmentShaderSource(projectionWebGl2ShaderSource, finalCountriesFragmentShaderSource),
-	);
-	const vertexArray = createWebGl2VertexArray(gl);
-	const quadBuffer = createWebGl2FullscreenQuadBuffer(gl);
-	const outputTexture = createWebGl2FloatTexture2D(
-		gl,
-		gl.RGBA32F,
-		gl.RGBA,
-		maxVertexCount,
-		countryCount,
-		new Float32Array(maxVertexCount * countryCount * 4),
-	);
-	const outputMetadataTexture = createWebGl2FloatTexture2D(
-		gl,
-		gl.RGBA32F,
-		gl.RGBA,
-		maxVertexCount,
-		countryCount,
-		new Float32Array(maxVertexCount * countryCount * 4),
-	);
-	const framebuffer = createWebGl2FramebufferForTextures(gl, [outputTexture, outputMetadataTexture]);
 
-	const uniformLocations = resolveUniformLocations(gl, program);
-	const countryVerticesLocation = gl.getUniformLocation(program, 'u_countryVertices');
-	const countryVertexCountsLocation = gl.getUniformLocation(program, 'u_countryVertexCounts');
-	if (!countryVerticesLocation || !countryVertexCountsLocation) {
-		throw new Error('WebGL2 final countries sampler uniform allocation failed');
+	const vertexPayload = buildVertexTexturePayload(countryGeometries);
+	const vertexSource = composeWebGl2ShaderSourceWithVersion(
+		projectionWebGl2ShaderSource,
+		stripWebGl2VersionDirective(finalCountriesVertexWebGl2),
+	);
+	const program = backend.createTransformFeedbackProgram({
+		name: 'final-countries-tf',
+		vertexSource,
+		fragmentSource: TF_MINIMAL_FRAGMENT,
+		varyings: ['outProjected'],
+	});
+
+	const inputTexture = createWebGl2Texture2D(
+		gl,
+		gl.RGBA32F,
+		totalVertices,
+		1,
+		gl.RGBA,
+		gl.FLOAT,
+		vertexPayload,
+	);
+
+	const outputBuffer = backend.createTransformFeedbackBuffer(
+		totalVertices * 3 * Float32Array.BYTES_PER_ELEMENT,
+		'final-countries-output',
+	);
+
+	const transformFeedback = gl.createTransformFeedback();
+	if (!transformFeedback) {
+		throw new Error('WebGL2: failed to create transform feedback object');
 	}
 
-	gl.bindVertexArray(vertexArray);
-	gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
-	gl.enableVertexAttribArray(0);
-	gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-	gl.bindVertexArray(null);
+	const uniformLocations = getUniformLocations(gl, program);
 
 	return {
+		backend,
 		gl,
 		program,
-		vertexArray,
-		quadBuffer,
-		countryVertexTexture,
-		countryVertexCountsTexture,
-		outputTexture,
-		outputMetadataTexture,
-		framebuffer,
-		uniformLocations,
-		countryVerticesLocation,
-		countryVertexCountsLocation,
-		maxVertexCount,
-		countryCount,
+		transformFeedback,
+		inputTexture,
+		outputBuffer,
+		vertexCount: totalVertices,
 		countryGeometries,
 		cachedCountryTriangleIndices: flattenCountryIndices(countryGeometries),
 		cachedCountryUvCoordinates: flattenCountryUvs(countryGeometries),
+		uniformLocations,
 	};
 }
 
-/** Releases all WebGL2 resources held by a final-country context. */
+function getUniformLocations(
+	gl: WebGL2RenderingContext,
+	program: WebGLProgram,
+): WebGl2FinalCountriesUniformLocations {
+	return {
+		inputVertices: gl.getUniformLocation(program, 'u_inputVertices'),
+		uniforms: gl.getUniformLocation(program, 'u_uniforms'),
+		projection: gl.getUniformLocation(program, 'u_projection'),
+		projectionSettingsStartA: gl.getUniformLocation(program, 'u_projection_settings_start_a'),
+		projectionSettingsStartB: gl.getUniformLocation(program, 'u_projection_settings_start_b'),
+		projectionSettingsEndA: gl.getUniformLocation(program, 'u_projection_settings_end_a'),
+		projectionSettingsEndB: gl.getUniformLocation(program, 'u_projection_settings_end_b'),
+	};
+}
+
+/** Releases all WebGL2 TF resources. */
 export function disposeWebGl2FinalCountriesContext(context: WebGl2FinalCountriesContext | null): void {
 	if (!context) {
 		return;
 	}
-	const { gl } = context;
-	gl.deleteTexture(context.countryVertexTexture);
-	gl.deleteTexture(context.countryVertexCountsTexture);
-	gl.deleteTexture(context.outputTexture);
-	gl.deleteTexture(context.outputMetadataTexture);
-	gl.deleteFramebuffer(context.framebuffer);
-	gl.deleteBuffer(context.quadBuffer);
-	gl.deleteVertexArray(context.vertexArray);
+	const gl = context.gl;
+	gl.deleteTransformFeedback(context.transformFeedback);
+	gl.deleteBuffer(context.outputBuffer);
+	gl.deleteTexture(context.inputTexture);
 	gl.deleteProgram(context.program);
 }
 
 /**
- * Rewrites the projection uniforms, redraws the final-country fullscreen pass,
- * and reads back Babylon-ready vertices. No resources are allocated here.
+ * Writes the projection uniforms and dispatches the TF pass.
+ * Returns a BindableBuffer for direct mesh binding. No CPU readback.
  */
 export async function runWebGl2FinalCountriesPass(
 	context: WebGl2FinalCountriesContext,
 	input: WebGl2FinalCountriesDispatchInput,
 ): Promise<WebGl2FinalCountriesPassResult> {
 	const gl = context.gl;
-	const projectionStartSettings: ProjectionSettings = input.projectionStartSettings;
-	const projectionEndSettings: ProjectionSettings = input.projectionEndSettings;
-	const extrusionHeightMeters =
-		APP_COUNTRY_EXTRUSION_LIMIT_METERS * (Math.max(0, Math.min(100, input.extrusionPercent)) / 100);
+	const program = context.program;
+	const loc = context.uniformLocations;
 
-	gl.useProgram(context.program);
-	gl.uniform4f(
-		context.uniformLocations.uniforms,
-		context.countryCount,
-		EARTH_RADIUS_METERS,
-		extrusionHeightMeters,
-		projectionStartSettings.globeRadius,
-	);
-	gl.uniform1f(context.uniformLocations.maxVertexCount, context.maxVertexCount);
-	writeWebGl2ProjectionUniforms(
-		gl,
-		context.uniformLocations,
-		{
-			projectionInit: projectionModeToIndex(input.projectionStart),
-			projectionEnd: projectionModeToIndex(input.projectionEnd),
-			projectionPercent: input.projectionPercent,
-			globeRadius: projectionStartSettings.globeRadius,
-			startSettings: {
-				referenceLongitudeRadians: projectionStartSettings.referenceLongitudeRadians,
-				referenceLatitudeRadians: projectionStartSettings.referenceLatitudeRadians,
-				referenceHeightMeters: projectionStartSettings.referenceHeightMeters,
-				standardParallel1Radians: projectionStartSettings.standardParallel1Radians,
-				standardParallel2Radians: projectionStartSettings.standardParallel2Radians,
-				zCoefficient: projectionStartSettings.zCoefficient,
-			},
-			endSettings: {
-				referenceLongitudeRadians: projectionEndSettings.referenceLongitudeRadians,
-				referenceLatitudeRadians: projectionEndSettings.referenceLatitudeRadians,
-				referenceHeightMeters: projectionEndSettings.referenceHeightMeters,
-				standardParallel1Radians: projectionEndSettings.standardParallel1Radians,
-				standardParallel2Radians: projectionEndSettings.standardParallel2Radians,
-				zCoefficient: projectionEndSettings.zCoefficient,
-			},
-		},
-	);
-	bindWebGl2TextureSamplers(gl, [
-		{ unit: 0, texture: context.countryVertexTexture, uniformLocation: context.countryVerticesLocation },
-		{
-			unit: 1,
-			texture: context.countryVertexCountsTexture,
-			uniformLocation: context.countryVertexCountsLocation,
-		},
-	]);
+	gl.useProgram(program);
 
-	gl.bindVertexArray(context.vertexArray);
-	gl.bindFramebuffer(gl.FRAMEBUFFER, context.framebuffer);
-	gl.viewport(0, 0, context.maxVertexCount, context.countryCount);
-	gl.drawArrays(gl.TRIANGLES, 0, 6);
-	gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-	gl.bindVertexArray(null);
+	// Write uniforms from packed block
+	const uniforms = buildCountryUniformBlock(input);
+	gl.uniform4fv(loc.uniforms, uniforms.subarray(0, 4));
+	gl.uniform4fv(loc.projection, uniforms.subarray(4, 8));
 
-	const projectedPixels = readBackWebGl2Float32Texture(
-		gl,
-		context.framebuffer,
-		0,
-		context.maxVertexCount,
-		context.countryCount,
-	);
-	const projectedVertices = flattenProjectedCountryVertices(
-		context.countryGeometries,
-		projectedPixels,
-		context.maxVertexCount,
-	);
-	return {
-		finalCountries: buildFinalCountriesWithCachedTopology(
-			input,
-			projectedVertices,
-			context.cachedCountryTriangleIndices,
-			context.cachedCountryUvCoordinates,
-		),
-	};
+	gl.uniform4fv(loc.projectionSettingsStartA, uniforms.subarray(8, 12));
+	gl.uniform4fv(loc.projectionSettingsStartB, uniforms.subarray(12, 16));
+	gl.uniform4fv(loc.projectionSettingsEndA, uniforms.subarray(16, 20));
+	gl.uniform4fv(loc.projectionSettingsEndB, uniforms.subarray(20, 24));
+
+	// Bind input texture
+	gl.activeTexture(gl.TEXTURE0);
+	gl.bindTexture(gl.TEXTURE_2D, context.inputTexture);
+	gl.uniform1i(loc.inputVertices, 0);
+
+	// Bind output buffer as TF destination
+	gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, context.transformFeedback);
+	gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, context.outputBuffer);
+
+	// Disable rasterization — we only need TF output
+	gl.enable(gl.RASTERIZER_DISCARD);
+
+	gl.beginTransformFeedback(gl.POINTS);
+	gl.drawArrays(gl.POINTS, 0, context.vertexCount);
+	gl.endTransformFeedback();
+
+	gl.disable(gl.RASTERIZER_DISCARD);
+
+	// Unbind
+	gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null);
+	gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null);
+
+	const bindableBuffer = context.backend.asBindable(context.outputBuffer, context.vertexCount * 3);
+	return { bindableBuffer };
 }

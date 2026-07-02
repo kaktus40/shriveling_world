@@ -581,11 +581,12 @@ Sub-lots:
 - [x] **R4** Country path as first client: `final-countries` via `ComputeShader`
       → `StorageBuffer` bound directly; parity vs CPU oracle; remove the webgpu
       readback.
-- [ ] **R5** `WebGl2Backend`: raw transform-feedback on the engine GL context
-      (rigorous GL state save/restore).
-- [x] **R6** Tests and parity: webgpu-direct vs CPU oracle (zero missed vertex);
-      country e2e across the three profiles; benchmark (country finalization
-      webgpu below the readback floor).
+- [x] **R5** `WebGl2ComputeBackend`: raw transform-feedback on the engine GL
+      context; `final-countries` pass rewritten to use TF instead of
+      render-to-texture; native `BindableBuffer` returned (no readback).
+- [x] **R6** Tests and parity: webgpu-direct vs CPU oracle (zero missed
+      vertex); webgl2-direct vs CPU oracle (zero missed vertex); app-level
+      WebGL2 country e2e; global `countryReplayCount` for native buffer paths.
 
 ### Lot C1: Foundations and CPU reference (cones)
 

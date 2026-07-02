@@ -1,6 +1,6 @@
 # Lot R — Spécification : unification compute ↔ rendu via le moteur Babylon
 
-Statut : **en cours** (R0–R4 terminés, R5 suivant). À réaliser
+Statut : **terminé** (R0–R6 terminés). À réaliser
 avant le Lot C5 (cones), dont il est le bénéficiaire principal. Les pays (Lot P)
 en sont le premier client de validation.
 
@@ -221,7 +221,7 @@ Boundary de reset = **premier stage GPU** (boundary raycast / static-town).
 
 - webgpu : pays rendus via `StorageBuffer` **bindé directement**, parité vs
   oracle CPU, **readback supprimé**.
-- webgl2 : readback **conservé** jusqu'à R5 (aucune régression e2e pays webgl2
-  pendant R0–R4).
-- Pas de régression e2e pays (webgl2) ni sur les unitaires pendant R0–R4.
+- webgl2 : pays rendus via transform-feedback **bindé directement**, parité vs
+  oracle CPU, **readback supprimé**.
+- Pas de régression e2e pays (webgl2/webgpu) ni sur les unitaires.
 - Mesure : finalisation pays webgpu < au plancher readback précédent (~6 ms).
