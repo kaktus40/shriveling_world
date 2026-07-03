@@ -9,10 +9,22 @@ export interface ProfileBenchmarkReport {
 	readonly profile: ProfileName;
 	readonly steps: readonly BenchmarkStep[];
 	readonly datasetKey: string;
+	readonly inputs: ProfileBenchmarkInputs;
 	readonly year: number | null;
 	readonly projection: string;
 	readonly countryReplayCount: number | null;
 	readonly notes?: string;
+}
+
+export interface ProfileBenchmarkInputs {
+	readonly datasetKey: string;
+	readonly cityCount: number;
+	readonly edgeCount: number;
+	readonly countryCount: number;
+	readonly datasetYearCount: number;
+	readonly testedYearCount: number;
+	readonly testedYears: readonly number[];
+	readonly angularPrecisionDeg?: number | null;
 }
 
 interface StepComparisonRow {
@@ -47,6 +59,11 @@ function buildComparisonRows(results: readonly ProfileBenchmarkReport[]): readon
 		}
 		return { name, durationsByProfile };
 	});
+}
+
+function formatMarkdownDuration(value: number, fastest: number | null): string {
+	const formatted = String(value);
+	return fastest !== null && value === fastest ? `**${formatted}**` : formatted;
 }
 
 function escapeHtml(value: string): string {
@@ -104,6 +121,11 @@ function renderProfileCard(result: ProfileBenchmarkReport): string {
 			</div>
 			<div class="meta">
 				<div><span>Dataset</span><strong>${escapeHtml(result.datasetKey)}</strong></div>
+				<div><span>Cities</span><strong>${formatMaybeNumber(result.inputs.cityCount)}</strong></div>
+				<div><span>Edges</span><strong>${formatMaybeNumber(result.inputs.edgeCount)}</strong></div>
+				<div><span>Countries</span><strong>${formatMaybeNumber(result.inputs.countryCount)}</strong></div>
+				<div><span>Dataset Years</span><strong>${formatMaybeNumber(result.inputs.datasetYearCount)}</strong></div>
+				<div><span>Tested Years</span><strong>${escapeHtml(result.inputs.testedYears.length > 0 ? result.inputs.testedYears.join(', ') : 'n/a')}</strong></div>
 				<div><span>Year</span><strong>${escapeHtml(String(result.year ?? 'n/a'))}</strong></div>
 				<div><span>Projection</span><strong>${escapeHtml(result.projection)}</strong></div>
 				<div><span>Replays</span><strong>${formatMaybeNumber(result.countryReplayCount)}</strong></div>
@@ -133,6 +155,28 @@ export function renderMarkdownReport(results: readonly ProfileBenchmarkReport[],
 	lines.push('# App Profile Benchmark');
 	lines.push('');
 	lines.push(`Generated at: ${generatedAtIso}`);
+	lines.push('', '## Inputs', '');
+	lines.push('| Profile | Dataset | Cities | Edges | Countries | Dataset years | Tested years | Angular precision |');
+	lines.push('| --- | --- | ---: | ---: | ---: | ---: | --- | ---: |');
+	for (const result of results) {
+		const input = result.inputs;
+		lines.push(`| ${result.profile} | ${input.datasetKey} | ${input.cityCount} | ${input.edgeCount} | ${input.countryCount} | ${input.datasetYearCount} | ${input.testedYears.length > 0 ? input.testedYears.join(', ') : 'n/a'} (${input.testedYearCount}) | ${input.angularPrecisionDeg ?? 'n/a'} |`);
+	}
+	lines.push('', '## Step Matrix', '');
+	lines.push(`| Step | ${results.map((result) => result.profile).join(' | ')} |`);
+	lines.push(`| --- | ${results.map(() => '---:').join(' | ')} |`);
+	for (const row of buildComparisonRows(results)) {
+		const values = results
+			.map((result) => row.durationsByProfile[result.profile] ?? null)
+			.filter((value): value is number => value !== null);
+		const fastest = values.length > 0 ? Math.min(...values) : null;
+		lines.push(`| ${row.name} | ${results.map((result) => {
+			const value = row.durationsByProfile[result.profile] ?? null;
+			return value === null ? 'n/a' : formatMarkdownDuration(value, fastest);
+		}).join(' | ')} |`);
+	}
+	lines.push('', 'Smallest duration per row is bold.', '');
+	lines.push('## Timing Details');
 	lines.push('');
 	lines.push('| Profile | Dataset | Year | Projection | Country replays | Step | Duration (ms) |');
 	lines.push('| --- | --- | ---: | --- | ---: | --- | ---: |');

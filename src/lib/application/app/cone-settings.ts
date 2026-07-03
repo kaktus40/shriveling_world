@@ -17,7 +17,7 @@ export interface ConeSettings {
 
 export const DEFAULT_CONE_SETTINGS: ConeSettings = {
 	angularPrecision: 15,
-	visible: false,
+	visible: true,
 	restrictionMode: 'country-and-cones',
 };
 

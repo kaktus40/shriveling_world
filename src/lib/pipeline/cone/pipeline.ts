@@ -1,0 +1,346 @@
+import type { PreparedDataset } from '$lib/domain/data';
+import {
+	computeStaticTownPrecomputeCpu,
+	computeDynamicTownPrecomputeForYearCpu,
+	computeRawConePrecomputeCpu,
+	ecefToUv,
+	type StaticTownPrecompute,
+	type DynamicTownPrecompute,
+	type RawConePrecompute,
+	type ConeIntersectionOraclePrecompute,
+} from '$lib/domain/precompute';
+import { runCpuConeIntersectionStage } from '$lib/compute/cpu/cone';
+import { encodeFinalConeRestrictionMode } from '$lib/compute/shared/final-cone-restriction';
+import type { ConeGpuEngine } from '$lib/compute/backends/cone-compute-backend';
+import type { ConeFinalizationInputUniforms } from '$lib/compute/shared/final-cone-geometry';
+import { packCityMatricesColumns } from '$lib/compute/shared/final-cone-geometry';
+import { createLazyConeCache, type LazyConeCache, type LazyCacheKey } from './lazy-cache';
+import type { ConePipelineInput, ConePipelineOutput, ConePipeline } from './types';
+
+// ── Static town cache (once per dataset) ───────────────────────────────────
+
+const staticTownCache = new Map<string, StaticTownPrecompute>();
+
+function getOrComputeStaticTown(preparedDataset: PreparedDataset): StaticTownPrecompute {
+	const cached = staticTownCache.get(preparedDataset.datasetKey);
+	if (cached) return cached;
+
+	const staticTown = computeStaticTownPrecomputeCpu(preparedDataset, {
+		sectorCount: 4,
+		neighborLimit: 64,
+	});
+	staticTownCache.set(preparedDataset.datasetKey, staticTown);
+	return staticTown;
+}
+
+function clearStaticTownCache(): void {
+	staticTownCache.clear();
+}
+
+// ── Azimuth sample count cache ─────────────────────────────────────────────
+
+const azimuthSampleCountCache = new Map<number, number>();
+
+function azimuthSampleCountFromPrecision(angularPrecisionDeg: number): number {
+	const cached = azimuthSampleCountCache.get(angularPrecisionDeg);
+	if (cached) return cached;
+	const count = Math.max(3, Math.round(360 / angularPrecisionDeg));
+	azimuthSampleCountCache.set(angularPrecisionDeg, count);
+	return count;
+}
+
+function clearAzimuthSampleCountCache(): void {
+	azimuthSampleCountCache.clear();
+}
+
+// ── ECEF summit extraction ──────────────────────────────────────────────────
+
+function extractCitySummitsEcef(staticTown: StaticTownPrecompute, cityCount: number): Float32Array {
+	const m = staticTown.cityNed2EcefMatrices;
+	const summits = new Float32Array(cityCount * 3);
+	for (let i = 0; i < cityCount; i++) {
+		const matrixOffset = i * 16;
+		summits[i * 3] = m[matrixOffset + 12];
+		summits[i * 3 + 1] = m[matrixOffset + 13];
+		summits[i * 3 + 2] = m[matrixOffset + 14];
+	}
+	return summits;
+}
+
+// ── UV buffer builder ──────────────────────────────────────────────────────
+
+function buildFinalConeUvs(
+	cityCount: number,
+	azimuthSampleCount: number,
+	citySummitsEcef: Float32Array,
+	rimEcef: Float32Array,
+): Float32Array {
+	const uvs = new Float32Array(cityCount * (azimuthSampleCount + 1) * 2);
+	for (let cityIndex = 0; cityIndex < cityCount; cityIndex += 1) {
+		const summitOffset = cityIndex * 3;
+		const [apexU, apexV] = ecefToUv(
+			citySummitsEcef[summitOffset] ?? 0,
+			citySummitsEcef[summitOffset + 1] ?? 0,
+			citySummitsEcef[summitOffset + 2] ?? 0,
+		);
+		const baseUvOffset = cityIndex * (azimuthSampleCount + 1) * 2;
+		uvs[baseUvOffset] = apexU;
+		uvs[baseUvOffset + 1] = apexV;
+
+		for (let sampleIndex = 0; sampleIndex < azimuthSampleCount; sampleIndex += 1) {
+			const rimOffset = cityIndex * azimuthSampleCount * 4 + sampleIndex * 4;
+			const [rimU, rimV] = ecefToUv(
+				rimEcef[rimOffset] ?? 0,
+				rimEcef[rimOffset + 1] ?? 0,
+				rimEcef[rimOffset + 2] ?? 0,
+			);
+			uvs[baseUvOffset + (sampleIndex + 1) * 2] = rimU;
+			uvs[baseUvOffset + (sampleIndex + 1) * 2 + 1] = rimV;
+		}
+	}
+	return uvs;
+}
+
+// ── Rim source selector ────────────────────────────────────────────────────
+
+function selectConeRimSource(
+	coneIntersections: ConeIntersectionOraclePrecompute,
+	rawCones: RawConePrecompute,
+	restrictionMode: ConePipelineInput['restrictionMode'],
+): Float32Array {
+	switch (restrictionMode) {
+		case 'raw':
+		case 'country-only':
+			return rawCones.rawConeRimEcef;
+		case 'cones-only':
+		case 'country-and-cones':
+		default:
+			return coneIntersections.ciseledConeRimEcef;
+	}
+}
+
+// ── CPU geometry computation ───────────────────────────────────────────────
+
+async function computeConesGeometryCpu(
+	input: ConePipelineInput,
+	staticTown: StaticTownPrecompute,
+	dynamicTown: DynamicTownPrecompute,
+	azimuthSampleCount: number,
+	cityCount: number,
+	lazyCache: LazyConeCache,
+): Promise<{ finalConeGeometry: Float32Array; finalConeUvs: Float32Array }> {
+	const { shape, coneLengthMeters, angularPrecisionDeg } = input;
+
+	const rawCones = computeRawConePrecomputeCpu(staticTown, dynamicTown, {
+		shape,
+		azimuthSampleCount,
+		coneLengthMeters,
+	});
+
+	const cacheKey: LazyCacheKey = {
+		datasetKey: input.preparedDataset.datasetKey,
+		year: input.year,
+		angularPrecisionDeg,
+	};
+	const coneIntersections = await lazyCache.getOrCompute(cacheKey, () =>
+		runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown, 'oracle'),
+	);
+
+	const selectedRim = selectConeRimSource(coneIntersections, rawCones, input.restrictionMode);
+	const citySummitsEcef = extractCitySummitsEcef(staticTown, cityCount);
+	const scale = input.ecefToAppScale;
+
+	const finalConeGeometry = new Float32Array(cityCount * azimuthSampleCount * 4);
+	for (let ci = 0; ci < cityCount; ci++) {
+		for (let si = 0; si < azimuthSampleCount; si++) {
+			const offset = (ci * azimuthSampleCount + si) * 4;
+			const rx = selectedRim[offset] ?? 0;
+			const ry = selectedRim[offset + 1] ?? 0;
+			const rz = selectedRim[offset + 2] ?? 0;
+			finalConeGeometry[offset] = rx * scale;
+			finalConeGeometry[offset + 1] = ry * scale;
+			finalConeGeometry[offset + 2] = rz * scale;
+			finalConeGeometry[offset + 3] = 1;
+		}
+	}
+
+	const finalConeUvs = buildFinalConeUvs(cityCount, azimuthSampleCount, citySummitsEcef, selectedRim);
+
+	return { finalConeGeometry, finalConeUvs };
+}
+
+// ── GPU geometry computation ───────────────────────────────────────────────
+
+async function computeConesGeometryGpu(
+	input: ConePipelineInput,
+	gpuEngine: ConeGpuEngine,
+	staticTown: StaticTownPrecompute,
+	dynamicTown: DynamicTownPrecompute,
+	azimuthSampleCount: number,
+	cityCount: number,
+): Promise<{ finalConeGeometry: Float32Array; finalConeUvs: Float32Array }> {
+	const { shape, coneLengthMeters, restrictionMode } = input;
+	const cityMatrices = packCityMatricesColumns(staticTown, cityCount);
+	const restrictionModeIndex = encodeFinalConeRestrictionMode(restrictionMode);
+
+	const finalUniforms: ConeFinalizationInputUniforms = {
+		cityCount,
+		azimuthSampleCount,
+		restrictionMode: restrictionModeIndex,
+		projectionStart: input.projectionStart,
+		projectionEnd: input.projectionEnd,
+		projectionPercent: input.projectionPercent,
+		projectionStartSettings: input.projectionStartSettings,
+		projectionEndSettings: input.projectionEndSettings,
+	};
+
+	// Path A: single-pass combined raw+final (raw restriction only, no intersections needed)
+	if (
+		gpuEngine.dispatchCombinedRawFinal &&
+		shape === 'road' &&
+		(restrictionMode === 'raw' || restrictionMode === 'country-only')
+	) {
+		await gpuEngine.prepareCombinedRawFinal!(cityCount, azimuthSampleCount, coneLengthMeters);
+		return gpuEngine.dispatchCombinedRawFinal!(cityMatrices, dynamicTown.roadAlphaRadians, finalUniforms);
+	}
+
+	// Path B: single-pass combined raw+intersections, then final stage
+	if (gpuEngine.dispatchCombinedRawIntersections && shape === 'road') {
+		const neighborLimit = staticTown.overlapCandidates.length / cityCount;
+		await gpuEngine.prepareCombinedRawIntersections!(cityCount, azimuthSampleCount, coneLengthMeters, neighborLimit);
+		const combinedOutput = await gpuEngine.dispatchCombinedRawIntersections!(
+			cityMatrices,
+			dynamicTown.roadAlphaRadians,
+			staticTown.overlapCandidates,
+			staticTown.overlapCandidateCounts,
+		);
+
+		const ciseledRimEcef: Float32Array = combinedOutput.ciseledConeRimEcef;
+		const rawRimEcef: Float32Array = combinedOutput.ciseledConeRimEcef;
+
+		const selectedRim =
+			restrictionMode === 'raw' || restrictionMode === 'country-only' ? rawRimEcef : ciseledRimEcef;
+
+		await gpuEngine.prepareFinalCones(cityCount, azimuthSampleCount, ciseledRimEcef, rawRimEcef, cityMatrices);
+		const gpuOutput = await gpuEngine.dispatchFinalCones(restrictionModeIndex, finalUniforms);
+
+		if (gpuOutput.finalConeUvs.length > 0) return gpuOutput;
+
+		const citySummitsEcef = extractCitySummitsEcef(staticTown, cityCount);
+		const finalConeUvs = buildFinalConeUvs(cityCount, azimuthSampleCount, citySummitsEcef, selectedRim);
+		return { finalConeGeometry: gpuOutput.finalConeGeometry, finalConeUvs };
+	}
+
+	// Path C: full fast pipeline (GPU-resident)
+	if (gpuEngine.dispatchRoadConePipeline && shape === 'road') {
+		const gpuOutput = await gpuEngine.dispatchRoadConePipeline({
+			cityCount,
+			azimuthSampleCount,
+			coneLengthMeters,
+			neighborLimit: staticTown.overlapCandidates.length / cityCount,
+			cityMatrices,
+			roadAlphaRadians: dynamicTown.roadAlphaRadians,
+			overlapCandidates: staticTown.overlapCandidates,
+			overlapCandidateCounts: staticTown.overlapCandidateCounts,
+			restrictionMode: restrictionModeIndex,
+			finalUniforms,
+		});
+		return gpuOutput;
+	}
+
+	// Path D: staged GPU (separate raw → intersections → final)
+	{
+		await gpuEngine.prepareRawCones(cityCount, azimuthSampleCount, coneLengthMeters);
+		const rawOutput = await gpuEngine.dispatchRawCones(cityMatrices, dynamicTown.roadAlphaRadians);
+
+		await gpuEngine.prepareConeIntersections(
+			cityCount,
+			azimuthSampleCount,
+			staticTown.overlapCandidates.length / cityCount,
+		);
+		const intersectionOutput = await gpuEngine.dispatchConeIntersections(
+			cityMatrices,
+			rawOutput.rawConeRimEcef,
+			staticTown.overlapCandidates,
+			staticTown.overlapCandidateCounts,
+		);
+
+		const selectedRim =
+			restrictionMode === 'raw' || restrictionMode === 'country-only'
+				? rawOutput.rawConeRimEcef
+				: intersectionOutput.ciseledConeRimEcef;
+
+		await gpuEngine.prepareFinalCones(
+			cityCount,
+			azimuthSampleCount,
+			intersectionOutput.ciseledConeRimEcef,
+			rawOutput.rawConeRimEcef,
+			cityMatrices,
+		);
+		const gpuOutput = await gpuEngine.dispatchFinalCones(restrictionModeIndex, finalUniforms);
+
+		if (gpuOutput.finalConeUvs.length > 0) return gpuOutput;
+
+		const citySummitsEcef = extractCitySummitsEcef(staticTown, cityCount);
+		const finalConeUvs = buildFinalConeUvs(cityCount, azimuthSampleCount, citySummitsEcef, selectedRim);
+		return { finalConeGeometry: gpuOutput.finalConeGeometry, finalConeUvs };
+	}
+}
+
+// ── Pipeline factory ───────────────────────────────────────────────────────
+
+export function createConePipeline(): ConePipeline {
+	const lazyCache = createLazyConeCache();
+
+	async function run(
+		input: ConePipelineInput,
+		gpuEngine?: ConeGpuEngine | null,
+	): Promise<ConePipelineOutput> {
+		const { preparedDataset, year, angularPrecisionDeg, shape, coneLengthMeters } = input;
+
+		const cities = preparedDataset.cities;
+		if (cities.length === 0) return { finalConeGeometry: new Float32Array(0), finalConeUvs: new Float32Array(0) };
+
+		const staticTown = getOrComputeStaticTown(preparedDataset);
+		const dynamicTown = computeDynamicTownPrecomputeForYearCpu(preparedDataset, staticTown, year);
+		const azimuthSampleCount = azimuthSampleCountFromPrecision(angularPrecisionDeg);
+		const cityCount = Math.min(cities.length, staticTown.cityNed2EcefMatrices.length / 16);
+
+		if (cityCount <= 0 || azimuthSampleCount <= 0) {
+			return { finalConeGeometry: new Float32Array(0), finalConeUvs: new Float32Array(0) };
+		}
+
+		const result = gpuEngine
+			? await computeConesGeometryGpu(input, gpuEngine, staticTown, dynamicTown, azimuthSampleCount, cityCount)
+			: await computeConesGeometryCpu(input, staticTown, dynamicTown, azimuthSampleCount, cityCount, lazyCache);
+
+		// Warm remaining years in the background (best-effort, CPU path)
+		if (!gpuEngine) {
+			lazyCache.prewarm(
+				preparedDataset,
+				staticTown,
+				shape,
+				azimuthSampleCount,
+				coneLengthMeters,
+				angularPrecisionDeg,
+				year,
+			);
+		}
+
+		return { finalConeGeometry: result.finalConeGeometry, finalConeUvs: result.finalConeUvs };
+	}
+
+	function dispose(): void {
+		lazyCache.cancelWarming();
+		lazyCache.clear();
+		clearStaticTownCache();
+		clearAzimuthSampleCountCache();
+	}
+
+	function invalidateIntersectionCache(): void {
+		lazyCache.cancelWarming();
+		lazyCache.clear();
+	}
+
+	return { run, dispose, invalidateIntersectionCache };
+}

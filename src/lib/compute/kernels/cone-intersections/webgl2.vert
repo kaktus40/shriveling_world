@@ -13,8 +13,10 @@ uniform vec4 u_uniforms;
 uniform vec2 u_rawRimTextureSize;
 
 out vec4 outCiseledRimEcef;
+#ifdef DEBUG_INTERSECTION_METADATA
 out float outIntersectionDistance;
 flat out uvec4 outIntersectionMeta;
+#endif
 
 const float RAY_TRIANGLE_DETERMINANT_EPSILON = 1e-7;
 const float RAY_ORIGIN_EPSILON_METERS = 1e-5;
@@ -140,7 +142,9 @@ void main() {
 
 	vec3 ciseledRim = rayOrigin + rayDirection * bestDistance;
 	outCiseledRimEcef = vec4(ciseledRim, 1.0);
+#ifdef DEBUG_INTERSECTION_METADATA
 	outIntersectionDistance = bestDistance;
 	outIntersectionMeta = uvec4(winningNeighbor, winningFace, testedCount, 0u);
+#endif
 	gl_PointSize = 1.0;
 }

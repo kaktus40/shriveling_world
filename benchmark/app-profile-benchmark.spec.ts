@@ -4,6 +4,7 @@ import { performance } from 'node:perf_hooks';
 import { expect, test, type Page } from '@playwright/test';
 import {
 	type BenchmarkStep,
+	type ProfileBenchmarkInputs,
 	type ProfileBenchmarkReport,
 	type ProfileName,
 	renderHtmlReport,
@@ -15,6 +16,30 @@ const latestJsonPath = resolve(reportRoot, 'app-profile-benchmark.latest.json');
 const latestMarkdownPath = resolve(reportRoot, 'app-profile-benchmark.latest.md');
 const latestHtmlPath = resolve(reportRoot, 'app-profile-benchmark.latest.html');
 const benchmarkDatasetKey = 'World_1M';
+const benchmarkYearReplayCount = 5;
+
+async function readBenchmarkInputs(
+	page: Page,
+	datasetKey: string,
+	testedYears: readonly number[],
+): Promise<ProfileBenchmarkInputs> {
+	const baseUrl = page.url();
+	return page.evaluate(async ({ baseUrl, datasetKey, testedYears }) => {
+		const importModule = (path: string): Promise<any> => import(new URL(path, baseUrl).href);
+		const { loadAppDataset } = await importModule('/src/lib/application/app/load-reduced-dataset.ts');
+		const dataset = await loadAppDataset(datasetKey);
+		return {
+			datasetKey: dataset.appDatasetKey,
+			cityCount: dataset.cities.length,
+			edgeCount: dataset.edges.length,
+			countryCount: dataset.countryGeometries.length,
+			datasetYearCount: dataset.yearValues.length,
+			testedYearCount: testedYears.length,
+			testedYears,
+			angularPrecisionDeg: null,
+		};
+	}, { baseUrl, datasetKey, testedYears: [...testedYears] });
+}
 
 async function ensureSceneReady(page: Page): Promise<void> {
 	await expect(page.getByTestId('babylon-viewport')).toContainText('Scene ready: yes', {
@@ -91,23 +116,29 @@ async function benchmarkProfile(page: Page, profile: ProfileName): Promise<Profi
 
 	const viewport = page.getByTestId('babylon-viewport');
 	const yearRail = page.locator('section[aria-label="Year control"] input[type="range"]');
-	const replayBeforeYear = Number((await viewport.getAttribute('data-country-replay-count')) ?? '0');
+	const testedYears: number[] = [];
 	steps.push(
 		await measureStep(page, 'year-replay', async () => {
-			const currentValue = Number(await yearRail.inputValue());
-			const maxValue = Number((await yearRail.getAttribute('max')) ?? '0');
-			const nextValue = Math.min(maxValue, currentValue + 1);
-			await yearRail.evaluate((element, nextValueValue) => {
-				const input = element as HTMLInputElement;
-				input.value = String(nextValueValue);
-				input.dispatchEvent(new Event('input', { bubbles: true }));
-			}, nextValue);
-			await expect(viewport).toContainText('Year:', { timeout: 40_000 });
+			for (let replayIndex = 0; replayIndex < benchmarkYearReplayCount; replayIndex += 1) {
+				const replayBeforeYear = Number((await viewport.getAttribute('data-country-replay-count')) ?? '0');
+				const currentValue = Number(await yearRail.inputValue());
+				const maxValue = Number((await yearRail.getAttribute('max')) ?? '0');
+				const minValue = Number((await yearRail.getAttribute('min')) ?? '0');
+				const nextValue = currentValue >= maxValue ? minValue : currentValue + 1;
+				await yearRail.evaluate((element, nextValueValue) => {
+					const input = element as HTMLInputElement;
+					input.value = String(nextValueValue);
+					input.dispatchEvent(new Event('input', { bubbles: true }));
+				}, nextValue);
+				await expect(viewport).toContainText('Year:', { timeout: 40_000 });
+				await expect
+					.poll(async () => Number((await viewport.getAttribute('data-country-replay-count')) ?? '0'))
+					.toBeGreaterThan(replayBeforeYear);
+				const selectedYear = await readSelectedYear(page);
+				if (selectedYear !== null) testedYears.push(selectedYear);
+			}
 		}),
 	);
-	await expect
-		.poll(async () => Number((await viewport.getAttribute('data-country-replay-count')) ?? '0'))
-		.toBeGreaterThan(replayBeforeYear);
 	const targetYear = await readSelectedYear(page);
 
 	const replayBeforeProjection = Number((await viewport.getAttribute('data-country-replay-count')) ?? '0');
@@ -135,10 +166,13 @@ async function benchmarkProfile(page: Page, profile: ProfileName): Promise<Profi
 		}),
 	);
 
+	const inputs = await readBenchmarkInputs(page, benchmarkDatasetKey, testedYears);
+
 	return {
 		profile,
 		steps,
 		datasetKey: benchmarkDatasetKey,
+		inputs,
 		year: targetYear,
 		projection: 'Mercator → Winkel Tripel at 40%',
 		countryReplayCount: Number((await viewport.getAttribute('data-country-replay-count')) ?? '0'),
@@ -182,6 +216,16 @@ async function benchmarkCpuOracle(page: Page): Promise<ProfileBenchmarkReport> {
 
 		return {
 			datasetKey: dataset.appDatasetKey,
+			inputs: {
+				datasetKey: dataset.appDatasetKey,
+				cityCount: dataset.cities.length,
+				edgeCount: dataset.edges.length,
+				countryCount: dataset.countryGeometries.length,
+				datasetYearCount: dataset.yearValues.length,
+				testedYearCount: 0,
+				testedYears: [],
+				angularPrecisionDeg: null,
+			},
 			steps,
 		};
 	}, { baseUrl });
@@ -190,6 +234,7 @@ async function benchmarkCpuOracle(page: Page): Promise<ProfileBenchmarkReport> {
 		profile: 'cpu',
 		steps: result.steps,
 		datasetKey: result.datasetKey,
+		inputs: result.inputs,
 		year: null,
 		projection: 'CPU oracle',
 		countryReplayCount: null,

@@ -24,10 +24,14 @@ export interface ConeGpuRawConesOutput {
 
 export interface ConeGpuConeIntersectionsOutput {
 	readonly ciseledConeRimEcef: Float32Array;
-	readonly intersectionDistances: Float32Array;
-	readonly winningNeighborCityIndexes: Uint32Array;
-	readonly winningFaceIndexes: Uint32Array;
-	readonly testedFaceCounts: Uint32Array;
+	readonly intersectionDistances?: Float32Array;
+	readonly winningNeighborCityIndexes?: Uint32Array;
+	readonly winningFaceIndexes?: Uint32Array;
+	readonly testedFaceCounts?: Uint32Array;
+}
+
+export interface ConeIntersectionDispatchOptions {
+	readonly includeDebugMetadata?: boolean;
 }
 
 export interface ConeGpuEngine {
@@ -35,6 +39,35 @@ export interface ConeGpuEngine {
 
 	// Optional fast path: keeps intermediate cone buffers GPU-resident.
 	dispatchRoadConePipeline?(input: ConeGpuRoadPipelineInput): Promise<ConeGpuOutput>;
+
+	// Combined raw-cones + cone-intersections (single shader, no intermediate texture)
+	prepareCombinedRawIntersections?(
+		cityCount: number,
+		azimuthSampleCount: number,
+		coneLengthMeters: number,
+		neighborLimit: number,
+		options?: ConeIntersectionDispatchOptions,
+	): Promise<void>;
+
+	dispatchCombinedRawIntersections?(
+		cityMatrices: Float32Array,
+		roadAlphaRadians: Float32Array,
+		overlapCandidates: Uint32Array,
+		overlapCandidateCounts: Uint32Array,
+	): Promise<ConeGpuConeIntersectionsOutput>;
+
+	// Combined raw-cones + final-cones (single shader, no intermediate buffer, raw-only)
+	prepareCombinedRawFinal?(
+		cityCount: number,
+		azimuthSampleCount: number,
+		coneLengthMeters: number,
+	): Promise<void>;
+
+	dispatchCombinedRawFinal?(
+		cityMatrices: Float32Array,
+		roadAlphaRadians: Float32Array,
+		uniforms: ConeFinalizationInputUniforms,
+	): Promise<ConeGpuOutput>;
 
 	// ── Raw cones ────────────────────────────────────────────────
 	prepareRawCones(
@@ -53,6 +86,7 @@ export interface ConeGpuEngine {
 		cityCount: number,
 		azimuthSampleCount: number,
 		neighborLimit: number,
+		options?: ConeIntersectionDispatchOptions,
 	): Promise<void>;
 
 	dispatchConeIntersections(

@@ -12,10 +12,9 @@ struct ConeIntersectionUniforms {
 @group(0) @binding(3) var<storage, read> overlap_candidate_counts: array<u32>;
 @group(0) @binding(4) var<storage, read> uniforms: ConeIntersectionUniforms;
 @group(0) @binding(5) var<storage, read_write> ciseled_rim_ecef: array<vec4<f32>>;
-@group(0) @binding(6) var<storage, read_write> intersection_distances: array<f32>;
-@group(0) @binding(7) var<storage, read_write> winning_neighbor_indexes: array<u32>;
-@group(0) @binding(8) var<storage, read_write> winning_face_indexes: array<u32>;
-@group(0) @binding(9) var<storage, read_write> tested_face_counts: array<u32>;
+#ifdef DEBUG_INTERSECTION_METADATA
+@group(0) @binding(6) var<storage, read_write> intersection_metadata: array<vec4<u32>>;
+#endif
 
 fn read_city_summit(city_index: u32) -> vec3<f32> {
 	let base = city_index * 4u;
@@ -145,8 +144,13 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
 	let ciseled_rim = ray_origin + ray_direction * best_distance;
 	ciseled_rim_ecef[global_id.x] = vec4<f32>(ciseled_rim, 1.0);
-	intersection_distances[global_id.x] = best_distance;
-	winning_neighbor_indexes[global_id.x] = winning_neighbor;
-	winning_face_indexes[global_id.x] = winning_face;
-	tested_face_counts[global_id.x] = tested_count;
+
+#ifdef DEBUG_INTERSECTION_METADATA
+	intersection_metadata[global_id.x] = vec4<u32>(
+		bitcast<u32>(best_distance),
+		winning_neighbor,
+		winning_face,
+		tested_count,
+	);
+#endif
 }

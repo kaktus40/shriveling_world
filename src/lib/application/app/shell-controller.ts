@@ -48,6 +48,9 @@ export interface AppShellControllerState {
 		projectionChanged?: boolean;
 		profileChanged?: boolean;
 		countryExtrusionChanged?: boolean;
+		angularPrecisionChanged?: boolean;
+		restrictionModeChanged?: boolean;
+		coneVisibilityChanged?: boolean;
 	}): void;
 }
 

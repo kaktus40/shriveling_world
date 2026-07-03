@@ -2,6 +2,7 @@ import type { AppDatasetKey } from './load-reduced-dataset';
 import type { AppReplayCoordinator } from './replay';
 import type { AppRuntimeProfile } from '../runtime';
 import type { AppProjectionMode, ProjectionSettings } from './projection';
+import type { FinalConeRestrictionMode } from '$lib/domain/precompute';
 
 /** Mutable app shell state updated by the event controller. */
 export interface AppEventControllerState {
@@ -15,6 +16,9 @@ export interface AppEventControllerState {
 	readonly setProjectionEndSettings: (settings: ProjectionSettings) => void;
 	readonly setCountryMaterialOpacityPercent: (percent: number) => void;
 	readonly setCountryExtrusionPercent: (percent: number) => void;
+	readonly setConeAngularPrecision: (precision: number) => void;
+	readonly setConeRestrictionMode: (mode: FinalConeRestrictionMode) => void;
+	readonly setConeVisible: (visible: boolean) => void;
 	readonly requestReplay: (input: Parameters<AppReplayCoordinator['request']>[0]) => void;
 }
 
@@ -30,6 +34,9 @@ export interface AppEventController {
 	readonly setProjectionEndSettings: (settings: ProjectionSettings) => void;
 	readonly setCountryMaterialOpacityPercent: (percent: number) => void;
 	readonly setCountryExtrusionPercent: (percent: number) => void;
+	readonly setConeAngularPrecision: (precision: number) => void;
+	readonly setConeRestrictionMode: (mode: FinalConeRestrictionMode) => void;
+	readonly setConeVisible: (visible: boolean) => void;
 	readonly requestDatasetReplay: () => void;
 }
 
@@ -78,6 +85,18 @@ export function createAppEventController(state: AppEventControllerState): AppEve
 		setCountryExtrusionPercent(percent: number): void {
 			state.setCountryExtrusionPercent(percent);
 			state.requestReplay({ countryExtrusionChanged: true });
+		},
+		setConeAngularPrecision(precision: number): void {
+			state.setConeAngularPrecision(precision);
+			state.requestReplay({ angularPrecisionChanged: true });
+		},
+		setConeRestrictionMode(mode: FinalConeRestrictionMode): void {
+			state.setConeRestrictionMode(mode);
+			state.requestReplay({ restrictionModeChanged: true });
+		},
+		setConeVisible(visible: boolean): void {
+			state.setConeVisible(visible);
+			state.requestReplay({ coneVisibilityChanged: true });
 		},
 		requestDatasetReplay(): void {
 			state.requestReplay({ datasetChanged: true });

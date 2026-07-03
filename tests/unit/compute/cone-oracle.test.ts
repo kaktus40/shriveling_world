@@ -116,7 +116,12 @@ describe('cone CPU oracle pipeline', () => {
 		expect(result.cityCount).toBe(3);
 		expect(result.azimuthSampleCount).toBe(36);
 		expect(result.ciseledConeRimEcef).toHaveLength(3 * 36 * 4);
-		expect(result.testedFaceCounts).toHaveLength(3 * 36);
+		expect(result.testedFaceCounts).toBeUndefined();
+
+		const debugResult = runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown, 'oracle', {
+			includeDebugMetadata: true,
+		});
+		expect(debugResult.testedFaceCounts).toHaveLength(3 * 36);
 	});
 
 	it('produces final cone geometry with UVs', () => {

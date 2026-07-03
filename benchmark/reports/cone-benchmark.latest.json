@@ -1,46 +1,299 @@
 [
   {
-    "profile": "cpu",
     "steps": [
       {
         "name": "dataset-load",
-        "durationMs": 228
+        "durationMs": 210
       },
       {
-        "name": "cone-finalization",
-        "durationMs": 4208
-      }
-    ],
-    "cityCount": 498,
-    "azimuthSampleCount": 72,
-    "datasetKey": "World_1M"
-  },
-  {
-    "profile": "webgl2",
-    "steps": [
-      {
-        "name": "dataset-load",
-        "durationMs": 154
+        "name": "static-precompute",
+        "durationMs": 143
       },
       {
-        "name": "cone-finalization",
-        "durationMs": 88
+        "name": "dynamic-precompute",
+        "durationMs": 2
+      },
+      {
+        "name": "raw-cones",
+        "durationMs": 49
+      },
+      {
+        "name": "intersections",
+        "durationMs": 19289
+      },
+      {
+        "name": "final-cones",
+        "durationMs": 19
       }
     ],
     "cityCount": 498,
     "azimuthSampleCount": 72,
     "datasetKey": "World_1M",
-    "maxUvError": 0.000011980533599853516,
+    "inputs": {
+      "datasetKey": "World_1M",
+      "cityCount": 498,
+      "edgeCount": 2987,
+      "datasetYearCount": 17,
+      "testedYearCount": 5,
+      "testedYears": [
+        2010,
+        2015,
+        2020,
+        2025,
+        2030
+      ],
+      "angularPrecisionDeg": 5,
+      "azimuthSampleCount": 72,
+      "coneLengthMeters": 400000,
+      "sectorCount": 4,
+      "neighborLimit": 64,
+      "shape": "road",
+      "restrictionMode": "country-and-cones"
+    },
+    "profile": "cpu"
+  },
+  {
+    "steps": [
+      {
+        "name": "dataset-load",
+        "durationMs": 161
+      },
+      {
+        "name": "raw-prepare",
+        "durationMs": 26
+      },
+      {
+        "name": "raw-dispatch-readback",
+        "durationMs": 62
+      },
+      {
+        "name": "intersections-prepare",
+        "durationMs": 16
+      },
+      {
+        "name": "intersections-dispatch-readback",
+        "durationMs": 86
+      },
+      {
+        "name": "final-prepare",
+        "durationMs": 19
+      },
+      {
+        "name": "final-dispatch-readback",
+        "durationMs": 77
+      }
+    ],
+    "cityCount": 498,
+    "azimuthSampleCount": 72,
+    "datasetKey": "World_1M",
+    "inputs": {
+      "datasetKey": "World_1M",
+      "cityCount": 498,
+      "edgeCount": 2987,
+      "datasetYearCount": 17,
+      "testedYearCount": 5,
+      "testedYears": [
+        2010,
+        2015,
+        2020,
+        2025,
+        2030
+      ],
+      "angularPrecisionDeg": 5,
+      "azimuthSampleCount": 72,
+      "coneLengthMeters": 400000,
+      "sectorCount": 4,
+      "neighborLimit": 64,
+      "shape": "road",
+      "restrictionMode": "country-and-cones"
+    },
+    "maxUvError": 0.000004827976226806641,
     "maxRawRimError": 0.5,
-    "maxCiseledRimError": 100.125,
-    "maxIntersectionDistanceError": 121.15625,
+    "maxCiseledRimError": 14.375,
+    "maxIntersectionDistanceError": 20.5625,
     "metadataMatches": true,
-    "uvsMatch": true,
     "worst": {
-      "city": 307,
-      "k": 83,
-      "cpu": 0.7081093788146973,
-      "gpu": 0.7080973982810974
-    }
+      "city": 212,
+      "k": 122,
+      "cpu": 0.3656870126724243,
+      "gpu": 0.3656918406486511
+    },
+    "profile": "webgl2-fast"
+  },
+  {
+    "steps": [
+      {
+        "name": "dataset-load",
+        "durationMs": 200
+      },
+      {
+        "name": "combined-raw-intersections-prepare",
+        "durationMs": 12
+      },
+      {
+        "name": "combined-raw-intersections-dispatch-readback",
+        "durationMs": 53
+      },
+      {
+        "name": "final-prepare",
+        "durationMs": 15
+      },
+      {
+        "name": "final-dispatch-readback",
+        "durationMs": 52
+      }
+    ],
+    "cityCount": 498,
+    "azimuthSampleCount": 72,
+    "datasetKey": "World_1M",
+    "inputs": {
+      "datasetKey": "World_1M",
+      "cityCount": 498,
+      "edgeCount": 2987,
+      "datasetYearCount": 17,
+      "testedYearCount": 5,
+      "testedYears": [
+        2010,
+        2015,
+        2020,
+        2025,
+        2030
+      ],
+      "angularPrecisionDeg": 5,
+      "azimuthSampleCount": 72,
+      "coneLengthMeters": 400000,
+      "sectorCount": 4,
+      "neighborLimit": 64,
+      "shape": "road",
+      "restrictionMode": "country-and-cones"
+    },
+    "maxUvError": 0.000004827976226806641,
+    "maxRawRimError": 0.5,
+    "maxCiseledRimError": 14.375,
+    "maxIntersectionDistanceError": 20.5625,
+    "metadataMatches": true,
+    "worst": {
+      "city": 212,
+      "k": 122,
+      "cpu": 0.3656870126724243,
+      "gpu": 0.3656918406486511
+    },
+    "profile": "webgl2-combined-raw-inter"
+  },
+  {
+    "steps": [
+      {
+        "name": "dataset-load",
+        "durationMs": 266
+      },
+      {
+        "name": "combined-raw-final-prepare",
+        "durationMs": 11
+      },
+      {
+        "name": "combined-raw-final-dispatch-readback",
+        "durationMs": 30
+      }
+    ],
+    "cityCount": 498,
+    "azimuthSampleCount": 72,
+    "datasetKey": "World_1M",
+    "inputs": {
+      "datasetKey": "World_1M",
+      "cityCount": 498,
+      "edgeCount": 2987,
+      "datasetYearCount": 17,
+      "testedYearCount": 5,
+      "testedYears": [
+        2010,
+        2015,
+        2020,
+        2025,
+        2030
+      ],
+      "angularPrecisionDeg": 5,
+      "azimuthSampleCount": 72,
+      "coneLengthMeters": 400000,
+      "sectorCount": 4,
+      "neighborLimit": 64,
+      "shape": "road",
+      "restrictionMode": "country-and-cones"
+    },
+    "maxUvError": 0.000004827976226806641,
+    "worst": {
+      "city": 212,
+      "k": 122,
+      "cpu": 0.3656870126724243,
+      "gpu": 0.3656918406486511
+    },
+    "profile": "webgl2-combined-raw-final"
+  },
+  {
+    "steps": [
+      {
+        "name": "dataset-load",
+        "durationMs": 173
+      },
+      {
+        "name": "raw-prepare",
+        "durationMs": 6
+      },
+      {
+        "name": "raw-dispatch-readback",
+        "durationMs": 49
+      },
+      {
+        "name": "intersections-prepare",
+        "durationMs": 5
+      },
+      {
+        "name": "intersections-dispatch-readback",
+        "durationMs": 144
+      },
+      {
+        "name": "final-prepare",
+        "durationMs": 18
+      },
+      {
+        "name": "final-dispatch-readback",
+        "durationMs": 65
+      }
+    ],
+    "cityCount": 498,
+    "azimuthSampleCount": 72,
+    "datasetKey": "World_1M",
+    "inputs": {
+      "datasetKey": "World_1M",
+      "cityCount": 498,
+      "edgeCount": 2987,
+      "datasetYearCount": 17,
+      "testedYearCount": 5,
+      "testedYears": [
+        2010,
+        2015,
+        2020,
+        2025,
+        2030
+      ],
+      "angularPrecisionDeg": 5,
+      "azimuthSampleCount": 72,
+      "coneLengthMeters": 400000,
+      "sectorCount": 4,
+      "neighborLimit": 64,
+      "shape": "road",
+      "restrictionMode": "country-and-cones"
+    },
+    "maxUvError": 0.0000020265579223632812,
+    "maxRawRimError": 0.5,
+    "maxCiseledRimError": 12.75,
+    "maxIntersectionDistanceError": 15.96875,
+    "metadataMatches": true,
+    "worst": {
+      "city": 181,
+      "k": 17,
+      "cpu": 0.6011520028114319,
+      "gpu": 0.6011540293693542
+    },
+    "profile": "webgpu"
   }
 ]

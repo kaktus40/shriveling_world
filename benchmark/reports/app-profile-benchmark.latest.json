@@ -4,14 +4,24 @@
     "steps": [
       {
         "name": "dataset-load",
-        "durationMs": 237
+        "durationMs": 224
       },
       {
         "name": "country-finalization",
-        "durationMs": 7
+        "durationMs": 6
       }
     ],
     "datasetKey": "World_1M",
+    "inputs": {
+      "datasetKey": "World_1M",
+      "cityCount": 498,
+      "edgeCount": 2987,
+      "countryCount": 41,
+      "datasetYearCount": 17,
+      "testedYearCount": 0,
+      "testedYears": [],
+      "angularPrecisionDeg": null
+    },
     "year": null,
     "projection": "CPU oracle",
     "countryReplayCount": null,
@@ -22,41 +32,73 @@
     "steps": [
       {
         "name": "dataset-load",
-        "durationMs": 2088
+        "durationMs": 2079
       },
       {
         "name": "year-replay",
-        "durationMs": 148
+        "durationMs": 1732
       },
       {
         "name": "projection-replay",
-        "durationMs": 516
+        "durationMs": 485
       }
     ],
     "datasetKey": "World_1M",
-    "year": 1955,
+    "inputs": {
+      "datasetKey": "World_1M",
+      "cityCount": 498,
+      "edgeCount": 2987,
+      "countryCount": 41,
+      "datasetYearCount": 17,
+      "testedYearCount": 5,
+      "testedYears": [
+        1955,
+        1960,
+        1965,
+        1970,
+        1975
+      ],
+      "angularPrecisionDeg": null
+    },
+    "year": 1975,
     "projection": "Mercator → Winkel Tripel at 40%",
-    "countryReplayCount": 6
+    "countryReplayCount": 11
   },
   {
     "profile": "webgpu",
     "steps": [
       {
         "name": "dataset-load",
-        "durationMs": 3503
+        "durationMs": 3560
       },
       {
         "name": "year-replay",
-        "durationMs": 303
+        "durationMs": 1943
       },
       {
         "name": "projection-replay",
-        "durationMs": 678
+        "durationMs": 544
       }
     ],
     "datasetKey": "World_1M",
-    "year": 1955,
+    "inputs": {
+      "datasetKey": "World_1M",
+      "cityCount": 498,
+      "edgeCount": 2987,
+      "countryCount": 41,
+      "datasetYearCount": 17,
+      "testedYearCount": 5,
+      "testedYears": [
+        1955,
+        1960,
+        1965,
+        1970,
+        1975
+      ],
+      "angularPrecisionDeg": null
+    },
+    "year": 1975,
     "projection": "Mercator → Winkel Tripel at 40%",
-    "countryReplayCount": 6
+    "countryReplayCount": 10
   }
 ]

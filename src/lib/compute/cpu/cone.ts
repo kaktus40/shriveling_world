@@ -54,13 +54,16 @@ export function runCpuConeIntersectionStage(
 	dynamicTown: DynamicTownPrecompute,
 	strategy: ComputeConeIntersectionStrategy,
 	options?: {
+		includeDebugMetadata?: boolean;
 		alphaAware?: Partial<AlphaAwareConeIntersectionOptions> &
 			Partial<Pick<AlphaAwareBlockPrunedConeIntersectionOptions, 'blockFaceCount' | 'pruningEnabled'>>;
 	},
 ): ConeIntersectionOraclePrecompute {
 	switch (strategy) {
 		case 'oracle':
-			return computeConeIntersectionOracleCpu(buildConeIntersectionInput(staticTown), rawCones);
+			return computeConeIntersectionOracleCpu(buildConeIntersectionInput(staticTown), rawCones, {
+				includeDebugMetadata: options?.includeDebugMetadata,
+			});
 		case 'symmetric-order':
 			return computeConeIntersectionSymmetricOrderCpu(buildSymmetricInput(staticTown), rawCones);
 		case 'alpha-aware-order': {

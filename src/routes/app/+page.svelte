@@ -28,7 +28,10 @@
 	import type { LoadingIssue, LoadingStep } from '$lib/components/app/loading';
 	import type { DatasetLoadSummary } from '$lib/components/app/summary';
 	import {
+		ANGULAR_PRECISION_OPTIONS,
 		APP_DEFAULT_PROJECTION_SETTINGS,
+		coneSettings,
+		type AngularPrecision,
 		type AppProjectionMode,
 		type ProjectionSettings,
 	} from '$lib/application/app';
@@ -122,6 +125,18 @@
 			},
 			setCountryExtrusionPercent: (percent) => {
 				countryExtrusionPercent = percent;
+			},
+			setConeAngularPrecision: (precision) => {
+				const valid = (ANGULAR_PRECISION_OPTIONS as readonly number[]).includes(precision)
+					? (precision as AngularPrecision)
+					: 15;
+				coneSettings.update((s) => ({ ...s, angularPrecision: valid }));
+			},
+			setConeRestrictionMode: (mode) => {
+				coneSettings.update((s) => ({ ...s, restrictionMode: mode }));
+			},
+			setConeVisible: (visible) => {
+				coneSettings.update((s) => ({ ...s, visible }));
 			},
 			requestReplay: (input) => {
 				replayCoordinator?.request(input);
