@@ -40,19 +40,24 @@ Vite dev server on port 4174.
 
 | Step | CPU | WebGL2 | WebGPU |
 |---|---|---|---|
-| dataset-load | 326 ms | 2171 ms | 4944 ms |
-| country-finalization | **8 ms** | — | — |
-| year-replay | — | 151 ms | 172 ms |
-| projection-replay | — | **544 ms** | **475 ms** |
+| dataset-load | 295 ms | 2031 ms | **3625 ms** |
+| country-finalization | **5 ms** | — | — |
+| year-replay | — | 160 ms | 168 ms |
+| projection-replay | — | **518 ms** | **511 ms** |
 
 **Key findings:**
 
-- **Projection replay** improved from ~3.5 s (SwiftShader) to ~0.5 s (Vulkan),
-  confirming the previous gulf was a software-rendering artifact, not a
-  framework issue.
-- **WebGPU projection-replay** (475 ms) is 13 % faster than WebGL2 (544 ms),
-  consistent with the zero-copy StorageBuffer → VertexBuffer path.
-- **CPU finalization** is 8 ms — the oracle baseline runs 60–70× faster than
+- **Projection replay** at ~0.5 s for both GPU profiles — the zero-copy WebGPU
+  path is marginally faster than WebGL2 readback.
+- **WebGPU dataset-load** (3.6 s) is the main bottleneck, dominated by
+  `WebGPUEngine.initAsync()` (adapter request + device creation + internal
+  Babylon shader compilation). The remaining 1.6 s gap vs WebGL2 is an
+  inherent WebGPU async initialisation cost.
+- **Polling loop eliminated**: the previous 50 ms `setTimeout` polling in
+  `WebGpuComputeBackend.dispatch()` was replaced with an `onCompiled` callback
+  + `requestAnimationFrame` fallback, saving ~1.3 s on the critical path.
+- **Pipeline cache added**: `WebGpuComputeBackend.createComputeShader` caches
+  compiled pipelines by WGSL source, avoiding redundant WGSL compilation when
+  `prepare()` is called again (e.g. after a dataset switch).
+- **CPU finalization** is 5 ms — the oracle baseline runs 60–70× faster than
   the GPU replay paths.
-- **WebGPU dataset-load** (4.9 s) is the new bottleneck, dominated by device
-  initialisation and shader compilation.

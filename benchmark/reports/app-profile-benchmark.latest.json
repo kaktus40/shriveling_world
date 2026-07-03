@@ -4,11 +4,11 @@
     "steps": [
       {
         "name": "dataset-load",
-        "durationMs": 326
+        "durationMs": 295
       },
       {
         "name": "country-finalization",
-        "durationMs": 8
+        "durationMs": 5
       }
     ],
     "datasetKey": "World_1M",
@@ -22,15 +22,15 @@
     "steps": [
       {
         "name": "dataset-load",
-        "durationMs": 2171
+        "durationMs": 2031
       },
       {
         "name": "year-replay",
-        "durationMs": 151
+        "durationMs": 160
       },
       {
         "name": "projection-replay",
-        "durationMs": 544
+        "durationMs": 518
       }
     ],
     "datasetKey": "World_1M",
@@ -43,15 +43,15 @@
     "steps": [
       {
         "name": "dataset-load",
-        "durationMs": 4944
+        "durationMs": 3625
       },
       {
         "name": "year-replay",
-        "durationMs": 172
+        "durationMs": 168
       },
       {
         "name": "projection-replay",
-        "durationMs": 475
+        "durationMs": 511
       }
     ],
     "datasetKey": "World_1M",

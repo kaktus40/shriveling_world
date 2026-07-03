@@ -39,6 +39,7 @@ interface WebGpuCountryResources {
 	readonly inputStorage: StorageBuffer;
 	readonly uniformStorage: StorageBuffer;
 	readonly outputStorage: StorageBuffer;
+	readonly shaderReadyPromise: Promise<void>;
 }
 
 export interface WebGpuCountryContext extends PreparedCountryContext {
@@ -54,6 +55,9 @@ export interface WebGpuCountryContext extends PreparedCountryContext {
  */
 export class WebGpuComputeBackend implements CountryComputeKernel {
 	readonly profile = 'webgpu' as const;
+
+	/** Cache of compiled compute pipelines keyed by WGSL source. */
+	private readonly pipelineCache = new Map<string, ComputeShader>();
 
 	constructor(private readonly engine: WebGPUEngine) {}
 
@@ -75,7 +79,9 @@ export class WebGpuComputeBackend implements CountryComputeKernel {
 	}
 
 	createComputeShader(descriptor: WebGpuKernelDescriptor): ComputeShader {
-		return new ComputeShader(
+		const cached = this.pipelineCache.get(descriptor.wgsl);
+		if (cached) return cached;
+		const cs = new ComputeShader(
 			descriptor.name,
 			this.engine,
 			{ computeSource: descriptor.wgsl },
@@ -84,6 +90,8 @@ export class WebGpuComputeBackend implements CountryComputeKernel {
 				entryPoint: descriptor.entryPoint ?? 'main',
 			},
 		);
+		this.pipelineCache.set(descriptor.wgsl, cs);
+		return cs;
 	}
 
 	// ── CountryComputeKernel implementation ────────────────────────────────
@@ -125,7 +133,30 @@ export class WebGpuComputeBackend implements CountryComputeKernel {
 			},
 		});
 
-		const resources: WebGpuCountryResources = { computeShader, inputStorage, uniformStorage, outputStorage };
+		const shaderReadyPromise =
+			computeShader.isReady()
+				? Promise.resolve()
+				: new Promise<void>((resolve, reject) => {
+						let settled = false;
+						const done = () => { if (!settled) { settled = true; resolve(); } };
+						computeShader.onCompiled = () => {
+							computeShader.onCompiled = null;
+							done();
+						};
+						computeShader.onError = (_effect, errors) => {
+							computeShader.onError = null;
+							if (!settled) { settled = true; reject(new Error(errors ?? 'Compute shader compilation failed')); }
+						};
+						// Fallback polling in case onCompiled is never fired
+						const poll = () => {
+							if (settled) return;
+							if (computeShader.isReady()) { done(); return; }
+							requestAnimationFrame(poll);
+						};
+						requestAnimationFrame(poll);
+					});
+
+		const resources: WebGpuCountryResources = { computeShader, inputStorage, uniformStorage, outputStorage, shaderReadyPromise };
 
 		return {
 			vertexCount,
@@ -155,18 +186,7 @@ export class WebGpuComputeBackend implements CountryComputeKernel {
 		cs.setStorageBuffer('uniforms', ctx.resources.uniformStorage);
 		cs.setStorageBuffer('output_vertices', ctx.resources.outputStorage);
 
-		if (!cs.isReady()) {
-			await new Promise<void>((resolve, reject) => {
-				let waited = 0;
-				const poll = () => {
-					if (cs.isReady()) { resolve(); return; }
-					waited += 50;
-					if (waited > 10_000) { reject(new Error('Compute shader not ready after 10 s')); return; }
-					setTimeout(poll, 50);
-				};
-				poll();
-			});
-		}
+		await ctx.resources.shaderReadyPromise;
 
 		if (!cs.dispatch(Math.max(Math.ceil(ctx.vertexCount / 64), 1), 1, 1)) {
 			throw new Error('WebGPU final-countries dispatch failed');
