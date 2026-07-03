@@ -1,4 +1,5 @@
 export * from './core';
+export * from './cpu';
 export * from './gpu';
 export * from './runtime';
 export * from './shared';

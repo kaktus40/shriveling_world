@@ -95,3 +95,99 @@ export interface ConeGeometryInput {
 	readonly tMin: Float32Array;
 	readonly annualCiseledRim: Float32Array;
 }
+
+/// Constants ///
+
+export const CITY_NED2ECEF_MATRIX_STRIDE = 16;
+export const CITY_PAIR_INVARIANT_STRIDE = 4;
+export const UNUSED_INDEX = 0xffffffff;
+
+/// CPU Oracle Types ///
+
+export type ConeShape = 'road' | 'fastest-terrestrial' | 'complex';
+
+export interface RawConePrecomputeOptions {
+	readonly shape: ConeShape;
+	readonly azimuthSampleCount: number;
+	readonly coneLengthMeters: number;
+	readonly attenuationRadians?: number;
+}
+
+export interface ConeAlphaSampleBuffers {
+	readonly cityCount: number;
+	readonly azimuthSampleCount: number;
+	readonly coneAlphaRadians: Float32Array;
+}
+
+export interface RawConePrecompute extends ConeAlphaSampleBuffers {
+	readonly shape: ConeShape;
+	readonly coneLengthMeters: number;
+	readonly attenuationRadians?: number;
+	readonly rawConeRimEcef: Float32Array;
+}
+
+export interface CityInvariantBuffers {
+	readonly cityCount: number;
+	readonly cityNed2EcefMatrices: Float32Array;
+}
+
+export interface CityPairInvariantBuffers {
+	readonly cityCount: number;
+	readonly sectorCount: number;
+	readonly cityPairInvariants: Float32Array;
+	readonly cityPairSectorIndexes: Uint32Array;
+}
+
+export interface OverlapCandidateBuffers {
+	readonly neighborLimit: number;
+	readonly overlapCandidates: Uint32Array;
+	readonly overlapCandidateCounts: Uint32Array;
+}
+
+export interface ConeIntersectionStaticInput extends CityInvariantBuffers, OverlapCandidateBuffers {}
+
+export interface SymmetricConeIntersectionStaticInput
+	extends ConeIntersectionStaticInput,
+		CityPairInvariantBuffers {}
+
+export interface ConeIntersectionOraclePrecompute {
+	readonly cityCount: number;
+	readonly azimuthSampleCount: number;
+	readonly coneIntersectionDistanceMeters: Float32Array;
+	readonly ciseledConeRimEcef: Float32Array;
+	readonly winningNeighborCityIndexes: Uint32Array;
+	readonly winningFaceIndexes: Uint32Array;
+	readonly testedFaceCounts: Uint32Array;
+}
+
+export interface FinalConePrecompute {
+	readonly cityCount: number;
+	readonly azimuthSampleCount: number;
+	readonly finalConeGeometryEcef: Float32Array;
+}
+
+export interface SymmetricConeIntersectionPrecompute extends ConeIntersectionOraclePrecompute {
+	readonly winningFaceVisitOrders: Uint32Array;
+}
+
+export interface AlphaAwareConeIntersectionOptions {
+	readonly roadAlphaRadians: number;
+	readonly bilateralNeighborhoodFaceCount: number;
+	readonly alphaEpsilonRadians?: number;
+}
+
+export interface AlphaAwareBlockPrunedConeIntersectionOptions extends AlphaAwareConeIntersectionOptions {
+	readonly blockFaceCount: number;
+	readonly pruningEnabled?: boolean;
+}
+
+export interface AlphaAwareConeIntersectionPrecompute extends SymmetricConeIntersectionPrecompute {
+	readonly priorityFaceCounts: Uint32Array;
+	readonly priorityFastFaceCounts: Uint32Array;
+	readonly winningFacePriorityFlags: Uint8Array;
+}
+
+export interface AlphaAwareBlockPrunedConeIntersectionPrecompute extends AlphaAwareConeIntersectionPrecompute {
+	readonly blockCounts: Uint32Array;
+	readonly prunedBlockCounts: Uint32Array;
+}
