@@ -68,6 +68,8 @@ export const createBabylonEngine: BabylonEngineFactory = async (profile, canvas)
  */
 export class BabylonEngineRegistry {
 	private readonly handles = new Map<EngineProfile, BabylonEngineHandle>();
+	/** Tracks in-flight obtain() calls so reassign() can await a pending warm-up. */
+	private readonly pending = new Map<EngineProfile, Promise<BabylonEngineHandle>>();
 
 	private readonly factory: BabylonEngineFactory;
 
@@ -84,9 +86,17 @@ export class BabylonEngineRegistry {
 		if (existing) {
 			return existing;
 		}
-		const handle = await this.factory(profile, canvas);
-		this.handles.set(profile, handle);
-		return handle;
+		const inFlight = this.pending.get(profile);
+		if (inFlight) {
+			return inFlight;
+		}
+		const promise = this.factory(profile, canvas).then((handle) => {
+			this.handles.set(profile, handle);
+			this.pending.delete(profile);
+			return handle;
+		});
+		this.pending.set(profile, promise);
+		return promise;
 	}
 
 	/** Replaces the handle for a profile with a fresh engine on the given canvas.
@@ -117,6 +127,7 @@ export class BabylonEngineRegistry {
 				handle.dispose();
 			}
 			this.handles.clear();
+			this.pending.clear();
 			return;
 		}
 		const handle = this.handles.get(profile);
@@ -124,5 +135,6 @@ export class BabylonEngineRegistry {
 			handle.dispose();
 			this.handles.delete(profile);
 		}
+		this.pending.delete(profile);
 	}
 }

@@ -4,11 +4,11 @@
     "steps": [
       {
         "name": "dataset-load",
-        "durationMs": 295
+        "durationMs": 333
       },
       {
         "name": "country-finalization",
-        "durationMs": 5
+        "durationMs": 7
       }
     ],
     "datasetKey": "World_1M",
@@ -22,15 +22,15 @@
     "steps": [
       {
         "name": "dataset-load",
-        "durationMs": 2031
+        "durationMs": 2242
       },
       {
         "name": "year-replay",
-        "durationMs": 160
+        "durationMs": 162
       },
       {
         "name": "projection-replay",
-        "durationMs": 518
+        "durationMs": 516
       }
     ],
     "datasetKey": "World_1M",
@@ -43,20 +43,20 @@
     "steps": [
       {
         "name": "dataset-load",
-        "durationMs": 3625
+        "durationMs": 3742
       },
       {
         "name": "year-replay",
-        "durationMs": 168
+        "durationMs": 273
       },
       {
         "name": "projection-replay",
-        "durationMs": 511
+        "durationMs": 527
       }
     ],
     "datasetKey": "World_1M",
     "year": 1955,
     "projection": "Mercator → Winkel Tripel at 40%",
-    "countryReplayCount": 6
+    "countryReplayCount": 5
   }
 ]
