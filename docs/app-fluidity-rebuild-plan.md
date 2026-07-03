@@ -587,66 +587,84 @@ Sub-lots:
       vertex); webgl2-direct vs CPU oracle (zero missed vertex); app-level
       WebGL2 country e2e; global `countryReplayCount` for native buffer paths.
 
-### Lot C1: Foundations and CPU reference (cones)
+### Lot C1: CPU oracle cône + cache impératif + benchmark
 
-Bring the shared foundations and the full CPU oracle first. The CPU path is
-the fastest way to get visible cones and is the parity reference for every GPU
-pass added later.
+Port the full CPU oracle, add imperative annual intersection cache, and
+benchmark the four intersection algorithms.
 
-- [ ] Extend `kernels/shared/math` (WGSL plus GLSL) from the migration.
-- [ ] Merge `domain/precompute/types.ts` and extend `compute/core/types.ts`
-      with the stage boundary contract (per stage: input, output, units,
-      replay trigger). Keep this contract shared; keep GPU buffer contracts
-      profile-local.
-- [ ] Port the `shared/{spherical,vector3,math}` TypeScript helpers consumed
-      by the CPU oracle.
-- [ ] Port the static-town and dynamic-town CPU oracles; enforce the min-alpha
-      and Road bound (do not reproduce the historical max-alpha bug).
-- [ ] Port `raw-cone-cpu`, the `cone-intersection-*` set, `boundary-raycast`,
-      and `final-cone-cpu`.
-- [ ] Port `compute/cpu/cone.ts` as the CPU stage dispatcher.
-- [ ] Wire the CPU cone path into the runtime on the reduced dataset.
-- [ ] Acceptance: CPU cones produced as `Float32Array` on the reduced dataset.
+- [ ] Port the following CPU modules from the migration branch:
+      `raw-cone-cpu.ts`, `cone-intersection-*.ts` (oracle, symmetric,
+      alpha-aware, block-pruned), `boundary-raycast.ts`, `final-cone-cpu.ts`,
+      `compute/cpu/cone.ts` (stage dispatcher).
+- [ ] Extend `kernels/shared/math` (WGSL + GLSL) from 40 to 88 lanes.
+- [ ] Create `kernels/shared/ray-intersect-triangle/` (WGSL + GLSL,
+      Moeller-Trumbore double-sided).
+- [ ] Extend `compute/shared/final-cone-restriction.ts` with
+      `encodeFinalConeRestrictionMode` / `decodeFinalConeRestrictionMode`
+      (integer 0-3: raw, cones-only, country-only, country-and-cones).
+- [ ] Add `ConeShape`, `RawConePrecomputeOptions`, `RawConePrecompute`,
+      `ConeAlphaSampleBuffers`, `ConeIntersectionStaticInput`,
+      `SymmetricConeIntersectionStaticInput`,
+      `ConeIntersectionOraclePrecompute`, `FinalConePrecompute`,
+      `AlphaAwareConeIntersectionOptions`,
+      `AlphaAwareBlockPrunedConeIntersectionOptions`,
+      `SymmetricConeIntersectionPrecompute`,
+      `AlphaAwareConeIntersectionPrecompute`,
+      `AlphaAwareBlockPrunedConeIntersectionPrecompute`, `CityInvariantBuffers`,
+      `CityPairInvariantBuffers`, `OverlapCandidateBuffers` to types.
+- [ ] Create `pipeline/cone/imperative-cache.ts` — annual intersection cache
+      (stratégie 1 : impératif, pour tests).
+- [ ] Unit tests CPU (parité oracle vs 3 autres algorithmes) pour 1°, 15°, 30°.
+- [ ] Benchmark des 4 algorithmes d'intersection : précision (distance max vs
+      oracle) + vitesse, pour 1°, 15°, 30° de précision angulaire.
+- [ ] Acceptance : `Float32Array` de cônes produit sur le dataset réduit.
 
-### Lot C2: Cone Babylon adapter and visible slice
+### Lot C2: Adaptateur Babylon cône + IHM
 
-- [ ] Port `application/app/cone-meshes.ts` (one mesh per cone, cached index
-      buffer, position-only refresh).
-- [ ] Connect the adapter to the CPU cone output.
-- [ ] Add a reduced-dataset e2e asserting cones are visible after an explicit
-      dataset load.
-- [ ] Acceptance: cones visible in `app` on the reduced dataset.
+Port the Babylon cone adapter and the dedicated store. Livré « hors ligne »
+(sans données GPU, adaptateur prêt à recevoir des données).
 
-### Lot C3: Cone replay boundaries
+- [ ] Port `application/app/cone-meshes.ts` : `ConeMeshController` avec
+      `ThinInstance` (1 mesh shared + N matrices de transformation).
+- [ ] Store Svelte séparé `coneSettings` : `angularPrecision`, `coneVisible`,
+      `restrictionMode`.
+- [ ] Toggle cônes dans le viewport (actif par défaut).
+- [ ] Menu général IHM — refonte cohérence (à spécifier avec maquette).
+- [ ] Paramètre `angularPrecision` : changement → replay depuis l'étape 2.
+      Valeurs typiques : 1°, 5°, 15°, 30°.
+- [ ] `mesh.isPickable = true` — sélection par clic (instance identifiée).
+- [ ] Export glTF individuel (instance cliquée) et collectif (tous les cônes).
+- [ ] Tests e2e : cônes visibles sur dataset réduit (hors ligne, sans GPU,
+      données simulées en attendant C3).
+- [ ] Acceptance : `ConeMeshController` instancié dans le viewport, mesh créés.
 
-- [ ] Wire cone replay into the coalesced scheduler.
-- [ ] Dataset change: full cone chain.
-- [ ] Year change: re-enter at `raw-cones-precompute` from the annual cache.
-- [ ] Projection and restriction-mode change: re-enter at `final-cones`.
-- [ ] Acceptance: year and projection changes do not reload the dataset and do
-      not block the frame budget.
+### Lot C3: GPU, cache lazy et replay
 
-### Lot C4: Cone annual cache and warming
+GPU passes (WebGPU + WebGL2), lazy annual cache orchestrator, and full replay
+wiring.
 
-- [ ] Instantiate `WarmingOrchestrator` for cones on dataset load.
-- [ ] Cache ciseled rims per year (`Map<year, Float32Array>`).
-- [ ] Keep boundary toggle and restriction mode as cache-preserving reductions.
-- [ ] Acceptance: scrubbing the year slider stays within frame budget on the
-      reduced dataset.
-
-### Lot C5: Cone GPU passes (profile by profile)
-
-Each profile implements its own passes and its own GPU contracts. The only
-shared surface is the stage boundary contract from Lot C1 and the
-`Float32Array` shape consumed by the adapter.
-
-- [ ] WebGPU: `city-ned2ecef`, `raw-cone-alphas`, `ciseled-cones`,
-      `final-cones`, using storage buffers and compute shaders.
-- [ ] WebGL2: the same stages, using transform feedback or packed textures.
-- [ ] Keep shader and context initialization persistent across replays.
-- [ ] Readback to `Float32Array` before handing geometry to the adapter.
-- [ ] Acceptance: GPU cones match the CPU oracle on the reduced dataset, with
-      zero missed intersections versus the oracle.
+- [ ] Passes GPU WebGPU autonomes :
+      `passes/raw/webgpu.ts`, `passes/ciseled/webgpu.ts`,
+      `passes/final/webgpu.ts` — fonctions stateless.
+- [ ] Passes GPU WebGL2 autonomes :
+      `passes/raw/webgl2.ts`, `passes/ciseled/webgl2.ts`,
+      `passes/final/webgl2.ts` — fonctions stateless.
+- [ ] Kernels WGSL : `kernels/raw/webgpu.wgsl`, `kernels/ciseled/webgpu.wgsl`,
+      `kernels/final/webgpu.wgsl`.
+- [ ] Kernels GLSL : `kernels/raw/webgl2.vert`, `kernels/ciseled/webgl2.vert`,
+      `kernels/final/webgl2.vert`.
+- [ ] Orchestrateur pipeline cône : `pipeline/cone/pipeline.ts`.
+- [ ] Cache lazy (stratégie 2) : `pipeline/cone/lazy-cache.ts` — orchestrateur
+      dédié (pas `WarmingOrchestrator` réservé aux pays).
+- [ ] Lazy cache strategy : année courante immédiate, années adjacentes en
+      `requestIdleCallback` ; année manquante → blocage jusqu'à disponibilité.
+- [ ] Parité GPU vs CPU oracle (tests e2e Playwright, tolérance < 0.001).
+- [ ] Replay complet :
+      - Dataset change → étape 2 (static-town + dynamic-town)
+      - Année change → étape 2bis (raw + ciseled, cache hit → instant, miss → attendre)
+      - Projection / restriction change → étape 3 (raw + final)
+- [ ] Acceptance : cônes GPU identiques au CPU oracle sur dataset réduit,
+      pour les 3 profils (CPU, WebGL2, WebGPU).
 
 ### Lot V1: Curve pipeline
 
@@ -673,9 +691,9 @@ at `final-curves` and `curve-geometry`.
 
 ### Reentry point
 
-Start at Lot 0, then Lot C1. The first visible milestone is cones rendered
-from the CPU path on the reduced dataset (end of Lot C2). Everything after
-that hardens replay, warming, and profile parity without blocking visibility.
+Start at Lot 0, then Lot C1 → C2 → C3. The first visible milestone is the
+cone Babylon adapter ready to receive data (end of Lot C2, données simulées).
+Lot C3 makes the GPU path live with replay, lazy cache, and profile parity.
 
 ### Lot 7: E2E and characterization
 
