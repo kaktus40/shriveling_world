@@ -6,6 +6,8 @@
 		projectAppGeographicPoint,
 		projectFinalCountries,
 		disposeCountryFinalizationRuntime,
+		computeConesCpu,
+		disposeConeFinalizationRuntime,
 		type AppProjectionMode,
 		type ProjectionSettings,
 		type FinalCountriesResult,
@@ -21,6 +23,11 @@
 	import { createCountrySyntheticTexture } from './country-texture';
 	import { createBabylonEngine, BabylonEngineRegistry } from '$lib/compute/backends/engine-factory';
 	import type { BabylonEngineHandle } from '$lib/compute/backends/types';
+	import type { ConeGpuEngine } from '$lib/compute/backends/cone-compute-backend';
+	import { WebGpuConeGpuEngine } from '$lib/compute/backends/webgpu-cone';
+	import { WebGl2ConeGpuEngine } from '$lib/compute/backends/webgl2-cone';
+	import { createConeMeshController, type ConeMeshDescriptor, type ConeMeshController } from '$lib/application/app/cone-meshes';
+	import { coneSettings } from '$lib/application/app/cone-settings';
 	type BabylonEngine = import('@babylonjs/core/Engines/abstractEngine').AbstractEngine;
 	type BabylonScene = import('@babylonjs/core/scene').Scene;
 	type BabylonMesh = import('@babylonjs/core/Meshes/mesh').Mesh;
@@ -93,6 +100,8 @@
 	let countryReplayCount = 0;
 	let cancelled = false;
 	let switchInProgress = false;
+	let coneController: ConeMeshController | null = null;
+	let selectedConeCityIndex: number | null = null;
 
 	function disposeCityArtifacts(): void {
 		for (const artifact of cityArtifacts) {
@@ -177,6 +186,7 @@
 
 	let currentNativeBuffer: BindableBuffer | null = null;
 	let activeKernel: CountryComputeKernel | null = null;
+	let coneGpuEngine: ConeGpuEngine | null = null;
 
 	async function resolveFinalCountries(): Promise<FinalCountriesResult | null> {
 		if (!countryGeometries || countryGeometries.length === 0) {
@@ -211,6 +221,24 @@
 		}, { timeout: 3000 });
 	}
 
+	function disposeConeLayer(): void {
+		coneController?.dispose();
+		coneController = null;
+		coneGpuEngine?.dispose();
+		coneGpuEngine = null;
+		disposeConeFinalizationRuntime();
+	}
+
+	function setupConeClickHandler(sceneInstance: BabylonScene): void {
+		sceneInstance.onPointerDown = (_evt, pickResult) => {
+			const cityIndex = pickResult?.pickedMesh?.metadata?.coneCityIndex;
+			if (typeof cityIndex === 'number') {
+				selectedConeCityIndex = cityIndex;
+				status = `Selected cone city index: ${cityIndex}`;
+			}
+		};
+	}
+
 	async function switchProfile(newProfile: string): Promise<void> {
 		if (switchInProgress || !canvas || !engine || !babylon || cancelled) return;
 		switchInProgress = true;
@@ -219,6 +247,7 @@
 			sceneReady = false;
 			disposeCountryLayer();
 			disposeCityArtifacts();
+			disposeConeLayer();
 			disposeCountryFinalizationRuntime();
 			scene?.dispose();
 			scene = null;
@@ -227,14 +256,19 @@
 
 			if (newProfile === 'webgpu') {
 				activeKernel = null;
+				coneGpuEngine?.dispose();
+				coneGpuEngine = null;
 				engineRegistry.dispose('webgl2');
 				const handle = await engineRegistry.reassign('webgpu', canvas);
 				engineHandle = handle;
 				engine = handle.engine;
 				activeKernel = new WebGpuComputeBackend(engine as import('@babylonjs/core/Engines/webgpuEngine').WebGPUEngine);
+				coneGpuEngine = new WebGpuConeGpuEngine(engine as import('@babylonjs/core/Engines/webgpuEngine').WebGPUEngine);
 				webgl2Context = null;
 			} else {
 				activeKernel = null;
+				coneGpuEngine?.dispose();
+				coneGpuEngine = null;
 				const contextOptions = {
 					antialias: true,
 					alpha: true,
@@ -256,6 +290,7 @@
 				engine = handle.engine;
 				if (webgl2Context) {
 					activeKernel = new WebGl2ComputeBackend(engine, webgl2Context);
+					coneGpuEngine = new WebGl2ConeGpuEngine(engine, webgl2Context);
 				}
 			}
 
@@ -285,6 +320,8 @@
 			status = newProfile === 'webgpu' ? 'Babylon scene ready on WebGPU.' : 'Babylon scene ready on WebGL2.';
 			currentProfile = activeProfile;
 			sceneReady = true;
+			coneController = createConeMeshController(scene);
+			setupConeClickHandler(scene);
 
 			engine.runRenderLoop(() => {
 				scene?.render();
@@ -355,6 +392,7 @@
 	}
 
 	function setupCountryLayer(bindableBuffer: BindableBuffer): void {
+		if (bindableBuffer.kind !== 'native') return;
 		if (!babylon || !engine) {
 			return;
 		}
@@ -471,7 +509,8 @@
 			countryReplayCount += 1;
 			status = `Rendering ${countryArtifacts.length} countries with a synthetic map texture (native).`;
 			renderedDatasetKey = dataset?.datasetKey ?? null;
-			lastCountryBufferSignature = `native:${result.bindableBuffer.vertexCount}:${countryReplayCount}`;
+			const { vertexCount } = result.bindableBuffer.kind === 'native' ? result.bindableBuffer : { vertexCount: 0 };
+			lastCountryBufferSignature = `native:${vertexCount}:${countryReplayCount}`;
 			return;
 		}
 
@@ -612,6 +651,43 @@
 		status = `Rendering ${currentDataset.cities.length} prepared cities in Babylon using ${activeProjection ?? 'Globe 3D'}.`;
 	}
 
+	async function buildOrRefreshConeLayer(): Promise<void> {
+		if (!babylon || !scene) {
+			disposeConeLayer();
+			return;
+		}
+		if (!$coneSettings.visible) {
+			disposeConeLayer();
+			return;
+		}
+		if (!sceneReady || !coneController) {
+			return;
+		}
+		if (!dataset || activeYear === null) {
+			coneController.update([]);
+			return;
+		}
+
+		const cityCount = dataset.cities.length;
+		if (cityCount === 0) return;
+
+		const descriptors = await computeConesCpu({
+			preparedDataset: dataset,
+			year: activeYear,
+			angularPrecisionDeg: $coneSettings.angularPrecision,
+			restrictionMode: $coneSettings.restrictionMode,
+			shape: 'road',
+			coneLengthMeters: 400_000,
+			projectionStart,
+			projectionEnd,
+			projectionPercent,
+			projectionStartSettings,
+			projectionEndSettings,
+		}, coneGpuEngine);
+		coneController.update(descriptors);
+		status = `Rendering ${descriptors.length} cones.`;
+	}
+
 	async function syncViewport(currentDataset: PreparedDataset | null): Promise<void> {
 		if (!babylon || !sceneReady || !scene) {
 			return;
@@ -621,6 +697,7 @@
 			renderedDatasetKey = null;
 			disposeCountryLayer();
 			disposeCityArtifacts();
+			disposeConeLayer();
 			status = 'Load a reduced dataset to display the Babylon city viewport.';
 			return;
 		}
@@ -628,6 +705,7 @@
 		const forceRebuild = currentDataset.datasetKey !== renderedDatasetKey || !countryLayerReady;
 		if (forceRebuild) {
 			disposeCountryLayer();
+			disposeConeLayer();
 		}
 		await buildOrRefreshCountryLayer(forceRebuild);
 
@@ -636,6 +714,8 @@
 		} else {
 			updateCityArtifactPositions(currentDataset);
 		}
+
+		await buildOrRefreshConeLayer();
 	}
 
 	$: if (babylon && sceneReady && scene) {
@@ -662,6 +742,11 @@
 		void switchProfile(activeProfile);
 	}
 
+	$: if (babylon && sceneReady && scene) {
+		$coneSettings;
+		void buildOrRefreshConeLayer();
+	}
+
 	onMount(() => {
 		const cleanup = (): void => {
 			sceneReady = false;
@@ -669,6 +754,7 @@
 			resizeObserver = null;
 			disposeCountryLayer();
 			disposeCityArtifacts();
+			disposeConeLayer();
 			engine?.stopRenderLoop();
 			scene?.dispose();
 			engineRegistry.dispose();
@@ -750,6 +836,7 @@
 					engineHandle = handle;
 					engine = handle.engine;
 					activeKernel = new WebGpuComputeBackend(engine as import('@babylonjs/core/Engines/webgpuEngine').WebGPUEngine);
+					coneGpuEngine = new WebGpuConeGpuEngine(engine as import('@babylonjs/core/Engines/webgpuEngine').WebGPUEngine);
 					webgl2Context = null;
 					webgl2Available = false;
 					webgl1Available = false;
@@ -778,6 +865,7 @@
 					engine = handle.engine;
 					if (webgl2Context) {
 						activeKernel = new WebGl2ComputeBackend(engine, webgl2Context);
+						coneGpuEngine = new WebGl2ConeGpuEngine(engine, webgl2Context);
 					}
 				}
 
@@ -806,6 +894,8 @@
 
 				currentProfile = activeProfile;
 				sceneReady = true;
+				coneController = createConeMeshController(scene);
+				setupConeClickHandler(scene);
 				status = initialProfile === 'webgpu'
 					? 'Babylon scene ready on WebGPU.'
 					: support.webgl2

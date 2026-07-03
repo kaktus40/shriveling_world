@@ -1,0 +1,149 @@
+<script lang="ts">
+	import { coneSettings, ANGULAR_PRECISION_OPTIONS, CONE_RESTRICTION_MODES } from '$lib/application/app/cone-settings';
+
+	function toggleVisibility(): void {
+		coneSettings.update((s) => ({ ...s, visible: !s.visible }));
+	}
+
+	function setAngularPrecision(value: number): void {
+		coneSettings.update((s) => ({ ...s, angularPrecision: value as 1 | 5 | 15 | 30 }));
+	}
+
+	function setRestrictionMode(value: string): void {
+		coneSettings.update((s) => ({ ...s, restrictionMode: value as 'raw' | 'cones-only' | 'country-only' | 'country-and-cones' }));
+	}
+</script>
+
+<section class="cones-panel" aria-label="Cone settings">
+	<div class="header" data-drag-handle>
+		<div>
+			<p class="eyebrow">Cones</p>
+			<h2>Cone settings</h2>
+		</div>
+	</div>
+
+	<div class="field toggle-field">
+		<span class="label">Cone visibility</span>
+		<button
+			type="button"
+			class="pill"
+			class:active={$coneSettings.visible}
+			aria-pressed={$coneSettings.visible ? 'true' : 'false'}
+			data-testid="cone-visibility-toggle"
+			onclick={toggleVisibility}
+		>
+			{$coneSettings.visible ? 'Visible' : 'Hidden'}
+		</button>
+	</div>
+
+	<div class="field">
+		<span class="label">Angular precision</span>
+		<p class="hint">Angle used for cone ray generation; smaller values produce finer cones.</p>
+		<select
+			data-testid="cone-angular-precision"
+			value={$coneSettings.angularPrecision}
+			onchange={(e) => setAngularPrecision(Number((e.currentTarget as HTMLSelectElement).value))}
+		>
+			{#each ANGULAR_PRECISION_OPTIONS as precision}
+				<option value={precision}>{precision}°</option>
+			{/each}
+		</select>
+	</div>
+
+	<div class="field">
+		<span class="label">Restriction mode</span>
+		<p class="hint">Governs which geometry populates the final cone mesh.</p>
+		<select
+			data-testid="cone-restriction-mode"
+			value={$coneSettings.restrictionMode}
+			onchange={(e) => setRestrictionMode((e.currentTarget as HTMLSelectElement).value)}
+		>
+			{#each CONE_RESTRICTION_MODES as mode}
+				<option value={mode}>{mode}</option>
+			{/each}
+		</select>
+	</div>
+</section>
+
+<style>
+	.cones-panel {
+		display: grid;
+		gap: 0.55rem;
+	}
+
+	.header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		cursor: grab;
+		user-select: none;
+		touch-action: none;
+	}
+
+	.eyebrow {
+		margin: 0;
+		text-transform: uppercase;
+		letter-spacing: 0.08em;
+		font-size: 0.68rem;
+		color: #88d6d2;
+	}
+
+	h2 {
+		margin: 0;
+		font-size: 0.96rem;
+	}
+
+	.field {
+		display: grid;
+		gap: 0.28rem;
+	}
+
+	.label {
+		font-size: 0.72rem;
+		text-transform: uppercase;
+		letter-spacing: 0.06em;
+		color: #bbd2d5;
+	}
+
+	.hint {
+		margin: 0;
+		color: #8fbabb;
+		font-size: 0.72rem;
+		line-height: 1.35;
+	}
+
+	.pill {
+		border: 1px solid rgba(138, 168, 178, 0.16);
+		border-radius: 999px;
+		background: rgba(255, 255, 255, 0.04);
+		color: #d7ecec;
+		font: inherit;
+		padding: 0.3rem 0.55rem;
+		font-size: 0.76rem;
+		cursor: pointer;
+		justify-self: start;
+	}
+
+	.pill.active {
+		border-color: rgba(136, 214, 210, 0.55);
+		background: rgba(136, 214, 210, 0.16);
+	}
+
+	select {
+		width: 100%;
+		padding: 0.42rem 0.48rem;
+		border-radius: 0.6rem;
+		border: 1px solid rgba(138, 168, 178, 0.2);
+		background: rgba(10, 16, 21, 0.7);
+		color: #eef6f6;
+		font: inherit;
+		font-size: 0.76rem;
+	}
+
+	.toggle-field {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+	}
+</style>

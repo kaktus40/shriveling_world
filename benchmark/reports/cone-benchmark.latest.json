@@ -4,11 +4,11 @@
     "steps": [
       {
         "name": "dataset-load",
-        "durationMs": 201
+        "durationMs": 3418
       },
       {
         "name": "cone-finalization",
-        "durationMs": 4219
+        "durationMs": 4159
       }
     ],
     "cityCount": 498,
@@ -20,23 +20,23 @@
     "steps": [
       {
         "name": "dataset-load",
-        "durationMs": 3556
+        "durationMs": 3792
       },
       {
         "name": "cone-finalization",
-        "durationMs": 4087
+        "durationMs": 67
       }
     ],
     "cityCount": 498,
     "azimuthSampleCount": 72,
     "datasetKey": "World_1M",
-    "maxUvError": 5.960464477539063e-8,
+    "maxUvError": 0,
     "uvsMatch": true,
     "worst": {
-      "city": 0,
-      "k": 71,
-      "cpu": 0.760816752910614,
-      "gpu": 0.7608166933059692
+      "city": -1,
+      "k": -1,
+      "cpu": 0,
+      "gpu": 0
     }
   }
 ]

@@ -164,6 +164,9 @@ export interface FinalConePrecompute {
 	readonly cityCount: number;
 	readonly azimuthSampleCount: number;
 	readonly finalConeGeometryEcef: Float32Array;
+	/** UV coordinates: cityCount * (azimuthSampleCount + 1) * 2 floats.
+	 *  Per city: first pair is apex UV, then azimuthSampleCount rim UVs. */
+	readonly finalConeUvs: Float32Array;
 }
 
 export interface SymmetricConeIntersectionPrecompute extends ConeIntersectionOraclePrecompute {

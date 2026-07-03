@@ -119,23 +119,33 @@ describe('cone CPU oracle pipeline', () => {
 		expect(result.testedFaceCounts).toHaveLength(3 * 36);
 	});
 
-	it('produces final cone geometry', () => {
+	it('produces final cone geometry with UVs', () => {
 		const rawCones = computeRawConePrecomputeCpu(staticTown, dynamicTown, {
 			shape: 'road',
 			azimuthSampleCount: 36,
 			coneLengthMeters: 500_000,
 		});
 		const intersections = runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown, 'oracle');
+
+		const citySummitsEcef = new Float32Array(3 * 3);
+		for (let i = 0; i < 3; i++) {
+			citySummitsEcef[i * 3] = staticTown.cityNed2EcefMatrices[i * 16 + 12];
+			citySummitsEcef[i * 3 + 1] = staticTown.cityNed2EcefMatrices[i * 16 + 13];
+			citySummitsEcef[i * 3 + 2] = staticTown.cityNed2EcefMatrices[i * 16 + 14];
+		}
+
 		const result = computeFinalConePrecomputeCpu(
 			intersections,
 			rawCones,
 			6_371_000,
+			citySummitsEcef,
 			'cones-only',
 			{ begin: 1, end: 2, percent: 50 },
 		);
 		expect(result.cityCount).toBe(3);
 		expect(result.azimuthSampleCount).toBe(36);
 		expect(result.finalConeGeometryEcef).toHaveLength(3 * 36 * 4);
+		expect(result.finalConeUvs).toHaveLength(3 * (36 + 1) * 2);
 	});
 });
 

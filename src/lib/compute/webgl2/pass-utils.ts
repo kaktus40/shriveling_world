@@ -173,6 +173,20 @@ export function readBackWebGl2Float32Buffer(
 	return result;
 }
 
+/** Reads back one WebGL2 unsigned-integer buffer into a typed array. */
+export function readBackWebGl2Uint32Buffer(
+	gl: WebGL2RenderingContext,
+	target: number,
+	buffer: WebGLBuffer,
+	elementCount: number,
+): Uint32Array {
+	const result = new Uint32Array(elementCount);
+	gl.bindBuffer(target, buffer);
+	gl.getBufferSubData(target, 0, result);
+	gl.bindBuffer(target, null);
+	return result;
+}
+
 /** Binds a list of 2D textures to sampler uniforms. */
 export function bindWebGl2TextureSamplers(
 	gl: WebGL2RenderingContext,

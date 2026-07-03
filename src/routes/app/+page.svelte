@@ -23,6 +23,7 @@
 	import AppYearRail from '$lib/components/app/AppYearRail.svelte';
 	import AppDatasetSummaryModal from '$lib/components/app/AppDatasetSummaryModal.svelte';
 	import AppLoadingModal from '$lib/components/app/AppLoadingModal.svelte';
+	import AppConesPanel from '$lib/components/app/AppConesPanel.svelte';
 	import { draggablePanel } from '$lib/actions/draggable';
 	import type { LoadingIssue, LoadingStep } from '$lib/components/app/loading';
 	import type { DatasetLoadSummary } from '$lib/components/app/summary';
@@ -75,7 +76,7 @@
 	let viewportReplayNonce = $state(0);
 	let selectedDatasetKey = $state<AppDatasetKey>(REDUCED_APP_DATASET_KEY);
 	let datasetOptions = $state<AppDatasetOption[]>([DEMO_DATASET_OPTION]);
-	let activePanel = $state<'launch' | 'status' | 'cities' | 'countries' | null>(null);
+	let activePanel = $state<'launch' | 'status' | 'cities' | 'countries' | 'cones' | null>(null);
 	let replayCoordinator: AppReplayCoordinator | null = null;
 	let appEvents: AppEventController | null = null;
 	let shellController = $state<AppShellController | null>(null);
@@ -313,6 +314,16 @@
 		>
 			◌
 		</button>
+		<button
+			type="button"
+			class="dock-button"
+			title="Cones"
+			aria-label="Cones"
+			aria-pressed={activePanel === 'cones'}
+		onclick={() => togglePanel('cones')}
+		>
+			△
+		</button>
 	</nav>
 
 	<AppProjectionRail
@@ -401,6 +412,13 @@
 						appEvents?.setCountryExtrusionPercent(value);
 					}}
 				/>
+		</section>
+	{/if}
+
+	{#if activePanel === 'cones'}
+		<section class="panel panel-right" aria-label="Cone controls" use:draggablePanel>
+			<button class="panel-close" data-panel-close type="button" aria-label="Close cone controls" onclick={() => (activePanel = null)}>×</button>
+			<AppConesPanel />
 		</section>
 	{/if}
 
