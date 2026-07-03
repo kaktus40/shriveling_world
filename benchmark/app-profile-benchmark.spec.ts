@@ -33,9 +33,12 @@ async function dismissSummaryModalIfPresent(page: Page): Promise<void> {
 
 async function openLaunchPanel(page: Page): Promise<void> {
 	const launchRegion = page.locator('section[aria-label="Dataset launch"]');
-	if ((await launchRegion.count()) === 0) {
-		await page.getByTestId('launch-panel-toggle').click();
+	if (await launchRegion.isVisible().catch(() => false)) {
+		return;
 	}
+	const toggle = page.getByTestId('launch-panel-toggle');
+	await expect(toggle).toBeVisible({ timeout: 40_000 });
+	await toggle.click();
 	await expect(launchRegion).toBeVisible();
 }
 
@@ -197,6 +200,7 @@ async function benchmarkCpuOracle(page: Page): Promise<ProfileBenchmarkReport> {
 test.describe.configure({ mode: 'serial' });
 
 test('benchmarks app profile replay timings and writes a report', async ({ page }) => {
+	test.setTimeout(180_000);
 	const results: ProfileBenchmarkReport[] = [];
 	results.push(await benchmarkCpuOracle(page));
 	results.push(await benchmarkProfile(page, 'webgl2'));

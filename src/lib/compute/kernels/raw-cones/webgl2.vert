@@ -1,8 +1,8 @@
 precision highp float;
 precision highp int;
-precision highp isampler2D;
+precision highp sampler2D;
 
-uniform isampler2D u_cityMatrices;
+uniform sampler2D u_cityMatrices;
 uniform sampler2D u_roadAlphaRadians;
 uniform vec4 u_uniforms;
 

@@ -167,7 +167,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		const outputRimByteLength = rawRimTextureWidth * rawRimTextureHeight * 4 * Float32Array.BYTES_PER_ELEMENT;
 		const outputRimBuffer = this.createBuffer(outputRimByteLength);
 
-		// Texture: city matrices (isampler2D, 16 floats per city → 4 texels per city)
+		// Texture: city matrices (sampler2D, 16 floats per city → 4 texels per city)
 		const matricesData = new Float32Array(4 * 4 * cityCount); // 4 vec4 texels per city, 4 components each
 		// We'll actually upload via dispatchRawCones
 
@@ -229,7 +229,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 
 		const rayCount = r.cityCount * r.azimuthSampleCount;
 
-		// Upload city matrices as integer texture (ivec4 texels, 4 texels per city)
+		// Upload city matrices as float texture (vec4 texels, 4 texels per city)
 		gl.bindTexture(gl.TEXTURE_2D, r.cityMatricesTexture);
 		gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
@@ -237,7 +237,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 		const matricesTexels = r.cityCount * 4;
-		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32I, matricesTexels, 1, 0, gl.RGBA_INTEGER, gl.INT, cityMatrices);
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, matricesTexels, 1, 0, gl.RGBA, gl.FLOAT, cityMatrices);
 		gl.bindTexture(gl.TEXTURE_2D, null);
 
 		// Upload road alpha radians as float texture
@@ -386,7 +386,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 		const matricesTexels = r.cityCount * 4;
-		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32I, matricesTexels, 1, 0, gl.RGBA_INTEGER, gl.INT, cityMatrices);
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, matricesTexels, 1, 0, gl.RGBA, gl.FLOAT, cityMatrices);
 		gl.bindTexture(gl.TEXTURE_2D, null);
 
 		// Upload raw rim (may need 2D packing)
@@ -396,7 +396,15 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, rawRimTexWidth, rawRimTexHeight, 0, gl.RGBA, gl.FLOAT, rawRimEcef);
+		const rawRimTexelCount = rawRimTexWidth * rawRimTexHeight;
+		const rawRimTextureData = rawRimEcef.length === rawRimTexelCount * 4
+			? rawRimEcef
+			: (() => {
+					const padded = new Float32Array(rawRimTexelCount * 4);
+					padded.set(rawRimEcef);
+					return padded;
+				})();
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, rawRimTexWidth, rawRimTexHeight, 0, gl.RGBA, gl.FLOAT, rawRimTextureData);
 		gl.bindTexture(gl.TEXTURE_2D, null);
 
 		// Upload overlap candidates
@@ -519,7 +527,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32I, r.cityCount * 4, 1, 0, gl.RGBA_INTEGER, gl.INT, cityMatrices);
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, r.cityCount * 4, 1, 0, gl.RGBA, gl.FLOAT, cityMatrices);
 		gl.bindTexture(gl.TEXTURE_2D, null);
 
 		// Copy raw rim directly GPU→GPU: TF buffer → PBO → texture.

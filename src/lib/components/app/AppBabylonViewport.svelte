@@ -6,7 +6,7 @@
 		projectAppGeographicPoint,
 		projectFinalCountries,
 		disposeCountryFinalizationRuntime,
-		computeConesCpu,
+		computeCones,
 		disposeConeFinalizationRuntime,
 		type AppProjectionMode,
 		type ProjectionSettings,
@@ -671,7 +671,7 @@
 		const cityCount = dataset.cities.length;
 		if (cityCount === 0) return;
 
-		const descriptors = await computeConesCpu({
+		const descriptors = await computeCones({
 			preparedDataset: dataset,
 			year: activeYear,
 			angularPrecisionDeg: $coneSettings.angularPrecision,

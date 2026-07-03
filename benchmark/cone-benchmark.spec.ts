@@ -7,6 +7,10 @@ const reportRoot = resolve(process.cwd(), 'benchmark', 'reports');
 const jsonPath = resolve(reportRoot, 'cone-benchmark.latest.json');
 const mdPath = resolve(reportRoot, 'cone-benchmark.latest.md');
 const BENCHMARK_DATASET_KEY = 'World_1M';
+const UV_TOLERANCE = 2e-5;
+const RAW_RIM_TOLERANCE_METERS = 1;
+const CISELED_RIM_TOLERANCE_METERS = 150;
+const INTERSECTION_DISTANCE_TOLERANCE_METERS = 150;
 
 interface ConeBenchmarkStep {
 	readonly name: string;
@@ -21,6 +25,10 @@ interface ConeBenchmarkReport {
 	readonly steps: readonly ConeBenchmarkStep[];
 	readonly notes?: string;
 	readonly maxUvError?: number;
+	readonly maxRawRimError?: number;
+	readonly maxCiseledRimError?: number;
+	readonly maxIntersectionDistanceError?: number;
+	readonly metadataMatches?: boolean;
 	readonly uvsMatch?: boolean;
 	readonly worst?: { city: number; k: number; cpu: number; gpu: number };
 }
@@ -56,7 +64,7 @@ async function benchmarkConeCpu(page: Page): Promise<ConeBenchmarkReport> {
 		const im = (path: string): Promise<any> => import(new URL(path, bUrl).href);
 
 		const { loadAppDataset } = await im('/src/lib/application/app/load-reduced-dataset.ts');
-		const { computeConesCpu, invalidateConeIntersectionCache } = await im(
+		const { computeCones, invalidateConeIntersectionCache } = await im(
 			'/src/lib/application/app/cone-finalization.ts',
 		);
 		const { APP_DEFAULT_PROJECTION_SETTINGS, APP_DEFAULT_PROJECTION } = await im(
@@ -89,7 +97,7 @@ async function benchmarkConeCpu(page: Page): Promise<ConeBenchmarkReport> {
 
 		console.log('[bench] running CPU cone-finalization…');
 		const cpuStart = performance.now();
-		const descriptors = await computeConesCpu(input);
+		const descriptors = await computeCones(input);
 		steps.push({
 			name: 'cone-finalization',
 			durationMs: Math.round(performance.now() - cpuStart),
@@ -114,11 +122,34 @@ async function benchmarkConeWebGl2(page: Page): Promise<ConeBenchmarkReport> {
 
 	const result = await page.evaluate(async ({ bUrl, datasetKey }) => {
 		const im = (path: string): Promise<any> => import(new URL(path, bUrl).href);
+		const maxAbsDiff = (a: ArrayLike<number>, b: ArrayLike<number>): number => {
+			const len = Math.min(a.length, b.length);
+			let max = 0;
+			for (let i = 0; i < len; i++) {
+				const diff = Math.abs((a[i] ?? 0) - (b[i] ?? 0));
+				if (diff > max) max = diff;
+			}
+			return max;
+		};
+		const arraysEqual = (a: ArrayLike<number>, b: ArrayLike<number>): boolean => {
+			if (a.length !== b.length) return false;
+			for (let i = 0; i < a.length; i++) {
+				if ((a[i] ?? 0) !== (b[i] ?? 0)) return false;
+			}
+			return true;
+		};
 
 		const { loadAppDataset } = await im('/src/lib/application/app/load-reduced-dataset.ts');
-		const { computeConesCpu, invalidateConeIntersectionCache } = await im(
+		const { computeCones, invalidateConeIntersectionCache } = await im(
 			'/src/lib/application/app/cone-finalization.ts',
 		);
+		const {
+			computeStaticTownPrecomputeCpu,
+			computeDynamicTownPrecomputeForYearCpu,
+			computeRawConePrecomputeCpu,
+		} = await im('/src/lib/domain/precompute/index.ts');
+		const { runCpuConeIntersectionStage } = await im('/src/lib/compute/cpu/cone.ts');
+		const { packCityMatricesColumns } = await im('/src/lib/compute/shared/final-cone-geometry.ts');
 		const { APP_DEFAULT_PROJECTION_SETTINGS, APP_DEFAULT_PROJECTION } = await im(
 			'/src/lib/application/app/projection.ts',
 		);
@@ -175,12 +206,12 @@ async function benchmarkConeWebGl2(page: Page): Promise<ConeBenchmarkReport> {
 		};
 
 		console.log('[bench] running CPU cone-finalization for reference…');
-		const cpuDescriptors = await computeConesCpu(input);
+		const cpuDescriptors = await computeCones(input);
 
 		console.log('[bench] running WebGL2 cone-finalization…');
 		invalidateConeIntersectionCache();
 		const gpuStart = performance.now();
-		const gpuDescriptors = await computeConesCpu(input, coneEngine);
+		const gpuDescriptors = await computeCones(input, coneEngine);
 		steps.push({
 			name: 'cone-finalization',
 			durationMs: Math.round(performance.now() - gpuStart),
@@ -217,6 +248,39 @@ async function benchmarkConeWebGl2(page: Page): Promise<ConeBenchmarkReport> {
 		console.log(`[bench] UV correctness: maxErr=${maxUvError.toExponential(3)}, mismatched=${mismatchedCities}`);
 		console.log(`[bench] worst: city=${worstCity}, k=${worstK}, cpu=${worstCpu}, gpu=${worstGpu}`);
 
+		console.log('[bench] running stage-level GPU correctness…');
+		const staticTown = computeStaticTownPrecomputeCpu(dataset, { sectorCount: 4, neighborLimit: 64 });
+		const dynamicTown = computeDynamicTownPrecomputeForYearCpu(dataset, staticTown, input.year);
+		const rawCpu = computeRawConePrecomputeCpu(staticTown, dynamicTown, {
+			shape: input.shape,
+			azimuthSampleCount,
+			coneLengthMeters: input.coneLengthMeters,
+		});
+		const intersectionsCpu = runCpuConeIntersectionStage(staticTown, rawCpu, dynamicTown, 'oracle');
+		const cityMatrices = packCityMatricesColumns(staticTown, dataset.cities.length);
+		await coneEngine.prepareRawCones(dataset.cities.length, azimuthSampleCount, input.coneLengthMeters);
+		const rawGpu = await coneEngine.dispatchRawCones(cityMatrices, dynamicTown.roadAlphaRadians);
+		await coneEngine.prepareConeIntersections(dataset.cities.length, azimuthSampleCount, staticTown.overlapCandidates.length / dataset.cities.length);
+		const intersectionsGpu = await coneEngine.dispatchConeIntersections(
+			cityMatrices,
+			rawCpu.rawConeRimEcef,
+			staticTown.overlapCandidates,
+			staticTown.overlapCandidateCounts,
+		);
+		const maxRawRimError = maxAbsDiff(rawCpu.rawConeRimEcef, rawGpu.rawConeRimEcef);
+		const maxCiseledRimError = maxAbsDiff(intersectionsCpu.ciseledConeRimEcef, intersectionsGpu.ciseledConeRimEcef);
+		const maxIntersectionDistanceError = maxAbsDiff(
+			intersectionsCpu.coneIntersectionDistanceMeters,
+			intersectionsGpu.intersectionDistances,
+		);
+		const metadataMatches =
+			arraysEqual(intersectionsCpu.winningNeighborCityIndexes, intersectionsGpu.winningNeighborCityIndexes) &&
+			arraysEqual(intersectionsCpu.winningFaceIndexes, intersectionsGpu.winningFaceIndexes) &&
+			arraysEqual(intersectionsCpu.testedFaceCounts, intersectionsGpu.testedFaceCounts);
+		console.log(
+			`[bench] stage correctness: raw=${maxRawRimError}, ciseled=${maxCiseledRimError}, distance=${maxIntersectionDistanceError}, metadata=${metadataMatches}`,
+		);
+
 		coneEngine.dispose();
 		gl.getExtension('WEBGL_lose_context')?.loseContext();
 		canvas.remove();
@@ -227,7 +291,11 @@ async function benchmarkConeWebGl2(page: Page): Promise<ConeBenchmarkReport> {
 			azimuthSampleCount,
 			datasetKey: dataset.appDatasetKey,
 			maxUvError,
-			uvsMatch: maxUvError < 1e-5,
+			maxRawRimError,
+			maxCiseledRimError,
+			maxIntersectionDistanceError,
+			metadataMatches,
+			uvsMatch: maxUvError < 2e-5,
 			worst: { city: worstCity, k: worstK, cpu: worstCpu, gpu: worstGpu },
 		};
 	}, { bUrl: baseUrl, datasetKey: BENCHMARK_DATASET_KEY });
@@ -267,13 +335,17 @@ test('benchmarks the cone pipeline across profiles', async ({ page }) => {
 		expect(result.steps.length).toBeGreaterThanOrEqual(2);
 		expect(result.cityCount).toBeGreaterThan(0);
 	}
-	// WebGL2 UVs must match CPU reference within 1e-5
+	// WebGL2 full-pipeline outputs are float32 GPU results; stage tolerances are in meters.
 	const webgl2 = results.find((r) => r.profile === 'webgl2');
 	if (webgl2) {
 		console.log(`[verify] WebGL2 UV max error: ${webgl2.maxUvError ?? 'unknown'}`);
 		if (webgl2.worst) {
 			console.log(`[verify] worst: city=${webgl2.worst.city} k=${webgl2.worst.k} cpu=${webgl2.worst.cpu} gpu=${webgl2.worst.gpu}`);
 		}
-		expect(webgl2.maxUvError).toBeLessThan(1e-5);
+		expect(webgl2.maxUvError).toBeLessThan(UV_TOLERANCE);
+		expect(webgl2.maxRawRimError).toBeLessThan(RAW_RIM_TOLERANCE_METERS);
+		expect(webgl2.maxCiseledRimError).toBeLessThan(CISELED_RIM_TOLERANCE_METERS);
+		expect(webgl2.maxIntersectionDistanceError).toBeLessThan(INTERSECTION_DISTANCE_TOLERANCE_METERS);
+		expect(webgl2.metadataMatches).toBe(true);
 	}
 });

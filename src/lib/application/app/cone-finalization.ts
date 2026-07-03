@@ -153,7 +153,7 @@ function azimuthSampleCountFromPrecision(angularPrecisionDeg: number): number {
 	return count;
 }
 
-export async function computeConesCpu(
+export async function computeCones(
 	input: ConeFinalizationInput,
 	gpuEngine?: ConeGpuEngine | null,
 ): Promise<readonly ConeMeshDescriptor[]> {

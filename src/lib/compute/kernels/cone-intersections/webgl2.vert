@@ -1,12 +1,11 @@
 precision highp float;
 precision highp int;
 precision highp sampler2D;
-precision highp isampler2D;
 precision highp usampler2D;
 
 #define UNUSED_INDEX 0xffffffffu
 
-uniform isampler2D u_cityMatrices;
+uniform sampler2D u_cityMatrices;
 uniform sampler2D u_rawRimEcef;
 uniform usampler2D u_overlapCandidates;
 uniform usampler2D u_overlapCandidateCounts;
@@ -65,6 +64,17 @@ float intersectRayTriangleDoubleSided(
 	return -1.0;
 }
 
+bool isPreferredIntersection(
+	float distanceMeters, uint neighborCityIndex, uint faceIndex,
+	float bestDistanceMeters, uint winningNeighborCityIndex, uint winningFaceIndex
+) {
+	return distanceMeters < bestDistanceMeters ||
+		(distanceMeters == bestDistanceMeters &&
+		 winningNeighborCityIndex != UNUSED_INDEX &&
+		 (neighborCityIndex < winningNeighborCityIndex ||
+		  (neighborCityIndex == winningNeighborCityIndex && faceIndex < winningFaceIndex)));
+}
+
 void main() {
 	int vertexIndex = gl_VertexID;
 	int totalRays = int(u_uniforms.x);
@@ -120,7 +130,7 @@ void main() {
 			);
 			testedCount++;
 
-			if (distance > 0.0 && distance < bestDistance) {
+			if (distance > 0.0 && isPreferredIntersection(distance, neighborIndex, uint(fi), bestDistance, winningNeighbor, winningFace)) {
 				bestDistance = distance;
 				winningNeighbor = neighborIndex;
 				winningFace = uint(fi);
