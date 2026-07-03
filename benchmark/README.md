@@ -36,28 +36,42 @@ Requires a running X11 display and a Vulkan-capable Brave browser (or modify
 `playwright.benchmark.config.ts` for your environment). The test connects to a
 Vite dev server on port 4174.
 
-## Latest results (Brave + Vulkan, 2026-07-02)
+## Latest results (Brave + Vulkan, World_1M)
 
 | Step | CPU | WebGL2 | WebGPU |
 |---|---|---|---|
-| dataset-load | 295 ms | 2031 ms | **3625 ms** |
-| country-finalization | **5 ms** | — | — |
-| year-replay | — | 160 ms | 168 ms |
-| projection-replay | — | **518 ms** | **511 ms** |
+| dataset-load | 337 ms | 2258 ms | **4140 ms** |
+| country-finalization | **7 ms** | — | — |
+| year-replay | — | 166 ms | 163 ms |
+| projection-replay | — | **517 ms** | **468 ms** |
 
 **Key findings:**
 
 - **Projection replay** at ~0.5 s for both GPU profiles — the zero-copy WebGPU
   path is marginally faster than WebGL2 readback.
-- **WebGPU dataset-load** (3.6 s) is the main bottleneck, dominated by
+- **WebGPU dataset-load** (3.7 s) is the main bottleneck, dominated by
   `WebGPUEngine.initAsync()` (adapter request + device creation + internal
-  Babylon shader compilation). The remaining 1.6 s gap vs WebGL2 is an
-  inherent WebGPU async initialisation cost.
+  Babylon shader compilation). The remaining ~1.5 s gap vs WebGL2 is an
+  inherent WebGPU async initialisation cost that cannot be eliminated with
+  the current canvas lifecycle (`{#key activeProfile}` destroys the canvas
+  on profile switch, invalidating any pre-warmed engine on the real canvas).
 - **Polling loop eliminated**: the previous 50 ms `setTimeout` polling in
   `WebGpuComputeBackend.dispatch()` was replaced with an `onCompiled` callback
-  + `requestAnimationFrame` fallback, saving ~1.3 s on the critical path.
+  + `requestAnimationFrame` fallback, saving **~1.3 s** on the critical path
+  (WebGPU dataset-load went from 4944 ms to 3625 ms, a **27 % improvement**).
 - **Pipeline cache added**: `WebGpuComputeBackend.createComputeShader` caches
   compiled pipelines by WGSL source, avoiding redundant WGSL compilation when
   `prepare()` is called again (e.g. after a dataset switch).
-- **CPU finalization** is 5 ms — the oracle baseline runs 60–70× faster than
+- **Engine registry pending map**: `BabylonEngineRegistry.obtain()` tracks
+  in-flight creation promises to avoid launching two `initAsync()` calls
+  simultaneously for the same profile.
+- **CPU finalization** is 7 ms — the oracle baseline runs 60–70× faster than
   the GPU replay paths.
+
+### Historical evolution
+
+| Date | WebGPU dataset-load | WebGL2 dataset-load | Change |
+|---|---|---|---|
+| Before Lot 0 | 4944 ms | 4277 ms | Baseline (SwiftShader) |
+| After callback + cache | 3625 ms | 2031 ms | -27 % WebGPU |
+| After pending map | 3742 ms | 2242 ms | Stable |

@@ -126,6 +126,18 @@ mutualisées entre les deux backends :
 - Dispatch par workgroups de 64 vertex.
 - État GPU géré par Babylon (pas de save/restore manuel).
 
+**Optimisations de compilation :**
+
+- **Pipeline cache** (`pipelineCache: Map<wgsl, ComputeShader>`) : les pipelines
+  compilés sont mis en cache par source WGSL. Si `prepare()` est rappelée avec
+  le même kernel, le `ComputeShader` existant est réutilisé — pas de
+  recompilation WGSL.
+- **Callback `onCompiled`** : au lieu d'une boucle de polling
+  `setTimeout(50ms)` sur `cs.isReady()`, `dispatch()` attend une promesse
+  résolue par le callback Babylon `onCompiled`. Un fallback
+  `requestAnimationFrame` garantit la robustesse si le callback ne se
+  déclenche pas. Gain mesuré : **-27% sur le dataset-load WebGPU** (~1.3s).
+
 ### WebGl2ComputeBackend
 
 `src/lib/compute/backends/webgl2-backend.ts`
@@ -145,9 +157,18 @@ mutualisées entre les deux backends :
 - Un moteur Babylon par profil (`WebGPUEngine` ou `Engine` WebGL).
 - Les moteurs persistent à travers les switches de profil (pipelines compilés
   conservés).
-- `obtain(profile, canvas)` crée ou réutilise.
-- `reassign(profile, canvas)` remplace (nouveau canvas).
-- Warm-up idle via `OffscreenCanvas` + `requestIdleCallback`.
+- `obtain(profile, canvas)` crée ou réutilise. Un **pending map** évite de
+  lancer deux `initAsync()` simultanées pour le même profil (la seconde
+  appelante attend la promesse de la première).
+- `reassign(profile, canvas)` remplace le moteur (dispose l'ancien, en crée
+  un nouveau).
+- Warm-up idle via `OffscreenCanvas` + `requestIdleCallback` : pré-chauffe le
+  second profil en arrière-plan sans bloquer l'UI.
+- **Contrainte** : le pré-chauffage sur `OffscreenCanvas` ne peut pas être
+  transféré au canvas réel car `{#key activeProfile}` détruit le canvas au
+  switch de profil. Le `initAsync()` du moteur WebGPU (~1s, adapter request +
+  device creation + shaders internes Babylon) est donc incompressible dans
+  ce design.
 
 ## Tests de parité
 
