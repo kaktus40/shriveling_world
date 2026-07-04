@@ -19,6 +19,42 @@ export interface SourceFile {
 	readonly text: string;
 }
 
+export type ScientificDatasetFileKind =
+	| 'cities'
+	| 'transportModeSpeeds'
+	| 'transportModes'
+	| 'transportNetwork'
+	| 'populations';
+
+export interface ScientificDatasetFileMatch {
+	readonly kind: ScientificDatasetFileKind;
+	readonly file: SourceFile;
+	readonly headers: readonly string[];
+}
+
+export interface ScientificDatasetExtraCityFile {
+	readonly file: SourceFile;
+	readonly headers: readonly string[];
+}
+
+export interface ScientificDatasetGeoJsonFile {
+	readonly file: SourceFile;
+}
+
+export interface ScientificDatasetFileDiagnostic {
+	readonly level: 'warning' | 'error';
+	readonly message: string;
+	readonly source?: string;
+}
+
+export interface ScientificDatasetFileManifest {
+	readonly required: Readonly<Partial<Record<ScientificDatasetFileKind, ScientificDatasetFileMatch>>>;
+	readonly geojson: ScientificDatasetGeoJsonFile | null;
+	readonly extraCityFiles: readonly ScientificDatasetExtraCityFile[];
+	readonly diagnostics: readonly ScientificDatasetFileDiagnostic[];
+	readonly valid: boolean;
+}
+
 /** Raw dataset before ingestion validation. */
 export interface SourceDataset {
 	readonly datasetKey: string;

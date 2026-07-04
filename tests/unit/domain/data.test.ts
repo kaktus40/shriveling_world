@@ -1,7 +1,58 @@
 import { describe, expect, it } from 'vitest';
-import { ingestDataset, prepareDataset } from '$lib/domain/data';
+import { identifyScientificDatasetFiles, ingestDataset, prepareDataset, type SourceFile } from '$lib/domain/data';
+
+const validGeojson = '{"type":"FeatureCollection","features":[]}';
+
+function scientificFiles(overrides: readonly SourceFile[] = []): SourceFile[] {
+	return [
+		{ name: 'cities.csv', text: 'cityCode,latitude,longitude,radius,cityName\n1,0,0,1,A' },
+		{ name: 'transport_mode_speed.csv', text: 'transportModeCode,year,speedKPH\n1,2000,50' },
+		{ name: 'transport_modes.csv', text: 'code,name,terrestrial\n1,Road,1' },
+		{ name: 'transport_network.csv', text: 'transportModeCode,cityCodeDes,cityCodeOri\n1,2,1' },
+		{ name: 'population.csv', text: 'cityCode,pop2000\n1,1000' },
+		{ name: 'countries.geojson', text: validGeojson },
+		...overrides,
+	];
+}
 
 describe('domain data pipeline', () => {
+	it('identifies the scientific dataset file contract', () => {
+		const manifest = identifyScientificDatasetFiles(scientificFiles([
+			{ name: 'income.csv', text: 'cityCode,income2000\n1,10' },
+		]));
+
+		expect(manifest.valid).toBe(true);
+		expect(manifest.required.cities?.file.name).toBe('cities.csv');
+		expect(manifest.required.transportModeSpeeds?.file.name).toBe('transport_mode_speed.csv');
+		expect(manifest.required.transportModes?.file.name).toBe('transport_modes.csv');
+		expect(manifest.required.transportNetwork?.file.name).toBe('transport_network.csv');
+		expect(manifest.required.populations?.file.name).toBe('population.csv');
+		expect(manifest.geojson?.file.name).toBe('countries.geojson');
+		expect(manifest.extraCityFiles.map((entry) => entry.file.name)).toEqual(['income.csv']);
+		expect(manifest.diagnostics.filter((diagnostic) => diagnostic.level === 'error')).toHaveLength(0);
+	});
+
+	it('rejects scientific bundles without a GeoJSON FeatureCollection', () => {
+		const files = scientificFiles().filter((file) => file.name !== 'countries.geojson');
+		const manifest = identifyScientificDatasetFiles(files);
+
+		expect(manifest.valid).toBe(false);
+		expect(manifest.diagnostics).toContainEqual({
+			level: 'error',
+			message: 'Missing required GeoJSON FeatureCollection boundary file.',
+		});
+	});
+
+	it('reports missing mandatory scientific CSV files', () => {
+		const files = scientificFiles().filter((file) => file.name !== 'transport_modes.csv');
+		const manifest = identifyScientificDatasetFiles(files);
+
+		expect(manifest.valid).toBe(false);
+		expect(manifest.diagnostics.some((diagnostic) =>
+			diagnostic.level === 'error' && diagnostic.message.startsWith('Missing required transportModes CSV'),
+		)).toBe(true);
+	});
+
 	it('validates and prepares a dataset with stable city ordering', () => {
 		const ingested = ingestDataset({
 			datasetKey: 'demo',
@@ -66,4 +117,3 @@ describe('domain data pipeline', () => {
 		).toThrow('unknown destination city code: LON');
 	});
 });
-

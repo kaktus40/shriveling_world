@@ -2,6 +2,7 @@ import type GeoJSON from 'geojson';
 import { inflate } from 'pako';
 import {
 	ingestDataset,
+	identifyScientificDatasetFiles,
 	prepareDataset,
 	type SourceCityRecord,
 	type PreparedDataset,
@@ -242,17 +243,22 @@ async function parseSourceDatasetFromBundle(
 	const csvBundles = listParsedCsvFiles(files);
 	await emitTiming(context.timing, 'parse-source-csv-files', performance.now() - csvStarted);
 	const identifyStarted = performance.now();
-	const cityCsv = pickBestCsvBundle(csvBundles, scoreCityCsv);
+	const scientificManifest = identifyScientificDatasetFiles(files);
+	for (const diagnostic of scientificManifest.diagnostics) {
+		await emitIssue(context.report, diagnostic.level, diagnostic.message, diagnostic.source);
+	}
+	if (!scientificManifest.valid) {
+		throw new Error(`Dataset "${context.datasetKey}" does not satisfy the scientific dataset file contract.`);
+	}
+	const findCsvBundle = (fileName: string): ParsedCsvBundle | null =>
+		csvBundles.find((bundle) => bundle.file.name === fileName) ?? null;
+	const cityCsv = findCsvBundle(scientificManifest.required.cities?.file.name ?? '') ?? pickBestCsvBundle(csvBundles, scoreCityCsv);
 	if (!cityCsv) {
 		throw new Error(`Unable to identify a city CSV file for dataset "${context.datasetKey}"`);
 	}
 
-	const populationCsv =
-		pickBestCsvBundle(
-			csvBundles.filter((bundle) => bundle.file.name !== cityCsv.file.name),
-			scorePopulationCsv,
-		) ?? cityCsv;
-	const networkCsv = pickBestCsvBundle(csvBundles, scoreNetworkCsv);
+	const populationCsv = findCsvBundle(scientificManifest.required.populations?.file.name ?? '') ?? cityCsv;
+	const networkCsv = findCsvBundle(scientificManifest.required.transportNetwork?.file.name ?? '') ?? pickBestCsvBundle(csvBundles, scoreNetworkCsv);
 	if (!networkCsv) {
 		throw new Error(`Unable to identify a transport network CSV file for dataset "${context.datasetKey}"`);
 	}
