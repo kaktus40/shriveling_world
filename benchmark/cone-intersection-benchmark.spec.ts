@@ -54,8 +54,10 @@ function formatDuration(value: number, fastest: number | null): string {
 	return fastest !== null && value === fastest ? `**${formatted}**` : formatted;
 }
 
-function renderMarkdownReport(results: readonly IntersectionBenchmarkReport[]): string {
+	function renderMarkdownReport(results: readonly IntersectionBenchmarkReport[]): string {
 	const lines: string[] = ['# Cone Intersection Algorithm Benchmark', ''];
+	lines.push('Neighbor limit range: 36 (1 neighbor per 10°) to 100+ (dense urban cluster). '
+		+ 'Current benchmark uses 64 (neighbor per ~5.6°).', '');
 	const first = results[0]?.inputs;
 	if (first) {
 		lines.push('## Inputs', '');

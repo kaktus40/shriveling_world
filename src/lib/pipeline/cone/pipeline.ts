@@ -4,6 +4,7 @@ import {
 	computeDynamicTownPrecomputeForYearCpu,
 	computeRawConePrecomputeCpu,
 	ecefToUv,
+	CITY_PAIR_INVARIANT_STRIDE,
 	type StaticTownPrecompute,
 	type DynamicTownPrecompute,
 	type RawConePrecompute,
@@ -169,6 +170,27 @@ async function computeConesGeometryCpu(
 	return { finalConeGeometry, finalConeUvs };
 }
 
+// ── Compact pair invariants ──────────────────────────────────────────────────
+
+function buildCompactPairInvariants(staticTown: StaticTownPrecompute): Float32Array {
+	const cityCount = staticTown.cityNed2EcefMatrices.length / 16;
+	const neighborLimit = staticTown.overlapCandidates.length / cityCount;
+	const invariants = staticTown.cityPairInvariants;
+	const candidates = staticTown.overlapCandidates;
+	const compact = new Float32Array(cityCount * neighborLimit * 2);
+	for (let cityA = 0; cityA < cityCount; cityA++) {
+		const neighborStart = cityA * neighborLimit;
+		for (let ni = 0; ni < neighborLimit; ni++) {
+			const cityB = candidates[neighborStart + ni];
+			if (cityB === 0xffffffff) continue;
+			const pairOffset = (cityA * cityCount + cityB) * CITY_PAIR_INVARIANT_STRIDE;
+			compact[(neighborStart + ni) * 2 + 0] = invariants[pairOffset + 0];
+			compact[(neighborStart + ni) * 2 + 1] = invariants[pairOffset + 1];
+		}
+	}
+	return compact;
+}
+
 // ── GPU geometry computation ───────────────────────────────────────────────
 
 async function computeConesGeometryGpu(
@@ -207,12 +229,14 @@ async function computeConesGeometryGpu(
 	// Path B: single-pass combined raw+intersections, then final stage
 	if (gpuEngine.dispatchCombinedRawIntersections && shape === 'road') {
 		const neighborLimit = staticTown.overlapCandidates.length / cityCount;
+		const cityPairInvariants = buildCompactPairInvariants(staticTown);
 		await gpuEngine.prepareCombinedRawIntersections!(cityCount, azimuthSampleCount, coneLengthMeters, neighborLimit);
 		const combinedOutput = await gpuEngine.dispatchCombinedRawIntersections!(
 			cityMatrices,
 			dynamicTown.roadAlphaRadians,
 			staticTown.overlapCandidates,
 			staticTown.overlapCandidateCounts,
+			cityPairInvariants,
 		);
 
 		const ciseledRimEcef: Float32Array = combinedOutput.ciseledConeRimEcef;
@@ -233,6 +257,7 @@ async function computeConesGeometryGpu(
 
 	// Path C: full fast pipeline (GPU-resident)
 	if (gpuEngine.dispatchRoadConePipeline && shape === 'road') {
+		const cityPairInvariants = buildCompactPairInvariants(staticTown);
 		const gpuOutput = await gpuEngine.dispatchRoadConePipeline({
 			cityCount,
 			azimuthSampleCount,
@@ -242,6 +267,7 @@ async function computeConesGeometryGpu(
 			roadAlphaRadians: dynamicTown.roadAlphaRadians,
 			overlapCandidates: staticTown.overlapCandidates,
 			overlapCandidateCounts: staticTown.overlapCandidateCounts,
+			cityPairInvariants,
 			restrictionMode: restrictionModeIndex,
 			finalUniforms,
 		});
@@ -253,6 +279,7 @@ async function computeConesGeometryGpu(
 		await gpuEngine.prepareRawCones(cityCount, azimuthSampleCount, coneLengthMeters);
 		const rawOutput = await gpuEngine.dispatchRawCones(cityMatrices, dynamicTown.roadAlphaRadians);
 
+		const cityPairInvariants = buildCompactPairInvariants(staticTown);
 		await gpuEngine.prepareConeIntersections(
 			cityCount,
 			azimuthSampleCount,
@@ -263,6 +290,7 @@ async function computeConesGeometryGpu(
 			rawOutput.rawConeRimEcef,
 			staticTown.overlapCandidates,
 			staticTown.overlapCandidateCounts,
+			cityPairInvariants,
 		);
 
 		const selectedRim =

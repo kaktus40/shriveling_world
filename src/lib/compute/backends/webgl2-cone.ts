@@ -73,6 +73,7 @@ interface WebGl2ConeIntersectionsResources {
 	readonly rawRimTexture: WebGLTexture;
 	readonly overlapCandidatesTexture: WebGLTexture;
 	readonly overlapCandidateCountsTexture: WebGLTexture;
+	readonly pairInvariantsTexture: WebGLTexture;
 	cityCount: number;
 	azimuthSampleCount: number;
 	neighborLimit: number;
@@ -113,6 +114,7 @@ interface WebGl2CombinedRawIntersectionsResources {
 	readonly roadAlphaRadiansTexture: WebGLTexture;
 	readonly overlapCandidatesTexture: WebGLTexture;
 	readonly overlapCandidateCountsTexture: WebGLTexture;
+	readonly pairInvariantsTexture: WebGLTexture;
 	cityCount: number;
 	azimuthSampleCount: number;
 	coneLengthMeters: number;
@@ -163,6 +165,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 			raw.outputRimBuffer,
 			input.overlapCandidates,
 			input.overlapCandidateCounts,
+			input.cityPairInvariants,
 		);
 
 		const intersections = this.intersectionsResources;
@@ -390,6 +393,8 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		if (!overlapCandidatesTexture) throw new Error('failed to create overlap candidates texture');
 		const overlapCandidateCountsTexture = gl.createTexture();
 		if (!overlapCandidateCountsTexture) throw new Error('failed to create overlap candidate counts texture');
+		const pairInvariantsTexture = gl.createTexture();
+		if (!pairInvariantsTexture) throw new Error('failed to create pair invariants texture');
 
 		this.intersectionsResources = {
 			program,
@@ -403,6 +408,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 			rawRimTexture,
 			overlapCandidatesTexture,
 			overlapCandidateCountsTexture,
+			pairInvariantsTexture,
 			cityCount,
 			azimuthSampleCount,
 			neighborLimit,
@@ -417,6 +423,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		rawRimEcef: Float32Array,
 		overlapCandidates: Uint32Array,
 		overlapCandidateCounts: Uint32Array,
+		cityPairInvariants: Float32Array,
 	): Promise<ConeGpuConeIntersectionsOutput> {
 		const r = this.intersectionsResources;
 		if (!r) throw new Error('Cone-intersections GPU engine not prepared');
@@ -477,6 +484,24 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32UI, r.cityCount, 1, 0, gl.RED_INTEGER, gl.UNSIGNED_INT, overlapCandidateCounts);
 		gl.bindTexture(gl.TEXTURE_2D, null);
 
+		// Upload pair invariants (gammaAB, gammaBA per neighbor slot) as RG32F
+		const invariantTexelCount = r.cityCount * r.neighborLimit;
+		gl.bindTexture(gl.TEXTURE_2D, r.pairInvariantsTexture);
+		gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+		const invPadded = cityPairInvariants.length === invariantTexelCount * 2
+			? cityPairInvariants
+			: (() => {
+					const p = new Float32Array(invariantTexelCount * 2);
+					p.set(cityPairInvariants);
+					return p;
+				})();
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, invariantTexelCount, 1, 0, gl.RG, gl.FLOAT, invPadded);
+		gl.bindTexture(gl.TEXTURE_2D, null);
+
 		const savedProgram = gl.getParameter(gl.CURRENT_PROGRAM);
 		const savedVertexArray = gl.getParameter(gl.VERTEX_ARRAY_BINDING);
 		const savedTransformFeedback = gl.getParameter(gl.TRANSFORM_FEEDBACK_BINDING);
@@ -509,6 +534,10 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.activeTexture(gl.TEXTURE3);
 		gl.bindTexture(gl.TEXTURE_2D, r.overlapCandidateCountsTexture);
 		gl.uniform1i(loc.u_overlapCandidateCounts, 3);
+
+		gl.activeTexture(gl.TEXTURE4);
+		gl.bindTexture(gl.TEXTURE_2D, r.pairInvariantsTexture);
+		gl.uniform1i(loc.u_pairInvariants, 4);
 
 		gl.uniform4fv(loc.u_uniforms,
 			buildConeIntersectionUniformBlock(r.cityCount, r.azimuthSampleCount, r.neighborLimit));
@@ -569,6 +598,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		rawRimBuffer: WebGLBuffer,
 		overlapCandidates: Uint32Array,
 		overlapCandidateCounts: Uint32Array,
+		cityPairInvariants: Float32Array,
 	): void {
 		const r = this.intersectionsResources;
 		const raw = this.rawConesResources;
@@ -622,6 +652,24 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32UI, r.cityCount, 1, 0, gl.RED_INTEGER, gl.UNSIGNED_INT, overlapCandidateCounts);
 		gl.bindTexture(gl.TEXTURE_2D, null);
 
+		// Upload pair invariants
+		const invariantTexelCount = r.cityCount * r.neighborLimit;
+		gl.bindTexture(gl.TEXTURE_2D, r.pairInvariantsTexture);
+		gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+		const invPadded = cityPairInvariants.length === invariantTexelCount * 2
+			? cityPairInvariants
+			: (() => {
+					const p = new Float32Array(invariantTexelCount * 2);
+					p.set(cityPairInvariants);
+					return p;
+				})();
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, invariantTexelCount, 1, 0, gl.RG, gl.FLOAT, invPadded);
+		gl.bindTexture(gl.TEXTURE_2D, null);
+
 		const savedProgram = gl.getParameter(gl.CURRENT_PROGRAM);
 		const savedVertexArray = gl.getParameter(gl.VERTEX_ARRAY_BINDING);
 		const savedTransformFeedback = gl.getParameter(gl.TRANSFORM_FEEDBACK_BINDING);
@@ -650,6 +698,9 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.activeTexture(gl.TEXTURE3);
 		gl.bindTexture(gl.TEXTURE_2D, r.overlapCandidateCountsTexture);
 		gl.uniform1i(loc.u_overlapCandidateCounts, 3);
+		gl.activeTexture(gl.TEXTURE4);
+		gl.bindTexture(gl.TEXTURE_2D, r.pairInvariantsTexture);
+		gl.uniform1i(loc.u_pairInvariants, 4);
 		gl.uniform4fv(loc.u_uniforms, buildConeIntersectionUniformBlock(r.cityCount, r.azimuthSampleCount, r.neighborLimit));
 		gl.uniform2f(loc.u_rawRimTextureSize, rawRimTexWidth, rawRimTexHeight);
 
@@ -908,6 +959,8 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		if (!overlapCandidatesTexture) throw new Error('failed to create overlap candidates texture');
 		const overlapCandidateCountsTexture = gl.createTexture();
 		if (!overlapCandidateCountsTexture) throw new Error('failed to create overlap candidate counts texture');
+		const pairInvariantsTexture = gl.createTexture();
+		if (!pairInvariantsTexture) throw new Error('failed to create pair invariants texture');
 
 		this.combinedRawIntersectionsResources = {
 			program,
@@ -921,6 +974,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 			roadAlphaRadiansTexture,
 			overlapCandidatesTexture,
 			overlapCandidateCountsTexture,
+			pairInvariantsTexture,
 			cityCount,
 			azimuthSampleCount,
 			coneLengthMeters,
@@ -934,6 +988,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		roadAlphaRadians: Float32Array,
 		overlapCandidates: Uint32Array,
 		overlapCandidateCounts: Uint32Array,
+		cityPairInvariants: Float32Array,
 	): Promise<ConeGpuConeIntersectionsOutput> {
 		const r = this.combinedRawIntersectionsResources;
 		if (!r) throw new Error('Combined raw-intersections GPU engine not prepared');
@@ -977,6 +1032,24 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32UI, r.cityCount, 1, 0, gl.RED_INTEGER, gl.UNSIGNED_INT, overlapCandidateCounts);
 		gl.bindTexture(gl.TEXTURE_2D, null);
 
+		// Upload pair invariants
+		const invariantTexelCount = r.cityCount * r.neighborLimit;
+		gl.bindTexture(gl.TEXTURE_2D, r.pairInvariantsTexture);
+		gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+		const invPadded = cityPairInvariants.length === invariantTexelCount * 2
+			? cityPairInvariants
+			: (() => {
+					const p = new Float32Array(invariantTexelCount * 2);
+					p.set(cityPairInvariants);
+					return p;
+				})();
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, invariantTexelCount, 1, 0, gl.RG, gl.FLOAT, invPadded);
+		gl.bindTexture(gl.TEXTURE_2D, null);
+
 		const savedProgram = gl.getParameter(gl.CURRENT_PROGRAM);
 		const savedVertexArray = gl.getParameter(gl.VERTEX_ARRAY_BINDING);
 		const savedTransformFeedback = gl.getParameter(gl.TRANSFORM_FEEDBACK_BINDING);
@@ -1008,6 +1081,10 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.activeTexture(gl.TEXTURE3);
 		gl.bindTexture(gl.TEXTURE_2D, r.overlapCandidateCountsTexture);
 		gl.uniform1i(loc.u_overlapCandidateCounts, 3);
+
+		gl.activeTexture(gl.TEXTURE4);
+		gl.bindTexture(gl.TEXTURE_2D, r.pairInvariantsTexture);
+		gl.uniform1i(loc.u_pairInvariants, 4);
 
 		gl.uniform4fv(loc.u_uniforms, new Float32Array([
 			r.neighborLimit,

@@ -1,5 +1,7 @@
 # Cone Intersection Algorithm Benchmark
 
+Neighbor limit range: 36 (1 neighbor per 10°) to 100+ (dense urban cluster). Current benchmark uses 64 (neighbor per ~5.6°).
+
 ## Inputs
 
 | Dataset | Cities | Edges | Dataset years | Tested years | Angular precision | Samples | Cone length (m) | Sector count | Neighbor limit | Shape |
@@ -10,10 +12,10 @@
 
 | Step | oracle | symmetric-order | alpha-aware-order | alpha-aware-block-pruned |
 | --- | ---: | ---: | ---: | ---: |
-| static-precompute | **139** | **139** | **139** | **139** |
-| dynamic-precompute | **2** | **2** | **2** | **2** |
-| raw-cones | **39** | **39** | **39** | **39** |
-| intersections | **19969** | 46503 | 80511 | 84004 |
+| static-precompute | **137** | **137** | **137** | **137** |
+| dynamic-precompute | **3** | **3** | **3** | **3** |
+| raw-cones | **40** | **40** | **40** | **40** |
+| intersections | **19603** | 46042 | 79326 | 78486 |
 
 Smallest duration per row is bold.
 
@@ -21,17 +23,17 @@ Smallest duration per row is bold.
 
 | Algorithm | Total intersections (ms) | Avg/year (ms) | Max ciseled rim error (m) |
 | --- | ---: | ---: | ---: |
-| oracle | 19969 | 3993.8 | 0.000 |
-| symmetric-order | 46503 | 9300.6 | 0.000 |
-| alpha-aware-order | 80511 | 16102.2 | 0.000 |
-| alpha-aware-block-pruned | 84004 | 16800.8 | 0.000 |
+| oracle | 19603 | 3920.6 | 0.000 |
+| symmetric-order | 46042 | 9208.4 | 0.000 |
+| alpha-aware-order | 79326 | 15865.2 | 0.000 |
+| alpha-aware-block-pruned | 78486 | 15697.2 | 0.000 |
 
 ## Per Year
 
 | Year | oracle | symmetric-order | alpha-aware-order | alpha-aware-block-pruned |
 | ---: | ---: | ---: | ---: | ---: |
-| 2010 | **4069** | 9042 | 16494 | 16740 |
-| 2015 | **3937** | 9074 | 16149 | 16705 |
-| 2020 | **3906** | 9141 | 15959 | 16587 |
-| 2025 | **4321** | 10437 | 15883 | 16791 |
-| 2030 | **3736** | 8809 | 16026 | 17181 |
+| 2010 | **3892** | 8946 | 15720 | 15751 |
+| 2015 | **3937** | 8816 | 15458 | 15926 |
+| 2020 | **3799** | 9048 | 15822 | 15668 |
+| 2025 | **4121** | 10454 | 16741 | 15818 |
+| 2030 | **3854** | 8778 | 15585 | 15323 |

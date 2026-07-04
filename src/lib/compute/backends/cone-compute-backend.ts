@@ -14,6 +14,7 @@ export interface ConeGpuRoadPipelineInput {
 	readonly roadAlphaRadians: Float32Array;
 	readonly overlapCandidates: Uint32Array;
 	readonly overlapCandidateCounts: Uint32Array;
+	readonly cityPairInvariants: Float32Array;
 	readonly restrictionMode: number;
 	readonly finalUniforms: ConeFinalizationInputUniforms;
 }
@@ -54,6 +55,7 @@ export interface ConeGpuEngine {
 		roadAlphaRadians: Float32Array,
 		overlapCandidates: Uint32Array,
 		overlapCandidateCounts: Uint32Array,
+		cityPairInvariants: Float32Array,
 	): Promise<ConeGpuConeIntersectionsOutput>;
 
 	// Combined raw-cones + final-cones (single shader, no intermediate buffer, raw-only)
@@ -94,6 +96,7 @@ export interface ConeGpuEngine {
 		rawRimEcef: Float32Array,
 		overlapCandidates: Uint32Array,
 		overlapCandidateCounts: Uint32Array,
+		cityPairInvariants: Float32Array,
 	): Promise<ConeGpuConeIntersectionsOutput>;
 
 	// ── Final cones ──────────────────────────────────────────────

@@ -1,6 +1,9 @@
 const RAY_TRIANGLE_DETERMINANT_EPSILON: f32 = 1e-7;
 const RAY_ORIGIN_EPSILON_METERS: f32 = 1e-5;
 const UNUSED_INDEX: u32 = 0xffffffffu;
+const TWO_PI: f32 = 6.283185307179586;
+const PI: f32 = 3.141592653589793;
+const STABILITY_LIMIT: u32 = 10u;
 
 struct ConeIntersectionUniforms {
 	values: vec4<f32>,
@@ -12,8 +15,9 @@ struct ConeIntersectionUniforms {
 @group(0) @binding(3) var<storage, read> overlap_candidate_counts: array<u32>;
 @group(0) @binding(4) var<storage, read> uniforms: ConeIntersectionUniforms;
 @group(0) @binding(5) var<storage, read_write> ciseled_rim_ecef: array<vec4<f32>>;
+@group(0) @binding(6) var<storage, read> pair_invariants: array<vec2<f32>>;
 #ifdef DEBUG_INTERSECTION_METADATA
-@group(0) @binding(6) var<storage, read_write> intersection_metadata: array<vec4<u32>>;
+@group(0) @binding(7) var<storage, read_write> intersection_metadata: array<vec4<u32>>;
 #endif
 
 fn read_city_summit(city_index: u32) -> vec3<f32> {
@@ -62,31 +66,76 @@ fn intersect_ray_triangle_double_sided(
 	return -1.0;
 }
 
-fn is_preferred_intersection(
-	distance_meters: f32,
-	neighbor_city_index: u32,
-	face_index: u32,
-	best_distance_meters: f32,
-	winning_neighbor_city_index: u32,
-	winning_face_index: u32,
-) -> bool {
-	return distance_meters < best_distance_meters ||
-		(
-			distance_meters == best_distance_meters &&
-			winning_neighbor_city_index != UNUSED_INDEX &&
-			(
-				neighbor_city_index < winning_neighbor_city_index ||
-				(neighbor_city_index == winning_neighbor_city_index && face_index < winning_face_index)
-			)
+fn safe_mod_i32(value: i32, modulus: i32) -> i32 {
+	let r = value % modulus;
+	return select(r, r + modulus, r < 0);
+}
+
+fn face_azimuth(sample_index: u32, azimuth_sample_count: u32) -> f32 {
+	return f32(sample_index) * TWO_PI / f32(azimuth_sample_count);
+}
+
+fn normalize_angle_delta(a: f32) -> f32 {
+	var r = a;
+	if (r > PI) { r = r - TWO_PI; }
+	if (r < -PI) { r = r + TWO_PI; }
+	return r;
+}
+
+fn positive_angle(a: f32) -> f32 {
+	var r = a % TWO_PI;
+	if (r < 0.0) { r = r + TWO_PI; }
+	return r;
+}
+
+fn walk_neighbor_faces(
+	ray_origin: vec3<f32>,
+	ray_direction: vec3<f32>,
+	neighbor_summit: vec3<f32>,
+	neighbor_index: u32,
+	azimuth_sample_count: u32,
+	start_face: i32,
+	direction: i32,
+	best_distance: ptr<function, f32>,
+	best_face: ptr<function, u32>,
+	tested_count: ptr<function, u32>,
+) {
+	var stable_steps = 0u;
+	var fi = start_face;
+
+	for (var step = 0u; step < azimuth_sample_count; step = step + 1u) {
+		let next_fi = (u32(fi) + 1u) % azimuth_sample_count;
+		let face_rim0 = read_city_rim(neighbor_index, u32(fi), azimuth_sample_count);
+		let face_rim1 = read_city_rim(neighbor_index, next_fi, azimuth_sample_count);
+
+		let d = intersect_ray_triangle_double_sided(
+			ray_origin, ray_direction,
+			neighbor_summit, face_rim0, face_rim1,
+			*best_distance,
 		);
+
+		*tested_count = *tested_count + 1u;
+
+		if (d > 0.0) {
+			if (d < *best_distance) {
+				*best_distance = d;
+				*best_face = u32(fi);
+				stable_steps = 0u;
+			} else {
+				stable_steps = stable_steps + 1u;
+			}
+			if (stable_steps > STABILITY_LIMIT) { break; }
+		}
+
+		fi = safe_mod_i32(fi + direction, i32(azimuth_sample_count));
+		if (fi == start_face) { break; }
+	}
 }
 
 @compute @workgroup_size(64, 1, 1)
 fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 	let total_rays = u32(uniforms.values.x);
-	if (global_id.x >= total_rays) {
-		return;
-	}
+	if (global_id.x >= total_rays) { return; }
 
 	let city_count = u32(uniforms.values.y);
 	let azimuth_sample_count = u32(uniforms.values.z);
@@ -95,9 +144,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 	let city_index = global_id.x / azimuth_sample_count;
 	let sample_index = global_id.x % azimuth_sample_count;
 
-	if (city_index >= city_count || sample_index >= azimuth_sample_count) {
-		return;
-	}
+	if (city_index >= city_count || sample_index >= azimuth_sample_count) { return; }
 
 	let ray_origin = read_city_summit(city_index);
 	let raw_rim_point = read_city_rim(city_index, sample_index, azimuth_sample_count);
@@ -109,37 +156,54 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 	var winning_face = UNUSED_INDEX;
 	var tested_count = 0u;
 
+	let phiA = face_azimuth(sample_index, azimuth_sample_count);
 	let neighbor_start = city_index * neighbor_limit;
 
 	for (var ni = 0u; ni < overlap_candidate_counts[city_index]; ni = ni + 1u) {
 		let neighbor_index = overlap_candidates[neighbor_start + ni];
-		if (neighbor_index == UNUSED_INDEX || neighbor_index >= city_count) {
-			continue;
-		}
+		if (neighbor_index == UNUSED_INDEX || neighbor_index >= city_count) { continue; }
 
 		let neighbor_summit = read_city_summit(neighbor_index);
 
-		for (var fi = 0u; fi < azimuth_sample_count; fi = fi + 1u) {
-			let face_rim0 = read_city_rim(neighbor_index, fi, azimuth_sample_count);
-			let next_fi = (fi + 1u) % azimuth_sample_count;
-			let face_rim1 = read_city_rim(neighbor_index, next_fi, azimuth_sample_count);
+		// Pair invariants: gammaAB (azimuth A->B), gammaBA (azimuth B->A)
+		let inv = pair_invariants[neighbor_start + ni];
+		let gammaAB = inv.x;
+		let gammaBA = inv.y;
 
-			let distance = intersect_ray_triangle_double_sided(
-				ray_origin,
-				ray_direction,
-				neighbor_summit,
-				face_rim0,
-				face_rim1,
-				best_distance,
-			);
-			tested_count = tested_count + 1u;
+		// phiB0 = positiveAngle(gammaBA - normalizeAngleDelta(phiA - gammaAB))
+		let phiB0 = positive_angle(gammaBA - normalize_angle_delta(phiA - gammaAB));
 
-			if (distance > 0.0 && distance < best_distance) {
-				best_distance = distance;
-				winning_neighbor = neighbor_index;
-				winning_face = fi;
-			}
-		}
+		let start_face_i = i32(floor(phiB0 * f32(azimuth_sample_count) / TWO_PI));
+		let start_face = safe_mod_i32(start_face_i, i32(azimuth_sample_count));
+
+		// Direction toward gammaBA
+		let deltaToGammaBA = normalize_angle_delta(gammaBA - phiB0);
+		let forward_dir = select(-1, 1, deltaToGammaBA >= 0.0);
+
+		// Forward walk
+		let fwd_before = best_distance;
+		var fwd_tested = 0u;
+		walk_neighbor_faces(
+			ray_origin, ray_direction, neighbor_summit,
+			neighbor_index, azimuth_sample_count,
+			start_face, forward_dir,
+			&best_distance, &winning_face, &fwd_tested
+		);
+		tested_count = tested_count + fwd_tested;
+		if (best_distance < fwd_before) { winning_neighbor = neighbor_index; }
+
+		// Backward walk
+		let bwd_before = best_distance;
+		let backward_start = safe_mod_i32(start_face - forward_dir, i32(azimuth_sample_count));
+		var bwd_tested = 0u;
+		walk_neighbor_faces(
+			ray_origin, ray_direction, neighbor_summit,
+			neighbor_index, azimuth_sample_count,
+			backward_start, -forward_dir,
+			&best_distance, &winning_face, &bwd_tested
+		);
+		tested_count = tested_count + bwd_tested;
+		if (best_distance < bwd_before) { winning_neighbor = neighbor_index; }
 	}
 
 	let ciseled_rim = ray_origin + ray_direction * best_distance;

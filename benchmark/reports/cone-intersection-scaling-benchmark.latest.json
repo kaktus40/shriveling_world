@@ -1,0 +1,114 @@
+{
+  "datasetKey": "World_1M",
+  "edgeCount": 2987,
+  "year": 2020,
+  "coneLengthMeters": 400000,
+  "sectorCount": 4,
+  "shape": "road",
+  "runs": [
+    {
+      "params": {
+        "cityCount": 250,
+        "azimuthSampleCount": 36,
+        "neighborLimit": 32
+      },
+      "oracleDurationMs": 288,
+      "blockPrunedDurationMs": 1474,
+      "maxCiseledRimError": 0,
+      "blockPrunedFaster": false
+    },
+    {
+      "params": {
+        "cityCount": 250,
+        "azimuthSampleCount": 72,
+        "neighborLimit": 32
+      },
+      "oracleDurationMs": 1004,
+      "blockPrunedDurationMs": 4069,
+      "maxCiseledRimError": 0,
+      "blockPrunedFaster": false
+    },
+    {
+      "params": {
+        "cityCount": 250,
+        "azimuthSampleCount": 180,
+        "neighborLimit": 32
+      },
+      "oracleDurationMs": 5922,
+      "blockPrunedDurationMs": 18258,
+      "maxCiseledRimError": 0,
+      "blockPrunedFaster": false
+    },
+    {
+      "params": {
+        "cityCount": 250,
+        "azimuthSampleCount": 360,
+        "neighborLimit": 32
+      },
+      "oracleDurationMs": 25702,
+      "blockPrunedDurationMs": 62530,
+      "maxCiseledRimError": 0,
+      "blockPrunedFaster": false
+    },
+    {
+      "params": {
+        "cityCount": 250,
+        "azimuthSampleCount": 36,
+        "neighborLimit": 100
+      },
+      "oracleDurationMs": 785,
+      "blockPrunedDurationMs": 3583,
+      "maxCiseledRimError": 0,
+      "blockPrunedFaster": false
+    },
+    {
+      "params": {
+        "cityCount": 250,
+        "azimuthSampleCount": 72,
+        "neighborLimit": 100
+      },
+      "oracleDurationMs": 2918,
+      "blockPrunedDurationMs": 12359,
+      "maxCiseledRimError": 0,
+      "blockPrunedFaster": false
+    },
+    {
+      "params": {
+        "cityCount": 250,
+        "azimuthSampleCount": 180,
+        "neighborLimit": 100
+      },
+      "oracleDurationMs": 18137,
+      "blockPrunedDurationMs": 54294,
+      "maxCiseledRimError": 0,
+      "blockPrunedFaster": false
+    },
+    {
+      "params": {
+        "cityCount": 250,
+        "azimuthSampleCount": 360,
+        "neighborLimit": 100
+      },
+      "oracleDurationMs": 69464,
+      "blockPrunedDurationMs": 187885,
+      "maxCiseledRimError": 0,
+      "blockPrunedFaster": false
+    }
+  ],
+  "parameterGrid": {
+    "cityCounts": [
+      250
+    ],
+    "sampleCounts": [
+      36,
+      72,
+      180,
+      360
+    ],
+    "neighborLimits": [
+      32,
+      100
+    ]
+  },
+  "crossoverPoints": []
+}

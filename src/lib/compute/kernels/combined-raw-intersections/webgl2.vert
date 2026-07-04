@@ -4,11 +4,13 @@ precision highp sampler2D;
 precision highp usampler2D;
 
 #define UNUSED_INDEX 0xffffffffu
+#define STABILITY_LIMIT 10
 
 uniform sampler2D u_cityMatrices;
 uniform sampler2D u_roadAlphaRadians;
 uniform usampler2D u_overlapCandidates;
 uniform usampler2D u_overlapCandidateCounts;
+uniform sampler2D u_pairInvariants;
 uniform vec4 u_uniforms;
 
 out vec4 outCiseledRimEcef;
@@ -18,6 +20,7 @@ flat out uvec4 outIntersectionMeta;
 #endif
 
 const float TWO_PI = 6.283185307179586;
+const float PI = 3.141592653589793;
 const float RAY_TRIANGLE_DETERMINANT_EPSILON = 1e-7;
 const float RAY_ORIGIN_EPSILON_METERS = 1e-5;
 
@@ -83,15 +86,62 @@ float intersectRayTriangleDoubleSided(
 	return -1.0;
 }
 
-bool isPreferredIntersection(
-	float distanceMeters, uint neighborCityIndex, uint faceIndex,
-	float bestDistanceMeters, uint winningNeighborCityIndex, uint winningFaceIndex
+int safeMod(int value, int modulus) {
+	int r = value % modulus;
+	if (r < 0) r += modulus;
+	return r;
+}
+
+void testNeighborFace(
+	vec3 rayOrigin, vec3 rayDirection, vec3 neighborSummit,
+	int neighborIndex, int fi, float neighborAlpha, float coneLengthMeters, int azimuthSampleCount,
+	inout float bestDistance, inout uint bestFace,
+	inout int stableSteps
 ) {
-	return distanceMeters < bestDistanceMeters ||
-		(distanceMeters == bestDistanceMeters &&
-		 winningNeighborCityIndex != UNUSED_INDEX &&
-		 (neighborCityIndex < winningNeighborCityIndex ||
-		  (neighborCityIndex == winningNeighborCityIndex && faceIndex < winningFaceIndex)));
+	int nextFi = (fi + 1) % azimuthSampleCount;
+	vec3 faceRim0 = computeRawRimPoint(neighborIndex, fi, neighborAlpha, coneLengthMeters, azimuthSampleCount);
+	vec3 faceRim1 = computeRawRimPoint(neighborIndex, nextFi, neighborAlpha, coneLengthMeters, azimuthSampleCount);
+
+	float d = intersectRayTriangleDoubleSided(
+		rayOrigin, rayDirection,
+		neighborSummit, faceRim0, faceRim1,
+		bestDistance
+	);
+
+	if (d > 0.0) {
+		if (d < bestDistance) {
+			bestDistance = d;
+			bestFace = uint(fi);
+			stableSteps = 0;
+		} else {
+			stableSteps++;
+		}
+	}
+}
+
+void walkFaces(
+	vec3 rayOrigin, vec3 rayDirection, vec3 neighborSummit,
+	int neighborIndex, float neighborAlpha, float coneLengthMeters, int azimuthSampleCount,
+	int startFace, int direction,
+	inout float bestDistance, inout uint bestFace,
+	inout uint testedCount
+) {
+	int stableSteps = 0;
+	int fi = startFace;
+
+	for (int step = 0; step < azimuthSampleCount; step++) {
+		testNeighborFace(
+			rayOrigin, rayDirection, neighborSummit,
+			neighborIndex, fi, neighborAlpha, coneLengthMeters, azimuthSampleCount,
+			bestDistance, bestFace, stableSteps
+		);
+		testedCount++;
+
+		if (stableSteps > STABILITY_LIMIT) break;
+
+		fi = safeMod(fi + direction, azimuthSampleCount);
+		if (fi == startFace) break;
+	}
 }
 
 void main() {
@@ -127,6 +177,8 @@ void main() {
 	uint winningFace = UNUSED_INDEX;
 	uint testedCount = 0u;
 
+	float phiA = (float(sampleIndex) * TWO_PI) / float(azimuthSampleCount);
+
 	int neighborStart = cityIndex * neighborLimit;
 	uint neighborCount = texelFetch(u_overlapCandidateCounts, ivec2(cityIndex, 0), 0).r;
 
@@ -139,24 +191,64 @@ void main() {
 		vec3 neighborSummit = readCitySummit(int(neighborIndex));
 		float neighborAlpha = computeAlphaRadians(int(neighborIndex));
 
-		for (int fi = 0; fi < azimuthSampleCount; fi++) {
-			int nextFi = (fi + 1) % azimuthSampleCount;
+		// Read pair invariants: gammaAB (azimuth A->B), gammaBA (azimuth B->A)
+		vec2 inv = texelFetch(u_pairInvariants, ivec2(neighborStart + ni, 0), 0).rg;
+		float gammaAB = inv.r;
+		float gammaBA = inv.g;
 
-			vec3 faceRim0 = computeRawRimPoint(int(neighborIndex), fi, neighborAlpha, coneLengthMeters, azimuthSampleCount);
-			vec3 faceRim1 = computeRawRimPoint(int(neighborIndex), nextFi, neighborAlpha, coneLengthMeters, azimuthSampleCount);
+		// phiB0 = gammaBA - signedAngleDelta(phiA - gammaAB)
+		float delta = phiA - gammaAB;
+		if (delta > PI) delta -= TWO_PI;
+		if (delta < -PI) delta += TWO_PI;
+		float phiB0 = mod(gammaBA - delta, TWO_PI);
+		if (phiB0 < 0.0) phiB0 += TWO_PI;
 
-			float distance = intersectRayTriangleDoubleSided(
-				rayOrigin, rayDirection,
-				neighborSummit, faceRim0, faceRim1,
-				bestDistance
-			);
-			testedCount++;
+		int startFace = int(floor(phiB0 * float(azimuthSampleCount) / TWO_PI));
+		startFace = safeMod(startFace, azimuthSampleCount);
 
-			if (distance > 0.0 && isPreferredIntersection(distance, neighborIndex, uint(fi), bestDistance, winningNeighbor, winningFace)) {
-				bestDistance = distance;
-				winningNeighbor = neighborIndex;
-				winningFace = uint(fi);
-			}
+		// Direction toward gammaBA
+		float deltaToGammaBA = gammaBA - phiB0;
+		if (deltaToGammaBA > PI) deltaToGammaBA -= TWO_PI;
+		if (deltaToGammaBA < -PI) deltaToGammaBA += TWO_PI;
+		int forwardDir = (deltaToGammaBA >= 0.0) ? 1 : -1;
+
+		// Forward walk
+		float walkBest = bestDistance;
+		uint walkWinFace = winningFace;
+		uint walkTested = 0u;
+
+		walkFaces(
+			rayOrigin, rayDirection, neighborSummit,
+			int(neighborIndex), neighborAlpha, coneLengthMeters, azimuthSampleCount,
+			startFace, forwardDir,
+			walkBest, walkWinFace, walkTested
+		);
+		testedCount += walkTested;
+
+		if (walkBest < bestDistance) {
+			bestDistance = walkBest;
+			winningNeighbor = neighborIndex;
+			winningFace = walkWinFace;
+		}
+
+		// Backward walk
+		int backwardStart = safeMod(startFace - forwardDir, azimuthSampleCount);
+		float bwdBest = bestDistance;
+		uint bwdWinFace = winningFace;
+		uint bwdTested = 0u;
+
+		walkFaces(
+			rayOrigin, rayDirection, neighborSummit,
+			int(neighborIndex), neighborAlpha, coneLengthMeters, azimuthSampleCount,
+			backwardStart, -forwardDir,
+			bwdBest, bwdWinFace, bwdTested
+		);
+		testedCount += bwdTested;
+
+		if (bwdBest < bestDistance) {
+			bestDistance = bwdBest;
+			winningNeighbor = neighborIndex;
+			winningFace = bwdWinFace;
 		}
 	}
 
