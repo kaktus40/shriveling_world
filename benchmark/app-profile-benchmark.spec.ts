@@ -231,16 +231,77 @@ async function benchmarkCpuOracle(page: Page): Promise<ProfileBenchmarkReport> {
 
 		const { loadAppDataset } = await importModule('/src/lib/application/app/load-reduced-dataset.ts');
 		const { APP_DEFAULT_PROJECTION_SETTINGS } = await importModule('/src/lib/application/app/projection.ts');
-		const { computeFinalCountriesCpu } = await importModule('/src/lib/domain/precompute/cpu/final-countries-cpu.ts');
+		const {
+			computeDynamicTownPrecomputeForYearCpu,
+			computeFinalConePrecomputeCpu,
+			computeFinalCountriesCpu,
+			computeRawConePrecomputeCpu,
+			computeStaticTownPrecomputeCpu,
+		} = await importModule('/src/lib/domain/precompute/cpu/index.ts');
+		const { runCpuConeIntersectionStage } = await importModule('/src/lib/compute/cpu/cone.ts');
+		const { extractCitySummitsEcef } = await importModule('/src/lib/compute/shared/final-cone-geometry.ts');
 
 		const steps: BenchmarkStep[] = [];
 
 		const loadStartedAt = performance.now();
 		const dataset = await loadAppDataset('World_1M');
+		const benchmarkYear = dataset.yearValues[dataset.yearValues.length - 1] ?? dataset.yearValues[0] ?? 0;
 		steps.push({
 			name: 'dataset-load',
 			pipeline: 'app' as const,
 			durationMs: Math.round(performance.now() - loadStartedAt),
+		});
+
+		let stageStartedAt = performance.now();
+		const staticTown = computeStaticTownPrecomputeCpu(dataset, { sectorCount: 4, neighborLimit: 64 });
+		steps.push({
+			name: 'static-town-precompute',
+			pipeline: 'app' as const,
+			durationMs: Math.round(performance.now() - stageStartedAt),
+		});
+
+		stageStartedAt = performance.now();
+		const dynamicTown = computeDynamicTownPrecomputeForYearCpu(dataset, staticTown, benchmarkYear);
+		steps.push({
+			name: 'dynamic-town-precompute',
+			pipeline: 'cone' as const,
+			durationMs: Math.round(performance.now() - stageStartedAt),
+		});
+
+		stageStartedAt = performance.now();
+		const rawCones = computeRawConePrecomputeCpu(staticTown, dynamicTown, {
+			shape: 'complex',
+			azimuthSampleCount: 72,
+			coneLengthMeters: 400_000,
+			attenuationRadians: 0.2617993878,
+		});
+		steps.push({
+			name: 'raw-cones-precompute',
+			pipeline: 'cone' as const,
+			durationMs: Math.round(performance.now() - stageStartedAt),
+		});
+
+		stageStartedAt = performance.now();
+		const intersections = runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown, 'oracle');
+		steps.push({
+			name: 'cone-intersections-precompute',
+			pipeline: 'cone' as const,
+			durationMs: Math.round(performance.now() - stageStartedAt),
+		});
+
+		stageStartedAt = performance.now();
+		computeFinalConePrecomputeCpu(
+			intersections,
+			rawCones,
+			6_371_000,
+			extractCitySummitsEcef(staticTown, dataset.cities.length),
+			'country-and-cones',
+			{ begin: 0, end: 0, percent: 0 },
+		);
+		steps.push({
+			name: 'final-cones-precompute',
+			pipeline: 'cone' as const,
+			durationMs: Math.round(performance.now() - stageStartedAt),
 		});
 
 		const finalStartedAt = performance.now();
@@ -273,6 +334,7 @@ async function benchmarkCpuOracle(page: Page): Promise<ProfileBenchmarkReport> {
 				angularPrecisionDeg: null,
 			},
 			steps,
+			year: benchmarkYear,
 		};
 	}, { baseUrl });
 
@@ -281,7 +343,7 @@ async function benchmarkCpuOracle(page: Page): Promise<ProfileBenchmarkReport> {
 		steps: result.steps,
 		datasetKey: result.datasetKey,
 		inputs: result.inputs,
-		year: null,
+		year: result.year,
 		projection: 'CPU oracle',
 		countryReplayCount: null,
 		coneReplayCount: null,

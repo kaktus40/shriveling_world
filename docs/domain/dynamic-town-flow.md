@@ -28,6 +28,7 @@ invariants to the yearly state reused by cones and curves.
 
 - `roadAlpha` is `alpha(Road, year)` and never comes from a city or population.
 - Link alphas come from edge transport mode speeds and the historical alpha formula.
+- Road speed is the minimum allowed terrestrial speed for a year: slower terrestrial modes are reported as errors and clamped to Road speed before alpha computation.
 - When several terrestrial modes connect the same destination, keep the fastest speed, equivalently the minimum alpha.
 - The compact raw-cone payload is `roadAlpha + citiesDict + cityLinks`.
 - Detailed checklist: [`docs/lots/scientific-dataset-enrichment-todolist.md`](../lots/scientific-dataset-enrichment-todolist.md).

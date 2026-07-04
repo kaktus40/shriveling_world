@@ -83,9 +83,17 @@ la pente locale d'un cone.
 roadAlpha = alpha(maximumSpeed, roadSpeed)
 ```
 
+La vitesse `Road` est aussi la borne inferieure scientifique des vitesses
+terrestres de l'annee consideree. Si un autre mode terrestre actif est plus
+lent que `Road`, le traitement doit:
+
+- emettre un diagnostic d'erreur dans le compte rendu de traitement;
+- remplacer la vitesse annuelle de ce mode par la vitesse `Road` avant le calcul
+  de `maximumSpeed` et des alphas.
+
 Toute direction sans influence d'une liaison terrestre plus rapide utilise
-`roadAlpha`. Une liaison plus lente que Road ne doit pas rendre la surface plus
-lente:
+`roadAlpha`. Apres ce clamp de vitesse, une liaison terrestre ne peut donc pas
+rendre la surface plus lente que Road:
 
 ```text
 selectedAlpha = min(roadAlpha, candidateAlpha)
@@ -242,7 +250,8 @@ Pour chaque annee du span historique:
 7. Recuperer l'azimut depuis `cityPairInvariants`.
 8. Regrouper les influences par `(originCityIndex, destinationCityIndex)`.
 9. Conserver le minimum alpha pour chaque destination.
-10. Borner ce minimum par `roadAlpha`.
+10. Les vitesses terrestres plus lentes que Road ont deja ete signalees et
+    remplacees par la vitesse Road pendant le calcul annuel des alphas.
 11. Trier les influences de chaque ville par azimut.
 12. Produire les buffers compacts.
 13. Conserver pour chaque ville le minimum alpha terrestre connecte.
@@ -251,14 +260,17 @@ Pour chaque annee du span historique:
 
 Le format cible reprend la distinction `toBabylon`:
 
-- `roadAlphaRadians` est un scalaire annuel issu du mode `Road`;
+- `roadAlpha` est un scalaire annuel issu du mode `Road`;
+- `roadAlphaRadians` reste temporairement expose comme tableau `Float32Array`
+  rempli avec ce scalaire pour compatibilite avec l'ancien chemin reduit;
 - `cityLinks` est un tableau compact de paires `(azimuthRadians, alphaRadians)`;
 - `citiesDict` est un tableau compact de bornes par ville.
 
 ```ts
 interface DynamicTownPrecompute {
   year: number;
-  roadAlphaRadians: number;
+  roadAlpha: number;
+  roadAlphaRadians: Float32Array; // compatibilite temporaire, valeur uniforme
 
   // (firstLinkIndex, lastLinkIndex), inclusive, or (-1, -1) when no link exists.
   citiesDict: Float32Array;
@@ -292,17 +304,18 @@ requêtes, interactions et futures evolutions algorithmiques.
 Le profil CPU de reference est implemente dans
 `src/lib/domain/precompute/cpu/dynamic-town-cpu.ts`.
 
-- `PreparedDataset.edgeYearBegins` et `edgeYearEnds` compactent les periodes
-  inclusives des arêtes sans relire le reseau lossless;
-- `computeDynamicTownPrecomputeForYearCpu` produit un paquet annuel;
-- `computeDynamicTownPrecomputeByYearCpu` produit tout le span historique;
-- les arêtes sont parcourues une seule fois par annee et emettent les deux sens;
-- `Road` et les modes non terrestres sont exclus des liens de cone;
-- un lien plus lent que Road est borne a `roadAlpha`;
-- les doublons de destination retiennent le minimum alpha;
+- `computeScientificTimeline` produit les vitesses/alphas annuels, signale les
+  modes terrestres plus lents que Road et les clamp a la vitesse Road;
+- `computeScientificDynamicTownPrecomputeForYearCpu` produit le paquet annuel
+  scientifique a partir du merge relationnel et de la timeline;
+- les arêtes scientifiques actives sont parcourues une seule fois par annee et
+  emettent les deux sens;
+- les modes non terrestres sont exclus des liens de cone;
+- les doublons de destination retiennent le minimum alpha, equivalent a la
+  vitesse terrestre la plus elevee apres clamp Road;
 - les listes sont triees par azimut puis compactees sans trou;
-- `DynamicCityLinksView` expose les buffers sans dupliquer les donnees;
-- `benchmarkDynamicTownPrecomputeCpu` mesure une annee et le span complet.
+- les benchmarks applicatifs mesurent maintenant les etapes de preparation
+  static-town, dynamic-town, raw-cones, intersections et final-cones.
 
 Ces sorties constituent la reference attendue pour les futurs profils WebGL2
 et WebGPU.

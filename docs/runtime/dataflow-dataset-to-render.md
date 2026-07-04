@@ -66,10 +66,13 @@ Le lot de reecriture est suivi dans
   - computeStaticTownPrecomputeCpu(input, options) -> StaticTownPrecompute
     - Produces: cityNed2Ecef matrices, overlapCandidate buffers, curve control points (meters / radians)
     - Consumers: raw cones, cone intersections
+  - WebGPU static-town shader computes the matrix, pair invariant and curve-control buffers and is checked against CPU by browser readback parity.
+  - WebGL2 static-town shader contract exists; CPU top-k remains the phase-1 neighbor selector.
 
 - Dynamic town (per year)
-  - computeDynamicTownPrecomputeForYearCpu(preparedDataset, staticTown, year) -> DynamicTownPrecompute
-    - Produces: roadAlphaRadians, cityLink offsets/counts, azimuth arrays
+  - computeScientificDynamicTownPrecomputeForYearCpu(merged, timeline, preparedDataset, staticTown, year) -> DynamicTownPrecompute
+    - Produces: scalar roadAlpha, compatibility roadAlphaRadians array, compact citiesDict/cityLinks, destination/azimuth/alpha debug arrays
+  - computeScientificTimeline emits an error diagnostic and clamps any terrestrial mode slower than Road to Road speed before alpha computation.
 
 - Raw cone generation
   - computeRawConePrecomputeCpu(staticTown, dynamicTown, rawConeOptions) -> RawConePrecompute

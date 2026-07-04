@@ -55,6 +55,76 @@ export interface ScientificDatasetFileManifest {
 	readonly valid: boolean;
 }
 
+export type ScientificCsvRecord = Readonly<Record<string, unknown>>;
+
+export interface ScientificPopulationRecord extends ScientificCsvRecord {
+	readonly cityCode: number;
+}
+
+export interface ScientificTransportModeSpeedRecord {
+	readonly year: number;
+	readonly transportModeCode: number;
+	readonly speedKPH: number;
+}
+
+export interface ScientificTransportModeRecord {
+	readonly code: number;
+	readonly name: string;
+	readonly terrestrial: boolean;
+	readonly speedTab: readonly ScientificTransportModeSpeedRecord[];
+}
+
+export interface ScientificTransportNetworkEdge {
+	readonly cityCodeOri: number;
+	readonly cityCodeDes: number;
+	readonly transportModeCode: number;
+	readonly eYearBegin?: number;
+	readonly eYearEnd?: number;
+	readonly origCityInfo?: ScientificCityRecord;
+	readonly destCityInfo?: ScientificCityRecord;
+}
+
+export interface ScientificCityRecord {
+	readonly cityCode: number;
+	readonly cityName: string;
+	readonly latitude: number;
+	readonly longitude: number;
+	readonly radius: number;
+	readonly populations?: ScientificPopulationRecord;
+	readonly extraProperties: Readonly<Record<string, ScientificCsvRecord>>;
+	readonly edges: readonly ScientificTransportNetworkEdge[];
+}
+
+export interface MergedScientificDataset {
+	readonly datasetKey: string;
+	readonly cities: readonly ScientificCityRecord[];
+	readonly populations: readonly ScientificPopulationRecord[];
+	readonly transportModeSpeeds: readonly ScientificTransportModeSpeedRecord[];
+	readonly transportModes: readonly ScientificTransportModeRecord[];
+	readonly transportNetwork: readonly ScientificTransportNetworkEdge[];
+	readonly roadCode: number;
+	readonly diagnostics: readonly ScientificDatasetFileDiagnostic[];
+}
+
+export interface ScientificYearlySpeeds {
+	readonly year: number;
+	readonly maxSpeed: number;
+	readonly modeSpeeds: ReadonlyMap<number, number>;
+	readonly modeAlphas: ReadonlyMap<number, number>;
+	readonly terrestrialMinAlpha: number;
+	readonly roadAlpha: number;
+}
+
+export interface ScientificDatasetTimeline {
+	readonly span: {
+		readonly begin: number;
+		readonly end: number;
+	};
+	readonly years: readonly number[];
+	readonly yearlyData: ReadonlyMap<number, ScientificYearlySpeeds>;
+	readonly diagnostics: readonly ScientificDatasetFileDiagnostic[];
+}
+
 /** Raw dataset before ingestion validation. */
 export interface SourceDataset {
 	readonly datasetKey: string;

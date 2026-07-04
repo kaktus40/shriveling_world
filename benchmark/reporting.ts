@@ -192,6 +192,7 @@ function renderProfileCard(result: ProfileBenchmarkReport): string {
 
 export function renderMarkdownReport(results: readonly ProfileBenchmarkReport[], generatedAtIso: string): string {
 	const allRows = buildComparisonRows(results);
+	const appRows = rowsByPipeline(allRows, 'app');
 	const countryRows = rowsByPipeline(allRows, 'country');
 	const coneRows = rowsByPipeline(allRows, 'cone');
 
@@ -207,6 +208,9 @@ export function renderMarkdownReport(results: readonly ProfileBenchmarkReport[],
 		lines.push(`| ${result.profile} | ${input.datasetKey} | ${input.cityCount} | ${input.edgeCount} | ${input.countryCount} | ${input.datasetYearCount} | ${input.testedYears.length > 0 ? input.testedYears.join(', ') : 'n/a'} (${input.testedYearCount}) | ${input.angularPrecisionDeg ?? 'n/a'} | ${formatMaybeNumber(result.countryReplayCount)} | ${formatMaybeNumber(result.coneReplayCount)} | ${formatMaybeNumber(result.coneDescriptorCount)} |`);
 	}
 	lines.push('', '## Step Matrix', '');
+	if (appRows.length > 0) {
+		lines.push(renderMatrixSection(results, appRows, 'App / Preparation Pipeline'));
+	}
 	lines.push(renderMatrixSection(results, countryRows, 'Country Pipeline'));
 	if (coneRows.length > 0) {
 		lines.push(renderMatrixSection(results, coneRows, 'Cone Pipeline'));
@@ -283,6 +287,7 @@ function renderHtmlMatrixTable(
 export function renderHtmlReport(results: readonly ProfileBenchmarkReport[], generatedAtIso: string): string {
 	const datasetKeys = [...new Set(results.map((result) => result.datasetKey))];
 	const allComparisonRows = buildComparisonRows(results);
+	const appRows = rowsByPipeline(allComparisonRows, 'app');
 	const countryRows = rowsByPipeline(allComparisonRows, 'country');
 	const coneRows = rowsByPipeline(allComparisonRows, 'cone');
 	const totals = results.map((result) => ({
@@ -593,6 +598,7 @@ export function renderHtmlReport(results: readonly ProfileBenchmarkReport[], gen
 		<section class="panel-grid">
 			<article class="panel">
 				<h3>Step comparison</h3>
+				${appRows.length > 0 ? renderHtmlMatrixTable(results, appRows, 'App / Preparation Pipeline') : ''}
 				${renderHtmlMatrixTable(results, countryRows, 'Country Pipeline')}
 				${coneRows.length > 0 ? renderHtmlMatrixTable(results, coneRows, 'Cone Pipeline') : ''}
 			</article>

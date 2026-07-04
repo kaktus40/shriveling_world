@@ -7,9 +7,13 @@ export interface StaticTownPrecomputeOptions {
 /** Static town invariants reused by later stages. */
 export interface StaticTownPrecompute {
 	readonly datasetKey: string;
+	readonly cityCount: number;
+	readonly sectorCount: number;
+	readonly neighborLimit: number;
 	readonly cityNed2EcefMatrices: Float32Array;
 	readonly cityPairInvariants: Float32Array;
 	readonly cityPairSectorIndexes: Uint32Array;
+	readonly cityPairCurveControlsEcef: Float32Array;
 	readonly overlapCandidates: Uint32Array;
 	readonly overlapCandidateCounts: Uint32Array;
 }

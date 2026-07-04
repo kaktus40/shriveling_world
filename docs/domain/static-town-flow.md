@@ -30,7 +30,9 @@ It is the upstream counterpart to the final display flow documents.
 - CPU remains the complete oracle profile.
 - `cityNed2EcefMatrices` should stay a single `cityCount * 16` matrix buffer.
 - The city A x city B table must also produce curve midpoint, point P, point Q, and `theta`.
-- WebGL2 keeps CPU top-k neighbor selection by sector; WebGPU may move this to GPU later.
+- WebGPU static-town matrix, pair invariant and curve-control outputs are validated against the CPU oracle by a browser readback parity proof.
+- WebGL2 has the static-town transform-feedback shader contract; it keeps CPU top-k neighbor selection by sector.
+- WebGPU may move top-k neighbor selection to GPU later, but phase 1 keeps CPU top-k.
 - Detailed checklist: [`docs/lots/scientific-dataset-enrichment-todolist.md`](../lots/scientific-dataset-enrichment-todolist.md).
 
 ## Files Involved

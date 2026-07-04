@@ -69,67 +69,67 @@ Expected tests:
 
 ## S3 — Static Town CPU Oracle
 
-- [ ] Implement/keep a complete CPU profile for static town precompute.
-- [ ] Compute `cityNed2EcefMatrices` on CPU as the reference oracle.
-- [ ] Compute full city A x city B invariants on CPU.
-- [ ] Compute `azimuthAB`, `azimuthBA`, `theta`, and `halfTheta`.
-- [ ] Compute curve midpoint, point P, and point Q for each ordered pair.
-- [ ] Produce `cityPairCurveControlsEcef` for curve generation.
-- [ ] Select sector-based `neighborLimit` candidates on CPU.
-- [ ] Produce `overlapCandidates` and `overlapCandidateCounts`.
+- [x] Implement/keep a complete CPU profile for static town precompute.
+- [x] Compute `cityNed2EcefMatrices` on CPU as the reference oracle.
+- [x] Compute full city A x city B invariants on CPU.
+- [x] Compute `azimuthAB`, `azimuthBA`, `theta`, and `halfTheta`.
+- [x] Compute curve midpoint, point P, and point Q for each ordered pair.
+- [x] Produce `cityPairCurveControlsEcef` for curve generation.
+- [x] Select sector-based `neighborLimit` candidates on CPU.
+- [x] Produce `overlapCandidates` and `overlapCandidateCounts`.
 
 Expected tests:
 
-- [ ] NED bases are orthonormal within tolerance.
-- [ ] City summit ECEF coordinates match spherical conversion.
-- [ ] Pair `theta` is symmetric.
-- [ ] Azimuths are directional and ordered-pair specific.
-- [ ] Midpoint, P, and Q lie on the great circle within tolerance.
-- [ ] Neighbor selection is stable and sorted by azimuth.
+- [x] NED bases are orthonormal within tolerance.
+- [x] City summit ECEF coordinates match spherical conversion.
+- [x] Pair `theta` is symmetric.
+- [x] Azimuths are directional and ordered-pair specific.
+- [x] Midpoint, P, and Q lie on the great circle within tolerance.
+- [x] Neighbor selection is stable and sorted by azimuth.
 
 ## S4 — Static Town GPU Acceleration
 
-- [ ] Add WebGPU static-town kernels for `cityNed2EcefMatrices`.
-- [ ] Add WebGL2 static-town transform/texture path where practical.
-- [ ] Prefer one matrix buffer: `Float32Array(cityCount * 16)`.
-- [ ] Add GPU pair-matrix computation for city A x city B invariants.
-- [ ] Add GPU computation of curve midpoint, P, Q, and theta.
-- [ ] Keep CPU top-k neighbor selection for WebGL2.
-- [ ] Keep CPU top-k neighbor selection for WebGPU phase 1.
-- [ ] Track WebGPU top-k neighbor selection as a later optimization only.
+- [x] Add WebGPU static-town kernels for `cityNed2EcefMatrices`.
+- [x] Add WebGL2 static-town transform/texture path where practical.
+- [x] Prefer one matrix buffer: `Float32Array(cityCount * 16)`.
+- [x] Add GPU pair-matrix computation for city A x city B invariants.
+- [x] Add GPU computation of curve midpoint, P, Q, and theta.
+- [x] Keep CPU top-k neighbor selection for WebGL2.
+- [x] Keep CPU top-k neighbor selection for WebGPU phase 1.
+- [x] Track WebGPU top-k neighbor selection as a later optimization only.
 
 Expected tests:
 
-- [ ] WebGPU static-town matrices match CPU oracle within Float32 tolerance.
+- [x] WebGPU static-town matrices match CPU oracle within Float32 tolerance.
 - [ ] WebGL2 static-town outputs match CPU oracle where implemented.
-- [ ] GPU pair invariants match CPU oracle.
-- [ ] GPU curve controls match CPU oracle.
-- [ ] WebGL2 path does not depend on fragile multi-pass GPU top-k selection.
+- [x] GPU pair invariants match CPU oracle.
+- [x] GPU curve controls match CPU oracle.
+- [x] WebGL2 path does not depend on fragile multi-pass GPU top-k selection.
 
 ## S5 — Dynamic Town Scientific Cache
 
-- [ ] Compute yearly `roadAlpha` from `speedPerTranspModePerYear[roadCode]`.
-- [ ] Never compute `roadAlpha` from a city, population, or first alpha entry.
-- [ ] Iterate active edges by `eYearBegin` / `eYearEnd`.
-- [ ] Use only terrestrial modes for cone deformation.
-- [ ] Emit both directions for each active undirected network edge.
-- [ ] Read link azimuth from `cityPairInvariants`.
-- [ ] Read link alpha from the edge transport mode yearly alpha.
-- [ ] For multiple terrestrial modes to the same destination, keep the fastest speed.
-- [ ] Equivalently, keep the minimum alpha for that destination.
-- [ ] Clamp candidate link influence by `roadAlpha` where scientifically required.
-- [ ] Sort each city link list by azimuth.
-- [ ] Build compact `cityLinks` as interleaved `(azimuth, alpha)` pairs.
-- [ ] Build compact `citiesDict` as inclusive `(first, last)` bounds, or `(-1, -1)` when empty.
+- [x] Compute yearly `roadAlpha` from `speedPerTranspModePerYear[roadCode]`.
+- [x] Never compute `roadAlpha` from a city, population, or first alpha entry.
+- [x] Iterate active edges by `eYearBegin` / `eYearEnd`.
+- [x] Use only terrestrial modes for cone deformation.
+- [x] Emit both directions for each active undirected network edge.
+- [x] Read link azimuth from `cityPairInvariants`.
+- [x] Read link alpha from the edge transport mode yearly alpha.
+- [x] For multiple terrestrial modes to the same destination, keep the fastest speed.
+- [x] Equivalently, keep the minimum alpha for that destination.
+- [x] Report terrestrial speeds below Road as errors and clamp them to Road speed before alpha computation.
+- [x] Sort each city link list by azimuth.
+- [x] Build compact `cityLinks` as interleaved `(azimuth, alpha)` pairs.
+- [x] Build compact `citiesDict` as inclusive `(first, last)` bounds, or `(-1, -1)` when empty.
 
 Expected tests:
 
-- [ ] `roadAlpha` equals the yearly alpha of the historical `Road` mode.
-- [ ] Link alpha equals the yearly alpha of the edge transport mode.
-- [ ] Inactive edges do not affect a year.
-- [ ] Non-terrestrial modes do not deform cones.
-- [ ] Multi-mode same-destination links keep max speed / min alpha.
-- [ ] `cityLinks` and `citiesDict` match compact buffer contracts.
+- [x] `roadAlpha` equals the yearly alpha of the historical `Road` mode.
+- [x] Link alpha equals the yearly alpha of the edge transport mode.
+- [x] Inactive edges do not affect a year.
+- [x] Non-terrestrial modes do not deform cones.
+- [x] Multi-mode same-destination links keep max speed / min alpha.
+- [x] `cityLinks` and `citiesDict` match compact buffer contracts.
 
 ## S6 — Raw Cones CPU/WebGL2/WebGPU
 
@@ -171,6 +171,7 @@ Expected tests:
 - [ ] Update dataset-to-render flow documentation.
 - [ ] Update static-town and dynamic-town flow documentation.
 - [ ] Update cone pipeline documentation.
+- [x] Update benchmarks and e2e coverage for scientific preparation stages.
 - [ ] Keep this checklist current as implementation progresses.
 - [ ] Add a small historical-format fixture for numeric non-regression.
 - [ ] Snapshot `roadCode`, `span`, `maxSpeedPerYear`, `roadAlpha`, `cityLinks`, and `citiesDict`.
