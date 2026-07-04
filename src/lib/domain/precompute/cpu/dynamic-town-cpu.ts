@@ -9,6 +9,7 @@ export function computeDynamicTownPrecomputeForYearCpu(
 ): DynamicTownPrecompute {
 	const { cities, edges, yearlyRoadAlphaRadians } = preparedDataset;
 	const roadAlphaRadians = yearlyRoadAlphaRadians.get(year) ?? new Float32Array(cities.length);
+	const roadAlpha = roadAlphaRadians.length > 0 ? roadAlphaRadians[0] : 0;
 	const cityLinkCounts = new Uint32Array(cities.length);
 	const cityLinkOffsets = new Uint32Array(cities.length);
 	const cityLinkDestinationIndexes = new Uint32Array(edges.length);
@@ -53,6 +54,7 @@ export function computeDynamicTownPrecomputeForYearCpu(
 		datasetKey: preparedDataset.datasetKey,
 		year,
 		roadAlphaRadians,
+		roadAlpha,
 		cityLinkOffsets,
 		cityLinkCounts,
 		cityLinkDestinationIndexes,

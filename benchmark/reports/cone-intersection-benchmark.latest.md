@@ -12,10 +12,10 @@ Neighbor limit range: 36 (1 neighbor per 10°) to 100+ (dense urban cluster). Cu
 
 | Step | oracle | symmetric-order | alpha-aware-order | alpha-aware-block-pruned |
 | --- | ---: | ---: | ---: | ---: |
-| static-precompute | **137** | **137** | **137** | **137** |
+| static-precompute | **177** | **177** | **177** | **177** |
 | dynamic-precompute | **3** | **3** | **3** | **3** |
-| raw-cones | **40** | **40** | **40** | **40** |
-| intersections | **19603** | 46042 | 79326 | 78486 |
+| raw-cones | **42** | **42** | **42** | **42** |
+| intersections | **19929** | 45996 | 81553 | 80198 |
 
 Smallest duration per row is bold.
 
@@ -23,17 +23,17 @@ Smallest duration per row is bold.
 
 | Algorithm | Total intersections (ms) | Avg/year (ms) | Max ciseled rim error (m) |
 | --- | ---: | ---: | ---: |
-| oracle | 19603 | 3920.6 | 0.000 |
-| symmetric-order | 46042 | 9208.4 | 0.000 |
-| alpha-aware-order | 79326 | 15865.2 | 0.000 |
-| alpha-aware-block-pruned | 78486 | 15697.2 | 0.000 |
+| oracle | 19929 | 3985.8 | 0.000 |
+| symmetric-order | 45996 | 9199.2 | 0.000 |
+| alpha-aware-order | 81553 | 16310.6 | 0.000 |
+| alpha-aware-block-pruned | 80198 | 16039.6 | 0.000 |
 
 ## Per Year
 
 | Year | oracle | symmetric-order | alpha-aware-order | alpha-aware-block-pruned |
 | ---: | ---: | ---: | ---: | ---: |
-| 2010 | **3892** | 8946 | 15720 | 15751 |
-| 2015 | **3937** | 8816 | 15458 | 15926 |
-| 2020 | **3799** | 9048 | 15822 | 15668 |
-| 2025 | **4121** | 10454 | 16741 | 15818 |
-| 2030 | **3854** | 8778 | 15585 | 15323 |
+| 2010 | **3916** | 8971 | 16004 | 16201 |
+| 2015 | **3921** | 8852 | 16335 | 16278 |
+| 2020 | **3994** | 8999 | 16402 | 15891 |
+| 2025 | **4319** | 10309 | 16434 | 15871 |
+| 2030 | **3779** | 8865 | 16378 | 15957 |

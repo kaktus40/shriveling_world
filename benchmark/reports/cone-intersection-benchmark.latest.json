@@ -24,7 +24,7 @@
     "steps": [
       {
         "name": "static-precompute",
-        "durationMs": 137
+        "durationMs": 177
       },
       {
         "name": "dynamic-precompute",
@@ -32,37 +32,37 @@
       },
       {
         "name": "raw-cones",
-        "durationMs": 40
+        "durationMs": 42
       },
       {
         "name": "intersections",
-        "durationMs": 19603
+        "durationMs": 19929
       }
     ],
     "perYear": [
       {
         "year": 2010,
-        "durationMs": 3892
+        "durationMs": 3916
       },
       {
         "year": 2015,
-        "durationMs": 3937
+        "durationMs": 3921
       },
       {
         "year": 2020,
-        "durationMs": 3799
+        "durationMs": 3994
       },
       {
         "year": 2025,
-        "durationMs": 4121
+        "durationMs": 4319
       },
       {
         "year": 2030,
-        "durationMs": 3854
+        "durationMs": 3779
       }
     ],
     "maxCiseledRimError": 0,
-    "averageYearDurationMs": 3920.6
+    "averageYearDurationMs": 3985.8
   },
   {
     "algorithm": "symmetric-order",
@@ -89,7 +89,7 @@
     "steps": [
       {
         "name": "static-precompute",
-        "durationMs": 137
+        "durationMs": 177
       },
       {
         "name": "dynamic-precompute",
@@ -97,37 +97,37 @@
       },
       {
         "name": "raw-cones",
-        "durationMs": 40
+        "durationMs": 42
       },
       {
         "name": "intersections",
-        "durationMs": 46042
+        "durationMs": 45996
       }
     ],
     "perYear": [
       {
         "year": 2010,
-        "durationMs": 8946
+        "durationMs": 8971
       },
       {
         "year": 2015,
-        "durationMs": 8816
+        "durationMs": 8852
       },
       {
         "year": 2020,
-        "durationMs": 9048
+        "durationMs": 8999
       },
       {
         "year": 2025,
-        "durationMs": 10454
+        "durationMs": 10309
       },
       {
         "year": 2030,
-        "durationMs": 8778
+        "durationMs": 8865
       }
     ],
     "maxCiseledRimError": 0,
-    "averageYearDurationMs": 9208.4
+    "averageYearDurationMs": 9199.2
   },
   {
     "algorithm": "alpha-aware-order",
@@ -154,7 +154,7 @@
     "steps": [
       {
         "name": "static-precompute",
-        "durationMs": 137
+        "durationMs": 177
       },
       {
         "name": "dynamic-precompute",
@@ -162,37 +162,37 @@
       },
       {
         "name": "raw-cones",
-        "durationMs": 40
+        "durationMs": 42
       },
       {
         "name": "intersections",
-        "durationMs": 79326
+        "durationMs": 81553
       }
     ],
     "perYear": [
       {
         "year": 2010,
-        "durationMs": 15720
+        "durationMs": 16004
       },
       {
         "year": 2015,
-        "durationMs": 15458
+        "durationMs": 16335
       },
       {
         "year": 2020,
-        "durationMs": 15822
+        "durationMs": 16402
       },
       {
         "year": 2025,
-        "durationMs": 16741
+        "durationMs": 16434
       },
       {
         "year": 2030,
-        "durationMs": 15585
+        "durationMs": 16378
       }
     ],
     "maxCiseledRimError": 0,
-    "averageYearDurationMs": 15865.2
+    "averageYearDurationMs": 16310.6
   },
   {
     "algorithm": "alpha-aware-block-pruned",
@@ -219,7 +219,7 @@
     "steps": [
       {
         "name": "static-precompute",
-        "durationMs": 137
+        "durationMs": 177
       },
       {
         "name": "dynamic-precompute",
@@ -227,36 +227,36 @@
       },
       {
         "name": "raw-cones",
-        "durationMs": 40
+        "durationMs": 42
       },
       {
         "name": "intersections",
-        "durationMs": 78486
+        "durationMs": 80198
       }
     ],
     "perYear": [
       {
         "year": 2010,
-        "durationMs": 15751
+        "durationMs": 16201
       },
       {
         "year": 2015,
-        "durationMs": 15926
+        "durationMs": 16278
       },
       {
         "year": 2020,
-        "durationMs": 15668
+        "durationMs": 15891
       },
       {
         "year": 2025,
-        "durationMs": 15818
+        "durationMs": 15871
       },
       {
         "year": 2030,
-        "durationMs": 15323
+        "durationMs": 15957
       }
     ],
     "maxCiseledRimError": 0,
-    "averageYearDurationMs": 15697.2
+    "averageYearDurationMs": 16039.6
   }
 ]

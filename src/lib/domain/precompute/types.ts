@@ -19,6 +19,7 @@ export interface DynamicTownPrecompute {
 	readonly datasetKey: string;
 	readonly year: number;
 	readonly roadAlphaRadians: Float32Array;
+	readonly roadAlpha: number;
 	readonly cityLinkOffsets: Uint32Array;
 	readonly cityLinkCounts: Uint32Array;
 	readonly cityLinkDestinationIndexes: Uint32Array;

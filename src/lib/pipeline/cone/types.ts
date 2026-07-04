@@ -20,6 +20,7 @@ export interface ConePipelineInput {
 	readonly projectionPercent: number;
 	readonly projectionStartSettings: ProjectionSettings;
 	readonly projectionEndSettings: ProjectionSettings;
+	readonly attenuationRadians?: number;
 }
 
 /** Raw Float32Array output from the cone pipeline (pre-descriptor). */
