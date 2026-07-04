@@ -161,7 +161,7 @@ elevee.
 Avec un lien unique, chaque cote est traite independamment. L'influence
 complete peut donc s'etendre jusqu'a `2 * attenuationRadians` autour du lien,
 avec un retour progressif vers Road. Ce comportement historique est maintenant
-caracterise par les tests et devra etre reproduit par les profils GPU.
+caracterise par les tests et reproduit par les profils WebGL2 et WebGPU.
 
 Les comparaisons aux bornes utilisent
 `FLOAT32_ANGULAR_EPSILON_RADIANS = 1e-6` afin que la reference CPU reste
@@ -183,6 +183,11 @@ Le vecteur local est ensuite transforme en ECEF metres par la matrice
 `cityNed2EcefMatrices` de la ville. Le buffer `rawConeRimEcef` ne contient que
 le bord du cone. Le sommet n'est pas duplique puisqu'il est deja disponible
 dans la colonne de translation de la matrice NED vers ECEF.
+
+Les profils WebGL2 et WebGPU consomment le meme contrat compact que le CPU:
+`roadAlpha`, `citiesDict` et `cityLinks`. Les preuves e2e comparent les sorties
+raw-cones GPU au CPU oracle, y compris le passage circulaire `0/2 PI` et le cas
+d'une ville sans lien.
 
 Schéma:
 
@@ -218,6 +223,25 @@ La geometrie finale de la courbe depend ensuite:
 
 Les courbes ne definissent pas directement l'alpha local du cone lorsqu'elles
 representent un mode non terrestre.
+
+Le prerequis scientifique annuel des courbes est produit par
+`computeScientificCurvePrecomputeForYearCpu`:
+
+- lit les controles `[A, P, Q, B]` depuis `cityPairCurveControlsEcef`;
+- conserve `theta` pour chaque arête active;
+- calcule `modelledSpeedKph` avec la fonction historique `getModelledSpeed`;
+- calcule `speedRatio = (maxSpeedPerYear[year] * theta) / (2 * modelledSpeed)`;
+- respecte `eYearBegin` / `eYearEnd`.
+
+La vitesse modelisee suit le comportement historique:
+
+```text
+terrestrial: modelledSpeed = transportModeSpeed
+aerial and distance < 2000 km:
+  modelledSpeed = earthRadiusKm * theta * transportModeSpeed / 2000
+aerial and distance >= 2000 km:
+  modelledSpeed = transportModeSpeed
+```
 
 ## Arêtes Et Periodes Actives
 

@@ -133,50 +133,50 @@ Expected tests:
 
 ## S6 — Raw Cones CPU/WebGL2/WebGPU
 
-- [ ] Keep CPU raw-cones as the profile-specific oracle implementation.
-- [ ] Feed raw cones with `roadAlpha`, `citiesDict`, and `cityLinks`.
-- [ ] Use circular `mod` interpolation around 0 / 2 PI.
-- [ ] Apply attenuation fallback to `roadAlpha`.
-- [ ] Generate local NED rim points with historical formula.
-- [ ] Transform local NED rim points through `cityNed2EcefMatrices`.
-- [ ] Keep WebGL2 and WebGPU shader inputs aligned with the compact scientific buffers.
+- [x] Keep CPU raw-cones as the profile-specific oracle implementation.
+- [x] Feed raw cones with `roadAlpha`, `citiesDict`, and `cityLinks`.
+- [x] Use circular `mod` interpolation around 0 / 2 PI.
+- [x] Apply attenuation fallback to `roadAlpha`.
+- [x] Generate local NED rim points with historical formula.
+- [x] Transform local NED rim points through `cityNed2EcefMatrices`.
+- [x] Keep WebGL2 and WebGPU shader inputs aligned with the compact scientific buffers.
 
 Expected tests:
 
-- [ ] CPU/WebGL2/WebGPU raw cone alpha samples match within tolerance.
-- [ ] Circular interpolation is correct at the 0 / 2 PI seam.
-- [ ] A city with no links uses `roadAlpha` for every direction.
-- [ ] Raw cone rim points are non-degenerate when `alpha > 0`.
-- [ ] Raw cone apex remains the city summit and is not duplicated in the rim buffer.
+- [x] CPU/WebGL2/WebGPU raw cone alpha samples match within tolerance.
+- [x] Circular interpolation is correct at the 0 / 2 PI seam.
+- [x] A city with no links uses `roadAlpha` for every direction.
+- [x] Raw cone rim points are non-degenerate when `alpha > 0`.
+- [x] Raw cone apex remains the city summit and is not duplicated in the rim buffer.
 
 ## S7 — Curves Scientific Prerequisites
 
-- [ ] Use `cityPairCurveControlsEcef` for curve control geometry.
-- [ ] Preserve `A`, `P`, `Q`, `B`, and `theta` for every curve edge.
-- [ ] Restore `getModelledSpeed(theta, speed, terrestrial)`.
-- [ ] For terrestrial modes, `getModelledSpeed` returns the mode speed.
-- [ ] For aerial short links, apply the 2000 km threshold formula.
-- [ ] Compute historical `speedRatio = (maxSpeedPerYear[year] * theta) / (2 * modelledSpeed)`.
-- [ ] Respect edge active years for curve generation.
+- [x] Use `cityPairCurveControlsEcef` for curve control geometry.
+- [x] Preserve `A`, `P`, `Q`, `B`, and `theta` for every curve edge.
+- [x] Restore `getModelledSpeed(theta, speed, terrestrial)`.
+- [x] For terrestrial modes, `getModelledSpeed` returns the mode speed.
+- [x] For aerial short links, apply the 2000 km threshold formula.
+- [x] Compute historical `speedRatio = (maxSpeedPerYear[year] * theta) / (2 * modelledSpeed)`.
+- [x] Respect edge active years for curve generation.
 
 Expected tests:
 
-- [ ] Terrestrial modelled speed equals source speed.
-- [ ] Aerial short-link modelled speed follows the threshold formula.
-- [ ] `speedRatio` matches historical numeric fixtures.
-- [ ] P/Q are used in the correct direction for A -> B and B -> A.
+- [x] Terrestrial modelled speed equals source speed.
+- [x] Aerial short-link modelled speed follows the threshold formula.
+- [x] `speedRatio` matches historical numeric fixtures.
+- [x] P/Q are used in the correct direction for A -> B and B -> A.
 
 ## S8 — Documentation, Fixtures, And Acceptance
 
-- [ ] Update dataset-to-render flow documentation.
-- [ ] Update static-town and dynamic-town flow documentation.
-- [ ] Update cone pipeline documentation.
+- [x] Update dataset-to-render flow documentation.
+- [x] Update static-town and dynamic-town flow documentation.
+- [x] Update cone pipeline documentation.
 - [x] Update benchmarks and e2e coverage for scientific preparation stages.
-- [ ] Keep this checklist current as implementation progresses.
+- [x] Keep this checklist current as implementation progresses.
 - [ ] Add a small historical-format fixture for numeric non-regression.
 - [ ] Snapshot `roadCode`, `span`, `maxSpeedPerYear`, `roadAlpha`, `cityLinks`, and `citiesDict`.
-- [ ] Run `npm run validate`.
-- [ ] Run `npm test`.
+- [x] Run `npm run validate`.
+- [x] Run `npm test`.
 - [ ] Run cone benchmark after GPU implementation lots.
 
 Acceptance criteria:

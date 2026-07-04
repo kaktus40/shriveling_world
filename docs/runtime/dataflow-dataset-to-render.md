@@ -77,7 +77,7 @@ Le lot de reecriture est suivi dans
 - Raw cone generation
   - computeRawConePrecomputeCpu(staticTown, dynamicTown, rawConeOptions) -> RawConePrecompute
     - Produces: coneAlphaRadians (radians), rawConeRimEcef (vec4 per ray in meters)
-  - WebGL2/WebGPU variants exist: runWebGl2RawConeAlphaPass / runWebGpuRawConeAlphaPass produce equivalent buffers (often as GPU buffers)
+  - WebGL2/WebGPU raw-cones consume the same compact scientific buffers (`roadAlpha`, `citiesDict`, `cityLinks`) and are checked against the CPU oracle by e2e parity proofs.
 
 - Cone intersections
   - runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown, strategy, options) -> ConeIntersectionOraclePrecompute
@@ -102,6 +102,8 @@ Le lot de reecriture est suivi dans
   - the synthetic country texture remains the only Babylon material contract for countries; it is built from the earth map and the boundary overlay before the meshes are bound
 
 - Final curves (similar path) -> CurveVertexBuffer (Float32Array positions)
+  - computeScientificCurvePrecomputeForYearCpu(merged, timeline, preparedDataset, staticTown, year) -> ScientificCurvePrecompute
+    - Reads `cityPairCurveControlsEcef`, preserves `[A,P,Q,B]` and `theta`, computes `modelledSpeedKph`, and emits historical `speedRatio`.
   - final curve vertices are emitted in display space and can be copied directly into Babylon curve meshes
   - the curve final stage may reuse a year-keyed cache of curve prerequisites
     so the year change only refreshes the final curve replay instead of

@@ -17,6 +17,7 @@ import {
 	decodeFinalConeRestrictionMode,
 } from '$lib/compute/shared';
 import type { ConeIntersectionOraclePrecompute } from '$lib/domain/precompute';
+import type { DynamicTownPrecompute } from '$lib/domain/precompute';
 
 function buildTestData() {
 	const prepared = prepareDataset(
@@ -94,6 +95,57 @@ describe('cone CPU oracle pipeline', () => {
 		expect(alphaSamples.coneAlphaRadians).toHaveLength(3 * 36);
 	});
 
+	it('uses road alpha for cities without raw-cone links', () => {
+		const noLinkDynamicTown: DynamicTownPrecompute = {
+			...dynamicTown,
+			roadAlpha: 0.42,
+			roadAlphaRadians: new Float32Array([0.42, 0.42, 0.42]),
+			citiesDict: new Float32Array([-1, -1, -1, -1, -1, -1]),
+			cityLinks: new Float32Array(),
+			cityFastestTerrestrialAlphaRadians: new Float32Array([0.42, 0.42, 0.42]),
+		};
+		const alphaSamples = computeConeAlphaSamplesCpu(noLinkDynamicTown, {
+			shape: 'complex',
+			azimuthSampleCount: 12,
+			attenuationRadians: Math.PI / 4,
+		});
+
+		for (const alpha of alphaSamples.coneAlphaRadians) {
+			expect(alpha).toBeCloseTo(0.42, 6);
+		}
+	});
+
+	it('interpolates circularly across the 0 / 2PI seam', () => {
+		const roadAlpha = 0.8;
+		const fastAlpha = 0.2;
+		const seamDynamicTown: DynamicTownPrecompute = {
+			...dynamicTown,
+			roadAlpha,
+			roadAlphaRadians: new Float32Array([roadAlpha]),
+			citiesDict: new Float32Array([0, 1]),
+			cityLinks: new Float32Array([
+				Math.PI / 18,
+				fastAlpha,
+				2 * Math.PI - Math.PI / 18,
+				fastAlpha,
+			]),
+			cityLinkOffsets: new Uint32Array([0]),
+			cityLinkCounts: new Uint32Array([2]),
+			cityLinkDestinationIndexes: new Uint32Array([0, 0]),
+			cityLinkAzimuthRadians: new Float32Array([Math.PI / 18, 2 * Math.PI - Math.PI / 18]),
+			cityLinkAlphaRadians: new Float32Array([fastAlpha, fastAlpha]),
+			cityFastestTerrestrialAlphaRadians: new Float32Array([fastAlpha]),
+		};
+		const alphaSamples = computeConeAlphaSamplesCpu(seamDynamicTown, {
+			shape: 'complex',
+			azimuthSampleCount: 36,
+			attenuationRadians: Math.PI / 3,
+		});
+
+		expect(alphaSamples.coneAlphaRadians[0]).toBeCloseTo(fastAlpha, 6);
+		expect(alphaSamples.coneAlphaRadians[18]).toBeCloseTo(roadAlpha, 6);
+	});
+
 	it('produces raw cone rims in ECEF', () => {
 		const rawCones = computeRawConePrecomputeCpu(staticTown, dynamicTown, {
 			shape: 'road',
@@ -104,6 +156,16 @@ describe('cone CPU oracle pipeline', () => {
 		expect(rawCones.azimuthSampleCount).toBe(36);
 		expect(rawCones.rawConeRimEcef).toHaveLength(3 * 36 * 4);
 		expect(rawCones.shape).toBe('road');
+		const summitX = staticTown.cityNed2EcefMatrices[12];
+		const summitY = staticTown.cityNed2EcefMatrices[13];
+		const summitZ = staticTown.cityNed2EcefMatrices[14];
+		const rimDistance = Math.hypot(
+			rawCones.rawConeRimEcef[0] - summitX,
+			rawCones.rawConeRimEcef[1] - summitY,
+			rawCones.rawConeRimEcef[2] - summitZ,
+		);
+		expect(rimDistance).toBeGreaterThan(0);
+		expect(Array.from(rawCones.rawConeRimEcef.slice(0, 3))).not.toEqual([summitX, summitY, summitZ]);
 	});
 
 	it('produces oracle intersections via dispatcher', () => {

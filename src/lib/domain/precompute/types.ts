@@ -76,6 +76,18 @@ export interface FinalCurvesAnnualCacheEntry {
 	readonly curveVertexPositions: Float32Array;
 }
 
+/** Scientific curve prerequisites for active transport-network edges in one year. */
+export interface ScientificCurvePrecompute {
+	readonly datasetKey: string;
+	readonly year: number;
+	readonly curveEdgePairs: Uint32Array;
+	readonly curveTransportModeCodes: Uint32Array;
+	readonly curveControlPointsEcef: Float32Array;
+	readonly thetaRadians: Float32Array;
+	readonly modelledSpeedKph: Float32Array;
+	readonly speedRatio: Float32Array;
+}
+
 /** Cone geometry output ready for Babylon adapters. */
 export interface FinalConesPrecompute {
 	readonly datasetKey: string;
