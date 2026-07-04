@@ -226,7 +226,26 @@ async function computeConesGeometryGpu(
 		return gpuEngine.dispatchCombinedRawFinal!(cityMatrices, dynamicTown.roadAlphaRadians, finalUniforms);
 	}
 
-	// Path B: single-pass combined raw+intersections, then final stage
+	// Path C: full fast pipeline (GPU-resident, 1 readback — best)
+	if (gpuEngine.dispatchRoadConePipeline && shape === 'road') {
+		const cityPairInvariants = buildCompactPairInvariants(staticTown);
+		const gpuOutput = await gpuEngine.dispatchRoadConePipeline({
+			cityCount,
+			azimuthSampleCount,
+			coneLengthMeters,
+			neighborLimit: staticTown.overlapCandidates.length / cityCount,
+			cityMatrices,
+			roadAlphaRadians: dynamicTown.roadAlphaRadians,
+			overlapCandidates: staticTown.overlapCandidates,
+			overlapCandidateCounts: staticTown.overlapCandidateCounts,
+			cityPairInvariants,
+			restrictionMode: restrictionModeIndex,
+			finalUniforms,
+		});
+		return gpuOutput;
+	}
+
+	// Path B: combined raw+intersections single pass, then final stage (2 readbacks)
 	if (gpuEngine.dispatchCombinedRawIntersections && shape === 'road') {
 		const neighborLimit = staticTown.overlapCandidates.length / cityCount;
 		const cityPairInvariants = buildCompactPairInvariants(staticTown);
@@ -255,26 +274,7 @@ async function computeConesGeometryGpu(
 		return { finalConeGeometry: gpuOutput.finalConeGeometry, finalConeUvs };
 	}
 
-	// Path C: full fast pipeline (GPU-resident)
-	if (gpuEngine.dispatchRoadConePipeline && shape === 'road') {
-		const cityPairInvariants = buildCompactPairInvariants(staticTown);
-		const gpuOutput = await gpuEngine.dispatchRoadConePipeline({
-			cityCount,
-			azimuthSampleCount,
-			coneLengthMeters,
-			neighborLimit: staticTown.overlapCandidates.length / cityCount,
-			cityMatrices,
-			roadAlphaRadians: dynamicTown.roadAlphaRadians,
-			overlapCandidates: staticTown.overlapCandidates,
-			overlapCandidateCounts: staticTown.overlapCandidateCounts,
-			cityPairInvariants,
-			restrictionMode: restrictionModeIndex,
-			finalUniforms,
-		});
-		return gpuOutput;
-	}
-
-	// Path D: staged GPU (separate raw → intersections → final)
+	// Path D: staged GPU (separate raw → intersections → final, 3 readbacks)
 	{
 		await gpuEngine.prepareRawCones(cityCount, azimuthSampleCount, coneLengthMeters);
 		const rawOutput = await gpuEngine.dispatchRawCones(cityMatrices, dynamicTown.roadAlphaRadians);
