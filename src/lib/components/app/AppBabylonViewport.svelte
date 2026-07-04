@@ -98,6 +98,8 @@
 	let resizeObserver: ResizeObserver | null = null;
 	let lastCountryBufferSignature: string | null = null;
 	let countryReplayCount = 0;
+	let coneReplayCount = 0;
+	let coneDescriptorCount = 0;
 	let cancelled = false;
 	let switchInProgress = false;
 	let coneController: ConeMeshController | null = null;
@@ -227,6 +229,8 @@
 		coneGpuEngine?.dispose();
 		coneGpuEngine = null;
 		disposeConeFinalizationRuntime();
+		coneReplayCount = 0;
+		coneDescriptorCount = 0;
 	}
 
 	function setupConeClickHandler(sceneInstance: BabylonScene): void {
@@ -660,8 +664,12 @@
 			disposeConeLayer();
 			return;
 		}
-		if (!sceneReady || !coneController) {
+		if (!sceneReady) {
 			return;
+		}
+		if (!coneController) {
+			coneController = createConeMeshController(scene);
+			setupConeClickHandler(scene);
 		}
 		if (!dataset || activeYear === null) {
 			coneController.update([]);
@@ -671,21 +679,28 @@
 		const cityCount = dataset.cities.length;
 		if (cityCount === 0) return;
 
-		const descriptors = await computeCones({
-			preparedDataset: dataset,
-			year: activeYear,
-			angularPrecisionDeg: $coneSettings.angularPrecision,
-			restrictionMode: $coneSettings.restrictionMode,
-			shape: 'road',
-			coneLengthMeters: 400_000,
-			projectionStart,
-			projectionEnd,
-			projectionPercent,
-			projectionStartSettings,
-			projectionEndSettings,
-		}, coneGpuEngine);
-		coneController.update(descriptors);
-		status = `Rendering ${descriptors.length} cones.`;
+		try {
+			const descriptors = await computeCones({
+				preparedDataset: dataset,
+				year: activeYear,
+				angularPrecisionDeg: $coneSettings.angularPrecision,
+				restrictionMode: $coneSettings.restrictionMode,
+				shape: 'road',
+				coneLengthMeters: 400_000,
+				projectionStart,
+				projectionEnd,
+				projectionPercent,
+				projectionStartSettings,
+				projectionEndSettings,
+			}, coneGpuEngine);
+			coneController.update(descriptors);
+			coneReplayCount += 1;
+			coneDescriptorCount = descriptors.length;
+			status = `Rendering ${descriptors.length} cones.`;
+		} catch (error) {
+			console.error('Cone layer build failed', error);
+			status = `Cone layer failed: ${error instanceof Error ? error.message : String(error)}`;
+		}
 	}
 
 	async function syncViewport(currentDataset: PreparedDataset | null): Promise<void> {
@@ -938,6 +953,8 @@
 	data-testid="babylon-viewport"
 	data-country-replay-count={countryReplayCount}
 	data-country-buffer-signature={lastCountryBufferSignature ?? ''}
+	data-cone-replay-count={coneReplayCount}
+	data-cone-descriptor-count={coneDescriptorCount}
 >
 	<header class="viewport-header">
 		<div>
@@ -956,6 +973,8 @@
 				<li>Year: {activeYear ?? 'none'}</li>
 				<li>Projection: {activeProjection ?? 'none'}</li>
 				<li>Profile: {activeProfile ?? 'none'}</li>
+				<li>Cones layer: {$coneSettings.visible ? 'yes' : 'no'}</li>
+				<li>Cones rendered: {coneDescriptorCount}</li>
 			</ul>
 		</div>
 	</header>

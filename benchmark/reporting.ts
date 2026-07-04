@@ -1,8 +1,11 @@
 export type ProfileName = 'cpu' | 'webgl2' | 'webgpu';
 
+export type PipelineName = 'country' | 'cone' | 'app';
+
 export interface BenchmarkStep {
 	readonly name: string;
 	readonly durationMs: number;
+	readonly pipeline: PipelineName;
 }
 
 export interface ProfileBenchmarkReport {
@@ -13,6 +16,8 @@ export interface ProfileBenchmarkReport {
 	readonly year: number | null;
 	readonly projection: string;
 	readonly countryReplayCount: number | null;
+	readonly coneReplayCount: number | null;
+	readonly coneDescriptorCount: number | null;
 	readonly notes?: string;
 }
 
@@ -29,6 +34,7 @@ export interface ProfileBenchmarkInputs {
 
 interface StepComparisonRow {
 	readonly name: string;
+	readonly pipeline: PipelineName;
 	readonly durationsByProfile: Partial<Record<ProfileName, number>>;
 }
 
@@ -51,14 +57,23 @@ function uniqueStepNames(results: readonly ProfileBenchmarkReport[]): readonly s
 function buildComparisonRows(results: readonly ProfileBenchmarkReport[]): readonly StepComparisonRow[] {
 	return uniqueStepNames(results).map((name) => {
 		const durationsByProfile: Partial<Record<ProfileName, number>> = {};
+		let pipeline: PipelineName = 'app';
 		for (const result of results) {
 			const step = result.steps.find((entry) => entry.name === name);
 			if (step) {
 				durationsByProfile[result.profile] = step.durationMs;
+				pipeline = step.pipeline;
 			}
 		}
-		return { name, durationsByProfile };
+		return { name, pipeline, durationsByProfile };
 	});
+}
+
+function rowsByPipeline(
+	rows: readonly StepComparisonRow[],
+	targetPipeline: PipelineName,
+): readonly StepComparisonRow[] {
+	return rows.filter((row) => row.pipeline === targetPipeline);
 }
 
 function formatMarkdownDuration(value: number, fastest: number | null): string {
@@ -104,6 +119,29 @@ function profileAccent(profile: ProfileName): string {
 	}
 }
 
+function renderMatrixSection(
+	results: readonly ProfileBenchmarkReport[],
+	rows: readonly StepComparisonRow[],
+	title: string,
+): string {
+	if (rows.length === 0) return '';
+	const lines: string[] = [];
+	lines.push('', `### ${title}`, '');
+	lines.push(`| Step | ${results.map((result) => result.profile).join(' | ')} |`);
+	lines.push(`| --- | ${results.map(() => '---:').join(' | ')} |`);
+	for (const row of rows) {
+		const values = results
+			.map((result) => row.durationsByProfile[result.profile] ?? null)
+			.filter((value): value is number => value !== null);
+		const fastest = values.length > 0 ? Math.min(...values) : null;
+		lines.push(`| ${row.name} | ${results.map((result) => {
+			const value = row.durationsByProfile[result.profile] ?? null;
+			return value === null ? 'n/a' : formatMarkdownDuration(value, fastest);
+		}).join(' | ')} |`);
+	}
+	return lines.join('\n');
+}
+
 function renderProfileCard(result: ProfileBenchmarkReport): string {
 	const total = totalDuration(result);
 	const stepCount = result.steps.length;
@@ -128,7 +166,9 @@ function renderProfileCard(result: ProfileBenchmarkReport): string {
 				<div><span>Tested Years</span><strong>${escapeHtml(result.inputs.testedYears.length > 0 ? result.inputs.testedYears.join(', ') : 'n/a')}</strong></div>
 				<div><span>Year</span><strong>${escapeHtml(String(result.year ?? 'n/a'))}</strong></div>
 				<div><span>Projection</span><strong>${escapeHtml(result.projection)}</strong></div>
-				<div><span>Replays</span><strong>${formatMaybeNumber(result.countryReplayCount)}</strong></div>
+				<div><span>Country replays</span><strong>${formatMaybeNumber(result.countryReplayCount)}</strong></div>
+				<div><span>Cone replays</span><strong>${formatMaybeNumber(result.coneReplayCount)}</strong></div>
+				<div><span>Cone descriptors</span><strong>${formatMaybeNumber(result.coneDescriptorCount)}</strong></div>
 			</div>
 			<div class="bars" aria-label="${escapeHtml(result.profile)} timings">
 				${result.steps
@@ -151,39 +191,35 @@ function renderProfileCard(result: ProfileBenchmarkReport): string {
 }
 
 export function renderMarkdownReport(results: readonly ProfileBenchmarkReport[], generatedAtIso: string): string {
+	const allRows = buildComparisonRows(results);
+	const countryRows = rowsByPipeline(allRows, 'country');
+	const coneRows = rowsByPipeline(allRows, 'cone');
+
 	const lines: string[] = [];
 	lines.push('# App Profile Benchmark');
 	lines.push('');
 	lines.push(`Generated at: ${generatedAtIso}`);
 	lines.push('', '## Inputs', '');
-	lines.push('| Profile | Dataset | Cities | Edges | Countries | Dataset years | Tested years | Angular precision |');
-	lines.push('| --- | --- | ---: | ---: | ---: | ---: | --- | ---: |');
+	lines.push('| Profile | Dataset | Cities | Edges | Countries | Dataset years | Tested years | Angular precision | Country replays | Cone replays | Cone descriptors |');
+	lines.push('| --- | --- | ---: | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: |');
 	for (const result of results) {
 		const input = result.inputs;
-		lines.push(`| ${result.profile} | ${input.datasetKey} | ${input.cityCount} | ${input.edgeCount} | ${input.countryCount} | ${input.datasetYearCount} | ${input.testedYears.length > 0 ? input.testedYears.join(', ') : 'n/a'} (${input.testedYearCount}) | ${input.angularPrecisionDeg ?? 'n/a'} |`);
+		lines.push(`| ${result.profile} | ${input.datasetKey} | ${input.cityCount} | ${input.edgeCount} | ${input.countryCount} | ${input.datasetYearCount} | ${input.testedYears.length > 0 ? input.testedYears.join(', ') : 'n/a'} (${input.testedYearCount}) | ${input.angularPrecisionDeg ?? 'n/a'} | ${formatMaybeNumber(result.countryReplayCount)} | ${formatMaybeNumber(result.coneReplayCount)} | ${formatMaybeNumber(result.coneDescriptorCount)} |`);
 	}
 	lines.push('', '## Step Matrix', '');
-	lines.push(`| Step | ${results.map((result) => result.profile).join(' | ')} |`);
-	lines.push(`| --- | ${results.map(() => '---:').join(' | ')} |`);
-	for (const row of buildComparisonRows(results)) {
-		const values = results
-			.map((result) => row.durationsByProfile[result.profile] ?? null)
-			.filter((value): value is number => value !== null);
-		const fastest = values.length > 0 ? Math.min(...values) : null;
-		lines.push(`| ${row.name} | ${results.map((result) => {
-			const value = row.durationsByProfile[result.profile] ?? null;
-			return value === null ? 'n/a' : formatMarkdownDuration(value, fastest);
-		}).join(' | ')} |`);
+	lines.push(renderMatrixSection(results, countryRows, 'Country Pipeline'));
+	if (coneRows.length > 0) {
+		lines.push(renderMatrixSection(results, coneRows, 'Cone Pipeline'));
 	}
 	lines.push('', 'Smallest duration per row is bold.', '');
 	lines.push('## Timing Details');
 	lines.push('');
-	lines.push('| Profile | Dataset | Year | Projection | Country replays | Step | Duration (ms) |');
-	lines.push('| --- | --- | ---: | --- | ---: | --- | ---: |');
+	lines.push('| Profile | Dataset | Year | Projection | Country replays | Cone replays | Step | Pipeline | Duration (ms) |');
+	lines.push('| --- | --- | ---: | --- | ---: | ---: | --- | --- | ---: |');
 	for (const result of results) {
 		for (const step of result.steps) {
 			lines.push(
-				`| ${result.profile} | ${result.datasetKey} | ${result.year ?? 'n/a'} | ${result.projection} | ${result.countryReplayCount ?? 'n/a'} | ${step.name} | ${step.durationMs} |`,
+				`| ${result.profile} | ${result.datasetKey} | ${result.year ?? 'n/a'} | ${result.projection} | ${result.countryReplayCount ?? 'n/a'} | ${result.coneReplayCount ?? 'n/a'} | ${step.name} | ${step.pipeline} | ${step.durationMs} |`,
 			);
 		}
 	}
@@ -197,9 +233,58 @@ export function renderMarkdownReport(results: readonly ProfileBenchmarkReport[],
 	return lines.join('\n');
 }
 
+function renderHtmlMatrixTable(
+	results: readonly ProfileBenchmarkReport[],
+	rows: readonly StepComparisonRow[],
+	title: string,
+): string {
+	if (rows.length === 0) return '';
+
+	const rowsHtml = rows
+		.map((row) => {
+			const rowDurations = results
+				.map((result) => row.durationsByProfile[result.profile] ?? null)
+				.filter((value): value is number => value !== null);
+			const fastest = rowDurations.length > 0 ? Math.min(...rowDurations) : null;
+			return `
+				<tr>
+					<td><strong>${escapeHtml(row.name)}</strong></td>
+					${results
+						.map((result) => {
+							const value = row.durationsByProfile[result.profile] ?? null;
+							if (value === null) {
+								return '<td class="missing">—</td>';
+							}
+							const className = value === fastest ? 'metric fastest' : 'metric';
+							return `<td class="${className}">${formatMs(value)}</td>`;
+						})
+						.join('')}
+				</tr>
+			`;
+		})
+		.join('');
+
+	return `
+		<h3>${escapeHtml(title)}</h3>
+		<table>
+			<thead>
+				<tr>
+					<th>Step</th>
+					${results.map((result) => `<th>${escapeHtml(profileLabel(result.profile))}</th>`).join('')}
+				</tr>
+			</thead>
+			<tbody>
+				${rowsHtml}
+			</tbody>
+		</table>
+	`;
+}
+
 export function renderHtmlReport(results: readonly ProfileBenchmarkReport[], generatedAtIso: string): string {
 	const datasetKeys = [...new Set(results.map((result) => result.datasetKey))];
-	const comparisonRows = buildComparisonRows(results);
+	const allComparisonRows = buildComparisonRows(results);
+	const countryRows = rowsByPipeline(allComparisonRows, 'country');
+	const coneRows = rowsByPipeline(allComparisonRows, 'cone');
 	const totals = results.map((result) => ({
 		profile: result.profile,
 		label: profileLabel(result.profile),
@@ -383,6 +468,9 @@ export function renderHtmlReport(results: readonly ProfileBenchmarkReport[], gen
 			margin: 0 0 0.75rem;
 			font-size: 1rem;
 		}
+		.panel > h3:not(:first-child) {
+			margin-top: 1.5rem;
+		}
 		table {
 			width: 100%;
 			border-collapse: collapse;
@@ -460,7 +548,8 @@ export function renderHtmlReport(results: readonly ProfileBenchmarkReport[], gen
 			<h1>App profile timings</h1>
 			<p class="subtitle">
 				Comparison of the browser-facing replay pipeline across compute profiles, using the larger dataset
-				${escapeHtml(datasetKeys.join(', '))}. The HTML is self-contained so it can be opened directly from
+				${escapeHtml(datasetKeys.join(', '))}. Steps are grouped by pipeline (Country / Cone / App).
+				The HTML is self-contained so it can be opened directly from
 				<code>benchmark/reports</code>.
 			</p>
 			<div class="meta-strip">
@@ -504,39 +593,8 @@ export function renderHtmlReport(results: readonly ProfileBenchmarkReport[], gen
 		<section class="panel-grid">
 			<article class="panel">
 				<h3>Step comparison</h3>
-				<table>
-					<thead>
-						<tr>
-							<th>Step</th>
-							${results.map((result) => `<th>${escapeHtml(profileLabel(result.profile))}</th>`).join('')}
-						</tr>
-					</thead>
-					<tbody>
-						${comparisonRows
-							.map((row) => {
-								const rowDurations = results
-									.map((result) => row.durationsByProfile[result.profile] ?? null)
-									.filter((value): value is number => value !== null);
-								const fastest = rowDurations.length > 0 ? Math.min(...rowDurations) : null;
-								return `
-									<tr>
-										<td><strong>${escapeHtml(row.name)}</strong></td>
-										${results
-											.map((result) => {
-												const value = row.durationsByProfile[result.profile] ?? null;
-												if (value === null) {
-													return '<td class="missing">—</td>';
-												}
-												const className = value === fastest ? 'metric fastest' : 'metric';
-												return `<td class="${className}">${formatMs(value)}</td>`;
-											})
-											.join('')}
-									</tr>
-								`;
-							})
-							.join('')}
-					</tbody>
-				</table>
+				${renderHtmlMatrixTable(results, countryRows, 'Country Pipeline')}
+				${coneRows.length > 0 ? renderHtmlMatrixTable(results, coneRows, 'Cone Pipeline') : ''}
 			</article>
 
 			<aside class="panel">

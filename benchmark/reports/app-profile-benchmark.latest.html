@@ -170,6 +170,9 @@
 			margin: 0 0 0.75rem;
 			font-size: 1rem;
 		}
+		.panel > h3:not(:first-child) {
+			margin-top: 1.5rem;
+		}
 		table {
 			width: 100%;
 			border-collapse: collapse;
@@ -247,11 +250,12 @@
 			<h1>App profile timings</h1>
 			<p class="subtitle">
 				Comparison of the browser-facing replay pipeline across compute profiles, using the larger dataset
-				World_1M. The HTML is self-contained so it can be opened directly from
+				World_1M. Steps are grouped by pipeline (Country / Cone / App).
+				The HTML is self-contained so it can be opened directly from
 				<code>benchmark/reports</code>.
 			</p>
 			<div class="meta-strip">
-				<span class="meta-pill">Generated at 2026-07-03T20:47:29.851Z</span>
+				<span class="meta-pill">Generated at 2026-07-04T05:32:36.776Z</span>
 				<span class="meta-pill">Profiles 3</span>
 				<span class="meta-pill">Dataset World_1M</span>
 			</div>
@@ -265,18 +269,18 @@
 									<p class="eyebrow">CPU oracle</p>
 									<h2>cpu</h2>
 								</div>
-								<div class="total">230 ms</div>
+								<div class="total">311 ms</div>
 							</div>
 							<div class="summary-list" aria-label="cpu total comparison">
 								<div class="summary-row">
 									<span class="label">Share</span>
-									<div class="track"><div class="fill" style="width:4%"></div></div>
+									<div class="track"><div class="fill" style="width:2%"></div></div>
 									<span class="value">2 steps</span>
 								</div>
 								<div class="summary-row">
 									<span class="label">Fastest</span>
-									<div class="track"><div class="fill" style="width:4%"></div></div>
-									<span class="value">230 ms</span>
+									<div class="track"><div class="fill" style="width:2%"></div></div>
+									<span class="value">311 ms</span>
 								</div>
 							</div>
 						</article>
@@ -287,18 +291,18 @@
 									<p class="eyebrow">WebGL2</p>
 									<h2>webgl2</h2>
 								</div>
-								<div class="total">4,296 ms</div>
+								<div class="total">14,431 ms</div>
 							</div>
 							<div class="summary-list" aria-label="webgl2 total comparison">
 								<div class="summary-row">
 									<span class="label">Share</span>
-									<div class="track"><div class="fill" style="width:71%"></div></div>
-									<span class="value">3 steps</span>
+									<div class="track"><div class="fill" style="width:86%"></div></div>
+									<span class="value">5 steps</span>
 								</div>
 								<div class="summary-row">
 									<span class="label">Fastest</span>
-									<div class="track"><div class="fill" style="width:4%"></div></div>
-									<span class="value">230 ms</span>
+									<div class="track"><div class="fill" style="width:2%"></div></div>
+									<span class="value">311 ms</span>
 								</div>
 							</div>
 						</article>
@@ -309,18 +313,18 @@
 									<p class="eyebrow">WebGPU</p>
 									<h2>webgpu</h2>
 								</div>
-								<div class="total">6,047 ms</div>
+								<div class="total">16,796 ms</div>
 							</div>
 							<div class="summary-list" aria-label="webgpu total comparison">
 								<div class="summary-row">
 									<span class="label">Share</span>
 									<div class="track"><div class="fill" style="width:100%"></div></div>
-									<span class="value">3 steps</span>
+									<span class="value">5 steps</span>
 								</div>
 								<div class="summary-row">
 									<span class="label">Fastest</span>
-									<div class="track"><div class="fill" style="width:4%"></div></div>
-									<span class="value">230 ms</span>
+									<div class="track"><div class="fill" style="width:2%"></div></div>
+									<span class="value">311 ms</span>
 								</div>
 							</div>
 						</article>
@@ -330,37 +334,59 @@
 		<section class="panel-grid">
 			<article class="panel">
 				<h3>Step comparison</h3>
-				<table>
-					<thead>
-						<tr>
-							<th>Step</th>
-							<th>CPU oracle</th><th>WebGL2</th><th>WebGPU</th>
-						</tr>
-					</thead>
-					<tbody>
-						
-									<tr>
-										<td><strong>dataset-load</strong></td>
-										<td class="metric fastest">224 ms</td><td class="metric">2,079 ms</td><td class="metric">3,560 ms</td>
-									</tr>
-								
-									<tr>
-										<td><strong>country-finalization</strong></td>
-										<td class="metric fastest">6 ms</td><td class="missing">—</td><td class="missing">—</td>
-									</tr>
-								
-									<tr>
-										<td><strong>year-replay</strong></td>
-										<td class="missing">—</td><td class="metric fastest">1,732 ms</td><td class="metric">1,943 ms</td>
-									</tr>
-								
-									<tr>
-										<td><strong>projection-replay</strong></td>
-										<td class="missing">—</td><td class="metric fastest">485 ms</td><td class="metric">544 ms</td>
-									</tr>
-								
-					</tbody>
-				</table>
+				
+		<h3>Country Pipeline</h3>
+		<table>
+			<thead>
+				<tr>
+					<th>Step</th>
+					<th>CPU oracle</th><th>WebGL2</th><th>WebGPU</th>
+				</tr>
+			</thead>
+			<tbody>
+				
+				<tr>
+					<td><strong>country-finalization</strong></td>
+					<td class="metric fastest">9 ms</td><td class="missing">—</td><td class="missing">—</td>
+				</tr>
+			
+				<tr>
+					<td><strong>country-year-replay</strong></td>
+					<td class="missing">—</td><td class="metric fastest">4,763 ms</td><td class="metric">5,097 ms</td>
+				</tr>
+			
+				<tr>
+					<td><strong>country-projection-replay</strong></td>
+					<td class="missing">—</td><td class="metric fastest">765 ms</td><td class="metric">944 ms</td>
+				</tr>
+			
+			</tbody>
+		</table>
+	
+				
+		<h3>Cone Pipeline</h3>
+		<table>
+			<thead>
+				<tr>
+					<th>Step</th>
+					<th>CPU oracle</th><th>WebGL2</th><th>WebGPU</th>
+				</tr>
+			</thead>
+			<tbody>
+				
+				<tr>
+					<td><strong>cone-year-replay</strong></td>
+					<td class="missing">—</td><td class="metric fastest">4,763 ms</td><td class="metric">5,097 ms</td>
+				</tr>
+			
+				<tr>
+					<td><strong>cone-projection-replay</strong></td>
+					<td class="missing">—</td><td class="metric fastest">765 ms</td><td class="metric">944 ms</td>
+				</tr>
+			
+			</tbody>
+		</table>
+	
 			</article>
 
 			<aside class="panel">
@@ -371,7 +397,7 @@
 				</div>
 				<div class="panel-note">
 					<p><strong>Dataset:</strong> World_1M</p>
-					<p><strong>Generated:</strong> 2026-07-03T20:47:29.851Z</p>
+					<p><strong>Generated:</strong> 2026-07-04T05:32:36.776Z</p>
 				</div>
 			</aside>
 		</section>
@@ -384,7 +410,7 @@
 					<p class="eyebrow">CPU oracle</p>
 					<h2>cpu</h2>
 				</div>
-				<div class="total">230 ms</div>
+				<div class="total">311 ms</div>
 			</div>
 			<div class="meta">
 				<div><span>Dataset</span><strong>World_1M</strong></div>
@@ -395,20 +421,22 @@
 				<div><span>Tested Years</span><strong>n/a</strong></div>
 				<div><span>Year</span><strong>n/a</strong></div>
 				<div><span>Projection</span><strong>CPU oracle</strong></div>
-				<div><span>Replays</span><strong>n/a</strong></div>
+				<div><span>Country replays</span><strong>n/a</strong></div>
+				<div><span>Cone replays</span><strong>n/a</strong></div>
+				<div><span>Cone descriptors</span><strong>n/a</strong></div>
 			</div>
 			<div class="bars" aria-label="cpu timings">
 				
 							<div class="bar-row">
 								<span>dataset-load</span>
 								<div class="bar-track"><div class="bar-fill" style="width:100%"></div></div>
-								<strong>224 ms</strong>
+								<strong>302 ms</strong>
 							</div>
 						
 							<div class="bar-row">
 								<span>country-finalization</span>
 								<div class="bar-track"><div class="bar-fill" style="width:6%"></div></div>
-								<strong>6 ms</strong>
+								<strong>9 ms</strong>
 							</div>
 						
 			</div>
@@ -422,7 +450,7 @@
 					<p class="eyebrow">WebGL2</p>
 					<h2>webgl2</h2>
 				</div>
-				<div class="total">4,296 ms</div>
+				<div class="total">14,431 ms</div>
 			</div>
 			<div class="meta">
 				<div><span>Dataset</span><strong>World_1M</strong></div>
@@ -433,31 +461,45 @@
 				<div><span>Tested Years</span><strong>1955, 1960, 1965, 1970, 1975</strong></div>
 				<div><span>Year</span><strong>1975</strong></div>
 				<div><span>Projection</span><strong>Mercator → Winkel Tripel at 40%</strong></div>
-				<div><span>Replays</span><strong>11</strong></div>
+				<div><span>Country replays</span><strong>11</strong></div>
+				<div><span>Cone replays</span><strong>8</strong></div>
+				<div><span>Cone descriptors</span><strong>498</strong></div>
 			</div>
 			<div class="bars" aria-label="webgl2 timings">
 				
 							<div class="bar-row">
 								<span>dataset-load</span>
+								<div class="bar-track"><div class="bar-fill" style="width:71%"></div></div>
+								<strong>3,375 ms</strong>
+							</div>
+						
+							<div class="bar-row">
+								<span>country-year-replay</span>
 								<div class="bar-track"><div class="bar-fill" style="width:100%"></div></div>
-								<strong>2,079 ms</strong>
+								<strong>4,763 ms</strong>
 							</div>
 						
 							<div class="bar-row">
-								<span>year-replay</span>
-								<div class="bar-track"><div class="bar-fill" style="width:83%"></div></div>
-								<strong>1,732 ms</strong>
+								<span>cone-year-replay</span>
+								<div class="bar-track"><div class="bar-fill" style="width:100%"></div></div>
+								<strong>4,763 ms</strong>
 							</div>
 						
 							<div class="bar-row">
-								<span>projection-replay</span>
-								<div class="bar-track"><div class="bar-fill" style="width:23%"></div></div>
-								<strong>485 ms</strong>
+								<span>country-projection-replay</span>
+								<div class="bar-track"><div class="bar-fill" style="width:16%"></div></div>
+								<strong>765 ms</strong>
+							</div>
+						
+							<div class="bar-row">
+								<span>cone-projection-replay</span>
+								<div class="bar-track"><div class="bar-fill" style="width:16%"></div></div>
+								<strong>765 ms</strong>
 							</div>
 						
 			</div>
 			
-			<p class="foot">Measured in 3 steps.</p>
+			<p class="foot">Measured in 5 steps.</p>
 		</article>
 	
 		<article class="card" style="--accent:#8fa2ff">
@@ -466,7 +508,7 @@
 					<p class="eyebrow">WebGPU</p>
 					<h2>webgpu</h2>
 				</div>
-				<div class="total">6,047 ms</div>
+				<div class="total">16,796 ms</div>
 			</div>
 			<div class="meta">
 				<div><span>Dataset</span><strong>World_1M</strong></div>
@@ -477,31 +519,45 @@
 				<div><span>Tested Years</span><strong>1955, 1960, 1965, 1970, 1975</strong></div>
 				<div><span>Year</span><strong>1975</strong></div>
 				<div><span>Projection</span><strong>Mercator → Winkel Tripel at 40%</strong></div>
-				<div><span>Replays</span><strong>10</strong></div>
+				<div><span>Country replays</span><strong>11</strong></div>
+				<div><span>Cone replays</span><strong>8</strong></div>
+				<div><span>Cone descriptors</span><strong>498</strong></div>
 			</div>
 			<div class="bars" aria-label="webgpu timings">
 				
 							<div class="bar-row">
 								<span>dataset-load</span>
+								<div class="bar-track"><div class="bar-fill" style="width:92%"></div></div>
+								<strong>4,714 ms</strong>
+							</div>
+						
+							<div class="bar-row">
+								<span>country-year-replay</span>
 								<div class="bar-track"><div class="bar-fill" style="width:100%"></div></div>
-								<strong>3,560 ms</strong>
+								<strong>5,097 ms</strong>
 							</div>
 						
 							<div class="bar-row">
-								<span>year-replay</span>
-								<div class="bar-track"><div class="bar-fill" style="width:55%"></div></div>
-								<strong>1,943 ms</strong>
+								<span>cone-year-replay</span>
+								<div class="bar-track"><div class="bar-fill" style="width:100%"></div></div>
+								<strong>5,097 ms</strong>
 							</div>
 						
 							<div class="bar-row">
-								<span>projection-replay</span>
-								<div class="bar-track"><div class="bar-fill" style="width:15%"></div></div>
-								<strong>544 ms</strong>
+								<span>country-projection-replay</span>
+								<div class="bar-track"><div class="bar-fill" style="width:19%"></div></div>
+								<strong>944 ms</strong>
+							</div>
+						
+							<div class="bar-row">
+								<span>cone-projection-replay</span>
+								<div class="bar-track"><div class="bar-fill" style="width:19%"></div></div>
+								<strong>944 ms</strong>
 							</div>
 						
 			</div>
 			
-			<p class="foot">Measured in 3 steps.</p>
+			<p class="foot">Measured in 5 steps.</p>
 		</article>
 	
 		</section>

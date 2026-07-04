@@ -4,11 +4,13 @@
     "steps": [
       {
         "name": "dataset-load",
-        "durationMs": 224
+        "pipeline": "app",
+        "durationMs": 302
       },
       {
         "name": "country-finalization",
-        "durationMs": 6
+        "pipeline": "country",
+        "durationMs": 9
       }
     ],
     "datasetKey": "World_1M",
@@ -25,6 +27,8 @@
     "year": null,
     "projection": "CPU oracle",
     "countryReplayCount": null,
+    "coneReplayCount": null,
+    "coneDescriptorCount": null,
     "notes": "Browser-side CPU oracle benchmark, not a UI profile."
   },
   {
@@ -32,15 +36,28 @@
     "steps": [
       {
         "name": "dataset-load",
-        "durationMs": 2079
+        "pipeline": "app",
+        "durationMs": 3375
       },
       {
-        "name": "year-replay",
-        "durationMs": 1732
+        "name": "country-year-replay",
+        "pipeline": "country",
+        "durationMs": 4763
       },
       {
-        "name": "projection-replay",
-        "durationMs": 485
+        "name": "cone-year-replay",
+        "pipeline": "cone",
+        "durationMs": 4763
+      },
+      {
+        "name": "country-projection-replay",
+        "pipeline": "country",
+        "durationMs": 765
+      },
+      {
+        "name": "cone-projection-replay",
+        "pipeline": "cone",
+        "durationMs": 765
       }
     ],
     "datasetKey": "World_1M",
@@ -62,22 +79,37 @@
     },
     "year": 1975,
     "projection": "Mercator → Winkel Tripel at 40%",
-    "countryReplayCount": 11
+    "countryReplayCount": 11,
+    "coneReplayCount": 8,
+    "coneDescriptorCount": 498
   },
   {
     "profile": "webgpu",
     "steps": [
       {
         "name": "dataset-load",
-        "durationMs": 3560
+        "pipeline": "app",
+        "durationMs": 4714
       },
       {
-        "name": "year-replay",
-        "durationMs": 1943
+        "name": "country-year-replay",
+        "pipeline": "country",
+        "durationMs": 5097
       },
       {
-        "name": "projection-replay",
-        "durationMs": 544
+        "name": "cone-year-replay",
+        "pipeline": "cone",
+        "durationMs": 5097
+      },
+      {
+        "name": "country-projection-replay",
+        "pipeline": "country",
+        "durationMs": 944
+      },
+      {
+        "name": "cone-projection-replay",
+        "pipeline": "cone",
+        "durationMs": 944
       }
     ],
     "datasetKey": "World_1M",
@@ -99,6 +131,8 @@
     },
     "year": 1975,
     "projection": "Mercator → Winkel Tripel at 40%",
-    "countryReplayCount": 10
+    "countryReplayCount": 11,
+    "coneReplayCount": 8,
+    "coneDescriptorCount": 498
   }
 ]

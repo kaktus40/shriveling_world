@@ -1,0 +1,73 @@
+import { expect, test, type Page } from '@playwright/test';
+
+async function loadReducedDataset(page: Page): Promise<void> {
+	await page.goto('/app');
+	await expect(page.getByTestId('babylon-viewport')).toContainText('Scene ready: yes', {
+		timeout: 15_000,
+	});
+	await page.getByTestId('launch-panel-toggle').click();
+	await page.getByTestId('load-dataset-confirm').click();
+
+	const summaryModal = page.getByTestId('dataset-summary-modal');
+	await expect(summaryModal).toBeVisible({ timeout: 15_000 });
+	await summaryModal.getByRole('button', { name: 'Continue' }).click();
+	await expect(summaryModal).toBeHidden();
+
+	await expect(page.getByTestId('babylon-viewport')).toContainText('Dataset: demo-reduced', {
+		timeout: 15_000,
+	});
+}
+
+async function coneReplayCount(page: Page): Promise<number> {
+	return Number((await page.getByTestId('babylon-viewport').getAttribute('data-cone-replay-count')) ?? '0');
+}
+
+async function coneDescriptorCount(page: Page): Promise<number> {
+	return Number((await page.getByTestId('babylon-viewport').getAttribute('data-cone-descriptor-count')) ?? '0');
+}
+
+test('cone pipeline runs and responds to year and projection changes', async ({ page }) => {
+	await loadReducedDataset(page);
+
+	const viewport = page.getByTestId('babylon-viewport');
+
+	await expect(viewport).toContainText('Cones layer: yes', { timeout: 15_000 });
+
+	await expect
+		.poll(async () => coneDescriptorCount(page), { timeout: 30_000 })
+		.toBeGreaterThan(0);
+
+	const initialConeReplayCount = await coneReplayCount(page);
+
+	const yearRail = page.locator('section[aria-label="Year control"] input[type="range"]');
+	const currentYearValue = Number(await yearRail.inputValue());
+	const maxYear = Number((await yearRail.getAttribute('max')) ?? '0');
+	const minYear = Number((await yearRail.getAttribute('min')) ?? '0');
+	const nextYear = currentYearValue >= maxYear ? minYear : currentYearValue + 1;
+	await yearRail.evaluate((element, nextValue) => {
+		const input = element as HTMLInputElement;
+		input.value = String(nextValue);
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+	}, nextYear);
+
+	await expect
+		.poll(async () => coneReplayCount(page), { timeout: 30_000 })
+		.toBeGreaterThan(initialConeReplayCount);
+
+	const projectionBeforeReplay = await coneReplayCount(page);
+
+	await page.getByTestId('projection-start-select').selectOption('Mercator');
+	await page.getByTestId('projection-end-select').selectOption('Winkel');
+	await page.getByTestId('projection-percent-slider').evaluate((element) => {
+		const input = element as HTMLInputElement;
+		input.value = '60';
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+	});
+
+	await expect
+		.poll(async () => coneReplayCount(page), { timeout: 30_000 })
+		.toBeGreaterThan(projectionBeforeReplay);
+
+	const afterProjectionCount = await coneDescriptorCount(page);
+	expect(afterProjectionCount).toBeGreaterThan(0);
+});

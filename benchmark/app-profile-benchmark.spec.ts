@@ -4,6 +4,7 @@ import { performance } from 'node:perf_hooks';
 import { expect, test, type Page } from '@playwright/test';
 import {
 	type BenchmarkStep,
+	type PipelineName,
 	type ProfileBenchmarkInputs,
 	type ProfileBenchmarkReport,
 	type ProfileName,
@@ -90,11 +91,45 @@ async function loadBenchmarkDataset(page: Page, datasetKey: string): Promise<voi
 	await dismissSummaryModalIfPresent(page);
 }
 
-async function measureStep(page: Page, name: string, action: () => Promise<void>): Promise<BenchmarkStep> {
+function viewportAttribute(page: Page, attribute: string): Promise<string | null> {
+	return page.getByTestId('babylon-viewport').getAttribute(attribute);
+}
+
+function countryReplayCount(page: Page): Promise<number> {
+	return viewportAttribute(page, 'data-country-replay-count').then((v) => Number(v ?? '0'));
+}
+
+function coneReplayCount(page: Page): Promise<number> {
+	return viewportAttribute(page, 'data-cone-replay-count').then((v) => Number(v ?? '0'));
+}
+
+function coneDescriptorCount(page: Page): Promise<number> {
+	return viewportAttribute(page, 'data-cone-descriptor-count').then((v) => Number(v ?? '0'));
+}
+
+async function waitForCountryReplayAbove(page: Page, threshold: number): Promise<void> {
+	await expect
+		.poll(async () => countryReplayCount(page))
+		.toBeGreaterThan(threshold);
+}
+
+async function waitForConeReplayAbove(page: Page, threshold: number): Promise<void> {
+	await expect
+		.poll(async () => coneReplayCount(page), { timeout: 30_000 })
+		.toBeGreaterThan(threshold);
+}
+
+async function measureStep(
+	page: Page,
+	name: string,
+	pipeline: PipelineName,
+	action: () => Promise<void>,
+): Promise<BenchmarkStep> {
 	const startedAt = performance.now();
 	await action();
 	return {
 		name,
+		pipeline,
 		durationMs: Math.round(performance.now() - startedAt),
 	};
 }
@@ -109,62 +144,69 @@ async function benchmarkProfile(page: Page, profile: ProfileName): Promise<Profi
 
 	const steps: BenchmarkStep[] = [];
 	steps.push(
-		await measureStep(page, 'dataset-load', async () => {
+		await measureStep(page, 'dataset-load', 'app', async () => {
 			await loadBenchmarkDataset(page, benchmarkDatasetKey);
 		}),
 	);
 
-	const viewport = page.getByTestId('babylon-viewport');
+	const initialConePollOptions = { timeout: 30_000 };
+	await expect
+		.poll(async () => coneDescriptorCount(page), initialConePollOptions)
+		.toBeGreaterThan(0);
+
 	const yearRail = page.locator('section[aria-label="Year control"] input[type="range"]');
 	const testedYears: number[] = [];
-	steps.push(
-		await measureStep(page, 'year-replay', async () => {
-			for (let replayIndex = 0; replayIndex < benchmarkYearReplayCount; replayIndex += 1) {
-				const replayBeforeYear = Number((await viewport.getAttribute('data-country-replay-count')) ?? '0');
-				const currentValue = Number(await yearRail.inputValue());
-				const maxValue = Number((await yearRail.getAttribute('max')) ?? '0');
-				const minValue = Number((await yearRail.getAttribute('min')) ?? '0');
-				const nextValue = currentValue >= maxValue ? minValue : currentValue + 1;
-				await yearRail.evaluate((element, nextValueValue) => {
-					const input = element as HTMLInputElement;
-					input.value = String(nextValueValue);
-					input.dispatchEvent(new Event('input', { bubbles: true }));
-				}, nextValue);
-				await expect(viewport).toContainText('Year:', { timeout: 40_000 });
-				await expect
-					.poll(async () => Number((await viewport.getAttribute('data-country-replay-count')) ?? '0'))
-					.toBeGreaterThan(replayBeforeYear);
-				const selectedYear = await readSelectedYear(page);
-				if (selectedYear !== null) testedYears.push(selectedYear);
-			}
-		}),
-	);
+
+	const yearReplayStartedAt = performance.now();
+	for (let replayIndex = 0; replayIndex < benchmarkYearReplayCount; replayIndex += 1) {
+		const countryBeforeYear = await countryReplayCount(page);
+		const coneBeforeYear = await coneReplayCount(page);
+		const currentValue = Number(await yearRail.inputValue());
+		const maxValue = Number((await yearRail.getAttribute('max')) ?? '0');
+		const minValue = Number((await yearRail.getAttribute('min')) ?? '0');
+		const nextValue = currentValue >= maxValue ? minValue : currentValue + 1;
+		await yearRail.evaluate((element, nextValueValue) => {
+			const input = element as HTMLInputElement;
+			input.value = String(nextValueValue);
+			input.dispatchEvent(new Event('input', { bubbles: true }));
+		}, nextValue);
+		await expect(page.getByTestId('babylon-viewport')).toContainText('Year:', { timeout: 40_000 });
+		await waitForCountryReplayAbove(page, countryBeforeYear);
+		await waitForConeReplayAbove(page, coneBeforeYear);
+		const selectedYear = await readSelectedYear(page);
+		if (selectedYear !== null) testedYears.push(selectedYear);
+	}
+	const yearReplayDurationMs = Math.round(performance.now() - yearReplayStartedAt);
+	steps.push({ name: 'country-year-replay', pipeline: 'country', durationMs: yearReplayDurationMs });
+	steps.push({ name: 'cone-year-replay', pipeline: 'cone', durationMs: yearReplayDurationMs });
+
 	const targetYear = await readSelectedYear(page);
 
-	const replayBeforeProjection = Number((await viewport.getAttribute('data-country-replay-count')) ?? '0');
-	steps.push(
-		await measureStep(page, 'projection-replay', async () => {
-			const projectionStart = page.getByTestId('projection-start-select');
-			const projectionEnd = page.getByTestId('projection-end-select');
-			const projectionPercent = page.getByTestId('projection-percent-slider');
-			const currentStart = await projectionStart.inputValue();
-			const currentEnd = await projectionEnd.inputValue();
-			const currentPercent = Number(await projectionPercent.inputValue());
-			const nextStart = currentStart === 'equirectangular' ? 'Mercator' : 'equirectangular';
-			const nextEnd = currentEnd === 'Winkel' ? 'Eckert' : 'Winkel';
-			const nextPercent = currentPercent === 25 ? 75 : 25;
-			await projectionStart.selectOption(nextStart);
-			await projectionEnd.selectOption(nextEnd);
-			await projectionPercent.evaluate((element, value) => {
-				const input = element as HTMLInputElement;
-				input.value = String(value);
-				input.dispatchEvent(new Event('input', { bubbles: true }));
-			}, nextPercent);
-			await expect
-				.poll(async () => Number((await viewport.getAttribute('data-country-replay-count')) ?? '0'))
-				.toBeGreaterThan(replayBeforeProjection);
-		}),
-	);
+	const countryBeforeProjection = await countryReplayCount(page);
+	const coneBeforeProjection = await coneReplayCount(page);
+
+	const projectionStartedAt = performance.now();
+	const projectionStart = page.getByTestId('projection-start-select');
+	const projectionEnd = page.getByTestId('projection-end-select');
+	const projectionPercent = page.getByTestId('projection-percent-slider');
+	const currentStart = await projectionStart.inputValue();
+	const currentEnd = await projectionEnd.inputValue();
+	const currentPercent = Number(await projectionPercent.inputValue());
+	const nextStart = currentStart === 'equirectangular' ? 'Mercator' : 'equirectangular';
+	const nextEnd = currentEnd === 'Winkel' ? 'Eckert' : 'Winkel';
+	const nextPercent = currentPercent === 25 ? 75 : 25;
+	await projectionStart.selectOption(nextStart);
+	await projectionEnd.selectOption(nextEnd);
+	await projectionPercent.evaluate((element, value) => {
+		const input = element as HTMLInputElement;
+		input.value = String(value);
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+	}, nextPercent);
+	await waitForCountryReplayAbove(page, countryBeforeProjection);
+	await waitForConeReplayAbove(page, coneBeforeProjection);
+	const projectionReplayDurationMs = Math.round(performance.now() - projectionStartedAt);
+	steps.push({ name: 'country-projection-replay', pipeline: 'country', durationMs: projectionReplayDurationMs });
+	steps.push({ name: 'cone-projection-replay', pipeline: 'cone', durationMs: projectionReplayDurationMs });
 
 	const inputs = await readBenchmarkInputs(page, benchmarkDatasetKey, testedYears);
 
@@ -175,7 +217,9 @@ async function benchmarkProfile(page: Page, profile: ProfileName): Promise<Profi
 		inputs,
 		year: targetYear,
 		projection: 'Mercator → Winkel Tripel at 40%',
-		countryReplayCount: Number((await viewport.getAttribute('data-country-replay-count')) ?? '0'),
+		countryReplayCount: await countryReplayCount(page),
+		coneReplayCount: await coneReplayCount(page),
+		coneDescriptorCount: await coneDescriptorCount(page),
 	};
 }
 
@@ -195,11 +239,12 @@ async function benchmarkCpuOracle(page: Page): Promise<ProfileBenchmarkReport> {
 		const dataset = await loadAppDataset('World_1M');
 		steps.push({
 			name: 'dataset-load',
+			pipeline: 'app' as const,
 			durationMs: Math.round(performance.now() - loadStartedAt),
 		});
 
 		const finalStartedAt = performance.now();
-		const finalCountries = computeFinalCountriesCpu(
+		computeFinalCountriesCpu(
 			dataset.countryGeometries,
 			'none',
 			'none',
@@ -211,6 +256,7 @@ async function benchmarkCpuOracle(page: Page): Promise<ProfileBenchmarkReport> {
 		);
 		steps.push({
 			name: 'country-finalization',
+			pipeline: 'country' as const,
 			durationMs: Math.round(performance.now() - finalStartedAt),
 		});
 
@@ -238,6 +284,8 @@ async function benchmarkCpuOracle(page: Page): Promise<ProfileBenchmarkReport> {
 		year: null,
 		projection: 'CPU oracle',
 		countryReplayCount: null,
+		coneReplayCount: null,
+		coneDescriptorCount: null,
 		notes: 'Browser-side CPU oracle benchmark, not a UI profile.',
 	};
 }
@@ -261,5 +309,8 @@ test('benchmarks app profile replay timings and writes a report', async ({ page 
 	for (const result of results) {
 		expect(result.steps.length).toBeGreaterThanOrEqual(2);
 		expect(result.countryReplayCount ?? 0).toBeGreaterThanOrEqual(0);
+		if (result.profile !== 'cpu') {
+			expect(result.coneReplayCount ?? 0).toBeGreaterThanOrEqual(0);
+		}
 	}
 });

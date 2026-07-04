@@ -3,11 +3,11 @@
     "steps": [
       {
         "name": "dataset-load",
-        "durationMs": 210
+        "durationMs": 240
       },
       {
         "name": "static-precompute",
-        "durationMs": 143
+        "durationMs": 142
       },
       {
         "name": "dynamic-precompute",
@@ -15,15 +15,15 @@
       },
       {
         "name": "raw-cones",
-        "durationMs": 49
+        "durationMs": 41
       },
       {
         "name": "intersections",
-        "durationMs": 19289
+        "durationMs": 18382
       },
       {
         "name": "final-cones",
-        "durationMs": 19
+        "durationMs": 14
       }
     ],
     "cityCount": 498,
@@ -56,31 +56,31 @@
     "steps": [
       {
         "name": "dataset-load",
-        "durationMs": 161
+        "durationMs": 168
       },
       {
         "name": "raw-prepare",
-        "durationMs": 26
+        "durationMs": 18
       },
       {
         "name": "raw-dispatch-readback",
-        "durationMs": 62
+        "durationMs": 36
       },
       {
         "name": "intersections-prepare",
-        "durationMs": 16
+        "durationMs": 10
       },
       {
         "name": "intersections-dispatch-readback",
-        "durationMs": 86
+        "durationMs": 58
       },
       {
         "name": "final-prepare",
-        "durationMs": 19
+        "durationMs": 12
       },
       {
         "name": "final-dispatch-readback",
-        "durationMs": 77
+        "durationMs": 56
       }
     ],
     "cityCount": 498,
@@ -124,23 +124,23 @@
     "steps": [
       {
         "name": "dataset-load",
-        "durationMs": 200
+        "durationMs": 165
       },
       {
         "name": "combined-raw-intersections-prepare",
-        "durationMs": 12
+        "durationMs": 17
       },
       {
         "name": "combined-raw-intersections-dispatch-readback",
-        "durationMs": 53
+        "durationMs": 50
       },
       {
         "name": "final-prepare",
-        "durationMs": 15
+        "durationMs": 23
       },
       {
         "name": "final-dispatch-readback",
-        "durationMs": 52
+        "durationMs": 82
       }
     ],
     "cityCount": 498,
@@ -184,15 +184,15 @@
     "steps": [
       {
         "name": "dataset-load",
-        "durationMs": 266
+        "durationMs": 272
       },
       {
         "name": "combined-raw-final-prepare",
-        "durationMs": 11
+        "durationMs": 25
       },
       {
         "name": "combined-raw-final-dispatch-readback",
-        "durationMs": 30
+        "durationMs": 53
       }
     ],
     "cityCount": 498,
@@ -232,27 +232,27 @@
     "steps": [
       {
         "name": "dataset-load",
-        "durationMs": 173
+        "durationMs": 149
       },
       {
         "name": "raw-prepare",
-        "durationMs": 6
+        "durationMs": 8
       },
       {
         "name": "raw-dispatch-readback",
-        "durationMs": 49
+        "durationMs": 171
       },
       {
         "name": "intersections-prepare",
-        "durationMs": 5
+        "durationMs": 2
       },
       {
         "name": "intersections-dispatch-readback",
-        "durationMs": 144
+        "durationMs": 52
       },
       {
         "name": "final-prepare",
-        "durationMs": 18
+        "durationMs": 15
       },
       {
         "name": "final-dispatch-readback",
