@@ -11,8 +11,7 @@ struct RawConesUniforms {
 @group(0) @binding(2) var<storage, read> city_link_alphas: array<f32>;
 @group(0) @binding(3) var<storage, read> city_link_offsets: array<u32>;
 @group(0) @binding(4) var<storage, read> city_link_counts: array<u32>;
-@group(0) @binding(5) var<storage, read> city_base_alphas: array<f32>;
-@group(0) @binding(6) var<storage, read> uniforms: RawConesUniforms;
+@group(0) @binding(5) var<storage, read> uniforms: RawConesUniforms;
 @group(0) @binding(7) var<storage, read_write> output_raw_rim_ecef: array<vec4<f32>>;
 
 fn read_city_matrix(cityIndex: u32) -> mat4x4<f32> {
@@ -40,8 +39,7 @@ fn angular_distance(a: f32, b: f32) -> f32 {
 	return min(d, TWO_PI - d);
 }
 
-fn interpolate_alpha(city_index: u32, azimuth: f32, attenuation: f32) -> f32 {
-	let road_alpha = city_base_alphas[city_index];
+fn interpolate_alpha(city_index: u32, azimuth: f32, road_alpha: f32, attenuation: f32) -> f32 {
 	let offset = city_link_offsets[city_index];
 	let count = city_link_counts[city_index];
 
@@ -114,9 +112,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
 	let azimuth_radians = (f32(sample_index) * TWO_PI) / f32(azimuth_sample_count);
 	let cone_length_meters = uniforms.values.w;
+	let road_alpha = uniforms.alpha_params.x;
 	let attenuation_radians = uniforms.alpha_params.y;
 
-	let alpha_radians = interpolate_alpha(city_index, azimuth_radians, attenuation_radians);
+	let alpha_radians = interpolate_alpha(city_index, azimuth_radians, road_alpha, attenuation_radians);
 
 	let horizontal_length = cone_length_meters * cos(alpha_radians);
 	let ned_direction = vec4<f32>(

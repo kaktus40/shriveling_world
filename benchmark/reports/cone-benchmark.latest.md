@@ -13,22 +13,22 @@
 
 | Step | cpu | webgl2-fast | webgl2-combined-raw-inter | webgl2-combined-raw-final |
 | --- | ---: | ---: | ---: | ---: |
-| dataset-load | 195 | **125** | 199 | 158 |
-| static-precompute | **134** | n/a | n/a | n/a |
+| dataset-load | 209 | **150** | 192 | 162 |
+| static-precompute | **139** | n/a | n/a | n/a |
 | dynamic-precompute | **3** | n/a | n/a | n/a |
-| raw-cones | **48** | n/a | n/a | n/a |
-| intersections | **20009** | n/a | n/a | n/a |
-| final-cones | **19** | n/a | n/a | n/a |
-| raw-prepare | n/a | **22** | n/a | n/a |
-| raw-dispatch-readback | n/a | **49** | n/a | n/a |
+| raw-cones | **50** | n/a | n/a | n/a |
+| intersections | **19920** | n/a | n/a | n/a |
+| final-cones | **20** | n/a | n/a | n/a |
+| raw-prepare | n/a | **30** | n/a | n/a |
+| raw-dispatch-readback | n/a | **56** | n/a | n/a |
 | intersections-prepare | n/a | **14** | n/a | n/a |
-| intersections-dispatch-readback | n/a | **101** | n/a | n/a |
-| final-prepare | n/a | **12** | 22 | n/a |
-| final-dispatch-readback | n/a | **69** | **69** | n/a |
-| combined-raw-intersections-prepare | n/a | n/a | **25** | n/a |
-| combined-raw-intersections-dispatch-readback | n/a | n/a | **73** | n/a |
-| combined-raw-final-prepare | n/a | n/a | n/a | **23** |
-| combined-raw-final-dispatch-readback | n/a | n/a | n/a | **48** |
+| intersections-dispatch-readback | n/a | **96** | n/a | n/a |
+| final-prepare | n/a | **17** | 19 | n/a |
+| final-dispatch-readback | n/a | **57** | 64 | n/a |
+| combined-raw-intersections-prepare | n/a | n/a | **15** | n/a |
+| combined-raw-intersections-dispatch-readback | n/a | n/a | **74** | n/a |
+| combined-raw-final-prepare | n/a | n/a | n/a | **12** |
+| combined-raw-final-dispatch-readback | n/a | n/a | n/a | **35** |
 
 Smallest duration per row is bold.
 
@@ -36,39 +36,39 @@ Smallest duration per row is bold.
 
 | Profile | Dataset | Cities | Samples | Step | Duration (ms) |
 | --- | --- | ---: | ---: | --- | ---: |
-| cpu | World_1M | 498 | 72 | dataset-load | 195 |
-| cpu | World_1M | 498 | 72 | static-precompute | 134 |
+| cpu | World_1M | 498 | 72 | dataset-load | 209 |
+| cpu | World_1M | 498 | 72 | static-precompute | 139 |
 | cpu | World_1M | 498 | 72 | dynamic-precompute | 3 |
-| cpu | World_1M | 498 | 72 | raw-cones | 48 |
-| cpu | World_1M | 498 | 72 | intersections | 20009 |
-| cpu | World_1M | 498 | 72 | final-cones | 19 |
-| webgl2-fast | World_1M | 498 | 72 | dataset-load | 125 |
-| webgl2-fast | World_1M | 498 | 72 | raw-prepare | 22 |
-| webgl2-fast | World_1M | 498 | 72 | raw-dispatch-readback | 49 |
+| cpu | World_1M | 498 | 72 | raw-cones | 50 |
+| cpu | World_1M | 498 | 72 | intersections | 19920 |
+| cpu | World_1M | 498 | 72 | final-cones | 20 |
+| webgl2-fast | World_1M | 498 | 72 | dataset-load | 150 |
+| webgl2-fast | World_1M | 498 | 72 | raw-prepare | 30 |
+| webgl2-fast | World_1M | 498 | 72 | raw-dispatch-readback | 56 |
 | webgl2-fast | World_1M | 498 | 72 | intersections-prepare | 14 |
-| webgl2-fast | World_1M | 498 | 72 | intersections-dispatch-readback | 101 |
-| webgl2-fast | World_1M | 498 | 72 | final-prepare | 12 |
-| webgl2-fast | World_1M | 498 | 72 | final-dispatch-readback | 69 |
-| webgl2-combined-raw-inter | World_1M | 498 | 72 | dataset-load | 199 |
-| webgl2-combined-raw-inter | World_1M | 498 | 72 | combined-raw-intersections-prepare | 25 |
-| webgl2-combined-raw-inter | World_1M | 498 | 72 | combined-raw-intersections-dispatch-readback | 73 |
-| webgl2-combined-raw-inter | World_1M | 498 | 72 | final-prepare | 22 |
-| webgl2-combined-raw-inter | World_1M | 498 | 72 | final-dispatch-readback | 69 |
-| webgl2-combined-raw-final | World_1M | 498 | 72 | dataset-load | 158 |
-| webgl2-combined-raw-final | World_1M | 498 | 72 | combined-raw-final-prepare | 23 |
-| webgl2-combined-raw-final | World_1M | 498 | 72 | combined-raw-final-dispatch-readback | 48 |
+| webgl2-fast | World_1M | 498 | 72 | intersections-dispatch-readback | 96 |
+| webgl2-fast | World_1M | 498 | 72 | final-prepare | 17 |
+| webgl2-fast | World_1M | 498 | 72 | final-dispatch-readback | 57 |
+| webgl2-combined-raw-inter | World_1M | 498 | 72 | dataset-load | 192 |
+| webgl2-combined-raw-inter | World_1M | 498 | 72 | combined-raw-intersections-prepare | 15 |
+| webgl2-combined-raw-inter | World_1M | 498 | 72 | combined-raw-intersections-dispatch-readback | 74 |
+| webgl2-combined-raw-inter | World_1M | 498 | 72 | final-prepare | 19 |
+| webgl2-combined-raw-inter | World_1M | 498 | 72 | final-dispatch-readback | 64 |
+| webgl2-combined-raw-final | World_1M | 498 | 72 | dataset-load | 162 |
+| webgl2-combined-raw-final | World_1M | 498 | 72 | combined-raw-final-prepare | 12 |
+| webgl2-combined-raw-final | World_1M | 498 | 72 | combined-raw-final-dispatch-readback | 35 |
 
 ## Summary
 
-- cpu: 20408 ms total
-- webgl2-fast: 392 ms total
-- webgl2-combined-raw-inter: 388 ms total
-- webgl2-combined-raw-final: 229 ms total
+- cpu: 20341 ms total
+- webgl2-fast: 420 ms total
+- webgl2-combined-raw-inter: 364 ms total
+- webgl2-combined-raw-final: 209 ms total
 
 ### Correctness
 
 | Profile | UV error | Raw rim (m) | Cis rim (m) | Dist (m) | Metadata |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| webgl2-fast | 2.861e-6 | 0.500 | 14.375 | 20.563 | ✓ |
-| webgl2-combined-raw-inter | 2.861e-6 | 0.500 | 14.375 | 20.563 | ✓ |
-| webgl2-combined-raw-final | 2.861e-6 | 0.000 | 0.000 | 0.000 | n/a |
+| webgl2-fast | 6.437e-6 | 0.500 | 34.250 | 40.188 | ✓ |
+| webgl2-combined-raw-inter | 6.437e-6 | 0.500 | 34.250 | 40.188 | ✓ |
+| webgl2-combined-raw-final | 6.437e-6 | 0.000 | 0.000 | 0.000 | n/a |

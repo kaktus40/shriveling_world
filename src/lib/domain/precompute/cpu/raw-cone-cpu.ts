@@ -124,7 +124,7 @@ function selectConeAlpha(
 	azimuthRadians: number,
 	options: Pick<RawConePrecomputeOptions, 'shape' | 'attenuationRadians'>,
 ): number {
-	const roadAlpha = dynamicTown.roadAlphaRadians[cityIndex];
+	const roadAlpha = dynamicTown.roadAlpha;
 	if (options.shape === 'road') {
 		return roadAlpha;
 	}

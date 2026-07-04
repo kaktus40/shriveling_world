@@ -53,7 +53,6 @@ interface WebGl2RawConesResources {
 	readonly cityLinkAzimuthsTexture: WebGLTexture;
 	readonly cityLinkAlphasTexture: WebGLTexture;
 	readonly cityLinkRangesTexture: WebGLTexture;
-	readonly cityBaseAlphasTexture: WebGLTexture;
 	cityCount: number;
 	azimuthSampleCount: number;
 	coneLengthMeters: number;
@@ -157,7 +156,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 
 	async dispatchRoadConePipeline(input: ConeGpuRoadPipelineInput): Promise<ConeGpuOutput> {
 		await this.prepareRawCones(input.cityCount, input.azimuthSampleCount, input.coneLengthMeters);
-		this.dispatchRawConesToBuffer(input.cityMatrices, input.roadAlphas, input.cityLinkAzimuths, input.cityLinkAlphas, input.cityLinkOffsets, input.cityLinkCounts, input.attenuationRadians);
+		this.dispatchRawConesToBuffer(input.cityMatrices, input.roadAlpha, input.cityLinkAzimuths, input.cityLinkAlphas, input.cityLinkOffsets, input.cityLinkCounts, input.attenuationRadians);
 
 		const raw = this.rawConesResources;
 		if (!raw) throw new Error('Raw-cones GPU engine not prepared');
@@ -239,8 +238,6 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		if (!cityLinkAlphasTexture) throw new Error('failed to create city link alphas texture');
 		const cityLinkRangesTexture = gl.createTexture();
 		if (!cityLinkRangesTexture) throw new Error('failed to create city link ranges texture');
-		const cityBaseAlphasTexture = gl.createTexture();
-		if (!cityBaseAlphasTexture) throw new Error('failed to create city base alphas texture');
 
 		this.rawConesResources = {
 			program,
@@ -252,7 +249,6 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 			cityLinkAzimuthsTexture,
 			cityLinkAlphasTexture,
 			cityLinkRangesTexture,
-			cityBaseAlphasTexture,
 			cityCount,
 			azimuthSampleCount,
 			coneLengthMeters,
@@ -263,14 +259,14 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 
 	async dispatchRawCones(
 		cityMatrices: Float32Array,
-		roadAlphas: Float32Array,
+		roadAlpha: number,
 		cityLinkAzimuths: Float32Array,
 		cityLinkAlphas: Float32Array,
 		cityLinkOffsets: Uint32Array,
 		cityLinkCounts: Uint32Array,
 		attenuationRadians: number,
 	): Promise<ConeGpuRawConesOutput> {
-		this.dispatchRawConesToBuffer(cityMatrices, roadAlphas, cityLinkAzimuths, cityLinkAlphas, cityLinkOffsets, cityLinkCounts, attenuationRadians);
+		this.dispatchRawConesToBuffer(cityMatrices, roadAlpha, cityLinkAzimuths, cityLinkAlphas, cityLinkOffsets, cityLinkCounts, attenuationRadians);
 		const r = this.rawConesResources;
 		if (!r) throw new Error('Raw-cones GPU engine not prepared');
 		const gl = this.gl;
@@ -284,7 +280,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 
 	private dispatchRawConesToBuffer(
 		cityMatrices: Float32Array,
-		roadAlphas: Float32Array,
+		roadAlpha: number,
 		cityLinkAzimuths: Float32Array,
 		cityLinkAlphas: Float32Array,
 		cityLinkOffsets: Uint32Array,
@@ -343,16 +339,6 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, r.cityCount, 1, 0, gl.RG, gl.FLOAT, rangeData);
 		gl.bindTexture(gl.TEXTURE_2D, null);
 
-		// Upload per-city base alphas as R32F texture
-		gl.bindTexture(gl.TEXTURE_2D, r.cityBaseAlphasTexture);
-		gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-		gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, roadAlphas.length, 1, 0, gl.RED, gl.FLOAT, roadAlphas);
-		gl.bindTexture(gl.TEXTURE_2D, null);
-
 		const savedProgram = gl.getParameter(gl.CURRENT_PROGRAM);
 		const savedVertexArray = gl.getParameter(gl.VERTEX_ARRAY_BINDING);
 		const savedTransformFeedback = gl.getParameter(gl.TRANSFORM_FEEDBACK_BINDING);
@@ -381,10 +367,6 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.bindTexture(gl.TEXTURE_2D, r.cityLinkRangesTexture);
 		gl.uniform1i(loc.u_cityLinkRanges, 3);
 
-		gl.activeTexture(gl.TEXTURE4);
-		gl.bindTexture(gl.TEXTURE_2D, r.cityBaseAlphasTexture);
-		gl.uniform1i(loc.u_cityBaseAlphas, 4);
-
 		gl.uniform4fv(loc.u_uniforms, new Float32Array([
 			r.cityCount * r.azimuthSampleCount,
 			r.cityCount,
@@ -392,7 +374,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 			r.coneLengthMeters,
 		]));
 		gl.uniform4fv(loc.u_alphaParams, new Float32Array([
-			0,
+			roadAlpha,
 			attenuationRadians,
 			0,
 			0,
@@ -1410,7 +1392,6 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.deleteTexture(r.cityLinkAzimuthsTexture);
 		gl.deleteTexture(r.cityLinkAlphasTexture);
 		gl.deleteTexture(r.cityLinkRangesTexture);
-		gl.deleteTexture(r.cityBaseAlphasTexture);
 		gl.deleteProgram(r.program);
 		this.rawConesResources = null;
 	}
@@ -1493,7 +1474,6 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 			u_cityLinkAzimuths: gl.getUniformLocation(program, 'u_cityLinkAzimuths'),
 			u_cityLinkAlphas: gl.getUniformLocation(program, 'u_cityLinkAlphas'),
 			u_cityLinkRanges: gl.getUniformLocation(program, 'u_cityLinkRanges'),
-			u_cityBaseAlphas: gl.getUniformLocation(program, 'u_cityBaseAlphas'),
 			u_uniforms: gl.getUniformLocation(program, 'u_uniforms'),
 			u_alphaParams: gl.getUniformLocation(program, 'u_alphaParams'),
 		};

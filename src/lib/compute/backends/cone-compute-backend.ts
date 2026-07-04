@@ -11,7 +11,7 @@ export interface ConeGpuRoadPipelineInput {
 	readonly coneLengthMeters: number;
 	readonly neighborLimit: number;
 	readonly cityMatrices: Float32Array;
-	readonly roadAlphas: Float32Array;
+	readonly roadAlpha: number;
 	readonly cityLinkAzimuths: Float32Array;
 	readonly cityLinkAlphas: Float32Array;
 	readonly cityLinkOffsets: Uint32Array;
@@ -95,7 +95,7 @@ export interface ConeGpuEngine {
 
 	dispatchRawCones(
 		cityMatrices: Float32Array,
-		roadAlphas: Float32Array,
+		roadAlpha: number,
 		cityLinkAzimuths: Float32Array,
 		cityLinkAlphas: Float32Array,
 		cityLinkOffsets: Uint32Array,
