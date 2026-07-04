@@ -43,6 +43,24 @@ function applyConeMaterial(material: StandardMaterial, color: readonly [number, 
 	material.alpha = opacity;
 }
 
+function buildConePositions(
+	sampleCount: number,
+	apex: readonly [number, number, number],
+	rimPoints: readonly (readonly [number, number, number])[],
+): Float32Array {
+	const positions = new Float32Array((sampleCount + 1) * 3);
+	positions[0] = apex[0];
+	positions[1] = apex[1];
+	positions[2] = apex[2];
+	for (let i = 0; i < sampleCount; i++) {
+		const offset = (i + 1) * 3;
+		positions[offset] = rimPoints[i][0];
+		positions[offset + 1] = rimPoints[i][1];
+		positions[offset + 2] = rimPoints[i][2];
+	}
+	return positions;
+}
+
 interface ConeMeshState {
 	readonly mesh: Mesh;
 	readonly material: StandardMaterial;
@@ -70,6 +88,11 @@ export function createConeMeshController(scene: Scene): ConeMeshController {
 
 		if (existing && existing.sampleCount === sampleCount) {
 			applyConeMaterial(existing.material, color, opacity);
+			const vertexData = new VertexData();
+			vertexData.positions = Array.from(buildConePositions(sampleCount, apex, rimPoints));
+			vertexData.indices = Array.from(indices);
+			vertexData.uvs = Array.from(uvs);
+			vertexData.applyToMesh(existing.mesh, true);
 			existing.mesh.visibility = opacity;
 			existing.mesh.refreshBoundingInfo();
 			return;
@@ -86,16 +109,7 @@ export function createConeMeshController(scene: Scene): ConeMeshController {
 		mesh.metadata = { coneCityIndex: descriptor.cityIndex };
 		mesh.setIndices(indices);
 
-		const positions = new Float32Array((sampleCount + 1) * 3);
-		positions[0] = apex[0];
-		positions[1] = apex[1];
-		positions[2] = apex[2];
-		for (let i = 0; i < sampleCount; i++) {
-			const offset = (i + 1) * 3;
-			positions[offset] = rimPoints[i][0];
-			positions[offset + 1] = rimPoints[i][1];
-			positions[offset + 2] = rimPoints[i][2];
-		}
+		const positions = buildConePositions(sampleCount, apex, rimPoints);
 
 		const vertexData = new VertexData();
 		vertexData.positions = Array.from(positions);

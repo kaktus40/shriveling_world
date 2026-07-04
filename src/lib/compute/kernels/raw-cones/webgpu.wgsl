@@ -1,4 +1,3 @@
-const PI: f32 = 3.141592653589793;
 const TWO_PI: f32 = 6.283185307179586;
 
 struct RawConesUniforms {
@@ -7,12 +6,10 @@ struct RawConesUniforms {
 }
 
 @group(0) @binding(0) var<storage, read> city_matrices: array<vec4<f32>>;
-@group(0) @binding(1) var<storage, read> city_link_azimuths: array<f32>;
-@group(0) @binding(2) var<storage, read> city_link_alphas: array<f32>;
-@group(0) @binding(3) var<storage, read> city_link_offsets: array<u32>;
-@group(0) @binding(4) var<storage, read> city_link_counts: array<u32>;
-@group(0) @binding(5) var<storage, read> uniforms: RawConesUniforms;
-@group(0) @binding(7) var<storage, read_write> output_raw_rim_ecef: array<vec4<f32>>;
+@group(0) @binding(1) var<storage, read> cities_dict: array<vec2<f32>>;
+@group(0) @binding(2) var<storage, read> city_links: array<vec2<f32>>;
+@group(0) @binding(3) var<storage, read> uniforms: RawConesUniforms;
+@group(0) @binding(4) var<storage, read_write> output_raw_rim_ecef: array<vec4<f32>>;
 
 fn read_city_matrix(cityIndex: u32) -> mat4x4<f32> {
 	let base = cityIndex * 4u;
@@ -24,74 +21,42 @@ fn read_city_matrix(cityIndex: u32) -> mat4x4<f32> {
 	);
 }
 
-fn wrap_azimuth(a: f32) -> f32 {
-	if (a < 0.0) {
-		return a + TWO_PI;
-	}
-	if (a >= TWO_PI) {
-		return a - TWO_PI;
-	}
-	return a;
-}
-
-fn angular_distance(a: f32, b: f32) -> f32 {
-	let d = abs(a - b);
-	return min(d, TWO_PI - d);
-}
-
 fn interpolate_alpha(city_index: u32, azimuth: f32, road_alpha: f32, attenuation: f32) -> f32 {
-	let offset = city_link_offsets[city_index];
-	let count = city_link_counts[city_index];
+	let range = cities_dict[city_index];
+	let first = i32(range.x);
+	let last = i32(range.y);
 
-	if (count == 0u) {
+	if (first < 0 || last < first) {
 		return road_alpha;
 	}
 
-	var inf: vec2<f32> = vec2<f32>(-TWO_PI, road_alpha);
-	var sup: vec2<f32> = vec2<f32>(TWO_PI, road_alpha);
-	var has_inf = false;
-	var has_sup = false;
+	var inf: vec2<f32> = vec2<f32>(azimuth - TWO_PI, road_alpha);
+	var sup: vec2<f32> = vec2<f32>(azimuth + TWO_PI, road_alpha);
+	var delta_inf = TWO_PI;
+	var delta_sup = TWO_PI;
 
-	for (var i = 0u; i < count; i += 1u) {
-		let link_azimuth = wrap_azimuth(city_link_azimuths[offset + i]);
-		let link_alpha = city_link_alphas[offset + i];
+	for (var i = first; i <= last; i += 1) {
+		let link = city_links[u32(i)];
+		let link_azimuth = link.x;
+		let link_alpha = link.y;
 
-		let raw_diff = azimuth - link_azimuth;
-		var diff_plus = raw_diff;
-		if (diff_plus > PI) { diff_plus -= TWO_PI; }
-		if (diff_plus < -PI) { diff_plus += TWO_PI; }
-
-		if (diff_plus <= 0.0) {
-			let dist = angular_distance(azimuth, link_azimuth);
-			if (!has_inf || dist < angular_distance(azimuth, inf.x)) {
-				inf = vec2<f32>(link_azimuth, link_alpha);
-				has_inf = true;
-			}
+		let inf_distance = (azimuth - link_azimuth) - TWO_PI * floor((azimuth - link_azimuth) / TWO_PI);
+		if (inf_distance < delta_inf) {
+			delta_inf = inf_distance;
+			inf = vec2<f32>(azimuth - inf_distance, link_alpha);
 		}
-		if (diff_plus >= 0.0) {
-			let dist = angular_distance(azimuth, link_azimuth);
-			if (!has_sup || dist < angular_distance(azimuth, sup.x)) {
-				sup = vec2<f32>(link_azimuth, link_alpha);
-				has_sup = true;
-			}
+		let sup_distance = (link_azimuth - azimuth) - TWO_PI * floor((link_azimuth - azimuth) / TWO_PI);
+		if (sup_distance < delta_sup) {
+			delta_sup = sup_distance;
+			sup = vec2<f32>(azimuth + sup_distance, link_alpha);
 		}
 	}
 
-	if (has_inf && angular_distance(azimuth, inf.x) > attenuation) {
+	if (delta_inf > attenuation) {
 		inf = vec2<f32>(azimuth - attenuation, road_alpha);
 	}
-	if (has_sup && angular_distance(azimuth, sup.x) > attenuation) {
+	if (delta_sup > attenuation) {
 		sup = vec2<f32>(azimuth + attenuation, road_alpha);
-	}
-
-	if (!has_inf && has_sup) {
-		inf = vec2<f32>(sup.x - TWO_PI, road_alpha);
-	}
-	if (has_inf && !has_sup) {
-		sup = vec2<f32>(inf.x + TWO_PI, road_alpha);
-	}
-	if (!has_inf && !has_sup) {
-		return road_alpha;
 	}
 
 	let t = (azimuth - inf.x) / (sup.x - inf.x);

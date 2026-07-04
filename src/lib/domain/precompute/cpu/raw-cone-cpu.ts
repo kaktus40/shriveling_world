@@ -16,7 +16,7 @@ export function computeConeAlphaSamplesCpu(
 	options: Pick<RawConePrecomputeOptions, 'shape' | 'azimuthSampleCount' | 'attenuationRadians'>,
 ): ConeAlphaSampleBuffers {
 	validateAlphaOptions(dynamicTown, options);
-	const cityCount = dynamicTown.cityLinkCounts.length;
+	const cityCount = dynamicTown.citiesDict.length / 2;
 	const coneAlphaRadians = new Float32Array(cityCount * options.azimuthSampleCount);
 
 	for (let cityIndex = 0; cityIndex < cityCount; cityIndex += 1) {
@@ -35,7 +35,7 @@ export function computeRawConePrecomputeCpu(
 	dynamicTown: DynamicTownPrecompute,
 	options: RawConePrecomputeOptions,
 ): RawConePrecompute {
-	if (staticTown.cityNed2EcefMatrices.length / CITY_NED2ECEF_MATRIX_STRIDE !== dynamicTown.cityLinkCounts.length) {
+	if (staticTown.cityNed2EcefMatrices.length / CITY_NED2ECEF_MATRIX_STRIDE !== dynamicTown.citiesDict.length / 2) {
 		throw new RangeError('static and dynamic city counts must match');
 	}
 	if (!Number.isFinite(options.coneLengthMeters) || options.coneLengthMeters <= 0) {
@@ -132,71 +132,52 @@ function selectConeAlpha(
 		return dynamicTown.cityFastestTerrestrialAlphaRadians[cityIndex];
 	}
 
-	const offset = dynamicTown.cityLinkOffsets[cityIndex];
-	const count = dynamicTown.cityLinkCounts[cityIndex];
-	if (count === 0) {
+	const first = dynamicTown.citiesDict[cityIndex * 2];
+	const last = dynamicTown.citiesDict[cityIndex * 2 + 1];
+	if (first < 0 || last < first) {
 		return roadAlpha;
 	}
 	const attenuationRadians = options.attenuationRadians as number;
-	let infAzimuth = -TWO_PI;
+	let infAzimuth = azimuthRadians - TWO_PI;
 	let infAlpha = roadAlpha;
-	let supAzimuth = TWO_PI;
+	let supAzimuth = azimuthRadians + TWO_PI;
 	let supAlpha = roadAlpha;
-	let hasInf = false;
-	let hasSup = false;
+	let deltaInf = TWO_PI;
+	let deltaSup = TWO_PI;
 
-	for (let localIndex = 0; localIndex < count; localIndex += 1) {
-		const linkIndex = offset + localIndex;
-		const linkAzimuth = dynamicTown.cityLinkAzimuthRadians[linkIndex];
-		const linkAlpha = dynamicTown.cityLinkAlphaRadians[linkIndex];
-		const rawDiff = azimuthRadians - linkAzimuth;
-		let diffPlus = rawDiff;
-		if (diffPlus > Math.PI) diffPlus -= TWO_PI;
-		if (diffPlus < -Math.PI) diffPlus += TWO_PI;
-
-		const angularDist = angularDistance(azimuthRadians, linkAzimuth);
-		if (diffPlus <= 0) {
-			if (!hasInf || angularDist < angularDistance(azimuthRadians, infAzimuth)) {
-				infAzimuth = linkAzimuth;
-				infAlpha = linkAlpha;
-				hasInf = true;
-			}
+	for (let linkIndex = first; linkIndex <= last; linkIndex += 1) {
+		const pairOffset = linkIndex * 2;
+		const linkAzimuth = dynamicTown.cityLinks[pairOffset];
+		const linkAlpha = dynamicTown.cityLinks[pairOffset + 1];
+		const infDistance = positiveModulo(azimuthRadians - linkAzimuth, TWO_PI);
+		if (infDistance < deltaInf) {
+			deltaInf = infDistance;
+			infAzimuth = azimuthRadians - infDistance;
+			infAlpha = linkAlpha;
 		}
-		if (diffPlus >= 0) {
-			if (!hasSup || angularDist < angularDistance(azimuthRadians, supAzimuth)) {
-				supAzimuth = linkAzimuth;
-				supAlpha = linkAlpha;
-				hasSup = true;
-			}
+		const supDistance = positiveModulo(linkAzimuth - azimuthRadians, TWO_PI);
+		if (supDistance < deltaSup) {
+			deltaSup = supDistance;
+			supAzimuth = azimuthRadians + supDistance;
+			supAlpha = linkAlpha;
 		}
 	}
 
-	if (hasInf && angularDistance(azimuthRadians, infAzimuth) > attenuationRadians) {
+	if (deltaInf > attenuationRadians) {
 		infAzimuth = azimuthRadians - attenuationRadians;
 		infAlpha = roadAlpha;
 	}
-	if (hasSup && angularDistance(azimuthRadians, supAzimuth) > attenuationRadians) {
+	if (deltaSup > attenuationRadians) {
 		supAzimuth = azimuthRadians + attenuationRadians;
 		supAlpha = roadAlpha;
 	}
-
-	if (!hasInf && hasSup) {
-		infAzimuth = supAzimuth - TWO_PI;
-		infAlpha = roadAlpha;
-	}
-	if (hasInf && !hasSup) {
-		supAzimuth = infAzimuth + TWO_PI;
-		supAlpha = roadAlpha;
-	}
-	if (!hasInf && !hasSup) return roadAlpha;
 
 	const t = Math.min(1, Math.max(0, (azimuthRadians - infAzimuth) / (supAzimuth - infAzimuth)));
 	return infAlpha + smoothstep01(t) * (supAlpha - infAlpha);
 }
 
-function angularDistance(a: number, b: number): number {
-	const d = Math.abs(a - b);
-	return Math.min(d, TWO_PI - d);
+function positiveModulo(value: number, modulus: number): number {
+	return ((value % modulus) + modulus) % modulus;
 }
 
 function smoothstep01(t: number): number {
@@ -222,20 +203,23 @@ function validateAlphaOptions(
 			throw new RangeError('attenuationRadians must belong to ]0, 2 PI] for complex cones');
 		}
 	}
-	const cityCount = dynamicTown.cityLinkCounts.length;
+	const cityCount = dynamicTown.citiesDict.length / 2;
 	if (
-		dynamicTown.cityLinkOffsets.length !== cityCount ||
+		dynamicTown.citiesDict.length !== cityCount * 2 ||
 		dynamicTown.cityFastestTerrestrialAlphaRadians.length !== cityCount ||
-		dynamicTown.cityLinkAzimuthRadians.length !== dynamicTown.cityLinkAlphaRadians.length ||
+		dynamicTown.cityLinks.length % 2 !== 0 ||
 		dynamicTown.roadAlphaRadians.length !== cityCount
 	) {
 		throw new RangeError('dynamic-town buffers are inconsistent');
 	}
-	const linkCount = dynamicTown.cityLinkAzimuthRadians.length;
+	const linkCount = dynamicTown.cityLinks.length / 2;
 	for (let cityIndex = 0; cityIndex < cityCount; cityIndex += 1) {
-		const offset = dynamicTown.cityLinkOffsets[cityIndex];
-		const count = dynamicTown.cityLinkCounts[cityIndex];
-		if (offset > linkCount || count > linkCount - offset) {
+		const first = dynamicTown.citiesDict[cityIndex * 2];
+		const last = dynamicTown.citiesDict[cityIndex * 2 + 1];
+		if ((first === -1 && last === -1) || (first >= 0 && last >= first && last < linkCount)) {
+			continue;
+		}
+		{
 			throw new RangeError('dynamic-town city link ranges are inconsistent');
 		}
 	}

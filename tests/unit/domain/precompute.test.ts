@@ -67,6 +67,8 @@ describe('domain precompute', () => {
 		expect(dynamicTown.year).toBe(2024);
 		expect(dynamicTown.roadAlphaRadians[0]).toBeGreaterThan(0);
 		expect(dynamicTown.cityLinkCounts[0]).toBe(1);
+		expect(Array.from(dynamicTown.citiesDict.slice(0, 2))).toEqual([0, 0]);
+		expect(dynamicTown.cityLinks).toHaveLength(4);
 		expect(dynamicTown.cityLinkDestinationIndexes[0]).toBe(1);
 		expect(dynamicTown.cityFastestTerrestrialAlphaRadians).toHaveLength(2);
 	});

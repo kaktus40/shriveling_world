@@ -3,15 +3,13 @@ precision highp int;
 precision highp sampler2D;
 
 uniform sampler2D u_cityMatrices;
-uniform sampler2D u_cityLinkAzimuths;
-uniform sampler2D u_cityLinkAlphas;
-uniform sampler2D u_cityLinkRanges;
+uniform sampler2D u_city_dict;
+uniform sampler2D u_city_links;
 uniform vec4 u_uniforms;
 uniform vec4 u_alphaParams;
 
 out vec4 outRimEcef;
 
-const float PI = 3.141592653589793;
 const float TWO_PI = 6.283185307179586;
 
 mat4 readCityMatrix(int cityIndex) {
@@ -24,76 +22,47 @@ mat4 readCityMatrix(int cityIndex) {
 	);
 }
 
-float wrapAzimuth(float a) {
-	if (a < 0.0) return a + TWO_PI;
-	if (a >= TWO_PI) return a - TWO_PI;
-	return a;
-}
-
-float angularDistance(float a, float b) {
-	float d = abs(a - b);
-	return min(d, TWO_PI - d);
-}
-
 float interpolateAlpha(int cityIndex, float azimuth, float roadAlpha, float attenuation) {
-	vec2 range = texelFetch(u_cityLinkRanges, ivec2(cityIndex, 0), 0).rg;
-	int offset = int(range.r);
-	int count = int(range.g);
+	vec2 range = texelFetch(u_city_dict, ivec2(cityIndex, 0), 0).rg;
+	int first = int(range.r);
+	int last = int(range.g);
 
-	if (count == 0) return roadAlpha;
+	if (first < 0 || last < first) return roadAlpha;
 
-	float infAzimuth = -TWO_PI;
+	float infAzimuth = azimuth - TWO_PI;
 	float infAlpha = roadAlpha;
-	float supAzimuth = TWO_PI;
+	float supAzimuth = azimuth + TWO_PI;
 	float supAlpha = roadAlpha;
-	bool hasInf = false;
-	bool hasSup = false;
+	float deltaInf = TWO_PI;
+	float deltaSup = TWO_PI;
 
-	for (int i = 0; i < count; i++) {
-		float linkAzimuth = wrapAzimuth(texelFetch(u_cityLinkAzimuths, ivec2(offset + i, 0), 0).r);
-		float linkAlpha = texelFetch(u_cityLinkAlphas, ivec2(offset + i, 0), 0).r;
+	for (int i = first; i <= last; i++) {
+		vec2 link = texelFetch(u_city_links, ivec2(i, 0), 0).rg;
+		float linkAzimuth = link.x;
+		float linkAlpha = link.y;
 
-		float rawDiff = azimuth - linkAzimuth;
-		float diffPlus = rawDiff;
-		if (diffPlus > PI) diffPlus -= TWO_PI;
-		if (diffPlus < -PI) diffPlus += TWO_PI;
-
-		if (diffPlus <= 0.0) {
-			float dist = angularDistance(azimuth, linkAzimuth);
-			if (!hasInf || dist < angularDistance(azimuth, infAzimuth)) {
-				infAzimuth = linkAzimuth;
-				infAlpha = linkAlpha;
-				hasInf = true;
-			}
+		float infDistance = mod(azimuth - linkAzimuth, TWO_PI);
+		if (infDistance < deltaInf) {
+			deltaInf = infDistance;
+			infAzimuth = azimuth - infDistance;
+			infAlpha = linkAlpha;
 		}
-		if (diffPlus >= 0.0) {
-			float dist = angularDistance(azimuth, linkAzimuth);
-			if (!hasSup || dist < angularDistance(azimuth, supAzimuth)) {
-				supAzimuth = linkAzimuth;
-				supAlpha = linkAlpha;
-				hasSup = true;
-			}
+		float supDistance = mod(linkAzimuth - azimuth, TWO_PI);
+		if (supDistance < deltaSup) {
+			deltaSup = supDistance;
+			supAzimuth = azimuth + supDistance;
+			supAlpha = linkAlpha;
 		}
 	}
 
-	if (hasInf && angularDistance(azimuth, infAzimuth) > attenuation) {
+	if (deltaInf > attenuation) {
 		infAzimuth = azimuth - attenuation;
 		infAlpha = roadAlpha;
 	}
-	if (hasSup && angularDistance(azimuth, supAzimuth) > attenuation) {
+	if (deltaSup > attenuation) {
 		supAzimuth = azimuth + attenuation;
 		supAlpha = roadAlpha;
 	}
-
-	if (!hasInf && hasSup) {
-		infAzimuth = supAzimuth - TWO_PI;
-		infAlpha = roadAlpha;
-	}
-	if (hasInf && !hasSup) {
-		supAzimuth = infAzimuth + TWO_PI;
-		supAlpha = roadAlpha;
-	}
-	if (!hasInf && !hasSup) return roadAlpha;
 
 	float t = (azimuth - infAzimuth) / (supAzimuth - infAzimuth);
 	t = clamp(t, 0.0, 1.0);

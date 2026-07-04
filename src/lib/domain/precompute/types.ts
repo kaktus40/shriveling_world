@@ -20,6 +20,10 @@ export interface DynamicTownPrecompute {
 	readonly year: number;
 	readonly roadAlphaRadians: Float32Array;
 	readonly roadAlpha: number;
+	/** Compact city link bounds: (firstLinkIndex, lastLinkIndex), inclusive; (-1, -1) when no link exists. */
+	readonly citiesDict: Float32Array;
+	/** Compact city link payload: interleaved (azimuthRadians, alphaRadians) pairs. */
+	readonly cityLinks: Float32Array;
 	readonly cityLinkOffsets: Uint32Array;
 	readonly cityLinkCounts: Uint32Array;
 	readonly cityLinkDestinationIndexes: Uint32Array;

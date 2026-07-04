@@ -12,10 +12,8 @@ export interface ConeGpuRoadPipelineInput {
 	readonly neighborLimit: number;
 	readonly cityMatrices: Float32Array;
 	readonly roadAlpha: number;
-	readonly cityLinkAzimuths: Float32Array;
-	readonly cityLinkAlphas: Float32Array;
-	readonly cityLinkOffsets: Uint32Array;
-	readonly cityLinkCounts: Uint32Array;
+	readonly citiesDict: Float32Array;
+	readonly cityLinks: Float32Array;
 	readonly attenuationRadians: number;
 	readonly overlapCandidates: Uint32Array;
 	readonly overlapCandidateCounts: Uint32Array;
@@ -58,10 +56,8 @@ export interface ConeGpuEngine {
 	dispatchCombinedRawIntersections?(
 		cityMatrices: Float32Array,
 		roadAlphas: Float32Array,
-		cityLinkAzimuths: Float32Array,
-		cityLinkAlphas: Float32Array,
-		cityLinkOffsets: Uint32Array,
-		cityLinkCounts: Uint32Array,
+		citiesDict: Float32Array,
+		cityLinks: Float32Array,
 		attenuationRadians: number,
 		overlapCandidates: Uint32Array,
 		overlapCandidateCounts: Uint32Array,
@@ -78,10 +74,8 @@ export interface ConeGpuEngine {
 	dispatchCombinedRawFinal?(
 		cityMatrices: Float32Array,
 		roadAlphas: Float32Array,
-		cityLinkAzimuths: Float32Array,
-		cityLinkAlphas: Float32Array,
-		cityLinkOffsets: Uint32Array,
-		cityLinkCounts: Uint32Array,
+		citiesDict: Float32Array,
+		cityLinks: Float32Array,
 		attenuationRadians: number,
 		uniforms: ConeFinalizationInputUniforms,
 	): Promise<ConeGpuOutput>;
@@ -96,10 +90,8 @@ export interface ConeGpuEngine {
 	dispatchRawCones(
 		cityMatrices: Float32Array,
 		roadAlpha: number,
-		cityLinkAzimuths: Float32Array,
-		cityLinkAlphas: Float32Array,
-		cityLinkOffsets: Uint32Array,
-		cityLinkCounts: Uint32Array,
+		citiesDict: Float32Array,
+		cityLinks: Float32Array,
 		attenuationRadians: number,
 	): Promise<ConeGpuRawConesOutput>;
 
