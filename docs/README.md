@@ -1,0 +1,24 @@
+# Documentation Project Index
+
+This folder is organized by documentation domain.
+
+## Folders
+
+- `project/`: application rebuild plan, UI notes, renderer decisions, project-level architecture.
+- `runtime/`: dataset-to-render flow, replay rules, runtime stage matrix, CPU/GPU precompute flow.
+- `domain/`: business and scientific contracts for cones, curves, countries, static town, dynamic town.
+- `compute/`: compute framework, backend contracts, GPU notes, cone-intersection algorithms.
+- `lots/`: implementation lots, delivery plans, acceptance criteria, checklists.
+- `query/`: query engine and controller contracts.
+- `reports/`: cartography, audits, improvement paths, conformity notes.
+- `process/`: contribution/process documents and local instructions.
+- `diagrams/`: source and rendered diagrams used by the documentation.
+- `typedoc/`: generated API documentation when present.
+
+## Current Priority
+
+The active planning item is the scientific dataset enrichment rewrite:
+
+- [Scientific Dataset Enrichment Checklist](lots/scientific-dataset-enrichment-todolist.md)
+- [Scientific Alpha And Dynamic Cones](domain/scientific-model-alpha-and-dynamic-cones.md)
+- [Dataset To Render Flow](runtime/dataflow-dataset-to-render.md)

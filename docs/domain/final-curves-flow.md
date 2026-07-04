@@ -33,6 +33,6 @@ It is the curve-specific mirror of the country and cone flow documents.
 
 ## Files Involved
 
-- [`docs/dataflow-dataset-to-render.md`](/home/abdou/workspace/shriveling_world_app-fluidity-rebuild/docs/dataflow-dataset-to-render.md)
-- [`docs/dataset-change-to-render-runtime.md`](/home/abdou/workspace/shriveling_world_app-fluidity-rebuild/docs/dataset-change-to-render-runtime.md)
+- [`docs/runtime/dataflow-dataset-to-render.md`](../runtime/dataflow-dataset-to-render.md)
+- [`docs/runtime/dataset-change-to-render-runtime.md`](../runtime/dataset-change-to-render-runtime.md)
 - [`src/lib/components/app/AppBabylonViewport.svelte`](/home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/lib/components/app/AppBabylonViewport.svelte)

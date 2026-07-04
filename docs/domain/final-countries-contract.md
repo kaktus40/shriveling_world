@@ -124,8 +124,8 @@ The renderer remains a consumer. It must not own the country projection logic.
 
 ## Related Documents
 
-- [Dataset change to render runtime](dataset-change-to-render-runtime.md)
-- [Browser GPU runtime notes](browser-gpu-runtime-notes.md)
-- [Browser GPU runtime stage matrix](browser-gpu-runtime-stage-matrix.md)
-- [Dataflow dataset to render](dataflow-dataset-to-render.md)
-- [Rendering diagrams](diagrams/rendering/README.md)
+- [Dataset change to render runtime](../runtime/dataset-change-to-render-runtime.md)
+- [Browser GPU runtime notes](../runtime/browser-gpu-runtime-notes.md)
+- [Browser GPU runtime stage matrix](../runtime/browser-gpu-runtime-stage-matrix.md)
+- [Dataflow dataset to render](../runtime/dataflow-dataset-to-render.md)
+- [Rendering diagrams](../diagrams/rendering/README.md)

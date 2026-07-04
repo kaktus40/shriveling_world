@@ -11,13 +11,15 @@ chaîne:
 - `final-curves` pour les courbes.
 
 Le contrat cible de la couche pays est détaillé dans
-[`docs/final-countries-contract.md`](final-countries-contract.md).
+[`docs/domain/final-countries-contract.md`](../domain/final-countries-contract.md).
 Les chaînes équivalentes pour les cônes et les courbes sont décrites dans
-[`docs/final-cones-flow.md`](final-cones-flow.md) et
-[`docs/final-curves-flow.md`](final-curves-flow.md).
+[`docs/domain/final-cones-flow.md`](../domain/final-cones-flow.md) et
+[`docs/domain/final-curves-flow.md`](../domain/final-curves-flow.md).
 
 1) Vue synthétique
 - Entrée: fichier(s) CSV/GeoJSON (src/lib/domain/data)
+- Identification scientifique des CSV obligatoires (`cities`, `transportModes`, `transportModeSpeeds`, `transportNetwork`, `populations`) et fichiers additionnels `cityCode`
+- Enrichissement relationnel conforme `master` / `toBabylon`: modes, vitesses, réseau, span historique, `Road`, alphas scientifiques
 - Préparation dataset → PreparedDataset (prepareDataset)
 - StaticTown precompute (city invariants, NED→ECEF matrices)
 - DynamicTown (par année): per-year parameters (road alpha etc.) cached by year
@@ -29,6 +31,16 @@ Les chaînes équivalentes pour les cônes et les courbes sont décrites dans
 - Render adapter: buildAppConeMeshDescriptors / buildAppCountryMeshDescriptors / buildAppCurveMeshDescriptors convert the final buffers into Babylon meshes
 - App IHM: the projection rail only reveals the settings required by the selected projection at each end of the mix. Hidden parameters remain internal to the projection contract and do not clutter the user interface.
 - App IHM: the loading modal is shown only for explicit dataset validation; year and projection changes reuse the warm runtime without reopening a modal.
+
+Le chemin scientifique interdit tout alpha derive de la population. Les alphas
+proviennent uniquement de la formule historique:
+
+```text
+alpha = atan(sqrt((maxSpeed / speed)^2 - 1))
+```
+
+Le lot de reecriture est suivi dans
+[`docs/lots/scientific-dataset-enrichment-todolist.md`](../lots/scientific-dataset-enrichment-todolist.md).
 
 2) Types clés (qualifiés)
 - Float32Array: vecteurs/positions en mètres (ECEF) ou radians selon le contexte

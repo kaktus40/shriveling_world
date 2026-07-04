@@ -289,7 +289,7 @@ This is the practical order to follow while rebuilding the branch.
 ### Lot 5b: Cone Path Detail
 
 This lot must respect the stage contract documented in
-[`docs/final-cones-flow.md`](/home/abdou/workspace/shriveling_world_app-fluidity-rebuild/docs/final-cones-flow.md).
+[`docs/domain/final-cones-flow.md`](../domain/final-cones-flow.md).
 
 The cone pipeline runs in parallel with the curve and country pipelines from
 the same dataset, and replay scheduling must keep that fan-out explicit.
@@ -326,12 +326,12 @@ the same dataset, and replay scheduling must keep that fan-out explicit.
 
 #### Cone Lot Files
 
-- [`docs/final-cones-flow.md`](/home/abdou/workspace/shriveling_world_app-fluidity-rebuild/docs/final-cones-flow.md)
+- [`docs/domain/final-cones-flow.md`](../domain/final-cones-flow.md)
 - [`src/lib/compute/webgl2/passes/final-cones/index.ts`](/home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/lib/compute/webgl2/passes/final-cones/index.ts)
 - [`src/lib/compute/webgpu/passes/final-cones/index.ts`](/home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/lib/compute/webgpu/passes/final-cones/index.ts)
 - [`src/lib/components/app/AppBabylonViewport.svelte`](/home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/lib/components/app/AppBabylonViewport.svelte)
-- [`docs/dataflow-dataset-to-render.md`](/home/abdou/workspace/shriveling_world_app-fluidity-rebuild/docs/dataflow-dataset-to-render.md)
-- [`docs/dataset-change-to-render-runtime.md`](/home/abdou/workspace/shriveling_world_app-fluidity-rebuild/docs/dataset-change-to-render-runtime.md)
+- [`docs/runtime/dataflow-dataset-to-render.md`](../runtime/dataflow-dataset-to-render.md)
+- [`docs/runtime/dataset-change-to-render-runtime.md`](../runtime/dataset-change-to-render-runtime.md)
 
 ### Lot 6: Compute backend parity
 
@@ -539,7 +539,7 @@ invalidated when the geometry signature changes.
 > on a separate WebGPU device / WebGL2 context, so no GPU resource is sharable
 > and the readback is the only compute→Babylon bridge today. Lot R replaces this
 > lot with the proper architecture (engine-per-profile, compute hosted on the
-> renderer engine). See [`docs/lot-r-specification.md`](./lot-r-specification.md).
+> renderer engine). See [`docs/lots/lot-r-specification.md`](../lots/lot-r-specification.md).
 
 ### Lot R: Compute-render unification via the Babylon engine
 
@@ -547,7 +547,7 @@ Unify compute and render on one Babylon engine per profile so the compute
 output binds directly on the meshes (no readback), and mutualize the GPU
 boilerplate into a local per-profile `ComputeBackend`. Prerequisite for the
 cone GPU passes (Lot C5); the country path (Lot P) is the first validation
-client. Full specification: [`docs/lot-r-specification.md`](./lot-r-specification.md).
+client. Full specification: [`docs/lots/lot-r-specification.md`](../lots/lot-r-specification.md).
 
 Decisions (locked):
 
@@ -780,11 +780,11 @@ Lot C3 makes the GPU path live with replay, lazy cache, and profile parity.
 - `src/lib/compute/kernels/shared/math/*`
 
 5. Documentation and characterization.
-- `docs/browser-gpu-runtime-stage-matrix.md`
-- `docs/dataset-change-to-render-runtime.md`
-- `docs/dataflow-dataset-to-render.md`
-- `docs/final-countries-contract.md`
-- `docs/browser-gpu-runtime-notes.md`
+- `docs/runtime/browser-gpu-runtime-stage-matrix.md`
+- `docs/runtime/dataset-change-to-render-runtime.md`
+- `docs/runtime/dataflow-dataset-to-render.md`
+- `docs/domain/final-countries-contract.md`
+- `docs/runtime/browser-gpu-runtime-notes.md`
 - `tests/e2e/app.spec.ts`
 - `tests/integration/event-driven-replay.test.ts`
 - `tests/integration/webgl2-backend.test.ts`
@@ -843,10 +843,10 @@ Lot C3 makes the GPU path live with replay, lazy cache, and profile parity.
 - `src/lib/compute/webgpu/passes/curve-geometry/index.ts`
 
 9. Restore the docs and tests that validate the rebuilt flow.
-- `docs/browser-gpu-runtime-stage-matrix.md`
-- `docs/dataset-change-to-render-runtime.md`
-- `docs/dataflow-dataset-to-render.md`
-- `docs/final-countries-contract.md`
-- `docs/browser-gpu-runtime-notes.md`
+- `docs/runtime/browser-gpu-runtime-stage-matrix.md`
+- `docs/runtime/dataset-change-to-render-runtime.md`
+- `docs/runtime/dataflow-dataset-to-render.md`
+- `docs/domain/final-countries-contract.md`
+- `docs/runtime/browser-gpu-runtime-notes.md`
 - `tests/e2e/app.spec.ts`
 - `tests/integration/event-driven-replay.test.ts`

@@ -1,0 +1,187 @@
+# Lot S — Scientific Dataset Enrichment Rewrite Checklist
+
+## Goal
+
+Restore the `master` / `toBabylon` scientific dataset enrichment path and remove the current population-derived alpha shortcut.
+
+The migration must preserve the scientific formulas used by the historical branches while keeping profile-specific CPU, WebGL2, and WebGPU implementations explicit.
+
+## S0 — Dataset File Contract
+
+- [ ] Detect `cities` files by required columns: `cityCode`, `latitude`, `longitude`, `radius`.
+- [ ] Detect `transportModeSpeeds` files by required columns: `transportModeCode`, `year`, `speedKPH`.
+- [ ] Detect `transportModes` files by required columns: `code`, `name`, `terrestrial`.
+- [ ] Detect `transportNetwork` files by required columns: `transportModeCode`, `cityCodeDes`, `cityCodeOri`.
+- [ ] Detect `populations` files by required column: `cityCode`.
+- [ ] Detect additional city enrichment CSV files by required column: `cityCode`.
+- [ ] Preserve additional city files under namespaced city extra properties.
+- [ ] Emit a dataset validation report for found files, missing files, missing columns, skipped rows, and enrichment files.
+- [ ] Remove the population-to-alpha path from scientific dataset loading.
+
+Expected tests:
+
+- [ ] File type detection succeeds with only the historical minimum columns.
+- [ ] Missing mandatory scientific files fail with explicit diagnostics.
+- [ ] A dataset without a `Road` transport mode fails with explicit diagnostics.
+- [ ] Additional `cityCode` files enrich cities without changing cone formulas.
+- [ ] No public scientific type contains `yearlyRoadAlphaDegrees` or population-derived alpha fields.
+
+## S1 — Relational Merge
+
+- [ ] Merge `transportModes` with `transportModeSpeeds` into `speedTab`.
+- [ ] Identify `roadCode` from transport mode `name === 'Road'`.
+- [ ] Merge `cities` with `populations`.
+- [ ] Merge `cities` with additional city enrichment tables.
+- [ ] Attach city metadata to `transportNetwork` endpoints.
+- [ ] Drop network edges whose origin or destination city is absent.
+- [ ] Build `inEdges`, `outEdges`, then `city.edges`.
+- [ ] Preserve `transportModeCode`, `eYearBegin`, and `eYearEnd` on edges.
+
+Expected tests:
+
+- [ ] `speedTab` is attached to every transport mode with matching speed rows.
+- [ ] `roadCode` resolves to the historical `Road` mode.
+- [ ] Invalid edges are removed deterministically.
+- [ ] Every city has the expected incident edge list.
+- [ ] Extra city properties do not collide across source files.
+
+## S2 — Span, Speed, And Alpha Formula
+
+- [ ] Compute each mode `minSYear` and `maxSYear` from `speedTab`.
+- [ ] Compute each mode `minEYear` and `maxEYear` from `transportNetwork`.
+- [ ] Compute `yearBegin = max(minSYear, minEYear)`.
+- [ ] Compute `yearEnd = min(maxSYear, maxEYear)`.
+- [ ] Compute global span from non-`Road` modes, then bound it by `Road`.
+- [ ] Interpolate yearly speeds with the historical extrapolating interpolation behavior.
+- [ ] Compute `maxSpeedPerYear` from all active modes.
+- [ ] Implement one canonical `computeTransportAlpha(maxSpeed, speed)` function.
+- [ ] Use `alpha = atan(sqrt((maxSpeed / speed) ** 2 - 1))` for all modes.
+- [ ] Compute `terrestrialMinAlphaPerYear` as the minimum terrestrial alpha per year.
+
+Expected tests:
+
+- [ ] Span matches a fixture derived from `toBabylon` / `master` rules.
+- [ ] Interpolated speed values match historical behavior.
+- [ ] `maxSpeedPerYear` is global and annual.
+- [ ] `computeTransportAlpha` matches known numeric cases.
+- [ ] Higher speed produces lower alpha.
+- [ ] Population values never influence alpha.
+
+## S3 — Static Town CPU Oracle
+
+- [ ] Implement/keep a complete CPU profile for static town precompute.
+- [ ] Compute `cityNed2EcefMatrices` on CPU as the reference oracle.
+- [ ] Compute full city A x city B invariants on CPU.
+- [ ] Compute `azimuthAB`, `azimuthBA`, `theta`, and `halfTheta`.
+- [ ] Compute curve midpoint, point P, and point Q for each ordered pair.
+- [ ] Produce `cityPairCurveControlsEcef` for curve generation.
+- [ ] Select sector-based `neighborLimit` candidates on CPU.
+- [ ] Produce `overlapCandidates` and `overlapCandidateCounts`.
+
+Expected tests:
+
+- [ ] NED bases are orthonormal within tolerance.
+- [ ] City summit ECEF coordinates match spherical conversion.
+- [ ] Pair `theta` is symmetric.
+- [ ] Azimuths are directional and ordered-pair specific.
+- [ ] Midpoint, P, and Q lie on the great circle within tolerance.
+- [ ] Neighbor selection is stable and sorted by azimuth.
+
+## S4 — Static Town GPU Acceleration
+
+- [ ] Add WebGPU static-town kernels for `cityNed2EcefMatrices`.
+- [ ] Add WebGL2 static-town transform/texture path where practical.
+- [ ] Prefer one matrix buffer: `Float32Array(cityCount * 16)`.
+- [ ] Add GPU pair-matrix computation for city A x city B invariants.
+- [ ] Add GPU computation of curve midpoint, P, Q, and theta.
+- [ ] Keep CPU top-k neighbor selection for WebGL2.
+- [ ] Keep CPU top-k neighbor selection for WebGPU phase 1.
+- [ ] Track WebGPU top-k neighbor selection as a later optimization only.
+
+Expected tests:
+
+- [ ] WebGPU static-town matrices match CPU oracle within Float32 tolerance.
+- [ ] WebGL2 static-town outputs match CPU oracle where implemented.
+- [ ] GPU pair invariants match CPU oracle.
+- [ ] GPU curve controls match CPU oracle.
+- [ ] WebGL2 path does not depend on fragile multi-pass GPU top-k selection.
+
+## S5 — Dynamic Town Scientific Cache
+
+- [ ] Compute yearly `roadAlpha` from `speedPerTranspModePerYear[roadCode]`.
+- [ ] Never compute `roadAlpha` from a city, population, or first alpha entry.
+- [ ] Iterate active edges by `eYearBegin` / `eYearEnd`.
+- [ ] Use only terrestrial modes for cone deformation.
+- [ ] Emit both directions for each active undirected network edge.
+- [ ] Read link azimuth from `cityPairInvariants`.
+- [ ] Read link alpha from the edge transport mode yearly alpha.
+- [ ] For multiple terrestrial modes to the same destination, keep the fastest speed.
+- [ ] Equivalently, keep the minimum alpha for that destination.
+- [ ] Clamp candidate link influence by `roadAlpha` where scientifically required.
+- [ ] Sort each city link list by azimuth.
+- [ ] Build compact `cityLinks` as interleaved `(azimuth, alpha)` pairs.
+- [ ] Build compact `citiesDict` as inclusive `(first, last)` bounds, or `(-1, -1)` when empty.
+
+Expected tests:
+
+- [ ] `roadAlpha` equals the yearly alpha of the historical `Road` mode.
+- [ ] Link alpha equals the yearly alpha of the edge transport mode.
+- [ ] Inactive edges do not affect a year.
+- [ ] Non-terrestrial modes do not deform cones.
+- [ ] Multi-mode same-destination links keep max speed / min alpha.
+- [ ] `cityLinks` and `citiesDict` match compact buffer contracts.
+
+## S6 — Raw Cones CPU/WebGL2/WebGPU
+
+- [ ] Keep CPU raw-cones as the profile-specific oracle implementation.
+- [ ] Feed raw cones with `roadAlpha`, `citiesDict`, and `cityLinks`.
+- [ ] Use circular `mod` interpolation around 0 / 2 PI.
+- [ ] Apply attenuation fallback to `roadAlpha`.
+- [ ] Generate local NED rim points with historical formula.
+- [ ] Transform local NED rim points through `cityNed2EcefMatrices`.
+- [ ] Keep WebGL2 and WebGPU shader inputs aligned with the compact scientific buffers.
+
+Expected tests:
+
+- [ ] CPU/WebGL2/WebGPU raw cone alpha samples match within tolerance.
+- [ ] Circular interpolation is correct at the 0 / 2 PI seam.
+- [ ] A city with no links uses `roadAlpha` for every direction.
+- [ ] Raw cone rim points are non-degenerate when `alpha > 0`.
+- [ ] Raw cone apex remains the city summit and is not duplicated in the rim buffer.
+
+## S7 — Curves Scientific Prerequisites
+
+- [ ] Use `cityPairCurveControlsEcef` for curve control geometry.
+- [ ] Preserve `A`, `P`, `Q`, `B`, and `theta` for every curve edge.
+- [ ] Restore `getModelledSpeed(theta, speed, terrestrial)`.
+- [ ] For terrestrial modes, `getModelledSpeed` returns the mode speed.
+- [ ] For aerial short links, apply the 2000 km threshold formula.
+- [ ] Compute historical `speedRatio = (maxSpeedPerYear[year] * theta) / (2 * modelledSpeed)`.
+- [ ] Respect edge active years for curve generation.
+
+Expected tests:
+
+- [ ] Terrestrial modelled speed equals source speed.
+- [ ] Aerial short-link modelled speed follows the threshold formula.
+- [ ] `speedRatio` matches historical numeric fixtures.
+- [ ] P/Q are used in the correct direction for A -> B and B -> A.
+
+## S8 — Documentation, Fixtures, And Acceptance
+
+- [ ] Update dataset-to-render flow documentation.
+- [ ] Update static-town and dynamic-town flow documentation.
+- [ ] Update cone pipeline documentation.
+- [ ] Keep this checklist current as implementation progresses.
+- [ ] Add a small historical-format fixture for numeric non-regression.
+- [ ] Snapshot `roadCode`, `span`, `maxSpeedPerYear`, `roadAlpha`, `cityLinks`, and `citiesDict`.
+- [ ] Run `npm run validate`.
+- [ ] Run `npm test`.
+- [ ] Run cone benchmark after GPU implementation lots.
+
+Acceptance criteria:
+
+- [ ] The population-derived alpha path is deleted.
+- [ ] The scientific formula is the only source of transport alpha.
+- [ ] CPU profile works as a complete scientific backend.
+- [ ] WebGL2/WebGPU outputs are validated against CPU oracle.
+- [ ] Raw cone rendering uses the compact `toBabylon` data model.

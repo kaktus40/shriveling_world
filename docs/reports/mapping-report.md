@@ -5,7 +5,7 @@ Résumé
 -----
 Ce document cartographie les exigences des documents source (docs/) vers les fichiers et fonctions concrètes du worktree migration. Il liste preuves d'implémentation, écarts observés et actions recommandées, avec focus sur app et workspace (persistence GPU, passes alimentées, déclencheurs événementiels).
 
-1) docs/browser-gpu-runtime-notes.md
+1) docs/runtime/browser-gpu-runtime-notes.md
 ------------------------------------------------
 Exigences clés:
 - Contextes GPU persistants
@@ -26,7 +26,7 @@ Gaps recommandés:
 - Assurer que le cache annuel (dynamicTown) produit par le CPU est injecté comme source de vérité dans les passes GPU avant dispatch.
 - Ajouter tests d'intégration pour valider persistence des contextes et warm semantics.
 
-2) docs/browser-gpu-runtime-stage-matrix.md
+2) docs/runtime/browser-gpu-runtime-stage-matrix.md
 ------------------------------------------------
 Exigences clés:
 - Mapping stage→pass et contrats buffers/uniforms
@@ -45,7 +45,7 @@ Gaps/actions:
 - Tests de readback pour vérifier que uniforms/buffers contiennent les valeurs attendues après write.
 - Valider bind group layouts / indices et contrats des buffers.
 
-3) docs/ihm-project-controls-and-interactions.md
+3) docs/project/ihm-project-controls-and-interactions.md
 ------------------------------------------------
 Exigences clés:
 - Répartition app ↔ workspace des contrôles
@@ -61,7 +61,7 @@ Preuves:
 Gaps/actions:
 - Tests qui simulent changements UI rapides et vérifient que seules les passes nécessaires redémarrent (diagnostics). 
 
-4) docs/precompute-dataflow-cpu-gpu.md
+4) docs/runtime/precompute-dataflow-cpu-gpu.md
 ------------------------------------------------
 Exigences clés:
 - Contrats CPU↔GPU (staticTown, dynamicTown, geojsonRuns)

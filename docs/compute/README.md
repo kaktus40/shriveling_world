@@ -4,15 +4,15 @@ This directory groups the documentation related to compute stack simplification 
 
 Recommended reading order:
 
-1. [Source Code Structure](../source-code-structure.md)
-2. [Compute Factorization Strategy](../compute-factorization-strategy.md)
-3. [WebGPU Boilerplate Mutualization](../webgpu-boilerplate-mutualization.md)
+1. [Source Code Structure](../project/source-code-structure.md)
+2. [Compute Factorization Strategy](compute-factorization-strategy.md)
+3. [WebGPU Boilerplate Mutualization](webgpu-boilerplate-mutualization.md)
 
 Related runtime documents:
 
-- [Browser GPU Runtime Stage Matrix](../browser-gpu-runtime-stage-matrix.md)
-- [Dataset Change To Render Runtime](../dataset-change-to-render-runtime.md)
-- [TODO Cartography](../todo_conformity_cartography.md)
+- [Browser GPU Runtime Stage Matrix](../runtime/browser-gpu-runtime-stage-matrix.md)
+- [Dataset Change To Render Runtime](../runtime/dataset-change-to-render-runtime.md)
+- [TODO Cartography](../reports/todo-conformity-cartography.md)
 
 Notes:
 

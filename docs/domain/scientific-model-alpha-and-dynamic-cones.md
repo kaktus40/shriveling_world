@@ -249,19 +249,22 @@ Pour chaque annee du span historique:
 
 ## Contrat De Buffers Cible
 
-Le format historique `cityLinks` / `citiesDict` avec bornes inclusives est
-abandonne:
+Le format cible reprend la distinction `toBabylon`:
+
+- `roadAlphaRadians` est un scalaire annuel issu du mode `Road`;
+- `cityLinks` est un tableau compact de paires `(azimuthRadians, alphaRadians)`;
+- `citiesDict` est un tableau compact de bornes par ville.
 
 ```ts
 interface DynamicTownPrecompute {
   year: number;
   roadAlphaRadians: number;
 
-  cityLinkOffsets: Uint32Array;
-  cityLinkCounts: Uint32Array;
-  cityLinkDestinationIndexes: Uint32Array;
-  cityLinkAzimuthRadians: Float32Array;
-  cityLinkAlphaRadians: Float32Array;
+  // (firstLinkIndex, lastLinkIndex), inclusive, or (-1, -1) when no link exists.
+  citiesDict: Float32Array;
+
+  // Interleaved (azimuthRadians, alphaRadians) pairs.
+  cityLinks: Float32Array;
 
   cityFastestTerrestrialAlphaRadians: Float32Array;
 }
@@ -270,11 +273,14 @@ interface DynamicTownPrecompute {
 Lecture d'une liste:
 
 ```ts
-const offset = cityLinkOffsets[cityIndex];
-const count = cityLinkCounts[cityIndex];
+const first = citiesDict[cityIndex * 2];
+const last = citiesDict[cityIndex * 2 + 1];
 
-for (let index = offset; index < offset + count; index += 1) {
-  // influence valide
+if (first >= 0) {
+  for (let index = first; index <= last; index += 1) {
+    const azimuth = cityLinks[index * 2];
+    const alpha = cityLinks[index * 2 + 1];
+  }
 }
 ```
 
@@ -323,8 +329,15 @@ Cela cree des lectures hors plage logique et des trous entre villes. Le bug est
 masque dans `toBabylon` car le bloc consommant les liens est commente dans
 `rawCones.frag`.
 
-La migration utilise exclusivement `offset + count` avec une borne superieure
-exclusive.
+La migration garde le nommage compact `citiesDict` / `cityLinks`, mais corrige
+explicitement la borne finale:
+
+```ts
+first = cursor;
+last = cursor + count - 1;
+```
+
+Une ville sans liens utilise `(-1, -1)`.
 
 ## Verifications Necessaires Lors Du Rendu Final
 

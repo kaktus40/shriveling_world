@@ -11,6 +11,6 @@ Files:
 
 Related documentation:
 
-- `docs/dataflow-dataset-to-render.md`
-- `docs/dataset-change-to-render-runtime.md`
-- `docs/final-countries-contract.md`
+- `docs/runtime/dataflow-dataset-to-render.md`
+- `docs/runtime/dataset-change-to-render-runtime.md`
+- `docs/domain/final-countries-contract.md`

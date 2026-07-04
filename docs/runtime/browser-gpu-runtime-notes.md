@@ -75,7 +75,7 @@ instead of rebuilding the backend for every year or projection change.
 - the backend should keep the device/context warm across successive frames and
   only rebuild when the profile changes or the route is disposed.
 - the stage/input replay matrix lives in
-  [`docs/browser-gpu-runtime-stage-matrix.md`](browser-gpu-runtime-stage-matrix.md)
+  [`docs/runtime/browser-gpu-runtime-stage-matrix.md`](browser-gpu-runtime-stage-matrix.md)
   and is the source of truth for deciding which passes must be replayed after
   a parameter change.
 

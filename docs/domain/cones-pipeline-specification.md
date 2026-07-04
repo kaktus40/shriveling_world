@@ -6,6 +6,11 @@ Le pipeline cône s'exécute en parallèle des pipelines pays et courbes à part
 d'un même dataset. Il produit un `Float32Array` de sommets projetés pour chaque
 année, consommé par l'adaptateur Babylon `ConeMeshController`.
 
+La source scientifique des alphas est le pipeline `master` / `toBabylon`:
+`transportModeSpeeds` -> `maxSpeedPerYear` -> `alpha`. La population ne doit
+jamais produire un alpha de cone. Le lot de restauration est suivi dans
+[`docs/lots/scientific-dataset-enrichment-todolist.md`](../lots/scientific-dataset-enrichment-todolist.md).
+
 Trois passes GPU (raw, ciseled, final) sont réparties en deux étapes de
 l'orchestration :
 

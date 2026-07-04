@@ -4,10 +4,10 @@ This document is the operational matrix for the browser GPU runtime used by
 `workspace` and `app`.
 
 For the end-to-end dataset-to-render trace, see
-[`docs/dataset-change-to-render-runtime.md`](dataset-change-to-render-runtime.md).
+[`docs/runtime/dataset-change-to-render-runtime.md`](dataset-change-to-render-runtime.md).
 For the upstream static and yearly cache chains, see
-[`docs/static-town-flow.md`](static-town-flow.md) and
-[`docs/dynamic-town-flow.md`](dynamic-town-flow.md).
+[`docs/domain/static-town-flow.md`](../domain/static-town-flow.md) and
+[`docs/domain/dynamic-town-flow.md`](../domain/dynamic-town-flow.md).
 
 It answers two questions:
 

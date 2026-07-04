@@ -4,13 +4,13 @@ Ce document resume le cheminement cible des donnees depuis l'agregation du resea
 
 Le detail des contrats runtime, des caches et des regles de replay est traite dans:
 
-- [`docs/browser-gpu-runtime-stage-matrix.md`](browser-gpu-runtime-stage-matrix.md)
-- [`docs/dataset-change-to-render-runtime.md`](dataset-change-to-render-runtime.md)
-- [`docs/final-countries-flow.md`](final-countries-flow.md)
-- [`docs/final-cones-flow.md`](final-cones-flow.md)
-- [`docs/final-curves-flow.md`](final-curves-flow.md)
-- [`docs/static-town-flow.md`](static-town-flow.md)
-- [`docs/dynamic-town-flow.md`](dynamic-town-flow.md)
+- [`docs/runtime/browser-gpu-runtime-stage-matrix.md`](browser-gpu-runtime-stage-matrix.md)
+- [`docs/runtime/dataset-change-to-render-runtime.md`](dataset-change-to-render-runtime.md)
+- [`docs/domain/final-countries-flow.md`](../domain/final-countries-flow.md)
+- [`docs/domain/final-cones-flow.md`](../domain/final-cones-flow.md)
+- [`docs/domain/final-curves-flow.md`](../domain/final-curves-flow.md)
+- [`docs/domain/static-town-flow.md`](../domain/static-town-flow.md)
+- [`docs/domain/dynamic-town-flow.md`](../domain/dynamic-town-flow.md)
 
 ## Vue D'Ensemble
 

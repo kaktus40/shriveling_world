@@ -127,7 +127,7 @@ Principes:
 - preferer plusieurs petits fichiers a un unique `+page.svelte` massif;
 - documenter chaque extraction qui change le contrat d usage.
 - la repartition exhaustive des controles IHM est decrite dans
-  `docs/ihm-project-controls-and-interactions.md`.
+  `docs/project/ihm-project-controls-and-interactions.md`.
 
 ## Ordre Recommande
 
@@ -145,7 +145,7 @@ Il prepare l integration interactive complete sans confondre:
 - validation et benchmark d un cote;
 - usage operationnel de l autre.
 - il s appuie sur le contrat IHM exhaustif de
-  `docs/ihm-project-controls-and-interactions.md`.
+  `docs/project/ihm-project-controls-and-interactions.md`.
 
 ## Resultat Attendu
 

@@ -23,8 +23,8 @@ The document covers the live runtime used by `workspace` and `app`:
 - `final-cones`, `final-countries` and `final-curves` are the final display-oriented stages;
 - country display is finalized by `final-countries`.
 - The upstream static-town and dynamic-town flows are documented separately in
-  [`docs/static-town-flow.md`](static-town-flow.md) and
-  [`docs/dynamic-town-flow.md`](dynamic-town-flow.md).
+  [`docs/domain/static-town-flow.md`](../domain/static-town-flow.md) and
+  [`docs/domain/dynamic-town-flow.md`](../domain/dynamic-town-flow.md).
 - The Babylon viewport starts without a visible globe shell; the globe and atmosphere are revealed only after a dataset is loaded and renderable geometry exists.
 - The loading modal is reserved for explicit dataset validation. Year and
   projection changes must reuse the live runtime without reopening a modal.
@@ -360,4 +360,4 @@ The country path is now fully represented by `final-countries`.
 - [Browser GPU runtime notes](browser-gpu-runtime-notes.md)
 - [Browser GPU runtime stage matrix](browser-gpu-runtime-stage-matrix.md)
 - [Precompute dataflow CPU/GPU](precompute-dataflow-cpu-gpu.md)
-- [Event-driven replay summary](event-driven-replay-summary.md)
+- [Event-driven replay summary](../project/event-driven-replay-summary.md)
