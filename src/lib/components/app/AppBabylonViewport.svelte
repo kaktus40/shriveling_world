@@ -686,7 +686,7 @@
 				angularPrecisionDeg: $coneSettings.angularPrecision,
 				restrictionMode: $coneSettings.restrictionMode,
 				shape: 'road',
-				coneLengthMeters: 400_000,
+				coneLengthMeters: $coneSettings.coneLengthKm * 1000,
 				projectionStart,
 				projectionEnd,
 				projectionPercent,

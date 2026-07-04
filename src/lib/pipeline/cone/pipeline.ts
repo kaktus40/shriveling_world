@@ -219,7 +219,7 @@ async function computeConesGeometryGpu(
 	};
 
 	// Common link data and alpha params for raw-cones stages
-	const { roadAlpha, cityLinkAzimuthRadians: cityLinkAzimuths, cityLinkAlphaRadians: cityLinkAlphas, cityLinkOffsets, cityLinkCounts } = dynamicTown;
+	const { roadAlphaRadians, cityLinkAzimuthRadians: cityLinkAzimuths, cityLinkAlphaRadians: cityLinkAlphas, cityLinkOffsets, cityLinkCounts } = dynamicTown;
 	const attenuationRadians = input.attenuationRadians ?? 0.2617993878; // default 15°
 
 	// Path A: single-pass combined raw+final (raw restriction only, no intersections needed)
@@ -229,7 +229,7 @@ async function computeConesGeometryGpu(
 		(restrictionMode === 'raw' || restrictionMode === 'country-only')
 	) {
 		await gpuEngine.prepareCombinedRawFinal!(cityCount, azimuthSampleCount, coneLengthMeters);
-		return gpuEngine.dispatchCombinedRawFinal!(cityMatrices, roadAlpha, cityLinkAzimuths, cityLinkAlphas, cityLinkOffsets, cityLinkCounts, attenuationRadians, finalUniforms);
+		return gpuEngine.dispatchCombinedRawFinal!(cityMatrices, roadAlphaRadians, cityLinkAzimuths, cityLinkAlphas, cityLinkOffsets, cityLinkCounts, attenuationRadians, finalUniforms);
 	}
 
 	// Path C: full fast pipeline (GPU-resident, 1 readback — best)
@@ -241,7 +241,7 @@ async function computeConesGeometryGpu(
 			coneLengthMeters,
 			neighborLimit: staticTown.overlapCandidates.length / cityCount,
 			cityMatrices,
-			roadAlpha,
+			roadAlphas: roadAlphaRadians,
 			cityLinkAzimuths,
 			cityLinkAlphas,
 			cityLinkOffsets,
@@ -263,7 +263,7 @@ async function computeConesGeometryGpu(
 		await gpuEngine.prepareCombinedRawIntersections!(cityCount, azimuthSampleCount, coneLengthMeters, neighborLimit);
 		const combinedOutput = await gpuEngine.dispatchCombinedRawIntersections!(
 			cityMatrices,
-			roadAlpha,
+			roadAlphaRadians,
 			cityLinkAzimuths,
 			cityLinkAlphas,
 			cityLinkOffsets,
@@ -292,7 +292,7 @@ async function computeConesGeometryGpu(
 	// Path D: staged GPU (separate raw → intersections → final, 3 readbacks)
 	{
 		await gpuEngine.prepareRawCones(cityCount, azimuthSampleCount, coneLengthMeters);
-		const rawOutput = await gpuEngine.dispatchRawCones(cityMatrices, roadAlpha, cityLinkAzimuths, cityLinkAlphas, cityLinkOffsets, cityLinkCounts, attenuationRadians);
+		const rawOutput = await gpuEngine.dispatchRawCones(cityMatrices, roadAlphaRadians, cityLinkAzimuths, cityLinkAlphas, cityLinkOffsets, cityLinkCounts, attenuationRadians);
 
 		const cityPairInvariants = buildCompactPairInvariants(staticTown);
 		await gpuEngine.prepareConeIntersections(

@@ -13,12 +13,14 @@ export interface ConeSettings {
 	angularPrecision: AngularPrecision;
 	visible: boolean;
 	restrictionMode: ConeRestrictionMode;
+	coneLengthKm: number;
 }
 
 export const DEFAULT_CONE_SETTINGS: ConeSettings = {
 	angularPrecision: 15,
 	visible: true,
 	restrictionMode: 'country-and-cones',
+	coneLengthKm: 400,
 };
 
 /** Svelte store that surfaces cone layer settings to the viewport and the IHM menu. */

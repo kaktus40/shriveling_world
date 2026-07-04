@@ -124,7 +124,7 @@ function selectConeAlpha(
 	azimuthRadians: number,
 	options: Pick<RawConePrecomputeOptions, 'shape' | 'attenuationRadians'>,
 ): number {
-	const roadAlpha = dynamicTown.roadAlpha;
+	const roadAlpha = dynamicTown.roadAlphaRadians[cityIndex];
 	if (options.shape === 'road') {
 		return roadAlpha;
 	}
@@ -227,7 +227,7 @@ function validateAlphaOptions(
 		dynamicTown.cityLinkOffsets.length !== cityCount ||
 		dynamicTown.cityFastestTerrestrialAlphaRadians.length !== cityCount ||
 		dynamicTown.cityLinkAzimuthRadians.length !== dynamicTown.cityLinkAlphaRadians.length ||
-		!Number.isFinite(dynamicTown.roadAlpha)
+		dynamicTown.roadAlphaRadians.length !== cityCount
 	) {
 		throw new RangeError('dynamic-town buffers are inconsistent');
 	}

@@ -12,8 +12,8 @@
         "azimuthSampleCount": 36,
         "neighborLimit": 32
       },
-      "oracleDurationMs": 288,
-      "blockPrunedDurationMs": 1474,
+      "oracleDurationMs": 305,
+      "blockPrunedDurationMs": 1395,
       "maxCiseledRimError": 0,
       "blockPrunedFaster": false
     },
@@ -23,8 +23,8 @@
         "azimuthSampleCount": 72,
         "neighborLimit": 32
       },
-      "oracleDurationMs": 1004,
-      "blockPrunedDurationMs": 4069,
+      "oracleDurationMs": 1100,
+      "blockPrunedDurationMs": 4267,
       "maxCiseledRimError": 0,
       "blockPrunedFaster": false
     },
@@ -34,8 +34,8 @@
         "azimuthSampleCount": 180,
         "neighborLimit": 32
       },
-      "oracleDurationMs": 5922,
-      "blockPrunedDurationMs": 18258,
+      "oracleDurationMs": 6185,
+      "blockPrunedDurationMs": 19482,
       "maxCiseledRimError": 0,
       "blockPrunedFaster": false
     },
@@ -45,8 +45,8 @@
         "azimuthSampleCount": 360,
         "neighborLimit": 32
       },
-      "oracleDurationMs": 25702,
-      "blockPrunedDurationMs": 62530,
+      "oracleDurationMs": 26320,
+      "blockPrunedDurationMs": 61664,
       "maxCiseledRimError": 0,
       "blockPrunedFaster": false
     },
@@ -56,8 +56,8 @@
         "azimuthSampleCount": 36,
         "neighborLimit": 100
       },
-      "oracleDurationMs": 785,
-      "blockPrunedDurationMs": 3583,
+      "oracleDurationMs": 809,
+      "blockPrunedDurationMs": 3627,
       "maxCiseledRimError": 0,
       "blockPrunedFaster": false
     },
@@ -67,8 +67,8 @@
         "azimuthSampleCount": 72,
         "neighborLimit": 100
       },
-      "oracleDurationMs": 2918,
-      "blockPrunedDurationMs": 12359,
+      "oracleDurationMs": 3011,
+      "blockPrunedDurationMs": 12427,
       "maxCiseledRimError": 0,
       "blockPrunedFaster": false
     },
@@ -78,8 +78,8 @@
         "azimuthSampleCount": 180,
         "neighborLimit": 100
       },
-      "oracleDurationMs": 18137,
-      "blockPrunedDurationMs": 54294,
+      "oracleDurationMs": 18239,
+      "blockPrunedDurationMs": 56223,
       "maxCiseledRimError": 0,
       "blockPrunedFaster": false
     },
@@ -89,8 +89,8 @@
         "azimuthSampleCount": 360,
         "neighborLimit": 100
       },
-      "oracleDurationMs": 69464,
-      "blockPrunedDurationMs": 187885,
+      "oracleDurationMs": 71218,
+      "blockPrunedDurationMs": 193011,
       "maxCiseledRimError": 0,
       "blockPrunedFaster": false
     }

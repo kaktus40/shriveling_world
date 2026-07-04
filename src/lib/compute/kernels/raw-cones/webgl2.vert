@@ -6,6 +6,7 @@ uniform sampler2D u_cityMatrices;
 uniform sampler2D u_cityLinkAzimuths;
 uniform sampler2D u_cityLinkAlphas;
 uniform sampler2D u_cityLinkRanges;
+uniform sampler2D u_cityBaseAlphas;
 uniform vec4 u_uniforms;
 uniform vec4 u_alphaParams;
 
@@ -35,7 +36,8 @@ float angularDistance(float a, float b) {
 	return min(d, TWO_PI - d);
 }
 
-float interpolateAlpha(int cityIndex, float azimuth, float roadAlpha, float attenuation) {
+float interpolateAlpha(int cityIndex, float azimuth, float attenuation) {
+	float roadAlpha = texelFetch(u_cityBaseAlphas, ivec2(cityIndex, 0), 0).r;
 	vec2 range = texelFetch(u_cityLinkRanges, ivec2(cityIndex, 0), 0).rg;
 	int offset = int(range.r);
 	int count = int(range.g);
@@ -114,11 +116,10 @@ void main() {
 	int sampleIndex = vertexIndex % azimuthSampleCount;
 
 	float azimuthRadians = (float(sampleIndex) * TWO_PI) / float(azimuthSampleCount);
-	float roadAlpha = u_alphaParams.x;
 	float coneLengthMeters = u_uniforms.w;
 	float attenuationRadians = u_alphaParams.y;
 
-	float alphaRadians = interpolateAlpha(cityIndex, azimuthRadians, roadAlpha, attenuationRadians);
+	float alphaRadians = interpolateAlpha(cityIndex, azimuthRadians, attenuationRadians);
 
 	float horizontalLength = coneLengthMeters * cos(alphaRadians);
 	vec4 nedDirection = vec4(

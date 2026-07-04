@@ -12,6 +12,10 @@
 	function setRestrictionMode(value: string): void {
 		coneSettings.update((s) => ({ ...s, restrictionMode: value as 'raw' | 'cones-only' | 'country-only' | 'country-and-cones' }));
 	}
+
+	function setConeLengthKm(value: number): void {
+		coneSettings.update((s) => ({ ...s, coneLengthKm: Math.max(50, Math.min(2000, value)) }));
+	}
 </script>
 
 <section class="cones-panel" aria-label="Cone settings">
@@ -62,6 +66,20 @@
 				<option value={mode}>{mode}</option>
 			{/each}
 		</select>
+	</div>
+
+	<div class="field">
+		<span class="label">Max ray length: {$coneSettings.coneLengthKm} km</span>
+		<p class="hint">Maximum length of each cone ray. Longer rays produce more distant terrain intersections.</p>
+		<input
+			type="range"
+			min="50"
+			max="2000"
+			step="10"
+			data-testid="cone-length-slider"
+			value={$coneSettings.coneLengthKm}
+			oninput={(e) => setConeLengthKm(Number((e.currentTarget as HTMLInputElement).value))}
+		/>
 	</div>
 </section>
 
