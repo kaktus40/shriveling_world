@@ -1,5 +1,10 @@
 # Architecture Du Moteur De Requetes
 
+## TL;DR
+- Canonical query index: [`docs/query/README.md`](README.md)
+- This file is the long-form query engine architecture appendix.
+- `query-controller-contract.md` carries the canonical vocabulary.
+
 Ce document decrit la direction retenue pour le moteur de requetes utilisateur
 de la migration.
 

@@ -762,29 +762,19 @@ reellement present dans cette branche.
 | `app-fluidity-rebuild-plan.md` | Fil rouge de la reprise de la branche orientée fluidité. |
 | `browser-gpu-runtime-stage-matrix.md` | Matrice des stages et de leurs replay minimaux. |
 | `browser-gpu-runtime-notes.md` | Notes de reference sur le runtime browser GPU. |
-| `compute-factorization-strategy.md` | Strategie de factorisation et mutualisation du compute. |
-| `compute-naming-contract.md` | Contrat de vocabulaire canonique des noms. |
-| `cone-intersection-alpha-aware-case-studies.md` | Cas d'usage et validation de l'heuristique alpha-aware. |
 | `cones-pipeline-specification.md` | Cartographie cible du pipeline des cones. |
 | `dataflow-boxes.md` | Schémas des boîtes de flux entre couches. |
 | `dataflow-dataset-to-render.md` | Flux complet du dataset jusqu'au rendu Babylon. |
 | `dataset-change-to-render-runtime.md` | Trace détaillée des replays depuis un changement de dataset. |
-| `detailed_data_cartography.md` | Cartographie détaillée des données et de leurs transformations. |
-| `event-driven-replay-summary.md` | Résumé des règles de replay event-driven. |
 | `final-countries-contract.md` | Contrat canonique de finalisation des pays. |
-| `ihm-project-controls-and-interactions.md` | Document d'IHM pour les interactions projet. |
 | `mapping-report.md` | Rapport de correspondance entre code, flux et documentation. |
 | `precompute-dataflow-cpu-gpu.md` | Flux de precompute entre CPU et GPU. |
 | `pull_request_template.md` | Modèle de contribution. |
 | `query-controller-contract.md` | Contrat canonique du contrôleur de requête. |
 | `query-engine-architecture.md` | Architecture du moteur de requête. |
-| `renderer-evaluation.md` | Critères d'évaluation du renderer. |
 | `scientific-model-alpha-and-dynamic-cones.md` | Modèle scientifique des alpha et des cones dynamiques. |
 | `source-code-structure.md` | Ce document. |
-| `static-town-precompute-architecture.md` | Architecture du precompute statique des villes. |
 | `todo_conformity_cartography.md` | Liste des lots de reprise et de conformité. |
-| `ui-two-panes-modularization.md` | Notes sur la modularisation IHM. |
-| `webgpu-boilerplate-mutualization.md` | Strategie de mutualisation du boilerplate WebGPU. |
 
 ## `docs/diagrams/`
 

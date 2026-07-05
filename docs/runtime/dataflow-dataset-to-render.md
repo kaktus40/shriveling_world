@@ -1,5 +1,10 @@
 Audit: Flux de données — Dataset → Affichage
 
+## TL;DR
+- Canonical runtime overview: [`docs/runtime/README.md`](README.md)
+- This file is the end-to-end trace from dataset ingestion to Babylon meshes.
+- Cone-specific step coupling is now `tPays` + annual alpha dictionary + `tCones` + final geometry.
+
 But: ce document trace la donnée depuis l'import dataset jusqu'aux meshes affichés.
 Il qualifie les formats (type, unité, sens), décrit les étapes (fonctions / kernels), prototypes, sorties attendues et points d'attention (double-buffer, workers).
 
@@ -23,7 +28,7 @@ Les chaînes équivalentes pour les cônes et les courbes sont décrites dans
 - Préparation dataset → PreparedDataset (prepareDataset)
 - StaticTown precompute (city invariants, NED→ECEF matrices)
 - DynamicTown (par année): per-year parameters (road alpha) cached by year
-- Annual cone alpha dictionary: yearlyRoadAlphaRadians is the source contract formalized by T1 as `annualConeAlphaDictionaryByYear`
+- Annual cone alpha dictionary: yearlyRoadAlphaRadians is the source contract formalized by T1 as `annualConeAlphaDictionaryByYear`, with a global compact `terrestrialLinks` vec2 buffer and per-city `cityLinkOffsets` / `cityLinkCounts`
 - RawCones: per-city per-azimuth alpha samples + raw rim positions (ECEF meters)
 - ConeIntersections: scalar `tCones`, winning neighbor indices, distances (meters)
 - FinalCones: finalConeGeometryEcef (Float32Array aligned vec4 per ray) — display-space coordinates (meters), using `tPays + tCones` and shared projection
@@ -72,14 +77,14 @@ Le lot de reecriture est suivi dans
 
 - Dynamic town (per year)
   - computeScientificDynamicTownPrecomputeForYearCpu(merged, timeline, preparedDataset, staticTown, year) -> DynamicTownPrecompute
-    - Produces: scalar roadAlpha, compact citiesDict/cityLinks, destination/azimuth/alpha debug arrays
-    - Provides the annual alpha source later formalized as `annualConeAlphaDictionaryByYear`
+    - Produces: scalar roadAlpha, compact cityLinkOffsets/cityLinkCounts/terrestrialLinks, destination/azimuth/alpha debug arrays
+    - Provides the annual alpha source later formalized as `annualConeAlphaDictionaryByYear`, including the compact `terrestrialLinks` payload and per-city `cityLinkOffsets` / `cityLinkCounts`
    - computeScientificTimeline emits an error diagnostic and clamps any terrestrial mode slower than Road to Road speed before alpha computation.
 
 - Raw cone generation
   - computeRawConePrecomputeCpu(staticTown, dynamicTown, rawConeOptions) -> RawConePrecompute
     - Produces: coneAlphaRadians (radians), rawConeRimEcef (vec4 per ray in meters)
-  - WebGL2/WebGPU raw-cones consume the same compact scientific buffers (`roadAlpha`, `citiesDict`, `cityLinks`) and are checked against the CPU oracle by e2e parity proofs.
+   - WebGL2/WebGPU raw-cones consume the same compact scientific buffers (`roadAlpha`, `cityLinkOffsets`, `cityLinkCounts`, `terrestrialLinks`) and are checked against the CPU oracle by e2e parity proofs.
 
 - Cone intersections
   - runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown, strategy, options) -> ConeIntersectionOraclePrecompute

@@ -28,7 +28,6 @@ Refer to these documents for deep architectural dives:
 | **Project Conformity** | `docs/todo_conformity_cartography.md` |
  | **Data Flow** | `docs/runtime/dataflow-dataset-to-render.md` |
 | **Core Architecture** | `docs/domain/cones-pipeline-specification.md` |
-| **Renderer Evaluation** | `docs/renderer-evaluation.md` |
 
 ## 4. Renderer Integration
 The Babylon.js renderer is a passive consumer of ready-to-display geometry and does not participate in upstream compute. The country finalization follows the historical `GPUComputer.calculate()` persistence model: each GPU profile compiles its shader and allocates its buffers and static topology once per dataset (`prepare*Context`), then only rewrites uniforms and re-dispatches on replay (`run*Pass`). The result is currently read back to a `Float32Array` and injected with `updateVerticesData`.

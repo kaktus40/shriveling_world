@@ -1,5 +1,10 @@
 # Final Curves Flow
 
+## TL;DR
+- Canonical domain index: [`docs/domain/README.md`](README.md)
+- Curves are the year-keyed replay counterpart to countries and cones.
+- Keep this file as the curve finalization appendix.
+
 This document tracks the curve path from dataset ingestion to Babylon mesh
 consumption.
 

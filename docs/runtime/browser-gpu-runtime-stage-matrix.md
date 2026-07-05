@@ -1,5 +1,10 @@
 # Browser GPU Runtime Stage Matrix
 
+## TL;DR
+- Canonical runtime index: [`docs/runtime/README.md`](README.md)
+- This is the replay matrix appendix for stage-to-input contracts.
+- It should stay aligned with the dataset-to-render flow.
+
 This document is the operational matrix for the browser GPU runtime used by
 `workspace` and `app`.
 
@@ -137,6 +142,8 @@ flow:
   `roadAlphaRadians`, `cityLinkOffsets`, `cityLinkCounts`,
   `cityLinkDestinationIndexes`, `cityLinkAzimuthRadians`,
   `cityLinkAlphaRadians`, `cityFastestTerrestrialAlphaRadians`.
+- the annual cone-alpha dictionary consumed by GPU profiles should expose a
+  compact `terrestrialLinks` vec2 buffer plus `cityLinkOffsets` / `cityLinkCounts` per city.
 - the curve pipeline now exposes `final-curves-precompute` as its visible final
   stage, while the internal kernel folder can remain focused on curve geometry.
 - the curve parameters already live in a year-keyed cache on the CPU precompute

@@ -1,5 +1,10 @@
 # Dataset Change To Render Runtime
 
+## TL;DR
+- Canonical runtime index: [`docs/runtime/README.md`](README.md)
+- This is the replay-path appendix for dataset changes.
+- Keep it consistent with the stage matrix and the dataset-to-render flow.
+
 This document traces the runtime path from a dataset change to the visible
 rendering of cones, curves, and country geometries.
 
@@ -360,4 +365,3 @@ The country path is now fully represented by `final-countries`.
 - [Browser GPU runtime notes](browser-gpu-runtime-notes.md)
 - [Browser GPU runtime stage matrix](browser-gpu-runtime-stage-matrix.md)
 - [Precompute dataflow CPU/GPU](precompute-dataflow-cpu-gpu.md)
-- [Event-driven replay summary](../project/event-driven-replay-summary.md)

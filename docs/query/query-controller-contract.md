@@ -1,5 +1,10 @@
 # Query Controller Contract
 
+## TL;DR
+- Canonical query index: [`docs/query/README.md`](README.md)
+- This file is the short contract appendix for the controller boundary.
+- Keep it aligned with `query-engine-architecture.md`.
+
 This document fixes the canonical vocabulary for the application query orchestration layer.
 
 ## Scope

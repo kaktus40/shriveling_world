@@ -28,7 +28,7 @@ Refondre le pipeline de rendu des cônes pour :
 ### T1 — tPays + dictionnaire annuel des alphas (Étape 2)
 
 - [ ] Implémenter `computeTpaysCpu()` dans `src/lib/compute/cpu/country-ray-cast.ts`
-- [ ] Formaliser `annualConeAlphaDictionaryByYear` à partir de `preparedDataset.yearlyRoadAlphaRadians`
+- [ ] Implémenter `annualConeAlphaDictionaryByYear` à partir de `preparedDataset.yearlyRoadAlphaRadians` sous forme de `roadAlpha` + `terrestrialLinks` compact vec2 + `cityLinkOffsets` / `cityLinkCounts` par ville
 - [ ] Écrire les tests unitaires CPU (`tests/unit/compute/country-ray-cast.test.ts`)
 - [ ] Écrire les tests unitaires du dictionnaire annuel des alphas
 - [ ] Créer le shader WebGPU `country-ray-cast/webgpu.wgsl`
@@ -45,6 +45,7 @@ Refondre le pipeline de rendu des cônes pour :
 ### T2 — tCones scalaire (Étape 2Bis)
 
 - [ ] Dépend de T1: `tPays` + `annualConeAlphaDictionaryByYear`
+- [ ] Ne pas démarrer T2 tant que `annualConeAlphaDictionaryByYear` n'est pas effectivement disponible en code
 
 - [ ] Modifier `cone-intersections/webgpu.wgsl` : sortie `array<f32>`, `stability_limit` → uniform
 - [ ] Modifier `cone-intersections/webgl2.vert` : idem

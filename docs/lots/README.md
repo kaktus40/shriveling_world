@@ -16,4 +16,3 @@ Project backbone: [App Fluidity Rebuild Plan](../project/app-fluidity-rebuild-pl
 ## Historical / Architecture Lots
 
 - [Lot R — Compute ↔ Rendering Unification](lot-r-specification.md)
-- [Next Cone Benchmark And Rendering Lot](next-lot-cone-benchmark-and-rendering.md)

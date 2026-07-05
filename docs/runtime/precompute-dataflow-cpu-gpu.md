@@ -1,5 +1,10 @@
 # Cheminement Des Donnees: Reseau Lossless, Precalcul, Compute Et Affichage
 
+## TL;DR
+- Canonical runtime index: [`docs/runtime/README.md`](README.md)
+- This is the CPU/GPU precompute chain appendix.
+- Keep it aligned with the dataset-to-render flow, not duplicated with it.
+
 Ce document resume le cheminement cible des donnees depuis l'agregation du reseau lossless jusqu'a l'affichage des cones et des courbes.
 
 Le detail des contrats runtime, des caches et des regles de replay est traite dans:

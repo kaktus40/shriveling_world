@@ -4,7 +4,7 @@
 
 - One canonical project document, this file.
 - One cone lot chain: `T1 = tPays + annual alpha dictionary`, `T2 = tCones scalar`, `T3 = final cone geometry`, `T4 = parity`, `T5 = cleanup`.
-- The yearly alpha source already exists as `preparedDataset.yearlyRoadAlphaRadians`; T1 formalizes it as `annualConeAlphaDictionaryByYear`.
+- The yearly alpha source already exists as `preparedDataset.yearlyRoadAlphaRadians`; T1 implements the concrete `annualConeAlphaDictionaryByYear` contract as a global `terrestrialLinks` buffer plus per-city `cityLinkOffsets` and `cityLinkCounts` before any T2 work starts.
 - The cone runtime must only consume inputs produced by earlier lots.
 - Other `docs/project/*.md` files are appendices and should point back here.
 
@@ -148,13 +148,11 @@ The shared surface between profiles is intentionally limited to:
 - the CPU oracle, which is the single source of truth for numerical parity;
 - the Babylon adapter input contract (one `Float32Array` per object family).
 
-This amends the migration's `compute-factorization-strategy.md`, which pushed
-for a unified GPU contract. The rebuild favors a thinner shared layer and
-profile-local implementations, because the objective is reactivity, not
-backend symmetry. The only thing that must stay symmetric across profiles is
-the replay boundary: a given interaction must re-enter at the same logical
-stage regardless of the active profile, and Babylon must receive updated
-geometry within the same frame budget.
+This favors a thinner shared layer and profile-local implementations, because
+the objective is reactivity, not backend symmetry. The only thing that must
+stay symmetric across profiles is the replay boundary: a given interaction must
+re-enter at the same logical stage regardless of the active profile, and
+Babylon must receive updated geometry within the same frame budget.
 
 ## Rebuild Phases
 

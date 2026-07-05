@@ -1,5 +1,10 @@
 # Improvement Paths (Cone Pipeline & Benchmarks)
 
+## TL;DR
+- Canonical reports index: [`docs/reports/README.md`](README.md)
+- Current focus: cone pipeline throughput, readback stalls, and app-level benchmark splits.
+- Keep this file as a living backlog, not as a second source of truth for the lot order.
+
 ## Current State
 
 | Benchmark | Dataset | Cities | Samples/Year | NeighborLimit | CPU | WebGL2 | WebGPU |

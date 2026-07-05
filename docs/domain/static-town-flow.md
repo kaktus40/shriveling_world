@@ -1,5 +1,10 @@
 # Static Town Flow
 
+## TL;DR
+- Canonical domain index: [`docs/domain/README.md`](README.md)
+- Static-town produces the reusable city invariants for cones and curves.
+- This is the upstream contract before yearly replay.
+
 This document tracks the static-town path from dataset preparation to the
 reusable city invariants consumed by the later replay stages.
 

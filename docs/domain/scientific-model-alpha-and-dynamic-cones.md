@@ -185,7 +185,7 @@ le bord du cone. Le sommet n'est pas duplique puisqu'il est deja disponible
 dans la colonne de translation de la matrice NED vers ECEF.
 
 Les profils WebGL2 et WebGPU consomment le meme contrat compact que le CPU:
-`roadAlpha`, `citiesDict` et `cityLinks`. Les preuves e2e comparent les sorties
+`roadAlpha`, `cityLinkOffsets`, `cityLinkCounts` et `terrestrialLinks`. Les preuves e2e comparent les sorties
 raw-cones GPU au CPU oracle, y compris le passage circulaire `0/2 PI` et le cas
 d'une ville sans lien.
 
@@ -285,19 +285,22 @@ Pour chaque annee du span historique:
 Le format cible reprend la distinction `toBabylon`:
 
 - `roadAlpha` est un scalaire annuel issu du mode `Road`;
-- `cityLinks` est un tableau compact de paires `(azimuthRadians, alphaRadians)`;
-- `citiesDict` est un tableau compact de bornes par ville.
+- `terrestrialLinks` est un tableau compact de paires `(azimuthRadians, alphaRadians)`;
+- `cityLinkOffsets` et `cityLinkCounts` décrivent les tranches par ville selon le contrat exposé.
 
 ```ts
 interface DynamicTownPrecompute {
   year: number;
   roadAlpha: number;
 
-  // (firstLinkIndex, lastLinkIndex), inclusive, or (-1, -1) when no link exists.
-  citiesDict: Float32Array;
+  // Per-city start indices into terrestrialLinks.
+  cityLinkOffsets: Uint32Array;
+
+  // Per-city number of consecutive (azimuthRadians, alphaRadians) pairs.
+  cityLinkCounts: Uint32Array;
 
   // Interleaved (azimuthRadians, alphaRadians) pairs.
-  cityLinks: Float32Array;
+  terrestrialLinks: Float32Array;
 
   cityFastestTerrestrialAlphaRadians: Float32Array;
 }
@@ -306,13 +309,13 @@ interface DynamicTownPrecompute {
 Lecture d'une liste:
 
 ```ts
-const first = citiesDict[cityIndex * 2];
-const last = citiesDict[cityIndex * 2 + 1];
+const first = cityLinkOffsets[cityIndex];
+const count = cityLinkCounts[cityIndex];
 
-if (first >= 0) {
-  for (let index = first; index <= last; index += 1) {
-    const azimuth = cityLinks[index * 2];
-    const alpha = cityLinks[index * 2 + 1];
+if (count > 0) {
+  for (let index = first; index < first + count; index += 1) {
+    const azimuth = terrestrialLinks[index * 2];
+    const alpha = terrestrialLinks[index * 2 + 1];
   }
 }
 ```
@@ -328,7 +331,8 @@ Le profil CPU de reference est implemente dans
 - `computeScientificTimeline` produit les vitesses/alphas annuels, signale les
   modes terrestres plus lents que Road et les clamp a la vitesse Road;
 - `computeScientificDynamicTownPrecomputeForYearCpu` produit le paquet annuel
-  scientifique a partir du merge relationnel et de la timeline;
+  scientifique a partir du merge relationnel et de la timeline, puis expose les
+  bornes par ville pour le contrat GPU;
 - les arêtes scientifiques actives sont parcourues une seule fois par annee et
   emettent les deux sens;
 - les modes non terrestres sont exclus des liens de cone;
@@ -357,21 +361,21 @@ La passe suivante est implementee dans
 `toBabylon/prepareDynamicTownGeometry` produit une borne de fin ressemblant a
 une borne exclusive, mais le shader historique la parcourt comme une borne
 inclusive. Il avance ensuite avec `oldPos = newPos + 1` sans inserer de valeur
-dans `cityLinks`.
+dans `terrestrialLinks`.
 
 Cela cree des lectures hors plage logique et des trous entre villes. Le bug est
 masque dans `toBabylon` car le bloc consommant les liens est commente dans
 `rawCones.frag`.
 
-La migration garde le nommage compact `citiesDict` / `cityLinks`, mais corrige
-explicitement la borne finale:
+La migration garde le nommage compact `cityLinkOffsets` / `cityLinkCounts` / `terrestrialLinks`, mais corrige
+explicitement la représentation par ville:
 
 ```ts
-first = cursor;
-last = cursor + count - 1;
+offset = cursor;
+count = numberOfLinks;
 ```
 
-Une ville sans liens utilise `(-1, -1)`.
+Une ville sans liens utilise `count = 0` avec un offset stable.
 
 ## Verifications Necessaires Lors Du Rendu Final
 

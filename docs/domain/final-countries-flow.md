@@ -1,5 +1,10 @@
 # Final Countries Flow
 
+## TL;DR
+- Canonical domain index: [`docs/domain/README.md`](README.md)
+- Country flow is the reference finalization contract for Babylon.
+- It mirrors the cone/curve flow structure but stays country-specific.
+
 This document tracks the country path from dataset ingestion to Babylon mesh
 consumption.
 

@@ -2,16 +2,14 @@
 
 ## TL;DR
 - `compute-framework.md` is the canonical compute architecture overview.
-- `compute-factorization-strategy.md` explains the design direction.
-- `webgpu-boilerplate-mutualization.md` explains the helper layer.
+- It covers the shared contracts and the thin-backend approach.
 
 This directory groups the documentation related to compute stack simplification and mutualization.
 
 Recommended reading order:
 
 1. [Source Code Structure](../project/source-code-structure.md)
-2. [Compute Factorization Strategy](compute-factorization-strategy.md)
-3. [WebGPU Boilerplate Mutualization](webgpu-boilerplate-mutualization.md)
+2. [Compute Framework](compute-framework.md)
 
 Related runtime documents:
 
@@ -21,6 +19,5 @@ Related runtime documents:
 
 Notes:
 
-- The factorization strategy explains the architectural direction.
-- The WebGPU boilerplate document explains the concrete helper layer.
+- The compute framework explains the architectural direction and helper boundaries.
 - The runtime documents explain how those helpers fit into the replay model.

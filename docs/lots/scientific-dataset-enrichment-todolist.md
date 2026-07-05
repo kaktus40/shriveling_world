@@ -119,8 +119,8 @@ Expected tests:
 - [x] Equivalently, keep the minimum alpha for that destination.
 - [x] Report terrestrial speeds below Road as errors and clamp them to Road speed before alpha computation.
 - [x] Sort each city link list by azimuth.
-- [x] Build compact `cityLinks` as interleaved `(azimuth, alpha)` pairs.
-- [x] Build compact `citiesDict` as inclusive `(first, last)` bounds, or `(-1, -1)` when empty.
+- [x] Build compact `terrestrialLinks` as interleaved `(azimuth, alpha)` pairs.
+- [x] Build compact `cityLinkOffsets` / `cityLinkCounts` per city, with `count = 0` when empty.
 
 Expected tests:
 
@@ -129,12 +129,12 @@ Expected tests:
 - [x] Inactive edges do not affect a year.
 - [x] Non-terrestrial modes do not deform cones.
 - [x] Multi-mode same-destination links keep max speed / min alpha.
-- [x] `cityLinks` and `citiesDict` match compact buffer contracts.
+- [x] `terrestrialLinks`, `cityLinkOffsets`, and `cityLinkCounts` match compact buffer contracts.
 
 ## S6 — Raw Cones CPU/WebGL2/WebGPU
 
 - [x] Keep CPU raw-cones as the profile-specific oracle implementation.
-- [x] Feed raw cones with `roadAlpha`, `citiesDict`, and `cityLinks`.
+- [x] Feed raw cones with `roadAlpha`, `cityLinkOffsets`, `cityLinkCounts`, and `terrestrialLinks`.
 - [x] Use circular `mod` interpolation around 0 / 2 PI.
 - [x] Apply attenuation fallback to `roadAlpha`.
 - [x] Generate local NED rim points with historical formula.
@@ -174,7 +174,7 @@ Expected tests:
 - [x] Update benchmarks and e2e coverage for scientific preparation stages.
 - [x] Keep this checklist current as implementation progresses.
 - [x] Add a small historical-format fixture for numeric non-regression.
-- [x] Snapshot `roadCode`, `span`, `maxSpeedPerYear`, `roadAlpha`, `cityLinks`, and `citiesDict`.
+- [x] Snapshot `roadCode`, `span`, `maxSpeedPerYear`, `roadAlpha`, `terrestrialLinks`, `cityLinkOffsets`, and `cityLinkCounts`.
 - [x] Run `npm run validate`.
 - [x] Run `npm run test:units`.
 - [x] Run cone benchmark after GPU implementation lots.

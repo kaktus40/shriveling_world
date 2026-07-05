@@ -13,4 +13,3 @@ Recommended reading order:
 1. [Mapping Report](mapping-report.md)
 2. [TODO Conformity Cartography](todo-conformity-cartography.md)
 3. [Improvement Paths](improvement-paths.md)
-4. [Detailed Data Cartography](detailed-data-cartography.md)

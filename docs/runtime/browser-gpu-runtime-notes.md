@@ -1,5 +1,10 @@
 # Browser GPU Runtime Notes
 
+## TL;DR
+- Canonical runtime index: [`docs/runtime/README.md`](README.md)
+- This is a notes appendix for browser GPU behavior.
+- Keep it short and implementation-oriented.
+
 This document captures the runtime expectations for the browser GPU backends
 used by the application and workspace surfaces.
 

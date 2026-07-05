@@ -12,7 +12,9 @@ Référence de planification: [`docs/lots/lot-t-cone-pipeline-rewrite.md`](../lo
 type AnnualConeAlphaDictionary = {
   [year: number]: {
     roadAlpha: number;
-    cityAzimuthAlphaCompact: Float32Array; // ville x azimut -> alpha
+    terrestrialLinks: Float32Array; // compact vec2 buffer: ordered (azimuthRadians, alphaRadians) pairs for terrestrial transport edges
+    cityLinkOffsets: Uint32Array; // per-city start index into terrestrialLinks
+    cityLinkCounts: Uint32Array; // per-city number of (azimuth, alpha) pairs
   };
 };
 
@@ -100,7 +102,8 @@ Entrées nommées:
 Traitement attendu:
 
 - calculer `roadAlpha` pour l'année choisie;
-- calculer le tableau compact `ville x azimut -> alpha`;
+- calculer la liste ordonnée des couples `(azimutRadians, alphaRadians)` pour les edges de transport terrestre entre deux villes dans un buffer compact vec2;
+- calculer, pour chaque ville, `cityLinkOffsets` et `cityLinkCounts` afin de retrouver ses alphas terrestres sans taille prédéfinie;
 - produire un dictionnaire indexé par année;
 - préparer l'étape 2Bis sans faire le calcul des `tCones`.
 
@@ -112,7 +115,16 @@ Note de cadrage:
 Sorties nommées:
 
 - `annualConeAlphaDictionaryByYear[year].roadAlpha`
-- `annualConeAlphaDictionaryByYear[year].cityAzimuthAlphaCompact`
+- `annualConeAlphaDictionaryByYear[year].terrestrialLinks`
+- `annualConeAlphaDictionaryByYear[year].cityLinkOffsets`
+- `annualConeAlphaDictionaryByYear[year].cityLinkCounts`
+
+Note de structure:
+
+- `terrestrialLinks` est le buffer compact global des couples `(azimutRadians, alphaRadians)`;
+- `cityLinkOffsets` pointe le premier couple `vec2` de chaque ville dans `terrestrialLinks`;
+- `cityLinkCounts` indique le nombre de couples `vec2` consommables pour chaque ville;
+- ces deux buffers permettent aux profils GPU de traiter un nombre variable de liens terrestres par ville sans structure dynamique.
 
 Correspondance code actuelle:
 
@@ -228,7 +240,7 @@ flowchart TD
   A[Étape 1 - Ingestion] --> B[Étape 2 - Enrichissement]
   B --> B1[2.1 Static enrichment\nstaticTown]
   B --> B2[2.2 tPays\nannualTPaysByYear]
-  B --> B3[2.3 Annual alpha dictionary\nroadAlpha + cityAzimuthAlphaCompact]
+  B --> B3[2.3 Annual alpha dictionary\nroadAlpha + terrestrialLinks + cityLinkOffsets + cityLinkCounts]
   B3 --> C[Étape 2Bis - Annual tCones cache]
   B1 --> C
   C --> C1[raw-cones pass\nrayons NED]

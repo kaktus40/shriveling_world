@@ -1,6 +1,11 @@
 Mapping docs/ → code source
 ================================
 
+## TL;DR
+- Canonical reports index: [`docs/reports/README.md`](README.md)
+- This file maps docs to concrete code evidence.
+- Use it as a validation appendix, not as a planning source.
+
 Résumé
 -----
 Ce document cartographie les exigences des documents source (docs/) vers les fichiers et fonctions concrètes du worktree migration. Il liste preuves d'implémentation, écarts observés et actions recommandées, avec focus sur app et workspace (persistence GPU, passes alimentées, déclencheurs événementiels).
@@ -45,7 +50,6 @@ Gaps/actions:
 - Tests de readback pour vérifier que uniforms/buffers contiennent les valeurs attendues après write.
 - Valider bind group layouts / indices et contrats des buffers.
 
-3) docs/project/ihm-project-controls-and-interactions.md
 ------------------------------------------------
 Exigences clés:
 - Répartition app ↔ workspace des contrôles

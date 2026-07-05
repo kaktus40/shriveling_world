@@ -1,5 +1,10 @@
 # Compute Framework
 
+## TL;DR
+- Canonical compute index: [`docs/compute/README.md`](README.md)
+- This document explains the shared compute contract and the country kernel pattern.
+- The cone runtime should follow the same shared-contract / thin-backend structure.
+
 Framework unifié pour les passes de calcul GPU (WebGPU et WebGL2) hébergées sur
 le moteur Babylon de rendu. Conçu pour le kernel `final-countries` et extensible
 aux futurs kernels (cones, curves).
