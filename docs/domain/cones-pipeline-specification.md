@@ -243,3 +243,10 @@ flowchart TD
 - les profils GPU utilisent l'algorithme bidirectionnel.
 - la projection finale doit etre mutualisee entre pays, cones et courbes.
 - les chemins historiques multiples doivent converger vers cette cartographie.
+
+## Validation Et Benchmarks
+
+- les tests e2e Playwright doivent couvrir un chemin réduit de parité pays et un chemin réduit de parité cônes;
+- le benchmark applicatif doit séparer les matrices pays et cônes;
+- les benchmarks dédiés doivent rester explicites: `app-profile-benchmark`, `cone-benchmark`, `cone-intersection-benchmark`;
+- la validation cible inclut `npm run test:e2e`, `npm run benchmark:e2e` et `npm test`.

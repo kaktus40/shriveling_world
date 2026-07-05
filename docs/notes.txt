@@ -1,0 +1,40 @@
+remarques générales qui s'appliquent à tous les shaders (vert ou wgsl): il faut bien mieux tracer les uniformes et indiquer en commentaires la structure attendue avec le détail; il faut controler toutes les fonctions annexes employées dans tous les shaders et s'assurer de leur signature et du traitement attendu. Pour moi le pseudo code est le suivant:
+ 1 on identifie la ville, et le rayon concerné;
+ 2 on calcule l'alpha du rayon concerné (depuis le tableau des alpha, de alphaRoad et du rayon considérés), on récupère la distance minimale tPays imposée par les frontières des pays pour le rayon concernée, on récupère la distance minimale tCones imposée par les intersections de cônes; Les deux données doivent donc être transmises au préalable;
+ 3 on prend en compte la contrainte de limitation pour en déduire les coordonnées sommetRayon:
+   a) pas de limitation : les coordonnées sommetRayon sont égales à rim_ecef;
+   b) limitation par frontières des pays : la distance (ville-rim_ecef) doit être restreinte par tPays;
+   c) limitation par intersection des cônes : la distance (ville-rim_ecef) doit être restreinte par tCones;
+   d) limitation par intersection des cônes et frontières des pays : la distance (ville-rim_ecef) doit être restreinte par le minimum de tPays et tCones;
+ 4 les coordonnées sommetRayon exprimées dans le repère ECEF doivent être exprimées dans les coordonnées géodésiques pour en déduire les coordonnées UVs (voir le code pour les pays) qui forment la première sortie de ce pseudo code; 
+ 5 On prend en compte la configuration de projection (comme pour les pays) pour en déduire les coordonnées à afficher qui forment la deuxième sortie de ce pseudo-code; Il faudra certainement mutualisé cette fonctionnalité qui est commune aux pipeline de pays, de cônes et de courbes!
+Il faudra certainement mettre en conformité le profil Webgl2 et le profil CPU pour respecter ce pseudo code.
+
+
+précision: l'étape 1 avec Country ray-cast nécessite que le pipeline des pays soit suffisamment avancé pour avoir les frontières de chaque pays. Dans le code historique, j'identifiais à quel pays appartenait la ville (information d'enrichissement des villes) puis dans une seule passe de webGL2, en donnant en entrée les frontières des pays et les villes, je récupérais un tableau Villes X azimuts tPays;
+La gestion du différé n'est pas la bonne quelque soit le profil choisi le traitement des dataset se fait en 3 étapes et demi pour avoir un rendu à l'écran le plus fluide possible pour les 3 pipelines pays, courbes et cônes:
+ étape 1: ingestion des fichiers csv et geojson. À la fin de cette étape on a la liste des coordonnées des frontières de pays et un réseau de villes et de moyens de transport;
+ étape 2 enrichissement des données. Au cours de cette étape:
+  - on tient à jour les meshs babylonJs nécessaires pour l'affichage des 3 familles d'objets
+  - pour le pipeline de pays, on densifie les sommets des pays pour une projection 3D plus fidèle, on définit une face inférieur des pays pour extrusion, on définit UVs de chaque sommet car ils ne bougent pas, on prépare la fonction qui va définir le tPays buffer;
+  - pour le pipeline de cones, on définit les invariants géométriques du modèles (statiques et dynamiques par rapport aux années). Entre autre on ressort de cette étape le tableau représentant les matrices de transformations NED->ECEF, le tableau des (azimuts, distances angulaires,...) ville A x ville B, les k plus proches voisins répartis angulairement et par distance, les limites par angles imposées par les frontières du pays pour chaque ville, la détermination de alpha road et couples (azimut, alpha) pour chaque ville correspondant aux edges définis dans les csv...Alpha et couples (azimut,alpha) par ville sont mis en dictionnaire dont la clé est l'année.
+  - pour le pipeline des courbes, on détermine les invariants géométriques (points P et Q) et un dictionnaire annuel d'invariant; 
+  étape 2Bis: pour améliorer la fluidité de l'application et en arrière plan, on calcule  par année à partir du dictionnaire défini précédement les tCones spécifiques à une ville, un rayon et une année et on les mets dans un cache annualisé
+  étape 3: on calcule les vertex finaux prêt à être transmis aux meshs babylonJs:
+   - pour le pipeline des pays, on prend en compte les évènements d'extrusion et de configuration de projection pour mettre à jour les sommets des pays qui sont ensuite transmis aux mesh babylonJs idoines.
+  - pour le pipeline des cônes, on prend en compte les événements  de configuration de projection, de limitation des cônes, atténuation, longueur des cônes pour mettre à jour les sommets des cônes  ainsi que les coordonnées UVs qui sont ensuite transmis aux mesh babylonJs idoines.
+  - pour le pipeline des courbes, on part du dictionnaire d'invariant annualisé pour mettre à jour les sommets des courbes qui sont ensuite transmis aux mesh babylonJs idoines
+L'évenement de changement d'année impose la récupération de données mise en cache pour les courbes et les cônes pour rejouer l'étape 3.
+
+
+Pour tPays on calcule sur GPU pour les profils GPU, sur CPU pour le profil CPU. Je rappelle que le profile CPU est présent à but de test et d'oracle.
+Les courbes utiliseront aussi project_display comme dans le code historique.
+ECEF_TO_APP_SCALE supprimé et définir un facteur d'échelle qui sera à la main de l'utilisateur. Celà signifie que c'est un nouvel événement à gérer qui impose le replay de l'étape 3!
+L'ordre d'implémentation doit suivre l'ordre des étapes: Implémenter tPays dans Étape 2 puis Modifier Étape 2Bis (intersections → tCones scalaire) puis Créer le WGSL combined-raw-final (Étape 3) avec projection mutualisée puis Mettre en conformité CPU et WebGL2 puis refactoriser et nettoyer le code mort. À chaque étape, il faut mettre à jour les tests, les enrichir éventuellement, mettre à jour la documentation et commiter.
+
+
+
+Pour le format des frontières en GPU détermine la solution la plus efficiente, dans le code historique j'avais fait d'une manière, mais si tu as des solutions meilleures je suis preneur (tu expliqueras au préalable). Il n'y a pas de problème si une ville est proche de la frontière. Les rayons en direction de la frontière proches seront quasiment nuls dans ce cas mais celà ne dérange pas la modélisation finale.
+Pour Étape 2 — tCones scalaire (Étape 2Bis) il faut que stability_limit  soit aussi à la main de l'utilisateur avec un rejeu depuis l'étape 2bis. Pour tous les nouveaux événements identifiés, il faut les prendre en compte dans l'IHM.
+Dans le code surtout celui des shaders, il faut absolument détaillés en commentaire le contenu des entrées et uniforms.
+

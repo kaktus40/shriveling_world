@@ -4,7 +4,7 @@ This document tracks the cone path from dataset ingestion to Babylon mesh
 consumption.
 
 It mirrors the country flow and provides the cone-specific contract that the
-runtime matrix and replay rules should follow.
+runtime matrix, replay rules, e2e coverage, and benchmark gates should follow.
 
 ## Flow Diagram
 
@@ -18,23 +18,28 @@ runtime matrix and replay rules should follow.
 | Prepared dataset | Ingested source data | Static dataset summary | CPU only | No kernel | No kernel | Produces stable city and edge indices. |
 | Static town precompute | Prepared dataset | Static town invariants | CPU only | No kernel | No kernel | Builds the persistent spatial invariants reused downstream. |
 | Dynamic town precompute | Static town invariants, selected year | Year-keyed dynamic cache | CPU only | No kernel | No kernel | Keeps a yearly cache of alpha and road state. |
-| Raw cones precompute | Dynamic cache, cone parameters | Raw cone buffers | Yes, when accelerated | Yes, via native shader path when available | Yes, via native shader path when available | Computes the yearly cone basis and feeds the ciseled pass. |
-| Cone intersections precompute | Raw cones, heuristic inputs | Ciseled rim cache | Yes, when accelerated | Yes, when profile supports it | Yes, when profile supports it | Produces the annual ciseled rim and cacheable pruning data. |
-| GeoJSON boundary precompute and raycast | GeoJSON boundary contract, azimuth samples | Boundary buffers | CPU only | No kernel | No kernel | Decides the country clipping mask used by the final emission. |
-| Final cones kernel | Ciseled rim cache, boundary buffers, projection pair, restriction mode | Render-ready cone vertices | Yes | Yes, via `runWebGl2FinalConePass` | Yes, via `runWebGpuFinalConePass` | Only the final render vertices are replayed; stable topology stays frozen. |
+| Step 2: Cone enrichment | Prepared dataset, selected year | `annualConeAlphaDictionaryByYear` + `annualTPaysByYear` | CPU only | No kernel | No kernel | Produces annual alpha and country-limit inputs. |
+| Step 2Bis: Annual cone cache | Static invariants, annual alpha dictionary, stability limit | `AnnualTConesCache[year]` | Exhaustive oracle | Bidirectional only | Bidirectional only | Computes scalar `tCones` per city and azimuth. |
+| Step 3: Final cone geometry | Annual alpha, `tPays`, `tCones`, projection, user scale | Render-ready cone vertices, UVs, display positions | Yes | Yes | Yes | Uses the shared projection helpers and the unified final geometry contract. |
 | Babylon cone adapter | Final cone output | Babylon meshes | No kernel | No kernel | No kernel | Injects the final vertices into one mesh per cone. |
 
 ## Replay Rules
 
 - Dataset change: replay from ingestion.
-- Year change: replay from `raw-cones-precompute` unless the yearly cache is
-  already warm, then continue through the final stages.
-- Projection change: replay `final-cones`.
-- Projection-parameter change: replay `final-cones`.
-- Global restriction mode change: replay `final-cones`.
-- Boundary toggle change: replay `final-cones`.
-- Cone intersection heuristic change: replay `cone-intersections-precompute`
-  and downstream stages.
+- Year change: replay from Step 2, then Step 2Bis if the yearly cache is not warm, then Step 3.
+- Projection change: replay Step 3.
+- Projection-parameter change: replay Step 3.
+- Global restriction mode change: replay Step 3.
+- Boundary toggle change: replay Step 3.
+- `stabilityLimit` change: replay Step 2Bis and Step 3.
+- Cone intersection heuristic change: replay Step 2Bis and downstream stages.
+
+## Validation And Benchmarks
+
+- Reduced e2e must prove cone visibility and replay behavior on at least WebGL2.
+- Parity e2e must compare CPU oracle, WebGL2, and WebGPU on the reduced dataset when available.
+- `benchmark/e2e` must keep `app-profile-benchmark`, `cone-benchmark`, and `cone-intersection-benchmark` explicit.
+- `app-profile-benchmark` should separate country and cone matrices.
 
 ## Files Involved
 

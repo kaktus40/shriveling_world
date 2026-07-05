@@ -2,7 +2,7 @@
 
 ## Context
 
-The cone pipeline now has CPU, WebGL2, WebGPU, and WebGL2 combined paths covered by dedicated benchmarks. Cones are visible by default in the app. Intersection debug metadata is no longer produced in production paths and remains available for benchmark/debug validation through explicit options.
+The cone pipeline now has CPU, WebGL2, WebGPU, and combined paths covered by dedicated benchmarks. Cones are visible by default in the app. Intersection debug metadata is no longer produced in production paths and remains available for benchmark/debug validation through explicit options.
 
 The latest benchmark suite includes:
 
@@ -27,6 +27,12 @@ The report should expose two separate synthesis matrices:
 - `Cone Pipeline Matrix`: rows are cone steps/substeps, columns are profiles.
 
 Each matrix cell contains the measured duration in milliseconds. The minimum duration per row must be highlighted.
+
+The reduced e2e coverage should gate the same split:
+
+- country replay on the reduced dataset;
+- cone replay on the reduced dataset;
+- profile switch behavior where the active compute backend changes.
 
 ### 2. Add Cone Runtime Counters To Viewport
 
@@ -79,6 +85,7 @@ Do not remove the existing dedicated benchmarks:
 
 - `cone-benchmark` remains the stage-level compute benchmark.
 - `cone-intersection-benchmark` remains the algorithm comparison benchmark.
+- `app-profile-benchmark` remains the app-level replay benchmark and must keep the split country/cone matrices.
 
 The app-level benchmark should answer: “does the UI trigger both pipelines and how expensive are they end-to-end?”
 

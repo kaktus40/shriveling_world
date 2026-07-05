@@ -12,8 +12,18 @@ Refondre le pipeline de rendu des cônes pour :
 6. **Rendre `stabilityLimit` paramétrable** par l'utilisateur avec rejeu de l'Étape 2Bis.
 7. **Mettre en conformité** les 3 profils (CPU oracle, WebGL2, WebGPU).
 8. **Éliminer le code mort** : shaders obsolètes (raw-cones, final-cones, combined-raw-intersections), cascade Path A/B/C/D, méthodes dispatch superflues.
+9. **Prévoir la non-régression** via tests e2e Playwright et benchmarks dédiés.
 
 ## Checklist de suivi
+
+### T0 — Validation transverse (e2e + benchmarks)
+
+- [ ] Définir le test e2e réduit de parité `country-ray-cast` (CPU oracle vs WebGL2/WebGPU).
+- [ ] Définir le test e2e `app-cone-pipeline` sur dataset réduit avec visibilité des cônes par défaut.
+- [ ] Garder les benchmarks dédiés `benchmark/cone-benchmark.spec.ts` et `benchmark/cone-intersection-benchmark.spec.ts`.
+- [ ] Vérifier : `npm run test:e2e` passe.
+- [ ] Vérifier : `npm run benchmark:e2e` passe.
+- [ ] Vérifier : `npm test` passe.
 
 ### T1 — tPays (Étape 2)
 
@@ -26,6 +36,7 @@ Refondre le pipeline de rendu des cônes pour :
 - [ ] Écrire le test de parité e2e (`tests/e2e/country-ray-cast-parity.spec.ts`)
 - [ ] Vérifier : `npm run test:units` passe
 - [ ] Vérifier : `npm run test:e2e` passe (profil chrome)
+- [ ] Vérifier : `npm run benchmark:e2e` passe pour le reporting app-level
 - [ ] Vérifier : `npm run validate` passe
 - [ ] Commit `feat(lot-t1): add tPays country ray-cast (CPU/WebGL2/WebGPU)`
 
@@ -39,7 +50,9 @@ Refondre le pipeline de rendu des cônes pour :
 - [ ] Ajouter `stabilityLimit` dans les événements IHM
 - [ ] Adapter `tests/unit/compute/cone-oracle.test.ts`
 - [ ] Adapter `benchmark/cone-intersection-benchmark.spec.ts`
+- [ ] Adapter `benchmark/cone-benchmark.spec.ts`
 - [ ] Vérifier : `npm run test:units` passe
+- [ ] Vérifier : `npm run benchmark:e2e` passe
 - [ ] Vérifier : `npm run validate` passe
 - [ ] Commit `feat(lot-t2): cone intersections output tCones scalar, user stabilityLimit`
 
@@ -54,6 +67,7 @@ Refondre le pipeline de rendu des cônes pour :
 - [ ] Ajouter `userScale` event dans `events.ts`
 - [ ] Vérifier : `npm run test:units` passe
 - [ ] Vérifier : `npm run test:e2e` passe
+- [ ] Vérifier : `npm run benchmark:e2e` passe
 - [ ] Vérifier : `npm run validate` passe
 - [ ] Commit `feat(lot-t3): combined-raw-final WebGPU shader with mutualized projection`
 
@@ -66,6 +80,7 @@ Refondre le pipeline de rendu des cônes pour :
 - [ ] Vérifier : CPU oracle = WebGPU = WebGL2 aux arrondis près
 - [ ] Vérifier : `npm run test:units` passe
 - [ ] Vérifier : `npm run test:e2e` passe
+- [ ] Vérifier : `npm run benchmark:e2e` passe
 - [ ] Vérifier : `npm run validate` passe
 - [ ] Commit `feat(lot-t4): CPU and WebGL2 conform to unified pipeline`
 
@@ -85,6 +100,7 @@ Refondre le pipeline de rendu des cônes pour :
 - [ ] Vérifier : aucune référence à Path A/B/C/D dans le code
 - [ ] Vérifier : `npm run test:units` passe
 - [ ] Vérifier : `npm run test:e2e` passe
+- [ ] Vérifier : `npm run benchmark:e2e` passe
 - [ ] Vérifier : `npm run validate` passe
 - [ ] Commit `refactor(lot-t5): remove dead shaders, paths, and simplify interface`
 
