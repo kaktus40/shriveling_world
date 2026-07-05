@@ -1,5 +1,7 @@
 # Evaluation Differee Du Moteur De Rendu
 
+Canonical project overview: [`docs/project/app-fluidity-rebuild-plan.md`](app-fluidity-rebuild-plan.md). This file is an evaluation appendix, not the project backbone.
+
 ## Statut
 
 La selection definitive du moteur de rendu est differee jusqu'a ce que le

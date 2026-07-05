@@ -7,6 +7,8 @@ This folder contains implementation lots, delivery plans, and acceptance checkli
 - [Lot T — Cone Pipeline Rewrite](lot-t-cone-pipeline-rewrite.md)
 - [Lot S — Scientific Dataset Enrichment Rewrite Checklist](scientific-dataset-enrichment-todolist.md) _(terminé)_
 
+Project backbone: [App Fluidity Rebuild Plan](../project/app-fluidity-rebuild-plan.md)
+
 ## Historical / Architecture Lots
 
 - [Lot R — Compute ↔ Rendering Unification](lot-r-specification.md)

@@ -1,5 +1,7 @@
 # Plan De Modularisation De L Interface En Deux Pans
 
+Canonical project overview: [`docs/project/app-fluidity-rebuild-plan.md`](app-fluidity-rebuild-plan.md). This file is a UI appendix, not the source of truth for lot sequencing.
+
 ## Objectif
 
 Structurer l application en deux pans UI clairement separes afin de rendre le code

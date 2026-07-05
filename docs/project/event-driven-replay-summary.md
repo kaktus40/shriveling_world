@@ -1,5 +1,7 @@
 Event-driven replay — summary
 
+Canonical project overview: [`docs/project/app-fluidity-rebuild-plan.md`](app-fluidity-rebuild-plan.md). This file only summarizes the replay change that was already implemented.
+
 What was implemented
 - Added passFilter option (ComputeOptions.passFilter) to selectively run pipeline stages.
 - Propagated passFilter checks to WebGL2 and WebGPU cone and boundary runners.

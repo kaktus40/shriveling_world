@@ -1,5 +1,7 @@
 # Contrat IHM Du Projet Web Et Rust
 
+Canonical project overview: [`docs/project/app-fluidity-rebuild-plan.md`](app-fluidity-rebuild-plan.md). This file only details control placement and interaction rules.
+
 ## But
 
 Ce document fixe la repartition cible des controles visibles dans l application

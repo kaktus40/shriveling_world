@@ -17,7 +17,11 @@ This folder is organized by documentation domain.
 
 ## Current Priority
 
-The active planning item is the cone pipeline rewrite:
+The active planning item is the cone pipeline rewrite. The canonical project overview is:
+
+- [App Fluidity Rebuild Plan](project/app-fluidity-rebuild-plan.md)
+
+The active delivery references are:
 
 - [Lot T — Cone Pipeline Rewrite](lots/lot-t-cone-pipeline-rewrite.md)
 - [Dataset To Render Flow](runtime/dataflow-dataset-to-render.md)

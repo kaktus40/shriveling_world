@@ -1,5 +1,13 @@
 # App Fluidity Rebuild Plan
 
+## TL;DR
+
+- One canonical project document, this file.
+- One cone lot chain: `T1 = tPays + annual alpha dictionary`, `T2 = tCones scalar`, `T3 = final cone geometry`, `T4 = parity`, `T5 = cleanup`.
+- The yearly alpha source already exists as `preparedDataset.yearlyRoadAlphaRadians`; T1 formalizes it as `annualConeAlphaDictionaryByYear`.
+- The cone runtime must only consume inputs produced by earlier lots.
+- Other `docs/project/*.md` files are appendices and should point back here.
+
 This branch is a clean restart for the operational `app` surface.
 
 The migration branch at `/home/abdou/workspace/shriveling_world_migration` remains

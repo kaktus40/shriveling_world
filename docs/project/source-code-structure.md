@@ -1,5 +1,7 @@
 # Source Code Structure
 
+Canonical project overview: [`docs/project/app-fluidity-rebuild-plan.md`](app-fluidity-rebuild-plan.md). This file is a detailed appendix for code layout only.
+
 Ce document décrit la structure de code source attendue pour la branche de
 reconstruction orientée `app`.
 
