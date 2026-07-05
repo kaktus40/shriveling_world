@@ -4,7 +4,7 @@
 
 Refondre le pipeline de rendu des cônes pour :
 
-1. **Ajouter `tPays`** (contrainte frontière pays par rayon) — Étape 2.
+1. **Ajouter `tPays`** et produire le dictionnaire annuel des alphas — Étape 2.
 2. **Réduire l'intersection au scalaire `tCones`** — Étape 2Bis.
 3. **Créer le shader combiné `combined-raw-final`** en WGSL (Étape 3) qui fusionne raw + final + projection en 1 dispatch.
 4. **Mutualiser la projection** entre pays, cônes et courbes via `shared/projection/`.
@@ -25,10 +25,12 @@ Refondre le pipeline de rendu des cônes pour :
 - [ ] Vérifier : `npm run benchmark:e2e` passe.
 - [ ] Vérifier : `npm test` passe.
 
-### T1 — tPays (Étape 2)
+### T1 — tPays + dictionnaire annuel des alphas (Étape 2)
 
 - [ ] Implémenter `computeTpaysCpu()` dans `src/lib/compute/cpu/country-ray-cast.ts`
+- [ ] Formaliser `annualConeAlphaDictionaryByYear` à partir de `preparedDataset.yearlyRoadAlphaRadians`
 - [ ] Écrire les tests unitaires CPU (`tests/unit/compute/country-ray-cast.test.ts`)
+- [ ] Écrire les tests unitaires du dictionnaire annuel des alphas
 - [ ] Créer le shader WebGPU `country-ray-cast/webgpu.wgsl`
 - [ ] Créer le shader WebGL2 `country-ray-cast/webgl2.vert`
 - [ ] Implémenter le backend WebGPU `webgpu-country-ray-cast.ts`
@@ -38,9 +40,11 @@ Refondre le pipeline de rendu des cônes pour :
 - [ ] Vérifier : `npm run test:e2e` passe (profil chrome)
 - [ ] Vérifier : `npm run benchmark:e2e` passe pour le reporting app-level
 - [ ] Vérifier : `npm run validate` passe
-- [ ] Commit `feat(lot-t1): add tPays country ray-cast (CPU/WebGL2/WebGPU)`
+- [ ] Commit `feat(lot-t1): add tPays and annual alpha dictionary`
 
 ### T2 — tCones scalaire (Étape 2Bis)
+
+- [ ] Dépend de T1: `tPays` + `annualConeAlphaDictionaryByYear`
 
 - [ ] Modifier `cone-intersections/webgpu.wgsl` : sortie `array<f32>`, `stability_limit` → uniform
 - [ ] Modifier `cone-intersections/webgl2.vert` : idem
@@ -57,6 +61,9 @@ Refondre le pipeline de rendu des cônes pour :
 - [ ] Commit `feat(lot-t2): cone intersections output tCones scalar, user stabilityLimit`
 
 ### T3 — Combined raw+final WGSL (Étape 3)
+
+- [ ] Dépend de T1: `tPays`
+- [ ] Dépend de T2: `tCones`
 
 - [ ] Créer `combined-raw-final/webgpu.wgsl` — shader fusionné avec projection mutualisée
 - [ ] Implémenter `prepareCombinedRawFinal` + `dispatchCombinedRawFinal` dans `webgpu-cone.ts`
@@ -133,9 +140,9 @@ La projection est mutualisée : `project_display_from_ecef()` depuis `shared/pro
 
 ## Lotissement
 
-### T1 — tPays (Étape 2)
+### T1 — tPays + dictionnaire annuel des alphas (Étape 2)
 
-**Objectif** : Produire `tPays[cityCount × azimuthSampleCount]` = distance (mètres) de la ville à la frontière de son pays dans chaque direction de rayon.
+**Objectif** : Produire `tPays[cityCount × azimuthSampleCount]` et le dictionnaire annuel des alphas, afin de préparer `tCones`.
 
 **Algorithme** : Ray-cast grand cercle contre les arêtes du polygone du pays (identique au legacy `boundaryAlgebre.frag`).
 
@@ -163,12 +170,13 @@ La projection est mutualisée : `project_display_from_ecef()` depuis `shared/pro
 - WebGPU tPays = CPU tPays à Float32 près.
 - WebGL2 tPays = CPU tPays à Float32 près.
 - Ville en bordure de pays → tPays ≈ 0 pour les rayons vers la frontière (OK, pas de pathologie).
+- Le dictionnaire annuel des alphas est exposé comme contrat nommé `annualConeAlphaDictionaryByYear`.
 
 **Critères d'acceptation** :
 - [ ] `npm run test:units` passe (nouveaux tests inclus).
 - [ ] `npm run test:e2e` passe (nouveau test de parité inclus).
 - [ ] `npm run validate` passe.
-- [ ] Commit `feat(lot-t1): add tPays country ray-cast (CPU/WebGL2/WebGPU)`.
+- [ ] Commit `feat(lot-t1): add tPays and annual alpha dictionary`
 
 ---
 

@@ -5,12 +5,37 @@
       {
         "name": "dataset-load",
         "pipeline": "app",
-        "durationMs": 302
+        "durationMs": 311
+      },
+      {
+        "name": "static-town-precompute",
+        "pipeline": "app",
+        "durationMs": 241
+      },
+      {
+        "name": "dynamic-town-precompute",
+        "pipeline": "cone",
+        "durationMs": 1
+      },
+      {
+        "name": "raw-cones-precompute",
+        "pipeline": "cone",
+        "durationMs": 23
+      },
+      {
+        "name": "cone-intersections-precompute",
+        "pipeline": "cone",
+        "durationMs": 3834
+      },
+      {
+        "name": "final-cones-precompute",
+        "pipeline": "cone",
+        "durationMs": 9
       },
       {
         "name": "country-finalization",
         "pipeline": "country",
-        "durationMs": 9
+        "durationMs": 6
       }
     ],
     "datasetKey": "World_1M",
@@ -19,12 +44,12 @@
       "cityCount": 498,
       "edgeCount": 2987,
       "countryCount": 41,
-      "datasetYearCount": 17,
+      "datasetYearCount": 111,
       "testedYearCount": 0,
       "testedYears": [],
       "angularPrecisionDeg": null
     },
-    "year": null,
+    "year": 2030,
     "projection": "CPU oracle",
     "countryReplayCount": null,
     "coneReplayCount": null,
@@ -37,27 +62,27 @@
       {
         "name": "dataset-load",
         "pipeline": "app",
-        "durationMs": 3375
+        "durationMs": 3801
       },
       {
         "name": "country-year-replay",
         "pipeline": "country",
-        "durationMs": 4763
+        "durationMs": 5140
       },
       {
         "name": "cone-year-replay",
         "pipeline": "cone",
-        "durationMs": 4763
+        "durationMs": 5140
       },
       {
         "name": "country-projection-replay",
         "pipeline": "country",
-        "durationMs": 765
+        "durationMs": 819
       },
       {
         "name": "cone-projection-replay",
         "pipeline": "cone",
-        "durationMs": 765
+        "durationMs": 819
       }
     ],
     "datasetKey": "World_1M",
@@ -66,18 +91,18 @@
       "cityCount": 498,
       "edgeCount": 2987,
       "countryCount": 41,
-      "datasetYearCount": 17,
+      "datasetYearCount": 111,
       "testedYearCount": 5,
       "testedYears": [
-        1955,
-        1960,
-        1965,
-        1970,
-        1975
+        1921,
+        1922,
+        1923,
+        1924,
+        1925
       ],
       "angularPrecisionDeg": null
     },
-    "year": 1975,
+    "year": 1925,
     "projection": "Mercator → Winkel Tripel at 40%",
     "countryReplayCount": 11,
     "coneReplayCount": 8,
@@ -89,27 +114,27 @@
       {
         "name": "dataset-load",
         "pipeline": "app",
-        "durationMs": 4714
+        "durationMs": 5486
       },
       {
         "name": "country-year-replay",
         "pipeline": "country",
-        "durationMs": 5097
+        "durationMs": 5263
       },
       {
         "name": "cone-year-replay",
         "pipeline": "cone",
-        "durationMs": 5097
+        "durationMs": 5263
       },
       {
         "name": "country-projection-replay",
         "pipeline": "country",
-        "durationMs": 944
+        "durationMs": 892
       },
       {
         "name": "cone-projection-replay",
         "pipeline": "cone",
-        "durationMs": 944
+        "durationMs": 892
       }
     ],
     "datasetKey": "World_1M",
@@ -118,18 +143,18 @@
       "cityCount": 498,
       "edgeCount": 2987,
       "countryCount": 41,
-      "datasetYearCount": 17,
+      "datasetYearCount": 111,
       "testedYearCount": 5,
       "testedYears": [
-        1955,
-        1960,
-        1965,
-        1970,
-        1975
+        1921,
+        1922,
+        1923,
+        1924,
+        1925
       ],
       "angularPrecisionDeg": null
     },
-    "year": 1975,
+    "year": 1925,
     "projection": "Mercator → Winkel Tripel at 40%",
     "countryReplayCount": 11,
     "coneReplayCount": 8,

@@ -22,6 +22,8 @@
 		readonly year: number | null;
 		readonly projection: string;
 		readonly countryReplayCount: number | null;
+		readonly coneReplayCount: number | null;
+		readonly coneDescriptorCount: number | null;
 		readonly steps: readonly BenchmarkStep[];
 		readonly notes?: string;
 	}
@@ -573,6 +575,8 @@
 			year: null,
 			projection: 'CPU oracle',
 			countryReplayCount: null,
+			coneReplayCount: null,
+			coneDescriptorCount: null,
 			steps,
 			notes: 'Browser-side CPU oracle benchmark, not a UI profile.',
 		};
@@ -629,6 +633,8 @@
 			year: Number.isFinite(targetYear) ? targetYear : null,
 			projection: 'Mixed projection replay',
 			countryReplayCount: Number(viewport.getAttribute('data-country-replay-count') ?? '0'),
+			coneReplayCount: Number(viewport.getAttribute('data-cone-replay-count') ?? '0'),
+			coneDescriptorCount: Number(viewport.getAttribute('data-cone-descriptor-count') ?? '0'),
 			steps,
 		};
 	}
@@ -961,13 +967,24 @@
 							<p class="eyebrow">{run.source === 'imported' ? 'Imported run' : 'Latest run'}</p>
 							<h2>{run.datasetKey}</h2>
 						</div>
-						<div class="dataset-meta">
-							<span>{formatIso(run.timestampIso)}</span>
-							<strong>{formatMs(totalDurationAcrossReports(run.reports))}</strong>
-						</div>
+					<div class="dataset-meta">
+						<span>{formatIso(run.timestampIso)}</span>
+						<strong>{formatMs(totalDurationAcrossReports(run.reports))}</strong>
 					</div>
+				</div>
+				<div class="report-metrics">
+					{#each PROFILE_ORDER as profile}
+						{@const report = getReportForProfile(run.reports, profile)}
+						{#if report}
+							<div class="report-metric">
+								<span>{formatProfile(profile)}</span>
+								<strong>C {report.countryReplayCount ?? 'n/a'} · K {report.coneReplayCount ?? 'n/a'} · D {report.coneDescriptorCount ?? 'n/a'}</strong>
+							</div>
+						{/if}
+					{/each}
+				</div>
 
-					<div class="profile-bars">
+				<div class="profile-bars">
 						{#each PROFILE_ORDER as profile}
 							{@const report = getReportForProfile(run.reports, profile)}
 							{@const total = report ? totalDuration(report) : 0}
@@ -1151,6 +1168,27 @@
 	.dataset-meta {
 		display: grid;
 		gap: 0.18rem;
+	}
+
+	.report-metrics {
+		display: grid;
+		gap: 0.45rem;
+		margin: 0.8rem 0 1rem;
+	}
+
+	.report-metric {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: 0.5rem;
+		padding: 0.55rem 0.7rem;
+		border-radius: 0.8rem;
+		background: rgba(255, 255, 255, 0.03);
+		border: 1px solid rgba(138, 168, 178, 0.12);
+	}
+
+	.report-metric strong {
+		font-size: 0.88rem;
 	}
 
 	.status-panel span,

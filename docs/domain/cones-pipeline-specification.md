@@ -104,6 +104,11 @@ Traitement attendu:
 - produire un dictionnaire indexé par année;
 - préparer l'étape 2Bis sans faire le calcul des `tCones`.
 
+Note de cadrage:
+
+- le code dispose déjà de `preparedDataset.yearlyRoadAlphaRadians`;
+- `annualConeAlphaDictionaryByYear` formalise ce contrat pour le pipeline cônes.
+
 Sorties nommées:
 
 - `annualConeAlphaDictionaryByYear[year].roadAlpha`

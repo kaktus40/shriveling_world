@@ -294,16 +294,24 @@ This lot must respect the stage contract documented in
 The cone pipeline runs in parallel with the curve and country pipelines from
 the same dataset, and replay scheduling must keep that fan-out explicit.
 
+#### Lot T Delivery Chain
+
+| Lot | Input already implemented | Output produced | Depends on |
+|---|---|---|---|
+| T1 | `preparedDataset.yearlyRoadAlphaRadians`, static town invariants, country contours | `tPays` + annual alpha dictionary (`annualConeAlphaDictionaryByYear`) | none |
+| T2 | `tPays` + annual alpha dictionary | scalar `tCones` cache (`AnnualTConesCache`) | T1 |
+| T3 | `tPays` + `tCones` + shared projection helpers | final cone geometry + UVs + display positions | T1, T2 |
+| T4 | T3 outputs | CPU/WebGL2 conformity for final geometry | T1, T2, T3 |
+| T5 | T1-T4 outputs and legacy code paths | cleanup of dead shaders and dispatch paths | T1-T4 |
+
 - [ ] Keep dataset ingestion as the only entry point that can rebuild the full workspace snapshot.
 - [ ] Preserve the prepared dataset as the stable source for city indices, edge indices, and profile selection.
 - [ ] Keep the static-town stage responsible for the persistent spatial invariants reused downstream.
 - [ ] Ensure city matrices and ordered-pair invariants remain stable across yearly replay.
-- [ ] Keep the yearly cache keyed by year and built from the static town invariants.
-- [ ] Preserve Road alpha and yearly dynamic link state as the replay boundary for year changes.
-- [ ] Keep the raw-cone stage responsible for yearly cone bases and cone parameters.
-- [ ] Preserve the three cone shapes and the azimuth sampling contract across profiles.
-- [ ] Keep cone intersections responsible for ciseled rims and pruning diagnostics.
-- [ ] Preserve the oracle, symmetric-order, alpha-aware, and block-pruned contracts as comparable profiles.
+- [ ] Keep T1 responsible for `tPays` and the annual alpha dictionary required by `tCones`.
+- [ ] Keep T2 responsible for scalar `tCones` and the `stabilityLimit` replay boundary.
+- [ ] Keep T3 limited to final cone emission and projection mutualization.
+- [ ] Preserve the oracle, bidirectional GPU walk, and benchmark contracts as comparable profiles.
 - [ ] Keep the boundary raycast contract separate from cone intersection heuristics.
 - [ ] Keep the final cone stage limited to render-ready vertex emission.
 - [ ] Preserve the global restriction mode as the canonical runtime parameter for cones.
@@ -321,10 +329,16 @@ the same dataset, and replay scheduling must keep that fan-out explicit.
 - [ ] Projection-parameter change: replay `final-cones`.
 - [ ] Global restriction mode change: replay `final-cones`.
 - [ ] Boundary toggle change: replay `final-cones`.
+- [ ] `stabilityLimit` change: replay `cone-intersections-precompute` and downstream stages.
 - [ ] Cone intersection heuristic change: replay `cone-intersections-precompute` and downstream stages.
 - [ ] Shared dataset or year changes: replay the cone, curve, and country pipelines in parallel, then hand the resulting buffers to Babylon together.
 
 #### Cone Lot Files
+
+- Lot T follows the validated implementation order:
+  - T1: `tPays` + annual alpha dictionary
+  - T2: scalar `tCones` cache (`AnnualTConesCache`)
+  - T3: mutualized projection and final cone geometry
 
 - [`docs/domain/final-cones-flow.md`](../domain/final-cones-flow.md)
 - [`src/lib/compute/webgl2/passes/final-cones/index.ts`](/home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/lib/compute/webgl2/passes/final-cones/index.ts)

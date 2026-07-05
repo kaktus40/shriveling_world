@@ -13,7 +13,7 @@ Résumé stades (abscisse):
 2) Static-town precompute
 3) Dynamic per-year
 4) Raw-cone sampling
-5) Cone intersections (ciseled rims)
+5) Cone intersections (scalar tCones)
 6) Final geometry (projection, clipping)
 7) Adapter -> App descriptors
 8) Babylon mesh binding & render
@@ -66,14 +66,14 @@ Notes: GPU could precompute matrix transforms but current code uses CPU referenc
 Stage 3 — Dynamic per-year (CPU)
 
 Box: computeDynamicTownPrecomputeForYearCpu (CPU)
-- Phrase: Génère paramètres dépendants de l'année (road alpha, city link lists, per-link alpha samples).
+- Phrase: Génère les paramètres dépendants de l'année et l'alpha annuel canonique consommé par T1/T2.
 - Prototype: computeDynamicTownPrecomputeForYearCpu(preparedDataset, staticTown, year): DynamicTownPrecompute
 - Entrées: preparedDataset, staticTown, year (number)
 - Sorties:
   - roadAlphaRadians: number (radians)
   - cityLinkOffsets / cityLinkCounts: Uint32Array (indices)
   - cityLinkAzimuthRadians / cityLinkAlphaRadians: Float32Array (radians)
-- Usage: downstream raw-cones and intersection stages
+- Usage: downstream raw-cones, annual alpha dictionary, and intersection stages
 
 ----
 Stage 4 — Raw-cone sampling (CPU / GPU)
@@ -100,7 +100,7 @@ Box: runCpuConeIntersectionStage (CPU)
 - Entrées:
   - staticTown invariants
   - rawConeRimEcef (Float32Array)
-  - dynamicTown (for alpha thresholds)
+  - dynamicTown (for alpha thresholds and annual cone alpha dictionary)
 - Sorties:
   - tCones: Float32Array (meters per ray)
   - winningNeighborCityIndexes: Uint32Array

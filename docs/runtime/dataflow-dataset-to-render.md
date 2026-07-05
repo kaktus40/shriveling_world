@@ -22,10 +22,11 @@ Les chaînes équivalentes pour les cônes et les courbes sont décrites dans
 - Enrichissement relationnel conforme `master` / `toBabylon`: modes, vitesses, réseau, span historique, `Road`, alphas scientifiques
 - Préparation dataset → PreparedDataset (prepareDataset)
 - StaticTown precompute (city invariants, NED→ECEF matrices)
-- DynamicTown (par année): per-year parameters (road alpha etc.) cached by year
+- DynamicTown (par année): per-year parameters (road alpha) cached by year
+- Annual cone alpha dictionary: yearlyRoadAlphaRadians is the source contract formalized by T1 as `annualConeAlphaDictionaryByYear`
 - RawCones: per-city per-azimuth alpha samples + raw rim positions (ECEF meters)
-- ConeIntersections: ciseled rims, winning neighbor indices, distances (meters)
-- FinalCones: finalConeGeometryEcef (Float32Array aligned vec4 per ray) — display-space coordinates (meters)
+- ConeIntersections: scalar `tCones`, winning neighbor indices, distances (meters)
+- FinalCones: finalConeGeometryEcef (Float32Array aligned vec4 per ray) — display-space coordinates (meters), using `tPays + tCones` and shared projection
 - FinalCountries: countryGeometries[*].vertices — display-space country geometry already projected for Babylon by the shared `final-countries` kernel
 - FinalCurves: curveVertexPositions (Float32Array) — display-space curve geometry, backed by a year-keyed cache when available
 - Render adapter: buildAppConeMeshDescriptors / buildAppCountryMeshDescriptors / buildAppCurveMeshDescriptors convert the final buffers into Babylon meshes
@@ -72,7 +73,8 @@ Le lot de reecriture est suivi dans
 - Dynamic town (per year)
   - computeScientificDynamicTownPrecomputeForYearCpu(merged, timeline, preparedDataset, staticTown, year) -> DynamicTownPrecompute
     - Produces: scalar roadAlpha, compact citiesDict/cityLinks, destination/azimuth/alpha debug arrays
-  - computeScientificTimeline emits an error diagnostic and clamps any terrestrial mode slower than Road to Road speed before alpha computation.
+    - Provides the annual alpha source later formalized as `annualConeAlphaDictionaryByYear`
+   - computeScientificTimeline emits an error diagnostic and clamps any terrestrial mode slower than Road to Road speed before alpha computation.
 
 - Raw cone generation
   - computeRawConePrecomputeCpu(staticTown, dynamicTown, rawConeOptions) -> RawConePrecompute
@@ -82,7 +84,8 @@ Le lot de reecriture est suivi dans
 - Cone intersections
   - runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown, strategy, options) -> ConeIntersectionOraclePrecompute
     - Produces: tCones (scalar meters), winningNeighborCityIndexes, testedFaceCounts
-  - WebGPU/WebGL2 passes implement partial / heuristic intersection kernels; outputs may be GPU buffers (double-buffer sets)
+    - Depends on the stage-2 alpha contract and on `tPays` for the cone/pays boundary coupling
+    - WebGPU/WebGL2 passes implement partial / heuristic intersection kernels; outputs may be GPU buffers (double-buffer sets)
 
 - Final cones (projection & country clipping)
   - computeFinalConePrecomputeCpu(coneIntersections, boundaryRaycast, earthRadiusMeters, projection) -> FinalConePrecompute
