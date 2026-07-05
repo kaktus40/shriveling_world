@@ -243,13 +243,17 @@ for (const year of input.testedYears) {
  }
  
  // UV correctness
- let maxUvError = 0, worstCity = -1, worstK = -1, worstCpu = 0, worstGpu = 0;
- const gpuDesc = await computeCones(input, coneEngine);
+  let maxUvError = 0, worstCity = -1, worstK = -1, worstCpu = 0, worstGpu = 0;
+  const uvComponentError = (cpu, gpu, wrapLongitude) => {
+	const d = Math.abs((cpu ?? 0) - (gpu ?? 0));
+	return wrapLongitude ? Math.min(d, 1 - d) : d;
+  };
+  const gpuDesc = await computeCones(input, coneEngine);
  for (let ci = 0; ci < dataset.cities.length && ci < gpuDesc.length; ci++) {
  	const cd = cpuDesc[ci], gd = gpuDesc[ci];
  	if (!cd || !gd) continue;
  	for (let k = 0; k < (${AZIMUTH_5DEG} + 1) * 2; k++) {
- 		const e = Math.abs((cd.uvs[k] ?? 0) - (gd.uvs[k] ?? 0));
+		const e = uvComponentError(cd.uvs[k], gd.uvs[k], k % 2 === 0);
  		if (e > maxUvError) { maxUvError = e; worstCity = ci; worstK = k; worstCpu = cd.uvs[k] ?? 0; worstGpu = gd.uvs[k] ?? 0; }
  	}
  }
@@ -323,12 +327,16 @@ for (const year of input.testedYears) {
 
 // UV correctness
 let maxUvError = 0, worstCity = -1, worstK = -1, worstCpu = 0, worstGpu = 0;
+const uvComponentError = (cpu, gpu, wrapLongitude) => {
+	const d = Math.abs((cpu ?? 0) - (gpu ?? 0));
+	return wrapLongitude ? Math.min(d, 1 - d) : d;
+};
 const gpuDesc = await computeCones(input, coneEngine);
 for (let ci = 0; ci < dataset.cities.length && ci < gpuDesc.length; ci++) {
 	const cd = cpuDesc[ci], gd = gpuDesc[ci];
 	if (!cd || !gd) continue;
 	for (let k = 0; k < (${AZIMUTH_5DEG} + 1) * 2; k++) {
-		const e = Math.abs((cd.uvs[k] ?? 0) - (gd.uvs[k] ?? 0));
+		const e = uvComponentError(cd.uvs[k], gd.uvs[k], k % 2 === 0);
 		if (e > maxUvError) { maxUvError = e; worstCity = ci; worstK = k; worstCpu = cd.uvs[k] ?? 0; worstGpu = gd.uvs[k] ?? 0; }
 	}
 }
@@ -393,12 +401,16 @@ for (const year of input.testedYears) {
 
 // UV correctness
 let maxUvError = 0, worstCity = -1, worstK = -1, worstCpu = 0, worstGpu = 0;
+const uvComponentError = (cpu, gpu, wrapLongitude) => {
+	const d = Math.abs((cpu ?? 0) - (gpu ?? 0));
+	return wrapLongitude ? Math.min(d, 1 - d) : d;
+};
 const gpuDesc = await computeCones(input, coneEngine);
 for (let ci = 0; ci < dataset.cities.length && ci < gpuDesc.length; ci++) {
 	const cd = cpuDesc[ci], gd = gpuDesc[ci];
 	if (!cd || !gd) continue;
 	for (let k = 0; k < (${AZIMUTH_5DEG} + 1) * 2; k++) {
-		const e = Math.abs((cd.uvs[k] ?? 0) - (gd.uvs[k] ?? 0));
+		const e = uvComponentError(cd.uvs[k], gd.uvs[k], k % 2 === 0);
 		if (e > maxUvError) { maxUvError = e; worstCity = ci; worstK = k; worstCpu = cd.uvs[k] ?? 0; worstGpu = gd.uvs[k] ?? 0; }
 	}
 }
@@ -468,7 +480,7 @@ for (const year of input.testedYears) {
  	const cd = cpuDesc[ci], gd = gpuDesc[ci];
  	if (!cd || !gd) continue;
  	for (let k = 0; k < (${AZIMUTH_5DEG} + 1) * 2; k++) {
- 		const e = Math.abs((cd.uvs[k] ?? 0) - (gd.uvs[k] ?? 0));
+		const e = uvComponentError(cd.uvs[k], gd.uvs[k], k % 2 === 0);
  		if (e > maxUvError) { maxUvError = e; worstCity = ci; worstK = k; worstCpu = cd.uvs[k] ?? 0; worstGpu = gd.uvs[k] ?? 0; }
  	}
  }

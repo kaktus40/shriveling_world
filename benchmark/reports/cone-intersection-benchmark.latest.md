@@ -12,10 +12,10 @@ Neighbor limit range: 36 (1 neighbor per 10°) to 100+ (dense urban cluster). Cu
 
 | Step | oracle |
 | --- | ---: |
-| static-precompute | **216** |
-| dynamic-precompute | **4** |
-| raw-cones | **39** |
-| intersections | **19366** |
+| static-precompute | **228** |
+| dynamic-precompute | **3** |
+| raw-cones | **46** |
+| intersections | **18790** |
 
 Smallest duration per row is bold.
 
@@ -23,14 +23,14 @@ Smallest duration per row is bold.
 
 | Algorithm | Total intersections (ms) | Avg/year (ms) | Max ciseled rim error (m) |
 | --- | ---: | ---: | ---: |
-| oracle | 19366 | 3873.2 | 0.000 |
+| oracle | 18790 | 3758.0 | 0.000 |
 
 ## Per Year
 
 | Year | oracle |
 | ---: | ---: |
-| 2026 | **3771** |
-| 2027 | **3885** |
-| 2028 | **3940** |
-| 2029 | **4089** |
-| 2030 | **3681** |
+| 2026 | **3717** |
+| 2027 | **3723** |
+| 2028 | **3696** |
+| 2029 | **4023** |
+| 2030 | **3631** |
