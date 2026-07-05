@@ -24,11 +24,26 @@ type MutableCity = {
 	edges: ScientificTransportNetworkEdge[];
 };
 
+function normalizeHistoricalCsvText(text: string): string {
+	const lines = text.split(/\r?\n/);
+	const header = lines[0] ?? '';
+	if ((header.match(/,/g) ?? []).length === 0) {
+		return text;
+	}
+	return lines.map((line) => {
+		if (line.includes(',') || (line.match(/;/g) ?? []).length < 2) {
+			return line;
+		}
+		const parts = line.split(';');
+		return `${parts[0]},${parts[1]},${parts.slice(2).join(';')}`;
+	}).join('\n');
+}
+
 function parseCsvRecords(file: SourceFile): Record<string, unknown>[] {
-	const parsed = Papa.parse<Record<string, unknown>>(file.text, {
+	const parsed = Papa.parse<Record<string, unknown>>(normalizeHistoricalCsvText(file.text), {
 		header: true,
 		dynamicTyping: true,
-		skipEmptyLines: true,
+		skipEmptyLines: 'greedy',
 		fastMode: true,
 	});
 	if (parsed.errors.length > 0) {
@@ -58,7 +73,8 @@ function readValue(record: Record<string, unknown>, keys: readonly string[]): un
 
 function readRequiredNumber(record: Record<string, unknown>, keys: readonly string[], source: string): number {
 	const value = readValue(record, keys);
-	const numberValue = typeof value === 'number' ? value : Number(value);
+	const numberText = typeof value === 'string' ? value.split(';', 1)[0] : value;
+	const numberValue = typeof numberText === 'number' ? numberText : Number(numberText);
 	if (!Number.isFinite(numberValue)) {
 		throw new Error(`Invalid numeric value for ${keys[0]} in ${source}.`);
 	}
@@ -68,7 +84,8 @@ function readRequiredNumber(record: Record<string, unknown>, keys: readonly stri
 function readOptionalNumber(record: Record<string, unknown>, keys: readonly string[]): number | undefined {
 	const value = readValue(record, keys);
 	if (value === undefined) return undefined;
-	const numberValue = typeof value === 'number' ? value : Number(value);
+	const numberText = typeof value === 'string' ? value.split(';', 1)[0] : value;
+	const numberValue = typeof numberText === 'number' ? numberText : Number(numberText);
 	return Number.isFinite(numberValue) ? numberValue : undefined;
 }
 
@@ -103,7 +120,7 @@ function parseCities(match: ScientificDatasetFileMatch): MutableCity[] {
 		cityName: readRequiredString(record, ['cityName', 'name', 'city'], match.file.name),
 		latitude: readRequiredNumber(record, ['latitude'], match.file.name),
 		longitude: readRequiredNumber(record, ['longitude'], match.file.name),
-		radius: readRequiredNumber(record, ['radius'], match.file.name),
+		radius: readOptionalNumber(record, ['radius']) ?? 1,
 		extraProperties: {},
 		edges: [],
 	}));

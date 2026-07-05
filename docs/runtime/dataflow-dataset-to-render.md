@@ -71,7 +71,7 @@ Le lot de reecriture est suivi dans
 
 - Dynamic town (per year)
   - computeScientificDynamicTownPrecomputeForYearCpu(merged, timeline, preparedDataset, staticTown, year) -> DynamicTownPrecompute
-    - Produces: scalar roadAlpha, compatibility roadAlphaRadians array, compact citiesDict/cityLinks, destination/azimuth/alpha debug arrays
+    - Produces: scalar roadAlpha, compact citiesDict/cityLinks, destination/azimuth/alpha debug arrays
   - computeScientificTimeline emits an error diagnostic and clamps any terrestrial mode slower than Road to Road speed before alpha computation.
 
 - Raw cone generation

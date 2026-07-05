@@ -3,6 +3,8 @@ import { inflate } from 'pako';
 import {
 	ingestDataset,
 	identifyScientificDatasetFiles,
+	computeScientificTimeline,
+	mergeScientificDatasetFiles,
 	prepareDataset,
 	type SourceCityRecord,
 	type PreparedDataset,
@@ -147,35 +149,6 @@ function listParsedCsvFiles(files: readonly SourceFile[]): ParsedCsvBundle[] {
 		});
 }
 
-function getPopulationYears(headers: readonly string[]): number[] {
-	return headers
-		.filter((header) => /^pop\d{4}$/i.test(header))
-		.map((header) => Number(header.slice(3)))
-		.sort((left, right) => left - right);
-}
-
-function buildYearlyRoadAlphaDegrees(record: Record<string, string>, years: readonly number[]): Record<number, number> {
-	const values = years
-		.map((year) => toFiniteNumber(record[`pop${year}`]))
-		.filter((value): value is number => value !== null);
-	if (values.length === 0) {
-		return {};
-	}
-	const min = Math.min(...values);
-	const max = Math.max(...values);
-	const span = max - min || 1;
-	const result: Record<number, number> = {};
-	for (const year of years) {
-		const population = toFiniteNumber(record[`pop${year}`]);
-		if (population === null) {
-			continue;
-		}
-		const normalized = (population - min) / span;
-		result[year] = 6 + normalized * 10;
-	}
-	return result;
-}
-
 function scoreCityCsv(bundle: ParsedCsvBundle): number {
 	const lookup = createHeaderLookup(bundle.headers);
 	let score = 0;
@@ -190,21 +163,6 @@ function scoreCityCsv(bundle: ParsedCsvBundle): number {
 	}
 	if (lookup.has('longitude') || lookup.has('lon')) {
 		score += 3;
-	}
-	if (bundle.headers.some((header) => /^pop\d{4}$/i.test(header))) {
-		score += 1;
-	}
-	return score;
-}
-
-function scorePopulationCsv(bundle: ParsedCsvBundle): number {
-	const lookup = createHeaderLookup(bundle.headers);
-	let score = 0;
-	if (lookup.has('citycode')) {
-		score += 4;
-	}
-	if (bundle.headers.some((header) => /^pop\d{4}$/i.test(header))) {
-		score += 6;
 	}
 	return score;
 }
@@ -257,26 +215,19 @@ async function parseSourceDatasetFromBundle(
 		throw new Error(`Unable to identify a city CSV file for dataset "${context.datasetKey}"`);
 	}
 
-	const populationCsv = findCsvBundle(scientificManifest.required.populations?.file.name ?? '') ?? cityCsv;
 	const networkCsv = findCsvBundle(scientificManifest.required.transportNetwork?.file.name ?? '') ?? pickBestCsvBundle(csvBundles, scoreNetworkCsv);
 	if (!networkCsv) {
 		throw new Error(`Unable to identify a transport network CSV file for dataset "${context.datasetKey}"`);
 	}
 	await emitTiming(context.timing, 'identify-source-csv-files', performance.now() - identifyStarted);
 
-	const populationIndexStarted = performance.now();
-	const cityPopulationYears = getPopulationYears(cityCsv.headers);
-	const populationYears = cityPopulationYears.length > 0 ? cityPopulationYears : getPopulationYears(populationCsv.headers);
-	const populationByCityCode = new Map<string, Record<string, string>>();
-
-	for (const record of populationCsv.records) {
-		const cityCode = readRecordValue(record, ['cityCode', 'code']);
-		if (!cityCode) {
-			continue;
-		}
-		populationByCityCode.set(cityCode, record);
-	}
-	await emitTiming(context.timing, 'index-population-records', performance.now() - populationIndexStarted);
+	const timelineStarted = performance.now();
+	const merged = mergeScientificDatasetFiles(context.datasetKey, files);
+	const timeline = computeScientificTimeline(merged);
+	const yearlyRoadAlphaDegrees = Object.fromEntries(
+		timeline.years.map((year) => [year, ((timeline.yearlyData.get(year)?.roadAlpha ?? 0) * 180) / Math.PI]),
+	);
+	await emitTiming(context.timing, 'compute-scientific-timeline', performance.now() - timelineStarted);
 
 	const citiesStarted = performance.now();
 	const cities: SourceCityRecord[] = [];
@@ -294,21 +245,12 @@ async function parseSourceDatasetFromBundle(
 			);
 			continue;
 		}
-		const populationRecord = cityPopulationYears.length > 0 ? record : populationByCityCode.get(cityCode);
-		if (populationYears.length > 0 && !populationRecord) {
-			await emitIssue(
-				context.report,
-				'warning',
-				`No population row matched city code ${cityCode}; yearly alphas default to zero.`,
-				populationCsv.file.name,
-			);
-		}
 		cities.push({
 			code: cityCode,
 			name,
 			latitudeDegrees,
 			longitudeDegrees,
-			yearlyRoadAlphaDegrees: buildYearlyRoadAlphaDegrees(populationRecord ?? {}, populationYears),
+			yearlyRoadAlphaDegrees,
 		});
 	}
 	await emitTiming(context.timing, 'build-source-cities', performance.now() - citiesStarted);

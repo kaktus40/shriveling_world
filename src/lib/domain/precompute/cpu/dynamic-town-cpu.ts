@@ -7,9 +7,8 @@ export function computeDynamicTownPrecomputeForYearCpu(
 	staticTown: StaticTownPrecompute,
 	year: number,
 ): DynamicTownPrecompute {
-	const { cities, edges, yearlyRoadAlphaRadians } = preparedDataset;
-	const roadAlphaRadians = yearlyRoadAlphaRadians.get(year) ?? new Float32Array(cities.length);
-	const roadAlpha = resolveYearRoadAlpha(roadAlphaRadians);
+	const { cities, edges } = preparedDataset;
+	const roadAlpha = resolveYearRoadAlpha(preparedDataset.yearlyRoadAlphaRadians.get(year) ?? new Float32Array(cities.length));
 	const cityLinkCounts = new Uint32Array(cities.length);
 	const cityLinkOffsets = new Uint32Array(cities.length);
 	const citiesDict = new Float32Array(cities.length * 2);
@@ -18,6 +17,7 @@ export function computeDynamicTownPrecomputeForYearCpu(
 	const cityLinkAlphaRadians = new Float32Array(edges.length);
 	const cityLinks = new Float32Array(edges.length * 2);
 	const cityFastestTerrestrialAlphaRadians = new Float32Array(cities.length);
+
 
 	for (const edge of edges) {
 		cityLinkCounts[edge.originCityIndex] += 1;
@@ -40,8 +40,8 @@ export function computeDynamicTownPrecomputeForYearCpu(
 	for (const edge of edges) {
 		const slot = nextSlot[edge.originCityIndex];
 		const pairOffset = (edge.originCityIndex * cities.length + edge.destinationCityIndex) * 4;
-		const originAlpha = roadAlphaRadians[edge.originCityIndex] ?? 0;
-		const destinationAlpha = roadAlphaRadians[edge.destinationCityIndex] ?? 0;
+		const originAlpha = roadAlpha;
+		const destinationAlpha = roadAlpha;
 		cityLinkDestinationIndexes[slot] = edge.destinationCityIndex;
 		cityLinkAzimuthRadians[slot] = staticTown.cityPairInvariants[pairOffset + 0] ?? 0;
 		cityLinkAlphaRadians[slot] = 0.5 * (originAlpha + destinationAlpha);
@@ -58,13 +58,12 @@ export function computeDynamicTownPrecomputeForYearCpu(
 		}
 		cityFastestTerrestrialAlphaRadians[cityIndex] = Number.isFinite(fastest)
 			? fastest
-			: roadAlphaRadians[cityIndex] ?? 0;
+			: roadAlpha;
 	}
 
 	return {
 		datasetKey: preparedDataset.datasetKey,
 		year,
-		roadAlphaRadians,
 		roadAlpha,
 		citiesDict,
 		cityLinks,
@@ -109,7 +108,6 @@ export function computeScientificDynamicTownPrecomputeForYearCpu(
 	}
 
 	const roadAlpha = yearlyData.roadAlpha;
-	const roadAlphaRadians = new Float32Array(cityCount).fill(roadAlpha);
 	const cityIndexByScientificCode = new Map<number, number>();
 	for (const city of merged.cities) {
 		const cityIndex = preparedDataset.cityIndexByCode.get(String(city.cityCode));
@@ -185,7 +183,6 @@ export function computeScientificDynamicTownPrecomputeForYearCpu(
 	return {
 		datasetKey: merged.datasetKey,
 		year,
-		roadAlphaRadians,
 		roadAlpha,
 		citiesDict,
 		cityLinks,

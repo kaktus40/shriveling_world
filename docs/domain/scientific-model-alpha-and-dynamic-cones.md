@@ -285,8 +285,6 @@ Pour chaque annee du span historique:
 Le format cible reprend la distinction `toBabylon`:
 
 - `roadAlpha` est un scalaire annuel issu du mode `Road`;
-- `roadAlphaRadians` reste temporairement expose comme tableau `Float32Array`
-  rempli avec ce scalaire pour compatibilite avec l'ancien chemin reduit;
 - `cityLinks` est un tableau compact de paires `(azimuthRadians, alphaRadians)`;
 - `citiesDict` est un tableau compact de bornes par ville.
 
@@ -294,7 +292,6 @@ Le format cible reprend la distinction `toBabylon`:
 interface DynamicTownPrecompute {
   year: number;
   roadAlpha: number;
-  roadAlphaRadians: Float32Array; // compatibilite temporaire, valeur uniforme
 
   // (firstLinkIndex, lastLinkIndex), inclusive, or (-1, -1) when no link exists.
   citiesDict: Float32Array;

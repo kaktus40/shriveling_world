@@ -96,7 +96,7 @@ function resolveAlphaAwareConeIntersectionOptions(
 	},
 ): AlphaAwareConeIntersectionOptions {
 	return {
-		roadAlphaRadians: dynamicTown.roadAlpha,
+		roadAlpha: dynamicTown.roadAlpha,
 		bilateralNeighborhoodFaceCount:
 			override?.alphaAware?.bilateralNeighborhoodFaceCount ?? Math.min(Math.max(rawCones.azimuthSampleCount, 1), 8),
 		alphaEpsilonRadians: override?.alphaAware?.alphaEpsilonRadians,

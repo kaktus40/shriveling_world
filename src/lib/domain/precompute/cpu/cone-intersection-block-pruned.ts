@@ -37,7 +37,7 @@ export function computeConeIntersectionAlphaAwareBlockPrunedCpu(
 	validatePairInputs(staticInput, rawCones.cityCount);
 	validateAlphaAwareValues(
 		rawCones.azimuthSampleCount,
-		options.roadAlphaRadians,
+		options.roadAlpha,
 		options.bilateralNeighborhoodFaceCount,
 		options.alphaEpsilonRadians ?? ALPHA_SUPPORT_EPSILON_RADIANS,
 	);
@@ -66,7 +66,7 @@ export function computeConeIntersectionAlphaAwareBlockPrunedCpu(
 		fastFacesByCity.set(
 			classifyFastConeFaces(
 				rawCones.coneAlphaRadians.subarray(alphaOffset, alphaOffset + azimuthSampleCount),
-				options.roadAlphaRadians,
+				options.roadAlpha,
 				options.alphaEpsilonRadians ?? ALPHA_SUPPORT_EPSILON_RADIANS,
 			),
 			alphaOffset,

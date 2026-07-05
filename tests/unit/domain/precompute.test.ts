@@ -169,7 +169,7 @@ describe('domain precompute', () => {
 		const dynamicTown = computeDynamicTownPrecomputeForYearCpu(prepared, staticTown, 2024);
 
 		expect(dynamicTown.year).toBe(2024);
-		expect(dynamicTown.roadAlphaRadians[0]).toBeGreaterThan(0);
+		expect(dynamicTown.roadAlpha).toBeGreaterThan(0);
 		expect(dynamicTown.cityLinkCounts[0]).toBe(1);
 		expect(Array.from(dynamicTown.citiesDict.slice(0, 2))).toEqual([0, 0]);
 		expect(dynamicTown.cityLinks).toHaveLength(4);
@@ -207,9 +207,6 @@ describe('domain precompute', () => {
 
 		expect(data2000).toBeDefined();
 		expect(dynamicTown.roadAlpha).toBe(data2000?.roadAlpha);
-		for (const alpha of dynamicTown.roadAlphaRadians) {
-			expect(alpha).toBeCloseTo(dynamicTown.roadAlpha, 6);
-		}
 
 		expect(Array.from(dynamicTown.cityLinkCounts)).toEqual([1, 1, 0]);
 		expect(Array.from(dynamicTown.citiesDict)).toEqual([0, 0, 1, 1, -1, -1]);

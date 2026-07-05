@@ -22,9 +22,7 @@ export interface StaticTownPrecompute {
 export interface DynamicTownPrecompute {
 	readonly datasetKey: string;
 	readonly year: number;
-	readonly roadAlphaRadians: Float32Array;
 	readonly roadAlpha: number;
-	/** Compact city link bounds: (firstLinkIndex, lastLinkIndex), inclusive; (-1, -1) when no link exists. */
 	readonly citiesDict: Float32Array;
 	/** Compact city link payload: interleaved (azimuthRadians, alphaRadians) pairs. */
 	readonly cityLinks: Float32Array;
@@ -195,7 +193,7 @@ export interface SymmetricConeIntersectionPrecompute extends ConeIntersectionOra
 }
 
 export interface AlphaAwareConeIntersectionOptions {
-	readonly roadAlphaRadians: number;
+	readonly roadAlpha: number;
 	readonly bilateralNeighborhoodFaceCount: number;
 	readonly alphaEpsilonRadians?: number;
 }

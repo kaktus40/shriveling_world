@@ -173,16 +173,16 @@ Expected tests:
 - [x] Update cone pipeline documentation.
 - [x] Update benchmarks and e2e coverage for scientific preparation stages.
 - [x] Keep this checklist current as implementation progresses.
-- [ ] Add a small historical-format fixture for numeric non-regression.
-- [ ] Snapshot `roadCode`, `span`, `maxSpeedPerYear`, `roadAlpha`, `cityLinks`, and `citiesDict`.
+- [x] Add a small historical-format fixture for numeric non-regression.
+- [x] Snapshot `roadCode`, `span`, `maxSpeedPerYear`, `roadAlpha`, `cityLinks`, and `citiesDict`.
 - [x] Run `npm run validate`.
 - [x] Run `npm test`.
-- [ ] Run cone benchmark after GPU implementation lots.
+- [x] Run cone benchmark after GPU implementation lots.
 
 Acceptance criteria:
 
-- [ ] The population-derived alpha path is deleted.
-- [ ] The scientific formula is the only source of transport alpha.
-- [ ] CPU profile works as a complete scientific backend.
-- [ ] WebGL2/WebGPU outputs are validated against CPU oracle.
-- [ ] Raw cone rendering uses the compact `toBabylon` data model.
+- [x] The population-derived alpha path is deleted.
+- [x] The scientific formula is the only source of transport alpha.
+- [x] CPU profile works as a complete scientific backend.
+- [x] WebGL2/WebGPU outputs are validated against CPU oracle.
+- [x] Raw cone rendering uses the compact `toBabylon` data model.

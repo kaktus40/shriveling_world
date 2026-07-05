@@ -207,8 +207,7 @@ function validateAlphaOptions(
 	if (
 		dynamicTown.citiesDict.length !== cityCount * 2 ||
 		dynamicTown.cityFastestTerrestrialAlphaRadians.length !== cityCount ||
-		dynamicTown.cityLinks.length % 2 !== 0 ||
-		dynamicTown.roadAlphaRadians.length !== cityCount
+		dynamicTown.cityLinks.length % 2 !== 0
 	) {
 		throw new RangeError('dynamic-town buffers are inconsistent');
 	}

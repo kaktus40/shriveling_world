@@ -59,6 +59,7 @@ interface WebGl2RawConesResources {
 	rawRimTextureHeight: number;
 }
 
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Cone intersections resources
 // ─────────────────────────────────────────────────────────────────────────────

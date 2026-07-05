@@ -75,10 +75,10 @@ export function buildAlternatingFaceTraversal(
 
 export function classifyFastConeFaces(
 	coneAlphaRadians: ArrayLike<number>,
-	roadAlphaRadians: number,
+	roadAlpha: number,
 	alphaEpsilonRadians = ALPHA_SUPPORT_EPSILON_RADIANS,
 ): Uint8Array {
-	validateAlphaAwareValues(coneAlphaRadians.length, roadAlphaRadians, 0, alphaEpsilonRadians);
+	validateAlphaAwareValues(coneAlphaRadians.length, roadAlpha, 0, alphaEpsilonRadians);
 	const fastFaces = new Uint8Array(coneAlphaRadians.length);
 	for (let faceIndex = 0; faceIndex < coneAlphaRadians.length; faceIndex += 1) {
 		const nextFaceIndex = (faceIndex + 1) % coneAlphaRadians.length;
@@ -86,8 +86,8 @@ export function classifyFastConeFaces(
 			throw new RangeError('cone alpha samples must be finite');
 		}
 		if (
-			coneAlphaRadians[faceIndex] < roadAlphaRadians - alphaEpsilonRadians ||
-			coneAlphaRadians[nextFaceIndex] < roadAlphaRadians - alphaEpsilonRadians
+			coneAlphaRadians[faceIndex] < roadAlpha - alphaEpsilonRadians ||
+			coneAlphaRadians[nextFaceIndex] < roadAlpha - alphaEpsilonRadians
 		) {
 			fastFaces[faceIndex] = 1;
 		}
@@ -100,7 +100,7 @@ export function buildAlphaAwareFaceTraversal(
 	gammaBARadians: number,
 	coneAlphaRadians: ArrayLike<number>,
 	options: {
-		readonly roadAlphaRadians: number;
+		readonly roadAlpha: number;
 		readonly bilateralNeighborhoodFaceCount: number;
 		readonly alphaEpsilonRadians?: number;
 	},
@@ -108,7 +108,7 @@ export function buildAlphaAwareFaceTraversal(
 	const alphaEpsilonRadians = options.alphaEpsilonRadians ?? ALPHA_SUPPORT_EPSILON_RADIANS;
 	validateAlphaAwareValues(
 		coneAlphaRadians.length,
-		options.roadAlphaRadians,
+		options.roadAlpha,
 		options.bilateralNeighborhoodFaceCount,
 		alphaEpsilonRadians,
 	);
@@ -119,7 +119,7 @@ export function buildAlphaAwareFaceTraversal(
 	return buildAlphaAwareFaceTraversalFromFastFaces(
 		phiB0Radians,
 		gammaBARadians,
-		classifyFastConeFaces(coneAlphaRadians, options.roadAlphaRadians, alphaEpsilonRadians),
+		classifyFastConeFaces(coneAlphaRadians, options.roadAlpha, alphaEpsilonRadians),
 		options.bilateralNeighborhoodFaceCount,
 	);
 }

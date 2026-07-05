@@ -99,7 +99,6 @@ describe('cone CPU oracle pipeline', () => {
 		const noLinkDynamicTown: DynamicTownPrecompute = {
 			...dynamicTown,
 			roadAlpha: 0.42,
-			roadAlphaRadians: new Float32Array([0.42, 0.42, 0.42]),
 			citiesDict: new Float32Array([-1, -1, -1, -1, -1, -1]),
 			cityLinks: new Float32Array(),
 			cityFastestTerrestrialAlphaRadians: new Float32Array([0.42, 0.42, 0.42]),
@@ -121,7 +120,6 @@ describe('cone CPU oracle pipeline', () => {
 		const seamDynamicTown: DynamicTownPrecompute = {
 			...dynamicTown,
 			roadAlpha,
-			roadAlphaRadians: new Float32Array([roadAlpha]),
 			citiesDict: new Float32Array([0, 1]),
 			cityLinks: new Float32Array([
 				Math.PI / 18,

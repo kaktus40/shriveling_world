@@ -219,7 +219,7 @@ async function computeConesGeometryGpu(
 	};
 
 	// Common link data and alpha params for raw-cones stages
-	const { roadAlpha, roadAlphaRadians, citiesDict, cityLinks } = dynamicTown;
+	const { roadAlpha, citiesDict, cityLinks } = dynamicTown;
 	const attenuationRadians = input.attenuationRadians ?? 0.2617993878; // default 15°
 
 	// Path A: single-pass combined raw+final (raw restriction only, no intersections needed)
@@ -229,7 +229,7 @@ async function computeConesGeometryGpu(
 		(restrictionMode === 'raw' || restrictionMode === 'country-only')
 	) {
 		await gpuEngine.prepareCombinedRawFinal!(cityCount, azimuthSampleCount, coneLengthMeters);
-		return gpuEngine.dispatchCombinedRawFinal!(cityMatrices, roadAlphaRadians, citiesDict, cityLinks, attenuationRadians, finalUniforms);
+		return gpuEngine.dispatchCombinedRawFinal!(cityMatrices, roadAlpha, citiesDict, cityLinks, attenuationRadians, finalUniforms);
 	}
 
 	// Path C: full fast pipeline (GPU-resident, 1 readback — best)
