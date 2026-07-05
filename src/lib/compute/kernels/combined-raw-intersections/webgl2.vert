@@ -14,6 +14,11 @@ uniform float u_stabilityLimit;
 
 out vec4 outRawRimEcef;
 out float outTCones;
+#ifdef DEBUG_INTERSECTION_METADATA
+out float outWinningNeighborCityIndex;
+out float outWinningFaceIndex;
+out float outTestedFaceCount;
+#endif
 
 const float TWO_PI = 6.283185307179586;
 const float PI = 3.141592653589793;
@@ -120,7 +125,8 @@ void walkFaces(
 	int neighborIndex, float neighborAlpha, float coneLengthMeters, int azimuthSampleCount,
 	int startFace, int direction,
 	inout float bestDistance, inout uint bestFace,
-	inout uint testedCount, float stabilityLimit
+	inout uint testedCount, float stabilityLimit,
+	inout bool earlyExit
 ) {
 	int stableSteps = 0;
 	int fi = startFace;
@@ -133,7 +139,10 @@ void walkFaces(
 		);
 		testedCount++;
 
-		if (float(stableSteps) > stabilityLimit) break;
+		if (float(stableSteps) > stabilityLimit) {
+			earlyExit = true;
+			break;
+		}
 
 		fi = safeMod(fi + direction, azimuthSampleCount);
 		if (fi == startFace) break;
@@ -210,11 +219,13 @@ void main() {
 		float fwdBest = bestDistance;
 		uint fwdWinFace = winningFace;
 		uint fwdTested = 0u;
+		bool earlyExit = false;
 		walkFaces(
 			rayOrigin, rayDirection, neighborSummit,
 			int(neighborIndex), neighborAlpha, coneLengthMeters, azimuthSampleCount,
 			startFace, forwardDir,
-			fwdBest, fwdWinFace, fwdTested, u_stabilityLimit
+			fwdBest, fwdWinFace, fwdTested, u_stabilityLimit,
+			earlyExit
 		);
 		testedCount += fwdTested;
 		if (fwdBest < bestDistance) {
@@ -231,7 +242,8 @@ void main() {
 			rayOrigin, rayDirection, neighborSummit,
 			int(neighborIndex), neighborAlpha, coneLengthMeters, azimuthSampleCount,
 			backwardStart, -forwardDir,
-			bwdBest, bwdWinFace, bwdTested, u_stabilityLimit
+			bwdBest, bwdWinFace, bwdTested, u_stabilityLimit,
+			earlyExit
 		);
 		testedCount += bwdTested;
 		if (bwdBest < bestDistance) {
@@ -239,9 +251,33 @@ void main() {
 			winningNeighbor = neighborIndex;
 			winningFace = bwdWinFace;
 		}
+
+		if (earlyExit) {
+			for (int faceIndex = 0; faceIndex < azimuthSampleCount; faceIndex++) {
+				int nextFaceIndex = (faceIndex + 1) % azimuthSampleCount;
+				vec3 faceRim0 = computeRawRimPoint(int(neighborIndex), faceIndex, neighborAlpha, coneLengthMeters, azimuthSampleCount);
+				vec3 faceRim1 = computeRawRimPoint(int(neighborIndex), nextFaceIndex, neighborAlpha, coneLengthMeters, azimuthSampleCount);
+				float d = intersectRayTriangleDoubleSided(
+					rayOrigin, rayDirection,
+					neighborSummit, faceRim0, faceRim1,
+					bestDistance
+				);
+				if (d > 0.0 && d < bestDistance) {
+					bestDistance = d;
+					winningNeighbor = neighborIndex;
+					winningFace = uint(faceIndex);
+				}
+				testedCount++;
+			}
+		}
 	}
 
 	outRawRimEcef = vec4(rawRimPoint, 1.0);
 	outTCones = bestDistance;
+	#ifdef DEBUG_INTERSECTION_METADATA
+	outWinningNeighborCityIndex = float(winningNeighbor);
+	outWinningFaceIndex = float(winningFace);
+	outTestedFaceCount = float(testedCount);
+	#endif
 	gl_PointSize = 1.0;
 }

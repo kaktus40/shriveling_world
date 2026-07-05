@@ -763,7 +763,7 @@ reellement present dans cette branche.
 | `compute-factorization-strategy.md` | Strategie de factorisation et mutualisation du compute. |
 | `compute-naming-contract.md` | Contrat de vocabulaire canonique des noms. |
 | `cone-intersection-alpha-aware-case-studies.md` | Cas d'usage et validation de l'heuristique alpha-aware. |
-| `cone-intersection-architecture.md` | Architecture des intersections de cones. |
+| `cones-pipeline-specification.md` | Cartographie cible du pipeline des cones. |
 | `dataflow-boxes.md` | Schémas des boîtes de flux entre couches. |
 | `dataflow-dataset-to-render.md` | Flux complet du dataset jusqu'au rendu Babylon. |
 | `dataset-change-to-render-runtime.md` | Trace détaillée des replays depuis un changement de dataset. |

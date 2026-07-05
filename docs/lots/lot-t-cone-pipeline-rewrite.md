@@ -92,7 +92,7 @@ Refondre le pipeline de rendu des cônes pour :
 
 - [ ] Mettre à jour `docs/README.md` (pointer vers Lot T)
 - [ ] Mettre à jour `docs/lots/README.md` (ajouter Lot T)
-- [ ] Mettre à jour `docs/compute/cone-intersection-architecture.md`
+- [ ] Mettre à jour `docs/domain/cones-pipeline-specification.md`
 - [ ] Mettre à jour `docs/reports/improvement-paths.md`
 - [ ] Mettre à jour `DEVELOPER.md`
 - [ ] Ajouter `userScale` dans l'IHM (contrôle utilisateur)
@@ -350,7 +350,7 @@ interface ConeGpuEngine {
 |---------|-----------|
 | `docs/README.md` | Pointer vers Lot T |
 | `docs/lots/README.md` | Ajouter Lot T |
-| `docs/compute/cone-intersection-architecture.md` | Remplacer par la nouvelle architecture pipeline |
+| `docs/domain/cones-pipeline-specification.md` | Remplacer par la cartographie cible du pipeline cone |
 | `docs/reports/improvement-paths.md` | Mettre à jour avec la nouvelle architecture |
 | `DEVELOPER.md` | Commandes mises à jour |
 | Fichiers IHM (à identifier) | Ajouter `userScale` et `stabilityLimit` dans les contrôles |

@@ -65,6 +65,9 @@ interface WebGl2ConeIntersectionsResources {
 	readonly transformFeedback: WebGLTransformFeedback;
 	readonly vertexArray: WebGLVertexArrayObject;
 	readonly outputTConesBuffer: WebGLBuffer;
+	readonly outputWinningNeighborCityIndexesBuffer: WebGLBuffer | null;
+	readonly outputWinningFaceIndexesBuffer: WebGLBuffer | null;
+	readonly outputTestedFaceCountsBuffer: WebGLBuffer | null;
 	readonly uniformLocations: Record<string, WebGLUniformLocation | null>;
 	readonly cityMatricesTexture: WebGLTexture;
 	readonly rawRimTexture: WebGLTexture;
@@ -105,6 +108,9 @@ interface WebGl2CombinedRawIntersectionsResources {
 	readonly vertexArray: WebGLVertexArrayObject;
 	readonly outputRawBuffer: WebGLBuffer;
 	readonly outputTConesBuffer: WebGLBuffer;
+	readonly outputWinningNeighborCityIndexesBuffer: WebGLBuffer | null;
+	readonly outputWinningFaceIndexesBuffer: WebGLBuffer | null;
+	readonly outputTestedFaceCountsBuffer: WebGLBuffer | null;
 	readonly uniformLocations: Record<string, WebGLUniformLocation | null>;
 	readonly cityMatricesTexture: WebGLTexture;
 	readonly overlapCandidatesTexture: WebGLTexture;
@@ -372,10 +378,15 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		this.disposeConeIntersections();
 		const gl = this.gl;
 
+		const includeDebugMetadata = options?.includeDebugMetadata === true;
+		const debugDefine = includeDebugMetadata ? '#define DEBUG_INTERSECTION_METADATA\n' : '';
 		const vertexSource = composeWebGl2ShaderSourceWithVersion(
+			debugDefine,
 			stripWebGl2VersionDirective(coneIntersectionsVertexWebGl2),
 		);
-		const varyings = ['outTCones'];
+		const varyings = includeDebugMetadata
+			? ['outTCones', 'outWinningNeighborCityIndex', 'outWinningFaceIndex', 'outTestedFaceCount']
+			: ['outTCones'];
 
 		const program = createWebGl2Program(
 			gl,
@@ -387,6 +398,9 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		const rayCount = cityCount * azimuthSampleCount;
 
 		const outputTConesBuffer = this.createBuffer(rayCount * Float32Array.BYTES_PER_ELEMENT);
+		const outputWinningNeighborCityIndexesBuffer = includeDebugMetadata ? this.createBuffer(rayCount * Float32Array.BYTES_PER_ELEMENT) : null;
+		const outputWinningFaceIndexesBuffer = includeDebugMetadata ? this.createBuffer(rayCount * Float32Array.BYTES_PER_ELEMENT) : null;
+		const outputTestedFaceCountsBuffer = includeDebugMetadata ? this.createBuffer(rayCount * Float32Array.BYTES_PER_ELEMENT) : null;
 
 		const transformFeedback = gl.createTransformFeedback();
 		if (!transformFeedback) throw new Error('WebGL2: failed to create TF object');
@@ -414,6 +428,9 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 			transformFeedback,
 			vertexArray,
 			outputTConesBuffer,
+			outputWinningNeighborCityIndexesBuffer,
+			outputWinningFaceIndexesBuffer,
+			outputTestedFaceCountsBuffer,
 			uniformLocations,
 			cityMatricesTexture,
 			rawRimTexture,
@@ -518,6 +535,11 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 
 		gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, r.transformFeedback);
 		gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, r.outputTConesBuffer);
+		if (r.outputWinningNeighborCityIndexesBuffer && r.outputWinningFaceIndexesBuffer && r.outputTestedFaceCountsBuffer) {
+			gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 1, r.outputWinningNeighborCityIndexesBuffer);
+			gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 2, r.outputWinningFaceIndexesBuffer);
+			gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 3, r.outputTestedFaceCountsBuffer);
+		}
 
 		gl.bindVertexArray(r.vertexArray);
 		gl.useProgram(r.program);
@@ -545,10 +567,10 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.uniform1i(loc.u_pairInvariants, 4);
 
 		gl.uniform4fv(loc.u_uniforms,
-			buildConeIntersectionUniformBlock(r.cityCount, r.azimuthSampleCount, r.neighborLimit, 10));
+			buildConeIntersectionUniformBlock(r.cityCount, r.azimuthSampleCount, r.neighborLimit, 32));
 		gl.uniform2f(loc.u_rawRimTextureSize, rawRimTexWidth, rawRimTexHeight);
 
-		gl.uniform1f(loc.u_stabilityLimit, 10);
+		gl.uniform1f(loc.u_stabilityLimit, 32);
 
 		gl.enable(gl.RASTERIZER_DISCARD);
 		gl.beginTransformFeedback(gl.POINTS);
@@ -558,12 +580,31 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 
 		// Restore state
 		gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null);
+		if (r.outputWinningNeighborCityIndexesBuffer && r.outputWinningFaceIndexesBuffer && r.outputTestedFaceCountsBuffer) {
+			gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 1, null);
+			gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 2, null);
+			gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 3, null);
+		}
 		gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, savedTransformFeedback);
 		gl.useProgram(savedProgram as WebGLProgram | null);
 		gl.bindVertexArray(savedVertexArray as WebGLVertexArrayObject | null);
 
+		const winningDebug = r.outputWinningNeighborCityIndexesBuffer && r.outputWinningFaceIndexesBuffer && r.outputTestedFaceCountsBuffer
+			? {
+				winningNeighborCityIndexes: Uint32Array.from(
+					readBackWebGl2Float32Buffer(gl, gl.ARRAY_BUFFER, r.outputWinningNeighborCityIndexesBuffer, rayCount),
+				),
+				winningFaceIndexes: Uint32Array.from(
+					readBackWebGl2Float32Buffer(gl, gl.ARRAY_BUFFER, r.outputWinningFaceIndexesBuffer, rayCount),
+				),
+				testedFaceCounts: Uint32Array.from(
+					readBackWebGl2Float32Buffer(gl, gl.ARRAY_BUFFER, r.outputTestedFaceCountsBuffer, rayCount),
+				),
+			}
+			: {};
 		return {
 			tCones: readBackWebGl2Float32Buffer(gl, gl.ARRAY_BUFFER, r.outputTConesBuffer, rayCount),
+			...winningDebug,
 		};
 	}
 
@@ -670,10 +711,10 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.activeTexture(gl.TEXTURE4);
 		gl.bindTexture(gl.TEXTURE_2D, r.pairInvariantsTexture);
 		gl.uniform1i(loc.u_pairInvariants, 4);
-		gl.uniform4fv(loc.u_uniforms, buildConeIntersectionUniformBlock(r.cityCount, r.azimuthSampleCount, r.neighborLimit, 10));
+		gl.uniform4fv(loc.u_uniforms, buildConeIntersectionUniformBlock(r.cityCount, r.azimuthSampleCount, r.neighborLimit, 32));
 		gl.uniform2f(loc.u_rawRimTextureSize, rawRimTexWidth, rawRimTexHeight);
 
-		gl.uniform1f(loc.u_stabilityLimit, 10);
+		gl.uniform1f(loc.u_stabilityLimit, 32);
 
 		gl.enable(gl.RASTERIZER_DISCARD);
 		gl.beginTransformFeedback(gl.POINTS);
@@ -853,12 +894,10 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 			rayCount * 4,
 		);
 
-		// Compute UVs on CPU from GPU geometry output (un-scale ECEF, then ecefToUv)
-		// This is the reference path; GPU-computed rim UVs are read back separately
-		//   for potential future use after precision is validated.
 		const fullUvs = new Float32Array(r.cityCount * (r.azimuthSampleCount + 1) * 2);
 		const invScale = 1 / 3.092569184552592e-7;
 		for (let ci = 0; ci < r.cityCount; ci++) {
+			const summitBase = ci * 16;
 			const [apexU, apexV] = ecefToUv(
 				r.citySummitsEcef[ci * 3],
 				r.citySummitsEcef[ci * 3 + 1],
@@ -898,10 +937,15 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		this.disposeCombinedRawIntersections();
 		const gl = this.gl;
 
+		const includeDebugMetadata = options?.includeDebugMetadata === true;
+		const debugDefine = includeDebugMetadata ? '#define DEBUG_INTERSECTION_METADATA\n' : '';
 		const vertexSource = composeWebGl2ShaderSourceWithVersion(
+			debugDefine,
 			stripWebGl2VersionDirective(combinedRawIntersectionsVertexWebGl2),
 		);
-		const varyings = ['outTCones'];
+		const varyings = includeDebugMetadata
+			? ['outRawRimEcef', 'outTCones', 'outWinningNeighborCityIndex', 'outWinningFaceIndex', 'outTestedFaceCount']
+			: ['outRawRimEcef', 'outTCones'];
 
 		const program = createWebGl2Program(
 			gl,
@@ -914,6 +958,9 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 
 		const outputRawBuffer = this.createBuffer(rayCount * 4 * Float32Array.BYTES_PER_ELEMENT);
 		const outputTConesBuffer = this.createBuffer(rayCount * Float32Array.BYTES_PER_ELEMENT);
+		const outputWinningNeighborCityIndexesBuffer = includeDebugMetadata ? this.createBuffer(rayCount * Float32Array.BYTES_PER_ELEMENT) : null;
+		const outputWinningFaceIndexesBuffer = includeDebugMetadata ? this.createBuffer(rayCount * Float32Array.BYTES_PER_ELEMENT) : null;
+		const outputTestedFaceCountsBuffer = includeDebugMetadata ? this.createBuffer(rayCount * Float32Array.BYTES_PER_ELEMENT) : null;
 
 		const transformFeedback = gl.createTransformFeedback();
 		if (!transformFeedback) throw new Error('WebGL2: failed to create TF object');
@@ -940,6 +987,9 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 			vertexArray,
 			outputRawBuffer,
 			outputTConesBuffer,
+			outputWinningNeighborCityIndexesBuffer,
+			outputWinningFaceIndexesBuffer,
+			outputTestedFaceCountsBuffer,
 			uniformLocations,
 			cityMatricesTexture,
 			overlapCandidatesTexture,
@@ -1020,6 +1070,11 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, r.transformFeedback);
 		gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, r.outputRawBuffer);
 		gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 1, r.outputTConesBuffer);
+		if (r.outputWinningNeighborCityIndexesBuffer && r.outputWinningFaceIndexesBuffer && r.outputTestedFaceCountsBuffer) {
+			gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 2, r.outputWinningNeighborCityIndexesBuffer);
+			gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 3, r.outputWinningFaceIndexesBuffer);
+			gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 4, r.outputTestedFaceCountsBuffer);
+		}
 
 		gl.bindVertexArray(r.vertexArray);
 		gl.useProgram(r.program);
@@ -1050,7 +1105,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 			r.coneLengthMeters,
 		]));
 
-		gl.uniform1f(loc.u_stabilityLimit, 10);
+		gl.uniform1f(loc.u_stabilityLimit, 32);
 
 		gl.enable(gl.RASTERIZER_DISCARD);
 		gl.beginTransformFeedback(gl.POINTS);
@@ -1059,13 +1114,33 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.disable(gl.RASTERIZER_DISCARD);
 
 		gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null);
+		gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 1, null);
+		if (r.outputWinningNeighborCityIndexesBuffer && r.outputWinningFaceIndexesBuffer && r.outputTestedFaceCountsBuffer) {
+			gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 2, null);
+			gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 3, null);
+			gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 4, null);
+		}
 		gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, savedTransformFeedback);
 		gl.useProgram(savedProgram as WebGLProgram | null);
 		gl.bindVertexArray(savedVertexArray as WebGLVertexArrayObject | null);
 
+		const winningDebug = r.outputWinningNeighborCityIndexesBuffer && r.outputWinningFaceIndexesBuffer && r.outputTestedFaceCountsBuffer
+			? {
+				winningNeighborCityIndexes: Uint32Array.from(
+					readBackWebGl2Float32Buffer(gl, gl.ARRAY_BUFFER, r.outputWinningNeighborCityIndexesBuffer, rayCount),
+				),
+				winningFaceIndexes: Uint32Array.from(
+					readBackWebGl2Float32Buffer(gl, gl.ARRAY_BUFFER, r.outputWinningFaceIndexesBuffer, rayCount),
+				),
+				testedFaceCounts: Uint32Array.from(
+					readBackWebGl2Float32Buffer(gl, gl.ARRAY_BUFFER, r.outputTestedFaceCountsBuffer, rayCount),
+				),
+			}
+			: {};
 		return {
 			rawConeRimEcef: readBackWebGl2Float32Buffer(gl, gl.ARRAY_BUFFER, r.outputRawBuffer, rayCount * 4),
 			tCones: readBackWebGl2Float32Buffer(gl, gl.ARRAY_BUFFER, r.outputTConesBuffer, rayCount),
+			...winningDebug,
 		};
 	}
 
@@ -1186,11 +1261,10 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		const fullUvs = new Float32Array(r.cityCount * (r.azimuthSampleCount + 1) * 2);
 		const invScale = 1 / 3.092569184552592e-7;
 		for (let ci = 0; ci < r.cityCount; ci++) {
-			const summitBase = ci * 16;
 			const [apexU, apexV] = ecefToUv(
-				cityMatrices[summitBase + 12],
-				cityMatrices[summitBase + 13],
-				cityMatrices[summitBase + 14],
+				cityMatrices[ci * 16 + 12],
+				cityMatrices[ci * 16 + 13],
+				cityMatrices[ci * 16 + 14],
 			);
 			const apexBase = ci * (r.azimuthSampleCount + 1) * 2;
 			fullUvs[apexBase] = apexU;
@@ -1260,8 +1334,8 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.deleteTransformFeedback(r.transformFeedback);
 		gl.deleteVertexArray(r.vertexArray);
 		if (r.ownsInputBuffers) {
-			gl.deleteBuffer(r.ciseledRimBuffer);
-			gl.deleteBuffer(r.rawRimBuffer);
+		gl.deleteBuffer(r.ciseledRimBuffer);
+		gl.deleteBuffer(r.rawRimBuffer);
 		}
 		gl.deleteTexture(r.cityMatricesTexture);
 		gl.deleteBuffer(r.geometryOutputBuffer);

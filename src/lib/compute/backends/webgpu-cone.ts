@@ -368,7 +368,7 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 		rawRimStorage.update(rawRimEcef);
 
 		r.uniformStorage.update(
-			buildConeIntersectionUniformBlock(r.cityCount, r.azimuthSampleCount, r.neighborLimit, 10),
+			buildConeIntersectionUniformBlock(r.cityCount, r.azimuthSampleCount, r.neighborLimit, 32),
 		);
 
 		cs.setStorageBuffer('city_matrices', r.matricesStorage);
@@ -407,7 +407,7 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 		const cs = r.computeShader;
 
 		r.uniformStorage.update(
-			buildConeIntersectionUniformBlock(r.cityCount, r.azimuthSampleCount, r.neighborLimit, 10),
+			buildConeIntersectionUniformBlock(r.cityCount, r.azimuthSampleCount, r.neighborLimit, 32),
 		);
 
 		cs.setStorageBuffer('city_matrices', r.matricesStorage);

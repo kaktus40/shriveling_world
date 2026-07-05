@@ -27,7 +27,7 @@ Refer to these documents for deep architectural dives:
 | **Data Cartography** | `docs/detailed_data_cartography.md` |
 | **Project Conformity** | `docs/todo_conformity_cartography.md` |
  | **Data Flow** | `docs/runtime/dataflow-dataset-to-render.md` |
-| **Core Architecture** | `docs/cone-intersection-architecture.md` |
+| **Core Architecture** | `docs/domain/cones-pipeline-specification.md` |
 | **Renderer Evaluation** | `docs/renderer-evaluation.md` |
 
 ## 4. Renderer Integration

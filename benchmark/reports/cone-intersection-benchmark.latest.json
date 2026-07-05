@@ -24,44 +24,44 @@
     "steps": [
       {
         "name": "static-precompute",
-        "durationMs": 228
+        "durationMs": 234
       },
       {
         "name": "dynamic-precompute",
-        "durationMs": 3
+        "durationMs": 2
       },
       {
         "name": "raw-cones",
-        "durationMs": 46
+        "durationMs": 39
       },
       {
         "name": "intersections",
-        "durationMs": 18790
+        "durationMs": 18970
       }
     ],
     "perYear": [
       {
         "year": 2026,
-        "durationMs": 3717
+        "durationMs": 3731
       },
       {
         "year": 2027,
-        "durationMs": 3723
+        "durationMs": 3703
       },
       {
         "year": 2028,
-        "durationMs": 3696
+        "durationMs": 3745
       },
       {
         "year": 2029,
-        "durationMs": 4023
+        "durationMs": 4151
       },
       {
         "year": 2030,
-        "durationMs": 3631
+        "durationMs": 3640
       }
     ],
     "maxCiseledRimError": 0,
-    "averageYearDurationMs": 3758
+    "averageYearDurationMs": 3794
   }
 ]

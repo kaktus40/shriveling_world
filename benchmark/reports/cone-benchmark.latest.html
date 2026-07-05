@@ -85,7 +85,7 @@
 			<h1>Cone Pipeline Benchmark</h1>
 			<p class="subtitle">CPU vs WebGL2 vs WebGPU cone processing durations across dataset preparation and GPU dispatch stages.</p>
 			<div class="meta-strip">
-				<span class="meta-pill">Generated at 2026-07-05T14:15:05.492Z</span>
+				<span class="meta-pill">Generated at 2026-07-05T15:00:26.409Z</span>
 				<span class="meta-pill">Profiles 4</span>
 			</div>
 		</header>
@@ -98,7 +98,7 @@
 								<p class="eyebrow">cpu</p>
 								<h2>cpu</h2>
 							</div>
-							<div class="total">19,567 ms</div>
+							<div class="total">19,202 ms</div>
 						</div>
 						<div class="meta">
 							<div class="summary-row" style="display:flex;align-items:center;gap:0.75rem;grid-column:1/-1">
@@ -116,7 +116,7 @@
 								<p class="eyebrow">webgl2-fast</p>
 								<h2>webgl2-fast</h2>
 							</div>
-							<div class="total">429 ms</div>
+							<div class="total">416 ms</div>
 						</div>
 						<div class="meta">
 							<div class="summary-row" style="display:flex;align-items:center;gap:0.75rem;grid-column:1/-1">
@@ -134,7 +134,7 @@
 								<p class="eyebrow">webgl2-combined-raw-inter</p>
 								<h2>webgl2-combined-raw-inter</h2>
 							</div>
-							<div class="total">485 ms</div>
+							<div class="total">438 ms</div>
 						</div>
 						<div class="meta">
 							<div class="summary-row" style="display:flex;align-items:center;gap:0.75rem;grid-column:1/-1">
@@ -152,13 +152,13 @@
 								<p class="eyebrow">webgl2-combined-raw-final</p>
 								<h2>webgl2-combined-raw-final</h2>
 							</div>
-							<div class="total">284 ms</div>
+							<div class="total">343 ms</div>
 						</div>
 						<div class="meta">
 							<div class="summary-row" style="display:flex;align-items:center;gap:0.75rem;grid-column:1/-1">
 								<span class="label" style="min-width:6.5rem;font-size:0.88rem">Share</span>
 								<div class="track" style="flex:1;height:0.8rem;border-radius:999px;background:rgba(255,255,255,0.08);overflow:hidden">
-									<div class="fill" style="height:100%;border-radius:inherit;background:linear-gradient(90deg,#88d6d2,rgba(255,255,255,0.16));width:1%"></div>
+									<div class="fill" style="height:100%;border-radius:inherit;background:linear-gradient(90deg,#88d6d2,rgba(255,255,255,0.16));width:2%"></div>
 								</div>
 								<span class="value" style="min-width:5.75rem;text-align:right;font-variant-numeric:tabular-nums;font-weight:600">3 steps</span>
 							</div>
@@ -179,67 +179,67 @@
 					
 			<tr>
 				<td><strong>dataset-load</strong></td>
-				<td class="metric">295 ms</td><td class="metric">248 ms</td><td class="metric">268 ms</td><td class="metric fastest" style="--accent:#88d6d2">243 ms</td>
+				<td class="metric">288 ms</td><td class="metric fastest" style="--accent:#88d6d2">203 ms</td><td class="metric">255 ms</td><td class="metric">296 ms</td>
 			</tr>
 			<tr>
 				<td><strong>static-precompute</strong></td>
-				<td class="metric fastest" style="--accent:#f2c97d">231 ms</td><td class="missing">—</td><td class="missing">—</td><td class="missing">—</td>
+				<td class="metric fastest" style="--accent:#f2c97d">226 ms</td><td class="missing">—</td><td class="missing">—</td><td class="missing">—</td>
 			</tr>
 			<tr>
 				<td><strong>dynamic-precompute</strong></td>
-				<td class="metric fastest" style="--accent:#f2c97d">2 ms</td><td class="missing">—</td><td class="missing">—</td><td class="missing">—</td>
+				<td class="metric fastest" style="--accent:#f2c97d">3 ms</td><td class="missing">—</td><td class="missing">—</td><td class="missing">—</td>
 			</tr>
 			<tr>
 				<td><strong>raw-cones</strong></td>
-				<td class="metric fastest" style="--accent:#f2c97d">38 ms</td><td class="missing">—</td><td class="missing">—</td><td class="missing">—</td>
+				<td class="metric fastest" style="--accent:#f2c97d">45 ms</td><td class="missing">—</td><td class="missing">—</td><td class="missing">—</td>
 			</tr>
 			<tr>
 				<td><strong>intersections</strong></td>
-				<td class="metric fastest" style="--accent:#f2c97d">18,981 ms</td><td class="missing">—</td><td class="missing">—</td><td class="missing">—</td>
+				<td class="metric fastest" style="--accent:#f2c97d">18,614 ms</td><td class="missing">—</td><td class="missing">—</td><td class="missing">—</td>
 			</tr>
 			<tr>
 				<td><strong>final-cones</strong></td>
-				<td class="metric fastest" style="--accent:#f2c97d">20 ms</td><td class="missing">—</td><td class="missing">—</td><td class="missing">—</td>
+				<td class="metric fastest" style="--accent:#f2c97d">26 ms</td><td class="missing">—</td><td class="missing">—</td><td class="missing">—</td>
 			</tr>
 			<tr>
 				<td><strong>raw-prepare</strong></td>
-				<td class="missing">—</td><td class="metric fastest" style="--accent:#88d6d2">13 ms</td><td class="missing">—</td><td class="missing">—</td>
+				<td class="missing">—</td><td class="metric fastest" style="--accent:#88d6d2">11 ms</td><td class="missing">—</td><td class="missing">—</td>
 			</tr>
 			<tr>
 				<td><strong>raw-dispatch-readback</strong></td>
-				<td class="missing">—</td><td class="metric fastest" style="--accent:#88d6d2">50 ms</td><td class="missing">—</td><td class="missing">—</td>
+				<td class="missing">—</td><td class="metric fastest" style="--accent:#88d6d2">40 ms</td><td class="missing">—</td><td class="missing">—</td>
 			</tr>
 			<tr>
 				<td><strong>intersections-prepare</strong></td>
-				<td class="missing">—</td><td class="metric fastest" style="--accent:#88d6d2">16 ms</td><td class="missing">—</td><td class="missing">—</td>
+				<td class="missing">—</td><td class="metric fastest" style="--accent:#88d6d2">11 ms</td><td class="missing">—</td><td class="missing">—</td>
 			</tr>
 			<tr>
 				<td><strong>intersections-dispatch-readback</strong></td>
-				<td class="missing">—</td><td class="metric fastest" style="--accent:#88d6d2">32 ms</td><td class="missing">—</td><td class="missing">—</td>
+				<td class="missing">—</td><td class="metric fastest" style="--accent:#88d6d2">41 ms</td><td class="missing">—</td><td class="missing">—</td>
 			</tr>
 			<tr>
 				<td><strong>final-prepare</strong></td>
-				<td class="missing">—</td><td class="metric">16 ms</td><td class="metric fastest" style="--accent:#88d6d2">13 ms</td><td class="missing">—</td>
+				<td class="missing">—</td><td class="metric">24 ms</td><td class="metric fastest" style="--accent:#88d6d2">14 ms</td><td class="missing">—</td>
 			</tr>
 			<tr>
 				<td><strong>final-dispatch-readback</strong></td>
-				<td class="missing">—</td><td class="metric fastest" style="--accent:#88d6d2">54 ms</td><td class="metric">71 ms</td><td class="missing">—</td>
+				<td class="missing">—</td><td class="metric">86 ms</td><td class="metric fastest" style="--accent:#88d6d2">74 ms</td><td class="missing">—</td>
 			</tr>
 			<tr>
 				<td><strong>combined-raw-intersections-prepare</strong></td>
-				<td class="missing">—</td><td class="missing">—</td><td class="metric fastest" style="--accent:#88d6d2">16 ms</td><td class="missing">—</td>
+				<td class="missing">—</td><td class="missing">—</td><td class="metric fastest" style="--accent:#88d6d2">14 ms</td><td class="missing">—</td>
 			</tr>
 			<tr>
 				<td><strong>combined-raw-intersections-dispatch-readback</strong></td>
-				<td class="missing">—</td><td class="missing">—</td><td class="metric fastest" style="--accent:#88d6d2">117 ms</td><td class="missing">—</td>
+				<td class="missing">—</td><td class="missing">—</td><td class="metric fastest" style="--accent:#88d6d2">81 ms</td><td class="missing">—</td>
 			</tr>
 			<tr>
 				<td><strong>combined-raw-final-prepare</strong></td>
-				<td class="missing">—</td><td class="missing">—</td><td class="missing">—</td><td class="metric fastest" style="--accent:#88d6d2">10 ms</td>
+				<td class="missing">—</td><td class="missing">—</td><td class="missing">—</td><td class="metric fastest" style="--accent:#88d6d2">9 ms</td>
 			</tr>
 			<tr>
 				<td><strong>combined-raw-final-dispatch-readback</strong></td>
-				<td class="missing">—</td><td class="missing">—</td><td class="missing">—</td><td class="metric fastest" style="--accent:#88d6d2">31 ms</td>
+				<td class="missing">—</td><td class="missing">—</td><td class="missing">—</td><td class="metric fastest" style="--accent:#88d6d2">38 ms</td>
 			</tr>
 				</tbody>
 			</table>
@@ -253,7 +253,7 @@
 						<p class="eyebrow">cpu</p>
 						<h2>cpu</h2>
 					</div>
-					<div class="total">19,567 ms</div>
+					<div class="total">19,202 ms</div>
 				</div>
 				<div class="meta">
 					<div><span>Dataset</span><strong>World_1M</strong></div>
@@ -266,32 +266,32 @@
 							<div class="bar-row">
 								<span>dataset-load</span>
 								<div class="bar-track"><div class="bar-fill" style="width:6%"></div></div>
-								<strong>295 ms</strong>
+								<strong>288 ms</strong>
 							</div>
 							<div class="bar-row">
 								<span>static-precompute</span>
 								<div class="bar-track"><div class="bar-fill" style="width:6%"></div></div>
-								<strong>231 ms</strong>
+								<strong>226 ms</strong>
 							</div>
 							<div class="bar-row">
 								<span>dynamic-precompute</span>
 								<div class="bar-track"><div class="bar-fill" style="width:6%"></div></div>
-								<strong>2 ms</strong>
+								<strong>3 ms</strong>
 							</div>
 							<div class="bar-row">
 								<span>raw-cones</span>
 								<div class="bar-track"><div class="bar-fill" style="width:6%"></div></div>
-								<strong>38 ms</strong>
+								<strong>45 ms</strong>
 							</div>
 							<div class="bar-row">
 								<span>intersections</span>
 								<div class="bar-track"><div class="bar-fill" style="width:100%"></div></div>
-								<strong>18,981 ms</strong>
+								<strong>18,614 ms</strong>
 							</div>
 							<div class="bar-row">
 								<span>final-cones</span>
 								<div class="bar-track"><div class="bar-fill" style="width:6%"></div></div>
-								<strong>20 ms</strong>
+								<strong>26 ms</strong>
 							</div>
 				</div>
 				<p class="foot"></p>
@@ -302,7 +302,7 @@
 						<p class="eyebrow">webgl2-fast</p>
 						<h2>webgl2-fast</h2>
 					</div>
-					<div class="total">429 ms</div>
+					<div class="total">416 ms</div>
 				</div>
 				<div class="meta">
 					<div><span>Dataset</span><strong>World_1M</strong></div>
@@ -315,37 +315,37 @@
 							<div class="bar-row">
 								<span>dataset-load</span>
 								<div class="bar-track"><div class="bar-fill" style="width:100%"></div></div>
-								<strong>248 ms</strong>
+								<strong>203 ms</strong>
 							</div>
 							<div class="bar-row">
 								<span>raw-prepare</span>
 								<div class="bar-track"><div class="bar-fill" style="width:6%"></div></div>
-								<strong>13 ms</strong>
+								<strong>11 ms</strong>
 							</div>
 							<div class="bar-row">
 								<span>raw-dispatch-readback</span>
 								<div class="bar-track"><div class="bar-fill" style="width:20%"></div></div>
-								<strong>50 ms</strong>
+								<strong>40 ms</strong>
 							</div>
 							<div class="bar-row">
 								<span>intersections-prepare</span>
 								<div class="bar-track"><div class="bar-fill" style="width:6%"></div></div>
-								<strong>16 ms</strong>
+								<strong>11 ms</strong>
 							</div>
 							<div class="bar-row">
 								<span>intersections-dispatch-readback</span>
-								<div class="bar-track"><div class="bar-fill" style="width:13%"></div></div>
-								<strong>32 ms</strong>
+								<div class="bar-track"><div class="bar-fill" style="width:20%"></div></div>
+								<strong>41 ms</strong>
 							</div>
 							<div class="bar-row">
 								<span>final-prepare</span>
-								<div class="bar-track"><div class="bar-fill" style="width:6%"></div></div>
-								<strong>16 ms</strong>
+								<div class="bar-track"><div class="bar-fill" style="width:12%"></div></div>
+								<strong>24 ms</strong>
 							</div>
 							<div class="bar-row">
 								<span>final-dispatch-readback</span>
-								<div class="bar-track"><div class="bar-fill" style="width:22%"></div></div>
-								<strong>54 ms</strong>
+								<div class="bar-track"><div class="bar-fill" style="width:42%"></div></div>
+								<strong>86 ms</strong>
 							</div>
 				</div>
 				<p class="foot"></p>
@@ -356,7 +356,7 @@
 						<p class="eyebrow">webgl2-combined-raw-inter</p>
 						<h2>webgl2-combined-raw-inter</h2>
 					</div>
-					<div class="total">485 ms</div>
+					<div class="total">438 ms</div>
 				</div>
 				<div class="meta">
 					<div><span>Dataset</span><strong>World_1M</strong></div>
@@ -369,27 +369,27 @@
 							<div class="bar-row">
 								<span>dataset-load</span>
 								<div class="bar-track"><div class="bar-fill" style="width:100%"></div></div>
-								<strong>268 ms</strong>
+								<strong>255 ms</strong>
 							</div>
 							<div class="bar-row">
 								<span>combined-raw-intersections-prepare</span>
 								<div class="bar-track"><div class="bar-fill" style="width:6%"></div></div>
-								<strong>16 ms</strong>
+								<strong>14 ms</strong>
 							</div>
 							<div class="bar-row">
 								<span>combined-raw-intersections-dispatch-readback</span>
-								<div class="bar-track"><div class="bar-fill" style="width:44%"></div></div>
-								<strong>117 ms</strong>
+								<div class="bar-track"><div class="bar-fill" style="width:32%"></div></div>
+								<strong>81 ms</strong>
 							</div>
 							<div class="bar-row">
 								<span>final-prepare</span>
 								<div class="bar-track"><div class="bar-fill" style="width:6%"></div></div>
-								<strong>13 ms</strong>
+								<strong>14 ms</strong>
 							</div>
 							<div class="bar-row">
 								<span>final-dispatch-readback</span>
-								<div class="bar-track"><div class="bar-fill" style="width:26%"></div></div>
-								<strong>71 ms</strong>
+								<div class="bar-track"><div class="bar-fill" style="width:29%"></div></div>
+								<strong>74 ms</strong>
 							</div>
 				</div>
 				<p class="foot"></p>
@@ -400,7 +400,7 @@
 						<p class="eyebrow">webgl2-combined-raw-final</p>
 						<h2>webgl2-combined-raw-final</h2>
 					</div>
-					<div class="total">284 ms</div>
+					<div class="total">343 ms</div>
 				</div>
 				<div class="meta">
 					<div><span>Dataset</span><strong>World_1M</strong></div>
@@ -413,17 +413,17 @@
 							<div class="bar-row">
 								<span>dataset-load</span>
 								<div class="bar-track"><div class="bar-fill" style="width:100%"></div></div>
-								<strong>243 ms</strong>
+								<strong>296 ms</strong>
 							</div>
 							<div class="bar-row">
 								<span>combined-raw-final-prepare</span>
 								<div class="bar-track"><div class="bar-fill" style="width:6%"></div></div>
-								<strong>10 ms</strong>
+								<strong>9 ms</strong>
 							</div>
 							<div class="bar-row">
 								<span>combined-raw-final-dispatch-readback</span>
 								<div class="bar-track"><div class="bar-fill" style="width:13%"></div></div>
-								<strong>31 ms</strong>
+								<strong>38 ms</strong>
 							</div>
 				</div>
 				<p class="foot"></p>
