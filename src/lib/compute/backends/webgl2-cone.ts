@@ -375,7 +375,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		const vertexSource = composeWebGl2ShaderSourceWithVersion(
 			stripWebGl2VersionDirective(coneIntersectionsVertexWebGl2),
 		);
-		const varyings = ['outRawRimEcef', 'outTCones'];
+		const varyings = ['outTCones'];
 
 		const program = createWebGl2Program(
 			gl,
@@ -386,7 +386,6 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 
 		const rayCount = cityCount * azimuthSampleCount;
 
-		const outputRawBuffer = this.createBuffer(rayCount * 4 * Float32Array.BYTES_PER_ELEMENT);
 		const outputTConesBuffer = this.createBuffer(rayCount * Float32Array.BYTES_PER_ELEMENT);
 
 		const transformFeedback = gl.createTransformFeedback();

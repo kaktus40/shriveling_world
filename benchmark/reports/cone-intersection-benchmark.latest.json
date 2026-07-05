@@ -24,239 +24,44 @@
     "steps": [
       {
         "name": "static-precompute",
-        "durationMs": 213
+        "durationMs": 216
       },
       {
         "name": "dynamic-precompute",
-        "durationMs": 3
+        "durationMs": 4
       },
       {
         "name": "raw-cones",
-        "durationMs": 35
+        "durationMs": 39
       },
       {
         "name": "intersections",
-        "durationMs": 18371
+        "durationMs": 19366
       }
     ],
     "perYear": [
       {
         "year": 2026,
-        "durationMs": 3604
+        "durationMs": 3771
       },
       {
         "year": 2027,
-        "durationMs": 3620
+        "durationMs": 3885
       },
       {
         "year": 2028,
-        "durationMs": 3603
+        "durationMs": 3940
       },
       {
         "year": 2029,
-        "durationMs": 4127
+        "durationMs": 4089
       },
       {
         "year": 2030,
-        "durationMs": 3417
+        "durationMs": 3681
       }
     ],
     "maxCiseledRimError": 0,
-    "averageYearDurationMs": 3674.2
-  },
-  {
-    "algorithm": "symmetric-order",
-    "inputs": {
-      "datasetKey": "World_1M",
-      "cityCount": 498,
-      "edgeCount": 2987,
-      "datasetYearCount": 111,
-      "testedYearCount": 5,
-      "testedYears": [
-        2026,
-        2027,
-        2028,
-        2029,
-        2030
-      ],
-      "angularPrecisionDeg": 5,
-      "azimuthSampleCount": 72,
-      "coneLengthMeters": 400000,
-      "sectorCount": 4,
-      "neighborLimit": 64,
-      "shape": "road"
-    },
-    "steps": [
-      {
-        "name": "static-precompute",
-        "durationMs": 213
-      },
-      {
-        "name": "dynamic-precompute",
-        "durationMs": 3
-      },
-      {
-        "name": "raw-cones",
-        "durationMs": 35
-      },
-      {
-        "name": "intersections",
-        "durationMs": 43483
-      }
-    ],
-    "perYear": [
-      {
-        "year": 2026,
-        "durationMs": 8268
-      },
-      {
-        "year": 2027,
-        "durationMs": 8292
-      },
-      {
-        "year": 2028,
-        "durationMs": 8438
-      },
-      {
-        "year": 2029,
-        "durationMs": 10076
-      },
-      {
-        "year": 2030,
-        "durationMs": 8409
-      }
-    ],
-    "maxCiseledRimError": 0,
-    "averageYearDurationMs": 8696.6
-  },
-  {
-    "algorithm": "alpha-aware-order",
-    "inputs": {
-      "datasetKey": "World_1M",
-      "cityCount": 498,
-      "edgeCount": 2987,
-      "datasetYearCount": 111,
-      "testedYearCount": 5,
-      "testedYears": [
-        2026,
-        2027,
-        2028,
-        2029,
-        2030
-      ],
-      "angularPrecisionDeg": 5,
-      "azimuthSampleCount": 72,
-      "coneLengthMeters": 400000,
-      "sectorCount": 4,
-      "neighborLimit": 64,
-      "shape": "road"
-    },
-    "steps": [
-      {
-        "name": "static-precompute",
-        "durationMs": 213
-      },
-      {
-        "name": "dynamic-precompute",
-        "durationMs": 3
-      },
-      {
-        "name": "raw-cones",
-        "durationMs": 35
-      },
-      {
-        "name": "intersections",
-        "durationMs": 74837
-      }
-    ],
-    "perYear": [
-      {
-        "year": 2026,
-        "durationMs": 14858
-      },
-      {
-        "year": 2027,
-        "durationMs": 15024
-      },
-      {
-        "year": 2028,
-        "durationMs": 14355
-      },
-      {
-        "year": 2029,
-        "durationMs": 14719
-      },
-      {
-        "year": 2030,
-        "durationMs": 15881
-      }
-    ],
-    "maxCiseledRimError": 0,
-    "averageYearDurationMs": 14967.4
-  },
-  {
-    "algorithm": "alpha-aware-block-pruned",
-    "inputs": {
-      "datasetKey": "World_1M",
-      "cityCount": 498,
-      "edgeCount": 2987,
-      "datasetYearCount": 111,
-      "testedYearCount": 5,
-      "testedYears": [
-        2026,
-        2027,
-        2028,
-        2029,
-        2030
-      ],
-      "angularPrecisionDeg": 5,
-      "azimuthSampleCount": 72,
-      "coneLengthMeters": 400000,
-      "sectorCount": 4,
-      "neighborLimit": 64,
-      "shape": "road"
-    },
-    "steps": [
-      {
-        "name": "static-precompute",
-        "durationMs": 213
-      },
-      {
-        "name": "dynamic-precompute",
-        "durationMs": 3
-      },
-      {
-        "name": "raw-cones",
-        "durationMs": 35
-      },
-      {
-        "name": "intersections",
-        "durationMs": 74058
-      }
-    ],
-    "perYear": [
-      {
-        "year": 2026,
-        "durationMs": 15086
-      },
-      {
-        "year": 2027,
-        "durationMs": 15375
-      },
-      {
-        "year": 2028,
-        "durationMs": 14865
-      },
-      {
-        "year": 2029,
-        "durationMs": 14452
-      },
-      {
-        "year": 2030,
-        "durationMs": 14280
-      }
-    ],
-    "maxCiseledRimError": 0,
-    "averageYearDurationMs": 14811.6
+    "averageYearDurationMs": 3873.2
   }
 ]

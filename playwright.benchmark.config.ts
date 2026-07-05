@@ -1,4 +1,12 @@
+import { existsSync } from 'node:fs';
+
 import { defineConfig, devices } from '@playwright/test';
+
+const chromeExecutablePath = ['/usr/bin/google-chrome-stable', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find((path) => existsSync(path));
+
+if (!chromeExecutablePath) {
+	throw new Error('No Chrome executable found for benchmark runs');
+}
 
 const port = 4174;
 const baseURL = `http://127.0.0.1:${port}`;
@@ -19,7 +27,7 @@ export default defineConfig({
 				...devices['Desktop Chrome'],
 				headless: false,
 				launchOptions: {
-					executablePath: '/usr/bin/google-chrome',
+					executablePath: chromeExecutablePath,
 					args: [
 						'--no-sandbox',
 						'--ozone-platform=x11',

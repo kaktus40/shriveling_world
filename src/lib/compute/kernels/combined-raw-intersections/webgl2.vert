@@ -174,8 +174,6 @@ void main() {
 	uint winningFace = UNUSED_INDEX;
 	uint testedCount = 0u;
 
-	float phiA = (float(sampleIndex) * TWO_PI) / float(azimuthSampleCount);
-
 	int neighborStart = cityIndex * neighborLimit;
 	uint neighborCount = texelFetch(u_overlapCandidateCounts, ivec2(cityIndex, 0), 0).r;
 
@@ -186,66 +184,21 @@ void main() {
 		}
 
 		vec3 neighborSummit = readCitySummit(int(neighborIndex));
-		float neighborAlpha = computeAlphaRadians(int(neighborIndex));
-
-		// Read pair invariants: gammaAB (azimuth A->B), gammaBA (azimuth B->A)
-		vec2 inv = texelFetch(u_pairInvariants, ivec2(neighborStart + ni, 0), 0).rg;
-		float gammaAB = inv.r;
-		float gammaBA = inv.g;
-
-		// phiB0 = gammaBA - signedAngleDelta(phiA - gammaAB)
-		float delta = phiA - gammaAB;
-		if (delta > PI) delta -= TWO_PI;
-		if (delta < -PI) delta += TWO_PI;
-		float phiB0 = mod(gammaBA - delta, TWO_PI);
-		if (phiB0 < 0.0) phiB0 += TWO_PI;
-
-		int startFace = int(floor(phiB0 * float(azimuthSampleCount) / TWO_PI));
-		startFace = safeMod(startFace, azimuthSampleCount);
-
-		// Direction toward gammaBA
-		float deltaToGammaBA = gammaBA - phiB0;
-		if (deltaToGammaBA > PI) deltaToGammaBA -= TWO_PI;
-		if (deltaToGammaBA < -PI) deltaToGammaBA += TWO_PI;
-		int forwardDir = (deltaToGammaBA >= 0.0) ? 1 : -1;
-
-		// Forward walk
-		float walkBest = bestDistance;
-		uint walkWinFace = winningFace;
-		uint walkTested = 0u;
-
-		walkFaces(
-			rayOrigin, rayDirection, neighborSummit,
-			int(neighborIndex), neighborAlpha, coneLengthMeters, azimuthSampleCount,
-			startFace, forwardDir,
-			walkBest, walkWinFace, walkTested, stabilityLimit
-		);
-		testedCount += walkTested;
-
-		if (walkBest < bestDistance) {
-			bestDistance = walkBest;
-			winningNeighbor = neighborIndex;
-			winningFace = walkWinFace;
-		}
-
-		// Backward walk
-		int backwardStart = safeMod(startFace - forwardDir, azimuthSampleCount);
-		float bwdBest = bestDistance;
-		uint bwdWinFace = winningFace;
-		uint bwdTested = 0u;
-
-		walkFaces(
-			rayOrigin, rayDirection, neighborSummit,
-			int(neighborIndex), neighborAlpha, coneLengthMeters, azimuthSampleCount,
-			backwardStart, -forwardDir,
-			bwdBest, bwdWinFace, bwdTested, stabilityLimit
-		);
-		testedCount += bwdTested;
-
-		if (bwdBest < bestDistance) {
-			bestDistance = bwdBest;
-			winningNeighbor = neighborIndex;
-			winningFace = bwdWinFace;
+		for (int faceIndex = 0; faceIndex < azimuthSampleCount; faceIndex++) {
+			int nextFaceIndex = (faceIndex + 1) % azimuthSampleCount;
+			vec3 faceRim0 = computeRawRimPoint(int(neighborIndex), faceIndex, computeAlphaRadians(int(neighborIndex)), coneLengthMeters, azimuthSampleCount);
+			vec3 faceRim1 = computeRawRimPoint(int(neighborIndex), nextFaceIndex, computeAlphaRadians(int(neighborIndex)), coneLengthMeters, azimuthSampleCount);
+			float d = intersectRayTriangleDoubleSided(
+				rayOrigin, rayDirection,
+				neighborSummit, faceRim0, faceRim1,
+				bestDistance
+			);
+			if (d > 0.0 && d < bestDistance) {
+				bestDistance = d;
+				winningNeighbor = neighborIndex;
+				winningFace = uint(faceIndex);
+			}
+			testedCount++;
 		}
 	}
 

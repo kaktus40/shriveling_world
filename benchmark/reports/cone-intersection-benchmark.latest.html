@@ -83,10 +83,10 @@
 		<header>
 			<p class="kicker">Benchmark report</p>
 			<h1>Cone Intersection Benchmark</h1>
-			<p class="subtitle">Comparison of intersection algorithms (oracle, symmetric-order, alpha-aware-order, alpha-aware-block-pruned) on CPU.</p>
+			<p class="subtitle">CPU oracle intersection algorithm.</p>
 			<div class="meta-strip">
-				<span class="meta-pill">Generated at 2026-07-05T05:12:18.147Z</span>
-				<span class="meta-pill">Profiles 4</span>
+				<span class="meta-pill">Generated at 2026-07-05T13:43:35.711Z</span>
+				<span class="meta-pill">Profiles 1</span>
 			</div>
 		</header>
 
@@ -98,67 +98,13 @@
 								<p class="eyebrow">oracle</p>
 								<h2>oracle</h2>
 							</div>
-							<div class="total">18,622 ms</div>
+							<div class="total">19,625 ms</div>
 						</div>
 						<div class="meta">
 							<div class="summary-row" style="display:flex;align-items:center;gap:0.75rem;grid-column:1/-1">
 								<span class="label" style="min-width:6.5rem;font-size:0.88rem">Share</span>
 								<div class="track" style="flex:1;height:0.8rem;border-radius:999px;background:rgba(255,255,255,0.08);overflow:hidden">
-									<div class="fill" style="height:100%;border-radius:inherit;background:linear-gradient(90deg,#f2c97d,rgba(255,255,255,0.16));width:25%"></div>
-								</div>
-								<span class="value" style="min-width:5.75rem;text-align:right;font-variant-numeric:tabular-nums;font-weight:600">4 steps</span>
-							</div>
-						</div>
-					</article>
-					<article class="card" style="--accent:#88d6d2">
-						<div class="card-head">
-							<div>
-								<p class="eyebrow">symmetric-order</p>
-								<h2>symmetric-order</h2>
-							</div>
-							<div class="total">43,734 ms</div>
-						</div>
-						<div class="meta">
-							<div class="summary-row" style="display:flex;align-items:center;gap:0.75rem;grid-column:1/-1">
-								<span class="label" style="min-width:6.5rem;font-size:0.88rem">Share</span>
-								<div class="track" style="flex:1;height:0.8rem;border-radius:999px;background:rgba(255,255,255,0.08);overflow:hidden">
-									<div class="fill" style="height:100%;border-radius:inherit;background:linear-gradient(90deg,#88d6d2,rgba(255,255,255,0.16));width:58%"></div>
-								</div>
-								<span class="value" style="min-width:5.75rem;text-align:right;font-variant-numeric:tabular-nums;font-weight:600">4 steps</span>
-							</div>
-						</div>
-					</article>
-					<article class="card" style="--accent:#88d6d2">
-						<div class="card-head">
-							<div>
-								<p class="eyebrow">alpha-aware-order</p>
-								<h2>alpha-aware-order</h2>
-							</div>
-							<div class="total">75,088 ms</div>
-						</div>
-						<div class="meta">
-							<div class="summary-row" style="display:flex;align-items:center;gap:0.75rem;grid-column:1/-1">
-								<span class="label" style="min-width:6.5rem;font-size:0.88rem">Share</span>
-								<div class="track" style="flex:1;height:0.8rem;border-radius:999px;background:rgba(255,255,255,0.08);overflow:hidden">
-									<div class="fill" style="height:100%;border-radius:inherit;background:linear-gradient(90deg,#88d6d2,rgba(255,255,255,0.16));width:100%"></div>
-								</div>
-								<span class="value" style="min-width:5.75rem;text-align:right;font-variant-numeric:tabular-nums;font-weight:600">4 steps</span>
-							</div>
-						</div>
-					</article>
-					<article class="card" style="--accent:#88d6d2">
-						<div class="card-head">
-							<div>
-								<p class="eyebrow">alpha-aware-block-pruned</p>
-								<h2>alpha-aware-block-pruned</h2>
-							</div>
-							<div class="total">74,309 ms</div>
-						</div>
-						<div class="meta">
-							<div class="summary-row" style="display:flex;align-items:center;gap:0.75rem;grid-column:1/-1">
-								<span class="label" style="min-width:6.5rem;font-size:0.88rem">Share</span>
-								<div class="track" style="flex:1;height:0.8rem;border-radius:999px;background:rgba(255,255,255,0.08);overflow:hidden">
-									<div class="fill" style="height:100%;border-radius:inherit;background:linear-gradient(90deg,#88d6d2,rgba(255,255,255,0.16));width:99%"></div>
+									<div class="fill" style="height:100%;border-radius:inherit;background:linear-gradient(90deg,#f2c97d,rgba(255,255,255,0.16));width:100%"></div>
 								</div>
 								<span class="value" style="min-width:5.75rem;text-align:right;font-variant-numeric:tabular-nums;font-weight:600">4 steps</span>
 							</div>
@@ -172,26 +118,26 @@
 				<thead>
 					<tr>
 						<th>Step</th>
-						<th>oracle</th><th>symmetric-order</th><th>alpha-aware-order</th><th>alpha-aware-block-pruned</th>
+						<th>oracle</th>
 					</tr>
 				</thead>
 				<tbody>
 					
 			<tr>
 				<td><strong>static-precompute</strong></td>
-				<td class="metric fastest" style="--accent:#f2c97d">213 ms</td><td class="metric fastest" style="--accent:#88d6d2">213 ms</td><td class="metric fastest" style="--accent:#88d6d2">213 ms</td><td class="metric fastest" style="--accent:#88d6d2">213 ms</td>
+				<td class="metric fastest" style="--accent:#f2c97d">216 ms</td>
 			</tr>
 			<tr>
 				<td><strong>dynamic-precompute</strong></td>
-				<td class="metric fastest" style="--accent:#f2c97d">3 ms</td><td class="metric fastest" style="--accent:#88d6d2">3 ms</td><td class="metric fastest" style="--accent:#88d6d2">3 ms</td><td class="metric fastest" style="--accent:#88d6d2">3 ms</td>
+				<td class="metric fastest" style="--accent:#f2c97d">4 ms</td>
 			</tr>
 			<tr>
 				<td><strong>raw-cones</strong></td>
-				<td class="metric fastest" style="--accent:#f2c97d">35 ms</td><td class="metric fastest" style="--accent:#88d6d2">35 ms</td><td class="metric fastest" style="--accent:#88d6d2">35 ms</td><td class="metric fastest" style="--accent:#88d6d2">35 ms</td>
+				<td class="metric fastest" style="--accent:#f2c97d">39 ms</td>
 			</tr>
 			<tr>
 				<td><strong>intersections</strong></td>
-				<td class="metric fastest" style="--accent:#f2c97d">18,371 ms</td><td class="metric">43,483 ms</td><td class="metric">74,837 ms</td><td class="metric">74,058 ms</td>
+				<td class="metric fastest" style="--accent:#f2c97d">19,366 ms</td>
 			</tr>
 				</tbody>
 			</table>
@@ -205,7 +151,7 @@
 						<p class="eyebrow">oracle</p>
 						<h2>oracle</h2>
 					</div>
-					<div class="total">18,622 ms</div>
+					<div class="total">19,625 ms</div>
 				</div>
 				<div class="meta">
 					<div><span>Dataset</span><strong>World_1M</strong></div>
@@ -218,139 +164,22 @@
 							<div class="bar-row">
 								<span>static-precompute</span>
 								<div class="bar-track"><div class="bar-fill" style="width:6%"></div></div>
-								<strong>213 ms</strong>
+								<strong>216 ms</strong>
 							</div>
 							<div class="bar-row">
 								<span>dynamic-precompute</span>
 								<div class="bar-track"><div class="bar-fill" style="width:6%"></div></div>
-								<strong>3 ms</strong>
+								<strong>4 ms</strong>
 							</div>
 							<div class="bar-row">
 								<span>raw-cones</span>
 								<div class="bar-track"><div class="bar-fill" style="width:6%"></div></div>
-								<strong>35 ms</strong>
+								<strong>39 ms</strong>
 							</div>
 							<div class="bar-row">
 								<span>intersections</span>
 								<div class="bar-track"><div class="bar-fill" style="width:100%"></div></div>
-								<strong>18,371 ms</strong>
-							</div>
-				</div>
-				<p class="foot"></p>
-			</article>
-			<article class="card" style="--accent:#88d6d2">
-				<div class="card-head">
-					<div>
-						<p class="eyebrow">symmetric-order</p>
-						<h2>symmetric-order</h2>
-					</div>
-					<div class="total">43,734 ms</div>
-				</div>
-				<div class="meta">
-					<div><span>Dataset</span><strong>World_1M</strong></div>
-					<div><span>Cities</span><strong>498</strong></div>
-					<div><span>Edges</span><strong>2,987</strong></div>
-					<div><span>Years</span><strong>5</strong></div>
-				</div>
-				<div class="bars">
-					
-							<div class="bar-row">
-								<span>static-precompute</span>
-								<div class="bar-track"><div class="bar-fill" style="width:6%"></div></div>
-								<strong>213 ms</strong>
-							</div>
-							<div class="bar-row">
-								<span>dynamic-precompute</span>
-								<div class="bar-track"><div class="bar-fill" style="width:6%"></div></div>
-								<strong>3 ms</strong>
-							</div>
-							<div class="bar-row">
-								<span>raw-cones</span>
-								<div class="bar-track"><div class="bar-fill" style="width:6%"></div></div>
-								<strong>35 ms</strong>
-							</div>
-							<div class="bar-row">
-								<span>intersections</span>
-								<div class="bar-track"><div class="bar-fill" style="width:100%"></div></div>
-								<strong>43,483 ms</strong>
-							</div>
-				</div>
-				<p class="foot"></p>
-			</article>
-			<article class="card" style="--accent:#88d6d2">
-				<div class="card-head">
-					<div>
-						<p class="eyebrow">alpha-aware-order</p>
-						<h2>alpha-aware-order</h2>
-					</div>
-					<div class="total">75,088 ms</div>
-				</div>
-				<div class="meta">
-					<div><span>Dataset</span><strong>World_1M</strong></div>
-					<div><span>Cities</span><strong>498</strong></div>
-					<div><span>Edges</span><strong>2,987</strong></div>
-					<div><span>Years</span><strong>5</strong></div>
-				</div>
-				<div class="bars">
-					
-							<div class="bar-row">
-								<span>static-precompute</span>
-								<div class="bar-track"><div class="bar-fill" style="width:6%"></div></div>
-								<strong>213 ms</strong>
-							</div>
-							<div class="bar-row">
-								<span>dynamic-precompute</span>
-								<div class="bar-track"><div class="bar-fill" style="width:6%"></div></div>
-								<strong>3 ms</strong>
-							</div>
-							<div class="bar-row">
-								<span>raw-cones</span>
-								<div class="bar-track"><div class="bar-fill" style="width:6%"></div></div>
-								<strong>35 ms</strong>
-							</div>
-							<div class="bar-row">
-								<span>intersections</span>
-								<div class="bar-track"><div class="bar-fill" style="width:100%"></div></div>
-								<strong>74,837 ms</strong>
-							</div>
-				</div>
-				<p class="foot"></p>
-			</article>
-			<article class="card" style="--accent:#88d6d2">
-				<div class="card-head">
-					<div>
-						<p class="eyebrow">alpha-aware-block-pruned</p>
-						<h2>alpha-aware-block-pruned</h2>
-					</div>
-					<div class="total">74,309 ms</div>
-				</div>
-				<div class="meta">
-					<div><span>Dataset</span><strong>World_1M</strong></div>
-					<div><span>Cities</span><strong>498</strong></div>
-					<div><span>Edges</span><strong>2,987</strong></div>
-					<div><span>Years</span><strong>5</strong></div>
-				</div>
-				<div class="bars">
-					
-							<div class="bar-row">
-								<span>static-precompute</span>
-								<div class="bar-track"><div class="bar-fill" style="width:6%"></div></div>
-								<strong>213 ms</strong>
-							</div>
-							<div class="bar-row">
-								<span>dynamic-precompute</span>
-								<div class="bar-track"><div class="bar-fill" style="width:6%"></div></div>
-								<strong>3 ms</strong>
-							</div>
-							<div class="bar-row">
-								<span>raw-cones</span>
-								<div class="bar-track"><div class="bar-fill" style="width:6%"></div></div>
-								<strong>35 ms</strong>
-							</div>
-							<div class="bar-row">
-								<span>intersections</span>
-								<div class="bar-track"><div class="bar-fill" style="width:100%"></div></div>
-								<strong>74,058 ms</strong>
+								<strong>19,366 ms</strong>
 							</div>
 				</div>
 				<p class="foot"></p>

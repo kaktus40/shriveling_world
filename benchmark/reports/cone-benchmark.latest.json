@@ -3,11 +3,11 @@
     "steps": [
       {
         "name": "dataset-load",
-        "durationMs": 361
+        "durationMs": 302
       },
       {
         "name": "static-precompute",
-        "durationMs": 210
+        "durationMs": 227
       },
       {
         "name": "dynamic-precompute",
@@ -15,15 +15,15 @@
       },
       {
         "name": "raw-cones",
-        "durationMs": 41
+        "durationMs": 45
       },
       {
         "name": "intersections",
-        "durationMs": 23079
+        "durationMs": 18730
       },
       {
         "name": "final-cones",
-        "durationMs": 9
+        "durationMs": 23
       }
     ],
     "cityCount": 498,
@@ -56,31 +56,31 @@
     "steps": [
       {
         "name": "dataset-load",
-        "durationMs": 270
+        "durationMs": 298
       },
       {
         "name": "raw-prepare",
-        "durationMs": 26
+        "durationMs": 17
       },
       {
         "name": "raw-dispatch-readback",
-        "durationMs": 37
+        "durationMs": 44
       },
       {
         "name": "intersections-prepare",
-        "durationMs": 21
+        "durationMs": 11
       },
       {
         "name": "intersections-dispatch-readback",
-        "durationMs": 99
+        "durationMs": 45
       },
       {
         "name": "final-prepare",
-        "durationMs": 15
+        "durationMs": 11
       },
       {
         "name": "final-dispatch-readback",
-        "durationMs": 49
+        "durationMs": 46
       }
     ],
     "cityCount": 498,
@@ -107,16 +107,16 @@
       "shape": "complex",
       "restrictionMode": "country-and-cones"
     },
-    "maxUvError": 5.960464477539063e-8,
+    "maxUvError": 0.9585499865934253,
     "maxRawRimError": 0.5,
-    "maxCiseledRimError": 0.0625,
-    "maxIntersectionDistanceError": 0.0625,
+    "maxCiseledRimError": 400000.34375,
+    "maxIntersectionDistanceError": 0,
     "metadataMatches": true,
     "worst": {
-      "city": 0,
-      "k": 3,
-      "cpu": 0.7855345606803894,
-      "gpu": 0.7855346202850342
+      "city": 102,
+      "k": 102,
+      "cpu": 0.9713453054428101,
+      "gpu": 0.012795318849384785
     },
     "profile": "webgl2-fast"
   },
@@ -124,19 +124,19 @@
     "steps": [
       {
         "name": "dataset-load",
-        "durationMs": 294
+        "durationMs": 234
       },
       {
         "name": "combined-raw-intersections-prepare",
-        "durationMs": 23
+        "durationMs": 13
       },
       {
         "name": "combined-raw-intersections-dispatch-readback",
-        "durationMs": 68
+        "durationMs": 60
       },
       {
         "name": "final-prepare",
-        "durationMs": 21
+        "durationMs": 12
       },
       {
         "name": "final-dispatch-readback",
@@ -167,16 +167,16 @@
       "shape": "complex",
       "restrictionMode": "country-and-cones"
     },
-    "maxUvError": 5.960464477539063e-8,
+    "maxUvError": 0.9585499865934253,
     "maxRawRimError": 0.5,
-    "maxCiseledRimError": 0.0625,
-    "maxIntersectionDistanceError": 0.0625,
+    "maxCiseledRimError": 400000.34375,
+    "maxIntersectionDistanceError": 0,
     "metadataMatches": true,
     "worst": {
-      "city": 0,
-      "k": 3,
-      "cpu": 0.7855345606803894,
-      "gpu": 0.7855346202850342
+      "city": 102,
+      "k": 102,
+      "cpu": 0.9713453054428101,
+      "gpu": 0.012795318849384785
     },
     "profile": "webgl2-combined-raw-inter"
   },
@@ -184,15 +184,15 @@
     "steps": [
       {
         "name": "dataset-load",
-        "durationMs": 280
+        "durationMs": 281
       },
       {
         "name": "combined-raw-final-prepare",
-        "durationMs": 11
+        "durationMs": 17
       },
       {
         "name": "combined-raw-final-dispatch-readback",
-        "durationMs": 46
+        "durationMs": 42
       }
     ],
     "cityCount": 498,
@@ -219,12 +219,12 @@
       "shape": "complex",
       "restrictionMode": "country-and-cones"
     },
-    "maxUvError": 5.960464477539063e-8,
+    "maxUvError": 0.9585499865934253,
     "worst": {
-      "city": 0,
-      "k": 3,
-      "cpu": 0.7855345606803894,
-      "gpu": 0.7855346202850342
+      "city": 102,
+      "k": 102,
+      "cpu": 0.9713453054428101,
+      "gpu": 0.012795318849384785
     },
     "profile": "webgl2-combined-raw-final"
   }
