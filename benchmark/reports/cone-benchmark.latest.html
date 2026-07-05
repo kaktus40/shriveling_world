@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="fr">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width,initial-scale=1">
+	<title>Cone Pipeline Benchmark</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #071013;
+			--panel: rgba(10, 20, 24, 0.82);
+			--panel-border: rgba(138, 168, 178, 0.18);
+			--text: #e5efef;
+			--muted: #9cb3b8;
+			--accent: #88d6d2;
+			--shadow: 0 24px 80px rgba(0, 0, 0, 0.35);
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+			color: var(--text);
+			background:
+				radial-gradient(circle at top left, rgba(136, 214, 210, 0.18), transparent 30%),
+				radial-gradient(circle at bottom right, rgba(143, 162, 255, 0.14), transparent 28%),
+				var(--bg);
+		}
+		main {
+			max-width: 1280px;
+			margin: 0 auto;
+			padding: 2rem 1.25rem 3rem;
+		}
+		header { display: grid; gap: 0.75rem; margin-bottom: 1.5rem; }
+		.kicker {
+			margin: 0;
+			text-transform: uppercase;
+			letter-spacing: 0.18em;
+			font-size: 0.72rem;
+			color: var(--accent);
+		}
+		h1 { margin: 0; font-size: clamp(2rem, 4vw, 3.5rem); line-height: 0.95; }
+		.subtitle { margin: 0; max-width: 72ch; color: var(--muted); line-height: 1.55; }
+		.meta-strip { display: flex; flex-wrap: wrap; gap: 0.75rem; color: var(--muted); font-size: 0.88rem; }
+		.meta-pill { padding: 0.4rem 0.7rem; border: 1px solid var(--panel-border); border-radius: 999px; background: rgba(255,255,255,0.03); }
+		.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem; margin: 1.5rem 0 2rem; }
+		.card, .panel { border: 1px solid var(--panel-border); border-radius: 1.1rem; background: var(--panel); box-shadow: var(--shadow); backdrop-filter: blur(14px); }
+		.card { padding: 1rem; position: relative; overflow: hidden; }
+		.card::before {
+			content: "";
+			position: absolute;
+			inset: 0 auto auto 0;
+			width: 100%;
+			height: 3px;
+			background: linear-gradient(90deg, var(--accent), rgba(255,255,255,0));
+		}
+		.card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+		.eyebrow { margin: 0 0 0.2rem; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--accent); }
+		h2 { margin: 0; font-size: 1.15rem; }
+		.total { font-size: 1.4rem; font-weight: 700; white-space: nowrap; }
+		.meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem 0.8rem; margin: 0.9rem 0 1rem; }
+		.meta div { display: grid; gap: 0.14rem; }
+		.meta span { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+		.meta strong { font-size: 0.92rem; font-weight: 600; }
+		.bars { display: grid; gap: 0.5rem; }
+		.bar-row { display: grid; grid-template-columns: 1fr 3fr auto; gap: 0.55rem; align-items: center; font-size: 0.84rem; }
+		.bar-track { height: 0.65rem; border-radius: 999px; background: rgba(255,255,255,0.08); overflow: hidden; }
+		.bar-fill { height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent), rgba(255,255,255,0.16)); }
+		.note, .foot { margin: 0.85rem 0 0; color: var(--muted); line-height: 1.5; font-size: 0.84rem; }
+		.panel { padding: 1rem; }
+		.panel h3 { margin: 0 0 0.75rem; font-size: 1rem; }
+		.panel > h3:not(:first-child) { margin-top: 1.5rem; }
+		table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+		th, td { padding: 0.75rem 0.7rem; border-bottom: 1px solid rgba(138,168,178,0.14); text-align: left; vertical-align: top; }
+		th { color: var(--muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; }
+		td.metric { font-variant-numeric: tabular-nums; font-weight: 600; }
+		td.fastest { color: #caffd4; }
+		td.missing { color: #7f9398; }
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<p class="kicker">Benchmark report</p>
+			<h1>Cone Pipeline Benchmark</h1>
+			<p class="subtitle">CPU vs WebGL2 vs WebGPU cone processing durations across dataset preparation and GPU dispatch stages.</p>
+			<div class="meta-strip">
+				<span class="meta-pill">Generated at 2026-07-05T05:08:21.510Z</span>
+				<span class="meta-pill">Profiles 4</span>
+			</div>
+		</header>
+
+		<section class="grid" aria-label="Profile summary">
+			
+					<article class="card" style="--accent:#f2c97d">
+						<div class="card-head">
+							<div>
+								<p class="eyebrow">cpu</p>
+								<h2>cpu</h2>
+							</div>
+							<div class="total">23,702 ms</div>
+						</div>
+						<div class="meta">
+							<div class="summary-row" style="display:flex;align-items:center;gap:0.75rem;grid-column:1/-1">
+								<span class="label" style="min-width:6.5rem;font-size:0.88rem">Share</span>
+								<div class="track" style="flex:1;height:0.8rem;border-radius:999px;background:rgba(255,255,255,0.08);overflow:hidden">
+									<div class="fill" style="height:100%;border-radius:inherit;background:linear-gradient(90deg,#f2c97d,rgba(255,255,255,0.16));width:100%"></div>
+								</div>
+								<span class="value" style="min-width:5.75rem;text-align:right;font-variant-numeric:tabular-nums;font-weight:600">6 steps</span>
+							</div>
+						</div>
+					</article>
+					<article class="card" style="--accent:#88d6d2">
+						<div class="card-head">
+							<div>
+								<p class="eyebrow">webgl2-fast</p>
+								<h2>webgl2-fast</h2>
+							</div>
+							<div class="total">517 ms</div>
+						</div>
+						<div class="meta">
+							<div class="summary-row" style="display:flex;align-items:center;gap:0.75rem;grid-column:1/-1">
+								<span class="label" style="min-width:6.5rem;font-size:0.88rem">Share</span>
+								<div class="track" style="flex:1;height:0.8rem;border-radius:999px;background:rgba(255,255,255,0.08);overflow:hidden">
+									<div class="fill" style="height:100%;border-radius:inherit;background:linear-gradient(90deg,#88d6d2,rgba(255,255,255,0.16));width:2%"></div>
+								</div>
+								<span class="value" style="min-width:5.75rem;text-align:right;font-variant-numeric:tabular-nums;font-weight:600">7 steps</span>
+							</div>
+						</div>
+					</article>
+					<article class="card" style="--accent:#88d6d2">
+						<div class="card-head">
+							<div>
+								<p class="eyebrow">webgl2-combined-raw-inter</p>
+								<h2>webgl2-combined-raw-inter</h2>
+							</div>
+							<div class="total">463 ms</div>
+						</div>
+						<div class="meta">
+							<div class="summary-row" style="display:flex;align-items:center;gap:0.75rem;grid-column:1/-1">
+								<span class="label" style="min-width:6.5rem;font-size:0.88rem">Share</span>
+								<div class="track" style="flex:1;height:0.8rem;border-radius:999px;background:rgba(255,255,255,0.08);overflow:hidden">
+									<div class="fill" style="height:100%;border-radius:inherit;background:linear-gradient(90deg,#88d6d2,rgba(255,255,255,0.16));width:2%"></div>
+								</div>
+								<span class="value" style="min-width:5.75rem;text-align:right;font-variant-numeric:tabular-nums;font-weight:600">5 steps</span>
+							</div>
+						</div>
+					</article>
+					<article class="card" style="--accent:#88d6d2">
+						<div class="card-head">
+							<div>
+								<p class="eyebrow">webgl2-combined-raw-final</p>
+								<h2>webgl2-combined-raw-final</h2>
+							</div>
+							<div class="total">337 ms</div>
+						</div>
+						<div class="meta">
+							<div class="summary-row" style="display:flex;align-items:center;gap:0.75rem;grid-column:1/-1">
+								<span class="label" style="min-width:6.5rem;font-size:0.88rem">Share</span>
+								<div class="track" style="flex:1;height:0.8rem;border-radius:999px;background:rgba(255,255,255,0.08);overflow:hidden">
+									<div class="fill" style="height:100%;border-radius:inherit;background:linear-gradient(90deg,#88d6d2,rgba(255,255,255,0.16));width:1%"></div>
+								</div>
+								<span class="value" style="min-width:5.75rem;text-align:right;font-variant-numeric:tabular-nums;font-weight:600">3 steps</span>
+							</div>
+						</div>
+					</article>
+		</section>
+
+		<article class="panel">
+			<h3>Step matrix — durations (ms), smallest per row highlighted</h3>
+			<table>
+				<thead>
+					<tr>
+						<th>Step</th>
+						<th>cpu</th><th>webgl2-fast</th><th>webgl2-combined-raw-inter</th><th>webgl2-combined-raw-final</th>
+					</tr>
+				</thead>
+				<tbody>
+					
+			<tr>
+				<td><strong>dataset-load</strong></td>
+				<td class="metric">361 ms</td><td class="metric fastest" style="--accent:#88d6d2">270 ms</td><td class="metric">294 ms</td><td class="metric">280 ms</td>
+			</tr>
+			<tr>
+				<td><strong>static-precompute</strong></td>
+				<td class="metric fastest" style="--accent:#f2c97d">210 ms</td><td class="missing">—</td><td class="missing">—</td><td class="missing">—</td>
+			</tr>
+			<tr>
+				<td><strong>dynamic-precompute</strong></td>
+				<td class="metric fastest" style="--accent:#f2c97d">2 ms</td><td class="missing">—</td><td class="missing">—</td><td class="missing">—</td>
+			</tr>
+			<tr>
+				<td><strong>raw-cones</strong></td>
+				<td class="metric fastest" style="--accent:#f2c97d">41 ms</td><td class="missing">—</td><td class="missing">—</td><td class="missing">—</td>
+			</tr>
+			<tr>
+				<td><strong>intersections</strong></td>
+				<td class="metric fastest" style="--accent:#f2c97d">23,079 ms</td><td class="missing">—</td><td class="missing">—</td><td class="missing">—</td>
+			</tr>
+			<tr>
+				<td><strong>final-cones</strong></td>
+				<td class="metric fastest" style="--accent:#f2c97d">9 ms</td><td class="missing">—</td><td class="missing">—</td><td class="missing">—</td>
+			</tr>
+			<tr>
+				<td><strong>raw-prepare</strong></td>
+				<td class="missing">—</td><td class="metric fastest" style="--accent:#88d6d2">26 ms</td><td class="missing">—</td><td class="missing">—</td>
+			</tr>
+			<tr>
+				<td><strong>raw-dispatch-readback</strong></td>
+				<td class="missing">—</td><td class="metric fastest" style="--accent:#88d6d2">37 ms</td><td class="missing">—</td><td class="missing">—</td>
+			</tr>
+			<tr>
+				<td><strong>intersections-prepare</strong></td>
+				<td class="missing">—</td><td class="metric fastest" style="--accent:#88d6d2">21 ms</td><td class="missing">—</td><td class="missing">—</td>
+			</tr>
+			<tr>
+				<td><strong>intersections-dispatch-readback</strong></td>
+				<td class="missing">—</td><td class="metric fastest" style="--accent:#88d6d2">99 ms</td><td class="missing">—</td><td class="missing">—</td>
+			</tr>
+			<tr>
+				<td><strong>final-prepare</strong></td>
+				<td class="missing">—</td><td class="metric fastest" style="--accent:#88d6d2">15 ms</td><td class="metric">21 ms</td><td class="missing">—</td>
+			</tr>
+			<tr>
+				<td><strong>final-dispatch-readback</strong></td>
+				<td class="missing">—</td><td class="metric fastest" style="--accent:#88d6d2">49 ms</td><td class="metric">57 ms</td><td class="missing">—</td>
+			</tr>
+			<tr>
+				<td><strong>combined-raw-intersections-prepare</strong></td>
+				<td class="missing">—</td><td class="missing">—</td><td class="metric fastest" style="--accent:#88d6d2">23 ms</td><td class="missing">—</td>
+			</tr>
+			<tr>
+				<td><strong>combined-raw-intersections-dispatch-readback</strong></td>
+				<td class="missing">—</td><td class="missing">—</td><td class="metric fastest" style="--accent:#88d6d2">68 ms</td><td class="missing">—</td>
+			</tr>
+			<tr>
+				<td><strong>combined-raw-final-prepare</strong></td>
+				<td class="missing">—</td><td class="missing">—</td><td class="missing">—</td><td class="metric fastest" style="--accent:#88d6d2">11 ms</td>
+			</tr>
+			<tr>
+				<td><strong>combined-raw-final-dispatch-readback</strong></td>
+				<td class="missing">—</td><td class="missing">—</td><td class="missing">—</td><td class="metric fastest" style="--accent:#88d6d2">46 ms</td>
+			</tr>
+				</tbody>
+			</table>
+		</article>
+
+		<section class="grid" aria-label="Profile details">
+			
+			<article class="card" style="--accent:#f2c97d">
+				<div class="card-head">
+					<div>
+						<p class="eyebrow">cpu</p>
+						<h2>cpu</h2>
+					</div>
+					<div class="total">23,702 ms</div>
+				</div>
+				<div class="meta">
+					<div><span>Dataset</span><strong>World_1M</strong></div>
+					<div><span>Cities</span><strong>498</strong></div>
+					<div><span>Edges</span><strong>2,987</strong></div>
+					<div><span>Years</span><strong>5</strong></div>
+				</div>
+				<div class="bars">
+					
+							<div class="bar-row">
+								<span>dataset-load</span>
+								<div class="bar-track"><div class="bar-fill" style="width:6%"></div></div>
+								<strong>361 ms</strong>
+							</div>
+							<div class="bar-row">
+								<span>static-precompute</span>
+								<div class="bar-track"><div class="bar-fill" style="width:6%"></div></div>
+								<strong>210 ms</strong>
+							</div>
+							<div class="bar-row">
+								<span>dynamic-precompute</span>
+								<div class="bar-track"><div class="bar-fill" style="width:6%"></div></div>
+								<strong>2 ms</strong>
+							</div>
+							<div class="bar-row">
+								<span>raw-cones</span>
+								<div class="bar-track"><div class="bar-fill" style="width:6%"></div></div>
+								<strong>41 ms</strong>
+							</div>
+							<div class="bar-row">
+								<span>intersections</span>
+								<div class="bar-track"><div class="bar-fill" style="width:100%"></div></div>
+								<strong>23,079 ms</strong>
+							</div>
+							<div class="bar-row">
+								<span>final-cones</span>
+								<div class="bar-track"><div class="bar-fill" style="width:6%"></div></div>
+								<strong>9 ms</strong>
+							</div>
+				</div>
+				<p class="foot"></p>
+			</article>
+			<article class="card" style="--accent:#88d6d2">
+				<div class="card-head">
+					<div>
+						<p class="eyebrow">webgl2-fast</p>
+						<h2>webgl2-fast</h2>
+					</div>
+					<div class="total">517 ms</div>
+				</div>
+				<div class="meta">
+					<div><span>Dataset</span><strong>World_1M</strong></div>
+					<div><span>Cities</span><strong>498</strong></div>
+					<div><span>Edges</span><strong>2,987</strong></div>
+					<div><span>Years</span><strong>5</strong></div>
+				</div>
+				<div class="bars">
+					
+							<div class="bar-row">
+								<span>dataset-load</span>
+								<div class="bar-track"><div class="bar-fill" style="width:100%"></div></div>
+								<strong>270 ms</strong>
+							</div>
+							<div class="bar-row">
+								<span>raw-prepare</span>
+								<div class="bar-track"><div class="bar-fill" style="width:10%"></div></div>
+								<strong>26 ms</strong>
+							</div>
+							<div class="bar-row">
+								<span>raw-dispatch-readback</span>
+								<div class="bar-track"><div class="bar-fill" style="width:14%"></div></div>
+								<strong>37 ms</strong>
+							</div>
+							<div class="bar-row">
+								<span>intersections-prepare</span>
+								<div class="bar-track"><div class="bar-fill" style="width:8%"></div></div>
+								<strong>21 ms</strong>
+							</div>
+							<div class="bar-row">
+								<span>intersections-dispatch-readback</span>
+								<div class="bar-track"><div class="bar-fill" style="width:37%"></div></div>
+								<strong>99 ms</strong>
+							</div>
+							<div class="bar-row">
+								<span>final-prepare</span>
+								<div class="bar-track"><div class="bar-fill" style="width:6%"></div></div>
+								<strong>15 ms</strong>
+							</div>
+							<div class="bar-row">
+								<span>final-dispatch-readback</span>
+								<div class="bar-track"><div class="bar-fill" style="width:18%"></div></div>
+								<strong>49 ms</strong>
+							</div>
+				</div>
+				<p class="foot"></p>
+			</article>
+			<article class="card" style="--accent:#88d6d2">
+				<div class="card-head">
+					<div>
+						<p class="eyebrow">webgl2-combined-raw-inter</p>
+						<h2>webgl2-combined-raw-inter</h2>
+					</div>
+					<div class="total">463 ms</div>
+				</div>
+				<div class="meta">
+					<div><span>Dataset</span><strong>World_1M</strong></div>
+					<div><span>Cities</span><strong>498</strong></div>
+					<div><span>Edges</span><strong>2,987</strong></div>
+					<div><span>Years</span><strong>5</strong></div>
+				</div>
+				<div class="bars">
+					
+							<div class="bar-row">
+								<span>dataset-load</span>
+								<div class="bar-track"><div class="bar-fill" style="width:100%"></div></div>
+								<strong>294 ms</strong>
+							</div>
+							<div class="bar-row">
+								<span>combined-raw-intersections-prepare</span>
+								<div class="bar-track"><div class="bar-fill" style="width:8%"></div></div>
+								<strong>23 ms</strong>
+							</div>
+							<div class="bar-row">
+								<span>combined-raw-intersections-dispatch-readback</span>
+								<div class="bar-track"><div class="bar-fill" style="width:23%"></div></div>
+								<strong>68 ms</strong>
+							</div>
+							<div class="bar-row">
+								<span>final-prepare</span>
+								<div class="bar-track"><div class="bar-fill" style="width:7%"></div></div>
+								<strong>21 ms</strong>
+							</div>
+							<div class="bar-row">
+								<span>final-dispatch-readback</span>
+								<div class="bar-track"><div class="bar-fill" style="width:19%"></div></div>
+								<strong>57 ms</strong>
+							</div>
+				</div>
+				<p class="foot"></p>
+			</article>
+			<article class="card" style="--accent:#88d6d2">
+				<div class="card-head">
+					<div>
+						<p class="eyebrow">webgl2-combined-raw-final</p>
+						<h2>webgl2-combined-raw-final</h2>
+					</div>
+					<div class="total">337 ms</div>
+				</div>
+				<div class="meta">
+					<div><span>Dataset</span><strong>World_1M</strong></div>
+					<div><span>Cities</span><strong>498</strong></div>
+					<div><span>Edges</span><strong>2,987</strong></div>
+					<div><span>Years</span><strong>5</strong></div>
+				</div>
+				<div class="bars">
+					
+							<div class="bar-row">
+								<span>dataset-load</span>
+								<div class="bar-track"><div class="bar-fill" style="width:100%"></div></div>
+								<strong>280 ms</strong>
+							</div>
+							<div class="bar-row">
+								<span>combined-raw-final-prepare</span>
+								<div class="bar-track"><div class="bar-fill" style="width:6%"></div></div>
+								<strong>11 ms</strong>
+							</div>
+							<div class="bar-row">
+								<span>combined-raw-final-dispatch-readback</span>
+								<div class="bar-track"><div class="bar-fill" style="width:16%"></div></div>
+								<strong>46 ms</strong>
+							</div>
+				</div>
+				<p class="foot"></p>
+			</article>
+		</section>
+	</main>
+</body>
+</html>

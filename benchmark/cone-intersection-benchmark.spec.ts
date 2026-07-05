@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { renderGenericHtmlReport, type GenericBenchmarkEntry } from './reporting';
 
 const reportRoot = resolve(process.cwd(), 'benchmark', 'reports');
 const jsonPath = resolve(reportRoot, 'cone-intersection-benchmark.latest.json');
@@ -236,6 +237,20 @@ test('benchmarks cone intersection algorithms', async ({ page }) => {
 	mkdirSync(reportRoot, { recursive: true });
 	writeFileSync(jsonPath, `${JSON.stringify(results, null, 2)}\n`, 'utf8');
 	writeFileSync(mdPath, `${renderMarkdownReport(results)}\n`, 'utf8');
+
+	const htmlPath = resolve(reportRoot, 'cone-intersection-benchmark.latest.html');
+	const algAccent: Record<string, string> = { oracle: '#f2c97d', symmetric: '#88d6d2', alphaAware: '#8fa2ff', blockPruned: '#c084fc' };
+	const htmlEntries: GenericBenchmarkEntry[] = results.map((r) => ({
+		profile: r.algorithm,
+		profileLabel: r.algorithm,
+		accent: algAccent[r.algorithm] ?? '#88d6d2',
+		steps: r.steps,
+		datasetKey: r.inputs.datasetKey,
+		cityCount: r.inputs.cityCount,
+		edgeCount: r.inputs.edgeCount,
+		yearCount: r.inputs.testedYearCount,
+	}));
+	writeFileSync(htmlPath, `${renderGenericHtmlReport('Cone Intersection Benchmark', 'Comparison of intersection algorithms (oracle, symmetric-order, alpha-aware-order, alpha-aware-block-pruned) on CPU.', htmlEntries, new Date().toISOString())}\n`, 'utf8');
 
 	expect(results).toHaveLength(4);
 	for (const result of results) {

@@ -229,7 +229,8 @@ async function computeConesGeometryGpu(
 		(restrictionMode === 'raw' || restrictionMode === 'country-only')
 	) {
 		await gpuEngine.prepareCombinedRawFinal!(cityCount, azimuthSampleCount, coneLengthMeters);
-		return gpuEngine.dispatchCombinedRawFinal!(cityMatrices, roadAlpha, citiesDict, cityLinks, attenuationRadians, finalUniforms);
+		const roadAlphaArray = new Float32Array(cityCount).fill(roadAlpha);
+		return gpuEngine.dispatchCombinedRawFinal!(cityMatrices, roadAlphaArray, citiesDict, cityLinks, attenuationRadians, finalUniforms);
 	}
 
 	// Path C: full fast pipeline (GPU-resident, 1 readback — best)
@@ -259,9 +260,10 @@ async function computeConesGeometryGpu(
 		const neighborLimit = staticTown.overlapCandidates.length / cityCount;
 		const cityPairInvariants = buildCompactPairInvariants(staticTown);
 		await gpuEngine.prepareCombinedRawIntersections!(cityCount, azimuthSampleCount, coneLengthMeters, neighborLimit);
+		const roadAlphaArray = new Float32Array(cityCount).fill(roadAlpha);
 		const combinedOutput = await gpuEngine.dispatchCombinedRawIntersections!(
 			cityMatrices,
-			roadAlphaRadians,
+			roadAlphaArray,
 			citiesDict,
 			cityLinks,
 			attenuationRadians,

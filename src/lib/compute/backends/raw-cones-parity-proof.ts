@@ -55,7 +55,6 @@ function buildDynamicTown(): DynamicTownPrecompute {
 		datasetKey: 'raw-cones-parity',
 		year: 2000,
 		roadAlpha: ROAD_ALPHA,
-		roadAlphaRadians: new Float32Array([ROAD_ALPHA, ROAD_ALPHA]),
 		citiesDict: new Float32Array([0, 1, -1, -1]),
 		cityLinks: new Float32Array([seam, FAST_ALPHA, 2 * Math.PI - seam, FAST_ALPHA]),
 		cityLinkOffsets: new Uint32Array([0, 2]),

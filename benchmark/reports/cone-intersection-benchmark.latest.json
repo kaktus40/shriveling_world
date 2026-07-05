@@ -5,13 +5,13 @@
       "datasetKey": "World_1M",
       "cityCount": 498,
       "edgeCount": 2987,
-      "datasetYearCount": 17,
+      "datasetYearCount": 111,
       "testedYearCount": 5,
       "testedYears": [
-        2010,
-        2015,
-        2020,
-        2025,
+        2026,
+        2027,
+        2028,
+        2029,
         2030
       ],
       "angularPrecisionDeg": 5,
@@ -24,7 +24,7 @@
     "steps": [
       {
         "name": "static-precompute",
-        "durationMs": 143
+        "durationMs": 213
       },
       {
         "name": "dynamic-precompute",
@@ -32,37 +32,37 @@
       },
       {
         "name": "raw-cones",
-        "durationMs": 39
+        "durationMs": 35
       },
       {
         "name": "intersections",
-        "durationMs": 20692
+        "durationMs": 18371
       }
     ],
     "perYear": [
       {
-        "year": 2010,
-        "durationMs": 4320
+        "year": 2026,
+        "durationMs": 3604
       },
       {
-        "year": 2015,
-        "durationMs": 3998
+        "year": 2027,
+        "durationMs": 3620
       },
       {
-        "year": 2020,
-        "durationMs": 3985
+        "year": 2028,
+        "durationMs": 3603
       },
       {
-        "year": 2025,
-        "durationMs": 4457
+        "year": 2029,
+        "durationMs": 4127
       },
       {
         "year": 2030,
-        "durationMs": 3932
+        "durationMs": 3417
       }
     ],
     "maxCiseledRimError": 0,
-    "averageYearDurationMs": 4138.4
+    "averageYearDurationMs": 3674.2
   },
   {
     "algorithm": "symmetric-order",
@@ -70,13 +70,13 @@
       "datasetKey": "World_1M",
       "cityCount": 498,
       "edgeCount": 2987,
-      "datasetYearCount": 17,
+      "datasetYearCount": 111,
       "testedYearCount": 5,
       "testedYears": [
-        2010,
-        2015,
-        2020,
-        2025,
+        2026,
+        2027,
+        2028,
+        2029,
         2030
       ],
       "angularPrecisionDeg": 5,
@@ -89,7 +89,7 @@
     "steps": [
       {
         "name": "static-precompute",
-        "durationMs": 143
+        "durationMs": 213
       },
       {
         "name": "dynamic-precompute",
@@ -97,37 +97,37 @@
       },
       {
         "name": "raw-cones",
-        "durationMs": 39
+        "durationMs": 35
       },
       {
         "name": "intersections",
-        "durationMs": 48265
+        "durationMs": 43483
       }
     ],
     "perYear": [
       {
-        "year": 2010,
-        "durationMs": 9350
+        "year": 2026,
+        "durationMs": 8268
       },
       {
-        "year": 2015,
-        "durationMs": 9134
+        "year": 2027,
+        "durationMs": 8292
       },
       {
-        "year": 2020,
-        "durationMs": 9291
+        "year": 2028,
+        "durationMs": 8438
       },
       {
-        "year": 2025,
-        "durationMs": 11765
+        "year": 2029,
+        "durationMs": 10076
       },
       {
         "year": 2030,
-        "durationMs": 8725
+        "durationMs": 8409
       }
     ],
     "maxCiseledRimError": 0,
-    "averageYearDurationMs": 9653
+    "averageYearDurationMs": 8696.6
   },
   {
     "algorithm": "alpha-aware-order",
@@ -135,13 +135,13 @@
       "datasetKey": "World_1M",
       "cityCount": 498,
       "edgeCount": 2987,
-      "datasetYearCount": 17,
+      "datasetYearCount": 111,
       "testedYearCount": 5,
       "testedYears": [
-        2010,
-        2015,
-        2020,
-        2025,
+        2026,
+        2027,
+        2028,
+        2029,
         2030
       ],
       "angularPrecisionDeg": 5,
@@ -154,7 +154,7 @@
     "steps": [
       {
         "name": "static-precompute",
-        "durationMs": 143
+        "durationMs": 213
       },
       {
         "name": "dynamic-precompute",
@@ -162,37 +162,37 @@
       },
       {
         "name": "raw-cones",
-        "durationMs": 39
+        "durationMs": 35
       },
       {
         "name": "intersections",
-        "durationMs": 83126
+        "durationMs": 74837
       }
     ],
     "perYear": [
       {
-        "year": 2010,
-        "durationMs": 16504
+        "year": 2026,
+        "durationMs": 14858
       },
       {
-        "year": 2015,
-        "durationMs": 16556
+        "year": 2027,
+        "durationMs": 15024
       },
       {
-        "year": 2020,
-        "durationMs": 16630
+        "year": 2028,
+        "durationMs": 14355
       },
       {
-        "year": 2025,
-        "durationMs": 16382
+        "year": 2029,
+        "durationMs": 14719
       },
       {
         "year": 2030,
-        "durationMs": 17054
+        "durationMs": 15881
       }
     ],
     "maxCiseledRimError": 0,
-    "averageYearDurationMs": 16625.2
+    "averageYearDurationMs": 14967.4
   },
   {
     "algorithm": "alpha-aware-block-pruned",
@@ -200,13 +200,13 @@
       "datasetKey": "World_1M",
       "cityCount": 498,
       "edgeCount": 2987,
-      "datasetYearCount": 17,
+      "datasetYearCount": 111,
       "testedYearCount": 5,
       "testedYears": [
-        2010,
-        2015,
-        2020,
-        2025,
+        2026,
+        2027,
+        2028,
+        2029,
         2030
       ],
       "angularPrecisionDeg": 5,
@@ -219,7 +219,7 @@
     "steps": [
       {
         "name": "static-precompute",
-        "durationMs": 143
+        "durationMs": 213
       },
       {
         "name": "dynamic-precompute",
@@ -227,36 +227,36 @@
       },
       {
         "name": "raw-cones",
-        "durationMs": 39
+        "durationMs": 35
       },
       {
         "name": "intersections",
-        "durationMs": 81505
+        "durationMs": 74058
       }
     ],
     "perYear": [
       {
-        "year": 2010,
-        "durationMs": 16459
+        "year": 2026,
+        "durationMs": 15086
       },
       {
-        "year": 2015,
-        "durationMs": 16022
+        "year": 2027,
+        "durationMs": 15375
       },
       {
-        "year": 2020,
-        "durationMs": 16506
+        "year": 2028,
+        "durationMs": 14865
       },
       {
-        "year": 2025,
-        "durationMs": 16185
+        "year": 2029,
+        "durationMs": 14452
       },
       {
         "year": 2030,
-        "durationMs": 16333
+        "durationMs": 14280
       }
     ],
     "maxCiseledRimError": 0,
-    "averageYearDurationMs": 16301
+    "averageYearDurationMs": 14811.6
   }
 ]

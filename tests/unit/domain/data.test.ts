@@ -166,6 +166,46 @@ describe('domain data pipeline', () => {
 		expect(alphaFast).toBeLessThan(alphaSlow);
 	});
 
+	it('produces deterministic alpha for identical inputs', () => {
+		const alpha1 = computeTransportAlpha(200, 100);
+		const alpha2 = computeTransportAlpha(200, 100);
+		expect(alpha1).toBe(alpha2);
+	});
+
+	it('handles edge case: maxSpeed equals ambientSpeed at various magnitudes', () => {
+		expect(computeTransportAlpha(1, 1)).toBe(0);
+		expect(computeTransportAlpha(0.001, 0.001)).toBe(0);
+		expect(computeTransportAlpha(1000, 1000)).toBe(0);
+	});
+
+	it('handles edge case: very small ambientSpeed approaches PI/2', () => {
+		const alpha = computeTransportAlpha(100, 1e-10);
+		expect(alpha).toBeGreaterThan(Math.PI / 2 - 1e-6);
+		expect(alpha).toBeLessThanOrEqual(Math.PI / 2);
+	});
+
+	it('handles edge case: very high ambientSpeed approaches 0', () => {
+		const alpha = computeTransportAlpha(100, 1e10);
+		expect(alpha).toBeGreaterThanOrEqual(0);
+		expect(alpha).toBeLessThan(1e-10);
+	});
+
+	it('monotonic: higher speed always produces lower alpha', () => {
+		const speeds = [10, 20, 30, 40, 50, 60, 70, 80, 90, 99];
+		const alphas = speeds.map((speed) => computeTransportAlpha(100, speed));
+		for (let i = 1; i < alphas.length; i++) {
+			expect(alphas[i]).toBeLessThan(alphas[i - 1]);
+		}
+	});
+
+	it('monotonic: maxSpeed changes shift all alphas consistently', () => {
+		const lowMax = [computeTransportAlpha(100, 50), computeTransportAlpha(100, 80)];
+		const highMax = [computeTransportAlpha(200, 50), computeTransportAlpha(200, 80)];
+		// With higher maxSpeed and same ambient speeds, alphas should be larger
+		expect(highMax[0]).toBeGreaterThan(lowMax[0]);
+		expect(highMax[1]).toBeGreaterThan(lowMax[1]);
+	});
+
 	it('computes the complete scientific timeline from merged files', () => {
 		const files = scientificFiles([
 			{ name: 'transport_modes.csv', text: 'code,name,terrestrial\n1,Road,1\n2,Rail,1' },

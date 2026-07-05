@@ -8,6 +8,18 @@ export interface BenchmarkStep {
 	readonly pipeline: PipelineName;
 }
 
+/** Lightweight step record for generic HTML reports. */
+export interface GenericBenchmarkEntry {
+	readonly profile: string;
+	readonly profileLabel: string;
+	readonly accent: string;
+	readonly steps: readonly { readonly name: string; readonly durationMs: number }[];
+	readonly datasetKey: string;
+	readonly cityCount: number;
+	readonly edgeCount: number;
+	readonly yearCount: number;
+}
+
 export interface ProfileBenchmarkReport {
 	readonly profile: ProfileName;
 	readonly steps: readonly BenchmarkStep[];
@@ -299,7 +311,6 @@ export function renderHtmlReport(results: readonly ProfileBenchmarkReport[], gen
 	}));
 	const fastestTotal = Math.min(...totals.map((entry) => entry.total));
 	const widestTotal = Math.max(...totals.map((entry) => entry.total));
-	const fastestShare = widestTotal === 0 ? 0 : Math.round((fastestTotal / widestTotal) * 100);
 
 	return `<!doctype html>
 <html lang="fr">
@@ -329,221 +340,47 @@ export function renderHtmlReport(results: readonly ProfileBenchmarkReport[], gen
 				radial-gradient(circle at bottom right, rgba(143, 162, 255, 0.14), transparent 28%),
 				var(--bg);
 		}
-		main {
-			max-width: 1280px;
-			margin: 0 auto;
-			padding: 2rem 1.25rem 3rem;
-		}
-		header {
-			display: grid;
-			gap: 0.75rem;
-			margin-bottom: 1.5rem;
-		}
-		.kicker {
-			margin: 0;
-			text-transform: uppercase;
-			letter-spacing: 0.18em;
-			font-size: 0.72rem;
-			color: var(--accent);
-		}
-		h1 {
-			margin: 0;
-			font-size: clamp(2rem, 4vw, 3.5rem);
-			line-height: 0.95;
-		}
-		.subtitle {
-			margin: 0;
-			max-width: 72ch;
-			color: var(--muted);
-			line-height: 1.55;
-		}
-		.meta-strip {
-			display: flex;
-			flex-wrap: wrap;
-			gap: 0.75rem;
-			color: var(--muted);
-			font-size: 0.88rem;
-		}
-		.meta-pill {
-			padding: 0.4rem 0.7rem;
-			border: 1px solid var(--panel-border);
-			border-radius: 999px;
-			background: rgba(255,255,255,0.03);
-		}
-		.grid {
-			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-			gap: 1rem;
-			margin: 1.5rem 0 2rem;
-		}
-		.card, .panel {
-			border: 1px solid var(--panel-border);
-			border-radius: 1.1rem;
-			background: var(--panel);
-			box-shadow: var(--shadow);
-			backdrop-filter: blur(14px);
-		}
-		.card {
-			padding: 1rem;
-			position: relative;
-			overflow: hidden;
-		}
-		.card::before {
-			content: "";
-			position: absolute;
-			inset: 0 auto auto 0;
-			width: 100%;
-			height: 3px;
-			background: linear-gradient(90deg, var(--accent), rgba(255,255,255,0));
-		}
-		.card-head {
-			display: flex;
-			align-items: flex-start;
-			justify-content: space-between;
-			gap: 1rem;
-		}
-		.eyebrow {
-			margin: 0 0 0.2rem;
-			font-size: 0.7rem;
-			text-transform: uppercase;
-			letter-spacing: 0.12em;
-			color: var(--accent);
-		}
-		h2 {
-			margin: 0;
-			font-size: 1.15rem;
-		}
-		.total {
-			font-size: 1.4rem;
-			font-weight: 700;
-			white-space: nowrap;
-		}
-		.meta {
-			display: grid;
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-			gap: 0.6rem 0.8rem;
-			margin: 0.9rem 0 1rem;
-		}
-		.meta div {
-			display: grid;
-			gap: 0.14rem;
-		}
-		.meta span {
-			font-size: 0.72rem;
-			color: var(--muted);
-			text-transform: uppercase;
-			letter-spacing: 0.08em;
-		}
-		.meta strong {
-			font-size: 0.92rem;
-			font-weight: 600;
-		}
-		.bars {
-			display: grid;
-			gap: 0.5rem;
-		}
-		.bar-row {
-			display: grid;
-			grid-template-columns: 1fr 3fr auto;
-			gap: 0.55rem;
-			align-items: center;
-			font-size: 0.84rem;
-		}
-		.bar-track {
-			height: 0.65rem;
-			border-radius: 999px;
-			background: rgba(255,255,255,0.08);
-			overflow: hidden;
-		}
-		.bar-fill {
-			height: 100%;
-			border-radius: inherit;
-			background: linear-gradient(90deg, var(--accent), rgba(255,255,255,0.16));
-		}
-		.note, .foot, .panel-note {
-			margin: 0.85rem 0 0;
-			color: var(--muted);
-			line-height: 1.5;
-			font-size: 0.84rem;
-		}
-		.panel {
-			padding: 1rem;
-		}
-		.panel h3 {
-			margin: 0 0 0.75rem;
-			font-size: 1rem;
-		}
-		.panel > h3:not(:first-child) {
-			margin-top: 1.5rem;
-		}
-		table {
-			width: 100%;
-			border-collapse: collapse;
-			font-size: 0.88rem;
-		}
-		th, td {
-			padding: 0.75rem 0.7rem;
-			border-bottom: 1px solid rgba(138,168,178,0.14);
-			text-align: left;
-			vertical-align: top;
-		}
-		th {
-			color: var(--muted);
-			font-size: 0.72rem;
-			text-transform: uppercase;
-			letter-spacing: 0.08em;
-		}
-		td.metric {
-			font-variant-numeric: tabular-nums;
-			font-weight: 600;
-		}
-		td.fastest {
-			color: #caffd4;
-		}
-		td.missing {
-			color: #7f9398;
-		}
-		section.panel-grid {
-			display: grid;
-			grid-template-columns: 1fr;
-			gap: 1rem;
-		}
-		@media (min-width: 980px) {
-			section.panel-grid {
-				grid-template-columns: 1.35fr 0.65fr;
-			}
-		}
-		.summary-list {
-			display: grid;
-			gap: 0.65rem;
-		}
-		.summary-row {
-			display: flex;
-			align-items: center;
-			gap: 0.75rem;
-		}
-		.summary-row .label {
-			min-width: 6.5rem;
-			font-size: 0.88rem;
-		}
-		.summary-row .track {
-			flex: 1;
-			height: 0.8rem;
-			border-radius: 999px;
-			background: rgba(255,255,255,0.08);
-			overflow: hidden;
-		}
-		.summary-row .fill {
-			height: 100%;
-			border-radius: inherit;
-			background: linear-gradient(90deg, var(--accent), rgba(255,255,255,0.16));
-		}
-		.summary-row .value {
-			min-width: 5.75rem;
-			text-align: right;
-			font-variant-numeric: tabular-nums;
-			font-weight: 600;
-		}
+		main { max-width: 1280px; margin: 0 auto; padding: 2rem 1.25rem 3rem; }
+		header { display: grid; gap: 0.75rem; margin-bottom: 1.5rem; }
+		.kicker { margin: 0; text-transform: uppercase; letter-spacing: 0.18em; font-size: 0.72rem; color: var(--accent); }
+		h1 { margin: 0; font-size: clamp(2rem, 4vw, 3.5rem); line-height: 0.95; }
+		.subtitle { margin: 0; max-width: 72ch; color: var(--muted); line-height: 1.55; }
+		.meta-strip { display: flex; flex-wrap: wrap; gap: 0.75rem; color: var(--muted); font-size: 0.88rem; }
+		.meta-pill { padding: 0.4rem 0.7rem; border: 1px solid var(--panel-border); border-radius: 999px; background: rgba(255,255,255,0.03); }
+		.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem; margin: 1.5rem 0 2rem; }
+		.card, .panel { border: 1px solid var(--panel-border); border-radius: 1.1rem; background: var(--panel); box-shadow: var(--shadow); backdrop-filter: blur(14px); }
+		.card { padding: 1rem; position: relative; overflow: hidden; }
+		.card::before { content: ""; position: absolute; inset: 0 auto auto 0; width: 100%; height: 3px; background: linear-gradient(90deg, var(--accent), rgba(255,255,255,0)); }
+		.card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+		.eyebrow { margin: 0 0 0.2rem; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--accent); }
+		h2 { margin: 0; font-size: 1.15rem; }
+		.total { font-size: 1.4rem; font-weight: 700; white-space: nowrap; }
+		.meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem 0.8rem; margin: 0.9rem 0 1rem; }
+		.meta div { display: grid; gap: 0.14rem; }
+		.meta span { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+		.meta strong { font-size: 0.92rem; font-weight: 600; }
+		.bars { display: grid; gap: 0.5rem; }
+		.bar-row { display: grid; grid-template-columns: 1fr 3fr auto; gap: 0.55rem; align-items: center; font-size: 0.84rem; }
+		.bar-track { height: 0.65rem; border-radius: 999px; background: rgba(255,255,255,0.08); overflow: hidden; }
+		.bar-fill { height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent), rgba(255,255,255,0.16)); }
+		.note, .foot, .panel-note { margin: 0.85rem 0 0; color: var(--muted); line-height: 1.5; font-size: 0.84rem; }
+		.panel { padding: 1rem; }
+		.panel h3 { margin: 0 0 0.75rem; font-size: 1rem; }
+		.panel > h3:not(:first-child) { margin-top: 1.5rem; }
+		table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+		th, td { padding: 0.75rem 0.7rem; border-bottom: 1px solid rgba(138,168,178,0.14); text-align: left; vertical-align: top; }
+		th { color: var(--muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; }
+		td.metric { font-variant-numeric: tabular-nums; font-weight: 600; }
+		td.fastest { color: #caffd4; }
+		td.missing { color: #7f9398; }
+		section.panel-grid { display: grid; grid-template-columns: 1fr; gap: 1rem; }
+		@media (min-width: 980px) { section.panel-grid { grid-template-columns: 1.35fr 0.65fr; } }
+		.summary-list { display: grid; gap: 0.65rem; }
+		.summary-row { display: flex; align-items: center; gap: 0.75rem; }
+		.summary-row .label { min-width: 6.5rem; font-size: 0.88rem; }
+		.summary-row .track { flex: 1; height: 0.8rem; border-radius: 999px; background: rgba(255,255,255,0.08); overflow: hidden; }
+		.summary-row .fill { height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent), rgba(255,255,255,0.16)); }
+		.summary-row .value { min-width: 5.75rem; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
 	</style>
 </head>
 <body>
@@ -567,30 +404,29 @@ export function renderHtmlReport(results: readonly ProfileBenchmarkReport[], gen
 		<section class="grid" aria-label="Profile summary">
 			${totals
 				.map((entry) => {
-					const relativeToFastest = widestTotal === 0 ? 0 : widestTotal === fastestTotal ? 100 : Math.round((entry.total / widestTotal) * 100);
+					const pct = widestTotal === 0 ? 0 : Math.round((entry.total / widestTotal) * 100);
 					return `
-						<article class="card" style="--accent:${entry.accent}">
-							<div class="card-head">
-								<div>
-									<p class="eyebrow">${escapeHtml(entry.label)}</p>
-									<h2>${escapeHtml(entry.profile)}</h2>
-								</div>
-								<div class="total">${formatMs(entry.total)}</div>
+					<article class="card" style="--accent:${entry.accent}">
+						<div class="card-head">
+							<div>
+								<p class="eyebrow">${escapeHtml(entry.label)}</p>
+								<h2>${escapeHtml(entry.profile)}</h2>
 							</div>
-							<div class="summary-list" aria-label="${escapeHtml(entry.profile)} total comparison">
-								<div class="summary-row">
-									<span class="label">Share</span>
-									<div class="track"><div class="fill" style="width:${relativeToFastest}%"></div></div>
-									<span class="value">${entry.stepCount} steps</span>
-								</div>
-								<div class="summary-row">
-									<span class="label">Fastest</span>
-									<div class="track"><div class="fill" style="width:${fastestShare}%"></div></div>
-									<span class="value">${formatMs(fastestTotal)}</span>
-								</div>
+							<div class="total">${formatMs(entry.total)}</div>
+						</div>
+						<div class="summary-list">
+							<div class="summary-row">
+								<span class="label">Share</span>
+								<div class="track"><div class="fill" style="width:${pct}%"></div></div>
+								<span class="value">${entry.stepCount} steps</span>
 							</div>
-						</article>
-					`;
+							<div class="summary-row">
+								<span class="label">Fastest</span>
+								<div class="track"><div class="fill" style="width:${widestTotal === 0 ? 0 : Math.round((fastestTotal / widestTotal) * 100)}%"></div></div>
+								<span class="value">${formatMs(fastestTotal)}</span>
+							</div>
+						</div>
+					</article>`;
 				})
 				.join('')}
 		</section>
@@ -618,6 +454,232 @@ export function renderHtmlReport(results: readonly ProfileBenchmarkReport[], gen
 
 		<section class="grid" aria-label="Profile details">
 			${results.map(renderProfileCard).join('')}
+		</section>
+	</main>
+</body>
+</html>`;
+}
+
+export function renderGenericHtmlReport(
+	title: string,
+	subtitle: string,
+	entries: readonly GenericBenchmarkEntry[],
+	generatedAtIso: string,
+): string {
+	const allStepNames: string[] = [];
+	for (const entry of entries) {
+		for (const step of entry.steps) {
+			if (!allStepNames.includes(step.name)) allStepNames.push(step.name);
+		}
+	}
+	const totals = entries.map((entry) => ({
+		profile: entry.profile,
+		label: entry.profileLabel,
+		total: entry.steps.reduce((sum, s) => sum + s.durationMs, 0),
+		stepCount: entry.steps.length,
+		accent: entry.accent,
+	}));
+	const fastestTotal = Math.min(...totals.map((e) => e.total));
+	const widestTotal = Math.max(...totals.map((e) => e.total));
+
+	const matrixRows = allStepNames.map((name) => {
+		const values = entries
+			.map((e) => e.steps.find((s) => s.name === name)?.durationMs ?? null)
+			.filter((v): v is number => v !== null);
+		const fastest = values.length > 0 ? Math.min(...values) : null;
+		return { name, values: entries.map((e) => e.steps.find((s) => s.name === name)?.durationMs ?? null), fastest };
+	});
+
+	const matrixHtml = matrixRows
+		.map((row) => {
+			const rowAccent = entries.find((_, i) => row.values[i] !== null && row.values[i] === row.fastest)?.accent ?? '#88d6d2';
+			return `
+			<tr>
+				<td><strong>${escapeHtml(row.name)}</strong></td>
+				${row.values
+					.map((v, i) => {
+						if (v === null) return '<td class="missing">—</td>';
+						const cls = v === row.fastest ? 'metric fastest' : 'metric';
+						return `<td class="${cls}"${v === row.fastest ? ` style="--accent:${entries[i]?.accent ?? '#88d6d2'}"` : ''}>${formatMs(v)}</td>`;
+					})
+					.join('')}
+			</tr>`;
+		})
+		.join('');
+
+	const cardsHtml = entries
+		.map((entry) => {
+			const total = entry.steps.reduce((sum, s) => sum + s.durationMs, 0);
+			const maxStep = Math.max(...entry.steps.map((s) => s.durationMs));
+			return `
+			<article class="card" style="--accent:${entry.accent}">
+				<div class="card-head">
+					<div>
+						<p class="eyebrow">${escapeHtml(entry.profileLabel)}</p>
+						<h2>${escapeHtml(entry.profile)}</h2>
+					</div>
+					<div class="total">${formatMs(total)}</div>
+				</div>
+				<div class="meta">
+					<div><span>Dataset</span><strong>${escapeHtml(entry.datasetKey)}</strong></div>
+					<div><span>Cities</span><strong>${formatMaybeNumber(entry.cityCount)}</strong></div>
+					<div><span>Edges</span><strong>${formatMaybeNumber(entry.edgeCount)}</strong></div>
+					<div><span>Years</span><strong>${formatMaybeNumber(entry.yearCount)}</strong></div>
+				</div>
+				<div class="bars">
+					${entry.steps
+						.map((step) => {
+							const w = maxStep === 0 ? 0 : Math.max(6, Math.round((step.durationMs / maxStep) * 100));
+							return `
+							<div class="bar-row">
+								<span>${escapeHtml(step.name)}</span>
+								<div class="bar-track"><div class="bar-fill" style="width:${w}%"></div></div>
+								<strong>${formatMs(step.durationMs)}</strong>
+							</div>`;
+						})
+						.join('')}
+				</div>
+				<p class="foot">${entry.stepCount > 0 ? `Measured in ${entry.stepCount} step${entry.stepCount > 1 ? 's' : ''}.` : ''}</p>
+			</article>`;
+		})
+		.join('');
+
+	return `<!doctype html>
+<html lang="fr">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width,initial-scale=1">
+	<title>${escapeHtml(title)}</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #071013;
+			--panel: rgba(10, 20, 24, 0.82);
+			--panel-border: rgba(138, 168, 178, 0.18);
+			--text: #e5efef;
+			--muted: #9cb3b8;
+			--accent: #88d6d2;
+			--shadow: 0 24px 80px rgba(0, 0, 0, 0.35);
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+			color: var(--text);
+			background:
+				radial-gradient(circle at top left, rgba(136, 214, 210, 0.18), transparent 30%),
+				radial-gradient(circle at bottom right, rgba(143, 162, 255, 0.14), transparent 28%),
+				var(--bg);
+		}
+		main {
+			max-width: 1280px;
+			margin: 0 auto;
+			padding: 2rem 1.25rem 3rem;
+		}
+		header { display: grid; gap: 0.75rem; margin-bottom: 1.5rem; }
+		.kicker {
+			margin: 0;
+			text-transform: uppercase;
+			letter-spacing: 0.18em;
+			font-size: 0.72rem;
+			color: var(--accent);
+		}
+		h1 { margin: 0; font-size: clamp(2rem, 4vw, 3.5rem); line-height: 0.95; }
+		.subtitle { margin: 0; max-width: 72ch; color: var(--muted); line-height: 1.55; }
+		.meta-strip { display: flex; flex-wrap: wrap; gap: 0.75rem; color: var(--muted); font-size: 0.88rem; }
+		.meta-pill { padding: 0.4rem 0.7rem; border: 1px solid var(--panel-border); border-radius: 999px; background: rgba(255,255,255,0.03); }
+		.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem; margin: 1.5rem 0 2rem; }
+		.card, .panel { border: 1px solid var(--panel-border); border-radius: 1.1rem; background: var(--panel); box-shadow: var(--shadow); backdrop-filter: blur(14px); }
+		.card { padding: 1rem; position: relative; overflow: hidden; }
+		.card::before {
+			content: "";
+			position: absolute;
+			inset: 0 auto auto 0;
+			width: 100%;
+			height: 3px;
+			background: linear-gradient(90deg, var(--accent), rgba(255,255,255,0));
+		}
+		.card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+		.eyebrow { margin: 0 0 0.2rem; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--accent); }
+		h2 { margin: 0; font-size: 1.15rem; }
+		.total { font-size: 1.4rem; font-weight: 700; white-space: nowrap; }
+		.meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem 0.8rem; margin: 0.9rem 0 1rem; }
+		.meta div { display: grid; gap: 0.14rem; }
+		.meta span { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+		.meta strong { font-size: 0.92rem; font-weight: 600; }
+		.bars { display: grid; gap: 0.5rem; }
+		.bar-row { display: grid; grid-template-columns: 1fr 3fr auto; gap: 0.55rem; align-items: center; font-size: 0.84rem; }
+		.bar-track { height: 0.65rem; border-radius: 999px; background: rgba(255,255,255,0.08); overflow: hidden; }
+		.bar-fill { height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent), rgba(255,255,255,0.16)); }
+		.note, .foot { margin: 0.85rem 0 0; color: var(--muted); line-height: 1.5; font-size: 0.84rem; }
+		.panel { padding: 1rem; }
+		.panel h3 { margin: 0 0 0.75rem; font-size: 1rem; }
+		.panel > h3:not(:first-child) { margin-top: 1.5rem; }
+		table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+		th, td { padding: 0.75rem 0.7rem; border-bottom: 1px solid rgba(138,168,178,0.14); text-align: left; vertical-align: top; }
+		th { color: var(--muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; }
+		td.metric { font-variant-numeric: tabular-nums; font-weight: 600; }
+		td.fastest { color: #caffd4; }
+		td.missing { color: #7f9398; }
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<p class="kicker">Benchmark report</p>
+			<h1>${escapeHtml(title)}</h1>
+			<p class="subtitle">${escapeHtml(subtitle)}</p>
+			<div class="meta-strip">
+				<span class="meta-pill">Generated at ${escapeHtml(generatedAtIso)}</span>
+				<span class="meta-pill">Profiles ${entries.length}</span>
+			</div>
+		</header>
+
+		<section class="grid" aria-label="Profile summary">
+			${totals
+				.map((entry) => {
+					const pct = widestTotal === 0 ? 0 : Math.round((entry.total / widestTotal) * 100);
+					return `
+					<article class="card" style="--accent:${entry.accent}">
+						<div class="card-head">
+							<div>
+								<p class="eyebrow">${escapeHtml(entry.label)}</p>
+								<h2>${escapeHtml(entry.profile)}</h2>
+							</div>
+							<div class="total">${formatMs(entry.total)}</div>
+						</div>
+						<div class="meta">
+							<div class="summary-row" style="display:flex;align-items:center;gap:0.75rem;grid-column:1/-1">
+								<span class="label" style="min-width:6.5rem;font-size:0.88rem">Share</span>
+								<div class="track" style="flex:1;height:0.8rem;border-radius:999px;background:rgba(255,255,255,0.08);overflow:hidden">
+									<div class="fill" style="height:100%;border-radius:inherit;background:linear-gradient(90deg,${entry.accent},rgba(255,255,255,0.16));width:${pct}%"></div>
+								</div>
+								<span class="value" style="min-width:5.75rem;text-align:right;font-variant-numeric:tabular-nums;font-weight:600">${entry.stepCount} steps</span>
+							</div>
+						</div>
+					</article>`;
+				})
+				.join('')}
+		</section>
+
+		<article class="panel">
+			<h3>Step matrix — durations (ms), smallest per row highlighted</h3>
+			<table>
+				<thead>
+					<tr>
+						<th>Step</th>
+						${entries.map((e) => `<th>${escapeHtml(e.profileLabel)}</th>`).join('')}
+					</tr>
+				</thead>
+				<tbody>
+					${matrixHtml}
+				</tbody>
+			</table>
+		</article>
+
+		<section class="grid" aria-label="Profile details">
+			${cardsHtml}
 		</section>
 	</main>
 </body>
