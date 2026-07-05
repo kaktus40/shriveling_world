@@ -1,5 +1,17 @@
 # Architecture Des Intersections Entre Cones
 
+> **Mise à jour** : Ce document décrit l'ancienne architecture à 4 chemins
+> (A/B/C/D). La nouvelle architecture unifiée est définie dans le
+> [Lot T — Cone Pipeline Rewrite](../lots/lot-t-cone-pipeline-rewrite.md).
+>
+> Les intersections produisent désormais un `tCones` scalaire par rayon
+> (Étape 2Bis) au lieu d'un rim ciselé complet. Le shader combiné final
+> (Étape 3) fusionne raw + projection + contraintes (tPays, tCones) en 1 dispatch.
+>
+> Le présent document est conservé pour référence algorithmique (marche
+> symétrique, stabilité, Möller-Trumbore) mais le pipeline décrit ici sera
+> remplacé progressivement par Lot T.
+
 ## Statut
 
 Ce document formalise les decisions retenues avant l'implementation de la

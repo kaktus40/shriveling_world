@@ -1,0 +1,407 @@
+# Lot T — Cone Pipeline Rewrite (tPays, tCones scalaire, shader unique, projection mutualisée)
+
+## Goal
+
+Refondre le pipeline de rendu des cônes pour :
+
+1. **Ajouter `tPays`** (contrainte frontière pays par rayon) — Étape 2.
+2. **Réduire l'intersection au scalaire `tCones`** — Étape 2Bis.
+3. **Créer le shader combiné `combined-raw-final`** en WGSL (Étape 3) qui fusionne raw + final + projection en 1 dispatch.
+4. **Mutualiser la projection** entre pays, cônes et courbes via `shared/projection/`.
+5. **Supprimer `ECEF_TO_APP_SCALE`** et le remplacer par un paramètre utilisateur `userScale`.
+6. **Rendre `stabilityLimit` paramétrable** par l'utilisateur avec rejeu de l'Étape 2Bis.
+7. **Mettre en conformité** les 3 profils (CPU oracle, WebGL2, WebGPU).
+8. **Éliminer le code mort** : shaders obsolètes (raw-cones, final-cones, combined-raw-intersections), cascade Path A/B/C/D, méthodes dispatch superflues.
+
+## Checklist de suivi
+
+### T1 — tPays (Étape 2)
+
+- [ ] Implémenter `computeTpaysCpu()` dans `src/lib/compute/cpu/country-ray-cast.ts`
+- [ ] Écrire les tests unitaires CPU (`tests/unit/compute/country-ray-cast.test.ts`)
+- [ ] Créer le shader WebGPU `country-ray-cast/webgpu.wgsl`
+- [ ] Créer le shader WebGL2 `country-ray-cast/webgl2.vert`
+- [ ] Implémenter le backend WebGPU `webgpu-country-ray-cast.ts`
+- [ ] Implémenter le backend WebGL2 `webgl2-country-ray-cast.ts`
+- [ ] Écrire le test de parité e2e (`tests/e2e/country-ray-cast-parity.spec.ts`)
+- [ ] Vérifier : `npm run test:units` passe
+- [ ] Vérifier : `npm run test:e2e` passe (profil chrome)
+- [ ] Vérifier : `npm run validate` passe
+- [ ] Commit `feat(lot-t1): add tPays country ray-cast (CPU/WebGL2/WebGPU)`
+
+### T2 — tCones scalaire (Étape 2Bis)
+
+- [ ] Modifier `cone-intersections/webgpu.wgsl` : sortie `array<f32>`, `stability_limit` → uniform
+- [ ] Modifier `cone-intersections/webgl2.vert` : idem
+- [ ] Adapter `webgpu-cone.ts` : méthode `dispatchConeIntersectionsToTCones()`
+- [ ] Adapter `webgl2-cone.ts` : idem
+- [ ] Adapter `src/lib/compute/cpu/cone.ts` : oracle → `tCones` scalaire
+- [ ] Ajouter `stabilityLimit` dans les événements IHM
+- [ ] Adapter `tests/unit/compute/cone-oracle.test.ts`
+- [ ] Adapter `benchmark/cone-intersection-benchmark.spec.ts`
+- [ ] Vérifier : `npm run test:units` passe
+- [ ] Vérifier : `npm run validate` passe
+- [ ] Commit `feat(lot-t2): cone intersections output tCones scalar, user stabilityLimit`
+
+### T3 — Combined raw+final WGSL (Étape 3)
+
+- [ ] Créer `combined-raw-final/webgpu.wgsl` — shader fusionné avec projection mutualisée
+- [ ] Implémenter `prepareCombinedRawFinal` + `dispatchCombinedRawFinal` dans `webgpu-cone.ts`
+- [ ] Modifier `webgl2-cone.ts` : adapter l'existant pour projection mutualisée + tPays/tCones
+- [ ] Créer le packing uniformes dans `final-cone-geometry.ts`
+- [ ] Mettre à jour `pipeline/cone/types.ts` : nouveaux types entrée/sortie
+- [ ] Mettre à jour `pipeline/cone/pipeline.ts` : chemin unique Étape 3
+- [ ] Ajouter `userScale` event dans `events.ts`
+- [ ] Vérifier : `npm run test:units` passe
+- [ ] Vérifier : `npm run test:e2e` passe
+- [ ] Vérifier : `npm run validate` passe
+- [ ] Commit `feat(lot-t3): combined-raw-final WebGPU shader with mutualized projection`
+
+### T4 — Conformité CPU + WebGL2
+
+- [ ] Implémenter `computeCombinedRawFinalCpu()` dans `src/lib/compute/cpu/cone.ts`
+- [ ] Mettre à jour `combined-raw-final/webgl2.vert` : tPays, tCones, project_display, user_scale, interpolate_alpha
+- [ ] Mutualiser le packing uniformes entre WebGL2 et WebGPU (`final-cone-geometry.ts`)
+- [ ] Adapter les tests e2e de parité (webgpu-country-parity → cone-pipeline-parity)
+- [ ] Vérifier : CPU oracle = WebGPU = WebGL2 aux arrondis près
+- [ ] Vérifier : `npm run test:units` passe
+- [ ] Vérifier : `npm run test:e2e` passe
+- [ ] Vérifier : `npm run validate` passe
+- [ ] Commit `feat(lot-t4): CPU and WebGL2 conform to unified pipeline`
+
+### T5 — Refactor et nettoyage du code mort
+
+- [ ] Supprimer `raw-cones/webgpu.wgsl`
+- [ ] Supprimer `raw-cones/webgl2.vert`
+- [ ] Supprimer `final-cones/webgpu.wgsl`
+- [ ] Supprimer `final-cones/webgl2.vert`
+- [ ] Supprimer `combined-raw-intersections/webgpu.wgsl`
+- [ ] Supprimer `combined-raw-intersections/webgl2.vert`
+- [ ] Vérifier si `ray-intersect-triangle/webgpu.wgsl` est encore utilisé
+- [ ] Simplifier l'interface `ConeGpuEngine` dans `cone-compute-backend.ts`
+- [ ] Supprimer les méthodes dispatch obsolètes des backends
+- [ ] Remplacer cascade Path A/B/C/D dans `pipeline.ts` par un chemin unique
+- [ ] Supprimer `ECEF_TO_APP_SCALE` de `shared/constants.ts`
+- [ ] Vérifier : aucune référence à Path A/B/C/D dans le code
+- [ ] Vérifier : `npm run test:units` passe
+- [ ] Vérifier : `npm run test:e2e` passe
+- [ ] Vérifier : `npm run validate` passe
+- [ ] Commit `refactor(lot-t5): remove dead shaders, paths, and simplify interface`
+
+### T6 — Documentation finale et IHM
+
+- [ ] Mettre à jour `docs/README.md` (pointer vers Lot T)
+- [ ] Mettre à jour `docs/lots/README.md` (ajouter Lot T)
+- [ ] Mettre à jour `docs/compute/cone-intersection-architecture.md`
+- [ ] Mettre à jour `docs/reports/improvement-paths.md`
+- [ ] Mettre à jour `DEVELOPER.md`
+- [ ] Ajouter `userScale` dans l'IHM (contrôle utilisateur)
+- [ ] Ajouter `stabilityLimit` dans l'IHM (slider 1–100)
+- [ ] Vérifier : `npm run validate` passe
+- [ ] Commit `docs(lot-t6): update documentation and UI controls`
+
+---
+
+## Contexte
+
+Le pipeline actuel a 4 chemins (A/B/C/D) hérités d'une époque où existaient des cônes « simples ». En réalité, tous les cônes sont complexes (avec `roadAlpha` et couples `(azimuth, alpha)` par ville). La nouvelle architecture unifie le traitement en 3 étapes :
+
+```
+Étape 1  → Ingestion (CSV + GeoJSON) — inchangée
+Étape 2  → Enrichissement : invariants géométriques + tPays + dictionnaire annuel alpha
+Étape 2Bis → Intersections (différé, arrière-plan) : tCones par (ville, rayon, année)
+Étape 3  → Vertex final : alpha + tPays + tCones → rim → projection → UVs (1 dispatch)
+```
+
+La projection est mutualisée : `project_display_from_ecef()` depuis `shared/projection/` est utilisée par les pipelines pays, cônes et courbes.
+
+## Lotissement
+
+### T1 — tPays (Étape 2)
+
+**Objectif** : Produire `tPays[cityCount × azimuthSampleCount]` = distance (mètres) de la ville à la frontière de son pays dans chaque direction de rayon.
+
+**Algorithme** : Ray-cast grand cercle contre les arêtes du polygone du pays (identique au legacy `boundaryAlgebre.frag`).
+
+**Fichiers à créer :**
+
+| Fichier | Rôle |
+|---------|------|
+| `src/lib/compute/kernels/country-ray-cast/webgpu.wgsl` | Compute shader WebGPU |
+| `src/lib/compute/kernels/country-ray-cast/webgl2.vert` | TF vertex shader WebGL2 |
+| `src/lib/compute/backends/webgpu-country-ray-cast.ts` | WebGPU backend (prepare/dispatch) |
+| `src/lib/compute/backends/webgl2-country-ray-cast.ts` | WebGL2 backend (prepare/dispatch) |
+| `src/lib/compute/cpu/country-ray-cast.ts` | Oracle CPU TypeScript |
+| `tests/unit/compute/country-ray-cast.test.ts` | Tests unitaires |
+| `tests/e2e/country-ray-cast-parity.spec.ts` | Parity GPU vs CPU |
+
+**Format GPU** : 3 storage buffers compacts :
+- `edges: array<vec4<f32>>` — `(lon0, lat0, lon1, lat1)` par arête, pas de padding.
+- `ranges: array<vec2<u32>>` — `(startEdge, count)` par pays.
+- `city_country_map: array<u32>` — ville → index pays.
+
+**Pour WebGL2** : les buffers storage sont encodés en textures RGBA32F (edges) / R32F (ranges + map), accès via `texelFetch`.
+
+**Tests** :
+- tPays CPU oracle correspond aux valeurs calculées manuellement sur un cas simple (1 ville, 4 rayons, 1 pays carré).
+- WebGPU tPays = CPU tPays à Float32 près.
+- WebGL2 tPays = CPU tPays à Float32 près.
+- Ville en bordure de pays → tPays ≈ 0 pour les rayons vers la frontière (OK, pas de pathologie).
+
+**Critères d'acceptation** :
+- [ ] `npm run test:units` passe (nouveaux tests inclus).
+- [ ] `npm run test:e2e` passe (nouveau test de parité inclus).
+- [ ] `npm run validate` passe.
+- [ ] Commit `feat(lot-t1): add tPays country ray-cast (CPU/WebGL2/WebGPU)`.
+
+---
+
+### T2 — tCones scalaire (Étape 2Bis)
+
+**Objectif** : Modifier le shader d'intersection de cônes pour produire `tCones[city × ray]` (scalaire f32) au lieu du rim ciselé complet (vec4). `stabilityLimit` devient un uniform paramétrable par l'utilisateur.
+
+**Fichiers à modifier :**
+
+| Fichier | Changement |
+|---------|-----------|
+| `src/lib/compute/kernels/cone-intersections/webgpu.wgsl` | Sortie : `array<f32>` au lieu de `array<vec4<f32>>`. `stability_limit` → uniform. |
+| `src/lib/compute/kernels/cone-intersections/webgl2.vert` | Idem. TF varie `outTCones` au lieu de `outCiseledRim`. |
+| `src/lib/compute/backends/webgpu-cone.ts` | Nouvelle méthode `dispatchConeIntersectionsToTCones()` (ou modifiée). |
+| `src/lib/compute/backends/webgl2-cone.ts` | Idem. |
+| `src/lib/compute/cpu/cone.ts` | Adapter la sortie oracle à `tCones` scalaire. |
+| `tests/unit/compute/cone-oracle.test.ts` | Adapter les assertions. |
+| `benchmark/cone-intersection-benchmark.spec.ts` | Adapter au nouveau format. |
+
+**Valeur sentinelle** : `-1.0` = pas d'intersection (le shader Étape 3 utilisera `cone_length` comme fallback).
+
+**Paramétrage `stabilityLimit`** :
+- Nouveau champ dans les événements IHM.
+- Uniform passé au shader d'intersection.
+- Changement → rejoue l'Étape 2Bis → met à jour le cache → rejoue l'Étape 3.
+
+**Critères d'acceptation** :
+- [ ] `tCones` CPU oracle correspond aux valeurs précédentes (distance de l'intersection).
+- [ ] WebGPU tCones = CPU tCones à Float32 près.
+- [ ] `stabilityLimit` modifiable en IHM, changement → recalcul.
+- [ ] Buffer de sortie 4× plus petit qu'avant.
+- [ ] `npm run test:units` passe.
+- [ ] `npm run validate` passe.
+- [ ] Commit `feat(lot-t2): cone intersections output tCones scalar, user stabilityLimit`.
+
+---
+
+### T3 — Combined raw+final WGSL (Étape 3)
+
+**Objectif** : Créer le shader unique `combined-raw-final/webgpu.wgsl` qui prend `(city_matrices, cities_dict, city_links, tPays, tCones, uniforms)` et produit `(positions projetées, UVs)`.
+
+**Dépend de** : T1 (tPays prêt), T2 (tCones prêt), `shared/projection/webgpu.wgsl` (existant).
+
+**Nouveaux fichiers :**
+
+| Fichier | Rôle |
+|---------|------|
+| `src/lib/compute/kernels/combined-raw-final/webgpu.wgsl` | Compute shader fusionné |
+| — | `combined-raw-final/webgl2.vert` existe déjà, à modifier |
+
+**Fichiers à modifier :**
+
+| Fichier | Changement |
+|---------|-----------|
+| `src/lib/compute/backends/webgpu-cone.ts` | Méthodes `prepareCombinedRawFinal` + `dispatchCombinedRawFinal`. |
+| `src/lib/compute/backends/webgl2-cone.ts` | Modifier `combined-raw-final` existant pour projection mutualisée. |
+| `src/lib/compute/shared/final-cone-geometry.ts` | Nouveau packing uniformes pour le shader combiné. |
+| `src/lib/pipeline/cone/types.ts` | Nouveaux types d'entrée/sortie. |
+| `src/lib/pipeline/cone/pipeline.ts` | Nouveau chemin unique Étape 3 (supprime cascade A/B/C/D provisoirement). |
+| `src/lib/application/app/events.ts` | Ajouter `userScale` event. |
+
+**Uniforms struct (WGSL)** :
+```wgsl
+struct CombinedUniforms {
+    city_count: u32,
+    azimuth_sample_count: u32,
+    cone_length_meters: f32,
+    restriction_mode: u32,
+    road_alpha: f32,
+    attenuation_radians: f32,
+    user_scale: f32,
+    projection_packed_0: vec4<f32>,
+    projection_packed_1: vec4<f32>,
+    projection_packed_2: vec4<f32>,
+    projection_packed_3: vec4<f32>,
+    projection_packed_4: vec4<f32>,
+    projection_packed_5: vec4<f32>,
+}
+```
+
+**Sorties** :
+- `output_positions: array<vec4<f32>>` — `(x, y, z, 1)` du sommet projeté × `user_scale`.
+- `output_uvs: array<f32>` — apex UV (2) + rim UVs (2 par sample) par ville.
+
+**Critères d'acceptation** :
+- [ ] 1 dispatch WebGPU remplace les 2 dispatches (raw + final) précédents.
+- [ ] Les positions projetées WebGPU correspondent à `projectAppEcefPoint()` CPU.
+- [ ] Les UVs sont corrects (géographique → UV).
+- [ ] `userScale` est pris en compte.
+- [ ] `npm run test:units` passe.
+- [ ] `npm run test:e2e` passe.
+- [ ] `npm run validate` passe.
+- [ ] Commit `feat(lot-t3): combined-raw-final WebGPU shader with mutualized projection`.
+
+---
+
+### T4 — Conformité CPU + WebGL2
+
+**Objectif** : Mettre le CPU oracle et le WebGL2 au même niveau que le WebGPU (même logique, mêmes sorties).
+
+**Fichiers à modifier :**
+
+| Fichier | Changement |
+|---------|-----------|
+| `src/lib/compute/cpu/cone.ts` | `computeCombinedRawFinalCpu()` — alpha + tPays + tCones → projeté + UV. |
+| `src/lib/compute/kernels/combined-raw-final/webgl2.vert` | Ajouter `tPays`, `tCones`, `project_display`, `user_scale`, `interpolate_alpha`. |
+| `src/lib/compute/shared/final-cone-geometry.ts` | Mutualiser le packing des uniformes entre WebGL2 et WebGPU. |
+| `tests/e2e/webgpu-country-parity.spec.ts` | Renommer/adapter en test de parité WebGPU vs CPU oracle (avec tPays + tCones). |
+| `tests/e2e/app-webgl2-country.spec.ts` | Adapter au nouveau pipeline si nécessaire. |
+
+**Tests** :
+- CPU oracle avec tPays + tCones = WebGPU à Float32 près.
+- WebGL2 avec tPays + tCones = WebGPU à Float32 près.
+- Tous les tests e2e passent pour les 2 profils (webgpu, webgl2).
+
+**Critères d'acceptation** :
+- [ ] CPU oracle utilise `tPays` + `tCones` + projection mutualisée.
+- [ ] WebGL2 combined-raw-final est au même niveau que le WGSL.
+- [ ] Parité WebGL2 = WebGPU = CPU aux arrondis près.
+- [ ] `npm run test:units` passe.
+- [ ] `npm run test:e2e` passe.
+- [ ] `npm run validate` passe.
+- [ ] Commit `feat(lot-t4): CPU and WebGL2 conform to unified pipeline`.
+
+---
+
+### T5 — Refactor et nettoyage du code mort
+
+**Objectif** : Supprimer tous les fichiers et méthodes devenus obsolètes.
+
+**Fichiers à supprimer :**
+
+| Fichier | Remplacé par |
+|---------|-------------|
+| `src/lib/compute/kernels/raw-cones/webgpu.wgsl` | Fusionné dans T3 |
+| `src/lib/compute/kernels/raw-cones/webgl2.vert` | Fusionné dans T3 |
+| `src/lib/compute/kernels/final-cones/webgpu.wgsl` | Fusionné dans T3 |
+| `src/lib/compute/kernels/final-cones/webgl2.vert` | Fusionné dans T3 |
+| `src/lib/compute/kernels/combined-raw-intersections/webgpu.wgsl` | Obsolète (T2 séparé) |
+| `src/lib/compute/kernels/combined-raw-intersections/webgl2.vert` | Obsolète (T2 séparé) |
+| `src/lib/compute/kernels/shared/ray-intersect-triangle/webgpu.wgsl` | Vérifier si encore utilisé |
+
+**Méthodes à supprimer des backends (`webgpu-cone.ts`, `webgl2-cone.ts`) :**
+
+| Méthode | Devenue |
+|---------|---------|
+| `prepareRawCones` | Inline dans T3 |
+| `dispatchRawCones` | Inline dans T3 |
+| `dispatchRawConesToBuffer` | Inline dans T3 |
+| `prepareConeIntersections` (ancienne) | Remplacée par T2 |
+| `dispatchConeIntersections` (ancienne) | Remplacée par T2 |
+| `dispatchConeIntersectionsFromRawBuffer` | Remplacée par T2 |
+| `prepareFinalCones` | Inline dans T3 |
+| `dispatchFinalCones` | Inline dans T3 |
+| `prepareCombinedRawIntersections` | Obsolète |
+| `dispatchCombinedRawIntersections` | Obsolète |
+| `dispatchRoadConePipeline` | Obsolète |
+
+**`cone-compute-backend.ts`** : L'interface `ConeGpuEngine` est simplifiée :
+```typescript
+interface ConeGpuEngine {
+    prepareCombinedRawFinal(input): CombinedRawFinalPrepared;
+    dispatchCombinedRawFinal(input): Promise<CombinedRawFinalResult>;
+    prepareConeIntersections(input): ConeIntersectionsPrepared;
+    dispatchConeIntersections(input): Promise<ConeIntersectionsResult>;
+    dispose(): void;
+}
+```
+
+**`pipeline.ts`** : La cascade if/else Path A/B/C/D devient un chemin unique.
+
+**Constantes** : Supprimer `ECEF_TO_APP_SCALE = 3.092569184552592e-7` de `shared/constants.ts`.
+
+**Tests** :
+- L'ancien benchmark `cone-benchmark.spec.ts` est réécrit pour le nouveau pipeline.
+
+**Critères d'acceptation** :
+- [ ] Aucune référence à Path A/B/C/D dans le code source.
+- [ ] Aucune référence à `ECEF_TO_APP_SCALE`.
+- [ ] `raw-cones/*`, `final-cones/*`, `combined-raw-intersections/*` supprimés.
+- [ ] `npm run test:units` passe.
+- [ ] `npm run test:e2e` passe.
+- [ ] `npm run validate` passe.
+- [ ] Commit `refactor(lot-t5): remove dead shaders, paths, and simplify interface`.
+
+---
+
+### T6 — Documentation finale et IHM
+
+**Objectif** : Mettre à jour la documentation projet et l'interface utilisateur pour les nouveaux paramètres.
+
+**Fichiers à mettre à jour :**
+
+| Fichier | Changement |
+|---------|-----------|
+| `docs/README.md` | Pointer vers Lot T |
+| `docs/lots/README.md` | Ajouter Lot T |
+| `docs/compute/cone-intersection-architecture.md` | Remplacer par la nouvelle architecture pipeline |
+| `docs/reports/improvement-paths.md` | Mettre à jour avec la nouvelle architecture |
+| `DEVELOPER.md` | Commandes mises à jour |
+| Fichiers IHM (à identifier) | Ajouter `userScale` et `stabilityLimit` dans les contrôles |
+
+**Événements IHM** : Au moins 2 nouveaux paramètres :
+- `userScale` — `number` (input texte ou slider), valeur absolue en mètres/pixels.
+- `stabilityLimit` — `number` (slider 1–100), itérations max de la marche symétrique.
+
+**Critères d'acceptation** :
+- [ ] Tous les docs sont à jour.
+- [ ] `userScale` et `stabilityLimit` sont réglables dans l'IHM.
+- [ ] `npm run validate` passe.
+- [ ] Commit final `docs(lot-t6): update documentation and UI controls`.
+
+## Résumé des fichiers par lot
+
+| Lot | Créés | Modifiés | Supprimés |
+|-----|-------|----------|-----------|
+| T1 | 7 | 0 | 0 |
+| T2 | 0 | 6 | 0 |
+| T3 | 1 | 5 | 0 |
+| T4 | 0 | 4 | 0 |
+| T5 | 0 | 3 | 8+ |
+| T6 | 0 | 5+ | 0 |
+
+## Dépendances entre lots
+
+```
+T1 (tPays)
+  │
+  ├──→ T3 (combined shader a besoin de tPays + tCones)
+  │
+T2 (tCones scalaire)
+  │
+  └──→ T3
+         │
+         ├──→ T4 (conformité CPU/WebGL2)
+         │
+         └──→ T5 (refactor, dépend de T3+T4 finis)
+                │
+                └──→ T6 (doc finale, peut commencer après T3)
+```
+
+## Tests globaux
+
+À chaque lot :
+- `npm run test:units` — tests unitaires vitest.
+- `npm run test:e2e` — tests e2e Playwright (profil chrome uniquement).
+- `npm run validate` — 0 erreurs, 0 warnings.
+
+À la fin de chaque lot, commit avec message conventionnel :
+```
+feat(lot-tN): description
+```

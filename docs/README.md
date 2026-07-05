@@ -17,8 +17,12 @@ This folder is organized by documentation domain.
 
 ## Current Priority
 
-The active planning item is the scientific dataset enrichment rewrite:
+The active planning item is the cone pipeline rewrite:
 
-- [Scientific Dataset Enrichment Checklist](lots/scientific-dataset-enrichment-todolist.md)
-- [Scientific Alpha And Dynamic Cones](domain/scientific-model-alpha-and-dynamic-cones.md)
+- [Lot T — Cone Pipeline Rewrite](lots/lot-t-cone-pipeline-rewrite.md)
 - [Dataset To Render Flow](runtime/dataflow-dataset-to-render.md)
+
+## Completed
+
+- [Lot S — Scientific Dataset Enrichment Rewrite](lots/scientific-dataset-enrichment-todolist.md)
+- [Scientific Alpha And Dynamic Cones](domain/scientific-model-alpha-and-dynamic-cones.md)

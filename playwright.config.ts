@@ -3,7 +3,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 const port = 4173;
 const baseURL = `http://127.0.0.1:${port}`;
-const braveExecutablePath = ['/usr/bin/brave', '/usr/bin/brave-browser'].find((path) => existsSync(path));
+const chromeExecutablePath = ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find((path) => existsSync(path));
 
 export default defineConfig({
 	testDir: './tests/e2e',
@@ -19,29 +19,22 @@ export default defineConfig({
 	},
 	projects: [
 		{
-			name: 'brave',
+			name: 'chrome',
 			use: {
 				...devices['Desktop Chrome'],
-				...(braveExecutablePath
+				...(chromeExecutablePath
 					? {
 							launchOptions: {
-								executablePath: braveExecutablePath,
+								executablePath: chromeExecutablePath,
 								args: [
 									'--no-sandbox',
 									'--enable-webgl',
 									'--ignore-gpu-blocklist',
-									'--use-angle=swiftshader',
 									'--enable-unsafe-webgpu'
 								]
 							}
 						}
 					: {})
-			}
-		},
-		{
-			name: 'firefox',
-			use: {
-				...devices['Desktop Firefox']
 			}
 		}
 	],

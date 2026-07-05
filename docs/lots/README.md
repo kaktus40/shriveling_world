@@ -4,7 +4,8 @@ This folder contains implementation lots, delivery plans, and acceptance checkli
 
 ## Active Lots
 
-- [Lot S — Scientific Dataset Enrichment Rewrite Checklist](scientific-dataset-enrichment-todolist.md)
+- [Lot T — Cone Pipeline Rewrite](lot-t-cone-pipeline-rewrite.md)
+- [Lot S — Scientific Dataset Enrichment Rewrite Checklist](scientific-dataset-enrichment-todolist.md) _(terminé)_
 
 ## Historical / Architecture Lots
 

@@ -29,19 +29,14 @@ the `benchmark/reports` folder.
 ## Running
 
 ```sh
-# All browsers
+# Chrome (default — the only supported browser)
 npm run benchmark:e2e
 
-# Specific browser
-npx playwright test --config playwright.benchmark.config.ts --project=brave-benchmark
+# Explicit project
 npx playwright test --config playwright.benchmark.config.ts --project=chrome-benchmark
-npx playwright test --config playwright.benchmark.config.ts --project=firefox-benchmark
 ```
 
-Requires a running X11 display and a Vulkan-capable browser. Supported projects:
-- `brave-benchmark` — Brave with `--enable-unsafe-webgpu` (default)
-- `chrome-benchmark` — Google Chrome with `--enable-unsafe-webgpu`
-- `firefox-benchmark` — Firefox with `dom.webgpu.enabled=true`
+Requires a running X11 display and a Vulkan-capable Chrome installation.
 
 The test connects to a Vite dev server on port 4174.
 
