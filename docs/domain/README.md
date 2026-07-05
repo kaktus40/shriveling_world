@@ -1,0 +1,20 @@
+# Domain Documentation Index
+
+## TL;DR
+- `docs/domain/cones-pipeline-specification.md` is the canonical cone pipeline contract.
+- `docs/domain/final-cones-flow.md` is the canonical cone replay flow.
+- `docs/domain/final-countries-flow.md` is the canonical country replay flow.
+- `docs/domain/static-town-flow.md` and `docs/domain/dynamic-town-flow.md` describe the upstream reusable contracts.
+
+## Detail
+
+Start with the flow documents, then read the specialized contracts:
+
+1. [Final Cones Flow](final-cones-flow.md)
+2. [Cones Pipeline Specification](cones-pipeline-specification.md)
+3. [Final Countries Flow](final-countries-flow.md)
+4. [Final Curves Flow](final-curves-flow.md)
+5. [Static Town Flow](static-town-flow.md)
+6. [Dynamic Town Flow](dynamic-town-flow.md)
+
+The scientific-model document remains the higher-level rationale for the alpha model.

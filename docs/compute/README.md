@@ -1,5 +1,10 @@
 # Compute Documentation Index
 
+## TL;DR
+- `compute-framework.md` is the canonical compute architecture overview.
+- `compute-factorization-strategy.md` explains the design direction.
+- `webgpu-boilerplate-mutualization.md` explains the helper layer.
+
 This directory groups the documentation related to compute stack simplification and mutualization.
 
 Recommended reading order:

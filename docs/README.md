@@ -26,6 +26,17 @@ The active delivery references are:
 - [Lot T — Cone Pipeline Rewrite](lots/lot-t-cone-pipeline-rewrite.md)
 - [Dataset To Render Flow](runtime/dataflow-dataset-to-render.md)
 
+Canonical folder indices:
+
+- [Project](project/app-fluidity-rebuild-plan.md)
+- [Runtime](runtime/README.md)
+- [Domain](domain/README.md)
+- [Compute](compute/README.md)
+- [Lots](lots/README.md)
+- [Reports](reports/README.md)
+- [Query](query/README.md)
+- [Process](process/README.md)
+
 ## Completed
 
 - [Lot S — Scientific Dataset Enrichment Rewrite](lots/scientific-dataset-enrichment-todolist.md)
