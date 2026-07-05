@@ -106,17 +106,47 @@ function buildFinalConeUvs(
 
 function selectConeRimSource(
 	coneIntersections: ConeIntersectionOraclePrecompute,
-	rawCones: RawConePrecompute,
+	rawConeRimEcef: Float32Array,
+	citySummitsEcef: Float32Array,
 	restrictionMode: ConePipelineInput['restrictionMode'],
 ): Float32Array {
+	const cityCount = coneIntersections.cityCount;
+	const azimuthSampleCount = coneIntersections.azimuthSampleCount;
+	const reconstruct = (tCones: Float32Array): Float32Array => {
+		const rim = new Float32Array(cityCount * azimuthSampleCount * 4);
+		for (let cityIndex = 0; cityIndex < cityCount; cityIndex += 1) {
+			const summitOffset = cityIndex * 3;
+			const sx = citySummitsEcef[summitOffset] ?? 0;
+			const sy = citySummitsEcef[summitOffset + 1] ?? 0;
+			const sz = citySummitsEcef[summitOffset + 2] ?? 0;
+			for (let sampleIndex = 0; sampleIndex < azimuthSampleCount; sampleIndex += 1) {
+				const rayIndex = cityIndex * azimuthSampleCount + sampleIndex;
+				const offset = rayIndex * 4;
+				const rawX = rawConeRimEcef[offset] ?? sx;
+				const rawY = rawConeRimEcef[offset + 1] ?? sy;
+				const rawZ = rawConeRimEcef[offset + 2] ?? sz;
+				const dx = rawX - sx;
+				const dy = rawY - sy;
+				const dz = rawZ - sz;
+				const length = Math.hypot(dx, dy, dz) || 1;
+				const t = tCones[rayIndex] ?? length;
+				rim[offset] = sx + (dx / length) * t;
+				rim[offset + 1] = sy + (dy / length) * t;
+				rim[offset + 2] = sz + (dz / length) * t;
+				rim[offset + 3] = 1;
+			}
+		}
+		return rim;
+	};
+
 	switch (restrictionMode) {
 		case 'raw':
 		case 'country-only':
-			return rawCones.rawConeRimEcef;
+			return rawConeRimEcef;
 		case 'cones-only':
 		case 'country-and-cones':
 		default:
-			return coneIntersections.ciseledConeRimEcef;
+			return reconstruct(coneIntersections.tCones);
 	}
 }
 
@@ -149,8 +179,8 @@ async function computeConesGeometryCpu(
 		runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown, 'oracle'),
 	);
 
-	const selectedRim = selectConeRimSource(coneIntersections, rawCones, input.restrictionMode);
 	const citySummitsEcef = extractCitySummitsEcef(staticTown, cityCount);
+	const selectedRim = selectConeRimSource(coneIntersections, rawCones.rawConeRimEcef, citySummitsEcef, input.restrictionMode);
 	const scale = input.ecefToAppScale;
 
 	const finalConeGeometry = new Float32Array(cityCount * azimuthSampleCount * 4);
@@ -270,12 +300,15 @@ async function computeConesGeometryGpu(
 			cityPairInvariants,
 		);
 
-		const ciseledRimEcef: Float32Array = combinedOutput.ciseledConeRimEcef;
+		const coneRimEcef: Float32Array = combinedOutput.rawConeRimEcef ?? new Float32Array(0);
+		const selectedRim = selectConeRimSource(
+			{ cityCount, azimuthSampleCount, tCones: combinedOutput.tCones } as ConeIntersectionOraclePrecompute,
+			coneRimEcef,
+			extractCitySummitsEcef(staticTown, cityCount),
+			restrictionMode,
+		);
 
-		const selectedRim =
-			restrictionMode === 'raw' || restrictionMode === 'country-only' ? ciseledRimEcef : ciseledRimEcef;
-
-		await gpuEngine.prepareFinalCones(cityCount, azimuthSampleCount, ciseledRimEcef, ciseledRimEcef, cityMatrices);
+		await gpuEngine.prepareFinalCones(cityCount, azimuthSampleCount, combinedOutput.tCones, coneRimEcef, cityMatrices);
 		const gpuOutput = await gpuEngine.dispatchFinalCones(restrictionModeIndex, finalUniforms);
 
 		if (gpuOutput.finalConeUvs.length > 0) return gpuOutput;
@@ -307,12 +340,17 @@ async function computeConesGeometryGpu(
 		const selectedRim =
 			restrictionMode === 'raw' || restrictionMode === 'country-only'
 				? rawOutput.rawConeRimEcef
-				: intersectionOutput.ciseledConeRimEcef;
+				: selectConeRimSource(
+					{ cityCount, azimuthSampleCount, tCones: intersectionOutput.tCones } as ConeIntersectionOraclePrecompute,
+					rawOutput.rawConeRimEcef,
+					extractCitySummitsEcef(staticTown, cityCount),
+					restrictionMode,
+				);
 
 		await gpuEngine.prepareFinalCones(
 			cityCount,
 			azimuthSampleCount,
-			intersectionOutput.ciseledConeRimEcef,
+			intersectionOutput.tCones,
 			rawOutput.rawConeRimEcef,
 			cityMatrices,
 		);

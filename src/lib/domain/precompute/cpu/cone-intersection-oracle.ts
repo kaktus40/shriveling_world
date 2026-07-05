@@ -1,5 +1,4 @@
 import {
-	UNUSED_INDEX,
 	type ConeIntersectionOraclePrecompute,
 	type ConeIntersectionStaticInput,
 	type RawConePrecompute,
@@ -8,7 +7,6 @@ import { RAW_CONE_RIM_ECEF_STRIDE } from './raw-cone-cpu';
 import { RAY_ORIGIN_EPSILON_METERS } from './cone-intersection-constants';
 import {
 	intersectRayTriangleDoubleSided,
-	isPreferredIntersection,
 	readCitySummit,
 	readRawRim,
 	validateInputs,
@@ -17,19 +15,11 @@ import {
 export function computeConeIntersectionOracleCpu(
 	staticInput: ConeIntersectionStaticInput,
 	rawCones: RawConePrecompute,
-	options?: { includeDebugMetadata?: boolean },
 ): ConeIntersectionOraclePrecompute {
 	validateInputs(staticInput, rawCones);
 	const { cityCount, azimuthSampleCount, rawConeRimEcef } = rawCones;
 	const rayCount = cityCount * azimuthSampleCount;
-	const includeDebugMetadata = options?.includeDebugMetadata === true;
-	const coneIntersectionDistanceMeters = includeDebugMetadata ? new Float32Array(rayCount) : undefined;
-	const ciseledConeRimEcef = new Float32Array(rawConeRimEcef);
-	const winningNeighborCityIndexes = includeDebugMetadata ? new Uint32Array(rayCount) : undefined;
-	const winningFaceIndexes = includeDebugMetadata ? new Uint32Array(rayCount) : undefined;
-	const testedFaceCounts = includeDebugMetadata ? new Uint32Array(rayCount) : undefined;
-	winningNeighborCityIndexes?.fill(UNUSED_INDEX);
-	winningFaceIndexes?.fill(UNUSED_INDEX);
+	const tCones = new Float32Array(rayCount);
 
 	const rayOrigin: [number, number, number] = [0, 0, 0];
 	const rayDirection: [number, number, number] = [0, 0, 0];
@@ -56,9 +46,6 @@ export function computeConeIntersectionOracleCpu(
 			rayDirection[1] /= rawDistanceMeters;
 			rayDirection[2] /= rawDistanceMeters;
 			let bestDistanceMeters = rawDistanceMeters;
-			let winningNeighborCityIndex = UNUSED_INDEX;
-			let winningFaceIndex = UNUSED_INDEX;
-			let testedFaceCount = 0;
 
 			for (let candidateIndex = 0; candidateIndex < candidateCount; candidateIndex += 1) {
 				const neighborCityIndex = staticInput.overlapCandidates[candidateOffset + candidateIndex];
@@ -68,7 +55,6 @@ export function computeConeIntersectionOracleCpu(
 					const nextFaceIndex = (faceIndex + 1) % azimuthSampleCount;
 					readRawRim(rawCones, neighborCityIndex, faceIndex, triangleRim0);
 					readRawRim(rawCones, neighborCityIndex, nextFaceIndex, triangleRim1);
-					testedFaceCount += 1;
 					const distanceMeters = intersectRayTriangleDoubleSided(
 						rayOrigin,
 						rayDirection,
@@ -77,50 +63,20 @@ export function computeConeIntersectionOracleCpu(
 						triangleRim1,
 						bestDistanceMeters,
 					);
-					if (
-						distanceMeters !== undefined &&
-						isPreferredIntersection(
-							distanceMeters,
-							neighborCityIndex,
-							faceIndex,
-							bestDistanceMeters,
-							winningNeighborCityIndex,
-							winningFaceIndex,
-						)
-					) {
+					if (distanceMeters !== undefined && distanceMeters < bestDistanceMeters) {
 						bestDistanceMeters = distanceMeters;
-						winningNeighborCityIndex = neighborCityIndex;
-						winningFaceIndex = faceIndex;
 					}
 				}
 			}
 
-			if (includeDebugMetadata) {
-				coneIntersectionDistanceMeters![rayIndex] = bestDistanceMeters;
-				winningNeighborCityIndexes![rayIndex] = winningNeighborCityIndex;
-				winningFaceIndexes![rayIndex] = winningFaceIndex;
-				testedFaceCounts![rayIndex] = testedFaceCount;
-			}
-			if (winningNeighborCityIndex !== UNUSED_INDEX) {
-				ciseledConeRimEcef[rimOffset] = rayOrigin[0] + rayDirection[0] * bestDistanceMeters;
-				ciseledConeRimEcef[rimOffset + 1] = rayOrigin[1] + rayDirection[1] * bestDistanceMeters;
-				ciseledConeRimEcef[rimOffset + 2] = rayOrigin[2] + rayDirection[2] * bestDistanceMeters;
-				ciseledConeRimEcef[rimOffset + 3] = 1;
-			}
+			tCones[rayIndex] = bestDistanceMeters;
 		}
 	}
 
 	const output: ConeIntersectionOraclePrecompute = {
 		cityCount,
 		azimuthSampleCount,
-		ciseledConeRimEcef,
+		tCones,
 	};
-	if (!includeDebugMetadata) return output;
-	return {
-		...output,
-		coneIntersectionDistanceMeters,
-		winningNeighborCityIndexes,
-		winningFaceIndexes,
-		testedFaceCounts,
-	};
+	return output;
 }

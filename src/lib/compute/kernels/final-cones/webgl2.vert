@@ -1,9 +1,11 @@
 precision highp float;
 precision highp int;
+precision highp sampler2D;
 
-layout(location = 0) in vec4 a_ciseledRimEcef;
+layout(location = 0) in float a_tCones;
 layout(location = 1) in vec4 a_rawRimEcef;
 
+uniform sampler2D u_cityMatrices;
 uniform vec4 u_uniforms;
 uniform vec4 u_projection;
 uniform vec4 u_projection_settings_start_a;
@@ -15,6 +17,11 @@ out vec4 outGeometry;
 out vec2 outRimUv;
 
 const float ECEF_TO_APP_SCALE = 3.092569184552592e-7;
+
+vec3 readCitySummit(int cityIndex) {
+	int base = cityIndex * 4;
+	return vec3(texelFetch(u_cityMatrices, ivec2(base + 3, 0), 0).xyz);
+}
 
 vec2 ecefToUv(float x, float y, float z) {
 	float radius = sqrt(x * x + y * y + z * z);
@@ -47,8 +54,10 @@ void main() {
 	}
 
 	bool useRaw = restrictionMode == 0 || restrictionMode == 2;
-	vec4 rimEcef = useRaw ? a_rawRimEcef : a_ciseledRimEcef;
-	vec4 scaled = rimEcef * ECEF_TO_APP_SCALE;
+	vec3 summit = readCitySummit(cityIndex);
+	vec3 rawRim = a_rawRimEcef.xyz;
+	vec3 rimEcef = useRaw ? rawRim : summit + normalize(rawRim - summit) * a_tCones;
+	vec4 scaled = vec4(rimEcef * ECEF_TO_APP_SCALE, 1.0);
 
 	outGeometry = vec4(scaled.xyz, 1.0);
 

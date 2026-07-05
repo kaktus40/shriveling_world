@@ -29,7 +29,7 @@ export function runCpuConeIntersectionStage(
 		includeDebugMetadata?: boolean;
 	},
 ): ConeIntersectionOraclePrecompute {
-	return computeConeIntersectionOracleCpu(buildConeIntersectionInput(staticTown), rawCones, {
-		includeDebugMetadata: options?.includeDebugMetadata,
-	});
+	void strategy;
+	void options;
+	return computeConeIntersectionOracleCpu(buildConeIntersectionInput(staticTown), rawCones);
 }

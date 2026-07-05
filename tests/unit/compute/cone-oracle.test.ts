@@ -175,13 +175,8 @@ describe('cone CPU oracle pipeline', () => {
 		const result = runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown, 'oracle');
 		expect(result.cityCount).toBe(3);
 		expect(result.azimuthSampleCount).toBe(36);
-		expect(result.ciseledConeRimEcef).toHaveLength(3 * 36 * 4);
+		expect(result.tCones).toHaveLength(3 * 36);
 		expect(result.testedFaceCounts).toBeUndefined();
-
-		const debugResult = runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown, 'oracle', {
-			includeDebugMetadata: true,
-		});
-		expect(debugResult.testedFaceCounts).toHaveLength(3 * 36);
 	});
 
 	it('produces final cone geometry with UVs', () => {
@@ -234,10 +229,7 @@ describe('cone intersection oracle vs heuristics', () => {
 		const { rawCones, oracle } = runOracle(36);
 		expect(oracle.cityCount).toBe(rawCones.cityCount);
 		expect(oracle.azimuthSampleCount).toBe(rawCones.azimuthSampleCount);
-		expect(oracle.ciseledConeRimEcef.length).toBe(rawCones.rawConeRimEcef.length);
-		for (let i = 0; i < oracle.ciseledConeRimEcef.length; i += 4) {
-			expect(oracle.ciseledConeRimEcef[i + 3]).toBe(1);
-		}
+		expect(oracle.tCones.length).toBe(rawCones.rawConeRimEcef.length / 4);
 	});
 });
 
@@ -260,7 +252,7 @@ describe('cone intersection annual cache', () => {
 			cityCount: 3,
 			azimuthSampleCount: 36,
 			coneIntersectionDistanceMeters: new Float32Array(108),
-			ciseledConeRimEcef: new Float32Array(432),
+			tCones: new Float32Array(108),
 			winningNeighborCityIndexes: new Uint32Array(108),
 			winningFaceIndexes: new Uint32Array(108),
 			testedFaceCounts: new Uint32Array(108),

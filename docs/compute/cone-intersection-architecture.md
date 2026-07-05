@@ -457,18 +457,19 @@ Float32 revelent des trous sur les arêtes partagees ou des divergences CPU/GPU.
 Le contrat minimal apres intersection cone/cone est:
 
 ```ts
-interface CiseledConePrecompute {
+interface ConeIntersectionOraclePrecompute {
   cityCount: number;
   azimuthSampleCount: number;
-  ciseledConeRimEcef: Float32Array;
+  tCones: Float32Array;
 }
 ```
 
 - `cityCount`: dimension ville et validation des buffers;
 - `azimuthSampleCount`: dimension angulaire et fermeture circulaire;
-- `ciseledConeRimEcef`: un `vec4<f32>` ECEF metres par rayon.
+- `tCones`: une distance scalaire `f32` par rayon.
 
-Le renderer et la suite du pipeline n'ont besoin que des coordonnees ciselees.
+Le renderer et la suite du pipeline n'ont besoin que de `tCones` pour
+reconstruire le rim final a partir du bord brut.
 Les index de ville ou de face ayant produit l'intersection restent des sorties
 de debug optionnelles, pas des donnees obligatoires de production.
 
@@ -476,16 +477,16 @@ Le profil GPU peut produire simultanement:
 
 ```ts
 interface FinalConeComputeOutputs {
-  ciseledConeRimEcef: Float32Array;
+  tCones: Float32Array;
   finalConeGeometryEcef: Float32Array;
 }
 ```
 
-`ciseledConeRimEcef` applique uniquement la reduction cone/cone.
+`tCones` applique uniquement la reduction cone/cone.
 `finalConeGeometryEcef` applique ensuite le minimum avec les limites pays et
 fournit la geometrie 3D finale prete a etre affichee.
 
-## Cache Memoire Des Distances Ciselees
+## Cache Memoire Des Distances D'Intersection
 
 La generation des intersections cone/cone est une phase dynamique couteuse.
 Son resultat depend du dataset charge et de l'annee demandee. Dans l'instance
@@ -503,20 +504,20 @@ Le cache minimal est donc:
 
 ```ts
 type HistoricalYear = number;
-type CiseledConeDistanceCache = Map<HistoricalYear, Float32Array>;
+type ConeIntersectionDistanceCache = Map<HistoricalYear, Float32Array>;
 ```
 
 Chaque entree stocke uniquement:
 
 ```text
-coneIntersectionDistanceMeters[cityIndex, azimuthSampleIndex]
+tCones[cityIndex, azimuthSampleIndex]
 ```
 
 Elle ne stocke ni position ECEF ni resultat apres clipping pays. La position
 ciselee est reconstruite lorsque necessaire:
 
 ```text
-ciseledPosition = citySummit + rawRayDirection * coneIntersectionT
+rimPosition = citySummit + rawRayDirection * coneIntersectionT
 ```
 
 Le clipping pays reste une reduction interactive distincte:
@@ -576,8 +577,8 @@ Les profils CPU et GPU actuels sont:
 | Profil | Strategie | Role |
 | --- | --- | --- |
 | CPU oracle | Exhaustif: toutes les faces de tous les voisins | Reference de conformite, benchmarks |
-| WebGL2 combined | Bidirectionnel symetrique + early exit (STABILITY_LIMIT=10) | Production GPU |
-| WebGPU combined | Bidirectionnel symetrique + early exit (STABILITY_LIMIT=10) | Production GPU |
+| WebGL2 combined | Bidirectionnel symetrique + early exit (`stabilityLimit`) | Production GPU |
+| WebGPU combined | Bidirectionnel symetrique + early exit (`stabilityLimit`) | Production GPU |
 
 Mesures requises:
 
@@ -585,7 +586,7 @@ Mesures requises:
 - nombre moyen et p95 de faces testees par rayon/voisin;
 - intersections manquees face a l'oracle;
 - ecart maximal et p95 sur `t`;
-- cout de l'ecriture optionnelle de `ciseledConeRimEcef`;
+- cout de l'ecriture optionnelle de `tCones`;
 - cout de la fusion clipping pays dans le meme shader.
 - temps sans cache et avec cache hit;
 - temps de reconstruction du bord ECEF depuis les distances;
@@ -623,7 +624,7 @@ ni ordre droite/gauche, ni BVH.
 Les sorties sont:
 
 - `coneIntersectionDistanceMeters`;
-- `ciseledConeRimEcef`;
+- `tCones`;
 - `winningNeighborCityIndexes`;
 - `winningFaceIndexes`;
 - `testedFaceCounts`.

@@ -81,12 +81,12 @@ Le lot de reecriture est suivi dans
 
 - Cone intersections
   - runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown, strategy, options) -> ConeIntersectionOraclePrecompute
-    - Produces: ciseledConeRimEcef (vec4 meters), winningNeighborCityIndexes, testedFaceCounts
+    - Produces: tCones (scalar meters), winningNeighborCityIndexes, testedFaceCounts
   - WebGPU/WebGL2 passes implement partial / heuristic intersection kernels; outputs may be GPU buffers (double-buffer sets)
 
 - Final cones (projection & country clipping)
   - computeFinalConePrecomputeCpu(coneIntersections, boundaryRaycast, earthRadiusMeters, projection) -> FinalConePrecompute
-    - Converts ciseled rims, clips by boundary, applies the selected start/end projection pair and emits Babylon-ready cone vertices
+    - Converts `tCones`, clips by boundary, applies the selected start/end projection pair and emits Babylon-ready cone vertices
     - finalConeGeometryEcef: Float32Array (vec4 per ray) — consumer-ready
   - runWebGl2FinalConePass / runWebGpu final-cones WGSL/GLSL produce buffers (transform feedback or GPU storage buffer). In Phase-C these writes target double-buffer.back and orchestrator swaps to .front after compute.
 

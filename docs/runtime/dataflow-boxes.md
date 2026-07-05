@@ -95,27 +95,27 @@ Box: computeRawConePrecomputeCpu (CPU)
 Stage 5 — Cone intersections (CPU oracle or GPU heuristic)
 
 Box: runCpuConeIntersectionStage (CPU)
-- Phrase: Pour chaque rayon, teste faces voisines et retourne rim ciselé, distances et indexes gagnants (oracle exhaustive).
+- Phrase: Pour chaque rayon, teste faces voisines et retourne `tCones`, distances et indexes gagnants (oracle exhaustive).
 - Prototype: runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown, strategy, options): ConeIntersectionOraclePrecompute
 - Entrées:
   - staticTown invariants
   - rawConeRimEcef (Float32Array)
   - dynamicTown (for alpha thresholds)
 - Sorties:
-  - ciseledConeRimEcef: Float32Array (meters vec4 per ray)
+  - tCones: Float32Array (meters per ray)
   - winningNeighborCityIndexes: Uint32Array
   - testedFaceCounts: Uint32Array
 - GPU variant:
-  - runWebGl2CiseledConePass / runWebGpuCiseledConePass: implement kernels that produce ciseled rim into GPU buffer sets (double-buffer .back)
+  - runWebGl2CiseledConePass / runWebGpuCiseledConePass: implement kernels that produce `tCones` into GPU buffer sets (double-buffer .back)
 
 ----
 Stage 6 — Final geometry (projection & clipping) (CPU or GPU)
 
 Box: computeFinalConePrecomputeCpu (CPU)
-- Phrase: Clip ciseled rims by boundary raycast, projeter en espace d'affichage (projection transition) et produire finalConeGeometryEcef prêt à afficher.
+- Phrase: Reconstructe le rim depuis `tCones`, clippe par boundary raycast, projette en espace d'affichage et produit finalConeGeometryEcef prêt à afficher.
 - Prototype: computeFinalConePrecomputeCpu(coneIntersections, boundaryRaycast, earthRadiusMeters, projection): FinalConePrecompute
 - Entrées:
-  - coneIntersections.ciseledConeRimEcef: Float32Array (meters)
+  - coneIntersections.tCones: Float32Array (meters)
   - boundaryRaycast: BoundaryRaycastResult (angular flags and ECEF positions)
   - projection: {start,end,percent,settings}
 - Sorties:

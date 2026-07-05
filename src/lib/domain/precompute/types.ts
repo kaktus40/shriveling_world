@@ -172,7 +172,7 @@ export interface SymmetricConeIntersectionStaticInput
 export interface ConeIntersectionOraclePrecompute {
 	readonly cityCount: number;
 	readonly azimuthSampleCount: number;
-	readonly ciseledConeRimEcef: Float32Array;
+	readonly tCones: Float32Array;
 	readonly coneIntersectionDistanceMeters?: Float32Array;
 	readonly winningNeighborCityIndexes?: Uint32Array;
 	readonly winningFaceIndexes?: Uint32Array;

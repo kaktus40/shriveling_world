@@ -54,6 +54,7 @@ export function buildConeIntersectionUniformBlock(
 	cityCount: number,
 	azimuthSampleCount: number,
 	neighborLimit: number,
+	stabilityLimit: number,
 ): Float32Array {
 	const totalRays = cityCount * azimuthSampleCount;
 	return new Float32Array([
@@ -61,6 +62,7 @@ export function buildConeIntersectionUniformBlock(
 		cityCount,
 		azimuthSampleCount,
 		neighborLimit,
+		stabilityLimit,
 	]);
 }
 
@@ -100,11 +102,12 @@ export function buildConeFinalUniformBlock(
 }
 
 export const CONE_RAW_UNIFORM_FLOAT_COUNT = 4;
-export const CONE_INTERSECTION_UNIFORM_FLOAT_COUNT = 4;
+export const CONE_INTERSECTION_UNIFORM_FLOAT_COUNT = 5;
 export const CONE_FINAL_UNIFORM_FLOAT_COUNT = 24;
 
 export const RAW_CONE_RIM_BYTES_PER_RAY = 4 * Float32Array.BYTES_PER_ELEMENT;
 export const CISELED_CONE_RIM_BYTES_PER_RAY = 4 * Float32Array.BYTES_PER_ELEMENT;
+export const T_CONES_BYTES_PER_RAY = 1 * Float32Array.BYTES_PER_ELEMENT;
 
 export function computeRawConeBufferByteLength(
 	cityCount: number,
@@ -117,7 +120,7 @@ export function computeCiseledConeBufferByteLength(
 	cityCount: number,
 	azimuthSampleCount: number,
 ): number {
-	return cityCount * azimuthSampleCount * CISELED_CONE_RIM_BYTES_PER_RAY;
+	return cityCount * azimuthSampleCount * T_CONES_BYTES_PER_RAY;
 }
 
 export function computeIntersectionMetadataByteLength(

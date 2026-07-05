@@ -1,7 +1,6 @@
 import type { FinalConePrecompute, FinalConeRestrictionMode, RawConePrecompute } from '../types';
 import type { ConeIntersectionOraclePrecompute } from '../types';
 
-import { EARTH_RADIUS_METERS } from '../../../compute/shared/constants';
 import { projectFlatVertices } from '../../../compute/shared/projection';
 import type { ProjectionPair } from '../types';
 
@@ -29,7 +28,7 @@ export function computeFinalConePrecomputeCpu(
 		return { cityCount: 0, azimuthSampleCount: 0, finalConeGeometryEcef: new Float32Array(0), finalConeUvs: new Float32Array(0) };
 	}
 
-	const selectedSource = getFinalConeSource(coneIntersections, rawCones, restrictionMode);
+	const selectedSource = getFinalConeSource(coneIntersections, rawCones, citySummitsEcef, restrictionMode);
 	const finalConeGeometryEcef = projectFlatVertices(selectedSource, projection);
 
 	const uvs = new Float32Array(cityCount * (azimuthSampleCount + 1) * 2);
@@ -62,15 +61,47 @@ export function computeFinalConePrecomputeCpu(
 function getFinalConeSource(
 	coneIntersections: ConeIntersectionOraclePrecompute | undefined,
 	rawCones: RawConePrecompute | undefined,
+	citySummitsEcef: Float32Array,
 	restrictionMode: FinalConeRestrictionMode,
 ): Float32Array {
+	const cityCount = coneIntersections?.cityCount ?? rawCones?.cityCount ?? 0;
+	const azimuthSampleCount = coneIntersections?.azimuthSampleCount ?? rawCones?.azimuthSampleCount ?? 0;
+
+	const reconstruct = (tCones: Float32Array): Float32Array => {
+		const raw = rawCones?.rawConeRimEcef ?? new Float32Array(0);
+		const rim = new Float32Array(cityCount * azimuthSampleCount * 4);
+		for (let cityIndex = 0; cityIndex < cityCount; cityIndex += 1) {
+			const summitOffset = cityIndex * 3;
+			const sx = citySummitsEcef[summitOffset] ?? 0;
+			const sy = citySummitsEcef[summitOffset + 1] ?? 0;
+			const sz = citySummitsEcef[summitOffset + 2] ?? 0;
+			for (let sampleIndex = 0; sampleIndex < azimuthSampleCount; sampleIndex += 1) {
+				const rayIndex = cityIndex * azimuthSampleCount + sampleIndex;
+				const offset = rayIndex * 4;
+				const rawX = raw[offset] ?? sx;
+				const rawY = raw[offset + 1] ?? sy;
+				const rawZ = raw[offset + 2] ?? sz;
+				const dx = rawX - sx;
+				const dy = rawY - sy;
+				const dz = rawZ - sz;
+				const length = Math.hypot(dx, dy, dz) || 1;
+				const t = tCones[rayIndex] ?? length;
+				rim[offset] = sx + (dx / length) * t;
+				rim[offset + 1] = sy + (dy / length) * t;
+				rim[offset + 2] = sz + (dz / length) * t;
+				rim[offset + 3] = 1;
+			}
+		}
+		return rim;
+	};
+
 	switch (restrictionMode) {
 		case 'raw':
 		case 'country-only':
-			return rawCones?.rawConeRimEcef ?? coneIntersections?.ciseledConeRimEcef ?? new Float32Array(0);
+			return rawCones?.rawConeRimEcef ?? new Float32Array(0);
 		case 'cones-only':
 		case 'country-and-cones':
 		default:
-			return coneIntersections?.ciseledConeRimEcef ?? rawCones?.rawConeRimEcef ?? new Float32Array(0);
+			return coneIntersections ? reconstruct(coneIntersections.tCones) : rawCones?.rawConeRimEcef ?? new Float32Array(0);
 	}
 }

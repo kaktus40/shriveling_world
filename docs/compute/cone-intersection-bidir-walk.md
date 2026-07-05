@@ -85,7 +85,7 @@ Tous partagent la même implantation : `walkFaces()` avec `STABILITY_LIMIT=10`.
 ### Backend
 
 - `prepareConeIntersections()` : crée une fois les buffers statiques (matrices, candidats, invariants). Réutilisés pour tous les dispatchs de l'année.
-- `dispatchConeIntersections()` : upload seulement `rawRimEcef` (change par année), réutilise les buffers statiques. Readback : `ciseledConeRimEcef` + metadata debug (optionnel).
+- `dispatchConeIntersections()` : upload seulement `rawRimEcef` (change par année), réutilise les buffers statiques. Readback : `tCones`.
 
 ### Pipeline GPU-resident
 

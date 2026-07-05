@@ -31,7 +31,7 @@ endif
 :appliquer projection mix dans finalCones;
 
 |Sorties WebGPU|
-:ecrire ciseledConeRimEcef;
+:ecrire tCones;
 :ecrire finalConeGeometryEcef;
 stop
 @enduml

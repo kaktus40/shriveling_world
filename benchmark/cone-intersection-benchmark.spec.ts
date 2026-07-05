@@ -188,7 +188,6 @@ async function runIntersectionBenchmark(page: Page): Promise<IntersectionBenchma
 					yearInput.rawCones,
 					yearInput.dynamicTown,
 					algorithm,
-					{ includeDebugMetadata: algorithm === 'oracle' },
 				);
 				const durationMs = Math.round(performance.now() - startedAt);
 				addStepDuration(steps, 'intersections', durationMs);
@@ -200,7 +199,7 @@ async function runIntersectionBenchmark(page: Page): Promise<IntersectionBenchma
 					if (!oracle) throw new Error(`Missing oracle output for year ${yearInput.year}`);
 					maxCiseledRimError = Math.max(
 						maxCiseledRimError,
-						maxAbsDiff(oracle.ciseledConeRimEcef, output.ciseledConeRimEcef),
+						maxAbsDiff(oracle.tCones, output.tCones),
 					);
 				}
 			}

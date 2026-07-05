@@ -3,19 +3,19 @@ const TWO_PI: f32 = 6.283185307179586;
 const RAY_TRIANGLE_DETERMINANT_EPSILON: f32 = 1e-7;
 const RAY_ORIGIN_EPSILON_METERS: f32 = 1e-5;
 const UNUSED_INDEX: u32 = 0xffffffffu;
-const STABILITY_LIMIT: u32 = 10u;
-
 struct CombinedUniforms {
 	values: vec4<f32>,
 	road_alpha: f32,
+	stability_limit: f32,
 }
 
 @group(0) @binding(0) var<storage, read> city_matrices: array<vec4<f32>>;
 @group(0) @binding(1) var<storage, read> overlap_candidates: array<u32>;
 @group(0) @binding(2) var<storage, read> overlap_candidate_counts: array<u32>;
 @group(0) @binding(3) var<storage, read> uniforms: CombinedUniforms;
-@group(0) @binding(4) var<storage, read_write> ciseled_rim_ecef: array<vec4<f32>>;
-@group(0) @binding(5) var<storage, read> pair_invariants: array<vec2<f32>>;
+@group(0) @binding(4) var<storage, read_write> raw_rim_ecef: array<vec4<f32>>;
+@group(0) @binding(5) var<storage, read_write> t_cones: array<f32>;
+@group(0) @binding(6) var<storage, read> pair_invariants: array<vec2<f32>>;
 
 fn read_city_matrix(city_index: u32) -> mat4x4<f32> {
 	let base = city_index * 4u;
@@ -103,6 +103,7 @@ fn walk_neighbor_faces(
 	neighbor_index: u32,
 	azimuth_sample_count: u32,
 	cone_length_meters: f32,
+	stability_limit: f32,
 	start_face: i32,
 	direction: i32,
 	best_distance: ptr<function, f32>,
@@ -134,7 +135,7 @@ fn walk_neighbor_faces(
 			} else {
 				stable_steps = stable_steps + 1u;
 			}
-			if (stable_steps > STABILITY_LIMIT) { break; }
+			if (f32(stable_steps) > stability_limit) { break; }
 		}
 
 		fi = safe_mod_i32(fi + direction, i32(azimuth_sample_count));
@@ -148,6 +149,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 	let city_count = u32(uniforms.values.y);
 	let azimuth_sample_count = u32(uniforms.values.z);
 	let cone_length_meters = uniforms.values.w;
+	let stability_limit = uniforms.stability_limit;
 	let total_rays = city_count * azimuth_sample_count;
 	if (global_id.x >= total_rays) { return; }
 
@@ -191,6 +193,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 		walk_neighbor_faces(
 			ray_origin, ray_direction,
 			neighbor_index, azimuth_sample_count, cone_length_meters,
+			stability_limit,
 			start_face, forward_dir,
 			&best_distance, &winning_face, &fwd_tested,
 		);
@@ -204,6 +207,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 		walk_neighbor_faces(
 			ray_origin, ray_direction,
 			neighbor_index, azimuth_sample_count, cone_length_meters,
+			stability_limit,
 			backward_start, -forward_dir,
 			&best_distance, &winning_face, &bwd_tested,
 		);
@@ -211,6 +215,6 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 		if (best_distance < bwd_before) { winning_neighbor = neighbor_index; }
 	}
 
-	let ciseled_rim = ray_origin + ray_direction * best_distance;
-	ciseled_rim_ecef[global_id.x] = vec4<f32>(ciseled_rim, 1.0);
+	raw_rim_ecef[global_id.x] = vec4<f32>(raw_rim_point, 1.0);
+	t_cones[global_id.x] = best_distance;
 }

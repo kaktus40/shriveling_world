@@ -10,7 +10,7 @@ struct FinalConesUniforms {
 	projection_settings_end_b: vec4<f32>,
 }
 
-@group(0) @binding(0) var<storage, read> ciseled_rim_ecef: array<vec4<f32>>;
+@group(0) @binding(0) var<storage, read> t_cones: array<f32>;
 @group(0) @binding(1) var<storage, read> raw_rim_ecef: array<vec4<f32>>;
 @group(0) @binding(2) var<storage, read> city_matrices: array<vec4<f32>>;
 @group(0) @binding(3) var<storage, read> uniforms: FinalConesUniforms;
@@ -53,7 +53,13 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 	}
 
 	let use_raw = restriction_mode == 0u || restriction_mode == 2u;
-	let rim_ecef = select(ciseled_rim_ecef[global_id.x], raw_rim_ecef[global_id.x], use_raw);
+	let raw_rim = raw_rim_ecef[global_id.x].xyz;
+	let summit = read_city_summit(city_index);
+	var rim_ecef = raw_rim;
+	if (!use_raw) {
+		let direction = normalize(raw_rim - summit);
+		rim_ecef = summit + direction * t_cones[global_id.x];
+	}
 	let scaled = rim_ecef * ECEF_TO_APP_SCALE;
 
 	output_geometry[global_id.x] = vec4<f32>(scaled.xyz, 1.0);
@@ -64,7 +70,6 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 	output_uvs[uv_base + 1u] = rim_uv.y;
 
 	if (sample_index == 0u) {
-		let summit = read_city_summit(city_index);
 		let apex_uv = ecef_to_uv(summit.x, summit.y, summit.z);
 		let apex_uv_base = city_index * (azimuth_sample_count + 1u) * 2u;
 		output_uvs[apex_uv_base] = apex_uv.x;

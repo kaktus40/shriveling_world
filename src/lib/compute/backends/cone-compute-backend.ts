@@ -27,7 +27,8 @@ export interface ConeGpuRawConesOutput {
 }
 
 export interface ConeGpuConeIntersectionsOutput {
-	readonly ciseledConeRimEcef: Float32Array;
+	readonly tCones: Float32Array;
+	readonly rawConeRimEcef?: Float32Array;
 	readonly intersectionDistances?: Float32Array;
 	readonly winningNeighborCityIndexes?: Uint32Array;
 	readonly winningFaceIndexes?: Uint32Array;
@@ -115,7 +116,7 @@ export interface ConeGpuEngine {
 	prepareFinalCones(
 		cityCount: number,
 		azimuthSampleCount: number,
-		ciseledRimEcef: Float32Array,
+		tCones: Float32Array,
 		rawRimEcef: Float32Array,
 		cityMatrices: Float32Array,
 	): Promise<void>;

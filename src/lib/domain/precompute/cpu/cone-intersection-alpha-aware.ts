@@ -42,7 +42,7 @@ export function computeConeIntersectionAlphaAwareOrderCpu(
 	const { cityCount, azimuthSampleCount, rawConeRimEcef } = rawCones;
 	const rayCount = cityCount * azimuthSampleCount;
 	const coneIntersectionDistanceMeters = new Float32Array(rayCount);
-	const ciseledConeRimEcef = new Float32Array(rawConeRimEcef);
+	const tCones = new Float32Array(rayCount);
 	const winningNeighborCityIndexes = new Uint32Array(rayCount);
 	const winningFaceIndexes = new Uint32Array(rayCount);
 	const winningFaceVisitOrders = new Uint32Array(rayCount);
@@ -145,12 +145,7 @@ export function computeConeIntersectionAlphaAwareOrderCpu(
 			}
 
 			coneIntersectionDistanceMeters[rayIndex] = bestDistanceMeters;
-			if (winningNeighborCityIndexes[rayIndex] !== UNUSED_INDEX) {
-				ciseledConeRimEcef[rimOffset] = rayOrigin[0] + rayDirection[0] * bestDistanceMeters;
-				ciseledConeRimEcef[rimOffset + 1] = rayOrigin[1] + rayDirection[1] * bestDistanceMeters;
-				ciseledConeRimEcef[rimOffset + 2] = rayOrigin[2] + rayDirection[2] * bestDistanceMeters;
-				ciseledConeRimEcef[rimOffset + 3] = 1;
-			}
+			tCones[rayIndex] = bestDistanceMeters;
 		}
 	}
 
@@ -158,7 +153,7 @@ export function computeConeIntersectionAlphaAwareOrderCpu(
 		cityCount,
 		azimuthSampleCount,
 		coneIntersectionDistanceMeters,
-		ciseledConeRimEcef,
+		tCones,
 		winningNeighborCityIndexes,
 		winningFaceIndexes,
 		testedFaceCounts,

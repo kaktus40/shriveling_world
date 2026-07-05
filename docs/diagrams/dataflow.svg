@@ -36,7 +36,7 @@
 
   <rect class="box" x="320" y="330" width="240" height="80" />
   <text x="330" y="354" class="title">coneIntersections</text>
-  <text x="330" y="374" class="small">ciseledConeRimEcef (Float32Array, meters), distances</text>
+  <text x="330" y="374" class="small">tCones (Float32Array, meters), distances</text>
 
   <rect class="box" x="320" y="430" width="240" height="80" />
   <text x="330" y="454" class="title">finalCones</text>

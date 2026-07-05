@@ -4,7 +4,6 @@ precision highp sampler2D;
 precision highp usampler2D;
 
 #define UNUSED_INDEX 0xffffffffu
-#define STABILITY_LIMIT 10
 
 uniform sampler2D u_cityMatrices;
 uniform sampler2D u_rawRimEcef;
@@ -12,13 +11,10 @@ uniform usampler2D u_overlapCandidates;
 uniform usampler2D u_overlapCandidateCounts;
 uniform sampler2D u_pairInvariants;
 uniform vec4 u_uniforms;
+uniform float u_stabilityLimit;
 uniform vec2 u_rawRimTextureSize;
 
-out vec4 outCiseledRimEcef;
-#ifdef DEBUG_INTERSECTION_METADATA
-out float outIntersectionDistance;
-flat out uvec4 outIntersectionMeta;
-#endif
+out float outTCones;
 
 const float TWO_PI = 6.283185307179586;
 const float PI = 3.141592653589793;
@@ -80,7 +76,7 @@ void testNeighborFace(
 	vec3 rayOrigin, vec3 rayDirection, vec3 neighborSummit,
 	int neighborIndex, int fi, int azimuthSampleCount,
 	inout float bestDistance, inout uint bestFace,
-	inout int stableSteps
+	inout int stableSteps, float stabilityLimit
 ) {
 	int nextFi = (fi + 1) % azimuthSampleCount;
 	int neighborRimIdx = neighborIndex * azimuthSampleCount + fi;
@@ -111,7 +107,7 @@ void walkFaces(
 	int neighborIndex, int azimuthSampleCount,
 	int startFace, int direction,
 	inout float bestDistance, inout uint bestFace,
-	inout uint testedCount
+	inout uint testedCount, int stabilityLimit
 ) {
 	int stableSteps = 0;
 	int fi = startFace;
@@ -120,11 +116,11 @@ void walkFaces(
 		testNeighborFace(
 			rayOrigin, rayDirection, neighborSummit,
 			neighborIndex, fi, azimuthSampleCount,
-			bestDistance, bestFace, stableSteps
+			bestDistance, bestFace, stableSteps, stabilityLimit
 		);
 		testedCount++;
 
-		if (stableSteps > STABILITY_LIMIT) break;
+		if (float(stableSteps) > stabilityLimit) break;
 
 		fi = safeMod(fi + direction, azimuthSampleCount);
 		if (fi == startFace) break;
@@ -204,7 +200,7 @@ void main() {
 			rayOrigin, rayDirection, neighborSummit,
 			int(neighborIndex), azimuthSampleCount,
 			startFace, forwardDir,
-			walkBest, walkWinFace, walkTested
+			walkBest, walkWinFace, walkTested, u_stabilityLimit
 		);
 		testedCount += walkTested;
 
@@ -224,7 +220,7 @@ void main() {
 			rayOrigin, rayDirection, neighborSummit,
 			int(neighborIndex), azimuthSampleCount,
 			backwardStart, -forwardDir,
-			bwdBest, bwdWinFace, bwdTested
+			bwdBest, bwdWinFace, bwdTested, u_stabilityLimit
 		);
 		testedCount += bwdTested;
 
@@ -235,11 +231,6 @@ void main() {
 		}
 	}
 
-	vec3 ciseledRim = rayOrigin + rayDirection * bestDistance;
-	outCiseledRimEcef = vec4(ciseledRim, 1.0);
-#ifdef DEBUG_INTERSECTION_METADATA
-	outIntersectionDistance = bestDistance;
-	outIntersectionMeta = uvec4(winningNeighbor, winningFace, testedCount, 0u);
-#endif
+	outTCones = bestDistance;
 	gl_PointSize = 1.0;
 }
