@@ -639,23 +639,22 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 		);
 		const uniformStorage = new StorageBuffer(
 			this.engine,
-			4 * Float32Array.BYTES_PER_ELEMENT,
+			8 * Float32Array.BYTES_PER_ELEMENT,
 			Constants.BUFFER_CREATIONFLAG_STORAGE | Constants.BUFFER_CREATIONFLAG_WRITE,
 			'combined-uniforms',
 		);
-		uniformStorage.update(new Float32Array(4));
+		uniformStorage.update(new Float32Array(8));
 
 		const computeShader = this.createComputeShader({
 			name: 'combined-raw-intersections',
 			wgsl: combinedRawIntersectionsShaderSource,
 			bindingsMapping: {
 				city_matrices: { group: 0, binding: 0 },
-				road_alpha_radians: { group: 0, binding: 1 },
-				overlap_candidates: { group: 0, binding: 2 },
-				overlap_candidate_counts: { group: 0, binding: 3 },
-				uniforms: { group: 0, binding: 4 },
-				ciseled_rim_ecef: { group: 0, binding: 5 },
-				pair_invariants: { group: 0, binding: 6 },
+				overlap_candidates: { group: 0, binding: 1 },
+				overlap_candidate_counts: { group: 0, binding: 2 },
+				uniforms: { group: 0, binding: 3 },
+				ciseled_rim_ecef: { group: 0, binding: 4 },
+				pair_invariants: { group: 0, binding: 5 },
 			},
 		});
 
@@ -679,7 +678,7 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 
 	async dispatchCombinedRawIntersections(
 		cityMatrices: Float32Array,
-		roadAlphas: Float32Array,
+		roadAlpha: number,
 		citiesDict: Float32Array,
 		cityLinks: Float32Array,
 		attenuationRadians: number,
@@ -697,21 +696,18 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 		r.candidateCountsStorage.update(overlapCandidateCounts);
 		r.invariantsStorage.update(cityPairInvariants);
 
-		const alphaStorage = this.createAndUploadStorage('combined-alpha', roadAlphas);
-
 		r.uniformStorage.update(new Float32Array([
 			r.neighborLimit,
 			r.cityCount,
 			r.azimuthSampleCount,
 			r.coneLengthMeters,
-			0,
+			roadAlpha,
 			0,
 			0,
 			0,
 		]));
 
 		cs.setStorageBuffer('city_matrices', r.matricesStorage);
-		cs.setStorageBuffer('road_alpha_radians', alphaStorage);
 		cs.setStorageBuffer('overlap_candidates', r.candidatesStorage);
 		cs.setStorageBuffer('overlap_candidate_counts', r.candidateCountsStorage);
 		cs.setStorageBuffer('uniforms', r.uniformStorage);
@@ -723,8 +719,6 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 		if (!cs.dispatch(Math.max(Math.ceil(rayCount / 64), 1), 1, 1)) {
 			throw new Error('WebGPU combined raw-intersections dispatch failed');
 		}
-
-		alphaStorage.dispose();
 
 		const ciseledByteLength = computeCiseledConeBufferByteLength(r.cityCount, r.azimuthSampleCount);
 		const ciseledData = await this.readStorageBuffer(r.outputCiseledStorage, ciseledByteLength);

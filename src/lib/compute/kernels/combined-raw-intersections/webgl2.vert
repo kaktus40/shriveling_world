@@ -7,7 +7,7 @@ precision highp usampler2D;
 #define STABILITY_LIMIT 10
 
 uniform sampler2D u_cityMatrices;
-uniform sampler2D u_roadAlphaRadians;
+uniform float u_roadAlpha;
 uniform usampler2D u_overlapCandidates;
 uniform usampler2D u_overlapCandidateCounts;
 uniform sampler2D u_pairInvariants;
@@ -40,7 +40,7 @@ vec3 readCitySummit(int cityIndex) {
 }
 
 float computeAlphaRadians(int cityIndex) {
-	return texelFetch(u_roadAlphaRadians, ivec2(cityIndex, 0), 0).r;
+	return u_roadAlpha;
 }
 
 vec3 computeRawRimPoint(int cityIdx, int sampleIdx, float alphaRadians, float coneLengthMeters, int azimuthSampleCount) {

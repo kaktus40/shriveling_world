@@ -113,7 +113,6 @@ interface WebGl2CombinedRawIntersectionsResources {
 	readonly outputMetaBuffer: WebGLBuffer | null;
 	readonly uniformLocations: Record<string, WebGLUniformLocation | null>;
 	readonly cityMatricesTexture: WebGLTexture;
-	readonly roadAlphaRadiansTexture: WebGLTexture;
 	readonly overlapCandidatesTexture: WebGLTexture;
 	readonly overlapCandidateCountsTexture: WebGLTexture;
 	readonly pairInvariantsTexture: WebGLTexture;
@@ -134,7 +133,6 @@ interface WebGl2CombinedRawFinalResources {
 	readonly geometryOutputBuffer: WebGLBuffer;
 	readonly uniformLocations: Record<string, WebGLUniformLocation | null>;
 	readonly cityMatricesTexture: WebGLTexture;
-	readonly roadAlphaRadiansTexture: WebGLTexture;
 	cityCount: number;
 	azimuthSampleCount: number;
 	coneLengthMeters: number;
@@ -984,8 +982,6 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 
 		const cityMatricesTexture = gl.createTexture();
 		if (!cityMatricesTexture) throw new Error('failed to create city matrices texture');
-		const roadAlphaRadiansTexture = gl.createTexture();
-		if (!roadAlphaRadiansTexture) throw new Error('failed to create road alpha texture');
 		const overlapCandidatesTexture = gl.createTexture();
 		if (!overlapCandidatesTexture) throw new Error('failed to create overlap candidates texture');
 		const overlapCandidateCountsTexture = gl.createTexture();
@@ -1002,7 +998,6 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 			outputMetaBuffer,
 			uniformLocations,
 			cityMatricesTexture,
-			roadAlphaRadiansTexture,
 			overlapCandidatesTexture,
 			overlapCandidateCountsTexture,
 			pairInvariantsTexture,
@@ -1016,7 +1011,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 
 	async dispatchCombinedRawIntersections(
 		cityMatrices: Float32Array,
-		roadAlphas: Float32Array,
+		roadAlpha: number,
 		citiesDict: Float32Array,
 		cityLinks: Float32Array,
 		attenuationRadians: number,
@@ -1037,15 +1032,6 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, r.cityCount * 4, 1, 0, gl.RGBA, gl.FLOAT, cityMatrices);
-		gl.bindTexture(gl.TEXTURE_2D, null);
-
-		gl.bindTexture(gl.TEXTURE_2D, r.roadAlphaRadiansTexture);
-		gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-		gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, r.cityCount, 1, 0, gl.RED, gl.FLOAT, roadAlphas);
 		gl.bindTexture(gl.TEXTURE_2D, null);
 
 		gl.bindTexture(gl.TEXTURE_2D, r.overlapCandidatesTexture);
@@ -1104,11 +1090,9 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.bindTexture(gl.TEXTURE_2D, r.cityMatricesTexture);
 		gl.uniform1i(loc.u_cityMatrices, 0);
 
-		gl.activeTexture(gl.TEXTURE1);
-		gl.bindTexture(gl.TEXTURE_2D, r.roadAlphaRadiansTexture);
-		gl.uniform1i(loc.u_roadAlphaRadians, 1);
+		gl.uniform1f(loc.u_roadAlpha, roadAlpha);
 
-		gl.activeTexture(gl.TEXTURE2);
+		gl.activeTexture(gl.TEXTURE1);
 		gl.bindTexture(gl.TEXTURE_2D, r.overlapCandidatesTexture);
 		gl.uniform1i(loc.u_overlapCandidates, 2);
 
@@ -1213,8 +1197,6 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 
 		const cityMatricesTexture = gl.createTexture();
 		if (!cityMatricesTexture) throw new Error('failed to create city matrices texture');
-		const roadAlphaRadiansTexture = gl.createTexture();
-		if (!roadAlphaRadiansTexture) throw new Error('failed to create road alpha texture');
 
 		this.combinedRawFinalResources = {
 			program,
@@ -1223,7 +1205,6 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 			geometryOutputBuffer,
 			uniformLocations,
 			cityMatricesTexture,
-			roadAlphaRadiansTexture,
 			cityCount,
 			azimuthSampleCount,
 			coneLengthMeters,
@@ -1232,7 +1213,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 
 	async dispatchCombinedRawFinal(
 		cityMatrices: Float32Array,
-		roadAlphas: Float32Array,
+		roadAlpha: number,
 		citiesDict: Float32Array,
 		cityLinks: Float32Array,
 		attenuationRadians: number,
@@ -1245,22 +1226,6 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		const rayCount = r.cityCount * r.azimuthSampleCount;
 
 		gl.bindTexture(gl.TEXTURE_2D, r.cityMatricesTexture);
-		gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, r.cityCount * 4, 1, 0, gl.RGBA, gl.FLOAT, cityMatrices);
-		gl.bindTexture(gl.TEXTURE_2D, null);
-
-		gl.bindTexture(gl.TEXTURE_2D, r.roadAlphaRadiansTexture);
-		gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-		gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, r.cityCount, 1, 0, gl.RED, gl.FLOAT, roadAlphas);
-		gl.bindTexture(gl.TEXTURE_2D, null);
 
 		const savedProgram = gl.getParameter(gl.CURRENT_PROGRAM);
 		const savedVertexArray = gl.getParameter(gl.VERTEX_ARRAY_BINDING);
@@ -1277,9 +1242,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.bindTexture(gl.TEXTURE_2D, r.cityMatricesTexture);
 		gl.uniform1i(loc.u_cityMatrices, 0);
 
-		gl.activeTexture(gl.TEXTURE1);
-		gl.bindTexture(gl.TEXTURE_2D, r.roadAlphaRadiansTexture);
-		gl.uniform1i(loc.u_roadAlphaRadians, 1);
+		gl.uniform1f(loc.u_roadAlpha, roadAlpha);
 
 		gl.uniform4fv(loc.u_uniforms, new Float32Array([
 			0,
@@ -1407,7 +1370,6 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		if (r.outputDistanceBuffer) gl.deleteBuffer(r.outputDistanceBuffer);
 		if (r.outputMetaBuffer) gl.deleteBuffer(r.outputMetaBuffer);
 		gl.deleteTexture(r.cityMatricesTexture);
-		gl.deleteTexture(r.roadAlphaRadiansTexture);
 		gl.deleteTexture(r.overlapCandidatesTexture);
 		gl.deleteTexture(r.overlapCandidateCountsTexture);
 		gl.deleteProgram(r.program);
@@ -1422,7 +1384,6 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.deleteVertexArray(r.vertexArray);
 		gl.deleteBuffer(r.geometryOutputBuffer);
 		gl.deleteTexture(r.cityMatricesTexture);
-		gl.deleteTexture(r.roadAlphaRadiansTexture);
 		gl.deleteProgram(r.program);
 		this.combinedRawFinalResources = null;
 	}
@@ -1475,7 +1436,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		const gl = this.gl;
 		return {
 			u_cityMatrices: gl.getUniformLocation(program, 'u_cityMatrices'),
-			u_roadAlphaRadians: gl.getUniformLocation(program, 'u_roadAlphaRadians'),
+			u_roadAlpha: gl.getUniformLocation(program, 'u_roadAlpha'),
 			u_overlapCandidates: gl.getUniformLocation(program, 'u_overlapCandidates'),
 			u_overlapCandidateCounts: gl.getUniformLocation(program, 'u_overlapCandidateCounts'),
 			u_uniforms: gl.getUniformLocation(program, 'u_uniforms'),
@@ -1486,7 +1447,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		const gl = this.gl;
 		return {
 			u_cityMatrices: gl.getUniformLocation(program, 'u_cityMatrices'),
-			u_roadAlphaRadians: gl.getUniformLocation(program, 'u_roadAlphaRadians'),
+			u_roadAlpha: gl.getUniformLocation(program, 'u_roadAlpha'),
 			u_uniforms: gl.getUniformLocation(program, 'u_uniforms'),
 			projection: gl.getUniformLocation(program, 'u_projection'),
 			projection_settings_start_a: gl.getUniformLocation(program, 'u_projection_settings_start_a'),

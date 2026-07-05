@@ -11,11 +11,12 @@
         "lint": "npm run lint:replay-gate",
         "lint:replay-gate": "node scripts/lint-replay-gate.mjs",
         "docs:api": "typedoc",
-        "test": "vitest run tests/unit",
-        "test:integration": "vitest run tests/integration",
+		"test": "npm run validate && npm run test:units && npm run test:e2e && npm run benchmark:e2e",
+		"test:units": "vitest run tests/unit",
+		"test:integration": "vitest run tests/integration",
         "test:e2e": "playwright test",
         "benchmark:e2e": "playwright test --config ./playwright.benchmark.config.ts",
-        "validate": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json"
+		"validate": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json"
     },
     "dependencies": {
         "@babylonjs/core": "^9.12.0",

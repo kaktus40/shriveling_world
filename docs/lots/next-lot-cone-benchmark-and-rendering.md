@@ -130,7 +130,7 @@ Future work can add GPU timestamp queries if supported by the selected runtime.
 ## Acceptance Criteria
 
 - `npm run validate` passes.
-- `npm test` passes.
+- `npm run test:units` passes.
 - `npm run benchmark:e2e` passes.
 - App e2e proves both country and cone pipelines run.
 - App benchmark report contains two matrices: country and cone.

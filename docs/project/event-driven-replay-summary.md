@@ -8,7 +8,7 @@ What was implemented
 - Updated probes to compile/validate shaders on warm; ensured programs are compiled at startup.
 
 How to run tests
-- Unit tests: npm test
+- Unit tests: npm run test:units
 - Integration tests: npm run test:integration
 
 Notes

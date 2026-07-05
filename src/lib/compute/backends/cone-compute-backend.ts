@@ -55,7 +55,7 @@ export interface ConeGpuEngine {
 
 	dispatchCombinedRawIntersections?(
 		cityMatrices: Float32Array,
-		roadAlphas: Float32Array,
+		roadAlpha: number,
 		citiesDict: Float32Array,
 		cityLinks: Float32Array,
 		attenuationRadians: number,
@@ -73,7 +73,7 @@ export interface ConeGpuEngine {
 
 	dispatchCombinedRawFinal?(
 		cityMatrices: Float32Array,
-		roadAlphas: Float32Array,
+		roadAlpha: number,
 		citiesDict: Float32Array,
 		cityLinks: Float32Array,
 		attenuationRadians: number,

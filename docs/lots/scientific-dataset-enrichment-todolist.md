@@ -176,7 +176,7 @@ Expected tests:
 - [x] Add a small historical-format fixture for numeric non-regression.
 - [x] Snapshot `roadCode`, `span`, `maxSpeedPerYear`, `roadAlpha`, `cityLinks`, and `citiesDict`.
 - [x] Run `npm run validate`.
-- [x] Run `npm test`.
+- [x] Run `npm run test:units`.
 - [x] Run cone benchmark after GPU implementation lots.
 
 Acceptance criteria:

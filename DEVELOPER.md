@@ -8,7 +8,7 @@ The migration objective was to move from CPU-bound computation to GPU-accelerate
 - **Triple-Backend Strategy**:
     - `webgpu`: High-performance, asynchronous pipeline using storage buffers (Production).
     - `webgl2`: Fallback pipeline using `Transform Feedback` to mimic shader-based compute (Production).
-    - `cpu`: Restricted test-only oracle for validating numerical correctness (30-city limit enforcement).
+    - `cpu`: Restricted test-only oracle for validating numerical correctness.
 - **Double-Buffering Discipline**: Essential for preventing read/write hazards on the GPU. Every compute pass writes to a `.back` buffer, and the renderer binds the `.front` buffer for stable display, swapped only when the compute pass completes.
 
 ## 2. Key Compute Components
@@ -26,7 +26,7 @@ Refer to these documents for deep architectural dives:
 | :--- | :--- |
 | **Data Cartography** | `docs/detailed_data_cartography.md` |
 | **Project Conformity** | `docs/todo_conformity_cartography.md` |
-| **Data Flow** | `docs/dataflow-dataset-to-render.md` |
+ | **Data Flow** | `docs/runtime/dataflow-dataset-to-render.md` |
 | **Core Architecture** | `docs/cone-intersection-architecture.md` |
 | **Renderer Evaluation** | `docs/renderer-evaluation.md` |
 
@@ -38,4 +38,4 @@ A direct, zero-copy compute→mesh binding is blocked today because Babylon rend
 ## 5. Getting Started
 1. Install dependencies: `npm install`
 2. Run development: `npm run dev`
-3. Run tests: `npm run test` (Vitest for backend/integration)
+3. Run tests: `npm run test:units` (Vitest for backend/integration)

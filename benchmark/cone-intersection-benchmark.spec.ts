@@ -173,7 +173,7 @@ async function runIntersectionBenchmark(page: Page): Promise<IntersectionBenchma
 			yearInputs.push({ year, dynamicTown, rawCones });
 		}
 
-		const algorithms = ['oracle', 'symmetric-order', 'alpha-aware-order', 'alpha-aware-block-pruned'];
+		const algorithms = ['oracle'];
 		const oracleByYear = new Map<number, any>();
 		const results = [];
 
@@ -239,7 +239,7 @@ test('benchmarks cone intersection algorithms', async ({ page }) => {
 	writeFileSync(mdPath, `${renderMarkdownReport(results)}\n`, 'utf8');
 
 	const htmlPath = resolve(reportRoot, 'cone-intersection-benchmark.latest.html');
-	const algAccent: Record<string, string> = { oracle: '#f2c97d', symmetric: '#88d6d2', alphaAware: '#8fa2ff', blockPruned: '#c084fc' };
+	const algAccent: Record<string, string> = { oracle: '#f2c97d' };
 	const htmlEntries: GenericBenchmarkEntry[] = results.map((r) => ({
 		profile: r.algorithm,
 		profileLabel: r.algorithm,
@@ -250,9 +250,9 @@ test('benchmarks cone intersection algorithms', async ({ page }) => {
 		edgeCount: r.inputs.edgeCount,
 		yearCount: r.inputs.testedYearCount,
 	}));
-	writeFileSync(htmlPath, `${renderGenericHtmlReport('Cone Intersection Benchmark', 'Comparison of intersection algorithms (oracle, symmetric-order, alpha-aware-order, alpha-aware-block-pruned) on CPU.', htmlEntries, new Date().toISOString())}\n`, 'utf8');
+	writeFileSync(htmlPath, `${renderGenericHtmlReport('Cone Intersection Benchmark', 'CPU oracle intersection algorithm.', htmlEntries, new Date().toISOString())}\n`, 'utf8');
 
-	expect(results).toHaveLength(4);
+	expect(results).toHaveLength(1);
 	for (const result of results) {
 		expect(result.inputs.testedYearCount).toBeGreaterThanOrEqual(BENCHMARK_YEAR_COUNT);
 		expect(result.steps.find((step) => step.name === 'intersections')?.durationMs ?? 0).toBeGreaterThan(0);

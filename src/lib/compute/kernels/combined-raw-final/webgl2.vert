@@ -3,7 +3,7 @@ precision highp int;
 precision highp sampler2D;
 
 uniform sampler2D u_cityMatrices;
-uniform sampler2D u_roadAlphaRadians;
+uniform float u_roadAlpha;
 uniform vec4 u_uniforms;
 uniform vec4 u_projection;
 uniform vec4 u_projection_settings_start_a;
@@ -58,7 +58,7 @@ void main() {
 	}
 
 	float azimuthRadians = (float(sampleIndex) * TWO_PI) / float(azimuthSampleCount);
-	float alphaRadians = texelFetch(u_roadAlphaRadians, ivec2(cityIndex, 0), 0).r;
+	float alphaRadians = u_roadAlpha;
 
 	float horizontalLength = coneLengthMeters * cos(alphaRadians);
 	vec4 nedDirection = vec4(

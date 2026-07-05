@@ -311,8 +311,7 @@ for (const year of input.testedYears) {
 		await coneEngine.prepareCombinedRawIntersections(dataset.cities.length, ${AZIMUTH_5DEG}, input.coneLengthMeters, staticTown.overlapCandidates.length / dataset.cities.length);
  	addStepDuration(steps, 'combined-raw-intersections-prepare', Math.round(performance.now() - stageStart));
  	stageStart = performance.now();
-	const roadAlphaArray = new Float32Array(dataset.cities.length).fill(yearDynamicTown.roadAlpha);
-	const co = await coneEngine.dispatchCombinedRawIntersections(cityMatrices, roadAlphaArray, yearDynamicTown.citiesDict, yearDynamicTown.cityLinks, 0.2617993878, staticTown.overlapCandidates, staticTown.overlapCandidateCounts, compactInvariants);
+	const co = await coneEngine.dispatchCombinedRawIntersections(cityMatrices, yearDynamicTown.roadAlpha, yearDynamicTown.citiesDict, yearDynamicTown.cityLinks, 0.2617993878, staticTown.overlapCandidates, staticTown.overlapCandidateCounts, compactInvariants);
 	addStepDuration(steps, 'combined-raw-intersections-dispatch-readback', Math.round(performance.now() - stageStart));
 	stageStart = performance.now();
 	await coneEngine.prepareFinalCones(dataset.cities.length, ${AZIMUTH_5DEG}, co.ciseledConeRimEcef, co.ciseledConeRimEcef, cityMatrices);
@@ -387,9 +386,8 @@ for (const year of input.testedYears) {
 	let stageStart = performance.now();
 	await coneEngine.prepareCombinedRawFinal(dataset.cities.length, ${AZIMUTH_5DEG}, input.coneLengthMeters);
 	addStepDuration(steps, 'combined-raw-final-prepare', Math.round(performance.now() - stageStart));
-	stageStart = performance.now();
-	const roadAlphaArray = new Float32Array(dataset.cities.length).fill(yearDynamicTown.roadAlpha);
-	await coneEngine.dispatchCombinedRawFinal(cityMatrices, roadAlphaArray, yearDynamicTown.citiesDict, yearDynamicTown.cityLinks, 0.2617993878, { cityCount: dataset.cities.length, azimuthSampleCount: ${AZIMUTH_5DEG}, restrictionMode: 0, projectionStart: input.projectionStart, projectionEnd: input.projectionEnd, projectionPercent: input.projectionPercent, projectionStartSettings: input.projectionStartSettings, projectionEndSettings: input.projectionEndSettings });
+ 	stageStart = performance.now();
+	await coneEngine.dispatchCombinedRawFinal(cityMatrices, yearDynamicTown.roadAlpha, yearDynamicTown.citiesDict, yearDynamicTown.cityLinks, 0.2617993878, { cityCount: dataset.cities.length, azimuthSampleCount: ${AZIMUTH_5DEG}, restrictionMode: 0, projectionStart: input.projectionStart, projectionEnd: input.projectionEnd, projectionPercent: input.projectionPercent, projectionStartSettings: input.projectionStartSettings, projectionEndSettings: input.projectionEndSettings });
 	addStepDuration(steps, 'combined-raw-final-dispatch-readback', Math.round(performance.now() - stageStart));
 }
 

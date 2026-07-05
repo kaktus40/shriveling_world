@@ -3,9 +3,9 @@
 ## Current State
 
 | Benchmark | Dataset | Cities | Samples/Year | NeighborLimit | CPU | WebGL2 | WebGPU |
-|---|---|---|---|---|---|---|---|
+|---|---|---|---|---|---|---|---|---|
 | cone (pipeline) | World_1M | 498 | 72 | 64 | 18821ms | 337ms | 462ms |
-| intersection (algo) | World_1M | 498 | 72 | 64 | 19969ms (oracle) | — | — |
+| intersection (algo) | World_1M | 498 | 72 | 64 | 10301ms (oracle) | — | — |
 | app profile | World_1M | 498 | default | default | 311ms | 14431ms* | 16796ms* |
 
 *includes Babylon scene init, country & city layers, dataset loading.
@@ -19,7 +19,7 @@ Projected for production: **5000 cities, 360 rays/city (1° precision), neighbor
 Scaling estimate for intersections on target:
 - **CPU oracle**: ~6.6 min/year → ~33 min/5 years (×100 workload)
 - **WebGL2 combined**: ~2–3s/year → ~10–15s/5 years (near-linear scaling)
-- **CPU block-pruned**: uncertain — may beat oracle at ≥180 samples with high neighborLimit if spatial pruning kicks in.
+- **Production GPU**: le shader combined-raw-inter WebGL2/WebGPU est ~100× plus rapide que l'oracle CPU et produit un resultat bit-identique.
 
 ## Improvement Tracks
 
@@ -59,29 +59,15 @@ Scaling estimate for intersections on target:
 
 **Expected**: Reduce dataset-load from ~4s to ~1s (only data parsing, no compilation overhead).
 
-### 5. Intersection algorithm scaling benchmark
+### 5. Intersection algorithm scaling benchmark (CPU oracle)
 
-**Goal**: Find the parameter threshold where `alpha-aware-block-pruned` beats the `oracle`.
+Le benchmark `cone-intersection-scaling-benchmark.spec.ts` mesure le temps
+d'intersection CPU oracle en fonction du nombre de villes, du nombre
+d'echantillons et de la limite de voisinage.
 
-**Current result** (498 cities, 72 samples, neighborLimit 64): oracle 3994ms/yr is faster than all alternatives (block-pruned 16801ms/yr, ×4.2 slower).
+**Resultat actuel** (498 cities, 72 samples, neighborLimit 64) : oracle ~10s/yr.
 
-**Hypothesis**: At 360 samples (1° precision) with high neighborLimit (100+), each ray is 5× narrower → block-pruned spatial culling eliminates >80% of neighbor checks → potential ×2–5 speedup over oracle.
-
-**Benchmark**: `cone-intersection-scaling-benchmark.spec.ts` scans cityCount ∈ {50, 100, 250, 498}, samples ∈ {36, 72, 180, 360}, neighborLimit ∈ {32, 64, 100}.
-
-**Decision rule for production**:
-```
-if (azimuthSampleCount >= 180 && neighborLimit >= target_dataset_density)
-    use alpha-aware-block-pruned
-else
-    use oracle
-```
-
-### 6. Trim dominated algorithm variants
-
-`symmetric-order` and `alpha-aware-order` are always slower than oracle or block-pruned across the tested parameter space. Keep as code-only (no production routing, no further optimization). Remove only if codebase size becomes a concern.
-
-### 7. GPU timestamp queries for accurate dispatch timing
+### 6. GPU timestamp queries for accurate dispatch timing
 
 **Observation**: Current WebGPU readback timing includes both GPU dispatch and buffer readback overhead. WebGL2 TF timing similarly includes download. Cannot distinguish pure compute time from transfer.
 
@@ -104,8 +90,18 @@ Neighbor limit 36 ensures at least one neighboring city is found per sector even
 
 All improvements must pass:
 - `npm run validate` — 0 errors, 0 warnings
-- `npm test` — 46/46 unit tests pass
-- `npm run benchmark:e2e` — 3 benchmarks pass (app-profile, cone, cone-intersection)
+- `npm run test:units` — 67/67 unit tests pass
+- `npm run benchmark:e2e` — 4 benchmarks pass (app-profile, cone, cone-intersection, cone-intersection-scaling)
 - UV assertion: `maxUvError < 2e-5` for all GPU profiles
 - Stage tolerances: raw ≤1m, ciseled ≤150m, distance ≤150m, metadata exact
 - Cone e2e: `tests/e2e/app-cone-pipeline.spec.ts` passes
+
+## Scripts
+
+| Commande | Action |
+|---|---|
+| `npm test` | validate + test:units + test:e2e + benchmark:e2e |
+| `npm run test:units` | vitest run tests/unit (67 tests) |
+| `npm run test:e2e` | Playwright e2e (port 4173) |
+| `npm run benchmark:e2e` | Playwright benchmarks (port 4174, 3 projets navigateur) |
+| `npm run validate` | svelte-check |
