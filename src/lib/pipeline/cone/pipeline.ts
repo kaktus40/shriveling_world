@@ -284,40 +284,6 @@ async function computeConesGeometryGpu(
 		return gpuOutput;
 	}
 
-	// Path B: combined raw+intersections single pass, then final stage (2 readbacks)
-	if (gpuEngine.dispatchCombinedRawIntersections && shape === 'road') {
-		const neighborLimit = staticTown.overlapCandidates.length / cityCount;
-		const cityPairInvariants = buildCompactPairInvariants(staticTown);
-		await gpuEngine.prepareCombinedRawIntersections!(cityCount, azimuthSampleCount, coneLengthMeters, neighborLimit);
-		const combinedOutput = await gpuEngine.dispatchCombinedRawIntersections!(
-			cityMatrices,
-			roadAlpha,
-			citiesDict,
-			cityLinks,
-			attenuationRadians,
-			staticTown.overlapCandidates,
-			staticTown.overlapCandidateCounts,
-			cityPairInvariants,
-		);
-
-		const coneRimEcef: Float32Array = combinedOutput.rawConeRimEcef ?? new Float32Array(0);
-		const selectedRim = selectConeRimSource(
-			{ cityCount, azimuthSampleCount, tCones: combinedOutput.tCones } as ConeIntersectionOraclePrecompute,
-			coneRimEcef,
-			extractCitySummitsEcef(staticTown, cityCount),
-			restrictionMode,
-		);
-
-		await gpuEngine.prepareFinalCones(cityCount, azimuthSampleCount, combinedOutput.tCones, coneRimEcef, cityMatrices);
-		const gpuOutput = await gpuEngine.dispatchFinalCones(restrictionModeIndex, finalUniforms);
-
-		if (gpuOutput.finalConeUvs.length > 0) return gpuOutput;
-
-		const citySummitsEcef = extractCitySummitsEcef(staticTown, cityCount);
-		const finalConeUvs = buildFinalConeUvs(cityCount, azimuthSampleCount, citySummitsEcef, selectedRim);
-		return { finalConeGeometry: gpuOutput.finalConeGeometry, finalConeUvs };
-	}
-
 	// Path D: staged GPU (separate raw → intersections → final, 3 readbacks)
 	{
 		await gpuEngine.prepareRawCones(cityCount, azimuthSampleCount, coneLengthMeters);

@@ -13,10 +13,12 @@ Référence de planification: [`docs/lots/lot-t-cone-pipeline-rewrite.md`](../lo
 | 2.1 Static enrichment | `buildConeStep2StaticEnrichment()` | `computeStaticTownPrecomputeCpu(...)` | ✅ |
 | 2.2 tPays | `buildConeStep2CountryTPays()` → `annualTPaysByYear` | `computeTpaysCpu()`, shaders GPU, backends, tests | ✅ |
 | 2.3 Dictionnaire alpha | `buildConeStep2AnnualAlphaDictionary()` → `annualConeAlphaDictionaryByYear` | `buildAnnualConeAlphaDictionary()`, `AnnualConeAlphaDictionaryEntry` | ✅ |
-| 2Bis tCones | `buildConeStep2BisAnnualTConesCache()` → `AnnualTConesCache` | CPU oracle, shaders bidirectionnels GPU | ⏳ Dépend de T1 |
+| 2Bis tCones | `buildConeStep2BisAnnualTConesCache()` → `AnnualTConesCache` | CPU oracle, shaders bidirectionnels GPU | ✅ T2 terminé |
 | 3 Finale | `buildConeStep3FinalConeGeometry()` → `finalConeGeometry` | Shaders combinés partiels | ⏳ Dépend de T1+T2 |
 
-**T1 est terminé ✅.** tPays (CPU + GPU + tests) et `annualConeAlphaDictionaryByYear` (type + builder + tests) sont implémentés. Le pipeline peut passer à T2.
+**T1 est terminé ✅.** tPays (CPU + GPU + tests) et `annualConeAlphaDictionaryByYear` (type + builder + tests) sont implémentés.
+
+**T2 est terminé ✅.** `tCones` scalaire produit par les 3 profils. `stabilityLimit` et `neighborLimit` paramétrables utilisateur. Shaders combinés `combined-raw-intersections` supprimés (race condition entre workgroups).
 
 ## Contrats Cibles
 
@@ -201,8 +203,13 @@ Traitement attendu:
 
 Règle d'algorithme:
 
-- profils GPU: algorithme bidirectionnel uniquement;
+- profils GPU: algorithme bidirectionnel uniquement (marche des voisins avec cache rim entre faces adjacentes, -50% lectures `raw_rim_ecef`);
 - profil CPU: balayage exhaustif complet servant d'oracle.
+
+Paramètres utilisateur:
+
+- `stabilityLimit` (défaut 32) : contrôle l'exploration radiale de la marche symétrique. Changement → rejoue `cone-intersections-precompute`.
+- `neighborLimit` (défaut 8) : contrôle le nombre de voisins par ville. Changement → rejoue `static-town-precompute` (toute la structure de voisinage).
 
 Sorties nommées:
 
@@ -211,8 +218,10 @@ Sorties nommées:
 Correspondance code actuelle:
 
 - CPU oracle: `runCpuConeIntersectionStage(..., 'oracle')`
-- WebGL2: `dispatchConeIntersections(...)` ou chemin combiné `dispatchCombinedRawIntersections(...)`
-- WebGPU: `dispatchConeIntersections(...)` ou chemin combiné `dispatchCombinedRawIntersections(...)`
+- WebGL2: `dispatchConeIntersections(...)`
+- WebGPU: `dispatchConeIntersections(...)`
+
+Le chemin combiné `combined-raw-intersections` a été supprimé (architecture invalide : pas de barrière globale entre workgroups en WebGPU). Les 2 dispatches séquentiels (raw-cones → cone-intersections) sont la seule approche correcte.
 
 Écart code actuel:
 

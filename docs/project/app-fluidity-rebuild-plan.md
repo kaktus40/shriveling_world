@@ -303,9 +303,9 @@ the same dataset, and replay scheduling must keep that fan-out explicit.
 #### Lot T Delivery Chain
 
 | Lot | Input already implemented | Output produced | Depends on | Statut |
-|---|---|---|---|---|---|
-| T1 | `preparedDataset.yearlyRoadAlphaRadians`, static town invariants, country contours | `tPays` + annual alpha dictionary (`annualConeAlphaDictionaryByYear`) | none | ⏳ tPays ✅, dictionnaire ❌ |
-| T2 | `tPays` + annual alpha dictionary | scalar `tCones` cache (`AnnualTConesCache`) | T1 | ⏳ Bloqué par T1 |
+|---|---|---|---|---|---|---|
+| T1 | `preparedDataset.yearlyRoadAlphaRadians`, static town invariants, country contours | `tPays` + annual alpha dictionary (`annualConeAlphaDictionaryByYear`) | none | ✅ Terminé |
+| T2 | `tPays` + annual alpha dictionary | scalar `tCones` cache (`AnnualTConesCache`), `stabilityLimit` + `neighborLimit` user params | T1 | ✅ Terminé |
 | T3 | `tPays` + `tCones` + shared projection helpers | final cone geometry + UVs + display positions | T1, T2 | ⏳ Bloqué par T1+T2 |
 | T4 | T3 outputs | CPU/WebGL2 conformity for final geometry | T1, T2, T3 | ⏳ Bloqué |
 | T5 | T1-T4 outputs and legacy code paths | cleanup of dead shaders and dispatch paths | T1-T4 | ⏳ Bloqué |
@@ -336,6 +336,7 @@ the same dataset, and replay scheduling must keep that fan-out explicit.
 - [ ] Global restriction mode change: replay `final-cones`.
 - [ ] Boundary toggle change: replay `final-cones`.
 - [ ] `stabilityLimit` change: replay `cone-intersections-precompute` and downstream stages.
+- [ ] `neighborLimit` change: replay `static-town-precompute` and downstream stages (entire neighbor graph rebuilt).
 - [ ] Cone intersection heuristic change: replay `cone-intersections-precompute` and downstream stages.
 - [ ] Shared dataset or year changes: replay the cone, curve, and country pipelines in parallel, then hand the resulting buffers to Babylon together.
 

@@ -48,24 +48,23 @@ Refondre le pipeline de rendu des cônes pour :
 
 **Dictionnaire annuel des alphas ✅** : type `AnnualConeAlphaDictionary` + builder + entrelacement `cityLinkOffsets`/`cityLinkCounts` → `cityLinkRanges` + renommage `cityLinks` → `terrestrialLinks`. Tests unitaires (7 tests). Fichiers : `src/lib/domain/precompute/types.ts`, `src/lib/domain/precompute/annual-cone-alpha-dictionary.ts`.
 
-### T2 — tCones scalaire (Étape 2Bis)
+### T2 — tCones scalaire (Étape 2Bis) ✅
 
-- [ ] Dépend de T1: `tPays` + `annualConeAlphaDictionaryByYear`
-- [ ] Ne pas démarrer T2 tant que `annualConeAlphaDictionaryByYear` n'est pas effectivement disponible en code
+**Statut :** T2 livré et commité. `tCones` scalaire produit par les 3 profils. `stabilityLimit` et `neighborLimit` paramétrables utilisateur via `coneSettings` store + événements IHM. Shaders combinés `combined-raw-intersections` supprimés (architecture invalide : pas de barrière globale entre workgroups). Cache rim entre faces adjacentes (-50% lectures `raw_rim_ecef`). Debug metadata unifié `#ifdef DEBUG_INTERSECTION_METADATA`.
 
-- [ ] Modifier `cone-intersections/webgpu.wgsl` : sortie `array<f32>`, `stability_limit` → uniform
-- [ ] Modifier `cone-intersections/webgl2.vert` : idem
-- [ ] Adapter `webgpu-cone.ts` : méthode `dispatchConeIntersectionsToTCones()`
-- [ ] Adapter `webgl2-cone.ts` : idem
-- [ ] Adapter `src/lib/compute/cpu/cone.ts` : oracle → `tCones` scalaire
-- [ ] Ajouter `stabilityLimit` dans les événements IHM
-- [ ] Adapter `tests/unit/compute/cone-oracle.test.ts`
-- [ ] Adapter `benchmark/cone-intersection-benchmark.spec.ts`
-- [ ] Adapter `benchmark/cone-benchmark.spec.ts`
-- [ ] Vérifier : `npm run test:units` passe
-- [ ] Vérifier : `npm run benchmark:e2e` passe
-- [ ] Vérifier : `npm run validate` passe
-- [ ] Commit `feat(lot-t2): cone intersections output tCones scalar, user stabilityLimit`
+- [x] Modifier `cone-intersections/webgpu.wgsl` : sortie `array<f32>`, `stability_limit` → uniform, cache rim entre faces adjacentes, debug metadata
+- [x] Modifier `cone-intersections/webgl2.vert` : idem + suppression fallback exhaustif
+- [x] Adapter `webgpu-cone.ts` : `stabilityLimit` stocké, debug buffers optionnels (bindings 7-9), méthodes `combinedRawIntersections` supprimées
+- [x] Adapter `webgl2-cone.ts` : idem + suppression `combinedRawIntersections` (import, dispose, uniformLocations)
+- [x] Adapter `src/lib/compute/cpu/cone.ts` : oracle → `tCones` scalaire, `stabilityLimit` + `neighborLimit` en paramètres optionnels
+- [x] Ajouter `stabilityLimit` + `neighborLimit` dans l'IHM (store `coneSettings`, événements `AppEventController`)
+- [x] Ajouter `neighborLimitChanged` dans `ComputeReplayReason` → replay `static-town-precompute`
+- [x] Ajouter `stabilityLimitChanged` dans les flags d'invalidation → replay `cone-intersections-precompute`
+- [x] Mettre à jour `pipeline.ts` : supprimer Path B (combined raw+intersections)
+- [x] Mettre à jour `benchmark/cone-benchmark.spec.ts` : migrer combined → staged
+- [x] Supprimer `kernels/combined-raw-intersections/*` (shaders invalides)
+- [x] Vérifier : `npm run validate` passe
+- [x] Commit `feat(lot-t2): scalar tCones, configurable stabilityLimit + neighborLimit`
 
 ### T3 — Combined raw+final WGSL (Étape 3)
 
@@ -418,7 +417,7 @@ interface ConeGpuEngine {
 | Lot | Créés | Modifiés | Supprimés |
 |-----|-------|----------|-----------|
 | T1 | 7 | 0 | 0 |
-| T2 | 0 | 6 | 0 |
+| T2 | 0 | 10+ | 3 |
 | T3 | 1 | 5 | 0 |
 | T4 | 0 | 4 | 0 |
 | T5 | 0 | 3 | 8+ |

@@ -17,6 +17,8 @@ export interface AppEventControllerState {
 	readonly setCountryMaterialOpacityPercent: (percent: number) => void;
 	readonly setCountryExtrusionPercent: (percent: number) => void;
 	readonly setConeAngularPrecision: (precision: number) => void;
+	readonly setConeStabilityLimit: (limit: number) => void;
+	readonly setConeNeighborLimit: (limit: number) => void;
 	readonly setConeRestrictionMode: (mode: FinalConeRestrictionMode) => void;
 	readonly setConeVisible: (visible: boolean) => void;
 	readonly requestReplay: (input: Parameters<AppReplayCoordinator['request']>[0]) => void;
@@ -35,6 +37,8 @@ export interface AppEventController {
 	readonly setCountryMaterialOpacityPercent: (percent: number) => void;
 	readonly setCountryExtrusionPercent: (percent: number) => void;
 	readonly setConeAngularPrecision: (precision: number) => void;
+	readonly setConeStabilityLimit: (limit: number) => void;
+	readonly setConeNeighborLimit: (limit: number) => void;
 	readonly setConeRestrictionMode: (mode: FinalConeRestrictionMode) => void;
 	readonly setConeVisible: (visible: boolean) => void;
 	readonly requestDatasetReplay: () => void;
@@ -89,6 +93,14 @@ export function createAppEventController(state: AppEventControllerState): AppEve
 		setConeAngularPrecision(precision: number): void {
 			state.setConeAngularPrecision(precision);
 			state.requestReplay({ angularPrecisionChanged: true });
+		},
+		setConeStabilityLimit(limit: number): void {
+			state.setConeStabilityLimit(limit);
+			state.requestReplay({ stabilityLimitChanged: true });
+		},
+		setConeNeighborLimit(limit: number): void {
+			state.setConeNeighborLimit(limit);
+			state.requestReplay({ neighborLimitChanged: true });
 		},
 		setConeRestrictionMode(mode: FinalConeRestrictionMode): void {
 			state.setConeRestrictionMode(mode);

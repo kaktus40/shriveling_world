@@ -14,6 +14,8 @@ export interface ConeSettings {
 	visible: boolean;
 	restrictionMode: ConeRestrictionMode;
 	coneLengthKm: number;
+	stabilityLimit: number;
+	neighborLimit: number;
 }
 
 export const DEFAULT_CONE_SETTINGS: ConeSettings = {
@@ -21,6 +23,8 @@ export const DEFAULT_CONE_SETTINGS: ConeSettings = {
 	visible: true,
 	restrictionMode: 'country-and-cones',
 	coneLengthKm: 400,
+	stabilityLimit: 32,
+	neighborLimit: 8,
 };
 
 /** Svelte store that surfaces cone layer settings to the viewport and the IHM menu. */

@@ -30,13 +30,14 @@ export interface ConeGpuConeIntersectionsOutput {
 	readonly tCones: Float32Array;
 	readonly rawConeRimEcef?: Float32Array;
 	readonly intersectionDistances?: Float32Array;
-	readonly winningNeighborCityIndexes?: Uint32Array;
-	readonly winningFaceIndexes?: Uint32Array;
-	readonly testedFaceCounts?: Uint32Array;
+	winningNeighborCityIndexes?: Uint32Array;
+	winningFaceIndexes?: Uint32Array;
+	testedFaceCounts?: Uint32Array;
 }
 
 export interface ConeIntersectionDispatchOptions {
-	readonly includeDebugMetadata?: boolean;
+    readonly includeDebugMetadata?: boolean;
+    readonly stabilityLimit?: number;
 }
 
 export interface ConeGpuEngine {
@@ -44,26 +45,6 @@ export interface ConeGpuEngine {
 
 	// Optional fast path: keeps intermediate cone buffers GPU-resident.
 	dispatchRoadConePipeline?(input: ConeGpuRoadPipelineInput): Promise<ConeGpuOutput>;
-
-	// Combined raw-cones + cone-intersections (single shader, no intermediate texture)
-	prepareCombinedRawIntersections?(
-		cityCount: number,
-		azimuthSampleCount: number,
-		coneLengthMeters: number,
-		neighborLimit: number,
-		options?: ConeIntersectionDispatchOptions,
-	): Promise<void>;
-
-	dispatchCombinedRawIntersections?(
-		cityMatrices: Float32Array,
-		roadAlpha: number,
-		citiesDict: Float32Array,
-		cityLinks: Float32Array,
-		attenuationRadians: number,
-		overlapCandidates: Uint32Array,
-		overlapCandidateCounts: Uint32Array,
-		cityPairInvariants: Float32Array,
-	): Promise<ConeGpuConeIntersectionsOutput>;
 
 	// Combined raw-cones + final-cones (single shader, no intermediate buffer, raw-only)
 	prepareCombinedRawFinal?(

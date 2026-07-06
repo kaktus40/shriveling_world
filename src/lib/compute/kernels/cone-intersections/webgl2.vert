@@ -77,62 +77,49 @@ int safeMod(int value, int modulus) {
 	return r;
 }
 
-void testNeighborFace(
-	vec3 rayOrigin, vec3 rayDirection, vec3 neighborSummit,
-	int neighborIndex, int fi, int azimuthSampleCount,
-	inout float bestDistance, inout uint bestFace,
-	inout int stableSteps, float stabilityLimit
-) {
-	int nextFi = (fi + 1) % azimuthSampleCount;
-	int neighborRimIdx = neighborIndex * azimuthSampleCount + fi;
-	int neighborNextRimIdx = neighborIndex * azimuthSampleCount + nextFi;
-
-	vec3 faceRim0 = readCityRim(neighborRimIdx);
-	vec3 faceRim1 = readCityRim(neighborNextRimIdx);
-
-	float d = intersectRayTriangleDoubleSided(
-		rayOrigin, rayDirection,
-		neighborSummit, faceRim0, faceRim1,
-		bestDistance
-	);
-
-	if (d > 0.0) {
-		if (d < bestDistance) {
-			bestDistance = d;
-			bestFace = uint(fi);
-			stableSteps = 0;
-		} else {
-			stableSteps++;
-		}
-	}
-}
-
 void walkFaces(
 	vec3 rayOrigin, vec3 rayDirection, vec3 neighborSummit,
 	int neighborIndex, int azimuthSampleCount,
 	int startFace, int direction,
 	inout float bestDistance, inout uint bestFace,
-	inout uint testedCount, float stabilityLimit,
-	inout bool earlyExit
+	inout uint testedCount, float stabilityLimit
 ) {
 	int stableSteps = 0;
 	int fi = startFace;
+	int neighborRimBase = neighborIndex * azimuthSampleCount;
+
+	vec3 rimCur = readCityRim(neighborRimBase + fi);
+	vec3 rimNxt = readCityRim(neighborRimBase + (fi + 1) % azimuthSampleCount);
 
 	for (int step = 0; step < azimuthSampleCount; step++) {
-		testNeighborFace(
-			rayOrigin, rayDirection, neighborSummit,
-			neighborIndex, fi, azimuthSampleCount,
-			bestDistance, bestFace, stableSteps, stabilityLimit
+		float d = intersectRayTriangleDoubleSided(
+			rayOrigin, rayDirection,
+			neighborSummit, rimCur, rimNxt,
+			bestDistance
 		);
 		testedCount++;
 
-		if (float(stableSteps) > stabilityLimit) {
-			earlyExit = true;
-			break;
+		if (d > 0.0) {
+			if (d < bestDistance) {
+				bestDistance = d;
+				bestFace = uint(fi);
+				stableSteps = 0;
+			} else {
+				stableSteps++;
+			}
+			if (float(stableSteps) > stabilityLimit) { break; }
 		}
 
 		fi = safeMod(fi + direction, azimuthSampleCount);
 		if (fi == startFace) break;
+
+		if (direction > 0) {
+			rimCur = rimNxt;
+			rimNxt = readCityRim(neighborRimBase + (fi + 1) % azimuthSampleCount);
+		} else {
+			rimNxt = rimCur;
+			rimCur = readCityRim(neighborRimBase + fi);
+		}
 	}
 }
 
@@ -179,7 +166,6 @@ void main() {
 
 		vec3 neighborSummit = readCitySummit(int(neighborIndex));
 
-		// Read pair invariants: gammaAB (azimuth A->B), gammaBA (azimuth B->A)
 		vec2 inv = texelFetch(u_pairInvariants, ivec2(neighborStart + ni, 0), 0).rg;
 		float gammaAB = inv.r;
 		float gammaBA = inv.g;
@@ -201,13 +187,11 @@ void main() {
 		float fwdBest = bestDistance;
 		uint fwdWinFace = winningFace;
 		uint fwdTested = 0u;
-		bool earlyExit = false;
 		walkFaces(
 			rayOrigin, rayDirection, neighborSummit,
 			int(neighborIndex), azimuthSampleCount,
 			startFace, forwardDir,
-			fwdBest, fwdWinFace, fwdTested, u_stabilityLimit,
-			earlyExit
+			fwdBest, fwdWinFace, fwdTested, u_stabilityLimit
 		);
 		testedCount += fwdTested;
 		if (fwdBest < bestDistance) {
@@ -224,33 +208,13 @@ void main() {
 			rayOrigin, rayDirection, neighborSummit,
 			int(neighborIndex), azimuthSampleCount,
 			backwardStart, -forwardDir,
-			bwdBest, bwdWinFace, bwdTested, u_stabilityLimit,
-			earlyExit
+			bwdBest, bwdWinFace, bwdTested, u_stabilityLimit
 		);
 		testedCount += bwdTested;
 		if (bwdBest < bestDistance) {
 			bestDistance = bwdBest;
 			winningNeighbor = neighborIndex;
 			winningFace = bwdWinFace;
-		}
-
-		if (earlyExit) {
-			for (int faceIndex = 0; faceIndex < azimuthSampleCount; faceIndex++) {
-				int nextFaceIndex = (faceIndex + 1) % azimuthSampleCount;
-				vec3 faceRim0 = readCityRim(int(neighborIndex) * azimuthSampleCount + faceIndex);
-				vec3 faceRim1 = readCityRim(int(neighborIndex) * azimuthSampleCount + nextFaceIndex);
-				float d = intersectRayTriangleDoubleSided(
-					rayOrigin, rayDirection,
-					neighborSummit, faceRim0, faceRim1,
-					bestDistance
-				);
-				if (d > 0.0 && d < bestDistance) {
-					bestDistance = d;
-					winningNeighbor = neighborIndex;
-					winningFace = uint(faceIndex);
-				}
-				testedCount++;
-			}
 		}
 	}
 

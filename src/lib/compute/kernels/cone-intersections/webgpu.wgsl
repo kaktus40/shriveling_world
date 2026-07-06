@@ -16,6 +16,11 @@ struct ConeIntersectionUniforms {
 @group(0) @binding(4) var<storage, read> uniforms: ConeIntersectionUniforms;
 @group(0) @binding(5) var<storage, read_write> t_cones: array<f32>;
 @group(0) @binding(6) var<storage, read> pair_invariants: array<vec2<f32>>;
+#ifdef DEBUG_INTERSECTION_METADATA
+@group(0) @binding(7) var<storage, read_write> debug_winning_neighbor: array<u32>;
+@group(0) @binding(8) var<storage, read_write> debug_winning_face: array<u32>;
+@group(0) @binding(9) var<storage, read_write> debug_tested_count: array<u32>;
+#endif
 
 fn read_city_summit(city_index: u32) -> vec3<f32> {
 	let base = city_index * 4u;
@@ -101,14 +106,14 @@ fn walk_neighbor_faces(
 	var stable_steps = 0u;
 	var fi = start_face;
 
-	for (var step = 0u; step < azimuth_sample_count; step = step + 1u) {
-		let next_fi = (u32(fi) + 1u) % azimuth_sample_count;
-		let face_rim0 = read_city_rim(neighbor_index, u32(fi), azimuth_sample_count);
-		let face_rim1 = read_city_rim(neighbor_index, next_fi, azimuth_sample_count);
+	// Pre-read both rims for the first face
+	var rim_cur = read_city_rim(neighbor_index, u32(fi), azimuth_sample_count);
+	var rim_nxt = read_city_rim(neighbor_index, (u32(fi) + 1u) % azimuth_sample_count, azimuth_sample_count);
 
+	for (var step = 0u; step < azimuth_sample_count; step = step + 1u) {
 		let d = intersect_ray_triangle_double_sided(
 			ray_origin, ray_direction,
-			neighbor_summit, face_rim0, face_rim1,
+			neighbor_summit, rim_cur, rim_nxt,
 			*best_distance,
 		);
 
@@ -122,11 +127,20 @@ fn walk_neighbor_faces(
 			} else {
 				stable_steps = stable_steps + 1u;
 			}
-		if (f32(stable_steps) > stability_limit) { break; }
+			if (f32(stable_steps) > stability_limit) { break; }
 		}
 
 		fi = safe_mod_i32(fi + direction, i32(azimuth_sample_count));
 		if (fi == start_face) { break; }
+
+		// Slide the cache window: 1 read per face instead of 2
+		if (direction > 0) {
+			rim_cur = rim_nxt;
+			rim_nxt = read_city_rim(neighbor_index, (u32(fi) + 1u) % azimuth_sample_count, azimuth_sample_count);
+		} else {
+			rim_nxt = rim_cur;
+			rim_cur = read_city_rim(neighbor_index, u32(fi), azimuth_sample_count);
+		}
 	}
 }
 
@@ -208,4 +222,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
 	t_cones[global_id.x] = best_distance;
 
+	#ifdef DEBUG_INTERSECTION_METADATA
+	debug_winning_neighbor[global_id.x] = winning_neighbor;
+	debug_winning_face[global_id.x] = winning_face;
+	debug_tested_count[global_id.x] = tested_count;
+	#endif
 }

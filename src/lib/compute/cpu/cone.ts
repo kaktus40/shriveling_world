@@ -27,6 +27,8 @@ export function runCpuConeIntersectionStage(
 	strategy: ComputeConeIntersectionStrategy,
 	options?: {
 		includeDebugMetadata?: boolean;
+		stabilityLimit?: number;
+		neighborLimit?: number;
 	},
 ): ConeIntersectionOraclePrecompute {
 	void strategy;

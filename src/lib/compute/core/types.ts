@@ -21,7 +21,8 @@ export type ComputeReplayReason =
 	| 'country-extrusion'
 	| 'profile'
 	| 'display'
-	| 'background-warmup';
+	| 'background-warmup'
+	| 'neighbor-limit';
 
 /** Shared projection selection contract. */
 export interface ProjectionMixSelection {
