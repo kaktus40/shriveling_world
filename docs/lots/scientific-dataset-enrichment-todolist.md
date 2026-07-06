@@ -187,4 +187,4 @@ Acceptance criteria:
 - [x] WebGL2/WebGPU outputs are validated against CPU oracle.
 - [x] Raw cone rendering uses the compact `toBabylon` data model.
 
-**Note T1 :** Les données brutes du dictionnaire (`roadAlpha`, `terrestrialLinks`/`cityLinks`, `cityLinkOffsets`, `cityLinkCounts`) sont produites et validées. Le contrat nommé `annualConeAlphaDictionaryByYear` (type + builder) reste à implémenter dans le code, bien que la spécification soit figée dans la documentation.
+**Note T1 :** Le dictionnaire `annualConeAlphaDictionaryByYear` est implémenté (type + builder + tests). `DynamicTownPrecompute` conserve ses champs internes `cityLinkOffsets`/`cityLinkCounts` séparés ; le contrat de sortie du dictionnaire les entrelace en `cityLinkRanges` (Uint32Array stride 2, single GPU binding).

@@ -143,7 +143,8 @@ flow:
   `cityLinkDestinationIndexes`, `cityLinkAzimuthRadians`,
   `cityLinkAlphaRadians`, `cityFastestTerrestrialAlphaRadians`.
 - the annual cone-alpha dictionary consumed by GPU profiles should expose a
-  compact `terrestrialLinks` vec2 buffer plus `cityLinkOffsets` / `cityLinkCounts` per city.
+  compact `terrestrialLinks` vec2 buffer plus `cityLinkRanges` per city
+  (Uint32Array stride 2: offset, count — single GPU binding).
 - the curve pipeline now exposes `final-curves-precompute` as its visible final
   stage, while the internal kernel folder can remain focused on curve geometry.
 - the curve parameters already live in a year-keyed cache on the CPU precompute
