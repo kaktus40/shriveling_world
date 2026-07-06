@@ -28,7 +28,7 @@ Les chaînes équivalentes pour les cônes et les courbes sont décrites dans
 - Préparation dataset → PreparedDataset (prepareDataset)
 - StaticTown precompute (city invariants, NED→ECEF matrices)
 - DynamicTown (par année): per-year parameters (road alpha) cached by year
-- Annual cone alpha dictionary: yearlyRoadAlphaRadians is the source contract formalized by T1 as `annualConeAlphaDictionaryByYear`, with a global compact `terrestrialLinks` vec2 buffer and per-city `cityLinkOffsets` / `cityLinkCounts` (⚠️ dictionnaire documenté mais pas encore en code — les données brutes existent dans `DynamicTownPrecompute`)
+- Annual cone alpha dictionary: yearlyRoadAlphaRadians is the source contract formalized by T1 as `annualConeAlphaDictionaryByYear`, with a global compact `terrestrialLinks` vec2 buffer and per-city `cityLinkRanges` (Uint32Array stride 2: offset, count — un seul binding GPU) (⚠️ dictionnaire documenté mais pas encore en code — les données brutes existent dans `DynamicTownPrecompute`)
 - tPays (boundary raycast): `computeTpaysCpu()` + shaders WebGPU/WebGL2 + backends + tests — ✅ implémenté dans T1
 - RawCones: per-city per-azimuth alpha samples + raw rim positions (ECEF meters)
 - ConeIntersections: scalar `tCones`, winning neighbor indices, distances (meters)

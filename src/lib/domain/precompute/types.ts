@@ -18,6 +18,21 @@ export interface StaticTownPrecompute {
 	readonly overlapCandidateCounts: Uint32Array;
 }
 
+/** A single year entry in the annual cone alpha dictionary. */
+export interface AnnualConeAlphaDictionaryEntry {
+	/** Scalar road alpha for the year. */
+	readonly roadAlpha: number;
+	/** Compact vec2 buffer: interleaved (azimuthRadians, alphaRadians) pairs for all terrestrial transport edges. */
+	readonly terrestrialLinks: Float32Array;
+	/** Compact u32 buffer, stride 2 per city: (offset, count) into terrestrialLinks.
+	 *  Designed for single-binding GPU access: in WGSL `array<vec2<u32>>`,
+	 *  `cityLinkRanges[cityIndex].x = offset, .y = count`. */
+	readonly cityLinkRanges: Uint32Array;
+}
+
+/** Annual cone alpha dictionary indexed by year. Produced by T1, consumed by T2 and T3. */
+export type AnnualConeAlphaDictionary = Map<number, AnnualConeAlphaDictionaryEntry>;
+
 /** Dynamic town values reused by year-based replay. */
 export interface DynamicTownPrecompute {
 	readonly datasetKey: string;

@@ -27,12 +27,12 @@ Refondre le pipeline de rendu des cônes pour :
 
 ### T1 — tPays + dictionnaire annuel des alphas (Étape 2)
 
-**Statut :** tPays ✅ complet (CPU + GPU + tests). Dictionnaire annuel des alphas ❌ pas encore en code.
+**Statut :** tPays ✅ complet (CPU + GPU + tests). Dictionnaire annuel des alphas ✅ complet (type + builder + tests).
 
 - [x] Implémenter `computeTpaysCpu()` dans `src/lib/domain/precompute/cpu/country-ray-cast.ts`
-- [ ] Implémenter `annualConeAlphaDictionaryByYear` à partir de `preparedDataset.yearlyRoadAlphaRadians` sous forme de `roadAlpha` + `terrestrialLinks` compact vec2 + `cityLinkOffsets` / `cityLinkCounts` par ville
+- [x] Implémenter `annualConeAlphaDictionaryByYear` à partir de `preparedDataset.yearlyRoadAlphaRadians` sous forme de `roadAlpha` + `terrestrialLinks` compact vec2 + `cityLinkRanges` compact (Uint32Array stride 2: offset, count) par ville
 - [x] Écrire les tests unitaires CPU (`tests/unit/compute/country-ray-cast.test.ts`)
-- [ ] Écrire les tests unitaires du dictionnaire annuel des alphas
+- [x] Écrire les tests unitaires du dictionnaire annuel des alphas (`tests/unit/compute/annual-cone-alpha-dictionary.test.ts`)
 - [x] Créer le shader WebGPU `country-ray-cast/webgpu.wgsl`
 - [x] Créer le shader WebGL2 `country-ray-cast/webgl2.vert`
 - [x] Implémenter le backend WebGPU `webgpu-country-ray-cast.ts`
@@ -46,7 +46,7 @@ Refondre le pipeline de rendu des cônes pour :
 
 **Ce qui a été livré pour tPays :** CPU oracle = 189 lignes, shaders WebGPU/WebGL2, backends (157/112 lignes), tests unitaires (204 lignes), test e2e (81 lignes).
 
-**Reste à faire pour le dictionnaire :** créer le type `AnnualConeAlphaDictionary` et le builder. Les données brutes (`cityLinkOffsets`, `cityLinkCounts`, `cityLinks`→`terrestrialLinks`) sont déjà produites par `computeDynamicTownPrecomputeForYearCpu()`.
+**Dictionnaire annuel des alphas ✅** : type `AnnualConeAlphaDictionary` + builder + entrelacement `cityLinkOffsets`/`cityLinkCounts` → `cityLinkRanges` + renommage `cityLinks` → `terrestrialLinks`. Tests unitaires (7 tests). Fichiers : `src/lib/domain/precompute/types.ts`, `src/lib/domain/precompute/annual-cone-alpha-dictionary.ts`.
 
 ### T2 — tCones scalaire (Étape 2Bis)
 
@@ -151,7 +151,7 @@ La projection est mutualisée : `project_display_from_ecef()` depuis `shared/pro
 
 **Objectif** : Produire `tPays[cityCount × azimuthSampleCount]` et le dictionnaire annuel des alphas, afin de préparer `tCones`.
 
-**Statut :** 7 fichiers sur 8 sont créés. Le dictionnaire (`annualConeAlphaDictionaryByYear`) n'existe pas encore en code.
+**Statut :** 8 fichiers créés. tPays + dictionnaire annuel des alphas sont implémentés.
 
 #### Partie tPays ✅ Implémenté
 
@@ -183,25 +183,23 @@ La projection est mutualisée : `project_display_from_ecef()` depuis `shared/pro
 - WebGL2 tPays = CPU tPays à Float32 près.
 - Ville en bordure de pays → tPays ≈ 0 pour les rayons vers la frontière.
 
-#### Partie dictionnaire annuel des alphas ❌ Manquant
+#### Partie dictionnaire annuel des alphas ✅ Implémenté
 
-**Ce qui doit être créé :**
-- Type `AnnualConeAlphaDictionary = { [year: number]: { roadAlpha: number; terrestrialLinks: Float32Array; cityLinkOffsets: Uint32Array; cityLinkCounts: Uint32Array; } }`
-- Builder `buildAnnualConeAlphaDictionary(preparedDataset, year) → AnnualConeAlphaDictionary[year]`
+**Ce qui a été créé :**
+- Type `AnnualConeAlphaDictionaryEntry` et `AnnualConeAlphaDictionary` (Map<number, entry>) dans `src/lib/domain/precompute/types.ts`
+- Builder `buildAnnualConeAlphaDictionaryEntry(dynamicTown)` — adapte `DynamicTownPrecompute` vers le contrat nommé, entrelace `cityLinkOffsets` + `cityLinkCounts` → `cityLinkRanges`, renomme `cityLinks` → `terrestrialLinks`
+- Builder `buildAnnualConeAlphaDictionary(preparedDataset, staticTown)` — itère les années, produit le dictionnaire complet
+- Tests unitaires (7 tests) dans `tests/unit/compute/annual-cone-alpha-dictionary.test.ts`
 
-**Données brutes déjà disponibles** dans `DynamicTownPrecompute` (produit par `computeDynamicTownPrecomputeForYearCpu()` dans `dynamic-town-cpu.ts`) :
-- `roadAlpha` (nombre)
-- `cityLinks` (Float32Array) → structure identique à `terrestrialLinks`
-- `cityLinkOffsets` (Uint32Array) — ✅ déjà présent
-- `cityLinkCounts` (Uint32Array) — ✅ déjà présent
+**Décision de conception :** `cityLinkRanges` est un `Uint32Array` flat stride 2 : `[offset, count]` par ville. En WGSL, un seul binding `array<vec2<u32>>` suffit (vs deux bindings séparés pour `cityLinkOffsets` + `cityLinkCounts`). `DynamicTownPrecompute` garde ses champs séparés en interne.
 
 **Critères d'acceptation** :
-- [x] `npm run test:units` passe (tests tPays inclus).
-- [ ] `npm run test:e2e` passe (test de parité inclus mais nécessite intégration pipeline).
-- [ ] `npm run validate` passe.
-- [ ] Type `AnnualConeAlphaDictionary` défini.
-- [ ] Builder produisant le contrat nommé.
-- [ ] Tests unitaires du dictionnaire.
+- [x] `npm run test:units` passe (79 tests, dont 7 nouveaux).
+- [x] Type `AnnualConeAlphaDictionary` défini.
+- [x] Builder produisant le contrat nommé.
+- [x] Tests unitaires du dictionnaire.
+- [x] `npm run validate` passe.
+- [ ] `npm run test:e2e` passe (test de parité inclus mais nécessite intégration pipeline complète).
 - [ ] Commit `feat(lot-t1): add tPays and annual alpha dictionary`
 
 ---

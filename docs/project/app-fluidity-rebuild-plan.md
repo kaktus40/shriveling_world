@@ -4,7 +4,7 @@
 
 - One canonical project document, this file.
 - One cone lot chain: `T1 = tPays + annual alpha dictionary`, `T2 = tCones scalar`, `T3 = final cone geometry`, `T4 = parity`, `T5 = cleanup`.
-- The yearly alpha source already exists as `preparedDataset.yearlyRoadAlphaRadians`; T1 implements the concrete `annualConeAlphaDictionaryByYear` contract as a global `terrestrialLinks` buffer plus per-city `cityLinkOffsets` and `cityLinkCounts` before any T2 work starts.
+- The yearly alpha source already exists as `preparedDataset.yearlyRoadAlphaRadians`; T1 implements the concrete `annualConeAlphaDictionaryByYear` contract as a global `terrestrialLinks` buffer plus per-city `cityLinkRanges` (compact vec2<u32> stride 2: offset, count) before any T2 work starts.
 - The cone runtime must only consume inputs produced by earlier lots.
 - Other `docs/project/*.md` files are appendices and should point back here.
 

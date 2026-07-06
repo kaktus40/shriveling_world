@@ -73,7 +73,7 @@ Box: computeDynamicTownPrecomputeForYearCpu (CPU)
   - roadAlphaRadians: number (radians)
   - cityLinkOffsets / cityLinkCounts: Uint32Array (indices)
   - cityLinkAzimuthRadians / cityLinkAlphaRadians: Float32Array (radians)
-  - annual GPU contract: compact `terrestrialLinks` vec2 buffer + `cityLinkOffsets` / `cityLinkCounts` per city
+  - annual GPU contract: compact `terrestrialLinks` vec2 buffer + `cityLinkRanges` (Uint32Array stride 2: offset, count) per city
 - Usage: downstream raw-cones, annual alpha dictionary, and intersection stages
 
 ----

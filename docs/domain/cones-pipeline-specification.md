@@ -8,15 +8,15 @@ Référence de planification: [`docs/lots/lot-t-cone-pipeline-rewrite.md`](../lo
 
 ## État d'avancement
 
-| Sous-section | Contrat documenté | Code existant | Manquant |
-|---|---|---|---|
-| 2.1 Static enrichment | `buildConeStep2StaticEnrichment()` | `computeStaticTownPrecomputeCpu(...)` | — |
-| 2.2 tPays | `buildConeStep2CountryTPays()` → `annualTPaysByYear` | `computeTpaysCpu()`, shaders GPU, backends, tests | Intégration au pipeline cônes GPU |
-| 2.3 Dictionnaire alpha | `buildConeStep2AnnualAlphaDictionary()` → `annualConeAlphaDictionaryByYear` | `computeDynamicTownPrecomputeForYearCpu(...)` (produit les champs bruts) | **Type & builder du dictionnaire** |
-| 2Bis tCones | `buildConeStep2BisAnnualTConesCache()` → `AnnualTConesCache` | CPU oracle, shaders bidirectionnels GPU | Cache annualisé nommé |
-| 3 Finale | `buildConeStep3FinalConeGeometry()` → `finalConeGeometry` | Shaders combinés partiels | tPays branché, projection mutualisée |
+| Sous-section | Contrat documenté | Code existant | Statut |
+|---|---|---|---|---|
+| 2.1 Static enrichment | `buildConeStep2StaticEnrichment()` | `computeStaticTownPrecomputeCpu(...)` | ✅ |
+| 2.2 tPays | `buildConeStep2CountryTPays()` → `annualTPaysByYear` | `computeTpaysCpu()`, shaders GPU, backends, tests | ✅ |
+| 2.3 Dictionnaire alpha | `buildConeStep2AnnualAlphaDictionary()` → `annualConeAlphaDictionaryByYear` | `buildAnnualConeAlphaDictionary()`, `AnnualConeAlphaDictionaryEntry` | ✅ |
+| 2Bis tCones | `buildConeStep2BisAnnualTConesCache()` → `AnnualTConesCache` | CPU oracle, shaders bidirectionnels GPU | ⏳ Dépend de T1 |
+| 3 Finale | `buildConeStep3FinalConeGeometry()` → `finalConeGeometry` | Shaders combinés partiels | ⏳ Dépend de T1+T2 |
 
-**T1 est le lot actif.** tPays est implémenté (CPU + GPU + tests). Le dictionnaire annuel des alphas (`annualConeAlphaDictionaryByYear`) est documenté mais pas encore codé.
+**T1 est terminé ✅.** tPays (CPU + GPU + tests) et `annualConeAlphaDictionaryByYear` (type + builder + tests) sont implémentés. Le pipeline peut passer à T2.
 
 ## Contrats Cibles
 
@@ -25,8 +25,7 @@ type AnnualConeAlphaDictionary = {
   [year: number]: {
     roadAlpha: number;
     terrestrialLinks: Float32Array; // compact vec2 buffer: ordered (azimuthRadians, alphaRadians) pairs for terrestrial transport edges
-    cityLinkOffsets: Uint32Array; // per-city start index into terrestrialLinks
-    cityLinkCounts: Uint32Array; // per-city number of (azimuth, alpha) pairs
+    cityLinkRanges: Uint32Array; // compact vec2<u32> per city: (offset, count) into terrestrialLinks
   };
 };
 
@@ -112,7 +111,7 @@ Sorties nommées:
 
 **Statut :** ✅ CPU, WebGPU et WebGL2 sont codés et testés. Reste à brancher `tPays` comme entrée explicite du pipeline cônes GPU (étape 3) une fois T1 finalisé.
 
-### 2.3 Dictionnaire Annuel Des Alphas ⚠️ Partiellement implémenté
+### 2.3 Dictionnaire Annuel Des Alphas ✅ Implémenté
 
 Fonction cible: `buildConeStep2AnnualAlphaDictionary()`
 
@@ -138,38 +137,35 @@ Note de cadrage:
 Sorties nommées:
 
 - `annualConeAlphaDictionaryByYear[year].roadAlpha` → `number`
-- `annualConeAlphaDictionaryByYear[year].terrestrialLinks` → `Float32Array` (couples `(azimut, alpha)` entrelacés)
-- `annualConeAlphaDictionaryByYear[year].cityLinkOffsets` → `Uint32Array` (offset par ville dans `terrestrialLinks`)
-- `annualConeAlphaDictionaryByYear[year].cityLinkCounts` → `Uint32Array` (nombre de couples par ville)
+- `annualConeAlphaDictionaryByYear[year].terrestrialLinks` → `Float32Array` (couples `(azimutRadians, alphaRadians)` entrelacés)
+- `annualConeAlphaDictionaryByYear[year].cityLinkRanges` → `Uint32Array` (flat, stride 2: `[offset, count]` par ville)
 
 Note de structure:
 
 - `terrestrialLinks` est le buffer compact global des couples `(azimutRadians, alphaRadians)`;
-- `cityLinkOffsets` pointe le premier couple `vec2` de chaque ville dans `terrestrialLinks`;
-- `cityLinkCounts` indique le nombre de couples `vec2` consommables pour chaque ville;
-- ces deux buffers permettent aux profils GPU de traiter un nombre variable de liens terrestres par ville sans structure dynamique.
+- `cityLinkRanges` est un tableau plat de `uint32` où chaque ville occupe 2 créneaux consécutifs : `offset` = index du premier couple `vec2` dans `terrestrialLinks`, `count` = nombre de couples consommables;
+- en WGSL, ce buffer est bindé en `array<vec2<u32>>` : `cityLinkRanges[cityIndex].x` = offset, `cityLinkRanges[cityIndex].y` = count. Un seul binding, un seul load par ville.
 
-**Données brutes disponibles** (produites par `computeDynamicTownPrecomputeForYearCpu()` dans `dynamic-town-cpu.ts`) :
+**Données brutes disponibles** — `DynamicTownPrecompute` (produit par `computeDynamicTownPrecomputeForYearCpu()` dans `dynamic-town-cpu.ts`) conserve en interne `cityLinkOffsets` + `cityLinkCounts` séparés. Le builder du dictionnaire les entrelace en `cityLinkRanges`.
 
-| Champ | Type | Existant |
+| Champ interne | Type | Dans `DynamicTownPrecompute` |
 |---|---|---|
-| `roadAlpha` | `number` | ✅ dans `DynamicTownPrecompute` |
-| `terrestrialLinks` | `Float32Array` (vec2) | ✅ sous le nom `cityLinks` (même structure) |
-| `cityLinkOffsets` | `Uint32Array` | ✅ déjà présent |
-| `cityLinkCounts` | `Uint32Array` | ✅ déjà présent |
+| `roadAlpha` | `number` | ✅ |
+| `cityLinks` (→ `terrestrialLinks`) | `Float32Array` (vec2) | ✅ |
+| `cityLinkOffsets` | `Uint32Array` | ✅ |
+| `cityLinkCounts` | `Uint32Array` | ✅ |
 
-**Ce qui manque :** un type `AnnualConeAlphaDictionary` explicite et un builder `buildAnnualConeAlphaDictionary(preparedDataset, year) → AnnualConeAlphaDictionary` qui formalise le contrat nommé. Actuellement ces champs sont produits mais pas exposés sous la forme documentée.
+**✅ Implémenté :** le type `AnnualConeAlphaDictionaryEntry` et `AnnualConeAlphaDictionary` sont définis dans `src/lib/domain/precompute/types.ts`. Le builder `buildAnnualConeAlphaDictionaryEntry(dynamicTown)` entrelace les champs ; `buildAnnualConeAlphaDictionary(preparedDataset, staticTown)` itère les années. Tests : `tests/unit/compute/annual-cone-alpha-dictionary.test.ts` (7 tests).
 
-**Contrat cible :**
+**Contrat :**
 ```ts
-type AnnualConeAlphaDictionary = {
-  [year: number]: {
-    roadAlpha: number;
-    terrestrialLinks: Float32Array;
-    cityLinkOffsets: Uint32Array;
-    cityLinkCounts: Uint32Array;
-  };
+type AnnualConeAlphaDictionaryEntry = {
+  readonly roadAlpha: number;
+  readonly terrestrialLinks: Float32Array;
+  readonly cityLinkRanges: Uint32Array; // stride 2: (offset, count) per city, single GPU binding
 };
+
+type AnnualConeAlphaDictionary = Map<number, AnnualConeAlphaDictionaryEntry>;
 ```
 
 ## Étape 2Bis: Cache Annualisé Des `tCones` ⏳ Dépend de T1
@@ -282,7 +278,7 @@ flowchart TD
   A[Étape 1 - Ingestion] --> B[Étape 2 - Enrichissement]
   B --> B1[2.1 Static enrichment\nstaticTown]
   B --> B2[2.2 tPays\nannualTPaysByYear]
-  B --> B3[2.3 Annual alpha dictionary\nroadAlpha + terrestrialLinks + cityLinkOffsets + cityLinkCounts]
+  B --> B3[2.3 Annual alpha dictionary\nroadAlpha + terrestrialLinks + cityLinkRanges]
   B3 --> C[Étape 2Bis - Annual tCones cache]
   B1 --> C
   C --> C1[raw-cones pass\nrayons NED]
