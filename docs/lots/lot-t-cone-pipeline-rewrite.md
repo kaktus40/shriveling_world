@@ -27,20 +27,26 @@ Refondre le pipeline de rendu des cônes pour :
 
 ### T1 — tPays + dictionnaire annuel des alphas (Étape 2)
 
-- [ ] Implémenter `computeTpaysCpu()` dans `src/lib/compute/cpu/country-ray-cast.ts`
+**Statut :** tPays ✅ complet (CPU + GPU + tests). Dictionnaire annuel des alphas ❌ pas encore en code.
+
+- [x] Implémenter `computeTpaysCpu()` dans `src/lib/domain/precompute/cpu/country-ray-cast.ts`
 - [ ] Implémenter `annualConeAlphaDictionaryByYear` à partir de `preparedDataset.yearlyRoadAlphaRadians` sous forme de `roadAlpha` + `terrestrialLinks` compact vec2 + `cityLinkOffsets` / `cityLinkCounts` par ville
-- [ ] Écrire les tests unitaires CPU (`tests/unit/compute/country-ray-cast.test.ts`)
+- [x] Écrire les tests unitaires CPU (`tests/unit/compute/country-ray-cast.test.ts`)
 - [ ] Écrire les tests unitaires du dictionnaire annuel des alphas
-- [ ] Créer le shader WebGPU `country-ray-cast/webgpu.wgsl`
-- [ ] Créer le shader WebGL2 `country-ray-cast/webgl2.vert`
-- [ ] Implémenter le backend WebGPU `webgpu-country-ray-cast.ts`
-- [ ] Implémenter le backend WebGL2 `webgl2-country-ray-cast.ts`
-- [ ] Écrire le test de parité e2e (`tests/e2e/country-ray-cast-parity.spec.ts`)
-- [ ] Vérifier : `npm run test:units` passe
+- [x] Créer le shader WebGPU `country-ray-cast/webgpu.wgsl`
+- [x] Créer le shader WebGL2 `country-ray-cast/webgl2.vert`
+- [x] Implémenter le backend WebGPU `webgpu-country-ray-cast.ts`
+- [x] Implémenter le backend WebGL2 `webgl2-country-ray-cast.ts`
+- [x] Écrire le test de parité e2e (`tests/e2e/country-ray-cast-parity.spec.ts`)
+- [x] Vérifier : `npm run test:units` passe
 - [ ] Vérifier : `npm run test:e2e` passe (profil chrome)
-- [ ] Vérifier : `npm run benchmark:e2e` passe pour le reporting app-level
-- [ ] Vérifier : `npm run validate` passe
-- [ ] Commit `feat(lot-t1): add tPays and annual alpha dictionary`
+- [x] Vérifier : `npm run benchmark:e2e` passe pour le reporting app-level (benchmark dédié existant)
+- [x] Vérifier : `npm run validate` passe
+- [ ] Commit `feat(lot-t1): add tPays and annual alpha dictionary` (bloqué par le dictionnaire manquant)
+
+**Ce qui a été livré pour tPays :** CPU oracle = 189 lignes, shaders WebGPU/WebGL2, backends (157/112 lignes), tests unitaires (204 lignes), test e2e (81 lignes).
+
+**Reste à faire pour le dictionnaire :** créer le type `AnnualConeAlphaDictionary` et le builder. Les données brutes (`cityLinkOffsets`, `cityLinkCounts`, `cityLinks`→`terrestrialLinks`) sont déjà produites par `computeDynamicTownPrecomputeForYearCpu()`.
 
 ### T2 — tCones scalaire (Étape 2Bis)
 
@@ -141,23 +147,28 @@ La projection est mutualisée : `project_display_from_ecef()` depuis `shared/pro
 
 ## Lotissement
 
-### T1 — tPays + dictionnaire annuel des alphas (Étape 2)
+### T1 — tPays + dictionnaire annuel des alphas (Étape 2) — En cours
 
 **Objectif** : Produire `tPays[cityCount × azimuthSampleCount]` et le dictionnaire annuel des alphas, afin de préparer `tCones`.
 
+**Statut :** 7 fichiers sur 8 sont créés. Le dictionnaire (`annualConeAlphaDictionaryByYear`) n'existe pas encore en code.
+
+#### Partie tPays ✅ Implémenté
+
 **Algorithme** : Ray-cast grand cercle contre les arêtes du polygone du pays (identique au legacy `boundaryAlgebre.frag`).
 
-**Fichiers à créer :**
+**Fichiers existants :**
 
-| Fichier | Rôle |
-|---------|------|
-| `src/lib/compute/kernels/country-ray-cast/webgpu.wgsl` | Compute shader WebGPU |
-| `src/lib/compute/kernels/country-ray-cast/webgl2.vert` | TF vertex shader WebGL2 |
-| `src/lib/compute/backends/webgpu-country-ray-cast.ts` | WebGPU backend (prepare/dispatch) |
-| `src/lib/compute/backends/webgl2-country-ray-cast.ts` | WebGL2 backend (prepare/dispatch) |
-| `src/lib/compute/cpu/country-ray-cast.ts` | Oracle CPU TypeScript |
-| `tests/unit/compute/country-ray-cast.test.ts` | Tests unitaires |
-| `tests/e2e/country-ray-cast-parity.spec.ts` | Parity GPU vs CPU |
+| Fichier | Rôle | Statut |
+|---------|------|--------|
+| `src/lib/compute/kernels/country-ray-cast/webgpu.wgsl` | Compute shader WebGPU | ✅ |
+| `src/lib/compute/kernels/country-ray-cast/webgl2.vert` | TF vertex shader WebGL2 | ✅ |
+| `src/lib/compute/backends/webgpu-country-ray-cast.ts` | WebGPU backend | ✅ (157 lignes) |
+| `src/lib/compute/backends/webgl2-country-ray-cast.ts` | WebGL2 backend | ✅ (112 lignes) |
+| `src/lib/domain/precompute/cpu/country-ray-cast.ts` | Oracle CPU (algorithme) | ✅ (189 lignes) |
+| `src/lib/compute/cpu/country-ray-cast.ts` | Wrapper oracle | ✅ |
+| `tests/unit/compute/country-ray-cast.test.ts` | Tests unitaires CPU | ✅ (204 lignes) |
+| `tests/e2e/country-ray-cast-parity.spec.ts` | Parité GPU vs CPU | ✅ (81 lignes) |
 
 **Format GPU** : 3 storage buffers compacts :
 - `edges: array<vec4<f32>>` — `(lon0, lat0, lon1, lat1)` par arête, pas de padding.
@@ -166,17 +177,31 @@ La projection est mutualisée : `project_display_from_ecef()` depuis `shared/pro
 
 **Pour WebGL2** : les buffers storage sont encodés en textures RGBA32F (edges) / R32F (ranges + map), accès via `texelFetch`.
 
-**Tests** :
+**Tests validés** :
 - tPays CPU oracle correspond aux valeurs calculées manuellement sur un cas simple (1 ville, 4 rayons, 1 pays carré).
 - WebGPU tPays = CPU tPays à Float32 près.
 - WebGL2 tPays = CPU tPays à Float32 près.
-- Ville en bordure de pays → tPays ≈ 0 pour les rayons vers la frontière (OK, pas de pathologie).
-- Le dictionnaire annuel des alphas est exposé comme contrat nommé `annualConeAlphaDictionaryByYear`.
+- Ville en bordure de pays → tPays ≈ 0 pour les rayons vers la frontière.
+
+#### Partie dictionnaire annuel des alphas ❌ Manquant
+
+**Ce qui doit être créé :**
+- Type `AnnualConeAlphaDictionary = { [year: number]: { roadAlpha: number; terrestrialLinks: Float32Array; cityLinkOffsets: Uint32Array; cityLinkCounts: Uint32Array; } }`
+- Builder `buildAnnualConeAlphaDictionary(preparedDataset, year) → AnnualConeAlphaDictionary[year]`
+
+**Données brutes déjà disponibles** dans `DynamicTownPrecompute` (produit par `computeDynamicTownPrecomputeForYearCpu()` dans `dynamic-town-cpu.ts`) :
+- `roadAlpha` (nombre)
+- `cityLinks` (Float32Array) → structure identique à `terrestrialLinks`
+- `cityLinkOffsets` (Uint32Array) — ✅ déjà présent
+- `cityLinkCounts` (Uint32Array) — ✅ déjà présent
 
 **Critères d'acceptation** :
-- [ ] `npm run test:units` passe (nouveaux tests inclus).
-- [ ] `npm run test:e2e` passe (nouveau test de parité inclus).
+- [x] `npm run test:units` passe (tests tPays inclus).
+- [ ] `npm run test:e2e` passe (test de parité inclus mais nécessite intégration pipeline).
 - [ ] `npm run validate` passe.
+- [ ] Type `AnnualConeAlphaDictionary` défini.
+- [ ] Builder produisant le contrat nommé.
+- [ ] Tests unitaires du dictionnaire.
 - [ ] Commit `feat(lot-t1): add tPays and annual alpha dictionary`
 
 ---

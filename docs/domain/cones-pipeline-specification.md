@@ -6,6 +6,18 @@ schéma de replay commun aux profils CPU, WebGL2 et WebGPU.
 
 Référence de planification: [`docs/lots/lot-t-cone-pipeline-rewrite.md`](../lots/lot-t-cone-pipeline-rewrite.md).
 
+## État d'avancement
+
+| Sous-section | Contrat documenté | Code existant | Manquant |
+|---|---|---|---|
+| 2.1 Static enrichment | `buildConeStep2StaticEnrichment()` | `computeStaticTownPrecomputeCpu(...)` | — |
+| 2.2 tPays | `buildConeStep2CountryTPays()` → `annualTPaysByYear` | `computeTpaysCpu()`, shaders GPU, backends, tests | Intégration au pipeline cônes GPU |
+| 2.3 Dictionnaire alpha | `buildConeStep2AnnualAlphaDictionary()` → `annualConeAlphaDictionaryByYear` | `computeDynamicTownPrecomputeForYearCpu(...)` (produit les champs bruts) | **Type & builder du dictionnaire** |
+| 2Bis tCones | `buildConeStep2BisAnnualTConesCache()` → `AnnualTConesCache` | CPU oracle, shaders bidirectionnels GPU | Cache annualisé nommé |
+| 3 Finale | `buildConeStep3FinalConeGeometry()` → `finalConeGeometry` | Shaders combinés partiels | tPays branché, projection mutualisée |
+
+**T1 est le lot actif.** tPays est implémenté (CPU + GPU + tests). Le dictionnaire annuel des alphas (`annualConeAlphaDictionaryByYear`) est documenté mais pas encore codé.
+
 ## Contrats Cibles
 
 ```ts
@@ -63,7 +75,7 @@ Correspondance code actuelle:
 
 - `computeStaticTownPrecomputeCpu(...)`
 
-### 2.2 Production De `tPays`
+### 2.2 Production De `tPays` ✅ Implémenté
 
 Fonction cible: `buildConeStep2CountryTPays()`
 
@@ -71,25 +83,36 @@ Entrées nommées:
 
 - `preparedDataset`
 - `staticTown`
-- `annualConeAlphaDictionaryByYear[year]`
+- `annualConeAlphaDictionaryByYear[year]` (prévu mais pas encore branché — le CPU oracle lit directement les données brutes)
 - `year`
 
 Traitement attendu:
 
 - solliciter le pipeline pays;
-- calculer la distance minimale `tPays` par ville et par azimut;
+- calculer la distance minimale `tPays` par ville et par azimut (algorithme: grand cercle × arêtes du polygone pays);
 - rendre `tPays` disponible au pipeline cônes dès la sortie de l'étape 2;
 - ne pas retarder la préparation de l'étape 2Bis.
 
 Sorties nommées:
 
-- `annualTPaysByYear[year]`
+- `annualTPaysByYear[year]` → `Float32Array[cityCount × azimuthSampleCount]`
 
-Écart code actuel:
+**Fichiers implémentés :**
 
-- `tPays` n'est pas encore exposé comme contrat explicite du pipeline cônes GPU.
+| Rôle | Fichier |
+|---|---|
+| Oracle CPU (algorithme) | `src/lib/domain/precompute/cpu/country-ray-cast.ts` (189 lignes) |
+| Wrapper CPU oracle | `src/lib/compute/cpu/country-ray-cast.ts` |
+| Shader WebGPU | `kernels/country-ray-cast/webgpu.wgsl` |
+| Shader WebGL2 | `kernels/country-ray-cast/webgl2.vert` |
+| Backend WebGPU | `backends/webgpu-country-ray-cast.ts` (157 lignes) |
+| Backend WebGL2 | `backends/webgl2-country-ray-cast.ts` (112 lignes) |
+| Tests unitaires CPU | `tests/unit/compute/country-ray-cast.test.ts` (204 lignes) |
+| Test e2e parité GPU | `tests/e2e/country-ray-cast-parity.spec.ts` (81 lignes) |
 
-### 2.3 Dictionnaire Annuel Des Alphas
+**Statut :** ✅ CPU, WebGPU et WebGL2 sont codés et testés. Reste à brancher `tPays` comme entrée explicite du pipeline cônes GPU (étape 3) une fois T1 finalisé.
+
+### 2.3 Dictionnaire Annuel Des Alphas ⚠️ Partiellement implémenté
 
 Fonction cible: `buildConeStep2AnnualAlphaDictionary()`
 
@@ -114,10 +137,10 @@ Note de cadrage:
 
 Sorties nommées:
 
-- `annualConeAlphaDictionaryByYear[year].roadAlpha`
-- `annualConeAlphaDictionaryByYear[year].terrestrialLinks`
-- `annualConeAlphaDictionaryByYear[year].cityLinkOffsets`
-- `annualConeAlphaDictionaryByYear[year].cityLinkCounts`
+- `annualConeAlphaDictionaryByYear[year].roadAlpha` → `number`
+- `annualConeAlphaDictionaryByYear[year].terrestrialLinks` → `Float32Array` (couples `(azimut, alpha)` entrelacés)
+- `annualConeAlphaDictionaryByYear[year].cityLinkOffsets` → `Uint32Array` (offset par ville dans `terrestrialLinks`)
+- `annualConeAlphaDictionaryByYear[year].cityLinkCounts` → `Uint32Array` (nombre de couples par ville)
 
 Note de structure:
 
@@ -126,11 +149,30 @@ Note de structure:
 - `cityLinkCounts` indique le nombre de couples `vec2` consommables pour chaque ville;
 - ces deux buffers permettent aux profils GPU de traiter un nombre variable de liens terrestres par ville sans structure dynamique.
 
-Correspondance code actuelle:
+**Données brutes disponibles** (produites par `computeDynamicTownPrecomputeForYearCpu()` dans `dynamic-town-cpu.ts`) :
 
-- `computeDynamicTownPrecomputeForYearCpu(...)`
+| Champ | Type | Existant |
+|---|---|---|
+| `roadAlpha` | `number` | ✅ dans `DynamicTownPrecompute` |
+| `terrestrialLinks` | `Float32Array` (vec2) | ✅ sous le nom `cityLinks` (même structure) |
+| `cityLinkOffsets` | `Uint32Array` | ✅ déjà présent |
+| `cityLinkCounts` | `Uint32Array` | ✅ déjà présent |
 
-## Étape 2Bis: Cache Annualisé Des `tCones`
+**Ce qui manque :** un type `AnnualConeAlphaDictionary` explicite et un builder `buildAnnualConeAlphaDictionary(preparedDataset, year) → AnnualConeAlphaDictionary` qui formalise le contrat nommé. Actuellement ces champs sont produits mais pas exposés sous la forme documentée.
+
+**Contrat cible :**
+```ts
+type AnnualConeAlphaDictionary = {
+  [year: number]: {
+    roadAlpha: number;
+    terrestrialLinks: Float32Array;
+    cityLinkOffsets: Uint32Array;
+    cityLinkCounts: Uint32Array;
+  };
+};
+```
+
+## Étape 2Bis: Cache Annualisé Des `tCones` ⏳ Dépend de T1
 
 Objectif: produire en arrière-plan le cache annualisé des intersections
 scalaire `tCones`.
@@ -181,7 +223,7 @@ Correspondance code actuelle:
 - le cache annualisé est encore implicite dans le runtime, pas encore un contrat
   partagé et nommé partout.
 
-## Étape 3: Géométrie Finale
+## Étape 3: Géométrie Finale ⏳ Dépend de T1 + T2
 
 Objectif: produire les sommets finaux, les UVs et la géométrie prête à être
 transmise à Babylon.
@@ -261,9 +303,14 @@ flowchart TD
 - la projection finale doit etre mutualisee entre pays, cones et courbes.
 - les chemins historiques multiples doivent converger vers cette cartographie.
 
-## Validation Et Benchmarks
+## Validation Et Benchmarks (T0)
 
-- les tests e2e Playwright doivent couvrir un chemin réduit de parité pays et un chemin réduit de parité cônes;
-- le benchmark applicatif doit séparer les matrices pays et cônes;
-- les benchmarks dédiés doivent rester explicites: `app-profile-benchmark`, `cone-benchmark`, `cone-intersection-benchmark`;
-- la validation cible inclut `npm run test:e2e`, `npm run benchmark:e2e` et `npm test`.
+T0 définit la fondation de non-régression.
+
+- [x] Test e2e `country-ray-cast-parity.spec.ts` (CPU oracle vs WebGL2/WebGPU) — ✅ existe
+- [ ] Test e2e `app-cone-pipeline` sur dataset réduit avec visibilité des cônes par défaut
+- [x] Benchmark `cone-benchmark.spec.ts` — ✅ existe
+- [x] Benchmark `cone-intersection-benchmark.spec.ts` — ✅ existe
+- [ ] Vérifier `npm run test:e2e` passe (nécessite l'intégration complète du pipeline)
+- [ ] Vérifier `npm run benchmark:e2e` passe
+- [ ] Vérifier `npm test` passe

@@ -5,6 +5,7 @@
 - Step 2 produces `annualConeAlphaDictionaryByYear` and `annualTPaysByYear`.
 - Step 2Bis produces `AnnualTConesCache[year]`.
 - Step 3 combines `tPays + tCones` with shared projection.
+- **Statut T1 :** `tPays` (CPU + GPU + tests) ✅ ; `annualConeAlphaDictionaryByYear` (type + builder) ❌ manquant.
 
 This document tracks the cone path from dataset ingestion to Babylon mesh
 consumption.

@@ -88,7 +88,7 @@ Not yet in place (the remaining work):
 - raw-cones stage (absent);
 - cone-intersections stage (absent);
 - final-cones stage (CPU placeholder only, not wired to GPU);
-- boundary raycast (absent);
+- boundary raycast (partially present: tPays CPU + GPU exist, `annualConeAlphaDictionaryByYear` missing);
 - final-curves and curve-geometry (CPU placeholder only, not wired to GPU);
 - cone and curve Babylon adapters;
 - annual warming for cones and curves (a `WarmingOrchestrator` class exists
@@ -302,13 +302,13 @@ the same dataset, and replay scheduling must keep that fan-out explicit.
 
 #### Lot T Delivery Chain
 
-| Lot | Input already implemented | Output produced | Depends on |
-|---|---|---|---|
-| T1 | `preparedDataset.yearlyRoadAlphaRadians`, static town invariants, country contours | `tPays` + annual alpha dictionary (`annualConeAlphaDictionaryByYear`) | none |
-| T2 | `tPays` + annual alpha dictionary | scalar `tCones` cache (`AnnualTConesCache`) | T1 |
-| T3 | `tPays` + `tCones` + shared projection helpers | final cone geometry + UVs + display positions | T1, T2 |
-| T4 | T3 outputs | CPU/WebGL2 conformity for final geometry | T1, T2, T3 |
-| T5 | T1-T4 outputs and legacy code paths | cleanup of dead shaders and dispatch paths | T1-T4 |
+| Lot | Input already implemented | Output produced | Depends on | Statut |
+|---|---|---|---|---|---|
+| T1 | `preparedDataset.yearlyRoadAlphaRadians`, static town invariants, country contours | `tPays` + annual alpha dictionary (`annualConeAlphaDictionaryByYear`) | none | ⏳ tPays ✅, dictionnaire ❌ |
+| T2 | `tPays` + annual alpha dictionary | scalar `tCones` cache (`AnnualTConesCache`) | T1 | ⏳ Bloqué par T1 |
+| T3 | `tPays` + `tCones` + shared projection helpers | final cone geometry + UVs + display positions | T1, T2 | ⏳ Bloqué par T1+T2 |
+| T4 | T3 outputs | CPU/WebGL2 conformity for final geometry | T1, T2, T3 | ⏳ Bloqué |
+| T5 | T1-T4 outputs and legacy code paths | cleanup of dead shaders and dispatch paths | T1-T4 | ⏳ Bloqué |
 
 - [ ] Keep dataset ingestion as the only entry point that can rebuild the full workspace snapshot.
 - [ ] Preserve the prepared dataset as the stable source for city indices, edge indices, and profile selection.

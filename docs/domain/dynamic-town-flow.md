@@ -36,6 +36,8 @@ invariants to the yearly state reused by cones and curves.
 - Road speed is the minimum allowed terrestrial speed for a year: slower terrestrial modes are reported as errors and clamped to Road speed before alpha computation.
 - When several terrestrial modes connect the same destination, keep the fastest speed, equivalently the minimum alpha.
 - The compact raw-cone payload is `roadAlpha + cityLinkOffsets + cityLinkCounts + terrestrialLinks`.
+- **T1 dépendance :** le dictionnaire `annualConeAlphaDictionaryByYear` formalise ces données comme contrat nommé pour T2/T3. Les champs bruts sont produits par `computeScientificDynamicTownPrecomputeForYearCpu()` ; le type + builder du dictionnaire reste à coder.
+- **tPays** (boundary raycast) est un autre livrable T1 : `computeTpaysCpu()` + GPU + tests, consommé par l'étape 3 (final cones).
 - Detailed checklist: [`docs/lots/scientific-dataset-enrichment-todolist.md`](../lots/scientific-dataset-enrichment-todolist.md).
 
 ## Files Involved

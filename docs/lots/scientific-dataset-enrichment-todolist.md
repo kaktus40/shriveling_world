@@ -186,3 +186,5 @@ Acceptance criteria:
 - [x] CPU profile works as a complete scientific backend.
 - [x] WebGL2/WebGPU outputs are validated against CPU oracle.
 - [x] Raw cone rendering uses the compact `toBabylon` data model.
+
+**Note T1 :** Les données brutes du dictionnaire (`roadAlpha`, `terrestrialLinks`/`cityLinks`, `cityLinkOffsets`, `cityLinkCounts`) sont produites et validées. Le contrat nommé `annualConeAlphaDictionaryByYear` (type + builder) reste à implémenter dans le code, bien que la spécification soit figée dans la documentation.
