@@ -17,6 +17,7 @@ import {
 	computeFinalConeUvsByteLength,
 	computeRawConeBufferByteLength,
 	computeCiseledConeBufferByteLength,
+	CONE_INTERSECTION_UNIFORM_FLOAT_COUNT,
 	buildConeFinalUniformBlock,
 	buildConeIntersectionUniformBlock,
 } from '../shared/final-cone-geometry';
@@ -52,9 +53,9 @@ interface WebGpuConeIntersectionsResources {
 	readonly shaderReadyPromise: Promise<void>;
 	readonly includeDebugMetadata: boolean;
 	readonly stabilityLimit: number;
-	readonly debugWinningNeighborStorage: StorageBuffer | null;
-	readonly debugWinningFaceStorage: StorageBuffer | null;
-	readonly debugTestedCountStorage: StorageBuffer | null;
+	readonly debugWinningNeighborStorage: StorageBuffer;
+	readonly debugWinningFaceStorage: StorageBuffer;
+	readonly debugTestedCountStorage: StorageBuffer;
 	cityCount: number;
 	azimuthSampleCount: number;
 	neighborLimit: number;
@@ -84,6 +85,11 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 
 	constructor(private readonly engine: WebGPUEngine) {}
 
+	private logIntersectionPhase(phase: string): void {
+		const debug = (globalThis as { __coneDebugIntersectionPhases?: boolean }).__coneDebugIntersectionPhases === true;
+		if (debug) console.log(`cone-intersections:${phase}`);
+	}
+
 	private createComputeShader(descriptor: {
 		name: string;
 		wgsl: string;
@@ -102,6 +108,7 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 				bindingsMapping: descriptor.bindingsMapping,
 				entryPoint: descriptor.entryPoint ?? 'main',
 				defines: descriptor.defines,
+				useExplicitComputePipelineLayout: true,
 			},
 		);
 		this.pipelineCache.set(cacheKey, cs);
@@ -144,7 +151,7 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 
 		const outputRawRimStorage = new StorageBuffer(
 			this.engine,
-			outputByteLength,
+			Math.max(32, Math.ceil(outputByteLength / 4) * 4),
 			Constants.BUFFER_CREATIONFLAG_STORAGE | Constants.BUFFER_CREATIONFLAG_READ | Constants.BUFFER_CREATIONFLAG_WRITE,
 			'raw-cones-output',
 		);
@@ -242,6 +249,7 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 		if (!cs.dispatch(Math.max(Math.ceil(rayCount / 64), 1), 1, 1)) {
 			throw new Error('WebGPU raw-cones dispatch failed');
 		}
+		await this.waitForGpuQueue();
 	}
 
 	// ═════════════════════════════════════════════════════════════════════════
@@ -282,50 +290,41 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 
 		const outputTConesStorage = new StorageBuffer(
 			this.engine,
-			computeCiseledConeBufferByteLength(cityCount, azimuthSampleCount),
+			Math.max(32, Math.ceil(computeCiseledConeBufferByteLength(cityCount, azimuthSampleCount) / 4) * 4),
 			Constants.BUFFER_CREATIONFLAG_STORAGE | Constants.BUFFER_CREATIONFLAG_READ | Constants.BUFFER_CREATIONFLAG_WRITE,
 			'intersections-tcones',
 		);
 
 		const uniformStorage = new StorageBuffer(
 			this.engine,
-			5 * Float32Array.BYTES_PER_ELEMENT,
+			CONE_INTERSECTION_UNIFORM_FLOAT_COUNT * Float32Array.BYTES_PER_ELEMENT,
 			Constants.BUFFER_CREATIONFLAG_STORAGE | Constants.BUFFER_CREATIONFLAG_WRITE,
 			'intersections-uniforms',
 		);
-		uniformStorage.update(new Float32Array(5));
+		uniformStorage.update(new Float32Array(CONE_INTERSECTION_UNIFORM_FLOAT_COUNT));
 
-		const rayByteCount = rayCount * Uint32Array.BYTES_PER_ELEMENT;
-		const debugWinningNeighborStorage = includeDebugMetadata
-			? this.createAndUploadStorage('intersections-debug-neighbor', new Uint32Array(rayCount))
-			: null;
-		const debugWinningFaceStorage = includeDebugMetadata
-			? this.createAndUploadStorage('intersections-debug-face', new Uint32Array(rayCount))
-			: null;
-		const debugTestedCountStorage = includeDebugMetadata
-			? this.createAndUploadStorage('intersections-debug-tested', new Uint32Array(rayCount))
-			: null;
+		const debugWinningNeighborStorage = this.createAndUploadStorage('intersections-debug-neighbor', new Uint32Array(rayCount));
+		const debugWinningFaceStorage = this.createAndUploadStorage('intersections-debug-face', new Uint32Array(rayCount));
+		const debugTestedCountStorage = this.createAndUploadStorage('intersections-debug-tested', new Uint32Array(rayCount));
 
 		const bindingsMapping: ComputeBindingMapping = {
-			city_matrices: { group: 0, binding: 0 },
-			raw_rim_ecef: { group: 0, binding: 1 },
-			overlap_candidates: { group: 0, binding: 2 },
-			overlap_candidate_counts: { group: 0, binding: 3 },
-			uniforms: { group: 0, binding: 4 },
-			t_cones: { group: 0, binding: 5 },
+			uniforms: { group: 0, binding: 0 },
+			city_matrices: { group: 0, binding: 1 },
+			raw_rim_ecef: { group: 0, binding: 2 },
+			t_cones: { group: 0, binding: 3 },
+			overlap_candidates: { group: 0, binding: 4 },
+			overlap_candidate_counts: { group: 0, binding: 5 },
 			pair_invariants: { group: 0, binding: 6 },
+			debug_winning_neighbor: { group: 0, binding: 7 },
+			debug_winning_face: { group: 0, binding: 8 },
+			debug_tested_count: { group: 0, binding: 9 },
 		};
-		if (includeDebugMetadata) {
-			bindingsMapping.debug_winning_neighbor = { group: 0, binding: 7 };
-			bindingsMapping.debug_winning_face = { group: 0, binding: 8 };
-			bindingsMapping.debug_tested_count = { group: 0, binding: 9 };
-		}
 
 		const computeShader = this.createComputeShader({
 			name: 'cone-intersections',
 			wgsl: coneIntersectionsShaderSource,
 			bindingsMapping,
-			defines: includeDebugMetadata ? ['#define DEBUG_INTERSECTION_METADATA'] : undefined,
+			defines: undefined,
 		});
 
 		const shaderReadyPromise = this.makeShaderReadyPromise(computeShader);
@@ -369,7 +368,7 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 
 		const rawRimStorage = new StorageBuffer(
 			this.engine,
-			rawRimEcef.byteLength,
+			Math.max(32, Math.ceil(rawRimEcef.byteLength / 4) * 4),
 			Constants.BUFFER_CREATIONFLAG_STORAGE | Constants.BUFFER_CREATIONFLAG_READ | Constants.BUFFER_CREATIONFLAG_WRITE,
 			'intersection-rawrim-dispatch',
 		);
@@ -379,29 +378,39 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 			buildConeIntersectionUniformBlock(r.cityCount, r.azimuthSampleCount, r.neighborLimit, r.stabilityLimit),
 		);
 
+		cs.setStorageBuffer('uniforms', r.uniformStorage);
 		cs.setStorageBuffer('city_matrices', r.matricesStorage);
 		cs.setStorageBuffer('raw_rim_ecef', rawRimStorage);
+		cs.setStorageBuffer('t_cones', r.outputTConesStorage);
 		cs.setStorageBuffer('overlap_candidates', r.candidatesStorage);
 		cs.setStorageBuffer('overlap_candidate_counts', r.candidateCountsStorage);
-		cs.setStorageBuffer('uniforms', r.uniformStorage);
-		cs.setStorageBuffer('t_cones', r.outputTConesStorage);
 		cs.setStorageBuffer('pair_invariants', r.invariantsStorage);
+		cs.setStorageBuffer('debug_winning_neighbor', r.debugWinningNeighborStorage);
+		cs.setStorageBuffer('debug_winning_face', r.debugWinningFaceStorage);
+		cs.setStorageBuffer('debug_tested_count', r.debugTestedCountStorage);
 
-		if (r.includeDebugMetadata && r.debugWinningNeighborStorage && r.debugWinningFaceStorage && r.debugTestedCountStorage) {
-			cs.setStorageBuffer('debug_winning_neighbor', r.debugWinningNeighborStorage);
-			cs.setStorageBuffer('debug_winning_face', r.debugWinningFaceStorage);
-			cs.setStorageBuffer('debug_tested_count', r.debugTestedCountStorage);
-		}
-
+		this.logIntersectionPhase('dispatch:start');
 		await r.shaderReadyPromise;
-
-		if (!cs.dispatch(Math.max(Math.ceil(rayCount / 64), 1), 1, 1)) {
+		const dispatchX = Math.max(Math.ceil(rayCount / 64), 1);
+		let dispatched = false;
+		for (let attempt = 0; attempt < 120 && !dispatched; attempt += 1) {
+			if (cs.dispatch(dispatchX, 1, 1)) {
+				dispatched = true;
+				break;
+			}
+			await new Promise<void>((resolve) => setTimeout(resolve, 250));
+		}
+		if (!dispatched) {
 			throw new Error('WebGPU cone-intersections dispatch failed');
 		}
+		await this.waitForGpuQueue();
+		this.logIntersectionPhase('dispatch:done');
 
 		const ciseledByteLength = computeCiseledConeBufferByteLength(r.cityCount, r.azimuthSampleCount);
+		this.logIntersectionPhase('readback:start');
 
 		const tConesData = await this.readStorageBuffer(r.outputTConesStorage, ciseledByteLength);
+		this.logIntersectionPhase('readback:done');
 
 		rawRimStorage.dispose();
 
@@ -409,7 +418,7 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 			tCones: new Float32Array(tConesData, 0, rayCount),
 		};
 
-		if (r.includeDebugMetadata && r.debugWinningNeighborStorage && r.debugWinningFaceStorage && r.debugTestedCountStorage) {
+		if (r.includeDebugMetadata) {
 			const neighborData = await this.readStorageBuffer(r.debugWinningNeighborStorage, rayCount * Uint32Array.BYTES_PER_ELEMENT);
 			const faceData = await this.readStorageBuffer(r.debugWinningFaceStorage, rayCount * Uint32Array.BYTES_PER_ELEMENT);
 			const testedData = await this.readStorageBuffer(r.debugTestedCountStorage, rayCount * Uint32Array.BYTES_PER_ELEMENT);
@@ -433,25 +442,33 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 			buildConeIntersectionUniformBlock(r.cityCount, r.azimuthSampleCount, r.neighborLimit, r.stabilityLimit),
 		);
 
+		cs.setStorageBuffer('uniforms', r.uniformStorage);
 		cs.setStorageBuffer('city_matrices', r.matricesStorage);
 		cs.setStorageBuffer('raw_rim_ecef', rawRimStorage);
+		cs.setStorageBuffer('t_cones', r.outputTConesStorage);
 		cs.setStorageBuffer('overlap_candidates', r.candidatesStorage);
 		cs.setStorageBuffer('overlap_candidate_counts', r.candidateCountsStorage);
-		cs.setStorageBuffer('uniforms', r.uniformStorage);
-		cs.setStorageBuffer('t_cones', r.outputTConesStorage);
 		cs.setStorageBuffer('pair_invariants', r.invariantsStorage);
+		cs.setStorageBuffer('debug_winning_neighbor', r.debugWinningNeighborStorage);
+		cs.setStorageBuffer('debug_winning_face', r.debugWinningFaceStorage);
+		cs.setStorageBuffer('debug_tested_count', r.debugTestedCountStorage);
 
-		if (r.includeDebugMetadata && r.debugWinningNeighborStorage && r.debugWinningFaceStorage && r.debugTestedCountStorage) {
-			cs.setStorageBuffer('debug_winning_neighbor', r.debugWinningNeighborStorage);
-			cs.setStorageBuffer('debug_winning_face', r.debugWinningFaceStorage);
-			cs.setStorageBuffer('debug_tested_count', r.debugTestedCountStorage);
-		}
-
+		this.logIntersectionPhase('dispatch:start');
 		await r.shaderReadyPromise;
-
-		if (!cs.dispatch(Math.max(Math.ceil(rayCount / 64), 1), 1, 1)) {
+		const dispatchX = Math.max(Math.ceil(rayCount / 64), 1);
+		let dispatched = false;
+		for (let attempt = 0; attempt < 120 && !dispatched; attempt += 1) {
+			if (cs.dispatch(dispatchX, 1, 1)) {
+				dispatched = true;
+				break;
+			}
+			await new Promise<void>((resolve) => setTimeout(resolve, 250));
+		}
+		if (!dispatched) {
 			throw new Error('WebGPU cone-intersections dispatch failed');
 		}
+		await this.waitForGpuQueue();
+		this.logIntersectionPhase('dispatch:done');
 	}
 
 	// ═════════════════════════════════════════════════════════════════════════
@@ -504,14 +521,14 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 
 		const outputGeometryStorage = new StorageBuffer(
 			this.engine,
-			geometryByteLength,
+			Math.max(32, Math.ceil(geometryByteLength / 4) * 4),
 			Constants.BUFFER_CREATIONFLAG_STORAGE | Constants.BUFFER_CREATIONFLAG_READ | Constants.BUFFER_CREATIONFLAG_WRITE,
 			'cone-final-geometry',
 		);
 
 		const outputUvsStorage = new StorageBuffer(
 			this.engine,
-			uvsByteLength,
+			Math.max(32, Math.ceil(uvsByteLength / 4) * 4),
 			Constants.BUFFER_CREATIONFLAG_STORAGE | Constants.BUFFER_CREATIONFLAG_READ | Constants.BUFFER_CREATIONFLAG_WRITE,
 			'cone-final-uvs',
 		);
@@ -573,6 +590,7 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 		if (!cs.dispatch(Math.max(Math.ceil(rayCount / 64), 1), 1, 1)) {
 			throw new Error('WebGPU final-cones dispatch failed');
 		}
+		await this.waitForGpuQueue();
 
 		const geometryByteLength = computeFinalConeGeometryByteLength(r.cityCount, r.azimuthSampleCount);
 		const uvsByteLength = computeFinalConeUvsByteLength(r.cityCount, r.azimuthSampleCount);
@@ -719,9 +737,9 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 		r.invariantsStorage.dispose();
 		r.outputTConesStorage.dispose();
 		r.uniformStorage.dispose();
-		r.debugWinningNeighborStorage?.dispose();
-		r.debugWinningFaceStorage?.dispose();
-		r.debugTestedCountStorage?.dispose();
+		r.debugWinningNeighborStorage.dispose();
+		r.debugWinningFaceStorage.dispose();
+		r.debugTestedCountStorage.dispose();
 		this.intersectionsResources = null;
 	}
 
@@ -744,9 +762,12 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 	// ═════════════════════════════════════════════════════════════════════════
 
 	private createStorageBuffer(name: string, byteLength: number, readable: boolean): StorageBuffer {
+		// WebGPU validation can require a larger binding size than the raw payload
+		// for small storage buffers, so keep every storage binding at least 32 bytes.
+		const paddedByteLength = Math.max(32, Math.ceil(byteLength / 4) * 4);
 		return new StorageBuffer(
 			this.engine,
-			byteLength,
+			paddedByteLength,
 			Constants.BUFFER_CREATIONFLAG_STORAGE |
 				Constants.BUFFER_CREATIONFLAG_WRITE |
 				(readable ? Constants.BUFFER_CREATIONFLAG_READ : 0),
@@ -766,6 +787,10 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 		return buf.slice(view.byteOffset, view.byteOffset + view.byteLength);
 	}
 
+	private async waitForGpuQueue(): Promise<void> {
+		await (this.engine as WebGPUEngine & { _device: GPUDevice })._device.queue.onSubmittedWorkDone();
+	}
+
 	private makeShaderReadyPromise(cs: ComputeShader): Promise<void> {
 		return cs.isReady()
 			? Promise.resolve()
@@ -778,14 +803,17 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 					};
 					cs.onError = (_effect, errors) => {
 						cs.onError = null;
-						if (!settled) { settled = true; reject(new Error(errors ?? 'Compute shader compilation failed')); }
+						if (!settled) {
+							settled = true;
+							reject(new Error(errors ?? 'Compute shader compilation failed'));
+						}
 					};
 					const poll = () => {
 						if (settled) return;
 						if (cs.isReady()) { done(); return; }
-						requestAnimationFrame(poll);
+						setTimeout(poll, 16);
 					};
-					requestAnimationFrame(poll);
+					setTimeout(poll, 0);
 				});
 	}
 }

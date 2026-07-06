@@ -148,6 +148,7 @@
 				replayCoordinator?.request(input);
 			},
 		});
+		(window as any).__appEvents = appEvents;
 		shellController = createAppShellController({
 			getSelectedDatasetKey: () => selectedDatasetKey,
 			setSelectedDatasetKey: (datasetKey) => {

@@ -75,8 +75,11 @@ instead of rebuilding the backend for every year or projection change.
 - the backend must follow the same persistence rule as WebGL2;
 - shader modules must validate cleanly before the profile is reported as
   available;
-- current WGSL validation issues remain a follow-up item and should be solved
-  before the profile is treated as production-ready in the browser.
+- reduced Deno parity coverage now exercises the cone kernels directly and
+  already caught a real WebGPU validation issue on small storage buffers;
+- the cone backend now uses an explicit compute pipeline layout and a 32-byte
+  floor for tiny storage buffers so those validation failures do not reappear on
+  reduced fixtures;
 - the backend should keep the device/context warm across successive frames and
   only rebuild when the profile changes or the route is disposed.
 - the stage/input replay matrix lives in
@@ -165,6 +168,10 @@ instead of rebuilding the backend for every year or projection change.
   - WebGL2 currently consumes the ciseled buffer produced in the same frame,
     so it benefits from persistence at the runtime level but not yet from a
     shared annual cache hand-off into `final-cones`;
+- the `rim_ecef` formula used by the annual cone path must stay identical
+  between the Step 2Bis intersection pass and the Step 3 final emission pass;
+  if a backend diverges, extract the formula into a shared helper before wiring
+  the final shader;
 - the target wiring is to make `final-cones` consume the warmed annual rim
   whenever it is available, and to fall back to the on-demand ciseled pass
   when the cache is missing;

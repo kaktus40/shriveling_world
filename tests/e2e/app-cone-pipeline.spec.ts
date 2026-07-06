@@ -70,4 +70,16 @@ test('cone pipeline runs and responds to year and projection changes', async ({ 
 
 	const afterProjectionCount = await coneDescriptorCount(page);
 	expect(afterProjectionCount).toBeGreaterThan(0);
+
+	const replayBeforeStability = await coneReplayCount(page);
+	await page.evaluate(() => (window as any).__appEvents?.setConeStabilityLimit(64));
+	await expect
+		.poll(async () => coneReplayCount(page), { timeout: 15_000 })
+		.toBeGreaterThan(replayBeforeStability);
+
+	const replayBeforeNeighbor = await coneReplayCount(page);
+	await page.evaluate(() => (window as any).__appEvents?.setConeNeighborLimit(12));
+	await expect
+		.poll(async () => coneReplayCount(page), { timeout: 15_000 })
+		.toBeGreaterThan(replayBeforeNeighbor);
 });

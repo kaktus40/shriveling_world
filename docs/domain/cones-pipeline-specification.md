@@ -14,11 +14,15 @@ Référence de planification: [`docs/lots/lot-t-cone-pipeline-rewrite.md`](../lo
 | 2.2 tPays | `buildConeStep2CountryTPays()` → `annualTPaysByYear` | `computeTpaysCpu()`, shaders GPU, backends, tests | ✅ |
 | 2.3 Dictionnaire alpha | `buildConeStep2AnnualAlphaDictionary()` → `annualConeAlphaDictionaryByYear` | `buildAnnualConeAlphaDictionary()`, `AnnualConeAlphaDictionaryEntry` | ✅ |
 | 2Bis tCones | `buildConeStep2BisAnnualTConesCache()` → `AnnualTConesCache` | CPU oracle, shaders bidirectionnels GPU | ✅ T2 terminé |
-| 3 Finale | `buildConeStep3FinalConeGeometry()` → `finalConeGeometry` | Shaders combinés partiels | ⏳ Dépend de T1+T2 |
+| 3 Finale | `buildConeStep3FinalConeGeometry()` → `finalConeGeometry` | Shaders combinés partiels | ⏳ Prochaine étape |
 
 **T1 est terminé ✅.** tPays (CPU + GPU + tests) et `annualConeAlphaDictionaryByYear` (type + builder + tests) sont implémentés.
 
 **T2 est terminé ✅.** `tCones` scalaire produit par les 3 profils. `stabilityLimit` et `neighborLimit` paramétrables utilisateur. Shaders combinés `combined-raw-intersections` supprimés (race condition entre workgroups).
+
+Validation complémentaire: le fixture Deno de parité confirme la conformité WebGPU/WebGL2 sur `raw-cones`, `cone-intersections` et la chaîne complète `raw-cones -> cone-intersections` sur un cas synthétique réduit. Le backend WebGPU a aussi été durci pour les petits buffers storage avec layout explicite et plancher de 32 bytes, afin d'éviter les faux échecs de validation WebGPU.
+
+**T3 est la suite logique ✅ à démarrer**: shader combiné `combined-raw-final`, projection mutualisée, `userScale` et sortie finale render-ready.
 
 ## Contrats Cibles
 
@@ -253,15 +257,17 @@ Entrées nommées:
 Traitement attendu:
 
 1. Identifier la ville et le rayon concerné.
-2. Calculer l'alpha du rayon concerné.
-3. Récupérer `tPays` et `tCones`.
-4. Déduire la limitation effective:
-- aucune limitation: `rim_ecef`;
-- limitation pays: min avec `tPays`;
-- limitation cônes: min avec `tCones`;
-- limitation pays et cônes: min(`tPays`, `tCones`).
-5. Convertir les coordonnées ECEF en coordonnées géodésiques pour produire les UVs.
-6. Appliquer la configuration de projection pour produire les coordonnées affichées.
+2. Reconstituer `rim_ecef` avec la même formule que T2Bis.
+3. Calculer `t_raw = length(rim_ecef - origin)`.
+4. Récupérer `tPays` et `tCones`.
+5. Déduire la limitation effective:
+- aucune limitation: `t = t_raw`;
+- limitation pays: `t = min(t_raw, tPays)`;
+- limitation cônes: `t = min(t_raw, tCones)`;
+- limitation pays et cônes: `t = min(t_raw, tPays, tCones)`.
+6. Reconstituer le rim final avec `origin + normalize(rim_ecef - origin) * t`.
+7. Convertir les coordonnées ECEF en coordonnées géodésiques pour produire les UVs.
+8. Appliquer la configuration de projection pour produire les coordonnées affichées.
 
 Sorties nommées:
 
@@ -277,6 +283,7 @@ Correspondance code actuelle:
 Écarts code actuels:
 
 - `tPays` n'est pas encore branché comme entrée réelle du pipeline cônes GPU.
+- `rim_ecef` doit être mutualisé si la formule diffère entre T2Bis et T3.
 - la projection finale n'est pas encore mutualisée dans un shader unique commun
   aux trois pipelines.
 

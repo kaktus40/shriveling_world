@@ -66,7 +66,24 @@ Refondre le pipeline de rendu des cônes pour :
 - [x] Vérifier : `npm run validate` passe
 - [x] Commit `feat(lot-t2): scalar tCones, configurable stabilityLimit + neighborLimit`
 
+**État réel constaté après reprise :**
+- `cone-intersections` WebGPU/WebGL2 reste en parité avec le CPU oracle sur le probe réduit.
+- le fixture Deno `tests/deno/cone-kernel-parity.test.ts` couvre maintenant `raw-cones`, `cone-intersections` et la chaîne complète `raw-cones -> cone-intersections` sur WebGPU vs WebGL2.
+- le backend WebGPU a été durci avec layout explicite et buffers storage arrondis à 32 bytes minimum pour éviter les faux échecs de validation sur les petits jeux de données.
+- Le probe dédié `benchmark/cone-intersections-probe.spec.ts` valide le dispatch/rachat du premier rayon et garde `tCones` scalar comme contrat.
+- Le chemin de secours CPU et les traces de quarantaine ont été retirés du flux normal.
+- Les configs Playwright/benchmark ciblent Brave Beta comme navigateur dédié de test.
+
 ### T3 — Combined raw+final WGSL (Étape 3)
+
+**Statut :** prochaine phase après stabilisation T2. Objectif = finaliser la fusion raw + final + projection en un seul dispatch WebGPU et fermer la cascade A/B/C/D.
+
+**Intention T3 :**
+- conserver `tPays` et `tCones` comme entrées séparées au shader final;
+- recalculer `rim_ecef` avant le choix de la restriction effective;
+- mutualiser la projection finale via `shared/projection/`;
+- introduire `userScale` dans le contrat final;
+- brancher `prepareCombinedRawFinal()` / `dispatchCombinedRawFinal()` côté WebGPU puis raccorder la pipeline unique.
 
 - [ ] Dépend de T1: `tPays`
 - [ ] Dépend de T2: `tCones`
@@ -239,16 +256,28 @@ La projection est mutualisée : `project_display_from_ecef()` depuis `shared/pro
 
 ### T3 — Combined raw+final WGSL (Étape 3)
 
-**Objectif** : Créer le shader unique `combined-raw-final/webgpu.wgsl` qui prend `(city_matrices, cities_dict, city_links, tPays, tCones, uniforms)` et produit `(positions projetées, UVs)`.
+**Objectif** : créer un shader final unique qui calcule d'abord `rim_ecef`, puis applique la restriction effective (`raw`, `country-only`, `cones-only`, `country-and-cones`) et enfin projette la géométrie vers Babylon.
 
-**Dépend de** : T1 (tPays prêt), T2 (tCones prêt), `shared/projection/webgpu.wgsl` (existant).
+**Dépend de** : T1 (`tPays` prêt), T2 (`tCones` prêt), `shared/projection/webgpu.wgsl` (existant).
+
+**Règle de conception** : la formule `rim_ecef` doit être strictement la même qu'en T2Bis. Si elle diverge entre les chemins, elle doit être extraite dans un helper partagé avant d'écrire le shader T3.
+
+**Ordre de calcul attendu** :
+
+1. reconstruire `rim_ecef`;
+2. calculer `t_raw = length(rim_ecef - origin)`;
+3. lire `tPays` et `tCones`;
+4. déterminer `t_effectif` selon `restrictionMode`;
+5. produire `final_rim = origin + normalize(rim_ecef - origin) * t_effectif`;
+6. appliquer la projection partagée et écrire les UVs.
 
 **Nouveaux fichiers :**
 
 | Fichier | Rôle |
 |---------|------|
 | `src/lib/compute/kernels/combined-raw-final/webgpu.wgsl` | Compute shader fusionné |
-| — | `combined-raw-final/webgl2.vert` existe déjà, à modifier |
+| `src/lib/compute/shared/cone-rim.ts` | Helper partagé pour la formule `rim_ecef` si elle n'est pas déjà mutualisée |
+| `src/lib/compute/kernels/combined-raw-final/webgl2.vert` | Vertex shader final à adapter |
 
 **Fichiers à modifier :**
 
@@ -260,6 +289,16 @@ La projection est mutualisée : `project_display_from_ecef()` depuis `shared/pro
 | `src/lib/pipeline/cone/types.ts` | Nouveaux types d'entrée/sortie. |
 | `src/lib/pipeline/cone/pipeline.ts` | Nouveau chemin unique Étape 3 (supprime cascade A/B/C/D provisoirement). |
 | `src/lib/application/app/events.ts` | Ajouter `userScale` event. |
+| `src/lib/application/app/cone-finalization.ts` | Brancher le nouveau contrat final et la persistance des paramètres. |
+
+**Entrées logiques** :
+
+- `annualConeAlphaDictionaryByYear[year]` : alpha annuel et liens terrestres.
+- `annualTPaysByYear[year]` : limitation pays annuelle.
+- `AnnualTConesCache[year]` : limitation cônes annuelle.
+- `staticTown.cityNed2EcefMatrices` : sommets et matrices ECEF/NED.
+- `staticTown.cityPairInvariants` + `overlapCandidates` + `overlapCandidateCounts` : sélection locale des voisins.
+- `projection` + `projectionSettings` + `userScale` : projection finale et mise à l'échelle.
 
 **Uniforms struct (WGSL)** :
 ```wgsl
@@ -284,6 +323,13 @@ struct CombinedUniforms {
 - `output_positions: array<vec4<f32>>` — `(x, y, z, 1)` du sommet projeté × `user_scale`.
 - `output_uvs: array<f32>` — apex UV (2) + rim UVs (2 par sample) par ville.
 
+**Restriction finale** :
+
+- `raw` → `t = t_raw`
+- `country-only` → `t = min(t_raw, tPays)`
+- `cones-only` → `t = min(t_raw, tCones)`
+- `country-and-cones` → `t = min(t_raw, tPays, tCones)`
+
 **Critères d'acceptation** :
 - [ ] 1 dispatch WebGPU remplace les 2 dispatches (raw + final) précédents.
 - [ ] Les positions projetées WebGPU correspondent à `projectAppEcefPoint()` CPU.
@@ -293,6 +339,19 @@ struct CombinedUniforms {
 - [ ] `npm run test:e2e` passe.
 - [ ] `npm run validate` passe.
 - [ ] Commit `feat(lot-t3): combined-raw-final WebGPU shader with mutualized projection`.
+
+**Checklist d'implémentation T3** :
+- [ ] Extraire la formule `rim_ecef` dans un helper partagé si elle diverge entre T2Bis et T3.
+- [ ] Brancher ce helper dans le calcul T2Bis et dans le shader T3.
+- [ ] Faire calculer `rim_ecef` avant le choix de la restriction effective.
+- [ ] Ajouter les entrées annuelles `tPays` et `tCones` au shader final.
+- [ ] Appliquer la restriction finale via `min(t_raw, tPays, tCones)` selon `restrictionMode`.
+- [ ] Mutualiser la projection finale via `shared/projection/`.
+- [ ] Ajouter `userScale` au contrat d'interface et au packing uniforme.
+- [ ] Brancher `combined-raw-final` dans `webgpu-cone.ts` et `webgl2-cone.ts`.
+- [ ] Mettre à jour `pipeline/cone/types.ts` et `pipeline/cone/pipeline.ts`.
+- [ ] Ajouter les tests e2e de parité et les vérifications de replay Step 3.
+- [ ] Relancer les benchmarks cone pour valider les durées et la conformité.
 
 ---
 

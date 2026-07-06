@@ -5,12 +5,12 @@
       {
         "name": "dataset-load",
         "pipeline": "app",
-        "durationMs": 311
+        "durationMs": 292
       },
       {
         "name": "static-town-precompute",
         "pipeline": "app",
-        "durationMs": 241
+        "durationMs": 223
       },
       {
         "name": "dynamic-town-precompute",
@@ -20,12 +20,12 @@
       {
         "name": "raw-cones-precompute",
         "pipeline": "cone",
-        "durationMs": 23
+        "durationMs": 21
       },
       {
         "name": "cone-intersections-precompute",
         "pipeline": "cone",
-        "durationMs": 3834
+        "durationMs": 3706
       },
       {
         "name": "final-cones-precompute",
@@ -62,27 +62,27 @@
       {
         "name": "dataset-load",
         "pipeline": "app",
-        "durationMs": 3801
+        "durationMs": 3392
       },
       {
         "name": "country-year-replay",
         "pipeline": "country",
-        "durationMs": 5140
+        "durationMs": 4685
       },
       {
         "name": "cone-year-replay",
         "pipeline": "cone",
-        "durationMs": 5140
+        "durationMs": 4685
       },
       {
         "name": "country-projection-replay",
         "pipeline": "country",
-        "durationMs": 819
+        "durationMs": 994
       },
       {
         "name": "cone-projection-replay",
         "pipeline": "cone",
-        "durationMs": 819
+        "durationMs": 994
       }
     ],
     "datasetKey": "World_1M",
@@ -104,8 +104,8 @@
     },
     "year": 1925,
     "projection": "Mercator → Winkel Tripel at 40%",
-    "countryReplayCount": 11,
-    "coneReplayCount": 8,
+    "countryReplayCount": 10,
+    "coneReplayCount": 7,
     "coneDescriptorCount": 498
   },
   {
@@ -114,27 +114,27 @@
       {
         "name": "dataset-load",
         "pipeline": "app",
-        "durationMs": 5486
+        "durationMs": 5861
       },
       {
         "name": "country-year-replay",
         "pipeline": "country",
-        "durationMs": 5263
+        "durationMs": 5514
       },
       {
         "name": "cone-year-replay",
         "pipeline": "cone",
-        "durationMs": 5263
+        "durationMs": 5514
       },
       {
         "name": "country-projection-replay",
         "pipeline": "country",
-        "durationMs": 892
+        "durationMs": 985
       },
       {
         "name": "cone-projection-replay",
         "pipeline": "cone",
-        "durationMs": 892
+        "durationMs": 985
       }
     ],
     "datasetKey": "World_1M",

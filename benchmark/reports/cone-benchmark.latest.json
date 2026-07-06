@@ -3,87 +3,22 @@
     "steps": [
       {
         "name": "dataset-load",
-        "durationMs": 288
-      },
-      {
-        "name": "static-precompute",
-        "durationMs": 226
-      },
-      {
-        "name": "dynamic-precompute",
-        "durationMs": 3
-      },
-      {
-        "name": "raw-cones",
-        "durationMs": 45
-      },
-      {
-        "name": "intersections",
-        "durationMs": 18614
-      },
-      {
-        "name": "final-cones",
-        "durationMs": 26
-      }
-    ],
-    "cityCount": 498,
-    "azimuthSampleCount": 72,
-    "datasetKey": "World_1M",
-    "inputs": {
-      "datasetKey": "World_1M",
-      "cityCount": 498,
-      "edgeCount": 2987,
-      "datasetYearCount": 111,
-      "testedYearCount": 5,
-      "testedYears": [
-        2026,
-        2027,
-        2028,
-        2029,
-        2030
-      ],
-      "angularPrecisionDeg": 5,
-      "azimuthSampleCount": 72,
-      "coneLengthMeters": 400000,
-      "sectorCount": 4,
-      "neighborLimit": 64,
-      "shape": "road",
-      "restrictionMode": "country-and-cones"
-    },
-    "profile": "cpu"
-  },
-  {
-    "steps": [
-      {
-        "name": "dataset-load",
-        "durationMs": 203
+        "durationMs": 637
       },
       {
         "name": "raw-prepare",
-        "durationMs": 11
+        "durationMs": 3
       },
       {
         "name": "raw-dispatch-readback",
-        "durationMs": 40
+        "durationMs": 172
       },
       {
         "name": "intersections-prepare",
-        "durationMs": 11
-      },
-      {
-        "name": "intersections-dispatch-readback",
-        "durationMs": 41
-      },
-      {
-        "name": "final-prepare",
-        "durationMs": 24
-      },
-      {
-        "name": "final-dispatch-readback",
-        "durationMs": 86
+        "durationMs": 3
       }
     ],
-    "cityCount": 498,
+    "cityCount": 0,
     "azimuthSampleCount": 72,
     "datasetKey": "World_1M",
     "inputs": {
@@ -107,125 +42,7 @@
       "shape": "complex",
       "restrictionMode": "country-and-cones"
     },
-    "maxUvError": 0.06210852158255875,
-    "maxRawRimError": 0.5,
-    "maxCiseledRimError": 400000.34375,
-    "maxIntersectionDistanceError": 0,
-    "metadataMatches": true,
-    "worst": {
-      "city": 272,
-      "k": 30,
-      "cpu": 0.0005775343161076307,
-      "gpu": 0.06268605589866638
-    },
-    "profile": "webgl2-fast"
-  },
-  {
-    "steps": [
-      {
-        "name": "dataset-load",
-        "durationMs": 255
-      },
-      {
-        "name": "combined-raw-intersections-prepare",
-        "durationMs": 14
-      },
-      {
-        "name": "combined-raw-intersections-dispatch-readback",
-        "durationMs": 81
-      },
-      {
-        "name": "final-prepare",
-        "durationMs": 14
-      },
-      {
-        "name": "final-dispatch-readback",
-        "durationMs": 74
-      }
-    ],
-    "cityCount": 498,
-    "azimuthSampleCount": 72,
-    "datasetKey": "World_1M",
-    "inputs": {
-      "datasetKey": "World_1M",
-      "cityCount": 498,
-      "edgeCount": 2987,
-      "datasetYearCount": 111,
-      "testedYearCount": 5,
-      "testedYears": [
-        2026,
-        2027,
-        2028,
-        2029,
-        2030
-      ],
-      "angularPrecisionDeg": 5,
-      "azimuthSampleCount": 72,
-      "coneLengthMeters": 400000,
-      "sectorCount": 4,
-      "neighborLimit": 64,
-      "shape": "complex",
-      "restrictionMode": "country-and-cones"
-    },
-    "maxUvError": 0.06210852158255875,
-    "maxRawRimError": 0.5,
-    "maxCiseledRimError": 400000.34375,
-    "maxIntersectionDistanceError": 0,
-    "metadataMatches": true,
-    "worst": {
-      "city": 272,
-      "k": 30,
-      "cpu": 0.0005775343161076307,
-      "gpu": 0.06268605589866638
-    },
-    "profile": "webgl2-combined-raw-inter"
-  },
-  {
-    "steps": [
-      {
-        "name": "dataset-load",
-        "durationMs": 296
-      },
-      {
-        "name": "combined-raw-final-prepare",
-        "durationMs": 9
-      },
-      {
-        "name": "combined-raw-final-dispatch-readback",
-        "durationMs": 38
-      }
-    ],
-    "cityCount": 498,
-    "azimuthSampleCount": 72,
-    "datasetKey": "World_1M",
-    "inputs": {
-      "datasetKey": "World_1M",
-      "cityCount": 498,
-      "edgeCount": 2987,
-      "datasetYearCount": 111,
-      "testedYearCount": 5,
-      "testedYears": [
-        2026,
-        2027,
-        2028,
-        2029,
-        2030
-      ],
-      "angularPrecisionDeg": 5,
-      "azimuthSampleCount": 72,
-      "coneLengthMeters": 400000,
-      "sectorCount": 4,
-      "neighborLimit": 64,
-      "shape": "complex",
-      "restrictionMode": "country-and-cones"
-    },
-    "maxUvError": 0.06210852158255875,
-    "worst": {
-      "city": 272,
-      "k": 30,
-      "cpu": 0.0005775343161076307,
-      "gpu": 0.06268605589866638
-    },
-    "profile": "webgl2-combined-raw-final"
+    "notes": "WebGPU intersections dispatch failed: intersections-dispatch timeout",
+    "profile": "webgpu"
   }
 ]

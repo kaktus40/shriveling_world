@@ -3,7 +3,6 @@ import {
 	computeStaticTownPrecomputeCpu,
 	computeDynamicTownPrecomputeForYearCpu,
 	computeRawConePrecomputeCpu,
-	ecefToUv,
 	CITY_PAIR_INVARIANT_STRIDE,
 	type StaticTownPrecompute,
 	type DynamicTownPrecompute,
@@ -12,6 +11,11 @@ import {
 } from '$lib/domain/precompute';
 import { runCpuConeIntersectionStage } from '$lib/compute/cpu/cone';
 import { encodeFinalConeRestrictionMode } from '$lib/compute/shared/final-cone-restriction';
+import {
+	buildFinalConeUvs,
+	extractCitySummitsEcefFromMatrices,
+	selectFinalConeRimSource,
+} from '$lib/compute/shared/final-cone-rim';
 import type { ConeGpuEngine } from '$lib/compute/backends/cone-compute-backend';
 import type { ConeFinalizationInputUniforms } from '$lib/compute/shared/final-cone-geometry';
 import { packCityMatricesColumns } from '$lib/compute/shared/final-cone-geometry';
@@ -54,102 +58,6 @@ function clearAzimuthSampleCountCache(): void {
 	azimuthSampleCountCache.clear();
 }
 
-// ── ECEF summit extraction ──────────────────────────────────────────────────
-
-function extractCitySummitsEcef(staticTown: StaticTownPrecompute, cityCount: number): Float32Array {
-	const m = staticTown.cityNed2EcefMatrices;
-	const summits = new Float32Array(cityCount * 3);
-	for (let i = 0; i < cityCount; i++) {
-		const matrixOffset = i * 16;
-		summits[i * 3] = m[matrixOffset + 12];
-		summits[i * 3 + 1] = m[matrixOffset + 13];
-		summits[i * 3 + 2] = m[matrixOffset + 14];
-	}
-	return summits;
-}
-
-// ── UV buffer builder ──────────────────────────────────────────────────────
-
-function buildFinalConeUvs(
-	cityCount: number,
-	azimuthSampleCount: number,
-	citySummitsEcef: Float32Array,
-	rimEcef: Float32Array,
-): Float32Array {
-	const uvs = new Float32Array(cityCount * (azimuthSampleCount + 1) * 2);
-	for (let cityIndex = 0; cityIndex < cityCount; cityIndex += 1) {
-		const summitOffset = cityIndex * 3;
-		const [apexU, apexV] = ecefToUv(
-			citySummitsEcef[summitOffset] ?? 0,
-			citySummitsEcef[summitOffset + 1] ?? 0,
-			citySummitsEcef[summitOffset + 2] ?? 0,
-		);
-		const baseUvOffset = cityIndex * (azimuthSampleCount + 1) * 2;
-		uvs[baseUvOffset] = apexU;
-		uvs[baseUvOffset + 1] = apexV;
-
-		for (let sampleIndex = 0; sampleIndex < azimuthSampleCount; sampleIndex += 1) {
-			const rimOffset = cityIndex * azimuthSampleCount * 4 + sampleIndex * 4;
-			const [rimU, rimV] = ecefToUv(
-				rimEcef[rimOffset] ?? 0,
-				rimEcef[rimOffset + 1] ?? 0,
-				rimEcef[rimOffset + 2] ?? 0,
-			);
-			uvs[baseUvOffset + (sampleIndex + 1) * 2] = rimU;
-			uvs[baseUvOffset + (sampleIndex + 1) * 2 + 1] = rimV;
-		}
-	}
-	return uvs;
-}
-
-// ── Rim source selector ────────────────────────────────────────────────────
-
-function selectConeRimSource(
-	coneIntersections: ConeIntersectionOraclePrecompute,
-	rawConeRimEcef: Float32Array,
-	citySummitsEcef: Float32Array,
-	restrictionMode: ConePipelineInput['restrictionMode'],
-): Float32Array {
-	const cityCount = coneIntersections.cityCount;
-	const azimuthSampleCount = coneIntersections.azimuthSampleCount;
-	const reconstruct = (tCones: Float32Array): Float32Array => {
-		const rim = new Float32Array(cityCount * azimuthSampleCount * 4);
-		for (let cityIndex = 0; cityIndex < cityCount; cityIndex += 1) {
-			const summitOffset = cityIndex * 3;
-			const sx = citySummitsEcef[summitOffset] ?? 0;
-			const sy = citySummitsEcef[summitOffset + 1] ?? 0;
-			const sz = citySummitsEcef[summitOffset + 2] ?? 0;
-			for (let sampleIndex = 0; sampleIndex < azimuthSampleCount; sampleIndex += 1) {
-				const rayIndex = cityIndex * azimuthSampleCount + sampleIndex;
-				const offset = rayIndex * 4;
-				const rawX = rawConeRimEcef[offset] ?? sx;
-				const rawY = rawConeRimEcef[offset + 1] ?? sy;
-				const rawZ = rawConeRimEcef[offset + 2] ?? sz;
-				const dx = rawX - sx;
-				const dy = rawY - sy;
-				const dz = rawZ - sz;
-				const length = Math.hypot(dx, dy, dz) || 1;
-				const t = tCones[rayIndex] ?? length;
-				rim[offset] = sx + (dx / length) * t;
-				rim[offset + 1] = sy + (dy / length) * t;
-				rim[offset + 2] = sz + (dz / length) * t;
-				rim[offset + 3] = 1;
-			}
-		}
-		return rim;
-	};
-
-	switch (restrictionMode) {
-		case 'raw':
-		case 'country-only':
-			return rawConeRimEcef;
-		case 'cones-only':
-		case 'country-and-cones':
-		default:
-			return reconstruct(coneIntersections.tCones);
-	}
-}
-
 // ── CPU geometry computation ───────────────────────────────────────────────
 
 async function computeConesGeometryCpu(
@@ -179,8 +87,8 @@ async function computeConesGeometryCpu(
 		runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown, 'oracle'),
 	);
 
-	const citySummitsEcef = extractCitySummitsEcef(staticTown, cityCount);
-	const selectedRim = selectConeRimSource(coneIntersections, rawCones.rawConeRimEcef, citySummitsEcef, input.restrictionMode);
+	const citySummitsEcef = extractCitySummitsEcefFromMatrices(staticTown.cityNed2EcefMatrices, cityCount);
+	const selectedRim = selectFinalConeRimSource(coneIntersections, rawCones.rawConeRimEcef, citySummitsEcef, input.restrictionMode);
 	const scale = input.ecefToAppScale;
 
 	const finalConeGeometry = new Float32Array(cityCount * azimuthSampleCount * 4);
@@ -302,16 +210,14 @@ async function computeConesGeometryGpu(
 			staticTown.overlapCandidateCounts,
 			cityPairInvariants,
 		);
+		const citySummitsEcef = extractCitySummitsEcefFromMatrices(staticTown.cityNed2EcefMatrices, cityCount);
 
-		const selectedRim =
-			restrictionMode === 'raw' || restrictionMode === 'country-only'
-				? rawOutput.rawConeRimEcef
-				: selectConeRimSource(
-					{ cityCount, azimuthSampleCount, tCones: intersectionOutput.tCones } as ConeIntersectionOraclePrecompute,
-					rawOutput.rawConeRimEcef,
-					extractCitySummitsEcef(staticTown, cityCount),
-					restrictionMode,
-				);
+		const selectedRim = selectFinalConeRimSource(
+			{ cityCount, azimuthSampleCount, tCones: intersectionOutput.tCones } as ConeIntersectionOraclePrecompute,
+			rawOutput.rawConeRimEcef,
+			citySummitsEcef,
+			restrictionMode,
+		);
 
 		await gpuEngine.prepareFinalCones(
 			cityCount,
@@ -324,7 +230,6 @@ async function computeConesGeometryGpu(
 
 		if (gpuOutput.finalConeUvs.length > 0) return gpuOutput;
 
-		const citySummitsEcef = extractCitySummitsEcef(staticTown, cityCount);
 		const finalConeUvs = buildFinalConeUvs(cityCount, azimuthSampleCount, citySummitsEcef, selectedRim);
 		return { finalConeGeometry: gpuOutput.finalConeGeometry, finalConeUvs };
 	}

@@ -13,9 +13,10 @@
         "docs:api": "typedoc",
 		"test": "npm run validate && npm run test:units && npm run test:e2e && npm run benchmark:e2e",
 		"test:units": "vitest run tests/unit",
+		"test:deno": "deno test --no-check --allow-read tests/deno/cone-kernel-parity.test.ts",
 		"test:integration": "vitest run tests/integration",
-        "test:e2e": "playwright test",
-        "benchmark:e2e": "playwright test --config ./playwright.benchmark.config.ts",
+		"test:e2e": "PLAYWRIGHT_BROWSER_PATH=/usr/bin/brave-beta playwright test",
+		"benchmark:e2e": "PLAYWRIGHT_BROWSER_PATH=/usr/bin/brave-beta playwright test --config ./playwright.benchmark.config.ts",
 		"validate": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json"
     },
     "dependencies": {

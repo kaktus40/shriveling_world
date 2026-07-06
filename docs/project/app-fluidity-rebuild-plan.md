@@ -75,6 +75,10 @@ Already in place:
 - country pipeline end to end: ingestion, preparation, geojson meshing, and a
   real `final-countries` GPU pass for both WebGPU and WebGL2, plus the CPU
   path;
+- cone pipeline T2 has reduced parity coverage in Deno: `raw-cones` WebGPU vs
+  WebGL2, `cone-intersections` WebGPU vs WebGL2, and the chained
+  `raw-cones -> cone-intersections` path all pass on a reduced synthetic
+  fixture;
 - synthetic country texture (earth map plus boundary overlay), one mesh per
   country, stable triangle indices and UVs injected once;
 - shared projection kernels (seven projections plus blend) for both WGSL and
@@ -85,8 +89,10 @@ Not yet in place (the remaining work):
 
 - static-town and dynamic-town wired into the runtime (the CPU oracle exists
   but is naive and is not connected to the GPU path);
-- raw-cones stage (absent);
-- cone-intersections stage (absent);
+- raw-cones stage (implemented for the cone pipeline, but not yet wired to the
+  final combined cone path);
+- cone-intersections stage (implemented for the cone pipeline, but still
+  awaiting the T3 final geometry fusion);
 - final-cones stage (CPU placeholder only, not wired to GPU);
 - boundary raycast (partially present: tPays CPU + GPU exist, `annualConeAlphaDictionaryByYear` missing);
 - final-curves and curve-geometry (CPU placeholder only, not wired to GPU);
@@ -306,7 +312,7 @@ the same dataset, and replay scheduling must keep that fan-out explicit.
 |---|---|---|---|---|---|---|
 | T1 | `preparedDataset.yearlyRoadAlphaRadians`, static town invariants, country contours | `tPays` + annual alpha dictionary (`annualConeAlphaDictionaryByYear`) | none | ✅ Terminé |
 | T2 | `tPays` + annual alpha dictionary | scalar `tCones` cache (`AnnualTConesCache`), `stabilityLimit` + `neighborLimit` user params | T1 | ✅ Terminé |
-| T3 | `tPays` + `tCones` + shared projection helpers | final cone geometry + UVs + display positions | T1, T2 | ⏳ Bloqué par T1+T2 |
+| T3 | `tPays` + `tCones` + shared projection helpers | final cone geometry + UVs + display positions | T1, T2 | ⏳ Prochaine étape |
 | T4 | T3 outputs | CPU/WebGL2 conformity for final geometry | T1, T2, T3 | ⏳ Bloqué |
 | T5 | T1-T4 outputs and legacy code paths | cleanup of dead shaders and dispatch paths | T1-T4 | ⏳ Bloqué |
 
@@ -317,6 +323,8 @@ the same dataset, and replay scheduling must keep that fan-out explicit.
 - [ ] Keep T1 responsible for `tPays` and the annual alpha dictionary required by `tCones`.
 - [ ] Keep T2 responsible for scalar `tCones` and the `stabilityLimit` replay boundary.
 - [ ] Keep T3 limited to final cone emission and projection mutualization.
+- [ ] In T3, compute `rim_ecef` before selecting the effective restriction, and reuse the same rim formula as Step 2Bis through a shared helper when needed.
+- [ ] T3 should start from the proven scalar `tCones` probe and extend the final geometry path, not re-open T2.
 - [ ] Preserve the oracle, bidirectional GPU walk, and benchmark contracts as comparable profiles.
 - [ ] Keep the boundary raycast contract separate from cone intersection heuristics.
 - [ ] Keep the final cone stage limited to render-ready vertex emission.

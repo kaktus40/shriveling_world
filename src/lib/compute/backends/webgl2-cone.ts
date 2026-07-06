@@ -13,6 +13,10 @@ import {
 	buildConeIntersectionUniformBlock,
 } from '../shared/final-cone-geometry';
 import {
+	buildFinalConeUvs,
+	extractCitySummitsEcefFromMatrices,
+} from '../shared/final-cone-rim';
+import {
 	createWebGl2Program,
 	readBackWebGl2Float32Buffer,
 	composeWebGl2ShaderSourceWithVersion,
@@ -24,17 +28,6 @@ import coneIntersectionsVertexWebGl2 from '$lib/compute/kernels/cone-intersectio
 import combinedRawFinalVertexWebGl2 from '$lib/compute/kernels/combined-raw-final/webgl2.vert?raw';
 
 const TF_MINIMAL_FRAGMENT = `#version 300 es\nprecision highp float;\nvoid main() { discard; }`;
-
-const TWO_PI = 6.283185307179586;
-const PI = 3.141592653589793;
-
-function ecefToUv(x: number, y: number, z: number): [number, number] {
-	const radius = Math.sqrt(x * x + y * y + z * z);
-	if (radius <= 0) return [0.5, 0.5];
-	const longitude = Math.atan2(-y, x);
-	const latitude = Math.asin(Math.max(-1, Math.min(1, z / radius)));
-	return [longitude / TWO_PI + 0.5, latitude / PI + 0.5];
-}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Raw cones resources
@@ -773,14 +766,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, cityCount * 4, 1, 0, gl.RGBA, gl.FLOAT, cityMatrices);
 		gl.bindTexture(gl.TEXTURE_2D, null);
 
-		// Extract summit ECEF from city matrices (translation column = indices 12,13,14)
-		const citySummitsEcef = new Float32Array(cityCount * 3);
-		for (let i = 0; i < cityCount; i++) {
-			const base = i * 16;
-			citySummitsEcef[i * 3] = cityMatrices[base + 12];
-			citySummitsEcef[i * 3 + 1] = cityMatrices[base + 13];
-			citySummitsEcef[i * 3 + 2] = cityMatrices[base + 14];
-		}
+		const citySummitsEcef = extractCitySummitsEcefFromMatrices(cityMatrices, cityCount);
 
 		// TF output 0: geometry (vec4 per ray)
 		const geometryOutputBuffer = this.createBuffer(geometryByteLength);
@@ -872,31 +858,12 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 			rayCount * 4,
 		);
 
-		const fullUvs = new Float32Array(r.cityCount * (r.azimuthSampleCount + 1) * 2);
 		const invScale = 1 / 3.092569184552592e-7;
-		for (let ci = 0; ci < r.cityCount; ci++) {
-			const summitBase = ci * 16;
-			const [apexU, apexV] = ecefToUv(
-				r.citySummitsEcef[ci * 3],
-				r.citySummitsEcef[ci * 3 + 1],
-				r.citySummitsEcef[ci * 3 + 2],
-			);
-			const apexBase = ci * (r.azimuthSampleCount + 1) * 2;
-			fullUvs[apexBase] = apexU;
-			fullUvs[apexBase + 1] = apexV;
-
-			for (let si = 0; si < r.azimuthSampleCount; si++) {
-				const go = (ci * r.azimuthSampleCount + si) * 4;
-				const [rimU, rimV] = ecefToUv(
-					geometryData[go] * invScale,
-					geometryData[go + 1] * invScale,
-					geometryData[go + 2] * invScale,
-				);
-				const rimDstBase = apexBase + 2 + si * 2;
-				fullUvs[rimDstBase] = rimU;
-				fullUvs[rimDstBase + 1] = rimV;
-			}
+		const geometryEcef = new Float32Array(geometryData.length);
+		for (let i = 0; i < geometryData.length; i += 1) {
+			geometryEcef[i] = geometryData[i] * invScale;
 		}
+		const fullUvs = buildFinalConeUvs(r.cityCount, r.azimuthSampleCount, r.citySummitsEcef, geometryEcef);
 
 		return { finalConeGeometry: geometryData, finalConeUvs: fullUvs };
 	}
@@ -1015,30 +982,13 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 			gl, gl.ARRAY_BUFFER, r.geometryOutputBuffer, rayCount * 4,
 		);
 
-		const fullUvs = new Float32Array(r.cityCount * (r.azimuthSampleCount + 1) * 2);
 		const invScale = 1 / 3.092569184552592e-7;
-		for (let ci = 0; ci < r.cityCount; ci++) {
-			const [apexU, apexV] = ecefToUv(
-				cityMatrices[ci * 16 + 12],
-				cityMatrices[ci * 16 + 13],
-				cityMatrices[ci * 16 + 14],
-			);
-			const apexBase = ci * (r.azimuthSampleCount + 1) * 2;
-			fullUvs[apexBase] = apexU;
-			fullUvs[apexBase + 1] = apexV;
-
-			for (let si = 0; si < r.azimuthSampleCount; si++) {
-				const go = (ci * r.azimuthSampleCount + si) * 4;
-				const [rimU, rimV] = ecefToUv(
-					geometryData[go] * invScale,
-					geometryData[go + 1] * invScale,
-					geometryData[go + 2] * invScale,
-				);
-				const rimDstBase = apexBase + 2 + si * 2;
-				fullUvs[rimDstBase] = rimU;
-				fullUvs[rimDstBase + 1] = rimV;
-			}
+		const geometryEcef = new Float32Array(geometryData.length);
+		for (let i = 0; i < geometryData.length; i += 1) {
+			geometryEcef[i] = geometryData[i] * invScale;
 		}
+		const citySummitsEcef = extractCitySummitsEcefFromMatrices(cityMatrices, r.cityCount);
+		const fullUvs = buildFinalConeUvs(r.cityCount, r.azimuthSampleCount, citySummitsEcef, geometryEcef);
 
 		return { finalConeGeometry: geometryData, finalConeUvs: fullUvs };
 	}
@@ -1138,6 +1088,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 			u_rawRimEcef: gl.getUniformLocation(program, 'u_rawRimEcef'),
 			u_overlapCandidates: gl.getUniformLocation(program, 'u_overlapCandidates'),
 			u_overlapCandidateCounts: gl.getUniformLocation(program, 'u_overlapCandidateCounts'),
+			u_pairInvariants: gl.getUniformLocation(program, 'u_pairInvariants'),
 			u_uniforms: gl.getUniformLocation(program, 'u_uniforms'),
 			u_rawRimTextureSize: gl.getUniformLocation(program, 'u_rawRimTextureSize'),
 			u_stabilityLimit: gl.getUniformLocation(program, 'u_stabilityLimit'),

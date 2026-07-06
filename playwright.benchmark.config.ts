@@ -2,7 +2,15 @@ import { existsSync } from 'node:fs';
 
 import { defineConfig, devices } from '@playwright/test';
 
-const chromeExecutablePath = ['/usr/bin/google-chrome-stable', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find((path) => existsSync(path));
+const chromeExecutablePath = [
+	process.env.PLAYWRIGHT_BROWSER_PATH,
+	process.env.PLAYWRIGHT_BROWSER_BINARY,
+	'/usr/bin/brave-beta',
+	'/usr/bin/google-chrome-stable',
+	'/usr/bin/google-chrome',
+	'/usr/bin/chromium',
+	'/usr/bin/chromium-browser',
+].find((path) => existsSync(path));
 
 if (!chromeExecutablePath) {
 	throw new Error('No Chrome executable found for benchmark runs');
@@ -18,6 +26,7 @@ export default defineConfig({
 	forbidOnly: !!process.env.CI,
 	retries: process.env.CI ? 1 : 0,
 	workers: 1,
+	timeout: 180_000,
 	reporter: 'list',
 	use: { baseURL, trace: 'on-first-retry' },
 	projects: [
@@ -30,12 +39,13 @@ export default defineConfig({
 					executablePath: chromeExecutablePath,
 					args: [
 						'--no-sandbox',
-						'--ozone-platform=x11',
-						'--enable-unsafe-webgpu',
+						'--enable-webgl',
 						'--ignore-gpu-blocklist',
+						'--enable-unsafe-webgpu',
+						'--ozone-platform=x11',
 						'--use-gl=angle',
 						'--use-angle=vulkan',
-						'--enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan,WebGPU,UnsafeWebGPU',
+						'--enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan',
 					],
 				},
 			},

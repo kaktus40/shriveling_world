@@ -7,92 +7,52 @@
   "shape": "road",
   "runs": [
     {
-      "params": {
-        "cityCount": 250,
-        "azimuthSampleCount": 36,
-        "neighborLimit": 32
-      },
-      "oracleDurationMs": 305,
-      "blockPrunedDurationMs": 1395,
-      "maxCiseledRimError": 0,
-      "blockPrunedFaster": false
+      "cityCount": 250,
+      "azimuthSampleCount": 36,
+      "neighborLimit": 32,
+      "oracleDurationMs": 308
     },
     {
-      "params": {
-        "cityCount": 250,
-        "azimuthSampleCount": 72,
-        "neighborLimit": 32
-      },
-      "oracleDurationMs": 1100,
-      "blockPrunedDurationMs": 4267,
-      "maxCiseledRimError": 0,
-      "blockPrunedFaster": false
+      "cityCount": 250,
+      "azimuthSampleCount": 72,
+      "neighborLimit": 32,
+      "oracleDurationMs": 997
     },
     {
-      "params": {
-        "cityCount": 250,
-        "azimuthSampleCount": 180,
-        "neighborLimit": 32
-      },
-      "oracleDurationMs": 6185,
-      "blockPrunedDurationMs": 19482,
-      "maxCiseledRimError": 0,
-      "blockPrunedFaster": false
+      "cityCount": 250,
+      "azimuthSampleCount": 180,
+      "neighborLimit": 32,
+      "oracleDurationMs": 5927
     },
     {
-      "params": {
-        "cityCount": 250,
-        "azimuthSampleCount": 360,
-        "neighborLimit": 32
-      },
-      "oracleDurationMs": 26320,
-      "blockPrunedDurationMs": 61664,
-      "maxCiseledRimError": 0,
-      "blockPrunedFaster": false
+      "cityCount": 250,
+      "azimuthSampleCount": 360,
+      "neighborLimit": 32,
+      "oracleDurationMs": 25957
     },
     {
-      "params": {
-        "cityCount": 250,
-        "azimuthSampleCount": 36,
-        "neighborLimit": 100
-      },
-      "oracleDurationMs": 809,
-      "blockPrunedDurationMs": 3627,
-      "maxCiseledRimError": 0,
-      "blockPrunedFaster": false
+      "cityCount": 250,
+      "azimuthSampleCount": 36,
+      "neighborLimit": 100,
+      "oracleDurationMs": 801
     },
     {
-      "params": {
-        "cityCount": 250,
-        "azimuthSampleCount": 72,
-        "neighborLimit": 100
-      },
-      "oracleDurationMs": 3011,
-      "blockPrunedDurationMs": 12427,
-      "maxCiseledRimError": 0,
-      "blockPrunedFaster": false
+      "cityCount": 250,
+      "azimuthSampleCount": 72,
+      "neighborLimit": 100,
+      "oracleDurationMs": 3228
     },
     {
-      "params": {
-        "cityCount": 250,
-        "azimuthSampleCount": 180,
-        "neighborLimit": 100
-      },
-      "oracleDurationMs": 18239,
-      "blockPrunedDurationMs": 56223,
-      "maxCiseledRimError": 0,
-      "blockPrunedFaster": false
+      "cityCount": 250,
+      "azimuthSampleCount": 180,
+      "neighborLimit": 100,
+      "oracleDurationMs": 19664
     },
     {
-      "params": {
-        "cityCount": 250,
-        "azimuthSampleCount": 360,
-        "neighborLimit": 100
-      },
-      "oracleDurationMs": 71218,
-      "blockPrunedDurationMs": 193011,
-      "maxCiseledRimError": 0,
-      "blockPrunedFaster": false
+      "cityCount": 250,
+      "azimuthSampleCount": 360,
+      "neighborLimit": 100,
+      "oracleDurationMs": 76752
     }
   ],
   "parameterGrid": {
@@ -109,6 +69,5 @@
       32,
       100
     ]
-  },
-  "crossoverPoints": []
+  }
 }

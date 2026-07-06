@@ -1,0 +1,122 @@
+import { expect, test } from '@playwright/test';
+
+test('cone intersections WebGPU probe', async ({ page }) => {
+	test.setTimeout(180_000);
+	page.on('console', (msg) => {
+		if (msg.type() === 'log') console.log(`[browser] ${msg.text()}`);
+	});
+
+	await page.goto('/app', { waitUntil: 'load', timeout: 60_000 });
+
+	const result = await page.evaluate(async () => {
+		const status: Record<string, unknown> = { phases: [] as string[] };
+		const phases = status.phases as string[];
+		const addPhase = (phase: string) => phases.push(phase);
+		(globalThis as { __coneDebugIntersectionPhases?: boolean }).__coneDebugIntersectionPhases = true;
+
+		try {
+			const {
+				loadAppDataset,
+			} = await import('/src/lib/application/app/load-reduced-dataset.ts');
+			const { createBabylonEngine } = await import('/src/lib/compute/backends/engine-factory.ts');
+			const { WebGpuConeGpuEngine } = await import('/src/lib/compute/backends/webgpu-cone.ts');
+			const {
+				computeStaticTownPrecomputeCpu,
+				computeDynamicTownPrecomputeForYearCpu,
+				computeRawConePrecomputeCpu,
+			} = await import('/src/lib/domain/precompute/index.ts');
+			const { runCpuConeIntersectionStage } = await import('/src/lib/compute/cpu/cone.ts');
+			const { packCityMatricesColumns } = await import('/src/lib/compute/shared/final-cone-geometry.ts');
+
+			addPhase('dataset-load:start');
+			const dataset = await loadAppDataset('demo-reduced');
+			addPhase('dataset-load:done');
+
+			const year = dataset.yearValues[0] ?? 0;
+			const staticTown = computeStaticTownPrecomputeCpu(dataset, { sectorCount: 4, neighborLimit: 12 });
+			const dynamicTown = computeDynamicTownPrecomputeForYearCpu(dataset, staticTown, year);
+			const azimuthSampleCount = 18;
+			const rawCones = computeRawConePrecomputeCpu(staticTown, dynamicTown, {
+				shape: 'complex',
+				azimuthSampleCount,
+				coneLengthMeters: 400_000,
+				attenuationRadians: 0.2617993878,
+			});
+			const intersectionsCpu = runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown, 'oracle');
+			const cityMatrices = packCityMatricesColumns(staticTown, dataset.cities.length);
+			const compactInvariants = (() => {
+				const cc = dataset.cities.length;
+				const nl = staticTown.overlapCandidates.length / cc;
+				const inv = new Float32Array(cc * nl * 2);
+				for (let a = 0; a < cc; a += 1) {
+					for (let ni = 0; ni < nl; ni += 1) {
+						const b = staticTown.overlapCandidates[a * nl + ni];
+						if (b === 0xffffffff) continue;
+						const po = (a * cc + b) * 4;
+						inv[(a * nl + ni) * 2] = staticTown.cityPairInvariants[po];
+						inv[(a * nl + ni) * 2 + 1] = staticTown.cityPairInvariants[po + 1];
+					}
+				}
+				return inv;
+			})();
+
+			addPhase('engine:start');
+			const canvas = document.createElement('canvas');
+			canvas.width = 64;
+			canvas.height = 64;
+			document.body.appendChild(canvas);
+			try {
+				const handle = await Promise.race([
+					createBabylonEngine('webgpu', canvas),
+					new Promise((_, reject) => setTimeout(() => reject(new Error('webgpu engine init timeout')), 30_000)),
+				]);
+				const coneEngine = new WebGpuConeGpuEngine(handle.engine);
+				addPhase('raw-prepare:start');
+				await coneEngine.prepareRawCones(dataset.cities.length, azimuthSampleCount, 400_000);
+				addPhase('raw-prepare:done');
+				const rawGpu = await coneEngine.dispatchRawCones(
+					cityMatrices,
+					dynamicTown.roadAlpha,
+					dynamicTown.citiesDict,
+					dynamicTown.cityLinks,
+					0.2617993878,
+				);
+
+				addPhase('intersections-prepare:start');
+				await coneEngine.prepareConeIntersections(dataset.cities.length, azimuthSampleCount, staticTown.overlapCandidates.length / dataset.cities.length, { includeDebugMetadata: false, stabilityLimit: 32 });
+				addPhase('intersections-prepare:done');
+				addPhase('intersections-dispatch:start');
+				const intersectionsGpu = await Promise.race([
+					coneEngine.dispatchConeIntersections(
+						cityMatrices,
+						rawGpu.rawConeRimEcef,
+						staticTown.overlapCandidates,
+						staticTown.overlapCandidateCounts,
+						compactInvariants,
+					),
+					new Promise((_, reject) => setTimeout(() => reject(new Error('cone intersections dispatch timeout')), 30_000)),
+				]);
+				addPhase('intersections-dispatch:done');
+				coneEngine.dispose();
+				handle.dispose();
+				canvas.remove();
+
+				const delta = Math.max(
+					0,
+					Math.abs((intersectionsCpu.tCones[0] ?? 0) - ((intersectionsGpu as { tCones: Float32Array }).tCones[0] ?? 0)),
+				);
+				return { success: true, phases, delta };
+			} catch (error) {
+				canvas.remove();
+				return { success: false, phases, error: error instanceof Error ? error.message : String(error) };
+			}
+		} catch (error) {
+			return { success: false, phases, error: error instanceof Error ? error.message : String(error) };
+		}
+	});
+
+	expect(result.success, JSON.stringify(result)).toBe(true);
+	if (result.success) {
+		expect(result.delta).toBeLessThan(0.5);
+	}
+});

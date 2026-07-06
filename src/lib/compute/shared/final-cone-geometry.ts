@@ -63,6 +63,9 @@ export function buildConeIntersectionUniformBlock(
 		azimuthSampleCount,
 		neighborLimit,
 		stabilityLimit,
+		0,
+		0,
+		0,
 	]);
 }
 
@@ -102,7 +105,7 @@ export function buildConeFinalUniformBlock(
 }
 
 export const CONE_RAW_UNIFORM_FLOAT_COUNT = 4;
-export const CONE_INTERSECTION_UNIFORM_FLOAT_COUNT = 5;
+export const CONE_INTERSECTION_UNIFORM_FLOAT_COUNT = 8;
 export const CONE_FINAL_UNIFORM_FLOAT_COUNT = 24;
 
 export const RAW_CONE_RIM_BYTES_PER_RAY = 4 * Float32Array.BYTES_PER_ELEMENT;

@@ -1,10 +1,25 @@
+import { existsSync } from 'node:fs';
 import { defineConfig, devices } from '@playwright/test';
+
+const chromeExecutablePath = [
+	process.env.PLAYWRIGHT_BROWSER_PATH,
+	process.env.PLAYWRIGHT_BROWSER_BINARY,
+	'/usr/bin/brave-beta',
+	'/usr/bin/google-chrome-stable',
+	'/usr/bin/google-chrome',
+	'/usr/bin/chromium',
+	'/usr/bin/chromium-browser',
+].find((path) => existsSync(path));
+
+if (!chromeExecutablePath) {
+	throw new Error('No Chrome executable found for GPU tests');
+}
 
 const port = 4175;
 const baseURL = `http://127.0.0.1:${port}`;
 
 export default defineConfig({
-	testDir: './tests',
+	testDir: './tests/e2e-webgpu',
 	outputDir: '/tmp/shriveling_world_playwright-gpu-results',
 	fullyParallel: false,
 	retries: 0,
@@ -15,17 +30,18 @@ export default defineConfig({
 		{
 			name: 'gpu',
 			use: {
-				headless: false,
+				...devices['Desktop Chrome'],
 				launchOptions: {
-					executablePath: '/usr/bin/brave',
+					executablePath: chromeExecutablePath,
 					args: [
 						'--no-sandbox',
-						'--ozone-platform=x11',
-						'--enable-unsafe-webgpu',
+						'--enable-webgl',
 						'--ignore-gpu-blocklist',
+						'--enable-unsafe-webgpu',
+						'--ozone-platform=x11',
 						'--use-gl=angle',
 						'--use-angle=vulkan',
-						'--enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan,WebGPU,UnsafeWebGPU',
+						'--enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan',
 					],
 				},
 			},

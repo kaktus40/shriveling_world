@@ -239,7 +239,7 @@ async function benchmarkCpuOracle(page: Page): Promise<ProfileBenchmarkReport> {
 			computeStaticTownPrecomputeCpu,
 		} = await importModule('/src/lib/domain/precompute/cpu/index.ts');
 		const { runCpuConeIntersectionStage } = await importModule('/src/lib/compute/cpu/cone.ts');
-		const { extractCitySummitsEcef } = await importModule('/src/lib/compute/shared/final-cone-geometry.ts');
+		const { extractCitySummitsEcefFromMatrices } = await importModule('/src/lib/compute/shared/final-cone-rim.ts');
 
 		const steps: BenchmarkStep[] = [];
 
@@ -294,7 +294,7 @@ async function benchmarkCpuOracle(page: Page): Promise<ProfileBenchmarkReport> {
 			intersections,
 			rawCones,
 			6_371_000,
-			extractCitySummitsEcef(staticTown, dataset.cities.length),
+			extractCitySummitsEcefFromMatrices(staticTown.cityNed2EcefMatrices, dataset.cities.length),
 			'country-and-cones',
 			{ begin: 0, end: 0, percent: 0 },
 		);

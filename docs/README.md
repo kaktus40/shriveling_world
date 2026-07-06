@@ -24,6 +24,7 @@ The active planning item is the cone pipeline rewrite. The canonical project ove
 The active delivery references are:
 
 - [Lot T — Cone Pipeline Rewrite](lots/lot-t-cone-pipeline-rewrite.md)
+- [Lot U — Reprise des tests et benchmarks T2](lots/lot-u-tests-and-benchmarks-reprise.md)
 - [Dataset To Render Flow](runtime/dataflow-dataset-to-render.md)
 
 Canonical folder indices:

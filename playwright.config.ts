@@ -3,7 +3,15 @@ import { defineConfig, devices } from '@playwright/test';
 
 const port = 4173;
 const baseURL = `http://127.0.0.1:${port}`;
-const chromeExecutablePath = ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find((path) => existsSync(path));
+const browserExecutablePath = [
+	process.env.PLAYWRIGHT_BROWSER_PATH,
+	process.env.PLAYWRIGHT_BROWSER_BINARY,
+	'/usr/bin/brave-beta',
+	'/usr/bin/google-chrome-stable',
+	'/usr/bin/google-chrome',
+	'/usr/bin/chromium',
+	'/usr/bin/chromium-browser',
+].find((path) => existsSync(path));
 
 export default defineConfig({
 	testDir: './tests/e2e',
@@ -15,33 +23,38 @@ export default defineConfig({
 	reporter: 'list',
 	use: {
 		baseURL,
-		trace: 'on-first-retry'
+		trace: 'on-first-retry',
 	},
 	projects: [
 		{
 			name: 'chrome',
 			use: {
 				...devices['Desktop Chrome'],
-				...(chromeExecutablePath
+				headless: false,
+				...(browserExecutablePath
 					? {
-							launchOptions: {
-								executablePath: chromeExecutablePath,
-								args: [
-									'--no-sandbox',
-									'--enable-webgl',
-									'--ignore-gpu-blocklist',
-									'--enable-unsafe-webgpu'
-								]
-							}
-						}
-					: {})
-			}
-		}
+						launchOptions: {
+							executablePath: browserExecutablePath,
+							args: [
+								'--no-sandbox',
+								'--enable-webgl',
+								'--ignore-gpu-blocklist',
+								'--enable-unsafe-webgpu',
+								'--ozone-platform=x11',
+								'--use-gl=angle',
+								'--use-angle=vulkan',
+								'--enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan',
+							],
+						},
+					}
+					: {}),
+			},
+		},
 	],
 	webServer: {
 		command: `node ./node_modules/vite/bin/vite.js dev --host 127.0.0.1 --port ${port} --configLoader runner`,
 		url: baseURL,
 		reuseExistingServer: !process.env.CI,
-		timeout: 120_000
-	}
+		timeout: 120_000,
+	},
 });
