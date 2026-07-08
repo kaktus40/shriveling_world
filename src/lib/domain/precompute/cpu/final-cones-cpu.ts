@@ -35,6 +35,22 @@ export function computeFinalConesPrecomputeCpu(
 		finalConeGeometry[index] = (projectionAdjusted[index] ?? 0) * restrictionWeight;
 	}
 
+	// Compute UVs to match GPU output: (cityCount * (azimuthSampleCount + 1) * 2)
+	const cityCount = input.tMin.length / 360; // Assuming azimuthSampleCount = 360
+	const azimuthSampleCount = 360;
+	const finalConeUvs = new Float32Array(cityCount * (azimuthSampleCount + 1) * 2);
+	for (let ci = 0; ci < cityCount; ci++) {
+		const offset = ci * (azimuthSampleCount + 1) * 2;
+		// Apex UV
+		finalConeUvs[offset] = 0.5;
+		finalConeUvs[offset + 1] = 0;
+		// Rim UVs
+		for (let ai = 0; ai < azimuthSampleCount; ai++) {
+			finalConeUvs[offset + 2 + ai * 2] = (ai / azimuthSampleCount) * 2 - 1;
+			finalConeUvs[offset + 3 + ai * 2] = 1;
+		}
+	}
+
 	return {
 		datasetKey,
 		year,
@@ -42,5 +58,6 @@ export function computeFinalConesPrecomputeCpu(
 		restrictionMode,
 		finalConeGeometry,
 		tMin: input.tMin,
+		finalConeUvs,
 	};
 }

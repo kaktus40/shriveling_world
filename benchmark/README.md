@@ -1,6 +1,6 @@
 # Playwright Benchmarks
 
-This folder stores Playwright benchmark tests and generated analysis reports.
+This folder stores generated analysis reports and benchmark outputs.
 
 The interactive analysis page lives at `/benchmark` in the app and lets you
 pick one or more datasets before running the benchmark and inspecting the
@@ -13,14 +13,21 @@ Generated files:
 - `benchmark/reports/app-profile-benchmark.latest.md`
 - `benchmark/reports/app-profile-benchmark.latest.html`
 
-The benchmark suite measures the larger `World_1M` dataset flow in `app`
-across the three compute profiles (CPU oracle, WebGL2, WebGPU) and records:
+The Playwright benchmark suite measures the larger `World_1M` dataset flow in
+`app` across the three compute profiles (CPU oracle, WebGL2, WebGPU) and
+records:
 
 - dataset load time;
 - country finalization time (CPU only);
 - year replay time;
 - projection replay time;
 - country replay count sanity checks.
+
+Phase 2 synthetic cone timing is reported separately in:
+
+- `benchmark/reports/phase2-synthetic-cone-benchmark.latest.json`
+- `benchmark/reports/phase2-synthetic-cone-benchmark.latest.md`
+- `benchmark/reports/phase2-synthetic-cone-benchmark.latest.html`
 
 The HTML report is the recommended entry point for analysis because it groups
 the results by profile, compares step timings, and can be opened directly from
@@ -29,11 +36,14 @@ the `benchmark/reports` folder.
 ## Running
 
 ```sh
-# Chrome (default — the only supported browser)
+# Chrome / Brave benchmark suite
 npm run benchmark:e2e
 
 # Explicit project
 npx playwright test --config playwright.benchmark.config.ts --project=chrome-benchmark
+
+# Phase 2 synthetic cone timing only
+npm run benchmark:phase2
 ```
 
 Requires a running X11 display and a Vulkan-capable Chrome installation.

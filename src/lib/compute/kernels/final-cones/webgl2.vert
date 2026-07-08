@@ -37,6 +37,7 @@ void main() {
 	int vertexIndex = gl_VertexID;
 	int totalRays = int(u_uniforms.x);
 	if (vertexIndex >= totalRays) {
+		gl_Position = vec4(0.0);
 		gl_PointSize = 1.0;
 		return;
 	}
@@ -49,6 +50,7 @@ void main() {
 	int sampleIndex = vertexIndex % azimuthSampleCount;
 
 	if (cityIndex >= cityCount || sampleIndex >= azimuthSampleCount) {
+		gl_Position = vec4(0.0);
 		gl_PointSize = 1.0;
 		return;
 	}
@@ -63,5 +65,6 @@ void main() {
 
 	vec2 rimUv = ecefToUv(scaled.x, scaled.y, scaled.z);
 	outRimUv = rimUv;
+	gl_Position = vec4(0.0);
 	gl_PointSize = 1.0;
 }

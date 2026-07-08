@@ -1,0 +1,141 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Country-NE",
+        "countryCode": 0
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              0.5,
+              0.5
+            ],
+            [
+              179.5,
+              0.5
+            ],
+            [
+              179.5,
+              90
+            ],
+            [
+              0.5,
+              90
+            ],
+            [
+              0.5,
+              0.5
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Country-NW",
+        "countryCode": 1
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -179.5,
+              0.5
+            ],
+            [
+              -0.5,
+              0.5
+            ],
+            [
+              -0.5,
+              90
+            ],
+            [
+              -179.5,
+              90
+            ],
+            [
+              -179.5,
+              0.5
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Country-SE",
+        "countryCode": 2
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              0.5,
+              -89.5
+            ],
+            [
+              179.5,
+              -89.5
+            ],
+            [
+              179.5,
+              -0.5
+            ],
+            [
+              0.5,
+              -0.5
+            ],
+            [
+              0.5,
+              -89.5
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Country-SW",
+        "countryCode": 3
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -179.5,
+              -89.5
+            ],
+            [
+              -0.5,
+              -89.5
+            ],
+            [
+              -0.5,
+              -0.5
+            ],
+            [
+              -179.5,
+              -0.5
+            ],
+            [
+              -179.5,
+              -89.5
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

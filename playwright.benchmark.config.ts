@@ -20,7 +20,8 @@ const port = 4174;
 const baseURL = `http://127.0.0.1:${port}`;
 
 export default defineConfig({
-	testDir: './benchmark',
+	testDir: './tests/e2e/benchmarks',
+	testMatch: ['**/*-benchmark.spec.ts'],
 	outputDir: '/tmp/shriveling_world_playwright-benchmark-results',
 	fullyParallel: false,
 	forbidOnly: !!process.env.CI,

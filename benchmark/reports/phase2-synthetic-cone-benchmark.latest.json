@@ -1,0 +1,1828 @@
+{
+  "datasetKey": "synthetic-5000",
+  "cityCount": 5000,
+  "edgeCount": 175065,
+  "yearCount": 20,
+  "years": [
+    2000,
+    2004,
+    2008,
+    2012,
+    2016
+  ],
+  "angularPrecisionDeg": 1,
+  "azimuthSampleCount": 360,
+  "neighborLimit": 100,
+  "coneLengthMeters": 1000000,
+  "coneLengths": [
+    1000000,
+    3000000,
+    6000000
+  ],
+  "shape": "complex",
+  "restrictionMode": "country-and-cones",
+  "attenuationRadians": 0.2617993878,
+  "runs": [
+    {
+      "mode": "heuristic",
+      "profileLabel": "heuristic SL32",
+      "year": 2000,
+      "coneLengthMeters": 1000000,
+      "stabilityLimit": 32,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 20
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3540
+        },
+        {
+          "name": "intersections",
+          "durationMs": 157
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 517
+        }
+      ],
+      "totalDurationMs": 4234
+    },
+    {
+      "mode": "heuristic",
+      "profileLabel": "heuristic SL32",
+      "year": 2004,
+      "coneLengthMeters": 1000000,
+      "stabilityLimit": 32,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 18
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3495
+        },
+        {
+          "name": "intersections",
+          "durationMs": 75
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 498
+        }
+      ],
+      "totalDurationMs": 4086
+    },
+    {
+      "mode": "heuristic",
+      "profileLabel": "heuristic SL32",
+      "year": 2008,
+      "coneLengthMeters": 1000000,
+      "stabilityLimit": 32,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 19
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3672
+        },
+        {
+          "name": "intersections",
+          "durationMs": 75
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 534
+        }
+      ],
+      "totalDurationMs": 4300
+    },
+    {
+      "mode": "heuristic",
+      "profileLabel": "heuristic SL32",
+      "year": 2012,
+      "coneLengthMeters": 1000000,
+      "stabilityLimit": 32,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 16
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3521
+        },
+        {
+          "name": "intersections",
+          "durationMs": 125
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 488
+        }
+      ],
+      "totalDurationMs": 4150
+    },
+    {
+      "mode": "heuristic",
+      "profileLabel": "heuristic SL32",
+      "year": 2016,
+      "coneLengthMeters": 1000000,
+      "stabilityLimit": 32,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 16
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3346
+        },
+        {
+          "name": "intersections",
+          "durationMs": 113
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 547
+        }
+      ],
+      "totalDurationMs": 4022
+    },
+    {
+      "mode": "heuristic",
+      "profileLabel": "heuristic SL50",
+      "year": 2000,
+      "coneLengthMeters": 1000000,
+      "stabilityLimit": 50,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 8
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3407
+        },
+        {
+          "name": "intersections",
+          "durationMs": 85
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 480
+        }
+      ],
+      "totalDurationMs": 3980
+    },
+    {
+      "mode": "heuristic",
+      "profileLabel": "heuristic SL50",
+      "year": 2004,
+      "coneLengthMeters": 1000000,
+      "stabilityLimit": 50,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3099
+        },
+        {
+          "name": "intersections",
+          "durationMs": 119
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 518
+        }
+      ],
+      "totalDurationMs": 3743
+    },
+    {
+      "mode": "heuristic",
+      "profileLabel": "heuristic SL50",
+      "year": 2008,
+      "coneLengthMeters": 1000000,
+      "stabilityLimit": 50,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 8
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3188
+        },
+        {
+          "name": "intersections",
+          "durationMs": 82
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 454
+        }
+      ],
+      "totalDurationMs": 3732
+    },
+    {
+      "mode": "heuristic",
+      "profileLabel": "heuristic SL50",
+      "year": 2012,
+      "coneLengthMeters": 1000000,
+      "stabilityLimit": 50,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3412
+        },
+        {
+          "name": "intersections",
+          "durationMs": 114
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 470
+        }
+      ],
+      "totalDurationMs": 4003
+    },
+    {
+      "mode": "heuristic",
+      "profileLabel": "heuristic SL50",
+      "year": 2016,
+      "coneLengthMeters": 1000000,
+      "stabilityLimit": 50,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3337
+        },
+        {
+          "name": "intersections",
+          "durationMs": 85
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 455
+        }
+      ],
+      "totalDurationMs": 3884
+    },
+    {
+      "mode": "heuristic",
+      "profileLabel": "heuristic SL360",
+      "year": 2000,
+      "coneLengthMeters": 1000000,
+      "stabilityLimit": 360,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3263
+        },
+        {
+          "name": "intersections",
+          "durationMs": 116
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 534
+        }
+      ],
+      "totalDurationMs": 3920
+    },
+    {
+      "mode": "heuristic",
+      "profileLabel": "heuristic SL360",
+      "year": 2004,
+      "coneLengthMeters": 1000000,
+      "stabilityLimit": 360,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3416
+        },
+        {
+          "name": "intersections",
+          "durationMs": 90
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 437
+        }
+      ],
+      "totalDurationMs": 3950
+    },
+    {
+      "mode": "heuristic",
+      "profileLabel": "heuristic SL360",
+      "year": 2008,
+      "coneLengthMeters": 1000000,
+      "stabilityLimit": 360,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3416
+        },
+        {
+          "name": "intersections",
+          "durationMs": 115
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 510
+        }
+      ],
+      "totalDurationMs": 4048
+    },
+    {
+      "mode": "heuristic",
+      "profileLabel": "heuristic SL360",
+      "year": 2012,
+      "coneLengthMeters": 1000000,
+      "stabilityLimit": 360,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3470
+        },
+        {
+          "name": "intersections",
+          "durationMs": 123
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 510
+        }
+      ],
+      "totalDurationMs": 4110
+    },
+    {
+      "mode": "heuristic",
+      "profileLabel": "heuristic SL360",
+      "year": 2016,
+      "coneLengthMeters": 1000000,
+      "stabilityLimit": 360,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3233
+        },
+        {
+          "name": "intersections",
+          "durationMs": 116
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 486
+        }
+      ],
+      "totalDurationMs": 3842
+    },
+    {
+      "mode": "exhaustive",
+      "profileLabel": "exhaustive SL360",
+      "year": 2000,
+      "coneLengthMeters": 1000000,
+      "stabilityLimit": 360,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 6
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3414
+        },
+        {
+          "name": "intersections",
+          "durationMs": 125
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 483
+        }
+      ],
+      "totalDurationMs": 4028
+    },
+    {
+      "mode": "exhaustive",
+      "profileLabel": "exhaustive SL360",
+      "year": 2004,
+      "coneLengthMeters": 1000000,
+      "stabilityLimit": 360,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3212
+        },
+        {
+          "name": "intersections",
+          "durationMs": 76
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 523
+        }
+      ],
+      "totalDurationMs": 3818
+    },
+    {
+      "mode": "exhaustive",
+      "profileLabel": "exhaustive SL360",
+      "year": 2008,
+      "coneLengthMeters": 1000000,
+      "stabilityLimit": 360,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3258
+        },
+        {
+          "name": "intersections",
+          "durationMs": 128
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 486
+        }
+      ],
+      "totalDurationMs": 3879
+    },
+    {
+      "mode": "exhaustive",
+      "profileLabel": "exhaustive SL360",
+      "year": 2012,
+      "coneLengthMeters": 1000000,
+      "stabilityLimit": 360,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3269
+        },
+        {
+          "name": "intersections",
+          "durationMs": 77
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 490
+        }
+      ],
+      "totalDurationMs": 3843
+    },
+    {
+      "mode": "exhaustive",
+      "profileLabel": "exhaustive SL360",
+      "year": 2016,
+      "coneLengthMeters": 1000000,
+      "stabilityLimit": 360,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3438
+        },
+        {
+          "name": "intersections",
+          "durationMs": 86
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 491
+        }
+      ],
+      "totalDurationMs": 4022
+    },
+    {
+      "mode": "heuristic",
+      "profileLabel": "heuristic SL32",
+      "year": 2000,
+      "coneLengthMeters": 3000000,
+      "stabilityLimit": 32,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3240
+        },
+        {
+          "name": "intersections",
+          "durationMs": 119
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 498
+        }
+      ],
+      "totalDurationMs": 3864
+    },
+    {
+      "mode": "heuristic",
+      "profileLabel": "heuristic SL32",
+      "year": 2004,
+      "coneLengthMeters": 3000000,
+      "stabilityLimit": 32,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3470
+        },
+        {
+          "name": "intersections",
+          "durationMs": 87
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 490
+        }
+      ],
+      "totalDurationMs": 4054
+    },
+    {
+      "mode": "heuristic",
+      "profileLabel": "heuristic SL32",
+      "year": 2008,
+      "coneLengthMeters": 3000000,
+      "stabilityLimit": 32,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3383
+        },
+        {
+          "name": "intersections",
+          "durationMs": 75
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 477
+        }
+      ],
+      "totalDurationMs": 3942
+    },
+    {
+      "mode": "heuristic",
+      "profileLabel": "heuristic SL32",
+      "year": 2012,
+      "coneLengthMeters": 3000000,
+      "stabilityLimit": 32,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3516
+        },
+        {
+          "name": "intersections",
+          "durationMs": 85
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 494
+        }
+      ],
+      "totalDurationMs": 4102
+    },
+    {
+      "mode": "heuristic",
+      "profileLabel": "heuristic SL32",
+      "year": 2016,
+      "coneLengthMeters": 3000000,
+      "stabilityLimit": 32,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3249
+        },
+        {
+          "name": "intersections",
+          "durationMs": 113
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 537
+        }
+      ],
+      "totalDurationMs": 3906
+    },
+    {
+      "mode": "heuristic",
+      "profileLabel": "heuristic SL50",
+      "year": 2000,
+      "coneLengthMeters": 3000000,
+      "stabilityLimit": 50,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3452
+        },
+        {
+          "name": "intersections",
+          "durationMs": 88
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 550
+        }
+      ],
+      "totalDurationMs": 4097
+    },
+    {
+      "mode": "heuristic",
+      "profileLabel": "heuristic SL50",
+      "year": 2004,
+      "coneLengthMeters": 3000000,
+      "stabilityLimit": 50,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3527
+        },
+        {
+          "name": "intersections",
+          "durationMs": 118
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 472
+        }
+      ],
+      "totalDurationMs": 4124
+    },
+    {
+      "mode": "heuristic",
+      "profileLabel": "heuristic SL50",
+      "year": 2008,
+      "coneLengthMeters": 3000000,
+      "stabilityLimit": 50,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3211
+        },
+        {
+          "name": "intersections",
+          "durationMs": 82
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 489
+        }
+      ],
+      "totalDurationMs": 3789
+    },
+    {
+      "mode": "heuristic",
+      "profileLabel": "heuristic SL50",
+      "year": 2012,
+      "coneLengthMeters": 3000000,
+      "stabilityLimit": 50,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3278
+        },
+        {
+          "name": "intersections",
+          "durationMs": 118
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 481
+        }
+      ],
+      "totalDurationMs": 3884
+    },
+    {
+      "mode": "heuristic",
+      "profileLabel": "heuristic SL50",
+      "year": 2016,
+      "coneLengthMeters": 3000000,
+      "stabilityLimit": 50,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 8
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3307
+        },
+        {
+          "name": "intersections",
+          "durationMs": 125
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 499
+        }
+      ],
+      "totalDurationMs": 3939
+    },
+    {
+      "mode": "heuristic",
+      "profileLabel": "heuristic SL360",
+      "year": 2000,
+      "coneLengthMeters": 3000000,
+      "stabilityLimit": 360,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3398
+        },
+        {
+          "name": "intersections",
+          "durationMs": 120
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 531
+        }
+      ],
+      "totalDurationMs": 4056
+    },
+    {
+      "mode": "heuristic",
+      "profileLabel": "heuristic SL360",
+      "year": 2004,
+      "coneLengthMeters": 3000000,
+      "stabilityLimit": 360,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3250
+        },
+        {
+          "name": "intersections",
+          "durationMs": 88
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 440
+        }
+      ],
+      "totalDurationMs": 3785
+    },
+    {
+      "mode": "heuristic",
+      "profileLabel": "heuristic SL360",
+      "year": 2008,
+      "coneLengthMeters": 3000000,
+      "stabilityLimit": 360,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3244
+        },
+        {
+          "name": "intersections",
+          "durationMs": 79
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 480
+        }
+      ],
+      "totalDurationMs": 3810
+    },
+    {
+      "mode": "heuristic",
+      "profileLabel": "heuristic SL360",
+      "year": 2012,
+      "coneLengthMeters": 3000000,
+      "stabilityLimit": 360,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3276
+        },
+        {
+          "name": "intersections",
+          "durationMs": 127
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 537
+        }
+      ],
+      "totalDurationMs": 3947
+    },
+    {
+      "mode": "heuristic",
+      "profileLabel": "heuristic SL360",
+      "year": 2016,
+      "coneLengthMeters": 3000000,
+      "stabilityLimit": 360,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3561
+        },
+        {
+          "name": "intersections",
+          "durationMs": 73
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 538
+        }
+      ],
+      "totalDurationMs": 4179
+    },
+    {
+      "mode": "exhaustive",
+      "profileLabel": "exhaustive SL360",
+      "year": 2000,
+      "coneLengthMeters": 3000000,
+      "stabilityLimit": 360,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3255
+        },
+        {
+          "name": "intersections",
+          "durationMs": 130
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 484
+        }
+      ],
+      "totalDurationMs": 3876
+    },
+    {
+      "mode": "exhaustive",
+      "profileLabel": "exhaustive SL360",
+      "year": 2004,
+      "coneLengthMeters": 3000000,
+      "stabilityLimit": 360,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3267
+        },
+        {
+          "name": "intersections",
+          "durationMs": 76
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 546
+        }
+      ],
+      "totalDurationMs": 3896
+    },
+    {
+      "mode": "exhaustive",
+      "profileLabel": "exhaustive SL360",
+      "year": 2008,
+      "coneLengthMeters": 3000000,
+      "stabilityLimit": 360,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3477
+        },
+        {
+          "name": "intersections",
+          "durationMs": 129
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 480
+        }
+      ],
+      "totalDurationMs": 4093
+    },
+    {
+      "mode": "exhaustive",
+      "profileLabel": "exhaustive SL360",
+      "year": 2012,
+      "coneLengthMeters": 3000000,
+      "stabilityLimit": 360,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3312
+        },
+        {
+          "name": "intersections",
+          "durationMs": 116
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 530
+        }
+      ],
+      "totalDurationMs": 3965
+    },
+    {
+      "mode": "exhaustive",
+      "profileLabel": "exhaustive SL360",
+      "year": 2016,
+      "coneLengthMeters": 3000000,
+      "stabilityLimit": 360,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3574
+        },
+        {
+          "name": "intersections",
+          "durationMs": 91
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 480
+        }
+      ],
+      "totalDurationMs": 4152
+    },
+    {
+      "mode": "heuristic",
+      "profileLabel": "heuristic SL32",
+      "year": 2000,
+      "coneLengthMeters": 6000000,
+      "stabilityLimit": 32,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3270
+        },
+        {
+          "name": "intersections",
+          "durationMs": 80
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 521
+        }
+      ],
+      "totalDurationMs": 3878
+    },
+    {
+      "mode": "heuristic",
+      "profileLabel": "heuristic SL32",
+      "year": 2004,
+      "coneLengthMeters": 6000000,
+      "stabilityLimit": 32,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3422
+        },
+        {
+          "name": "intersections",
+          "durationMs": 85
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 537
+        }
+      ],
+      "totalDurationMs": 4051
+    },
+    {
+      "mode": "heuristic",
+      "profileLabel": "heuristic SL32",
+      "year": 2008,
+      "coneLengthMeters": 6000000,
+      "stabilityLimit": 32,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3427
+        },
+        {
+          "name": "intersections",
+          "durationMs": 120
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 533
+        }
+      ],
+      "totalDurationMs": 4087
+    },
+    {
+      "mode": "heuristic",
+      "profileLabel": "heuristic SL32",
+      "year": 2012,
+      "coneLengthMeters": 6000000,
+      "stabilityLimit": 32,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 8
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3481
+        },
+        {
+          "name": "intersections",
+          "durationMs": 87
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 457
+        }
+      ],
+      "totalDurationMs": 4033
+    },
+    {
+      "mode": "heuristic",
+      "profileLabel": "heuristic SL32",
+      "year": 2016,
+      "coneLengthMeters": 6000000,
+      "stabilityLimit": 32,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3450
+        },
+        {
+          "name": "intersections",
+          "durationMs": 117
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 559
+        }
+      ],
+      "totalDurationMs": 4133
+    },
+    {
+      "mode": "heuristic",
+      "profileLabel": "heuristic SL50",
+      "year": 2000,
+      "coneLengthMeters": 6000000,
+      "stabilityLimit": 50,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3235
+        },
+        {
+          "name": "intersections",
+          "durationMs": 131
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 463
+        }
+      ],
+      "totalDurationMs": 3836
+    },
+    {
+      "mode": "heuristic",
+      "profileLabel": "heuristic SL50",
+      "year": 2004,
+      "coneLengthMeters": 6000000,
+      "stabilityLimit": 50,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3445
+        },
+        {
+          "name": "intersections",
+          "durationMs": 75
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 490
+        }
+      ],
+      "totalDurationMs": 4017
+    },
+    {
+      "mode": "heuristic",
+      "profileLabel": "heuristic SL50",
+      "year": 2008,
+      "coneLengthMeters": 6000000,
+      "stabilityLimit": 50,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3278
+        },
+        {
+          "name": "intersections",
+          "durationMs": 124
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 444
+        }
+      ],
+      "totalDurationMs": 3853
+    },
+    {
+      "mode": "heuristic",
+      "profileLabel": "heuristic SL50",
+      "year": 2012,
+      "coneLengthMeters": 6000000,
+      "stabilityLimit": 50,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3237
+        },
+        {
+          "name": "intersections",
+          "durationMs": 120
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 537
+        }
+      ],
+      "totalDurationMs": 3901
+    },
+    {
+      "mode": "heuristic",
+      "profileLabel": "heuristic SL50",
+      "year": 2016,
+      "coneLengthMeters": 6000000,
+      "stabilityLimit": 50,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 8
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3431
+        },
+        {
+          "name": "intersections",
+          "durationMs": 130
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 539
+        }
+      ],
+      "totalDurationMs": 4108
+    },
+    {
+      "mode": "heuristic",
+      "profileLabel": "heuristic SL360",
+      "year": 2000,
+      "coneLengthMeters": 6000000,
+      "stabilityLimit": 360,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3274
+        },
+        {
+          "name": "intersections",
+          "durationMs": 76
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 489
+        }
+      ],
+      "totalDurationMs": 3846
+    },
+    {
+      "mode": "heuristic",
+      "profileLabel": "heuristic SL360",
+      "year": 2004,
+      "coneLengthMeters": 6000000,
+      "stabilityLimit": 360,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3290
+        },
+        {
+          "name": "intersections",
+          "durationMs": 125
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 487
+        }
+      ],
+      "totalDurationMs": 3909
+    },
+    {
+      "mode": "heuristic",
+      "profileLabel": "heuristic SL360",
+      "year": 2008,
+      "coneLengthMeters": 6000000,
+      "stabilityLimit": 360,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3453
+        },
+        {
+          "name": "intersections",
+          "durationMs": 74
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 473
+        }
+      ],
+      "totalDurationMs": 4007
+    },
+    {
+      "mode": "heuristic",
+      "profileLabel": "heuristic SL360",
+      "year": 2012,
+      "coneLengthMeters": 6000000,
+      "stabilityLimit": 360,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3468
+        },
+        {
+          "name": "intersections",
+          "durationMs": 86
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 494
+        }
+      ],
+      "totalDurationMs": 4055
+    },
+    {
+      "mode": "heuristic",
+      "profileLabel": "heuristic SL360",
+      "year": 2016,
+      "coneLengthMeters": 6000000,
+      "stabilityLimit": 360,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3281
+        },
+        {
+          "name": "intersections",
+          "durationMs": 114
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 565
+        }
+      ],
+      "totalDurationMs": 3967
+    },
+    {
+      "mode": "exhaustive",
+      "profileLabel": "exhaustive SL360",
+      "year": 2000,
+      "coneLengthMeters": 6000000,
+      "stabilityLimit": 360,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3237
+        },
+        {
+          "name": "intersections",
+          "durationMs": 78
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 498
+        }
+      ],
+      "totalDurationMs": 3820
+    },
+    {
+      "mode": "exhaustive",
+      "profileLabel": "exhaustive SL360",
+      "year": 2004,
+      "coneLengthMeters": 6000000,
+      "stabilityLimit": 360,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 8
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3413
+        },
+        {
+          "name": "intersections",
+          "durationMs": 113
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 504
+        }
+      ],
+      "totalDurationMs": 4038
+    },
+    {
+      "mode": "exhaustive",
+      "profileLabel": "exhaustive SL360",
+      "year": 2008,
+      "coneLengthMeters": 6000000,
+      "stabilityLimit": 360,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3298
+        },
+        {
+          "name": "intersections",
+          "durationMs": 77
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 490
+        }
+      ],
+      "totalDurationMs": 3872
+    },
+    {
+      "mode": "exhaustive",
+      "profileLabel": "exhaustive SL360",
+      "year": 2012,
+      "coneLengthMeters": 6000000,
+      "stabilityLimit": 360,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3449
+        },
+        {
+          "name": "intersections",
+          "durationMs": 114
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 510
+        }
+      ],
+      "totalDurationMs": 4080
+    },
+    {
+      "mode": "exhaustive",
+      "profileLabel": "exhaustive SL360",
+      "year": 2016,
+      "coneLengthMeters": 6000000,
+      "stabilityLimit": 360,
+      "cityCount": 5000,
+      "edgeCount": 175065,
+      "azimuthSampleCount": 360,
+      "vertexCount": 1800000,
+      "steps": [
+        {
+          "name": "alpha-precompute",
+          "durationMs": 7
+        },
+        {
+          "name": "raw-cones",
+          "durationMs": 3267
+        },
+        {
+          "name": "intersections",
+          "durationMs": 76
+        },
+        {
+          "name": "final-vertices",
+          "durationMs": 502
+        }
+      ],
+      "totalDurationMs": 3852
+    }
+  ],
+  "generatedAtIso": "2026-07-08T13:01:35.354Z"
+}

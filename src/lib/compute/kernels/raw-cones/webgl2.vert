@@ -74,6 +74,7 @@ void main() {
 	int vertexIndex = gl_VertexID;
 	int totalRays = int(u_uniforms.x);
 	if (vertexIndex >= totalRays) {
+		gl_Position = vec4(0.0);
 		gl_PointSize = 1.0;
 		return;
 	}
@@ -101,5 +102,6 @@ void main() {
 	vec4 rimEcef = matrix * nedDirection;
 
 	outRimEcef = rimEcef;
+	gl_Position = vec4(0.0);
 	gl_PointSize = 1.0;
 }

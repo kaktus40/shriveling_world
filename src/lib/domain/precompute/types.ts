@@ -109,6 +109,7 @@ export interface FinalConesPrecompute {
 	readonly restrictionMode: FinalConeRestrictionMode;
 	readonly finalConeGeometry: Float32Array;
 	readonly tMin: Float32Array;
+	readonly finalConeUvs: Float32Array;
 }
 
 /** Country geometry input prepared by the earlier stages. */

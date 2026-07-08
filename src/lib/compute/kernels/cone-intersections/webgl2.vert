@@ -127,6 +127,7 @@ void main() {
 	int vertexIndex = gl_VertexID;
 	int totalRays = int(u_uniforms.x);
 	if (vertexIndex >= totalRays) {
+		gl_Position = vec4(0.0);
 		gl_PointSize = 1.0;
 		return;
 	}
@@ -139,6 +140,7 @@ void main() {
 	int sampleIndex = vertexIndex % azimuthSampleCount;
 
 	if (cityIndex >= cityCount || sampleIndex >= azimuthSampleCount) {
+		gl_Position = vec4(0.0);
 		gl_PointSize = 1.0;
 		return;
 	}
@@ -153,8 +155,7 @@ void main() {
 	uint winningFace = UNUSED_INDEX;
 	uint testedCount = 0u;
 
-	float phiA = (float(sampleIndex) * TWO_PI) / float(azimuthSampleCount);
-
+	int phiA = (vertexIndex % azimuthSampleCount);
 	int neighborStart = cityIndex * neighborLimit;
 	uint neighborCount = texelFetch(u_overlapCandidateCounts, ivec2(cityIndex, 0), 0).r;
 
@@ -170,7 +171,7 @@ void main() {
 		float gammaAB = inv.r;
 		float gammaBA = inv.g;
 
-		float delta = phiA - gammaAB;
+		float delta = (float(phiA) * TWO_PI / float(azimuthSampleCount)) - gammaAB;
 		if (delta > PI) delta -= TWO_PI;
 		if (delta < -PI) delta += TWO_PI;
 		float phiB0 = mod(gammaBA - delta, TWO_PI);
@@ -224,5 +225,6 @@ void main() {
 	outWinningFaceIndex = float(winningFace);
 	outTestedFaceCount = float(testedCount);
 	#endif
+	gl_Position = vec4(0.0);
 	gl_PointSize = 1.0;
 }
