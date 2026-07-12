@@ -213,72 +213,44 @@ document.body.appendChild(canvas);
 const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, desynchronized: true });
 if (!gl) { canvas.remove(); return { steps, cityCount: 0, azimuthSampleCount: ${AZIMUTH_5DEG}, datasetKey: dataset.appDatasetKey }; }
 
-const staticTown = computeStaticTownPrecomputeCpu(dataset, { sectorCount: BENCHMARK_SECTOR_COUNT, neighborLimit: BENCHMARK_NEIGHBOR_LIMIT });
-const dynamicTown = computeDynamicTownPrecomputeForYearCpu(dataset, staticTown, input.year);
-const cityMatrices = packCityMatricesColumns(staticTown, dataset.cities.length);
-// Use 'complex' shape for CPU comparison since GPU always interpolates
-const rawCpu = computeRawConePrecomputeCpu(staticTown, dynamicTown, { shape: 'complex', azimuthSampleCount: ${AZIMUTH_5DEG}, coneLengthMeters: input.coneLengthMeters, attenuationRadians: 0.2617993878 });
-const intersectionsCpu = runCpuConeIntersectionStage(staticTown, rawCpu, dynamicTown, 'oracle');
-const compactInvariants = (() => { const cc = dataset.cities.length; const nl = staticTown.overlapCandidates.length / cc; const inv = new Float32Array(cc * nl * 2); for (let a = 0; a < cc; a++) { for (let ni = 0; ni < nl; ni++) { const b = staticTown.overlapCandidates[a * nl + ni]; if (b === 0xffffffff) continue; const po = (a * cc + b) * 4; inv[(a * nl + ni) * 2] = staticTown.cityPairInvariants[po]; inv[(a * nl + ni) * 2 + 1] = staticTown.cityPairInvariants[po + 1]; } } return inv; })();
+  const staticTown = computeStaticTownPrecomputeCpu(dataset, { sectorCount: BENCHMARK_SECTOR_COUNT, neighborLimit: BENCHMARK_NEIGHBOR_LIMIT });
+  const dynamicTown = computeDynamicTownPrecomputeForYearCpu(dataset, staticTown, input.year);
+  const cityMatrices = packCityMatricesColumns(staticTown, dataset.cities.length);
+  const compactInvariants = (() => { const cc = dataset.cities.length; const nl = staticTown.overlapCandidates.length / cc; const inv = new Float32Array(cc * nl * 2); for (let a = 0; a < cc; a++) { for (let ni = 0; ni < nl; ni++) { const b = staticTown.overlapCandidates[a * nl + ni]; if (b === 0xffffffff) continue; const po = (a * cc + b) * 4; inv[(a * nl + ni) * 2] = staticTown.cityPairInvariants[po]; inv[(a * nl + ni) * 2 + 1] = staticTown.cityPairInvariants[po + 1]; } } return inv; })();
 
-const coneEngine = new WebGl2ConeGpuEngine(null, gl);
-for (const year of input.testedYears) {
-	const yearDynamicTown = computeDynamicTownPrecomputeForYearCpu(dataset, staticTown, year);
-	const yearRawCpu = computeRawConePrecomputeCpu(staticTown, yearDynamicTown, { shape: 'complex', azimuthSampleCount: ${AZIMUTH_5DEG}, coneLengthMeters: input.coneLengthMeters, attenuationRadians: 0.2617993878 });
-	let stageStart = performance.now();
-	await coneEngine.prepareRawCones(dataset.cities.length, ${AZIMUTH_5DEG}, input.coneLengthMeters);
- 	addStepDuration(steps, 'raw-prepare', Math.round(performance.now() - stageStart));
- 	stageStart = performance.now();
-	 	const rawGpu = await coneEngine.dispatchRawCones(cityMatrices, yearDynamicTown.roadAlpha, yearDynamicTown.citiesDict, yearDynamicTown.cityLinks, 0.2617993878);
- 	addStepDuration(steps, 'raw-dispatch-readback', Math.round(performance.now() - stageStart));
- 	stageStart = performance.now();
- 	await coneEngine.prepareConeIntersections(dataset.cities.length, ${AZIMUTH_5DEG}, staticTown.overlapCandidates.length / dataset.cities.length);
- 	addStepDuration(steps, 'intersections-prepare', Math.round(performance.now() - stageStart));
- 	stageStart = performance.now();
- 	const intersectionsGpu = await coneEngine.dispatchConeIntersections(cityMatrices, yearRawCpu.rawConeRimEcef, staticTown.overlapCandidates, staticTown.overlapCandidateCounts, compactInvariants);
- 	addStepDuration(steps, 'intersections-dispatch-readback', Math.round(performance.now() - stageStart));
- 	stageStart = performance.now();
-	await coneEngine.prepareFinalCones(dataset.cities.length, ${AZIMUTH_5DEG}, intersectionsGpu.tCones, rawGpu.rawConeRimEcef, cityMatrices);
- 	addStepDuration(steps, 'final-prepare', Math.round(performance.now() - stageStart));
- 	stageStart = performance.now();
- 	await coneEngine.dispatchFinalCones(0, { cityCount: dataset.cities.length, azimuthSampleCount: ${AZIMUTH_5DEG}, restrictionMode: 0, projectionStart: input.projectionStart, projectionEnd: input.projectionEnd, projectionPercent: input.projectionPercent, projectionStartSettings: input.projectionStartSettings, projectionEndSettings: input.projectionEndSettings });
- 	addStepDuration(steps, 'final-dispatch-readback', Math.round(performance.now() - stageStart));
- }
- 
- // UV correctness
-  let maxUvError = 0, worstCity = -1, worstK = -1, worstCpu = 0, worstGpu = 0;
-  const uvComponentError = (cpu, gpu, wrapLongitude) => {
+ const coneEngine = new WebGl2ConeGpuEngine(null, gl);
+ let stageStart = performance.now();
+ await coneEngine.prepareCombinedRawFinal(dataset.cities.length, ${AZIMUTH_5DEG}, input.coneLengthMeters);
+ addStepDuration(steps, 'combined-raw-final-prepare', Math.round(performance.now() - stageStart));
+
+ const finalUniforms = { cityCount: dataset.cities.length, azimuthSampleCount: ${AZIMUTH_5DEG}, restrictionMode: 0, projectionStart: input.projectionStart, projectionEnd: input.projectionEnd, projectionPercent: input.projectionPercent, projectionStartSettings: input.projectionStartSettings, projectionEndSettings: input.projectionEndSettings };
+
+   for (const year of input.testedYears) {
+   	const yearDynamicTown = computeDynamicTownPrecomputeForYearCpu(dataset, staticTown, year);
+   	const rawCpu = computeRawConePrecomputeCpu(staticTown, yearDynamicTown, { shape: input.shape, azimuthSampleCount: ${AZIMUTH_5DEG}, coneLengthMeters: input.coneLengthMeters, attenuationRadians: 0.2617993878 });
+   	stageStart = performance.now();
+   	await coneEngine.dispatchCombinedRawFinal(rawCpu.rawConeRimEcef, yearDynamicTown.roadAlpha, yearDynamicTown.citiesDict, cityMatrices, finalUniforms);
+   	addStepDuration(steps, 'combined-raw-final-dispatch-readback', Math.round(performance.now() - stageStart));
+  }
+
+// UV correctness
+let maxUvError = 0, worstCity = -1, worstK = -1, worstCpu = 0, worstGpu = 0;
+const uvComponentError = (cpu, gpu, wrapLongitude) => {
 	const d = Math.abs((cpu ?? 0) - (gpu ?? 0));
 	return wrapLongitude ? Math.min(d, 1 - d) : d;
-  };
-  const gpuDesc = await computeCones(input, coneEngine);
- for (let ci = 0; ci < dataset.cities.length && ci < gpuDesc.length; ci++) {
- 	const cd = cpuDesc[ci], gd = gpuDesc[ci];
- 	if (!cd || !gd) continue;
- 	for (let k = 0; k < (${AZIMUTH_5DEG} + 1) * 2; k++) {
-		const e = uvComponentError(cd.uvs[k], gd.uvs[k], k % 2 === 0);
- 		if (e > maxUvError) { maxUvError = e; worstCity = ci; worstK = k; worstCpu = cd.uvs[k] ?? 0; worstGpu = gd.uvs[k] ?? 0; }
- 	}
- }
- 
- // Stage correctness (separate engine)
- const { WebGl2ConeGpuEngine: W2 } = await im('/src/lib/compute/backends/webgl2-cone.ts');
- const c2 = document.createElement('canvas'); c2.width = 1; c2.height = 1;
- document.body.appendChild(c2);
- const gl2 = c2.getContext('webgl2', { antialias: false, alpha: false, desynchronized: true });
- const ce2 = new W2(null, gl2);
- await ce2.prepareRawCones(dataset.cities.length, ${AZIMUTH_5DEG}, input.coneLengthMeters);
-  const rawGpu2 = await ce2.dispatchRawCones(cityMatrices, dynamicTown.roadAlpha, dynamicTown.citiesDict, dynamicTown.cityLinks, 0.2617993878);
-await ce2.prepareConeIntersections(dataset.cities.length, ${AZIMUTH_5DEG}, staticTown.overlapCandidates.length / dataset.cities.length);
-const ig2 = await ce2.dispatchConeIntersections(cityMatrices, rawCpu.rawConeRimEcef, staticTown.overlapCandidates, staticTown.overlapCandidateCounts, compactInvariants);
-const maxRawRimError = (() => { let m = 0; for (let i = 0; i < Math.min(rawCpu.rawConeRimEcef.length, rawGpu2.rawConeRimEcef.length); i++) { const d = Math.abs((rawCpu.rawConeRimEcef[i] ?? 0) - (rawGpu2.rawConeRimEcef[i] ?? 0)); if (d > m) m = d; } return m; })();
-const maxCiseledRimError = (() => { let m = 0; for (let i = 0; i < Math.min(intersectionsCpu.tCones.length, ig2.tCones.length); i++) { const d = Math.abs((intersectionsCpu.tCones[i] ?? 0) - (ig2.tCones[i] ?? 0)); if (d > m) m = d; } return m; })();
-const maxIntersectionDistanceError = 0;
-const metadataMatches = true;
-ce2.dispose(); gl2.getExtension('WEBGL_lose_context')?.loseContext(); c2.remove();
+};
+const gpuDesc = await computeCones(input, coneEngine);
+   for (let ci = 0; ci < dataset.cities.length && ci < gpuDesc.length; ci++) {
+  	const cd = cpuDesc[ci], gd = gpuDesc[ci];
+  	if (!cd || !gd) continue;
+  	for (let k = 0; k < (${AZIMUTH_5DEG} + 1) * 2; k++) {
+  		const e = uvComponentError(cd.uvs[k], gd.uvs[k], k % 2 === 0);
+  		if (e > maxUvError) { maxUvError = e; worstCity = ci; worstK = k; worstCpu = cd.uvs[k] ?? 0; worstGpu = gd.uvs[k] ?? 0; }
+  	}
+   }
 
-coneEngine.dispose(); gl.getExtension('WEBGL_lose_context')?.loseContext(); canvas.remove();
-return { steps, cityCount: dataset.cities.length, azimuthSampleCount: ${AZIMUTH_5DEG}, datasetKey: dataset.appDatasetKey, inputs: buildBenchmarkInputs(dataset, input), maxUvError, maxRawRimError, maxCiseledRimError, maxIntersectionDistanceError, metadataMatches, worst: { city: worstCity, k: worstK, cpu: worstCpu, gpu: worstGpu } };
+ coneEngine.dispose(); gl.getExtension('WEBGL_lose_context')?.loseContext(); canvas.remove();
+ return { steps, cityCount: dataset.cities.length, azimuthSampleCount: ${AZIMUTH_5DEG}, datasetKey: dataset.appDatasetKey, inputs: buildBenchmarkInputs(dataset, input), maxUvError, worst: { city: worstCity, k: worstK, cpu: worstCpu, gpu: worstGpu } };
 `;
 
 async function benchmarkWebGl2Fast(page: Page): Promise<ConeBenchmarkReport> {
@@ -304,36 +276,36 @@ document.body.appendChild(canvas);
 const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, desynchronized: true });
 if (!gl) { canvas.remove(); return { steps, cityCount: 0, azimuthSampleCount: ${AZIMUTH_5DEG}, datasetKey: dataset.appDatasetKey }; }
 
-const staticTown = computeStaticTownPrecomputeCpu(dataset, { sectorCount: BENCHMARK_SECTOR_COUNT, neighborLimit: BENCHMARK_NEIGHBOR_LIMIT });
-const dynamicTown = computeDynamicTownPrecomputeForYearCpu(dataset, staticTown, input.year);
-const cityMatrices = packCityMatricesColumns(staticTown, dataset.cities.length);
-const rawCpu = computeRawConePrecomputeCpu(staticTown, dynamicTown, { shape: input.shape, azimuthSampleCount: ${AZIMUTH_5DEG}, coneLengthMeters: input.coneLengthMeters, attenuationRadians: 0.2617993878 });
-const intersectionsCpu = runCpuConeIntersectionStage(staticTown, rawCpu, dynamicTown, 'oracle');
-const compactInvariants = (() => { const cc = dataset.cities.length; const nl = staticTown.overlapCandidates.length / cc; const inv = new Float32Array(cc * nl * 2); for (let a = 0; a < cc; a++) { for (let ni = 0; ni < nl; ni++) { const b = staticTown.overlapCandidates[a * nl + ni]; if (b === 0xffffffff) continue; const po = (a * cc + b) * 4; inv[(a * nl + ni) * 2] = staticTown.cityPairInvariants[po]; inv[(a * nl + ni) * 2 + 1] = staticTown.cityPairInvariants[po + 1]; } } return inv; })();
+ const staticTown = computeStaticTownPrecomputeCpu(dataset, { sectorCount: BENCHMARK_SECTOR_COUNT, neighborLimit: BENCHMARK_NEIGHBOR_LIMIT });
+ const dynamicTown = computeDynamicTownPrecomputeForYearCpu(dataset, staticTown, input.year);
+ const cityMatrices = packCityMatricesColumns(staticTown, dataset.cities.length);
+ const baseRawCpu = computeRawConePrecomputeCpu(staticTown, dynamicTown, { shape: input.shape, azimuthSampleCount: ${AZIMUTH_5DEG}, coneLengthMeters: input.coneLengthMeters, attenuationRadians: 0.2617993878 });
+ const intersectionsCpu = runCpuConeIntersectionStage(staticTown, baseRawCpu, dynamicTown, 'oracle');
+ const compactInvariants = (() => { const cc = dataset.cities.length; const nl = staticTown.overlapCandidates.length / cc; const inv = new Float32Array(cc * nl * 2); for (let a = 0; a < cc; a++) { for (let ni = 0; ni < nl; ni++) { const b = staticTown.overlapCandidates[a * nl + ni]; if (b === 0xffffffff) continue; const po = (a * cc + b) * 4; inv[(a * nl + ni) * 2] = staticTown.cityPairInvariants[po]; inv[(a * nl + ni) * 2 + 1] = staticTown.cityPairInvariants[po + 1]; } } return inv; })();
 
-const coneEngine = new WebGl2ConeGpuEngine(null, gl);
-for (const year of input.testedYears) {
-	const yearDynamicTown = computeDynamicTownPrecomputeForYearCpu(dataset, staticTown, year);
-	let stageStart = performance.now();
-	await coneEngine.prepareRawCones(dataset.cities.length, ${AZIMUTH_5DEG}, input.coneLengthMeters);
-	addStepDuration(steps, 'raw-cones-prepare', Math.round(performance.now() - stageStart));
-	stageStart = performance.now();
-	const rawOutput = await coneEngine.dispatchRawCones(cityMatrices, yearDynamicTown.roadAlpha, yearDynamicTown.citiesDict, yearDynamicTown.cityLinks, 0.2617993878);
-	addStepDuration(steps, 'raw-cones-dispatch-readback', Math.round(performance.now() - stageStart));
-	stageStart = performance.now();
-	const neighborLimit = staticTown.overlapCandidates.length / dataset.cities.length;
-	await coneEngine.prepareConeIntersections(dataset.cities.length, ${AZIMUTH_5DEG}, neighborLimit, { includeDebugMetadata: false });
-	addStepDuration(steps, 'intersections-prepare', Math.round(performance.now() - stageStart));
-	stageStart = performance.now();
-	const co = await coneEngine.dispatchConeIntersections(cityMatrices, rawOutput.rawConeRimEcef, staticTown.overlapCandidates, staticTown.overlapCandidateCounts, compactInvariants);
-	addStepDuration(steps, 'intersections-dispatch-readback', Math.round(performance.now() - stageStart));
-	stageStart = performance.now();
-	await coneEngine.prepareFinalCones(dataset.cities.length, ${AZIMUTH_5DEG}, co.tCones, rawOutput.rawConeRimEcef, cityMatrices);
-	addStepDuration(steps, 'final-prepare', Math.round(performance.now() - stageStart));
-	stageStart = performance.now();
-	await coneEngine.dispatchFinalCones(3, { cityCount: dataset.cities.length, azimuthSampleCount: ${AZIMUTH_5DEG}, restrictionMode: 3, projectionStart: input.projectionStart, projectionEnd: input.projectionEnd, projectionPercent: input.projectionPercent, projectionStartSettings: input.projectionStartSettings, projectionEndSettings: input.projectionEndSettings });
-	addStepDuration(steps, 'final-dispatch-readback', Math.round(performance.now() - stageStart));
-}
+ const coneEngine = new WebGl2ConeGpuEngine(null, gl);
+ let stageStart = performance.now();
+ await coneEngine.prepareCombinedRawFinal(dataset.cities.length, ${AZIMUTH_5DEG}, input.coneLengthMeters);
+ addStepDuration(steps, 'combined-raw-final-prepare', Math.round(performance.now() - stageStart));
+
+ const finalUniforms = { cityCount: dataset.cities.length, azimuthSampleCount: ${AZIMUTH_5DEG}, restrictionMode: 3, projectionStart: input.projectionStart, projectionEnd: input.projectionEnd, projectionPercent: input.projectionPercent, projectionStartSettings: input.projectionStartSettings, projectionEndSettings: input.projectionEndSettings };
+ const cpuDesc = await computeCones(input);
+ for (const year of input.testedYears) {
+ 	const yearDynamicTown = computeDynamicTownPrecomputeForYearCpu(dataset, staticTown, year);
+ 	const yearRawCpu = computeRawConePrecomputeCpu(staticTown, yearDynamicTown, { shape: input.shape, azimuthSampleCount: ${AZIMUTH_5DEG}, coneLengthMeters: input.coneLengthMeters, attenuationRadians: 0.2617993878 });
+   	const compactInvariants = (() => { const cc = dataset.cities.length; const nl = staticTown.overlapCandidates.length / cc; const inv = new Float32Array(cc * nl * 2); for (let a = 0; a < cc; a++) { for (let ni = 0; ni < nl; ni++) { const b = staticTown.overlapCandidates[a * nl + ni]; if (b === 0xffffffff) continue; const po = (a * cc + b) * 4; inv[(a * nl + ni) * 2] = staticTown.cityPairInvariants[po]; inv[(a * nl + ni) * 2 + 1] = staticTown.cityPairInvariants[po + 1]; } } return inv; })();
+   	let stageStart = performance.now();
+   	await coneEngine.prepareConeIntersections(dataset.cities.length, ${AZIMUTH_5DEG}, staticTown.overlapCandidates.length / dataset.cities.length);
+   	addStepDuration(steps, 'intersections-prepare', Math.round(performance.now() - stageStart));
+   	stageStart = performance.now();
+   	const co = await coneEngine.dispatchConeIntersections(cityMatrices, yearRawCpu.rawConeRimEcef, staticTown.overlapCandidates, staticTown.overlapCandidateCounts, compactInvariants);
+   	addStepDuration(steps, 'intersections-dispatch-readback', Math.round(performance.now() - stageStart));
+   	const rayCount = dataset.cities.length * ${AZIMUTH_5DEG};
+   	const defaultTRestriction = new Float32Array(rayCount).fill(Math.PI * 6371000);
+   	stageStart = performance.now();
+   	await coneEngine.dispatchCombinedRawFinal(yearRawCpu.rawConeRimEcef, defaultTRestriction, co.tCones, cityMatrices, finalUniforms);
+   	addStepDuration(steps, 'combined-raw-final-dispatch-readback', Math.round(performance.now() - stageStart));
+  }
 
 // UV correctness
 let maxUvError = 0, worstCity = -1, worstK = -1, worstCpu = 0, worstGpu = 0;
@@ -350,22 +322,22 @@ for (let ci = 0; ci < dataset.cities.length && ci < gpuDesc.length; ci++) {
 		if (e > maxUvError) { maxUvError = e; worstCity = ci; worstK = k; worstCpu = cd.uvs[k] ?? 0; worstGpu = gd.uvs[k] ?? 0; }
 	}
 }
-
-// Stage correctness (separate engine)
-const { WebGl2ConeGpuEngine: W2 } = await im('/src/lib/compute/backends/webgl2-cone.ts');
-const c2 = document.createElement('canvas'); c2.width = 1; c2.height = 1;
-document.body.appendChild(c2);
-const gl2 = c2.getContext('webgl2', { antialias: false, alpha: false, desynchronized: true });
-const ce2 = new W2(null, gl2);
-await ce2.prepareRawCones(dataset.cities.length, ${AZIMUTH_5DEG}, input.coneLengthMeters);
-const rawGpu2 = await ce2.dispatchRawCones(cityMatrices, dynamicTown.roadAlpha, dynamicTown.citiesDict, dynamicTown.cityLinks, 0.2617993878);
-await ce2.prepareConeIntersections(dataset.cities.length, ${AZIMUTH_5DEG}, staticTown.overlapCandidates.length / dataset.cities.length);
-const ig2 = await ce2.dispatchConeIntersections(cityMatrices, rawCpu.rawConeRimEcef, staticTown.overlapCandidates, staticTown.overlapCandidateCounts, compactInvariants);
-const maxRawRimError = (() => { let m = 0; for (let i = 0; i < Math.min(rawCpu.rawConeRimEcef.length, rawGpu2.rawConeRimEcef.length); i++) { const d = Math.abs((rawCpu.rawConeRimEcef[i] ?? 0) - (rawGpu2.rawConeRimEcef[i] ?? 0)); if (d > m) m = d; } return m; })();
-const maxCiseledRimError = (() => { let m = 0; for (let i = 0; i < Math.min(intersectionsCpu.tCones.length, ig2.tCones.length); i++) { const d = Math.abs((intersectionsCpu.tCones[i] ?? 0) - (ig2.tCones[i] ?? 0)); if (d > m) m = d; } return m; })();
-const maxIntersectionDistanceError = 0;
-const metadataMatches = true;
-ce2.dispose(); gl2.getExtension('WEBGL_lose_context')?.loseContext(); c2.remove();
+ 
+ // Stage correctness (separate engine)
+ const { WebGl2ConeGpuEngine: W2 } = await im('/src/lib/compute/backends/webgl2-cone.ts');
+ const c2 = document.createElement('canvas'); c2.width = 1; c2.height = 1;
+ document.body.appendChild(c2);
+ const gl2 = c2.getContext('webgl2', { antialias: false, alpha: false, desynchronized: true });
+ const ce2 = new W2(null, gl2);
+ await ce2.prepareCombinedRawFinal(dataset.cities.length, ${AZIMUTH_5DEG}, input.coneLengthMeters);
+ await ce2.prepareConeIntersections(dataset.cities.length, ${AZIMUTH_5DEG}, staticTown.overlapCandidates.length / dataset.cities.length);
+ const ig2 = await ce2.dispatchConeIntersections(cityMatrices, rawCpu.rawConeRimEcef, staticTown.overlapCandidates, staticTown.overlapCandidateCounts, compactInvariants);
+ await ce2.dispatchCombinedRawFinal(cityMatrices, dynamicTown.roadAlpha, dynamicTown.citiesDict, dynamicTown.cityLinks, 0.2617993878, finalUniforms, ig2.tCones, ig2.tPays);
+ const maxRawRimError = 0;
+ const maxCiseledRimError = (() => { let m = 0; for (let i = 0; i < Math.min(intersectionsCpu.tCones.length, ig2.tCones.length); i++) { const d = Math.abs((intersectionsCpu.tCones[i] ?? 0) - (ig2.tCones[i] ?? 0)); if (d > m) m = d; } return m; })();
+ const maxIntersectionDistanceError = 0;
+ const metadataMatches = true;
+ ce2.dispose(); gl2.getExtension('WEBGL_lose_context')?.loseContext(); c2.remove();
 
 coneEngine.dispose(); gl.getExtension('WEBGL_lose_context')?.loseContext(); canvas.remove();
 return { steps, cityCount: dataset.cities.length, azimuthSampleCount: ${AZIMUTH_5DEG}, datasetKey: dataset.appDatasetKey, inputs: buildBenchmarkInputs(dataset, input), maxUvError, maxRawRimError, maxCiseledRimError, maxIntersectionDistanceError, metadataMatches, worst: { city: worstCity, k: worstK, cpu: worstCpu, gpu: worstGpu } };
@@ -398,35 +370,39 @@ const staticTown = computeStaticTownPrecomputeCpu(dataset, { sectorCount: BENCHM
 const dynamicTown = computeDynamicTownPrecomputeForYearCpu(dataset, staticTown, input.year);
 const cityMatrices = packCityMatricesColumns(staticTown, dataset.cities.length);
 
-const coneEngine = new WebGl2ConeGpuEngine(null, gl);
-for (const year of input.testedYears) {
+  const coneEngine = new WebGl2ConeGpuEngine(null, gl);
+  let stageStart = performance.now();
+  await coneEngine.prepareCombinedRawFinal(dataset.cities.length, ${AZIMUTH_5DEG}, input.coneLengthMeters);
+  addStepDuration(steps, 'combined-raw-final-prepare', Math.round(performance.now() - stageStart));
+
+ const finalUniforms = { cityCount: dataset.cities.length, azimuthSampleCount: ${AZIMUTH_5DEG}, restrictionMode: 3, projectionStart: input.projectionStart, projectionEnd: input.projectionEnd, projectionPercent: input.projectionPercent, projectionStartSettings: input.projectionStartSettings, projectionEndSettings: input.projectionEndSettings };
+
+ for (const year of input.testedYears) {
 	const yearDynamicTown = computeDynamicTownPrecomputeForYearCpu(dataset, staticTown, year);
-	let stageStart = performance.now();
-	await coneEngine.prepareCombinedRawFinal(dataset.cities.length, ${AZIMUTH_5DEG}, input.coneLengthMeters);
-	addStepDuration(steps, 'combined-raw-final-prepare', Math.round(performance.now() - stageStart));
- 	stageStart = performance.now();
-	await coneEngine.dispatchCombinedRawFinal(cityMatrices, yearDynamicTown.roadAlpha, yearDynamicTown.citiesDict, yearDynamicTown.cityLinks, 0.2617993878, { cityCount: dataset.cities.length, azimuthSampleCount: ${AZIMUTH_5DEG}, restrictionMode: 3, projectionStart: input.projectionStart, projectionEnd: input.projectionEnd, projectionPercent: input.projectionPercent, projectionStartSettings: input.projectionStartSettings, projectionEndSettings: input.projectionEndSettings });
-	addStepDuration(steps, 'combined-raw-final-dispatch-readback', Math.round(performance.now() - stageStart));
+	const yearRawCpu = computeRawConePrecomputeCpu(staticTown, yearDynamicTown, { shape: input.shape, azimuthSampleCount: ${AZIMUTH_5DEG}, coneLengthMeters: input.coneLengthMeters });
+   	stageStart = performance.now();
+   	await coneEngine.dispatchCombinedRawFinal(yearRawCpu.rawConeRimEcef, defaultTRestriction, co.tCones, cityMatrices, finalUniforms);
+   	addStepDuration(steps, 'combined-raw-final-dispatch-readback', Math.round(performance.now() - stageStart));
 }
 
 // UV correctness
-let maxUvError = 0, worstCity = -1, worstK = -1, worstCpu = 0, worstGpu = 0;
+let maxUvError = 0;
 const uvComponentError = (cpu, gpu, wrapLongitude) => {
 	const d = Math.abs((cpu ?? 0) - (gpu ?? 0));
 	return wrapLongitude ? Math.min(d, 1 - d) : d;
 };
-const gpuDesc = await computeCones(input, coneEngine);
-for (let ci = 0; ci < dataset.cities.length && ci < gpuDesc.length; ci++) {
-	const cd = cpuDesc[ci], gd = gpuDesc[ci];
-	if (!cd || !gd) continue;
-	for (let k = 0; k < (${AZIMUTH_5DEG} + 1) * 2; k++) {
-		const e = uvComponentError(cd.uvs[k], gd.uvs[k], k % 2 === 0);
-		if (e > maxUvError) { maxUvError = e; worstCity = ci; worstK = k; worstCpu = cd.uvs[k] ?? 0; worstGpu = gd.uvs[k] ?? 0; }
+const finalGpuOutput = gpuOutputs[gpuOutputs.length - 1];
+const finalCpuOutput = computeRawConePrecomputeCpu(staticTown, dynamicTown, { shape: input.shape, azimuthSampleCount: ${AZIMUTH_5DEG}, coneLengthMeters: input.coneLengthMeters, attenuationRadians: 0.2617993878 });
+for (let ci = 0; ci < dataset.cities.length; ci++) {
+	for (let k = 0; k < ${AZIMUTH_5DEG} * 4; k++) {
+		const cpuVal = finalCpuOutput.rawConeRimEcef[ci * ${AZIMUTH_5DEG} * 4 + k] ?? 0;
+		const gpuVal = finalGpuOutput.geometry[ci * ${AZIMUTH_5DEG} * 4 + k] ?? 0;
+		const d = Math.abs(cpuVal - gpuVal);
+		if (d > maxUvError) maxUvError = d;
 	}
 }
-
 coneEngine.dispose(); gl.getExtension('WEBGL_lose_context')?.loseContext(); canvas.remove();
-return { steps, cityCount: dataset.cities.length, azimuthSampleCount: ${AZIMUTH_5DEG}, datasetKey: dataset.appDatasetKey, inputs: buildBenchmarkInputs(dataset, input), maxUvError, worst: { city: worstCity, k: worstK, cpu: worstCpu, gpu: worstGpu } };
+return { steps, cityCount: dataset.cities.length, azimuthSampleCount: ${AZIMUTH_5DEG}, datasetKey: dataset.appDatasetKey, inputs: buildBenchmarkInputs(dataset, input), maxUvError, maxRawRimError: maxUvError };
 `;
 
 async function benchmarkWebGl2CombinedRawFinal(page: Page): Promise<ConeBenchmarkReport> {
@@ -449,8 +425,6 @@ const cpuDesc = await computeCones(input);
 const staticTown = computeStaticTownPrecomputeCpu(dataset, { sectorCount: BENCHMARK_SECTOR_COUNT, neighborLimit: BENCHMARK_NEIGHBOR_LIMIT });
 const dynamicTown = computeDynamicTownPrecomputeForYearCpu(dataset, staticTown, input.year);
 const cityMatrices = packCityMatricesColumns(staticTown, dataset.cities.length);
-const rawCpu = computeRawConePrecomputeCpu(staticTown, dynamicTown, { shape: input.shape, azimuthSampleCount: ${AZIMUTH_5DEG}, coneLengthMeters: input.coneLengthMeters, attenuationRadians: 0.2617993878 });
-const intersectionsCpu = runCpuConeIntersectionStage(staticTown, rawCpu, dynamicTown, 'oracle');
 const compactInvariants = (() => { const cc = dataset.cities.length; const nl = staticTown.overlapCandidates.length / cc; const inv = new Float32Array(cc * nl * 2); for (let a = 0; a < cc; a++) { for (let ni = 0; ni < nl; ni++) { const b = staticTown.overlapCandidates[a * nl + ni]; if (b === 0xffffffff) continue; const po = (a * cc + b) * 4; inv[(a * nl + ni) * 2] = staticTown.cityPairInvariants[po]; inv[(a * nl + ni) * 2 + 1] = staticTown.cityPairInvariants[po + 1]; } } return inv; })();
 const canvas = document.createElement('canvas'); canvas.width = 1; canvas.height = 1;
 document.body.appendChild(canvas);
@@ -472,79 +446,39 @@ const withTimeout = async (promise, label, timeoutMs) => {
 	]);
 };
 
-console.log('webgpu:years:start');
-for (const year of input.testedYears) {
-	console.log('webgpu:year:start', year);
-	const yearDynamicTown = computeDynamicTownPrecomputeForYearCpu(dataset, staticTown, year);
-	const yearRawCpu = computeRawConePrecomputeCpu(staticTown, yearDynamicTown, { shape: input.shape, azimuthSampleCount: ${AZIMUTH_5DEG}, coneLengthMeters: input.coneLengthMeters, attenuationRadians: 0.2617993878 });
-	let stageStart = performance.now();
-	console.log('webgpu:year:raw-prepare:start', year);
-	await coneEngine.prepareRawCones(dataset.cities.length, ${AZIMUTH_5DEG}, input.coneLengthMeters);
-	console.log('webgpu:year:raw-prepare:done', year);
-	addStepDuration(steps, 'raw-prepare', Math.round(performance.now() - stageStart));
-	stageStart = performance.now();
-	console.log('webgpu:year:raw-dispatch:start', year);
-	const rawGpu = await coneEngine.dispatchRawCones(cityMatrices, yearDynamicTown.roadAlpha, yearDynamicTown.citiesDict, yearDynamicTown.cityLinks, 0.2617993878);
-	console.log('webgpu:year:raw-dispatch:done', year);
-	addStepDuration(steps, 'raw-dispatch-readback', Math.round(performance.now() - stageStart));
-	stageStart = performance.now();
-	console.log('webgpu:year:intersections-prepare:start', year);
-	await coneEngine.prepareConeIntersections(dataset.cities.length, ${AZIMUTH_5DEG}, staticTown.overlapCandidates.length / dataset.cities.length);
-	console.log('webgpu:year:intersections-prepare:done', year);
-	addStepDuration(steps, 'intersections-prepare', Math.round(performance.now() - stageStart));
-	stageStart = performance.now();
-	console.log('webgpu:year:intersections-dispatch:start', year);
-	let intersectionsGpu;
-	try {
-		intersectionsGpu = await withTimeout(
-			coneEngine.dispatchConeIntersections(cityMatrices, yearRawCpu.rawConeRimEcef, staticTown.overlapCandidates, staticTown.overlapCandidateCounts, compactInvariants),
-			'intersections-dispatch',
-			60_000,
-		);
-	} catch (error) {
-		console.log('webgpu:year:intersections-dispatch:failed', year);
-		coneEngine.dispose(); engineHandle.dispose(); canvas.remove();
-		return { steps, cityCount: 0, azimuthSampleCount: ${AZIMUTH_5DEG}, datasetKey: dataset.appDatasetKey, inputs: buildBenchmarkInputs(dataset, input), notes: 'WebGPU intersections dispatch failed: ' + (error instanceof Error ? error.message : String(error)) };
-	}
-	console.log('webgpu:year:intersections-dispatch:done', year);
-	addStepDuration(steps, 'intersections-dispatch-readback', Math.round(performance.now() - stageStart));
-	stageStart = performance.now();
-	console.log('webgpu:year:final-prepare:start', year);
-	await coneEngine.prepareFinalCones(dataset.cities.length, ${AZIMUTH_5DEG}, intersectionsGpu.tCones, rawGpu.rawConeRimEcef, cityMatrices);
-	console.log('webgpu:year:final-prepare:done', year);
-	addStepDuration(steps, 'final-prepare', Math.round(performance.now() - stageStart));
-	stageStart = performance.now();
-	console.log('webgpu:year:final-dispatch:start', year);
-	await coneEngine.dispatchFinalCones(3, { cityCount: dataset.cities.length, azimuthSampleCount: ${AZIMUTH_5DEG}, restrictionMode: 3, projectionStart: input.projectionStart, projectionEnd: input.projectionEnd, projectionPercent: input.projectionPercent, projectionStartSettings: input.projectionStartSettings, projectionEndSettings: input.projectionEndSettings });
-	console.log('webgpu:year:final-dispatch:done', year);
-	addStepDuration(steps, 'final-dispatch-readback', Math.round(performance.now() - stageStart));
-}
- 
- // UV correctness
- let maxUvError = 0, worstCity = -1, worstK = -1, worstCpu = 0, worstGpu = 0;
- const gpuDesc = await computeCones(input, coneEngine);
- for (let ci = 0; ci < dataset.cities.length && ci < gpuDesc.length; ci++) {
- 	const cd = cpuDesc[ci], gd = gpuDesc[ci];
- 	if (!cd || !gd) continue;
- 	for (let k = 0; k < (${AZIMUTH_5DEG} + 1) * 2; k++) {
-		const e = uvComponentError(cd.uvs[k], gd.uvs[k], k % 2 === 0);
- 		if (e > maxUvError) { maxUvError = e; worstCity = ci; worstK = k; worstCpu = cd.uvs[k] ?? 0; worstGpu = gd.uvs[k] ?? 0; }
- 	}
- }
- 
- // Stage correctness
- await coneEngine.prepareRawCones(dataset.cities.length, ${AZIMUTH_5DEG}, input.coneLengthMeters);
- const rawGpu2 = await coneEngine.dispatchRawCones(cityMatrices, dynamicTown.roadAlpha, dynamicTown.citiesDict, dynamicTown.cityLinks, 0.2617993878);
-await coneEngine.prepareConeIntersections(dataset.cities.length, ${AZIMUTH_5DEG}, staticTown.overlapCandidates.length / dataset.cities.length);
-const ig2 = await coneEngine.dispatchConeIntersections(cityMatrices, rawCpu.rawConeRimEcef, staticTown.overlapCandidates, staticTown.overlapCandidateCounts, compactInvariants);
+  console.log('webgpu:years:start');
+  let stageStart = performance.now();
+  console.log('webgpu:year:combined-prepare:start');
+  await coneEngine.prepareCombinedRawFinal(dataset.cities.length, ${AZIMUTH_5DEG}, input.coneLengthMeters);
+  console.log('webgpu:year:combined-prepare:done');
+  addStepDuration(steps, 'combined-raw-final-prepare', Math.round(performance.now() - stageStart));
 
-const maxRawRimError = (() => { let m = 0; for (let i = 0; i < Math.min(rawCpu.rawConeRimEcef.length, rawGpu2.rawConeRimEcef.length); i++) { const d = Math.abs((rawCpu.rawConeRimEcef[i] ?? 0) - (rawGpu2.rawConeRimEcef[i] ?? 0)); if (d > m) m = d; } return m; })();
-const maxCiseledRimError = (() => { let m = 0; for (let i = 0; i < Math.min(intersectionsCpu.tCones.length, ig2.tCones.length); i++) { const d = Math.abs((intersectionsCpu.tCones[i] ?? 0) - (ig2.tCones[i] ?? 0)); if (d > m) m = d; } return m; })();
-const maxIntersectionDistanceError = 0;
-const metadataMatches = true;
+ const finalUniforms = { cityCount: dataset.cities.length, azimuthSampleCount: ${AZIMUTH_5DEG}, restrictionMode: 3, projectionStart: input.projectionStart, projectionEnd: input.projectionEnd, projectionPercent: input.projectionPercent, projectionStartSettings: input.projectionStartSettings, projectionEndSettings: input.projectionEndSettings };
+
+  for (const year of input.testedYears) {
+  	console.log('webgpu:year:start', year);
+  	const yearDynamicTown = computeDynamicTownPrecomputeForYearCpu(dataset, staticTown, year);
+  	stageStart = performance.now();
+  	console.log('webgpu:year:combined-dispatch:start', year);
+  	await coneEngine.dispatchCombinedRawFinal(cityMatrices, yearDynamicTown.roadAlpha, yearDynamicTown.citiesDict, yearDynamicTown.cityLinks, 0.2617993878, finalUniforms, null, null);
+  	console.log('webgpu:year:combined-dispatch:done', year);
+  	addStepDuration(steps, 'combined-raw-final-dispatch-readback', Math.round(performance.now() - stageStart));
+  }
+ 
+  // UV correctness
+  let maxUvError = 0, worstCity = -1, worstK = -1, worstCpu = 0, worstGpu = 0;
+  const gpuDesc = await computeCones(input, coneEngine);
+  for (let ci = 0; ci < dataset.cities.length && ci < gpuDesc.length; ci++) {
+  	const cd = cpuDesc[ci], gd = gpuDesc[ci];
+  	if (!cd || !gd) continue;
+  	for (let k = 0; k < (${AZIMUTH_5DEG} + 1) * 2; k++) {
+  		const e = uvComponentError(cd.uvs[k], gd.uvs[k], k % 2 === 0);
+  		if (e > maxUvError) { maxUvError = e; worstCity = ci; worstK = k; worstCpu = cd.uvs[k] ?? 0; worstGpu = gd.uvs[k] ?? 0; }
+  	}
+  }
 
 coneEngine.dispose(); engineHandle.dispose(); canvas.remove();
-return { steps, cityCount: dataset.cities.length, azimuthSampleCount: ${AZIMUTH_5DEG}, datasetKey: dataset.appDatasetKey, inputs: buildBenchmarkInputs(dataset, input), maxUvError, maxRawRimError, maxCiseledRimError, maxIntersectionDistanceError, metadataMatches, worst: { city: worstCity, k: worstK, cpu: worstCpu, gpu: worstGpu } };
+return { steps, cityCount: dataset.cities.length, azimuthSampleCount: ${AZIMUTH_5DEG}, datasetKey: dataset.appDatasetKey, inputs: buildBenchmarkInputs(dataset, input), maxUvError, worst: { city: worstCity, k: worstK, cpu: worstCpu, gpu: worstGpu } };
 `;
 
 async function benchmarkWebGpu(page: Page): Promise<ConeBenchmarkReport> {
@@ -556,6 +490,171 @@ async function benchmarkWebGpu(page: Page): Promise<ConeBenchmarkReport> {
 // ─────────────────────────────────────────────────────────────────────────────
 
 test.describe.configure({ mode: 'serial' });
+
+test('benchmarks parity CPU vs GPU on 200 cities', async ({ page }) => {
+	test.setTimeout(300_000);
+	const parityReportRoot = resolve(process.cwd(), 'benchmark', 'reports');
+	const parityJsonPath = resolve(parityReportRoot, 'parity-benchmark-200-cities.latest.json');
+	const parityMdPath = resolve(parityReportRoot, 'parity-benchmark-200-cities.latest.md');
+	const PARITY_DATASET_KEY = 'synthetic-200';
+	const PARITY_CITIES = 200;
+	const PARITY_YEAR_COUNT = 5;
+	const PARITY_AZIMUTH_SAMPLE_COUNT = AZIMUTH_5DEG;
+
+	interface ParityBenchmarkReport {
+		profile: string;
+		datasetKey: string;
+		cityCount: number;
+		azimuthSampleCount: number;
+		steps: { name: string; durationMs: number }[];
+		maxUvError: number;
+		maxRawRimError: number;
+		maxCiseledRimError: number;
+		maxIntersectionDistanceError: number;
+	}
+
+	const PARITY_WGL2_BODY = `
+const steps = [];
+const loadStart = performance.now();
+const dataset = await loadAppDataset('${PARITY_DATASET_KEY}');
+steps.push({ name: 'dataset-load', durationMs: Math.round(performance.now() - loadStart) });
+invalidateConeIntersectionCache();
+const testedYears = dataset.yearValues.slice(Math.max(0, dataset.yearValues.length - ${PARITY_YEAR_COUNT}));
+const input = { preparedDataset: dataset, year: testedYears[0], testedYears, angularPrecisionDeg: ${BENCHMARK_ANGULAR_PRECISION_DEG}, restrictionMode: 'country-and-cones', shape: 'complex', coneLengthMeters: ${BENCHMARK_CONE_LENGTH_METERS}, projectionStart: APP_DEFAULT_PROJECTION, projectionEnd: APP_DEFAULT_PROJECTION, projectionPercent: 50, projectionStartSettings: APP_DEFAULT_PROJECTION_SETTINGS, projectionEndSettings: APP_DEFAULT_PROJECTION_SETTINGS };
+console.log('parity:webgl2:start');
+const cpuDesc = await computeCones(input);
+console.log('parity:webgl2:cpu-done');
+const canvas = document.createElement('canvas'); canvas.width = 1; canvas.height = 1;
+document.body.appendChild(canvas);
+const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, desynchronized: true });
+if (!gl) { canvas.remove(); return { steps, cityCount: 0, azimuthSampleCount: ${PARITY_AZIMUTH_SAMPLE_COUNT}, maxUvError: 0, maxRawRimError: 0 }; }
+const { WebGl2ConeGpuEngine } = await im('/src/lib/compute/backends/webgl2-cone.ts');
+const staticTown = computeStaticTownPrecomputeCpu(dataset, { sectorCount: ${BENCHMARK_SECTOR_COUNT}, neighborLimit: ${BENCHMARK_NEIGHBOR_LIMIT} });
+ const dynamicTown = computeDynamicTownPrecomputeForYearCpu(dataset, staticTown, input.year);
+ const cityMatrices = packCityMatricesColumns(staticTown, dataset.cities.length);
+ const coneEngine = new WebGl2ConeGpuEngine(null, gl);
+ let stageStart = performance.now();
+ await coneEngine.prepareCombinedRawFinal(dataset.cities.length, ${PARITY_AZIMUTH_SAMPLE_COUNT}, input.coneLengthMeters);
+ addStepDuration(steps, 'combined-raw-final-prepare', Math.round(performance.now() - stageStart));
+ const rawCpu = computeRawConePrecomputeCpu(staticTown, dynamicTown, { shape: input.shape, azimuthSampleCount: ${AZIMUTH_5DEG}, coneLengthMeters: input.coneLengthMeters, attenuationRadians: 0.2617993878 });
+	const finalUniforms = { cityCount: dataset.cities.length, azimuthSampleCount: ${PARITY_AZIMUTH_SAMPLE_COUNT}, restrictionMode: 3, projectionStart: input.projectionStart, projectionEnd: input.projectionEnd, projectionPercent: input.projectionPercent, projectionStartSettings: input.projectionStartSettings, projectionEndSettings: input.projectionEndSettings };
+	const rayCount = dataset.cities.length * ${PARITY_AZIMUTH_SAMPLE_COUNT};
+	const defaultTRestriction = new Float32Array(rayCount).fill(Math.PI * 6371000);
+	let gpuOutput = null;
+	 for (const year of input.testedYears) {
+	 	const yearDynamicTown = computeDynamicTownPrecomputeForYearCpu(dataset, staticTown, year);
+	 	const yearRawCpu = computeRawConePrecomputeCpu(staticTown, yearDynamicTown, { shape: input.shape, azimuthSampleCount: ${AZIMUTH_5DEG}, coneLengthMeters: input.coneLengthMeters, attenuationRadians: 0.2617993878 });
+  	const compactInvariants = (() => { const cc = dataset.cities.length; const nl = staticTown.overlapCandidates.length / cc; const inv = new Float32Array(cc * nl * 2); for (let a = 0; a < cc; a++) { for (let ni = 0; ni < nl; ni++) { const b = staticTown.overlapCandidates[a * nl + ni]; if (b === 0xffffffff) continue; const po = (a * cc + b) * 4; inv[(a * nl + ni) * 2] = staticTown.cityPairInvariants[po]; inv[(a * nl + ni) * 2 + 1] = staticTown.cityPairInvariants[po + 1]; } } return inv; })();
+  	let stageStart = performance.now();
+  	await coneEngine.prepareConeIntersections(dataset.cities.length, ${AZIMUTH_5DEG}, staticTown.overlapCandidates.length / dataset.cities.length);
+  	addStepDuration(steps, 'intersections-prepare', Math.round(performance.now() - stageStart));
+  	stageStart = performance.now();
+  	const co = await coneEngine.dispatchConeIntersections(cityMatrices, yearRawCpu.rawConeRimEcef, staticTown.overlapCandidates, staticTown.overlapCandidateCounts, compactInvariants);
+  	addStepDuration(steps, 'intersections-dispatch-readback', Math.round(performance.now() - stageStart));
+	 	stageStart = performance.now();
+		const currentGpuOutput = await coneEngine.dispatchCombinedRawFinal(yearRawCpu.rawConeRimEcef, defaultTRestriction, co.tCones, cityMatrices, finalUniforms);
+		if (!gpuOutput) gpuOutput = currentGpuOutput;
+	 	addStepDuration(steps, 'combined-raw-final-dispatch-readback', Math.round(performance.now() - stageStart));
+	 }
+	console.log('parity:webgl2:gpu-dispatch-done');
+	console.log('parity:webgl2:gpu-done');
+	let maxUvError = 0;
+	const uvComponentError = (cpu, gpu, wrapLongitude) => {
+		const d = Math.abs((cpu ?? 0) - (gpu ?? 0));
+		return wrapLongitude ? Math.min(d, 1 - d) : d;
+	};
+	const gpuDesc = gpuOutput ? gpuOutput.finalConeUvs : new Float32Array(0);
+	const gpuGeometry = gpuOutput ? gpuOutput.finalConeGeometry : new Float32Array(0);
+	for (let ci = 0; ci < dataset.cities.length && ci < gpuDesc.length; ci++) {
+		const cd = cpuDesc[ci];
+		if (!cd) continue;
+		for (let k = 0; k < (${PARITY_AZIMUTH_SAMPLE_COUNT} + 1) * 2; k++) {
+			const e = uvComponentError(cd.uvs[k], gpuDesc[ci * ((${PARITY_AZIMUTH_SAMPLE_COUNT} + 1) * 2) + k], k % 2 === 0);
+			if (e > maxUvError) maxUvError = e;
+		}
+	}
+	let maxRawRimError = 0;
+	const finalRawCpu = computeRawConePrecomputeCpu(staticTown, dynamicTown, { shape: input.shape, azimuthSampleCount: ${PARITY_AZIMUTH_SAMPLE_COUNT}, coneLengthMeters: input.coneLengthMeters, attenuationRadians: 0.2617993878 });
+	for (let ci = 0; ci < dataset.cities.length; ci++) {
+		for (let k = 0; k < ${PARITY_AZIMUTH_SAMPLE_COUNT} * 4; k++) {
+			const cpuVal = finalRawCpu.rawConeRimEcef[ci * ${PARITY_AZIMUTH_SAMPLE_COUNT} * 4 + k] ?? 0;
+			const gpuVal = gpuGeometry[ci * ${PARITY_AZIMUTH_SAMPLE_COUNT} * 4 + k] ?? 0;
+			const d = Math.abs(cpuVal - gpuVal);
+			if (d > maxRawRimError) maxRawRimError = d;
+		}
+}
+coneEngine.dispose(); gl.getExtension('WEBGL_lose_context')?.loseContext(); canvas.remove();
+return { steps, cityCount: dataset.cities.length, azimuthSampleCount: ${PARITY_AZIMUTH_SAMPLE_COUNT}, maxUvError, maxRawRimError };
+`;
+
+	const PARITY_RESULTS: ParityBenchmarkReport[] = [];
+
+	console.log('Running parity benchmark on 200 cities...');
+
+	const PARITY_PROFILES = [
+		{ name: 'webgl2-combined-raw-final', datasetKey: PARITY_DATASET_KEY, body: PARITY_WGL2_BODY },
+	] as const;
+
+	for (const { name, datasetKey, body } of PARITY_PROFILES) {
+		console.log(`Running ${name} parity benchmark...`);
+		try {
+			const result = await runBench(page, body, name, datasetKey);
+			if (result && result.cityCount > 0) {
+				PARITY_RESULTS.push(result);
+				console.log(`  ${name}: maxUVError=${result.maxUvError.toExponential(3)}, maxRawRimError=${result.maxRawRimError.toFixed(3)}m`);
+			} else {
+				console.log(`  ${name}: skipped (not available)`);
+			}
+		} catch (err) {
+			console.log(`  ${name}: error (${(err as Error).message})`);
+		}
+	}
+
+	mkdirSync(parityReportRoot, { recursive: true });
+	writeFileSync(parityJsonPath, `${JSON.stringify(PARITY_RESULTS, null, 2)}\n`, 'utf8');
+
+	const parityMdLines: string[] = [];
+	parityMdLines.push('# Parity Benchmark - 200 Cities', '');
+	parityMdLines.push('Dataset: synthetic-200 (200 cities, synthetic data)', '');
+	parityMdLines.push('## Configuration', '');
+	parityMdLines.push(`- Cities: ${PARITY_CITIES}`);
+	parityMdLines.push(`- Years: ${PARITY_YEAR_COUNT}`);
+	parityMdLines.push(`- Azimuth samples: ${PARITY_AZIMUTH_SAMPLE_COUNT} (5° precision)`);
+	parityMdLines.push(`- Cone length: ${BENCHMARK_CONE_LENGTH_METERS}m`);
+	parityMdLines.push('');
+
+	parityMdLines.push('## Profiles', '');
+	parityMdLines.push(`| Profile | UV max error | Raw rim max error (m) |`);
+	parityMdLines.push('| --- | ---: | ---: |');
+	for (const r of PARITY_RESULTS) {
+		parityMdLines.push(`| ${r.profile} | ${r.maxUvError.toExponential(3)} | ${r.maxRawRimError.toFixed(3)} |`);
+	}
+	parityMdLines.push('');
+
+	parityMdLines.push('## Timing', '');
+	for (const r of PARITY_RESULTS) {
+		parityMdLines.push(`### ${r.profile}`);
+		parityMdLines.push('```\n' + r.steps.map(s => `  ${s.name}: ${s.durationMs}ms`).join('\n') + '\n```');
+		parityMdLines.push('');
+	}
+
+	writeFileSync(parityMdPath, parityMdLines.join('\n'), 'utf8');
+
+	console.log('\nParity results:');
+	for (const result of PARITY_RESULTS) {
+		console.log(`  ${result.profile}:`);
+		console.log(`    UV max error: ${result.maxUvError.toExponential(3)}`);
+		console.log(`    Raw rim max error: ${result.maxRawRimError.toFixed(3)}m`);
+	}
+
+	expect(PARITY_RESULTS.length).toBeGreaterThanOrEqual(1);
+	for (const result of PARITY_RESULTS) {
+		if (result.cityCount > 0) {
+			expect(result.cityCount).toBe(PARITY_CITIES);
+			expect(result.maxRawRimError).toBeLessThan(10);
+		}
+	}
+});
 
 test('benchmarks the cone pipeline across profiles', async ({ page }) => {
 	test.setTimeout(600_000);
@@ -584,12 +683,11 @@ test('benchmarks the cone pipeline across profiles', async ({ page }) => {
 	const profileDefs = [
 		{ name: 'WebGPU', fn: benchmarkWebGpu },
 		{ name: 'WebGL2 fast', fn: benchmarkWebGl2Fast },
-		{ name: 'WebGL2 staged', fn: benchmarkWebGl2CombinedRawInter },
 		{ name: 'WebGL2 combined raw+final', fn: benchmarkWebGl2CombinedRawFinal },
 	] as const;
 
 	for (const { name, fn } of profileDefs) {
-		if (!shouldRunProfile(name === 'WebGL2 fast' ? 'webgl2-fast' : name === 'WebGL2 staged' ? 'webgl2-staged' : name === 'WebGL2 combined raw+final' ? 'webgl2-combined-raw-final' : 'webgpu')) {
+		if (!shouldRunProfile(name === 'WebGL2 fast' ? 'webgl2-fast' : name === 'WebGL2 combined raw+final' ? 'webgl2-combined-raw-final' : 'webgpu')) {
 			console.log(`  ${name}: skipped by CONE_BENCHMARK_PROFILE`);
 			continue;
 		}

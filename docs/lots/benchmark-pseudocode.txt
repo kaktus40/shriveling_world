@@ -1,0 +1,601 @@
+################################################################################
+# BENCHMARKS — PSEUDO-CODE DÉTAILLÉ (TOUS LES BENCHMARKS)
+################################################################################
+#
+# Ce fichier décrit, pour chaque benchmark, le pseudo-code avec les
+# INPUTS / OUTPUTS de chaque sous-étape, en distinguant :
+#   - ce qui s'exécute côté Node (orchestrateur Playwright)
+#   - ce qui s'exécute côté browser (page.evaluate)
+#   - ce qui est mesuré (performance.now) vs ce qui est exclus
+#
+# Les benchmarks sont numérotés BENCH-1 à BENCH-5.
+# Les rapports générés vont dans benchmark/reports/.
+#
+# SOURCE DE VÉRITÉ POUR LE CONTEXTE :
+#   - benchmark/TRACKER.md → évolutions, bugs, propositions d'optimisation
+#   - benchmark/README.md → résultats récents et commandes
+#
+################################################################################
+
+
+################################################################################
+# BENCH-1 : cone-benchmark  — Pipeline cônes multi-profil + parité
+################################################################################
+#
+# Fichier : tests/e2e/benchmarks/cone-benchmark.spec.ts
+# Dataset : World_1M (réel)
+# Rapport : benchmark/reports/cone-benchmark.latest.{json,md,html}
+# Commande : npm run benchmark:e2e (ou CONE_BENCHMARK_PROFILE=cpu,webgpu,…)
+#
+# OBJECTIF : Mesurer chaque étape du pipeline cônes sur 4 profils,
+#            et vérifier la parité numérique GPU vs CPU oracle.
+#
+# CONFIGURATION :
+#   datasetKey            = 'World_1M'
+#   angularPrecisionDeg   = 5         → azimuthSampleCount = 72
+#   coneLengthMeters      = 400_000
+#   sectorCount           = 4
+#   neighborLimit         = 64
+#   testedYearCount       = 5         (dernières années du dataset)
+#   shape                 = 'complex' (GPU) / 'road' (CPU) / 'complex' (parité)
+#   restrictionMode       = 'country-and-cones'
+#   attenuationRadians    = 0.2617993878  (15°)
+#
+# PROFILS MESURÉS :
+#   cpu                        → CPU oracle (tout CPU)
+#   webgl2-fast                → WebGL2 staged (raw → intersections → final)
+#   webgl2-combined-raw-inter  → WebGL2 (alias de staged, restriction 3)
+#   webgl2-combined-raw-final  → WebGL2 combined raw+final (mode raw seulement)
+#   webgpu                     → WebGPU staged (raw → intersections → final)
+#
+# ─────────────────────────────────────────────────────────────────────────────
+# STRUCTURE GLOBALE
+# ─────────────────────────────────────────────────────────────────────────────
+#
+# for each profile in [cpu, webgl2-fast, webgl2-combined-raw-inter,
+#                       webgl2-combined-raw-final, webgpu]:
+#   result = await runBench(page, fnBody, profile)
+#   results.push(result)
+#
+#   runBench(page, fnBody, profile):
+#     page.goto('/app')
+#     result = page.evaluate(makeBenchFn(fnBody), { bUrl, dKey })
+#     return { ...result, profile }
+#
+# Génération rapport :
+#   writeFileSync(jsonPath, JSON.stringify(results))
+#   writeFileSync(mdPath, renderMarkdownReport(results))
+#   writeFileSync(htmlPath, renderGenericHtmlReport(...))
+#
+# ─────────────────────────────────────────────────────────────────────────────
+# BENCH-1A : Profil CPU oracle
+# ─────────────────────────────────────────────────────────────────────────────
+#
+# INPUTS :
+#   datasetKey = 'World_1M'
+#
+# ÉTAPES MESURÉES (performance.now) :
+#
+#   1. dataset-load
+#      INPUT  : datasetKey
+#      OUTPUT : preparedDataset (villes, arêtes, années, pays)
+#      MESURE : loadAppDataset(dKey)
+#
+#   2. static-precompute
+#      INPUT  : preparedDataset, { sectorCount=4, neighborLimit=64 }
+#      OUTPUT : staticTown (cityNed2EcefMatrices, overlapCandidates, ...)
+#      MESURE : computeStaticTownPrecomputeCpu(dataset, opts)
+#
+#   for each year in testedYears:    (5 années)
+#
+#     3. dynamic-precompute (addStepDuration, cumulé sur les années)
+#        INPUT  : preparedDataset, staticTown, year
+#        OUTPUT : dynamicTown (roadAlpha, cityLinks, citiesDict, ...)
+#        MESURE : computeDynamicTownPrecomputeForYearCpu(dataset, staticTown, year)
+#
+#     4. raw-cones (addStepDuration)
+#        INPUT  : staticTown, dynamicTown, { shape, azimuthSampleCount=72,
+#                                            coneLengthMeters }
+#        OUTPUT : rawCones.rawConeRimEcef (Float32Array, stride 4)
+#        MESURE : computeRawConePrecomputeCpu(staticTown, dynamicTown, opts)
+#
+#     5. intersections (addStepDuration)
+#        INPUT  : staticTown, rawCones, dynamicTown, strategy='oracle'
+#        OUTPUT : intersections.tCones (Float32Array scalaire)
+#        MESURE : runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown,
+#                                              'oracle')
+#
+#     6. final-cones (addStepDuration)
+#        INPUT  : intersections, rawCones, citySummitsEcef,
+#                 restrictionMode, projection
+#        OUTPUT : finalConeGeometryEcef, finalConeUvs
+#        MESURE : computeFinalConePrecomputeCpu(...)
+#
+# OUTPUT FINAL :
+#   { steps, cityCount, azimuthSampleCount, datasetKey, inputs }
+#
+# ─────────────────────────────────────────────────────────────────────────────
+# BENCH-1B : Profils GPU (WebGL2 / WebGPU)
+# ─────────────────────────────────────────────────────────────────────────────
+#
+# INPUTS :
+#   datasetKey, testedYears, angularPrecisionDeg, coneLengthMeters,
+#   shape='complex', restrictionMode, projection inputs
+#
+# PRÉREQUIS (mesuré séparément) :
+#   - cpuDesc = await computeCones(input)   → référence CPU pour parité UV
+#   - rawCpu, intersectionsCpu              → référence pour parité rim/tCones
+#   - compactInvariants                     → packing des cityPairInvariants
+#
+# CRÉATION ENGINE :
+#   WebGL2 : new WebGl2ConeGpuEngine(null, gl)   (canvas 1×1, context webgl2)
+#   WebGPU : createBabylonEngine('webgpu', canvas) → new WebGpuConeGpuEngine(engine)
+#
+# ÉTAPES MESURÉES par année (5 années) :
+#
+#   for each year:
+#     yearDynamicTown = computeDynamicTownPrecomputeForYearCpu(...)
+#
+#     7. raw-prepare
+#        INPUT  : cityCount, azimuthSampleCount=72, coneLengthMeters
+#        OUTPUT : (allocation buffers GPU)
+#        MESURE : engine.prepareRawCones(...)
+#
+#     8. raw-dispatch-readback
+#        INPUT  : cityMatrices, roadAlpha, citiesDict, cityLinks, attenuationRadians
+#        OUTPUT : rawGpu.rawConeRimEcef (Float32Array, readback GPU→CPU)
+#        MESURE : engine.dispatchRawCones(...)
+#
+#     9. intersections-prepare
+#        INPUT  : cityCount, azimuthSampleCount, neighborLimit
+#        OUTPUT : (allocation buffers GPU)
+#        MESURE : engine.prepareConeIntersections(...)
+#
+#    10. intersections-dispatch-readback
+#        INPUT  : cityMatrices, rawRimEcef, overlapCandidates,
+#                 overlapCandidateCounts, compactInvariants
+#        OUTPUT : intersectionsGpu.tCones (Float32Array, readback GPU→CPU)
+#        MESURE : engine.dispatchConeIntersections(...)
+#
+#    11. final-prepare
+#        INPUT  : cityCount, azimuthSampleCount, tCones, rawRimEcef, cityMatrices
+#        OUTPUT : (allocation buffers GPU)
+#        MESURE : engine.prepareFinalCones(...)
+#
+#    12. final-dispatch-readback
+#        INPUT  : restrictionMode, uniforms (projection, ...)
+#        OUTPUT : finalConeGeometry, finalConeUvs (readback GPU→CPU)
+#        MESURE : engine.dispatchFinalCones(restrictionMode, uniforms)
+#
+# VÉRIFICATIONS DE PARITÉ (après la boucle d'années) :
+#
+#   13. UV correctness
+#       INPUT  : cpuDesc (CPU), gpuDesc (GPU via computeCones(input, engine))
+#       OUTPUT : maxUvError (max écart UV, gestion wrap longitude)
+#       MESURE : comparaison composante par composante
+#
+#   14. Stage correctness (engine séparé ce2)
+#       INPUT  : rawCpu vs rawGpu2, intersectionsCpu vs ig2
+#       OUTPUT : maxRawRimError, maxCiseledRimError (max écart absolu)
+#       MESURE : comparaison élément par élément
+#
+# CLEANUP :
+#   engine.dispose(); gl.loseContext(); canvas.remove()
+#
+# OUTPUT FINAL :
+#   { steps, cityCount, azimuthSampleCount, datasetKey, inputs,
+#     maxUvError, maxRawRimError, maxCiseledRimError,
+#     metadataMatches, worst: {city, k, cpu, gpu} }
+#
+# ─────────────────────────────────────────────────────────────────────────────
+# SPÉCIAL : Profil combined-raw-final (BENCH-1B variant)
+# ─────────────────────────────────────────────────────────────────────────────
+#
+#   for each year:
+#     15. combined-raw-final-prepare
+#         INPUT  : cityCount, azimuthSampleCount, coneLengthMeters
+#         MESURE : engine.prepareCombinedRawFinal(...)
+#
+#     16. combined-raw-final-dispatch-readback
+#          INPUT  : cityMatrices, roadAlpha, citiesDict, cityLinks,
+#                   attenuationRadians, uniforms (restrictionMode=3)
+#          OUTPUT : finalConeGeometry, finalConeUvs
+#          MESURE : engine.dispatchCombinedRawFinal(...)
+#
+#   NOTE : ne mesure pas raw/intersections séparément (fusionné).
+
+
+################################################################################
+# BENCH-2 : phase2-synthetic-cone-benchmark  — Dataset synthétique 5000 villes
+################################################################################
+#
+# Fichier : tests/e2e/benchmarks/phase2-synthetic-cone-benchmark.spec.ts
+# Dataset : synthetic-5000 (généré par scripts/generate-synthetic-dataset.mjs)
+# Rapport : benchmark/reports/phase2-synthetic-cone-benchmark.latest.{json,md,html}
+# Commande : RUN_PHASE2_SYNTHETIC_BENCHMARK=1 npm run benchmark:phase2
+#
+# OBJECTIF : Mesurer le délai total alphas → final vertices sur un gros dataset
+#            (5000 villes, 175k arêtes), et comparer heuristique vs exhaustif
+#            via stabilityLimit.
+#
+# CONFIGURATION :
+#   datasetKey            = 'synthetic-5000'
+#   cities                = 5_000
+#   edges                 = ~175_000
+#   azimuthSampleCount    = 360
+#   angularPrecisionDeg   = 1
+#   neighborLimit         = 100
+#   coneLengthMeters      = 4_000_000
+#   shape                 = 'complex'
+#   restrictionMode       = 'country-and-cones'
+#   attenuationRadians    = 0.2617993878
+#   years                 = [2000, 2004, 2008, 2012, 2016]
+#   coneLengths           = [1_000_000, 3_000_000, 6_000_000]
+#   treatments            = [
+#     { mode: 'heuristic',  stabilityLimit: 32  },
+#     { mode: 'heuristic',  stabilityLimit: 50  },
+#     { mode: 'heuristic',  stabilityLimit: 360 },
+#     { mode: 'exhaustive', stabilityLimit: 360 },
+#   ]
+#
+# ENGINE : WebGL2 uniquement (WebGl2ConeGpuEngine sur canvas 1×1)
+#
+# ─────────────────────────────────────────────────────────────────────────────
+# STRUCTURE
+# ─────────────────────────────────────────────────────────────────────────────
+#
+# PRÉPARATION (hors mesure) :
+#   1. Charger les fichiers du dataset synthétique depuis benchmark/synthetic-dataset/
+#   2. mergeScientificDatasetFiles → merged
+#   3. computeScientificTimeline → timeline (yearlyData, roadAlpha par année)
+#   4. prepareDataset(ingestDataset(sourceDataset)) → preparedDataset
+#   5. computeStaticTownPrecomputeCpu(preparedDataset, {sectorCount=4, neighborLimit=100})
+#   6. packCityMatricesColumns + compactInvariants
+#   7. Créer WebGl2ConeGpuEngine
+#
+# BOUCLE DE MESURE :
+#
+#   for each coneLengthMeters in [1M, 3M, 6M]:
+#     for each treatment in [heuristic SL32, heuristic SL50, heuristic SL360,
+#                             exhaustive SL360]:
+#       for each year in [2000, 2004, 2008, 2012, 2016]:
+#
+#         17. alpha-precompute
+#             INPUT  : preparedDataset, staticTown, year
+#             OUTPUT : dynamicTown
+#             MESURE : computeDynamicTownPrecomputeForYearCpu(...)
+#
+#         18. raw-cones
+#             INPUT  : cityMatrices, AnnualConeAlphaDictionaryEntry pour l'année,
+#                      { attenuationRadians, azimuthSampleCount=360,
+#                        coneLengthMeters }
+#             OUTPUT : rawGpu.rawConeRimEcef (GPU dispatch + readback)
+#             MESURE : engine.prepareRawCones(...) + engine.dispatchRawCones(...)
+#             NOTE   : raw-cones doit être mesuré via le dispatch GPU (T2-B),
+#                      pas via computeRawConePrecomputeCpu (CPU).
+#                      C'était le goulot identifié (~3.36s en CPU) — le dispatch
+#                      GPU doit être significativement plus rapide.
+#
+#         19. intersections
+#             INPUT  : cityMatrices, rawCones.rawConeRimEcef,
+#                      overlapCandidates, overlapCandidateCounts, compactInvariants,
+#                      stabilityLimit (du treatment)
+#             OUTPUT : intersections.tCones
+#             MESURE : engine.prepareConeIntersections(..., { stabilityLimit })
+#                    + engine.dispatchConeIntersections(...)
+#             GPU    : dispatch WebGL2 (transform feedback)
+#
+#         20. final-vertices
+#             INPUT  : intersections.tCones, rawCones.rawConeRimEcef, cityMatrices,
+#                      restrictionMode, uniforms (projection 'none', percent 100)
+#             OUTPUT : finalConeGeometry, finalConeUvs
+#             MESURE : engine.prepareFinalCones(...)
+#                    + engine.dispatchFinalCones(restrictionMode, uniforms)
+#             GPU    : dispatch WebGL2 + readback + (reconstruction UV CPU si vide)
+#
+#         run = {
+#           mode, profileLabel: "heuristic SL32" etc.,
+#           year, coneLengthMeters, stabilityLimit,
+#           cityCount, edgeCount, azimuthSampleCount, vertexCount,
+#           steps: [alpha-precompute, raw-cones, intersections, final-vertices],
+#           totalDurationMs: somme des steps
+#         }
+#
+# CLEANUP : engine.dispose()
+#
+# OUTPUT FINAL (Phase2BenchmarkReport) :
+#   { datasetKey, cityCount, edgeCount, yearCount, years,
+#     angularPrecisionDeg, azimuthSampleCount, neighborLimit,
+#     coneLengths, shape, restrictionMode, attenuationRadians,
+#     runs: [...], generatedAtIso }
+#
+# RAPPORTS :
+#   - Markdown : table par coneLength × treatment, colonnes = steps
+#     stats = mean ± stdDev [min..max] sur les 5 années
+#   - HTML : page autonome avec le markdown préformaté
+#
+# RÉSULTATS CONNUS (voir TRACKER.md) :
+#   - raw-cones domine (~3.36s) — calcul CPU O(rayons × liens)
+#   - intersections ~102ms (GPU, négligeable)
+#   - final-vertices ~500ms (GPU + readback + UV recon CPU)
+
+
+################################################################################
+# BENCH-3 : cone-intersection-scaling-benchmark  — Scaling oracle CPU à supprimer
+################################################################################
+#
+# Fichier : tests/e2e/benchmarks/cone-intersection-scaling-benchmark.spec.ts
+# Dataset : World_1M (sous-ensemble)
+# Rapport : benchmark/reports/cone-intersection-scaling-benchmark.latest.{json,md,html}
+#
+# OBJECTIF : Mesurer comment le temps d'intersection CPU oracle (T2-A)
+#            évolue avec cityCount, azimuthSampleCount et neighborLimit.
+#
+# CONFIGURATION :
+#   datasetKey       = 'World_1M'
+#   year             = 2020
+#   coneLengthMeters = 400_000
+#   sectorCount      = 4
+#   shape            = 'road'
+#   cityCounts       = [250]
+#   sampleCounts     = [36, 72, 180, 360]
+#   neighborLimits   = [32, 100]
+#   timeBudget       = 300_000 ms (5 min)
+#
+# ENGINE : aucun (CPU uniquement)
+#
+# ─────────────────────────────────────────────────────────────────────────────
+# STRUCTURE
+# ─────────────────────────────────────────────────────────────────────────────
+#
+# PRÉPARATION (hors mesure) :
+#   1. loadAppDataset('World_1M') → fullDataset
+#
+# BOUCLE DE MESURE (avec budget temps) :
+#
+#   for each cityCount in [250]:
+#     for each neighborLimit in [32, 100]:
+#       for each azimuthSampleCount in [36, 72, 180, 360]:
+#         if temps écoulé > 300_000ms: break (time budget)
+#
+#         21. subset + static + dynamic + raw (hors mesure explicite)
+#             INPUT  : fullDataset tronqué à cityCount villes,
+#                      arêtes filtrées, neighborLimit, azimuthSampleCount
+#             OUTPUT : subsetDataset, staticTown, dynamicTown, rawCones
+#
+#         22. intersection-oracle (MESURÉ)
+#             INPUT  : staticTown, rawCones, dynamicTown, 'oracle'
+#             OUTPUT : intersections.tCones
+#             MESURE : performance.now() autour de
+#                      runCpuConeIntersectionStage(staticTown, rawCones,
+#                                                  dynamicTown, 'oracle')
+#
+#         run = { cityCount, azimuthSampleCount, neighborLimit, oracleDurationMs }
+#
+# OUTPUT FINAL (ScalingBenchmarkReport) :
+#   { datasetKey, edgeCount, year, coneLengthMeters, sectorCount, shape,
+#     runs: [...], parameterGrid: { cityCounts, sampleCounts, neighborLimits } }
+#
+# RAPPORTS :
+#   - Markdown : table Cities × Samples × NeighborLimit → Oracle (ms)
+#   - HTML : une carte par combinaison de paramètres
+
+
+################################################################################
+# BENCH-4 : cone-intersections-probe  — Probe parité WebGPU à supprimer
+################################################################################
+#
+# Fichier : tests/e2e/benchmarks/cone-intersections-probe.spec.ts
+# Dataset : demo-reduced (petit)
+# Rapport : aucun (test de validation, pas de rapport fichier)
+#
+# OBJECTIF : Valider que le dispatch WebGPU des intersections fonctionne
+#            et produit tCones[0] ≈ CPU oracle (delta < 0.5).
+#
+# CONFIGURATION :
+#   datasetKey         = 'demo-reduced'
+#   azimuthSampleCount = 18
+#   coneLengthMeters   = 400_000
+#   neighborLimit      = 12
+#   shape              = 'complex'
+#   stabilityLimit     = 32
+#
+# ─────────────────────────────────────────────────────────────────────────────
+# STRUCTURE
+# ─────────────────────────────────────────────────────────────────────────────
+#
+#   page.goto('/app')
+#
+#   page.evaluate:
+#     23. dataset-load
+#         INPUT  : 'demo-reduced'
+#         OUTPUT : dataset
+#
+#     24. CPU reference
+#         INPUT  : dataset, year, staticTown opts, rawCones opts
+#         OUTPUT : staticTown, dynamicTown, rawCones,
+#                  intersectionsCpu (runCpuConeIntersectionStage oracle),
+#                  cityMatrices, compactInvariants
+#
+#     25. WebGPU engine init
+#         INPUT  : canvas 64×64
+#         OUTPUT : engineHandle (createBabylonEngine('webgpu')),
+#                  coneEngine (WebGpuConeGpuEngine)
+#
+#     26. GPU dispatch
+#         INPUT  : cityMatrices, rawGpu.rawConeRimEcef,
+#                  overlapCandidates, overlapCandidateCounts, compactInvariants
+#         OUTPUT : intersectionsGpu.tCones
+#         MESURE : prepareRawCones + dispatchRawCones
+#                + prepareConeIntersections + dispatchConeIntersections
+#
+#     27. Parity check
+#         delta = |intersectionsCpu.tCones[0] - intersectionsGpu.tCones[0]|
+#         expect(delta < 0.5)
+#
+#   CLEANUP : coneEngine.dispose(); engineHandle.dispose(); canvas.remove()
+
+
+################################################################################
+# BENCH-5 : app-profile-benchmark  — Profil applicatif via UI à supprimer
+################################################################################
+#
+# Fichier : tests/e2e/benchmarks/app-profile-benchmark.spec.ts
+# Dataset : World_1M
+# Rapport : benchmark/reports/app-profile-benchmark.latest.{json,md,html}
+#
+# OBJECTIF : Mesurer le pipeline applicatif réel via l'IHM Playwright
+#            (dataset-load, year-replay, projection-replay) pour
+#            CPU oracle, WebGL2 et WebGPU.
+#
+# CONFIGURATION :
+#   datasetKey    = 'World_1M'
+#   yearReplayCount = 5
+#   Profils testés : cpu, webgl2, webgpu
+#
+# ─────────────────────────────────────────────────────────────────────────────
+# BENCH-5A : Profil CPU oracle (page.evaluate, sans UI)
+# ─────────────────────────────────────────────────────────────────────────────
+#
+#   ÉTAPES MESURÉES :
+#
+#   28. dataset-load
+#       MESURE : loadAppDataset('World_1M')
+#
+#   29. static-town-precompute
+#       MESURE : computeStaticTownPrecomputeCpu(dataset, {sectorCount=4, neighborLimit=64})
+#
+#   30. dynamic-town-precompute
+#       MESURE : computeDynamicTownPrecomputeForYearCpu(dataset, staticTown, year)
+#
+#   31. raw-cones-precompute
+#       MESURE : computeRawConePrecomputeCpu(staticTown, dynamicTown,
+#                { shape='complex', azimuthSampleCount=72, coneLengthMeters=400_000 })
+#
+#   32. cone-intersections-precompute
+#       MESURE : runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown, 'oracle')
+#
+#   33. final-cones-precompute
+#       MESURE : computeFinalConePrecomputeCpu(intersections, rawCones, ...)
+#
+#   34. country-finalization
+#       MESURE : computeFinalCountriesCpu(dataset.countryGeometries, ...)
+#
+# ─────────────────────────────────────────────────────────────────────────────
+# BENCH-5B : Profils GPU (via UI Playwright, interactions réelles)
+# ─────────────────────────────────────────────────────────────────────────────
+#
+#   for each profile in [webgl2, webgpu]:
+#
+#     35. dataset-load (UI)
+#         INPUT  : page.goto('/app'), selectProfile(profile),
+#                  click bouton dataset, confirm
+#         OUTPUT : scene prête (babylon-viewport contient 'Cities injected:')
+#         MESURE : performance.now() (Node) autour des interactions UI
+#         NOTE   : comprend l'init engine GPU (WebGPU initAsync ~3.7s)
+#
+#     36. year-replay (UI) — 5 changements d'année
+#         INPUT  : yearRail (input range), déplacer de +1 à chaque itération
+#         OUTPUT : waitForCountryReplayAbove + waitForConeReplayAbove
+#         MESURE : performance.now() autour des 5 itérations
+#         STEPS  : country-year-replay (pipeline 'country')
+#                + cone-year-replay (pipeline 'cone') — même durée
+#
+#     37. projection-replay (UI)
+#         INPUT  : projection-start-select, projection-end-select,
+#                  projection-percent-slider (changer les 3 valeurs)
+#         OUTPUT : waitForCountryReplayAbove + waitForConeReplayAbove
+#         MESURE : performance.now() autour des changements
+#         STEPS  : country-projection-replay (pipeline 'country')
+#                + cone-projection-replay (pipeline 'cone') — même durée
+#
+#     ATTRIBUTS UI capturés :
+#       data-country-replay-count
+#       data-cone-replay-count
+#       data-cone-descriptor-count
+#
+# OUTPUT FINAL (ProfileBenchmarkReport[]) :
+#   [{ profile, steps, datasetKey, inputs, year, projection,
+#      countryReplayCount, coneReplayCount, coneDescriptorCount }]
+#
+# RAPPORTS :
+#   - Markdown : tables par pipeline (app / country / cone),
+#     plus rapide en gras
+#   - HTML : cartes par profil + matrices de comparaison + barres
+
+
+################################################################################
+# INFRASTRUCTURE COMMUNE
+################################################################################
+#
+# ─────────────────────────────────────────────────────────────────────────────
+# reporting.ts — Renderers partagés
+# ─────────────────────────────────────────────────────────────────────────────
+#
+# INPUTS :
+#   results : ProfileBenchmarkReport[] ou GenericBenchmarkEntry[]
+#
+# OUTPUTS :
+#   renderMarkdownReport(results, iso) → string (tables markdown)
+#   renderHtmlReport(results, iso)     → string (HTML autonome, dark theme)
+#   renderGenericHtmlReport(title, subtitle, entries, iso) → string (HTML générique)
+#
+# FONCTIONS UTILITAIRES :
+#   - buildComparisonRows : agrège les steps par nom à travers les profils
+#   - rowsByPipeline      : filtre par pipeline ('app' | 'country' | 'cone')
+#   - formatMarkdownDuration : met en gras le plus rapide par ligne
+#   - profileAccent       : couleur par profil (cpu=#f2c97d, webgl2=#88d6d2,
+#                           webgpu=#8fa2ff)
+#
+# ─────────────────────────────────────────────────────────────────────────────
+# makeBenchFn — Générateur de callback page.evaluate
+# ─────────────────────────────────────────────────────────────────────────────
+#
+# INPUTS :
+#   fnBody : string (corps de fonction exécuté dans le browser)
+#
+# OUTPUTS :
+#   wrapper Function injectant les imports dynamiques + constantes + helpers
+#   (addStepDuration, buildBenchmarkInputs, resolveBenchmarkYears)
+#
+# MÉCANISME :
+#   - Les modules sont importés dynamiquement via import(new URL(path, baseUrl))
+#   - Les constantes (AZIMUTH_5DEG, CONE_LENGTH_METERS, etc.) sont interpolées
+#   - Le résultat est sérialisé et retourné à Node
+
+
+################################################################################
+# RÉCAPITULatif DES RAPPORTS GÉNÉRÉS
+################################################################################
+#
+# benchmark/reports/
+#   cone-benchmark.latest.{json,md,html}                    → BENCH-1
+#   phase2-synthetic-cone-benchmark.latest.{json,md,html}   → BENCH-2
+#   cone-intersection-scaling-benchmark.latest.{json,md,html} → BENCH-3
+#   app-profile-benchmark.latest.{json,md,html}             → BENCH-5
+#   (BENCH-4 probe ne génère pas de fichier)
+#
+################################################################################
+# POINTS D'ATTENTION (issus du TRACKER.md)
+################################################################################
+#
+# 1. raw-cones (computeRawConePrecomputeCpu) est le goulot dominant en Phase 2
+#    (~3.36s sur 5000 villes). Cause : O(rayons × liens) avec trigonométrie.
+#    Pistes : trier liens par azimut, parcours monotone, précalcul azimuts,
+#              séparer alpha du géométrique.
+#
+# 2. final-vertices coûte ~500ms à cause des readbacks GPU→CPU et de la
+#    reconstruction CPU des UVs en WebGL2.
+#    Pistes : UVs directement depuis le shader, chemin GPU-resident,
+#              limiter les copies intermédiaires.
+#
+# 3. computeDynamicTownPrecomputeForYearCpu est appelé par année.
+#    Piste : dictionnaire annualisé en un seul passage.
+#
+# 4. Mode debug : capturer winningNeighborCityIndex, winningFaceIndex,
+#    testedFaceCount depuis les kernels GPU.
+#
+# 5. Parité WebGL2 bidirectionnelle : divergence algorithmique sur tCones
+#    (B004 dans TRACKER). stabilityLimit coupe parfois trop tôt.
+#
+################################################################################

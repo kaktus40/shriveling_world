@@ -12,6 +12,7 @@ uniform usampler2D u_overlapCandidateCounts;
 uniform sampler2D u_pairInvariants;
 uniform vec4 u_uniforms;
 uniform float u_stabilityLimit;
+uniform float u_algorithmMode;
 uniform vec2 u_rawRimTextureSize;
 
 out float outTCones;
@@ -77,6 +78,8 @@ int safeMod(int value, int modulus) {
 	return r;
 }
 
+// ── Bidirectional walk algorithm (mode 0) ──────────────────────────
+
 void walkFaces(
 	vec3 rayOrigin, vec3 rayDirection, vec3 neighborSummit,
 	int neighborIndex, int azimuthSampleCount,
@@ -123,39 +126,15 @@ void walkFaces(
 	}
 }
 
-void main() {
-	int vertexIndex = gl_VertexID;
-	int totalRays = int(u_uniforms.x);
-	if (vertexIndex >= totalRays) {
-		gl_Position = vec4(0.0);
-		gl_PointSize = 1.0;
-		return;
-	}
-
-	int cityCount = int(u_uniforms.y);
-	int azimuthSampleCount = int(u_uniforms.z);
-	int neighborLimit = int(u_uniforms.w);
-
-	int cityIndex = vertexIndex / azimuthSampleCount;
-	int sampleIndex = vertexIndex % azimuthSampleCount;
-
-	if (cityIndex >= cityCount || sampleIndex >= azimuthSampleCount) {
-		gl_Position = vec4(0.0);
-		gl_PointSize = 1.0;
-		return;
-	}
-
-	vec3 rayOrigin = readCitySummit(cityIndex);
-	vec3 rawRimPoint = readCityRim(vertexIndex);
-	vec3 rayDirection = normalize(rawRimPoint - rayOrigin);
-	float rawDistance = length(rawRimPoint - rayOrigin);
-
-	float bestDistance = rawDistance;
-	uint winningNeighbor = UNUSED_INDEX;
-	uint winningFace = UNUSED_INDEX;
-	uint testedCount = 0u;
-
-	int phiA = (vertexIndex % azimuthSampleCount);
+void runBidirectional(
+	vec3 rayOrigin, vec3 rayDirection, float rawDistance,
+	int cityIndex, int sampleIndex, int cityCount,
+	int azimuthSampleCount, int neighborLimit,
+	float stabilityLimit,
+	inout float bestDistance, inout uint winningFace,
+	inout uint testedCount, inout uint winningNeighbor
+) {
+	int phiA = sampleIndex;
 	int neighborStart = cityIndex * neighborLimit;
 	uint neighborCount = texelFetch(u_overlapCandidateCounts, ivec2(cityIndex, 0), 0).r;
 
@@ -192,7 +171,7 @@ void main() {
 			rayOrigin, rayDirection, neighborSummit,
 			int(neighborIndex), azimuthSampleCount,
 			startFace, forwardDir,
-			fwdBest, fwdWinFace, fwdTested, u_stabilityLimit
+			fwdBest, fwdWinFace, fwdTested, stabilityLimit
 		);
 		testedCount += fwdTested;
 		if (fwdBest < bestDistance) {
@@ -209,7 +188,7 @@ void main() {
 			rayOrigin, rayDirection, neighborSummit,
 			int(neighborIndex), azimuthSampleCount,
 			backwardStart, -forwardDir,
-			bwdBest, bwdWinFace, bwdTested, u_stabilityLimit
+			bwdBest, bwdWinFace, bwdTested, stabilityLimit
 		);
 		testedCount += bwdTested;
 		if (bwdBest < bestDistance) {
@@ -217,6 +196,97 @@ void main() {
 			winningNeighbor = neighborIndex;
 			winningFace = bwdWinFace;
 		}
+	}
+}
+
+// ── Exhaustive naive algorithm (mode 1) ────────────────────────────
+
+void runExhaustive(
+	vec3 rayOrigin, vec3 rayDirection, float rawDistance,
+	int cityIndex, int cityCount,
+	int azimuthSampleCount, int neighborLimit,
+	inout float bestDistance, inout uint winningFace,
+	inout uint testedCount, inout uint winningNeighbor
+) {
+	int neighborStart = cityIndex * neighborLimit;
+	uint neighborCount = texelFetch(u_overlapCandidateCounts, ivec2(cityIndex, 0), 0).r;
+
+	for (int ni = 0; ni < int(neighborCount); ni++) {
+		uint neighborIndex = texelFetch(u_overlapCandidates, ivec2(neighborStart + ni, 0), 0).r;
+		if (neighborIndex == UNUSED_INDEX || neighborIndex >= uint(cityCount)) {
+			continue;
+		}
+
+		vec3 neighborSummit = readCitySummit(int(neighborIndex));
+		int neighborRimBase = int(neighborIndex) * azimuthSampleCount;
+
+		for (int fi = 0; fi < azimuthSampleCount; fi++) {
+			int nextFi = (fi + 1) % azimuthSampleCount;
+			vec3 rim0 = readCityRim(neighborRimBase + fi);
+			vec3 rim1 = readCityRim(neighborRimBase + nextFi);
+
+			float d = intersectRayTriangleDoubleSided(
+				rayOrigin, rayDirection,
+				neighborSummit, rim0, rim1,
+				bestDistance
+			);
+			testedCount++;
+
+			if (d > 0.0 && d < bestDistance) {
+				bestDistance = d;
+				winningFace = uint(fi);
+				winningNeighbor = neighborIndex;
+			}
+		}
+	}
+}
+
+void main() {
+	int vertexIndex = gl_VertexID;
+	int totalRays = int(u_uniforms.x);
+	if (vertexIndex >= totalRays) {
+		gl_Position = vec4(0.0);
+		gl_PointSize = 1.0;
+		return;
+	}
+
+	int cityCount = int(u_uniforms.y);
+	int azimuthSampleCount = int(u_uniforms.z);
+	int neighborLimit = int(u_uniforms.w);
+
+	int cityIndex = vertexIndex / azimuthSampleCount;
+	int sampleIndex = vertexIndex % azimuthSampleCount;
+
+	if (cityIndex >= cityCount || sampleIndex >= azimuthSampleCount) {
+		gl_Position = vec4(0.0);
+		gl_PointSize = 1.0;
+		return;
+	}
+
+	vec3 rayOrigin = readCitySummit(cityIndex);
+	vec3 rawRimPoint = readCityRim(vertexIndex);
+	vec3 rayDirection = normalize(rawRimPoint - rayOrigin);
+	float rawDistance = length(rawRimPoint - rayOrigin);
+
+	float bestDistance = rawDistance;
+	uint winningNeighbor = UNUSED_INDEX;
+	uint winningFace = UNUSED_INDEX;
+	uint testedCount = 0u;
+
+	if (u_algorithmMode > 0.5) {
+		runExhaustive(
+			rayOrigin, rayDirection, rawDistance,
+			cityIndex, cityCount, azimuthSampleCount, neighborLimit,
+			bestDistance, winningFace, testedCount, winningNeighbor
+		);
+	} else {
+		runBidirectional(
+			rayOrigin, rayDirection, rawDistance,
+			cityIndex, sampleIndex, cityCount,
+			azimuthSampleCount, neighborLimit,
+			u_stabilityLimit,
+			bestDistance, winningFace, testedCount, winningNeighbor
+		);
 	}
 
 	outTCones = bestDistance;

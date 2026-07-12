@@ -7,6 +7,7 @@ const RAY_ORIGIN_EPSILON_METERS: f32 = 1e-5;
 struct ConeIntersectionUniforms {
 	values: vec4<f32>,
 	stability_limit: f32,
+	algorithm_mode: f32,
 }
 
 struct NeighborWalkResult {
@@ -91,6 +92,8 @@ fn positive_angle(a: f32) -> f32 {
 	return r;
 }
 
+// ── Bidirectional walk algorithm (mode 0) ──────────────────────────
+
 fn walk_neighbor_faces(
 	ray_origin: vec3<f32>,
 	ray_direction: vec3<f32>,
@@ -147,28 +150,19 @@ fn walk_neighbor_faces(
 	return NeighborWalkResult(out_best_distance, out_best_face, out_tested_count);
 }
 
-@compute @workgroup_size(64, 1, 1)
-fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
-	let total_rays = u32(uniforms.values.x);
-	if (global_id.x >= total_rays) { return; }
-
-	let city_count = u32(uniforms.values.y);
-	let azimuth_sample_count = u32(uniforms.values.z);
-	let neighbor_limit = u32(uniforms.values.w);
-
-	let city_index = global_id.x / azimuth_sample_count;
-	let sample_index = global_id.x % azimuth_sample_count;
-
-	if (city_index >= city_count || sample_index >= azimuth_sample_count) { return; }
-
-	let ray_origin = read_city_summit(city_index);
-	let raw_rim_point = read_city_rim(city_index, sample_index, azimuth_sample_count);
-	let ray_direction = normalize(raw_rim_point - ray_origin);
-	let raw_distance = length(raw_rim_point - ray_origin);
-
+fn run_bidirectional(
+	ray_origin: vec3<f32>,
+	ray_direction: vec3<f32>,
+	raw_distance: f32,
+	city_index: u32,
+	sample_index: u32,
+	city_count: u32,
+	azimuth_sample_count: u32,
+	neighbor_limit: u32,
+	stability_limit: f32,
+) -> NeighborWalkResult {
 	var best_distance = raw_distance;
-	var winning_neighbor = UNUSED_INDEX;
-	var winning_face = UNUSED_INDEX;
+	var best_face = UNUSED_INDEX;
 	var tested_count = 0u;
 
 	let phiA = f32(sample_index) * TWO_PI / f32(azimuth_sample_count);
@@ -193,36 +187,128 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 		var delta_to_gamma_ba = normalize_angle_delta(gammaBA - phiB0);
 		let forward_dir = select(-1, 1, delta_to_gamma_ba >= 0.0);
 
-		let fwd_before = best_distance;
 		let fwd_result = walk_neighbor_faces(
 			ray_origin, ray_direction, neighbor_summit,
 			neighbor_index, azimuth_sample_count,
 			start_face, forward_dir,
-			best_distance, winning_face, tested_count,
-			uniforms.stability_limit,
+			best_distance, best_face, tested_count,
+			stability_limit,
 		);
 		best_distance = fwd_result.best_distance;
-		winning_face = fwd_result.best_face;
+		best_face = fwd_result.best_face;
 		tested_count = fwd_result.tested_count;
-		if (best_distance < fwd_before) { winning_neighbor = neighbor_index; }
 
-		let bwd_before = best_distance;
 		let backward_start = safe_mod_i32(start_face - forward_dir, i32(azimuth_sample_count));
 		let bwd_result = walk_neighbor_faces(
 			ray_origin, ray_direction, neighbor_summit,
 			neighbor_index, azimuth_sample_count,
 			backward_start, -forward_dir,
-			best_distance, winning_face, tested_count,
-			uniforms.stability_limit,
+			best_distance, best_face, tested_count,
+			stability_limit,
 		);
 		best_distance = bwd_result.best_distance;
-		winning_face = bwd_result.best_face;
+		best_face = bwd_result.best_face;
 		tested_count = bwd_result.tested_count;
-		if (best_distance < bwd_before) { winning_neighbor = neighbor_index; }
 	}
 
-	t_cones[global_id.x] = best_distance;
+	return NeighborWalkResult(best_distance, best_face, tested_count);
+}
+
+// ── Exhaustive naive algorithm (mode 1) ────────────────────────────
+
+fn run_exhaustive(
+	ray_origin: vec3<f32>,
+	ray_direction: vec3<f32>,
+	raw_distance: f32,
+	city_index: u32,
+	city_count: u32,
+	azimuth_sample_count: u32,
+	neighbor_limit: u32,
+) -> NeighborWalkResult {
+	var best_distance = raw_distance;
+	var best_face = UNUSED_INDEX;
+	var tested_count = 0u;
+
+	let neighbor_start = city_index * neighbor_limit;
+	let neighbor_count = overlap_candidate_counts[city_index];
+
+	for (var ni = 0u; ni < neighbor_count; ni = ni + 1u) {
+		let neighbor_index = overlap_candidates[neighbor_start + ni];
+		if (neighbor_index == UNUSED_INDEX || neighbor_index >= city_count) { continue; }
+
+		let neighbor_summit = read_city_summit(neighbor_index);
+
+		for (var fi = 0u; fi < azimuth_sample_count; fi = fi + 1u) {
+			let next_fi = (fi + 1u) % azimuth_sample_count;
+			let rim0 = read_city_rim(neighbor_index, fi, azimuth_sample_count);
+			let rim1 = read_city_rim(neighbor_index, next_fi, azimuth_sample_count);
+
+			let d = intersect_ray_triangle_double_sided(
+				ray_origin, ray_direction,
+				neighbor_summit, rim0, rim1,
+				best_distance,
+			);
+			tested_count = tested_count + 1u;
+
+			if (d > 0.0 && d < best_distance) {
+				best_distance = d;
+				best_face = fi;
+			}
+		}
+	}
+
+	return NeighborWalkResult(best_distance, best_face, tested_count);
+}
+
+@compute @workgroup_size(64, 1, 1)
+fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
+	let total_rays = u32(uniforms.values.x);
+	if (global_id.x >= total_rays) { return; }
+
+	let city_count = u32(uniforms.values.y);
+	let azimuth_sample_count = u32(uniforms.values.z);
+	let neighbor_limit = u32(uniforms.values.w);
+
+	let city_index = global_id.x / azimuth_sample_count;
+	let sample_index = global_id.x % azimuth_sample_count;
+
+	if (city_index >= city_count || sample_index >= azimuth_sample_count) { return; }
+
+	let ray_origin = read_city_summit(city_index);
+	let raw_rim_point = read_city_rim(city_index, sample_index, azimuth_sample_count);
+	let ray_direction = normalize(raw_rim_point - ray_origin);
+	let raw_distance = length(raw_rim_point - ray_origin);
+
+	var winning_neighbor = UNUSED_INDEX;
+	var result: NeighborWalkResult;
+
+	if (uniforms.algorithm_mode > 0.5) {
+		result = run_exhaustive(
+			ray_origin, ray_direction, raw_distance,
+			city_index, city_count, azimuth_sample_count, neighbor_limit,
+		);
+	} else {
+		result = run_bidirectional(
+			ray_origin, ray_direction, raw_distance,
+			city_index, sample_index, city_count,
+			azimuth_sample_count, neighbor_limit,
+			uniforms.stability_limit,
+		);
+	}
+
+	if (result.best_distance < raw_distance) {
+		let neighbor_start = city_index * neighbor_limit;
+		let neighbor_count = overlap_candidate_counts[city_index];
+		for (var ni = 0u; ni < neighbor_count; ni = ni + 1u) {
+			if (overlap_candidates[neighbor_start + ni] != UNUSED_INDEX) {
+				winning_neighbor = overlap_candidates[neighbor_start + ni];
+				break;
+			}
+		}
+	}
+
+	t_cones[global_id.x] = result.best_distance;
 	debug_winning_neighbor[global_id.x] = winning_neighbor;
-	debug_winning_face[global_id.x] = winning_face;
-	debug_tested_count[global_id.x] = tested_count;
+	debug_winning_face[global_id.x] = result.best_face;
+	debug_tested_count[global_id.x] = result.tested_count;
 }

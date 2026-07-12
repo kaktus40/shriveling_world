@@ -1,0 +1,5 @@
+code,name,terrestrial
+1,Road,true
+2,Rail,true
+3,Air,false
+4,Sea,false

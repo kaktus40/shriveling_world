@@ -55,6 +55,7 @@ export function buildConeIntersectionUniformBlock(
 	azimuthSampleCount: number,
 	neighborLimit: number,
 	stabilityLimit: number,
+	algorithmMode: number = 0,
 ): Float32Array {
 	const totalRays = cityCount * azimuthSampleCount;
 	return new Float32Array([
@@ -63,7 +64,7 @@ export function buildConeIntersectionUniformBlock(
 		azimuthSampleCount,
 		neighborLimit,
 		stabilityLimit,
-		0,
+		algorithmMode,
 		0,
 		0,
 	]);
@@ -107,6 +108,50 @@ export function buildConeFinalUniformBlock(
 export const CONE_RAW_UNIFORM_FLOAT_COUNT = 4;
 export const CONE_INTERSECTION_UNIFORM_FLOAT_COUNT = 8;
 export const CONE_FINAL_UNIFORM_FLOAT_COUNT = 24;
+export const COMBINED_RAW_FINAL_UNIFORM_FLOAT_COUNT = 28;
+
+export interface CombinedRawFinalInputUniforms extends ConeFinalizationInputUniforms {
+	coneLengthMeters: number;
+	userScale: number;
+}
+
+export function buildCombinedRawFinalUniformBlock(
+	input: CombinedRawFinalInputUniforms,
+): Float32Array {
+	const totalRays = input.cityCount * input.azimuthSampleCount;
+	const startSettings = toProjectionSettingsUniformInput(input.projectionStartSettings);
+	const endSettings = toProjectionSettingsUniformInput(input.projectionEndSettings);
+	return new Float32Array([
+		totalRays,
+		input.cityCount,
+		input.azimuthSampleCount,
+		input.restrictionMode,
+		input.coneLengthMeters,
+		input.userScale,
+		EARTH_RADIUS_METERS,
+		0,
+		projectionModeToIndex(input.projectionStart),
+		projectionModeToIndex(input.projectionEnd),
+		input.projectionPercent,
+		input.projectionStartSettings.globeRadius,
+		startSettings.referenceLongitudeRadians,
+		startSettings.referenceLatitudeRadians,
+		startSettings.referenceHeightMeters,
+		startSettings.standardParallel1Radians,
+		startSettings.standardParallel2Radians,
+		startSettings.zCoefficient,
+		0,
+		0,
+		endSettings.referenceLongitudeRadians,
+		endSettings.referenceLatitudeRadians,
+		endSettings.referenceHeightMeters,
+		endSettings.standardParallel1Radians,
+		endSettings.standardParallel2Radians,
+		endSettings.zCoefficient,
+		0,
+		0,
+	]);
+}
 
 export const RAW_CONE_RIM_BYTES_PER_RAY = 4 * Float32Array.BYTES_PER_ELEMENT;
 export const CISELED_CONE_RIM_BYTES_PER_RAY = 4 * Float32Array.BYTES_PER_ELEMENT;

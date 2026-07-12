@@ -322,14 +322,14 @@ test('benchmarks synthetic phase 2 cone timings', async ({ page }) => {
             const rawCones = computeRawConePrecomputeCpu(staticTown, dynamicTown, {
               shape: 'complex',
               azimuthSampleCount: 360,
-              coneLengthMeters,
+              coneLengthMeters: coneLengthMeters,
               attenuationRadians: 0.2617993878,
             });
             steps.push({ name: 'raw-cones', durationMs: Math.round(performance.now() - startedAt) });
 
             startedAt = performance.now();
             await engine.prepareConeIntersections(preparedDataset.cities.length, 360, 100, { stabilityLimit: treatment.stabilityLimit });
-            const intersections = await engine.dispatchConeIntersections(
+            await engine.dispatchConeIntersections(
               cityMatrices,
               rawCones.rawConeRimEcef,
               staticTown.overlapCandidates,
@@ -339,23 +339,26 @@ test('benchmarks synthetic phase 2 cone timings', async ({ page }) => {
             steps.push({ name: 'intersections', durationMs: Math.round(performance.now() - startedAt) });
 
             startedAt = performance.now();
-            await engine.prepareFinalCones(
-              preparedDataset.cities.length,
-              360,
-              intersections.tCones,
-              rawCones.rawConeRimEcef,
+            await engine.prepareCombinedRawFinal(preparedDataset.cities.length, 360, coneLengthMeters);
+            await engine.dispatchCombinedRawFinal(
               cityMatrices,
+              dynamicTown.roadAlpha,
+              dynamicTown.citiesDict,
+              dynamicTown.cityLinks,
+              0.2617993878,
+              {
+                cityCount: preparedDataset.cities.length,
+                azimuthSampleCount: 360,
+                restrictionMode,
+                projectionStart: 'none',
+                projectionEnd: 'none',
+                projectionPercent: 100,
+                projectionStartSettings: APP_DEFAULT_PROJECTION_SETTINGS,
+                projectionEndSettings: APP_DEFAULT_PROJECTION_SETTINGS,
+              },
+              null,
+              null,
             );
-            await engine.dispatchFinalCones(restrictionMode, {
-              cityCount: preparedDataset.cities.length,
-              azimuthSampleCount: 360,
-              restrictionMode,
-              projectionStart: 'none',
-              projectionEnd: 'none',
-              projectionPercent: 100,
-              projectionStartSettings: APP_DEFAULT_PROJECTION_SETTINGS,
-              projectionEndSettings: APP_DEFAULT_PROJECTION_SETTINGS,
-            });
             steps.push({ name: 'final-vertices', durationMs: Math.round(performance.now() - startedAt) });
 
             runs.push({

@@ -1,29 +1,8 @@
-import type { ConeFinalizationInputUniforms } from '../shared/final-cone-geometry';
+import type { CombinedRawFinalInputUniforms } from '../shared/final-cone-geometry';
 
 export interface ConeGpuOutput {
 	readonly finalConeGeometry: Float32Array;
 	readonly finalConeUvs: Float32Array;
-}
-
-export interface ConeGpuRoadPipelineInput {
-	readonly cityCount: number;
-	readonly azimuthSampleCount: number;
-	readonly coneLengthMeters: number;
-	readonly neighborLimit: number;
-	readonly cityMatrices: Float32Array;
-	readonly roadAlpha: number;
-	readonly citiesDict: Float32Array;
-	readonly cityLinks: Float32Array;
-	readonly attenuationRadians: number;
-	readonly overlapCandidates: Uint32Array;
-	readonly overlapCandidateCounts: Uint32Array;
-	readonly cityPairInvariants: Float32Array;
-	readonly restrictionMode: number;
-	readonly finalUniforms: ConeFinalizationInputUniforms;
-}
-
-export interface ConeGpuRawConesOutput {
-	readonly rawConeRimEcef: Float32Array;
 }
 
 export interface ConeGpuConeIntersectionsOutput {
@@ -35,47 +14,31 @@ export interface ConeGpuConeIntersectionsOutput {
 	testedFaceCounts?: Uint32Array;
 }
 
+export type ConeIntersectionAlgorithmMode = 0 | 1;
+
 export interface ConeIntersectionDispatchOptions {
     readonly includeDebugMetadata?: boolean;
     readonly stabilityLimit?: number;
+    readonly algorithmMode?: ConeIntersectionAlgorithmMode;
 }
 
 export interface ConeGpuEngine {
-	readonly profile: 'webgpu' | 'webgl2';
+    readonly profile: 'webgpu' | 'webgl2';
+    // algorithmMode: 0 = bidirectional (default), 1 = exhaustive
 
-	// Optional fast path: keeps intermediate cone buffers GPU-resident.
-	dispatchRoadConePipeline?(input: ConeGpuRoadPipelineInput): Promise<ConeGpuOutput>;
-
-	// Combined raw-cones + final-cones (single shader, no intermediate buffer, raw-only)
-	prepareCombinedRawFinal?(
+	// ── Combined raw+final (T3: restriction + projection + UVs in one dispatch) ──
+	prepareCombinedRawFinal(
 		cityCount: number,
 		azimuthSampleCount: number,
-		coneLengthMeters: number,
 	): Promise<void>;
 
-	dispatchCombinedRawFinal?(
+	dispatchCombinedRawFinal(
+		rawRimEcef: Float32Array,
+		tPays: Float32Array,
+		tCones: Float32Array,
 		cityMatrices: Float32Array,
-		roadAlpha: number,
-		citiesDict: Float32Array,
-		cityLinks: Float32Array,
-		attenuationRadians: number,
-		uniforms: ConeFinalizationInputUniforms,
+		uniforms: CombinedRawFinalInputUniforms,
 	): Promise<ConeGpuOutput>;
-
-	// ── Raw cones ────────────────────────────────────────────────
-	prepareRawCones(
-		cityCount: number,
-		azimuthSampleCount: number,
-		coneLengthMeters: number,
-	): Promise<void>;
-
-	dispatchRawCones(
-		cityMatrices: Float32Array,
-		roadAlpha: number,
-		citiesDict: Float32Array,
-		cityLinks: Float32Array,
-		attenuationRadians: number,
-	): Promise<ConeGpuRawConesOutput>;
 
 	// ── Cone intersections (oracle) ──────────────────────────────
 	prepareConeIntersections(
@@ -92,20 +55,6 @@ export interface ConeGpuEngine {
 		overlapCandidateCounts: Uint32Array,
 		cityPairInvariants: Float32Array,
 	): Promise<ConeGpuConeIntersectionsOutput>;
-
-	// ── Final cones ──────────────────────────────────────────────
-	prepareFinalCones(
-		cityCount: number,
-		azimuthSampleCount: number,
-		tCones: Float32Array,
-		rawRimEcef: Float32Array,
-		cityMatrices: Float32Array,
-	): Promise<void>;
-
-	dispatchFinalCones(
-		restrictionMode: number,
-		uniforms: ConeFinalizationInputUniforms,
-	): Promise<ConeGpuOutput>;
 
 	dispose(): void;
 }
