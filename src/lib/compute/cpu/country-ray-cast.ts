@@ -1,4 +1,4 @@
-import { computeTpaysCpu, type TpaysCpuInput } from '../../domain/precompute/cpu/country-ray-cast';
+import { computeTpaysCpu, type TpaysCpuInput } from '../../domain/precompute/country-ray-cast';
 
 export type { TpaysCpuInput };
 

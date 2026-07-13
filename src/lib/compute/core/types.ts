@@ -1,5 +1,5 @@
 /** Runtime profiles supported by the compute layer. */
-export type ComputeBackendProfile = 'cpu' | 'webgl2' | 'webgpu';
+export type ComputeBackendProfile = 'webgl2' | 'webgpu';
 
 /** Canonical stage names used by the replay rules. */
 export type ComputeStageName =

@@ -1,4 +1,4 @@
-export type ProfileName = 'cpu' | 'webgl2' | 'webgpu';
+export type ProfileName = 'webgl2' | 'webgpu';
 
 export type PipelineName = 'country' | 'cone' | 'app';
 
@@ -111,8 +111,6 @@ function formatMaybeNumber(value: number | null): string {
 
 function profileLabel(profile: ProfileName): string {
 	switch (profile) {
-		case 'cpu':
-			return 'CPU oracle';
 		case 'webgl2':
 			return 'WebGL2';
 		case 'webgpu':
@@ -122,8 +120,6 @@ function profileLabel(profile: ProfileName): string {
 
 function profileAccent(profile: ProfileName): string {
 	switch (profile) {
-		case 'cpu':
-			return '#f2c97d';
 		case 'webgl2':
 			return '#88d6d2';
 		case 'webgpu':

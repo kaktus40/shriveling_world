@@ -130,7 +130,6 @@ describe('domain data pipeline', () => {
 		expect(prepared.cityIndexByCode.get('AMS')).toBe(0);
 		expect(prepared.yearValues).toEqual([2024, 2025]);
 		expect(prepared.cityLonLatRadians).toHaveLength(4);
-		expect(prepared.yearlyRoadAlphaRadians.get(2024)).toHaveLength(2);
 	});
 
 	it('rejects edges that reference unknown city codes', () => {

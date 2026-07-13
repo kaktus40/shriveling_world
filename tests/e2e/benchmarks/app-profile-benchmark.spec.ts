@@ -232,12 +232,12 @@ async function benchmarkCpuOracle(page: Page): Promise<ProfileBenchmarkReport> {
 		const { loadAppDataset } = await importModule('/src/lib/application/app/load-reduced-dataset.ts');
 		const { APP_DEFAULT_PROJECTION_SETTINGS } = await importModule('/src/lib/application/app/projection.ts');
 		const {
-			computeDynamicTownPrecomputeForYearCpu,
+			computeDynamicTownPrecompute,
 			computeFinalConePrecomputeCpu,
 			computeFinalCountriesCpu,
 			computeRawConePrecomputeCpu,
 			computeStaticTownPrecomputeCpu,
-		} = await importModule('/src/lib/domain/precompute/cpu/index.ts');
+		} = await importModule('/src/lib/domain/precompute/index.ts');
 		const { runCpuConeIntersectionStage } = await importModule('/src/lib/compute/cpu/cone.ts');
 		const { extractCitySummitsEcefFromMatrices } = await importModule('/src/lib/compute/shared/final-cone-rim.ts');
 
@@ -254,6 +254,7 @@ async function benchmarkCpuOracle(page: Page): Promise<ProfileBenchmarkReport> {
 
 		let stageStartedAt = performance.now();
 		const staticTown = computeStaticTownPrecomputeCpu(dataset, { sectorCount: 4, neighborLimit: 64 });
+		const annualDynamicTown = computeDynamicTownPrecompute(dataset, staticTown, dataset.scientificTimeline);
 		steps.push({
 			name: 'static-town-precompute',
 			pipeline: 'app' as const,
@@ -261,7 +262,8 @@ async function benchmarkCpuOracle(page: Page): Promise<ProfileBenchmarkReport> {
 		});
 
 		stageStartedAt = performance.now();
-		const dynamicTown = computeDynamicTownPrecomputeForYearCpu(dataset, staticTown, benchmarkYear);
+		const dynamicTown = annualDynamicTown.get(benchmarkYear);
+		if (!dynamicTown) throw new Error(`Missing dynamic town for year ${benchmarkYear}`);
 		steps.push({
 			name: 'dynamic-town-precompute',
 			pipeline: 'cone' as const,

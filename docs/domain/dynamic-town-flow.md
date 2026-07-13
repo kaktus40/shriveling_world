@@ -17,7 +17,7 @@ invariants to the yearly state reused by cones and curves.
 | Stage | Input | Output | CPU | WebGL2 | WebGPU | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | Static town invariants | Stable city matrices, pair invariants, scientific speeds | Year seed | CPU only | No kernel | No kernel | The dynamic stage never rebuilds these invariants. |
-| Dynamic town precompute | Static town invariants, selected year, `speedPerTranspModePerYear` | Year-keyed cache | CPU oracle | CPU in phase 1 | CPU in phase 1 | Produces `roadAlpha`, compact `terrestrialLinks`, and per-city `cityLinkOffsets` / `cityLinkCounts`. |
+| Dynamic town precompute | Static town invariants, selected year, `speedPerTranspModePerYear` | Year-keyed cache | CPU precompute | CPU in phase 1 | CPU in phase 1 | Produces `roadAlpha`, compact `terrestrialLinks`, and per-city `cityLinkOffsets` / `cityLinkCounts`. |
 | Year-keyed cache | Year data, dynamic buffers | Reusable yearly payload | CPU only | No kernel | No kernel | Canonical source for year-sensitive replay and the annual alpha dictionary inputs. |
 | Raw cones precompute | Year-keyed cache, cone parameters | Raw cone buffers | Yes, when accelerated | Yes, via native shader path when available | Yes, via native shader path when available | The yearly cache is injected before the raw cone pass. |
 | Final curves kernel | Year-keyed cache, projection pair, curve settings | Render-ready curve vertices | Yes | Yes, via native final-curves path when available | Yes, via native final-curves path when available | Curves can reuse the cache without rebuilding static town state. |
@@ -42,6 +42,6 @@ invariants to the yearly state reused by cones and curves.
 
 ## Files Involved
 
-- [`src/lib/domain/precompute/cpu/dynamic-town-cpu.ts`](/home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/lib/domain/precompute/cpu/dynamic-town-cpu.ts)
+- [`src/lib/domain/precompute/dynamic-town-cpu.ts`](/home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/lib/domain/precompute/dynamic-town-cpu.ts)
 - [`docs/runtime/browser-gpu-runtime-stage-matrix.md`](../runtime/browser-gpu-runtime-stage-matrix.md)
 - [`docs/runtime/dataset-change-to-render-runtime.md`](../runtime/dataset-change-to-render-runtime.md)

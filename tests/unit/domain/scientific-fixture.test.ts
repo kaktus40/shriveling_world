@@ -11,7 +11,7 @@ import {
 import {
 	computeScientificDynamicTownPrecomputeForYearCpu,
 	computeStaticTownPrecomputeCpu,
-} from '$lib/domain/precompute/cpu';
+} from '$lib/domain/precompute';
 
 const fixtureDir = join(process.cwd(), 'tests/fixtures/scientific-historical');
 

@@ -1,5 +1,5 @@
 import type { CountryRenderPreGeometry } from '$lib/domain/geojson';
-import { computeFinalCountriesCpu } from '$lib/domain/precompute/cpu';
+import { computeFinalCountriesCpu } from '$lib/domain/precompute';
 import type { FinalCountries } from '$lib/domain/precompute';
 import type { AppProjectionMode, ProjectionSettings } from './projection';
 import {
@@ -10,7 +10,7 @@ import {
 import type { CountryComputeKernel, FinalCountriesDispatchInput } from '$lib/compute/backends/compute-backend';
 import type { BindableBuffer } from '$lib/compute/backends/types';
 
-export type FinalCountryRuntimeProfile = 'cpu' | 'webgl2' | 'webgpu';
+export type FinalCountryRuntimeProfile = 'webgl2' | 'webgpu';
 
 export interface FinalCountryLayerInput {
 	readonly countryGeometries: readonly CountryRenderPreGeometry[];

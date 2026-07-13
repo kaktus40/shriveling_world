@@ -10,8 +10,7 @@ export interface AppShellRuntime {
 /**
  * Browser-facing profiles warmed by the application shell.
  *
- * The CPU backend is intentionally excluded from the visible app surface and
- * remains reserved for characterization and oracle tests.
+ * Only browser-facing GPU profiles are exposed on the app surface.
  */
 const DEFAULT_APP_RUNTIME_PROFILES: readonly AppRuntimeProfile[] = ['webgl2', 'webgpu'];
 

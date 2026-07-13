@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeTpaysCpu } from '$lib/domain/precompute/cpu/country-ray-cast';
+import { computeTpaysCpu } from '$lib/domain/precompute/country-ray-cast';
 import { buildNVectorBuffer } from '$lib/domain/geojson/geometry';
 import type { CountryContour, LonLatRadians } from '$lib/domain/geojson/types';
 import { EARTH_RADIUS_METERS } from '$lib/compute/shared/constants';

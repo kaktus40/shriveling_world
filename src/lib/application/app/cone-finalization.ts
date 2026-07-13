@@ -1,4 +1,4 @@
-import type { PreparedDataset } from '$lib/domain/data';
+import type { PreparedDatasetWithTimeline } from '$lib/domain/data';
 import type { FinalConeRestrictionMode, ConeShape } from '$lib/domain/precompute';
 import type { ConeGpuEngine } from '$lib/compute/backends/cone-compute-backend';
 import type { AppProjectionMode, ProjectionSettings } from './projection';
@@ -76,7 +76,7 @@ function buildConeMeshDescriptors(
 		descriptors.push({
 			name: `final-cone-${city.code}`,
 			cityIndex: city.cityIndex,
-			sampleCount: azimuthSampleCount,
+			azimuthSampleCount,
 			apex,
 			rimPoints,
 			uvs,
@@ -90,9 +90,10 @@ function buildConeMeshDescriptors(
 // ── Public entry point ──────────────────────────────────────────────────────
 
 export interface ConeFinalizationInput {
-	readonly preparedDataset: PreparedDataset;
+	readonly preparedDataset: PreparedDatasetWithTimeline;
 	readonly year: number;
 	readonly angularPrecisionDeg: number;
+	readonly neighborLimit?: number;
 	readonly restrictionMode: FinalConeRestrictionMode;
 	readonly shape: ConeShape;
 	readonly coneLengthMeters: number;

@@ -1,6 +1,6 @@
-import { pointInRing } from '../../geojson/geometry';
-import type { CountryContour, LonLatRadians } from '../../geojson/types';
-import { EARTH_RADIUS_METERS } from '../../../compute/shared/constants';
+import { pointInRing } from '../geojson/geometry';
+import type { CountryContour, LonLatRadians } from '../geojson/types';
+import { EARTH_RADIUS_METERS } from '../../compute/shared/constants';
 
 const TWO_PI = Math.PI * 2;
 const EPSILON = 1e-10;

@@ -74,7 +74,7 @@ Already in place:
 - city markers adapter (Babylon);
 - country pipeline end to end: ingestion, preparation, geojson meshing, and a
   real `final-countries` GPU pass for both WebGPU and WebGL2, plus the CPU
-  path;
+  reference path;
 - cone pipeline T2 has reduced parity coverage in Deno: `raw-cones` WebGPU vs
   WebGL2, `cone-intersections` WebGPU vs WebGL2, and the chained
   `raw-cones -> cone-intersections` path all pass on a reduced synthetic
@@ -87,7 +87,7 @@ Already in place:
 
 Not yet in place (the remaining work):
 
-- static-town and dynamic-town wired into the runtime (the CPU oracle exists
+- static-town and dynamic-town wired into the runtime (the CPU reference path exists
   but is naive and is not connected to the GPU path);
 - raw-cones stage (implemented for the cone pipeline, but not yet wired to the
   final combined cone path);
@@ -121,7 +121,7 @@ respected in the rebuild:
   projection pair contract;
 - Babylon receives ready-to-display geometry and must not recreate the full
   scene on each interaction;
-- the CPU profile remains the oracle and the fallback for characterization,
+- the CPU reference path remains available for characterization,
   but it is not exposed to the end user in the application shell;
 - country meshes are cleared and regenerated once at the end of stage 2 after
   dataset ingestion and preparation have stabilized;
@@ -151,7 +151,7 @@ The shared surface between profiles is intentionally limited to:
 - the canonical stage names and replay rules (see Reference Rules);
 - the domain-level stage boundary contract: for each stage, its input buffers,
   output buffers, units, and the replay trigger that re-enters at this stage;
-- the CPU oracle, which is the single source of truth for numerical parity;
+- the CPU reference path, which remains the source of truth for numerical parity;
 - the Babylon adapter input contract (one `Float32Array` per object family).
 
 This favors a thinner shared layer and profile-local implementations, because
@@ -325,7 +325,7 @@ the same dataset, and replay scheduling must keep that fan-out explicit.
 - [ ] Keep T3 limited to final cone emission and projection mutualization.
 - [ ] In T3, compute `rim_ecef` before selecting the effective restriction, and reuse the same rim formula as Step 2Bis through a shared helper when needed.
 - [ ] T3 should start from the proven scalar `tCones` probe and extend the final geometry path, not re-open T2.
-- [ ] Preserve the oracle, bidirectional GPU walk, and benchmark contracts as comparable profiles.
+- [ ] Preserve the reference path, bidirectional GPU walk, and benchmark contracts as comparable profiles.
 - [ ] Keep the boundary raycast contract separate from cone intersection heuristics.
 - [ ] Keep the final cone stage limited to render-ready vertex emission.
 - [ ] Preserve the global restriction mode as the canonical runtime parameter for cones.
@@ -365,7 +365,7 @@ the same dataset, and replay scheduling must keep that fan-out explicit.
 ### Lot 6: Compute backend parity
 
 - [ ] Restore the `GPUComputer.calculate()` mental model in the new runtime.
-- [ ] Keep the CPU oracle for characterization.
+- [ ] Keep the CPU reference path for characterization.
 - [ ] Make WebGL2 and WebGPU re-enter at the same logical replay boundaries.
       They keep their own GPU buffer contracts (see Profile Independence And
       Per-Profile Contracts); only the stage boundary contract is shared.
@@ -433,7 +433,7 @@ already present in the rebuild; **SKIP** = duplicate, do not bring over.
 | `domain/precompute/cpu/cone-intersection-support.ts` | CPU | REUSE | Moeller-Trumbore double-sided |
 | `domain/precompute/cpu/cone-intersection-validation.ts` | shared | REUSE | |
 | `domain/precompute/cpu/cone-intersection-traversal.ts` | CPU | REUSE | alpha-aware face ordering |
-| `domain/precompute/cpu/cone-intersection-oracle.ts` | CPU | REUSE | parity source of truth |
+| `domain/precompute/cone-intersection-oracle.ts` | CPU reference path | REUSE | parity source of truth |
 | `domain/precompute/cpu/cone-intersection-symmetric.ts` | CPU | REUSE | |
 | `domain/precompute/cpu/cone-intersection-alpha-aware.ts` | CPU | REUSE | |
 | `domain/precompute/cpu/cone-intersection-block-pruned.ts` | CPU | REUSE | recommended production strategy |
@@ -533,7 +533,7 @@ persistent: every projection or extrusion replay recompiles the shader,
 reallocates the input and output buffers and textures, rebuilds the static
 vertex payload, and tears everything down after the pass. The measured cost is
 ~3300 ms (WebGL2) and ~3955 ms (WebGPU) per projection change, versus 8 ms for
-the CPU oracle. This is the dominant fluidity blocker on the country path.
+the CPU reference path. This is the dominant fluidity blocker on the country path.
 
 Apply the `GPUComputer.calculate()` persistence model to the country
 finalization, with one context object per profile. A dataset change resets the
@@ -582,7 +582,7 @@ Decisions (locked):
 
 - engine-per-profile: `webgpu`→`WebGPUEngine` + `ComputeShader` + `StorageBuffer`
   bound directly; `webgl2`→`WebGL Engine` + transform-feedback on the engine GL
-  context; `cpu`→oracle readback;
+      context; `cpu`→reference readback;
 - engines persist in a registry (compiled pipelines survive switches); a single
   engine renders; the non-default engine is pre-warmed in `requestIdleCallback`
   (pipelines only, on `OffscreenCanvas`);
@@ -607,22 +607,22 @@ Sub-lots:
       compute-GPU + meshes + recompute on the target engine; validate country
       materials and `DynamicTexture` under `WebGPUEngine`.
 - [x] **R4** Country path as first client: `final-countries` via `ComputeShader`
-      → `StorageBuffer` bound directly; parity vs CPU oracle; remove the webgpu
+      → `StorageBuffer` bound directly; parity vs CPU reference path; remove the webgpu
       readback.
 - [x] **R5** `WebGl2ComputeBackend`: raw transform-feedback on the engine GL
       context; `final-countries` pass rewritten to use TF instead of
       render-to-texture; native `BindableBuffer` returned (no readback).
-- [x] **R6** Tests and parity: webgpu-direct vs CPU oracle (zero missed
-      vertex); webgl2-direct vs CPU oracle (zero missed vertex); app-level
+- [x] **R6** Tests and parity: webgpu-direct vs CPU reference path (zero missed
+      vertex); webgl2-direct vs CPU reference path (zero missed vertex); app-level
       WebGL2 country e2e; global `countryReplayCount` for native buffer paths.
 
-### Lot C1: CPU oracle cône + cache impératif + benchmark
+### Lot C1: CPU reference path cône + cache impératif + benchmark
 
-Port the full CPU oracle, add imperative annual intersection cache, and
+Port the full CPU reference path, add imperative annual intersection cache, and
 benchmark the four intersection algorithms.
 
 - [ ] Port the following CPU modules from the migration branch:
-      `raw-cone-cpu.ts`, `cone-intersection-*.ts` (oracle, symmetric,
+      `raw-cone-cpu.ts`, `cone-intersection-*.ts` (reference, symmetric,
       alpha-aware, block-pruned), `boundary-raycast.ts`, `final-cone-cpu.ts`,
       `compute/cpu/cone.ts` (stage dispatcher).
 - [ ] Extend `kernels/shared/math` (WGSL + GLSL) from 40 to 88 lanes.
@@ -643,9 +643,9 @@ benchmark the four intersection algorithms.
       `CityPairInvariantBuffers`, `OverlapCandidateBuffers` to types.
 - [ ] Create `pipeline/cone/imperative-cache.ts` — annual intersection cache
       (stratégie 1 : impératif, pour tests).
-- [ ] Unit tests CPU (parité oracle vs 3 autres algorithmes) pour 1°, 15°, 30°.
+- [ ] Unit tests CPU (parité référence vs 3 autres algorithmes) pour 1°, 15°, 30°.
 - [ ] Benchmark des 4 algorithmes d'intersection : précision (distance max vs
-      oracle) + vitesse, pour 1°, 15°, 30° de précision angulaire.
+      référence) + vitesse, pour 1°, 15°, 30° de précision angulaire.
 - [ ] Acceptance : `Float32Array` de cônes produit sur le dataset réduit.
 
 ### Lot C2: Adaptateur Babylon cône + IHM
@@ -687,12 +687,12 @@ wiring.
       dédié (pas `WarmingOrchestrator` réservé aux pays).
 - [ ] Lazy cache strategy : année courante immédiate, années adjacentes en
       `requestIdleCallback` ; année manquante → blocage jusqu'à disponibilité.
-- [ ] Parité GPU vs CPU oracle (tests e2e Playwright, tolérance < 0.001).
+- [ ] Parité GPU vs CPU de référence (tests e2e Playwright, tolérance < 0.001).
 - [ ] Replay complet :
       - Dataset change → étape 2 (static-town + dynamic-town)
       - Année change → étape 2bis (raw + ciseled, cache hit → instant, miss → attendre)
       - Projection / restriction change → étape 3 (raw + final)
-- [ ] Acceptance : cônes GPU identiques au CPU oracle sur dataset réduit,
+- [ ] Acceptance : cônes GPU identiques au CPU de référence sur dataset réduit,
       pour les 3 profils (CPU, WebGL2, WebGPU).
 
 ### Lot V1: Curve pipeline
@@ -758,7 +758,7 @@ Lot C3 makes the GPU path live with replay, lazy cache, and profile parity.
 - [ ] Reuse the replay matrix and stage boundary rules already documented there.
 - [ ] Reuse the Babylon adapter decisions that proved stable in the migration branch.
 - [ ] Reuse the reduced e2e approach and fixture strategy from the migration branch.
-- [ ] Reuse the CPU oracle behavior and the existing characterization logic.
+- [ ] Reuse the CPU reference behavior and the existing characterization logic.
 - [ ] Reuse only the code that improves fluidity or reduces ambiguity; do not copy over orchestration patterns that made the previous branch heavier.
 - [ ] Keep `/home/abdou/workspace/shriveling_world_migration` as the reference source for these reusable elements.
 

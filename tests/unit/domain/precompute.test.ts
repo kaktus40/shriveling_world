@@ -5,20 +5,19 @@ import {
 	ingestDataset,
 	mergeScientificDatasetFiles,
 	prepareDataset,
+	type ScientificDatasetTimeline,
 	type SourceFile,
 } from '$lib/domain/data';
 import {
-	computeDynamicTownPrecomputeForYearCpu,
+	computeDynamicTownPrecompute,
 	computeFinalConesPrecomputeCpu,
 	computeFinalCountriesCpu,
 	computeFinalCurvesPrecomputeCpu,
 	computeScientificCurvePrecomputeForYearCpu,
 	computeScientificDynamicTownPrecomputeForYearCpu,
 	computeStaticTownPrecomputeCpu,
-	createFinalCurvesAnnualCacheCpu,
-	createFinalCurvesAnnualCacheEntryCpu,
 	getModelledSpeed,
-} from '$lib/domain/precompute/cpu';
+} from '$lib/domain/precompute';
 import { sphericalToCartesian } from '$lib/compute/shared/geo';
 
 const FLOAT_TOLERANCE = 1e-4;
@@ -55,6 +54,27 @@ function scientificCurveFiles(): SourceFile[] {
 		{ name: 'population.csv', text: 'cityCode,pop2000\n1,1000\n2,2000' },
 		{ name: 'countries.geojson', text: '{"type":"FeatureCollection","features":[]}' },
 	];
+}
+
+function buildRoadAlphaTimeline(year: number, roadAlpha: number): ScientificDatasetTimeline {
+	return {
+		span: { begin: year, end: year },
+		years: [year],
+		yearlyData: new Map([
+			[
+				year,
+				{
+					year,
+					maxSpeed: 1,
+					modeSpeeds: new Map(),
+					modeAlphas: new Map(),
+					terrestrialMinAlpha: roadAlpha,
+					roadAlpha,
+				},
+			],
+		]),
+		diagnostics: [],
+	};
 }
 
 describe('domain precompute', () => {
@@ -166,7 +186,15 @@ describe('domain precompute', () => {
 			sectorCount: 8,
 			neighborLimit: 1,
 		});
-		const dynamicTown = computeDynamicTownPrecomputeForYearCpu(prepared, staticTown, 2024);
+		const dynamicTownByYear = computeDynamicTownPrecompute(
+			prepared,
+			staticTown,
+			buildRoadAlphaTimeline(2024, 8 * Math.PI / 180),
+		);
+		const dynamicTown = dynamicTownByYear.get(2024);
+
+		expect(dynamicTown).toBeDefined();
+		if (!dynamicTown) return;
 
 		expect(dynamicTown.year).toBe(2024);
 		expect(dynamicTown.roadAlpha).toBeGreaterThan(0);
@@ -327,17 +355,4 @@ describe('domain precompute', () => {
 		expect(cones.restrictionMode).toBe('country-and-cones');
 	});
 
-	it('creates an annual curve cache entry', () => {
-		const cache = createFinalCurvesAnnualCacheCpu();
-		const entry = createFinalCurvesAnnualCacheEntryCpu(
-			2024,
-			new Float32Array([1, 2, 3]),
-			new Float32Array([4, 5, 6]),
-		);
-
-		cache.set(2024, entry, 'background');
-
-		expect(cache.get(2024)?.year).toBe(2024);
-		expect(cache.get(2024)?.curveControlPoints).toHaveLength(3);
-	});
 });

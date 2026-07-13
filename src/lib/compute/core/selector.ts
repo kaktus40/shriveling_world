@@ -14,6 +14,5 @@ export function selectComputeProfile(capabilities: ComputeCapabilities): Compute
 	if (capabilities.webgl2) {
 		return 'webgl2';
 	}
-	return 'cpu';
+	throw new Error('No GPU compute backend is available');
 }
-

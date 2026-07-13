@@ -5,7 +5,7 @@ import {
 	type ConeIntersectionStaticInput,
 	type RawConePrecompute,
 	type SymmetricConeIntersectionStaticInput,
-} from '../types';
+} from './types';
 import {
 	RAY_ORIGIN_EPSILON_METERS,
 	RAY_TRIANGLE_DETERMINANT_EPSILON,

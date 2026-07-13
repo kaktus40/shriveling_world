@@ -28,11 +28,10 @@ async function initGpuContext(page: Page): Promise<boolean> {
 
 async function runProof(page: Page): Promise<{ success: boolean; positions?: number[]; totalVertices?: number; error?: string; phases?: Record<string, unknown> }> {
 	try {
-		return await page.evaluate(async () => {
+	return await page.evaluate(async () => {
 			try {
-				const { runWebGpuComputeBackendProof } = await import(
-					'/src/lib/compute/backends/webgpu-compute-backend-proof.ts'
-				);
+				const proofPath = '/src/lib/compute/backends/webgpu-compute-backend-proof.ts';
+				const { runWebGpuComputeBackendProof } = await import(proofPath);
 				for (let i = 0; i < 30; i++) {
 					const a = await navigator.gpu.requestAdapter();
 					if (a) break;

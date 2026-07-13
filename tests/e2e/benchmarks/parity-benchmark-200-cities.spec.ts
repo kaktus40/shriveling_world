@@ -36,9 +36,9 @@ function createBenchFn(body: string): string {
 const im = (path) => import(new URL(path, bUrl).href);
 const { loadAppDataset } = await im('/src/lib/application/app/load-reduced-dataset.ts');
 const { computeCones, invalidateConeIntersectionCache } = await im('/src/lib/application/app/cone-finalization.ts');
-const { computeStaticTownPrecomputeCpu, computeDynamicTownPrecomputeForYearCpu, computeRawConePrecomputeCpu } = await im('/src/lib/domain/precompute/index.ts');
+const { computeStaticTownPrecomputeCpu, computeDynamicTownPrecompute, computeRawConePrecomputeCpu } = await im('/src/lib/domain/precompute/index.ts');
 const { runCpuConeIntersectionStage } = await im('/src/lib/compute/cpu/cone.ts');
-const { computeFinalConePrecomputeCpu } = await im('/src/lib/domain/precompute/cpu/final-cone-cpu.ts');
+const { computeFinalConePrecomputeCpu } = await im('/src/lib/domain/precompute/final-cone-cpu.ts');
 const { packCityMatricesColumns } = await im('/src/lib/compute/shared/final-cone-geometry.ts');
 const { APP_DEFAULT_PROJECTION, APP_DEFAULT_PROJECTION_SETTINGS } = await im('/src/lib/application/app/projection.ts');
 const { WebGl2ConeGpuEngine } = await im('/src/lib/compute/backends/webgl2-cone.ts');
@@ -87,7 +87,9 @@ const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, desynch
 if (!gl) { canvas.remove(); return { steps, cityCount: 0, azimuthSampleCount: ${AZIMUTH_5DEG}, maxUvError: 0, maxRawRimError: 0 }; }
 
 const staticTown = computeStaticTownPrecomputeCpu(dataset, { sectorCount: BENCHMARK_SECTOR_COUNT, neighborLimit: BENCHMARK_NEIGHBOR_LIMIT });
-const dynamicTown = computeDynamicTownPrecomputeForYearCpu(dataset, staticTown, input.year);
+const annualDynamicTown = computeDynamicTownPrecompute(dataset, staticTown, dataset.scientificTimeline);
+const dynamicTown = annualDynamicTown.get(input.year);
+if (!dynamicTown) throw new Error(`Missing dynamic town for year ${input.year}`);
 const cityMatrices = packCityMatricesColumns(staticTown, dataset.cities.length);
 
 const coneEngine = new WebGl2ConeGpuEngine(null, gl);
@@ -98,7 +100,8 @@ addStepDuration(steps, 'combined-raw-final-prepare', Math.round(performance.now(
 const finalUniforms = { cityCount: dataset.cities.length, azimuthSampleCount: ${AZIMUTH_5DEG}, restrictionMode: 3, projectionStart: input.projectionStart, projectionEnd: input.projectionEnd, projectionPercent: input.projectionPercent, projectionStartSettings: input.projectionStartSettings, projectionEndSettings: input.projectionEndSettings };
 
 for (const year of input.testedYears) {
-	const yearDynamicTown = computeDynamicTownPrecomputeForYearCpu(dataset, staticTown, year);
+	const yearDynamicTown = annualDynamicTown.get(year);
+	if (!yearDynamicTown) throw new Error(`Missing dynamic town for year ${year}`);
 	stageStart = performance.now();
 	await coneEngine.dispatchCombinedRawFinal(cityMatrices, yearDynamicTown.roadAlpha, yearDynamicTown.citiesDict, yearDynamicTown.cityLinks, 0.2617993878, finalUniforms, null, null);
 	addStepDuration(steps, 'combined-raw-final-dispatch-readback', Math.round(performance.now() - stageStart));

@@ -1,7 +1,7 @@
-import type { PreparedDataset } from '../../data';
-import { UNUSED_INDEX } from '../types';
-import type { StaticTownPrecompute, StaticTownPrecomputeOptions } from '../types';
-import { createNedBasis } from '../../../compute/shared/geo';
+import type { PreparedDataset } from '../data';
+import { UNUSED_INDEX } from './types';
+import type { StaticTownPrecompute, StaticTownPrecomputeOptions } from './types';
+import { createNedBasis } from '../../compute/shared/geo';
 
 const TWO_PI = Math.PI * 2;
 const EARTH_RADIUS_METERS = 6_371_000;

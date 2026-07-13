@@ -3,7 +3,7 @@ import { StorageBuffer } from '@babylonjs/core/Buffers/storageBuffer';
 import { Constants } from '@babylonjs/core/Engines/constants';
 import type { WebGPUEngine } from '@babylonjs/core/Engines/webgpuEngine';
 import type { ComputeBindingMapping } from '@babylonjs/core/Engines/Extensions/engine.computeShader.pure';
-import { computeTpaysCpu, type TpaysCpuInput } from '$lib/domain/precompute/cpu/country-ray-cast';
+import { computeTpaysCpu, type TpaysCpuInput } from '$lib/domain/precompute/country-ray-cast';
 import type { CountryRayCastKernel } from './country-ray-cast-parity-proof';
 import { buildCountryRayCastGpuPayload } from './country-ray-cast-parity-proof';
 import countryRayCastWebGpuShaderSource from '$lib/compute/kernels/country-ray-cast/webgpu.wgsl?raw';

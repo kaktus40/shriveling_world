@@ -1,4 +1,4 @@
-import type { PreparedDataset } from '$lib/domain/data';
+import type { PreparedDatasetWithTimeline } from '$lib/domain/data';
 import type {
 	FinalConeRestrictionMode,
 	ConeShape,
@@ -7,10 +7,11 @@ import type { ConeGpuEngine } from '$lib/compute/backends/cone-compute-backend';
 import type { AppProjectionMode, ProjectionSettings } from '$lib/application/app/projection';
 
 /** Input contract for the cone pipeline orchestrator. */
-export interface ConePipelineInput {
-	readonly preparedDataset: PreparedDataset;
+	export interface ConePipelineInput {
+	readonly preparedDataset: PreparedDatasetWithTimeline;
 	readonly year: number;
 	readonly angularPrecisionDeg: number;
+	readonly neighborLimit?: number;
 	readonly restrictionMode: FinalConeRestrictionMode;
 	readonly shape: ConeShape;
 	readonly coneLengthMeters: number;

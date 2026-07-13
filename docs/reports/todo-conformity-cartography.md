@@ -84,7 +84,7 @@ parallel, then converge on the Babylon adapters together.
   - [ ] Mettre à jour les tests e2e Playwright pour couvrir les kernels WebGL2 et WebGPU avec des datasets réduits.
     - [ ] Prévoir au moins un scénario par profil pour `final-cones`, `final-countries` et `final-curves`.
     - [ ] Vérifier l’initialisation des contextes sans chargement automatique de dataset.
-    - [ ] Utiliser des fixtures réduites pour rester compatibles avec le profil CPU et garder les temps de test bornés.
+    - [ ] Utiliser des fixtures réduites pour rester compatibles avec le chemin CPU de référence et garder les temps de test bornés.
     - [ ] Valider le replay année/projection et un contrôle de rendu minimal après chaque changement d’état.
     - [ ] Couvrir les erreurs de compilation / readback shader sur WebGL2 et WebGPU.
   - [ ] Valider la fluidité des changements d’année et de projection après branchement complet.

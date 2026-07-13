@@ -10,6 +10,6 @@ export function createWebGpuBackendState(): WebGpuBackendState {
 		createWebGpuPassContract,
 		createWebGpuBufferContract,
 		['raw-cones-precompute', 'final-cones-precompute', 'final-countries'],
-		['annual-cache', 'final-geometry'],
+		['session-state', 'final-geometry'],
 	);
 }

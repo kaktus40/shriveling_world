@@ -5,7 +5,7 @@ import {
 	type RawConePrecompute,
 	type RawConePrecomputeOptions,
 	type StaticTownPrecompute,
-} from '../types';
+} from './types';
 
 const TWO_PI = 2 * Math.PI;
 

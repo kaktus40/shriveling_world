@@ -1,18 +1,16 @@
-import { createAnnualCache, type AnnualCache } from '../../../compute/core';
-import { projectFlatVertices } from '../../../compute/shared/projection';
+import { projectFlatVertices } from '../../compute/shared/projection';
 import type {
 	MergedScientificDataset,
 	PreparedDataset,
 	ScientificDatasetTimeline,
-} from '../../data';
+} from '../data';
 import type {
 	CurveGeometryInput,
-	FinalCurvesAnnualCacheEntry,
 	FinalCurvesPrecompute,
 	ProjectionPair,
 	ScientificCurvePrecompute,
 	StaticTownPrecompute,
-} from '../types';
+} from './types';
 
 const EARTH_RADIUS_KM = 6_371;
 const AERIAL_DISTANCE_THRESHOLD_KM = 2_000;
@@ -35,24 +33,6 @@ export function computeFinalCurvesPrecomputeCpu(
 		curveVertexPositions,
 		curveControlPoints: input.curveControlPoints,
 	};
-}
-
-/** Creates an annual cache entry for the curve final stage. */
-export function createFinalCurvesAnnualCacheEntryCpu(
-	year: number,
-	curveControlPoints: Float32Array,
-	curveVertexPositions: Float32Array,
-): FinalCurvesAnnualCacheEntry {
-	return {
-		year,
-		curveControlPoints,
-		curveVertexPositions,
-	};
-}
-
-/** Creates the annual cache used by the final curve stage. */
-export function createFinalCurvesAnnualCacheCpu(): AnnualCache<FinalCurvesAnnualCacheEntry> {
-	return createAnnualCache<FinalCurvesAnnualCacheEntry>();
 }
 
 /** Historical modelled speed used by curve speed-ratio generation. */

@@ -1,14 +1,13 @@
-import type { MergedScientificDataset, PreparedDataset, ScientificDatasetTimeline } from '../../data';
-import type { DynamicTownPrecompute, StaticTownPrecompute } from '../types';
+import type { PreparedDataset, ScientificDatasetTimeline, MergedScientificDataset } from '../data';
+import type { AnnualDynamicTownPrecompute, DynamicTownPrecompute, StaticTownPrecompute } from './types';
 
-/** Builds the annual dynamic state reused by raw cones and final stages. */
-export function computeDynamicTownPrecomputeForYearCpu(
+function buildDynamicTownPrecomputeForYear(
 	preparedDataset: PreparedDataset,
 	staticTown: StaticTownPrecompute,
 	year: number,
+	roadAlpha: number,
 ): DynamicTownPrecompute {
 	const { cities, edges } = preparedDataset;
-	const roadAlpha = resolveYearRoadAlpha(preparedDataset.yearlyRoadAlphaRadians.get(year) ?? new Float32Array(cities.length));
 	const cityLinkCounts = new Uint32Array(cities.length);
 	const cityLinkOffsets = new Uint32Array(cities.length);
 	const citiesDict = new Float32Array(cities.length * 2);
@@ -18,10 +17,9 @@ export function computeDynamicTownPrecomputeForYearCpu(
 	const cityLinks = new Float32Array(edges.length * 2);
 	const cityFastestTerrestrialAlphaRadians = new Float32Array(cities.length);
 
-
 	for (const edge of edges) {
 		cityLinkCounts[edge.originCityIndex] += 1;
-}
+	}
 
 	let cursor = 0;
 	for (let cityIndex = 0; cityIndex < cities.length; cityIndex += 1) {
@@ -40,13 +38,11 @@ export function computeDynamicTownPrecomputeForYearCpu(
 	for (const edge of edges) {
 		const slot = nextSlot[edge.originCityIndex];
 		const pairOffset = (edge.originCityIndex * cities.length + edge.destinationCityIndex) * 4;
-		const originAlpha = roadAlpha;
-		const destinationAlpha = roadAlpha;
 		cityLinkDestinationIndexes[slot] = edge.destinationCityIndex;
 		cityLinkAzimuthRadians[slot] = staticTown.cityPairInvariants[pairOffset + 0] ?? 0;
-		cityLinkAlphaRadians[slot] = 0.5 * (originAlpha + destinationAlpha);
+		cityLinkAlphaRadians[slot] = roadAlpha;
 		cityLinks[slot * 2] = cityLinkAzimuthRadians[slot];
-		cityLinks[slot * 2 + 1] = cityLinkAlphaRadians[slot];
+		cityLinks[slot * 2 + 1] = roadAlpha;
 		nextSlot[edge.originCityIndex] += 1;
 	}
 
@@ -56,9 +52,7 @@ export function computeDynamicTownPrecomputeForYearCpu(
 		for (let linkOffset = cityLinkOffsets[cityIndex]; linkOffset < cityLinkOffsets[cityIndex] + linkCount; linkOffset += 1) {
 			fastest = Math.min(fastest, cityLinkAlphaRadians[linkOffset] ?? Number.POSITIVE_INFINITY);
 		}
-		cityFastestTerrestrialAlphaRadians[cityIndex] = Number.isFinite(fastest)
-			? fastest
-			: roadAlpha;
+		cityFastestTerrestrialAlphaRadians[cityIndex] = Number.isFinite(fastest) ? fastest : roadAlpha;
 	}
 
 	return {
@@ -76,13 +70,22 @@ export function computeDynamicTownPrecomputeForYearCpu(
 	};
 }
 
-function resolveYearRoadAlpha(roadAlphaRadians: Float32Array): number {
-	for (const alpha of roadAlphaRadians) {
-		if (Number.isFinite(alpha) && alpha > 0) {
-			return alpha;
-		}
+/** Builds the annual dynamic-town state for every available year. */
+export function computeDynamicTownPrecompute(
+	preparedDataset: PreparedDataset,
+	staticTown: StaticTownPrecompute,
+	timeline: ScientificDatasetTimeline,
+): AnnualDynamicTownPrecompute {
+	const annualDynamicTown: Map<number, DynamicTownPrecompute> = new Map();
+	for (const year of timeline.years) {
+		const yearlyData = timeline.yearlyData.get(year);
+		if (!yearlyData) continue;
+		annualDynamicTown.set(
+			year,
+			buildDynamicTownPrecomputeForYear(preparedDataset, staticTown, year, yearlyData.roadAlpha),
+		);
 	}
-	return 0;
+	return annualDynamicTown;
 }
 
 interface ScientificLinkCandidate {

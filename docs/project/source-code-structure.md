@@ -620,33 +620,24 @@ snapshots coherents.
 ### `src/lib/domain/precompute/`
 
 Cette couche decrit les structures de calcul consommées par les kernels. Elle
-reste agnostique du backend et sert de contrat commun entre CPU, WebGL2 et
-WebGPU.
+reste agnostique du backend et sert de contrat commun entre le chemin de
+reference, WebGL2 et WebGPU.
 
 | Fichier | Rôle |
 | --- | --- |
 | `backend.ts` | Definit le contrat du backend de calcul. |
 | `benchmark.ts` | Decrit les rapports de benchmark inter-profil. |
-| `cpu/README.md` | Documente les implementations CPU de reference. |
-| `cpu/cone-intersection-alpha-aware.ts` | Decrit la strategie alpha-aware. |
-| `cpu/cone-intersection-block-pruned.ts` | Decrit la strategie block-pruned. |
-| `cpu/cone-intersection-constants.ts` | Centralise les constantes des intersections de cones. |
-| `cpu/cone-intersection-cpu.ts` | Contient le coeur CPU des intersections. |
-| `cpu/cone-intersection-oracle.ts` | Contient l'oracle de verification. |
-| `cpu/cone-intersection-support.ts` | Fournit les helpers communs des intersections. |
-| `cpu/cone-intersection-symmetric.ts` | Contient la strategie symetrique. |
-| `cpu/cone-intersection-traversal.ts` | Parcourt les structures pour l'intersection. |
-| `cpu/cone-intersection-validation.ts` | Valide les contrats d'intersection. |
-| `cpu/curve-cpu.ts` | Contient le precompute CPU des courbes. |
-| `cpu/dynamic-town-cpu.ts` | Contient le cache annuel dynamique CPU. |
-| `cpu/final-cones-cpu.ts` | Construit la geometrie finale des cones avec le mix de projection et la restriction globale. |
-| `cpu/final-countries-cpu.ts` | Construit la geometrie finale des pays avec projection et extrusion. |
-| `cpu/final-curves-cpu.ts` | Construit la geometrie finale des courbes et son cache annuel. |
-| `cpu/index.ts` | Reexporte les precomputes CPU. |
-| `cpu/overlap-cpu.ts` | Gere les calculs de recouvrement CPU. |
-| `cpu/raw-cone-cpu.ts` | Contient le precompute brut des cones. |
-| `cpu/static-town-cpu.ts` | Contient le precompute statique des villes. |
-| `cpu/projection.ts` | Applique le mix de projection aux geometies finales. |
+| `cone-intersection-constants.ts` | Centralise les constantes des intersections de cones. |
+| `cone-intersection-oracle.ts` | Contient la reference de verification. |
+| `cone-intersection-support.ts` | Fournit les helpers communs des intersections. |
+| `country-ray-cast.ts` | Contient le precompute pays de reference. |
+| `dynamic-town-cpu.ts` | Contient le cache annuel dynamique. |
+| `final-cone-cpu.ts` | Construit la geometrie finale des cones avec le mix de projection et la restriction globale. |
+| `final-countries-cpu.ts` | Construit la geometrie finale des pays avec projection et extrusion. |
+| `final-curves-cpu.ts` | Construit la geometrie finale des courbes et son cache annuel. |
+| `index.ts` | Reexporte les precomputes de domaine. |
+| `raw-cone-cpu.ts` | Contient le precompute brut des cones. |
+| `static-town-cpu.ts` | Contient le precompute statique des villes. |
 | `index.ts` | Reexporte le domaine de precompute. |
 | `types.ts` | Regroupe les types de precompute. |
 

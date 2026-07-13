@@ -20,9 +20,9 @@ It is the curve-specific mirror of the country and cone flow documents.
 | --- | --- | --- | --- | --- | --- | --- |
 | Dataset ingestion | Dataset files, embedded GeoJSON, profile selection | Prepared dataset | No kernel | No kernel | No kernel | Loads the source bundle and diagnostics. |
 | Prepared dataset | Ingested source data | Static dataset summary | CPU only | No kernel | No kernel | Produces stable city, edge, and year data. |
-| Static town precompute | Prepared dataset | Static town invariants | CPU oracle | Shader contract | WebGPU parity proof | Builds city matrices, pair invariants, and `[A,P,Q,B]` curve controls. |
-| Dynamic town precompute | Static town invariants, selected year | Year-keyed dynamic cache | CPU only | No kernel | No kernel | Keeps a yearly cache of alpha and road state. |
-| Scientific curve prerequisites | Merged scientific dataset, timeline, static town, selected year | `ScientificCurvePrecompute` | CPU oracle | No kernel | No kernel | Reads `cityPairCurveControlsEcef`, computes `theta`, `modelledSpeedKph`, and historical `speedRatio`. |
+| Static town precompute | Prepared dataset | Static town invariants | CPU precompute | Shader contract | WebGPU parity proof | Builds city matrices, pair invariants, and `[A,P,Q,B]` curve controls. |
+| Dynamic town precompute | Static town invariants, selected year | Year-keyed dynamic cache | CPU precompute | No kernel | No kernel | Keeps a yearly cache of alpha and road state. |
+| Scientific curve prerequisites | Merged scientific dataset, timeline, static town, selected year | `ScientificCurvePrecompute` | CPU precompute | No kernel | No kernel | Reads `cityPairCurveControlsEcef`, computes `theta`, `modelledSpeedKph`, and historical `speedRatio`. |
 | Year-keyed curve prerequisites | Scientific curve prerequisites, curve parameters, projection pair | Curve replay cache | CPU only | No kernel | No kernel | Stores the per-year curve inputs so the final stage can replay quickly. |
 | Final curves kernel | Curve replay cache, projection pair, year, curve settings | Render-ready curve vertices | Internal oracle only | Yes, via `final-curves` WebGL2 path when available | Yes, via `final-curves` WebGPU path when available | Only the final curve vertices are replayed; upstream prerequisites remain cached. |
 | Babylon curve adapter | Final curve output | Babylon meshes | No kernel | No kernel | No kernel | Injects the final vertices into one mesh per curve. |
@@ -35,7 +35,7 @@ It is the curve-specific mirror of the country and cone flow documents.
 - Projection-parameter change: replay `final-curves`.
 - Curve settings change: replay `final-curves`.
 - Curve visibility change: no upstream replay, only the Babylon layer.
-- The CPU path remains available for characterization tests and benchmarks, but it is not surfaced in the application shell.
+- The CPU path remains available for characterization work, but it is not surfaced in the application shell.
 
 ## Scientific Curve Notes
 
@@ -48,5 +48,5 @@ It is the curve-specific mirror of the country and cone flow documents.
 
 - [`docs/runtime/dataflow-dataset-to-render.md`](../runtime/dataflow-dataset-to-render.md)
 - [`docs/runtime/dataset-change-to-render-runtime.md`](../runtime/dataset-change-to-render-runtime.md)
-- [`src/lib/domain/precompute/cpu/final-curves-cpu.ts`](/home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/lib/domain/precompute/cpu/final-curves-cpu.ts)
+- [`src/lib/domain/precompute/final-curves-cpu.ts`](/home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/lib/domain/precompute/final-curves-cpu.ts)
 - [`src/lib/components/app/AppBabylonViewport.svelte`](/home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/lib/components/app/AppBabylonViewport.svelte)

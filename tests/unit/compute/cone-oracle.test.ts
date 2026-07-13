@@ -1,22 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { ingestDataset, prepareDataset } from '$lib/domain/data';
+import { ingestDataset, prepareDataset, type ScientificDatasetTimeline } from '$lib/domain/data';
 import {
 	computeStaticTownPrecomputeCpu,
-	computeDynamicTownPrecomputeForYearCpu,
-} from '$lib/domain/precompute/cpu';
+	computeDynamicTownPrecompute,
+} from '$lib/domain/precompute';
 import {
 	computeRawConePrecomputeCpu,
 	computeConeAlphaSamplesCpu,
 	getRawConeAzimuthRadians,
 	buildRawConeLocalNedDirection,
-} from '$lib/domain/precompute/cpu/raw-cone-cpu';
-import { computeFinalConePrecomputeCpu } from '$lib/domain/precompute/cpu/final-cone-cpu';
+} from '$lib/domain/precompute/raw-cone-cpu';
+import { computeFinalConePrecomputeCpu } from '$lib/domain/precompute/final-cone-cpu';
 import { runCpuConeIntersectionStage } from '$lib/compute/cpu/cone';
 import {
 	encodeFinalConeRestrictionMode,
 	decodeFinalConeRestrictionMode,
 } from '$lib/compute/shared';
-import type { ConeIntersectionOraclePrecompute } from '$lib/domain/precompute';
 import type { DynamicTownPrecompute } from '$lib/domain/precompute';
 
 function buildTestData() {
@@ -59,6 +58,27 @@ function buildTestData() {
 	return prepared;
 }
 
+function buildRoadAlphaTimeline(year: number, roadAlpha: number): ScientificDatasetTimeline {
+	return {
+		span: { begin: year, end: year },
+		years: [year],
+		yearlyData: new Map([
+			[
+				year,
+				{
+					year,
+					maxSpeed: 1,
+					modeSpeeds: new Map(),
+					modeAlphas: new Map(),
+					terrestrialMinAlpha: roadAlpha,
+					roadAlpha,
+				},
+			],
+		]),
+		diagnostics: [],
+	};
+}
+
 const commonOptions = {
 	sectorCount: 8,
 	neighborLimit: 2,
@@ -69,7 +89,7 @@ const commonOptions = {
 describe('cone CPU oracle pipeline', () => {
 	const prepared = buildTestData();
 	const staticTown = computeStaticTownPrecomputeCpu(prepared, commonOptions);
-	const dynamicTown = computeDynamicTownPrecomputeForYearCpu(prepared, staticTown, 2024);
+	const dynamicTown = computeDynamicTownPrecompute(prepared, staticTown, buildRoadAlphaTimeline(2024, 8 * Math.PI / 180)).get(2024)!;
 
 	it('produces correct raw cone azimuth samples', () => {
 		expect(getRawConeAzimuthRadians(0, 360)).toBe(0);
@@ -212,7 +232,7 @@ describe('cone CPU oracle pipeline', () => {
 describe('cone intersection oracle vs heuristics', () => {
 	const prepared = buildTestData();
 	const staticTown = computeStaticTownPrecomputeCpu(prepared, commonOptions);
-	const dynamicTown = computeDynamicTownPrecomputeForYearCpu(prepared, staticTown, 2024);
+	const dynamicTown = computeDynamicTownPrecompute(prepared, staticTown, buildRoadAlphaTimeline(2024, 8 * Math.PI / 180)).get(2024)!;
 
 	function runOracle(azimuthSampleCount: number) {
 		const rawCones = computeRawConePrecomputeCpu(staticTown, dynamicTown, {
@@ -241,25 +261,5 @@ describe('final cone restriction mode', () => {
 			const decoded = decodeFinalConeRestrictionMode(encoded);
 			expect(decoded).toBe(mode);
 		}
-	});
-});
-
-describe('cone intersection annual cache', () => {
-	it('stores and retrieves entries', async () => {
-		const { createConeIntersectionAnnualCache } = await import('$lib/pipeline/cone/imperative-cache');
-		const cache = createConeIntersectionAnnualCache();
-		const dummy: ConeIntersectionOraclePrecompute = {
-			cityCount: 3,
-			azimuthSampleCount: 36,
-			coneIntersectionDistanceMeters: new Float32Array(108),
-			tCones: new Float32Array(108),
-			winningNeighborCityIndexes: new Uint32Array(108),
-			winningFaceIndexes: new Uint32Array(108),
-			testedFaceCounts: new Uint32Array(108),
-		};
-		cache.set(2024, dummy);
-		expect(cache.has(2024)).toBe(true);
-		expect(cache.get(2024)).toBe(dummy);
-		expect(cache.years()).toEqual([2024]);
 	});
 });

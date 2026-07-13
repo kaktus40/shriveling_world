@@ -40,7 +40,7 @@ export interface ConeGpuEngine {
 		uniforms: CombinedRawFinalInputUniforms,
 	): Promise<ConeGpuOutput>;
 
-	// ── Cone intersections (oracle) ──────────────────────────────
+	// ── Cone intersections ───────────────────────────────────────
 	prepareConeIntersections(
 		cityCount: number,
 		azimuthSampleCount: number,

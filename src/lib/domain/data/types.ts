@@ -146,6 +146,7 @@ export interface PreparedCity {
 	readonly name: string;
 	readonly latitudeRadians: number;
 	readonly longitudeRadians: number;
+	readonly yearlyRoadAlphaDegrees?: Readonly<Record<number, number>>;
 }
 
 /** Prepared edge with stable city indexes. */
@@ -161,6 +162,10 @@ export interface PreparedDataset {
 	readonly edges: readonly PreparedEdge[];
 	readonly cityIndexByCode: ReadonlyMap<string, number>;
 	readonly cityLonLatRadians: Float32Array;
-	readonly yearlyRoadAlphaRadians: ReadonlyMap<number, Float32Array>;
 	readonly yearValues: readonly number[];
+}
+
+/** Prepared dataset with the scientific annual timeline attached. */
+export interface PreparedDatasetWithTimeline extends PreparedDataset {
+	readonly scientificTimeline: ScientificDatasetTimeline;
 }

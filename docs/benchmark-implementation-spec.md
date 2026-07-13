@@ -38,7 +38,7 @@ L'implémentation doit suivre strictement cet ordre. Chaque étape GPU doit êtr
 | Étape | Fonction CPU à utiliser | Entrée GPU | Sortie GPU (Buffer) | Attendu (Parité) |
 | :--- | :--- | :--- | :--- | :--- |
 | **1. Static Town** | `computeStaticTownPrecomputeCpu` | Dataset | `cityNed2EcefMatrices`, `overlapCandidates` | N/A (Input GPU) |
-| **2. Dynamic Town** | `computeDynamicTownPrecomputeForYearCpu` | StaticTown + Year | `citiesDict`, `cityLinks` | N/A (Input GPU) |
+| **2. Dynamic Town** | `computeDynamicTownPrecompute` | StaticTown + timeline | `citiesDict`, `cityLinks` | N/A (Input GPU) |
 | **3. Raw Cones** | `computeRawConePrecomputeCpu` | Static + Dynamic | `rawConeRimEcef` (Float32) | $\text{CPU}_{\text{raw}} \approx \text{GPU}_{\text{raw}}$ |
 | **4. Intersections** | `computeConeIntersectionOracleCpu` | Static + RawRim | `tCones` (Float32) | $\text{CPU}_{\text{t}} \approx \text{GPU}_{\text{t}}$ |
 | **5. Final Cones** | `computeFinalConesPrecomputeCpu` | tCones + RawRim + Static | `finalConeGeometry` (Float32) | $\text{CPU}_{\text{final}} \approx \text{GPU}_{\text{final}}$ |
@@ -70,12 +70,12 @@ Si `debug: true`, le pipeline GPU doit extraire et retourner des buffers supplé
 
 Le développeur doit reprendre les fonctions suivantes sans les modifier pour garantir la fidélité du benchmark.
 
-### 📁 Logique CPU (L'Oracle)
-- **Static Town** : `src/lib/domain/precompute/cpu/static-town-cpu.ts` $\rightarrow$ `computeStaticTownPrecomputeCpu()`
-- **Dynamic Town** : `src/lib/domain/precompute/cpu/dynamic-town-cpu.ts` $\rightarrow$ `computeDynamicTownPrecomputeForYearCpu()`
-- **Raw Cones** : `src/lib/domain/precompute/cpu/raw-cone-cpu.ts` $\rightarrow$ `computeRawConePrecomputeCpu()`
-- **Intersections** : `src/lib/domain/precompute/cpu/cone-intersection-oracle.ts` $\rightarrow$ `computeConeIntersectionOracleCpu()`
-- **Final Cones** : `src/lib/domain/precompute/cpu/final-cones-cpu.ts` $\rightarrow$ `computeFinalConesPrecomputeCpu()`
+### 📁 Références de précompute
+- **Static Town** : `src/lib/domain/precompute/static-town-cpu.ts` $\rightarrow$ `computeStaticTownPrecomputeCpu()`
+- **Dynamic Town** : `src/lib/domain/precompute/dynamic-town-cpu.ts` $\rightarrow$ `computeDynamicTownPrecompute()`
+- **Raw Cones** : `src/lib/domain/precompute/raw-cone-cpu.ts` $\rightarrow$ `computeRawConePrecomputeCpu()`
+- **Intersections** : `src/lib/domain/precompute/cone-intersection-oracle.ts` $\rightarrow$ `computeConeIntersectionOracleCpu()`
+- **Final Cones** : `src/lib/domain/precompute/final-cones-cpu.ts` $\rightarrow$ `computeFinalConesPrecomputeCpu()`
 
 ### 📁 Kernels GPU (L'implémentation à tester)
 - **Raw Cones** : `src/lib/compute/kernels/raw-cones/` (WGSL / GLSL)
@@ -95,6 +95,6 @@ Le développeur doit reprendre les fonctions suivantes sans les modifier pour ga
 ---
 
 ## 5. Évolutions futures (Backlog)
-- [ ] **Annualized Dictionary** : Modifier `computeDynamicTownPrecomputeForYearCpu` pour générer un dictionnaire global annuel (logique `toBaBylon`).
+- [ ] **Annualized Dictionary** : Faire produire à `computeDynamicTownPrecompute` un dictionnaire annuel global à partir de la timeline scientifique.
 - [ ] **Rapport HTML** : Générer un rapport visuel avec courbes de performance.
 - [ ] **Auto-detection** : Détection automatique du meilleur profil GPU disponible.

@@ -29,9 +29,8 @@ async function initGpuContext(page: Page): Promise<boolean> {
 async function runProof(page: Page): Promise<{ success: boolean; positions?: number[]; totalVertices?: number; error?: string; phases?: Record<string, unknown> }> {
 	return page.evaluate(async () => {
 		try {
-			const { runWebGpuBindableBufferProof } = await import(
-				'/src/lib/compute/backends/webgpu-bindable-buffer-proof.ts'
-			);
+			const proofPath = '/src/lib/compute/backends/webgpu-bindable-buffer-proof.ts';
+			const { runWebGpuBindableBufferProof } = await import(proofPath);
 			for (let i = 0; i < 30; i++) {
 				const a = await navigator.gpu.requestAdapter();
 				if (a) break;

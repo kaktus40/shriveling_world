@@ -1,7 +1,7 @@
 import { buildNVectorBuffer } from '$lib/domain/geojson/geometry';
 import type { CountryContour, LonLatRadians } from '$lib/domain/geojson/types';
 import { pointInRing } from '$lib/domain/geojson/geometry';
-import { computeTpaysCpu, type TpaysCpuInput } from '$lib/domain/precompute/cpu/country-ray-cast';
+import { computeTpaysCpu, type TpaysCpuInput } from '$lib/domain/precompute/country-ray-cast';
 
 const DEG = Math.PI / 180;
 

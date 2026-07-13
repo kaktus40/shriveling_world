@@ -1,6 +1,6 @@
 import staticTownShaderSource from '$lib/compute/kernels/static-town/webgpu.wgsl?raw';
 import { ingestDataset, prepareDataset } from '$lib/domain/data';
-import { computeStaticTownPrecomputeCpu } from '$lib/domain/precompute/cpu';
+import { computeStaticTownPrecomputeCpu } from '$lib/domain/precompute';
 import {
 	getStaticTownCurveControlFloatCount,
 	getStaticTownMatrixFloatCount,

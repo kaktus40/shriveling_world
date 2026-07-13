@@ -10,7 +10,7 @@ Refondre le pipeline de rendu des cônes pour :
 4. **Mutualiser la projection** entre pays, cônes et courbes via `shared/projection/`.
 5. **Supprimer `ECEF_TO_APP_SCALE`** et le remplacer par un paramètre utilisateur `userScale`.
 6. **Rendre `stabilityLimit` paramétrable** par l'utilisateur avec rejeu de l'Étape 2Bis.
-7. **Mettre en conformité** les 3 profils (CPU oracle, WebGL2, WebGPU).
+7. **Mettre en conformité** les 3 profils (chemin CPU de référence, WebGL2, WebGPU).
 8. **Éliminer le code mort** : shaders obsolètes (raw-cones, final-cones, combined-raw-intersections), cascade Path A/B/C/D, méthodes dispatch superflues.
 9. **Prévoir la non-régression** via tests e2e Playwright et benchmarks dédiés.
 10. **Maintenir `tPays`, `tCones` et `rawConeRimEcef` GPU-résidents** tant que l'année ne change pas — supprime les readbacks inutiles entre T1, T2 et T3.
@@ -24,7 +24,7 @@ Refondre le pipeline de rendu des cônes pour :
 
 ### T0 — Validation transverse (e2e + benchmarks)
 
-- [ ] Définir le test e2e réduit de parité `country-ray-cast` (CPU oracle vs WebGL2/WebGPU).
+- [ ] Définir le test e2e réduit de parité `country-ray-cast` (chemin CPU de référence vs WebGL2/WebGPU).
 - [ ] Définir le test e2e `app-cone-pipeline` sur dataset réduit avec visibilité des cônes par défaut.
 - [ ] Conserver les benchmarks dédiés `tests/e2e/benchmarks/cone-benchmark.spec.ts` (BENCH-1) et `tests/e2e/benchmarks/phase2-synthetic-cone-benchmark.spec.ts` (BENCH-2).
 - [ ] Supprimer les benchmarks obsolètes : `cone-intersection-scaling-benchmark.spec.ts` (BENCH-3), `cone-intersections-probe.spec.ts` (BENCH-4), `app-profile-benchmark.spec.ts` (BENCH-5).
@@ -36,7 +36,7 @@ Refondre le pipeline de rendu des cônes pour :
 
 **Statut :** tPays ✅ complet (CPU + GPU + tests). Dictionnaire annuel des alphas ✅ complet (type + builder + tests).
 
-- [x] Implémenter `computeTpaysCpu()` dans `src/lib/domain/precompute/cpu/country-ray-cast.ts`
+- [x] Implémenter `computeTpaysCpu()` dans `src/lib/domain/precompute/country-ray-cast.ts`
 - [x] Implémenter `annualConeAlphaDictionaryByYear` à partir de `preparedDataset.yearlyRoadAlphaRadians` sous forme de `roadAlpha` + `terrestrialLinks` compact vec2 + `cityLinkRanges` compact (Uint32Array stride 2: offset, count) par ville
 - [x] Écrire les tests unitaires CPU (`tests/unit/compute/country-ray-cast.test.ts`)
 - [x] Écrire les tests unitaires du dictionnaire annuel des alphas (`tests/unit/compute/annual-cone-alpha-dictionary.test.ts`)
@@ -51,7 +51,7 @@ Refondre le pipeline de rendu des cônes pour :
 - [x] Vérifier : `npm run validate` passe
 - [ ] Commit `feat(lot-t1): add tPays and annual alpha dictionary` (bloqué par le dictionnaire manquant)
 
-**Ce qui a été livré pour tPays :** CPU oracle = 189 lignes, shaders WebGPU/WebGL2, backends (157/112 lignes), tests unitaires (204 lignes), test e2e (81 lignes).
+**Ce qui a été livré pour tPays :** chemin CPU de référence = 189 lignes, shaders WebGPU/WebGL2, backends (157/112 lignes), tests unitaires (204 lignes), test e2e (81 lignes).
 
 **Dictionnaire annuel des alphas ✅** : type `AnnualConeAlphaDictionary` + builder + entrelacement `cityLinkOffsets`/`cityLinkCounts` → `cityLinkRanges` + renommage `cityLinks` → `terrestrialLinks`. Tests unitaires (7 tests). Fichiers : `src/lib/domain/precompute/types.ts`, `src/lib/domain/precompute/annual-cone-alpha-dictionary.ts`.
 
@@ -74,7 +74,7 @@ Refondre le pipeline de rendu des cônes pour :
 - [x] Commit `feat(lot-t2): scalar tCones, configurable stabilityLimit + neighborLimit`
 
 **État réel constaté après reprise :**
-- `cone-intersections` WebGPU/WebGL2 reste en parité avec le CPU oracle sur le probe réduit.
+- `cone-intersections` WebGPU/WebGL2 reste en parité avec le chemin CPU de référence sur le probe réduit.
 - le fixture Deno `tests/deno/cone-kernel-parity.test.ts` couvre maintenant `raw-cones`, `cone-intersections` et la chaîne complète `raw-cones -> cone-intersections` sur WebGPU vs WebGL2.
 - le backend WebGPU a été durci avec layout explicite et buffers storage arrondis à 32 bytes minimum pour éviter les faux échecs de validation sur les petits jeux de données.
 - Le probe dédié `benchmark/cone-intersections-probe.spec.ts` valide le dispatch/rachat du premier rayon et garde `tCones` scalar comme contrat.
@@ -117,7 +117,7 @@ Refondre le pipeline de rendu des cônes pour :
 - [ ] Mettre à jour `combined-raw-final/webgl2.vert` : tPays, tCones, project_display, user_scale, interpolate_alpha
 - [ ] Mutualiser le packing uniformes entre WebGL2 et WebGPU (`final-cone-geometry.ts`)
 - [ ] Adapter les tests e2e de parité (webgpu-country-parity → cone-pipeline-parity)
-- [ ] Vérifier : CPU oracle = WebGPU = WebGL2 aux arrondis près
+- [ ] Vérifier : chemin CPU de référence = WebGPU = WebGL2 aux arrondis près
 - [ ] Vérifier : `npm run test:units` passe
 - [ ] Vérifier : `npm run test:e2e` passe
 - [ ] Vérifier : `npm run benchmark:e2e` passe
@@ -195,7 +195,7 @@ Le pipeline actuel a 4 chemins (A/B/C/D) hérités d'une époque où existaient 
 | `src/lib/compute/kernels/country-ray-cast/webgl2.vert` | TF vertex shader WebGL2 | ✅ |
 | `src/lib/compute/backends/webgpu-country-ray-cast.ts` | WebGPU backend | ✅ (157 lignes) |
 | `src/lib/compute/backends/webgl2-country-ray-cast.ts` | WebGL2 backend | ✅ (112 lignes) |
-| `src/lib/domain/precompute/cpu/country-ray-cast.ts` | Oracle CPU (algorithme) | ✅ (189 lignes) |
+| `src/lib/domain/precompute/country-ray-cast.ts` | Chemin CPU de référence (algorithme) | ✅ (189 lignes) |
 | `src/lib/compute/cpu/country-ray-cast.ts` | Wrapper oracle | ✅ |
 | `tests/unit/compute/country-ray-cast.test.ts` | Tests unitaires CPU | ✅ (204 lignes) |
 | `tests/e2e/country-ray-cast-parity.spec.ts` | Parité GPU vs CPU | ✅ (81 lignes) |
@@ -208,7 +208,7 @@ Le pipeline actuel a 4 chemins (A/B/C/D) hérités d'une époque où existaient 
 **Pour WebGL2** : les buffers storage sont encodés en textures RGBA32F (edges) / R32F (ranges + map), accès via `texelFetch`.
 
 **Tests validés** :
-- tPays CPU oracle correspond aux valeurs calculées manuellement sur un cas simple (1 ville, 4 rayons, 1 pays carré).
+- tPays du chemin CPU de référence correspond aux valeurs calculées manuellement sur un cas simple (1 ville, 4 rayons, 1 pays carré).
 - WebGPU tPays = CPU tPays à Float32 près.
 - WebGL2 tPays = CPU tPays à Float32 près.
 - Ville en bordure de pays → tPays ≈ 0 pour les rayons vers la frontière.
@@ -260,7 +260,7 @@ Le pipeline actuel a 4 chemins (A/B/C/D) hérités d'une époque où existaient 
 - Changement → rejoue l'Étape 2Bis → met à jour le cache → rejoue l'Étape 3.
 
 **Critères d'acceptation** :
-- [ ] `tCones` CPU oracle correspond aux valeurs précédentes (distance de l'intersection).
+- [ ] `tCones` du chemin CPU de référence correspond aux valeurs précédentes (distance de l'intersection).
 - [ ] WebGPU tCones = CPU tCones à Float32 près.
 - [ ] `stabilityLimit` modifiable en IHM, changement → recalcul.
 - [ ] Buffer de sortie 4× plus petit qu'avant.
@@ -376,7 +376,7 @@ struct CombinedUniforms {
 
 ### T4 — Conformité CPU + WebGL2
 
-**Objectif** : Mettre le CPU oracle et le WebGL2 au même niveau que le WebGPU (même logique, mêmes sorties).
+**Objectif** : Mettre le chemin CPU de référence et le WebGL2 au même niveau que le WebGPU (même logique, mêmes sorties).
 
 **Fichiers à modifier :**
 
@@ -385,16 +385,16 @@ struct CombinedUniforms {
 | `src/lib/compute/cpu/cone.ts` | `computeCombinedRawFinalCpu()` — alpha + tPays + tCones → projeté + UV. |
 | `src/lib/compute/kernels/combined-raw-final/webgl2.vert` | Ajouter `tPays`, `tCones`, `project_display`, `user_scale`, `interpolate_alpha`. |
 | `src/lib/compute/shared/final-cone-geometry.ts` | Mutualiser le packing des uniformes entre WebGL2 et WebGPU. |
-| `tests/e2e/webgpu-country-parity.spec.ts` | Renommer/adapter en test de parité WebGPU vs CPU oracle (avec tPays + tCones). |
+| `tests/e2e/webgpu-country-parity.spec.ts` | Renommer/adapter en test de parité WebGPU vs chemin CPU de référence (avec tPays + tCones). |
 | `tests/e2e/app-webgl2-country.spec.ts` | Adapter au nouveau pipeline si nécessaire. |
 
 **Tests** :
-- CPU oracle avec tPays + tCones = WebGPU à Float32 près.
+- chemin CPU de référence avec tPays + tCones = WebGPU à Float32 près.
 - WebGL2 avec tPays + tCones = WebGPU à Float32 près.
 - Tous les tests e2e passent pour les 2 profils (webgpu, webgl2).
 
 **Critères d'acceptation** :
-- [ ] CPU oracle utilise `tPays` + `tCones` + projection mutualisée.
+- [ ] chemin CPU de référence utilise `tPays` + `tCones` + projection mutualisée.
 - [ ] WebGL2 combined-raw-final est au même niveau que le WGSL.
 - [ ] Parité WebGL2 = WebGPU = CPU aux arrondis près.
 - [ ] `npm run test:units` passe.

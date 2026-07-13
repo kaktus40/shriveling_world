@@ -7,10 +7,10 @@ describe('app runtime', () => {
 		const runtime = createAppRuntime();
 
 		expect(runtime.computeSession.dirtyTickThreshold).toBeGreaterThan(0);
-		expect(runtime.getProfile('cpu').warm).toBe(false);
-		await runtime.ensureWarm('cpu');
+		expect(runtime.getProfile('webgl2').warm).toBe(false);
+		await runtime.ensureWarm('webgl2');
 
-		const warmed = runtime.getProfile('cpu');
+		const warmed = runtime.getProfile('webgl2');
 		expect(warmed.warm).toBe(true);
 		expect(warmed.warmStartedAt).toBeDefined();
 		expect(warmed.warmCompletedAt).toBeDefined();
@@ -22,7 +22,6 @@ describe('app runtime', () => {
 
 		expect(runtime.getProfile('webgl2').warm).toBe(true);
 		expect(runtime.getProfile('webgpu').warm).toBe(true);
-		expect(runtime.getProfile('cpu').warm).toBe(false);
 	});
 
 	it('creates the app shell runtime as a warmable lifecycle', async () => {
@@ -31,22 +30,10 @@ describe('app runtime', () => {
 		expect(shellRuntime.runtime.computeSession.dirtyTickThreshold).toBeGreaterThan(0);
 		expect(shellRuntime.runtime.getProfile('webgl2').warm).toBe(true);
 		expect(shellRuntime.runtime.getProfile('webgpu').warm).toBe(true);
-		expect(shellRuntime.runtime.getProfile('cpu').warm).toBe(false);
 		await shellRuntime.runtimeReady;
 
 		expect(shellRuntime.runtime.getProfile('webgl2').warm).toBe(true);
 		expect(shellRuntime.runtime.getProfile('webgpu').warm).toBe(true);
-		expect(shellRuntime.runtime.getProfile('cpu').warm).toBe(false);
-		await shellRuntime.dispose();
-	});
-
-	it('can still warm cpu explicitly for oracle workflows', async () => {
-		const shellRuntime = createAppShellRuntime(['cpu']);
-
-		expect(shellRuntime.runtime.getProfile('cpu').warm).toBe(true);
-		await shellRuntime.runtimeReady;
-
-		expect(shellRuntime.runtime.getProfile('cpu').warm).toBe(true);
 		await shellRuntime.dispose();
 	});
 });

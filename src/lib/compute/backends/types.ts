@@ -10,8 +10,8 @@ export interface ComputeGpuCapabilities {
 /**
  * Compute output buffer that the Babylon renderer can consume.
  *
- * - `float32`: CPU-resident data, injected via `updateVerticesData` (oracle or
- *   readback path).
+ * - `float32`: CPU-resident data, injected via `updateVerticesData` or a
+ *   readback path.
  * - `native`: GPU-resident `DataBuffer` that Babylon can bind directly as a
  *   `VertexBuffer` (no readback). The same `DataBuffer` abstraction covers both
  *   WebGPU (`WebGPUDataBuffer`) and WebGL2 (`WebGLDataBuffer`).

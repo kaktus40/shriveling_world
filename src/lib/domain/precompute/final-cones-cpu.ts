@@ -3,8 +3,8 @@ import type {
 	FinalConeRestrictionMode,
 	FinalConesPrecompute,
 	ProjectionPair,
-} from '../types';
-import { projectFlatVertices } from '../../../compute/shared/projection';
+} from './types';
+import { projectFlatVertices } from '../../compute/shared/projection';
 
 function getRestrictionWeight(mode: FinalConeRestrictionMode): number {
 	switch (mode) {

@@ -6,8 +6,10 @@ import {
 	computeScientificTimeline,
 	mergeScientificDatasetFiles,
 	prepareDataset,
+	type ScientificDatasetTimeline,
+	type ScientificYearlySpeeds,
 	type SourceCityRecord,
-	type PreparedDataset,
+	type PreparedDatasetWithTimeline,
 	type SourceDataset,
 	type SourceEdgeRecord,
 	type SourceFile,
@@ -24,7 +26,7 @@ export const WORLD_APP_DATASET_KEY = 'World_1M';
 export type AppDatasetKey = string;
 
 /** Reduced dataset returned by the app shell loader. */
-export interface PreparedAppDataset extends PreparedDataset {
+export interface PreparedAppDataset extends PreparedDatasetWithTimeline {
 	readonly countryGeometries: readonly CountryRenderPreGeometry[];
 	readonly countryCount: number;
 	readonly countryGeojson: GeoJSON.FeatureCollection;
@@ -78,6 +80,10 @@ interface DatasetParseContext {
 	readonly timing: AppDatasetLoadTiming | undefined;
 }
 
+interface SourceDatasetWithTimeline extends SourceDataset {
+	readonly scientificTimeline: ScientificDatasetTimeline;
+}
+
 async function emitPhase(report: AppDatasetLoadProgress | undefined, phaseIndex: number, phaseCount: number): Promise<void> {
 	await report?.({ kind: 'phase', phaseIndex, phaseCount });
 }
@@ -97,6 +103,33 @@ async function emitTiming(
 	durationMs: number,
 ): Promise<void> {
 	await report?.({ kind: 'timing', stage, durationMs });
+}
+
+function buildSyntheticScientificTimeline(source: SourceDataset): ScientificDatasetTimeline {
+	const years = Array.from(
+		new Set(source.cities.flatMap((city) => Object.keys(city.yearlyRoadAlphaDegrees ?? {})).map((yearKey) => Number(yearKey))),
+	).sort((left, right) => left - right);
+	const yearlyData = new Map<number, ScientificYearlySpeeds>();
+	for (const year of years) {
+		const roadAlphaDegrees = source.cities
+			.map((city) => city.yearlyRoadAlphaDegrees?.[year])
+			.find((value) => value !== undefined && Number.isFinite(value) && value > 0) ?? 0;
+		const roadAlpha = (roadAlphaDegrees * Math.PI) / 180;
+		yearlyData.set(year, {
+			year,
+			maxSpeed: 0,
+			modeSpeeds: new Map<number, number>(),
+			modeAlphas: new Map<number, number>(),
+			terrestrialMinAlpha: roadAlpha,
+			roadAlpha,
+		});
+	}
+	return {
+		span: { begin: years[0] ?? 0, end: years[years.length - 1] ?? 0 },
+		years,
+		yearlyData,
+		diagnostics: [],
+	};
 }
 
 async function yieldToBrowser(): Promise<void> {
@@ -195,7 +228,7 @@ function pickBestCsvBundle(bundles: readonly ParsedCsvBundle[], scoreFn: (bundle
 async function parseSourceDatasetFromBundle(
 	context: DatasetParseContext,
 	files: readonly SourceFile[],
-): Promise<SourceDataset> {
+): Promise<SourceDatasetWithTimeline> {
 	const parseStarted = performance.now();
 	const csvStarted = performance.now();
 	const csvBundles = listParsedCsvFiles(files);
@@ -289,6 +322,7 @@ async function parseSourceDatasetFromBundle(
 		datasetKey: context.datasetKey,
 		cities,
 		edges,
+		scientificTimeline: timeline,
 	};
 }
 
@@ -375,6 +409,9 @@ export async function loadAppDataset(
 		datasetKey === REDUCED_APP_DATASET_KEY
 			? await buildSourceDataset(datasetKey, bundledFiles)
 			: await parseSourceDatasetFromBundle({ datasetKey, report: onProgress, timing: onTiming }, bundledFiles ?? []);
+	const scientificTimeline = 'scientificTimeline' in source
+		? (source as SourceDatasetWithTimeline).scientificTimeline
+		: buildSyntheticScientificTimeline(source);
 	await emitTiming(onTiming, 'build-source-dataset', performance.now() - sourceStarted);
 	await emitPhase(onProgress, 1, 6);
 	await yieldToBrowser();
@@ -402,6 +439,7 @@ export async function loadAppDataset(
 	await emitTiming(onTiming, 'total', performance.now() - totalStarted);
 	return {
 		...prepared,
+		scientificTimeline,
 		appDatasetKey: datasetKey,
 		countryGeometries: boundary.countryGeometries,
 		countryCount: boundary.countryGeometries.length,

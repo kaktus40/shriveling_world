@@ -27,7 +27,7 @@ test('cone intersections WebGPU probe', async ({ page }) => {
 			const { WebGpuConeGpuEngine } = await import('/src/lib/compute/backends/webgpu-cone.ts');
 			const {
 				computeStaticTownPrecomputeCpu,
-				computeDynamicTownPrecomputeForYearCpu,
+				computeDynamicTownPrecompute,
 				computeRawConePrecomputeCpu,
 			} = await import('/src/lib/domain/precompute/index.ts');
 			const { runCpuConeIntersectionStage } = await import('/src/lib/compute/cpu/cone.ts');
@@ -39,7 +39,9 @@ test('cone intersections WebGPU probe', async ({ page }) => {
 
 			const year = dataset.yearValues[0] ?? 0;
 			const staticTown = computeStaticTownPrecomputeCpu(dataset, { sectorCount: 4, neighborLimit: 12 });
-			const dynamicTown = computeDynamicTownPrecomputeForYearCpu(dataset, staticTown, year);
+			const annualDynamicTown = computeDynamicTownPrecompute(dataset, staticTown, dataset.scientificTimeline);
+			const dynamicTown = annualDynamicTown.get(year);
+			if (!dynamicTown) throw new Error(`Missing dynamic town for year ${year}`);
 			const azimuthSampleCount = 18;
 			const rawCones = computeRawConePrecomputeCpu(staticTown, dynamicTown, {
 				shape: 'complex',

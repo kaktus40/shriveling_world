@@ -1,5 +1,5 @@
 import type { CountryRenderPreGeometry } from '$lib/domain/geojson';
-import { computeFinalCountriesCpu } from '$lib/domain/precompute/cpu';
+import { computeFinalCountriesCpu } from '$lib/domain/precompute';
 import type { CountryComputeKernel } from './compute-backend';
 import type { ProjectionSettings } from '$lib/application/app/projection';
 

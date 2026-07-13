@@ -51,7 +51,7 @@ calculé se bind sans copie.
 |---|---|---|---|
 | **webgpu** | `WebGPUEngine` | `ComputeShader` + `StorageBuffer` (même device) | `DataBuffer` → `VertexBuffer` direct |
 | **webgl2** | `WebGL Engine` | Transform-feedback raw sur le **contexte GL du moteur** | `WebGLBuffer` → `VertexBuffer` direct |
-| **cpu** | indifférent (oracle) | TS pur | readback (pas de compute GPU) |
+| **cpu** | chemin de référence | TS pur | readback (pas de compute GPU) |
 
 ### 3.1 Framework local : `ComputeBackend` par profil
 
@@ -177,7 +177,7 @@ Boundary de reset = **premier stage GPU** (boundary raycast / static-town).
   détecte les changements de `activeProfile` après l'init ; `warmSecondaryProfile`
   précrée l'engine non-actif en `requestIdleCallback` sur `OffscreenCanvas`.*
 - **R4** — Pays comme premier client : `final-countries` en `ComputeShader` →
-  `StorageBuffer` bindé directement ; parité vs oracle CPU ; readback webgpu
+  `StorageBuffer` bindé directement ; parité vs chemin CPU de référence ; readback webgpu
   supprimé. ✓ *Terminé : WGSL `var<uniform>` → `var<storage,read>` ; pass réécrite
   via `WebGpuComputeBackend` ; `projectFinalCountries` retourne une union
   discriminée `cpureadback`|`native` ; `setupCountryLayer` crée des `VertexBuffer`
@@ -187,7 +187,7 @@ Boundary de reset = **premier stage GPU** (boundary raycast / static-town).
   (contournement du verrou du contexte canvas).*
 - **R5** — `WebGl2Backend` : transform-feedback raw sur le contexte GL du moteur
   (gestion rigoureuse de l'état GL : save/restore).
-- **R6 (partiel)** — Tests & parité : webgpu-direct vs oracle CPU (zéro vertex
+- **R6 (partiel)** — Tests & parité : webgpu-direct vs chemin CPU de référence (zéro vertex
   manquant) ; e2e pays profil webgpu ; benchmark préexistant. ✓ *Lots ajoutés :
   proof de parité WebGPU-CPU (maxDelta < 0.001), e2e pays WebGPU (rendu,
   switch de profil), e2e parité compute shader vs oracle. WebGL2 TF backend
@@ -202,7 +202,7 @@ Boundary de reset = **premier stage GPU** (boundary raycast / static-town).
 - **Non-goals** : implémentation cones/curves (Lots C5/V1 réutiliseront R) ;
   migration des passes cones existantes ; features WebGPU au-delà du compute.
 - **Réutilisé** : kernels WGSL/GLSL actuels (ComputeShader prend du WGSL) ;
-  CPU oracle ; `selectComputeProfile` (étendu) ; `ComputeSession` / replay
+  chemin CPU de référence ; `selectComputeProfile` (étendu) ; `ComputeSession` / replay
   (inchangés).
 
 ## 8. Risques
@@ -220,8 +220,8 @@ Boundary de reset = **premier stage GPU** (boundary raycast / static-town).
 ## 9. Critères d'acceptation
 
 - webgpu : pays rendus via `StorageBuffer` **bindé directement**, parité vs
-  oracle CPU, **readback supprimé**.
+  chemin CPU de référence, **readback supprimé**.
 - webgl2 : pays rendus via transform-feedback **bindé directement**, parité vs
-  oracle CPU, **readback supprimé**.
+  chemin CPU de référence, **readback supprimé**.
 - Pas de régression e2e pays (webgl2/webgpu) ni sur les unitaires.
 - Mesure : finalisation pays webgpu < au plancher readback précédent (~6 ms).

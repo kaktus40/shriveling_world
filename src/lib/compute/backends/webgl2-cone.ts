@@ -431,7 +431,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		const toArrayBuffer = (value: Float32Array | ArrayBuffer, name: string): ArrayBuffer => {
 			if (value instanceof ArrayBuffer) return value.slice(0);
 			if (ArrayBuffer.isView(value)) {
-				return value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength);
+				return new Uint8Array(value.buffer, value.byteOffset, value.byteLength).slice().buffer;
 			}
 			throw new Error(`dispatchCombinedRawFinal expected ${name} to be an ArrayBufferView`);
 		};

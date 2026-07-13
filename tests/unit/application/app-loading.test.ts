@@ -33,10 +33,9 @@ describe('app dataset loading', () => {
 		const fetchDataset: typeof fetch = async () => new Response(compressed, { status: 200 });
 
 		const prepared = await loadAppDataset('scientific-test', undefined, fetchDataset);
-		const roadAlpha = prepared.yearlyRoadAlphaRadians.get(2000);
+		const roadAlpha = prepared.scientificTimeline.yearlyData.get(2000)?.roadAlpha;
 
 		expect(roadAlpha).toBeDefined();
-		expect(roadAlpha?.[0]).toBeCloseTo(Math.PI / 3, 6);
-		expect(roadAlpha?.[1]).toBeCloseTo(Math.PI / 3, 6);
+		expect(roadAlpha).toBeCloseTo(Math.PI / 3, 6);
 	});
 });

@@ -1,12 +1,12 @@
-import type { FinalConePrecompute, FinalConeRestrictionMode, RawConePrecompute } from '../types';
-import type { ConeIntersectionOraclePrecompute } from '../types';
+import type { FinalConePrecompute, FinalConeRestrictionMode, RawConePrecompute } from './types';
+import type { ConeIntersectionOraclePrecompute } from './types';
 
-import { projectFlatVertices } from '../../../compute/shared/projection';
+import { projectFlatVertices } from '../../compute/shared/projection';
 import {
 	buildFinalConeUvs,
 	selectFinalConeRimSource,
-} from '../../../compute/shared/final-cone-rim';
-import type { ProjectionPair } from '../types';
+} from '../../compute/shared/final-cone-rim';
+import type { ProjectionPair } from './types';
 
 export function computeFinalConePrecomputeCpu(
 	coneIntersections: ConeIntersectionOraclePrecompute | undefined,

@@ -100,10 +100,10 @@ Expected tests:
 
 Expected tests:
 
-- [x] WebGPU static-town matrices match CPU oracle within Float32 tolerance.
-- [ ] WebGL2 static-town outputs match CPU oracle where implemented.
-- [x] GPU pair invariants match CPU oracle.
-- [x] GPU curve controls match CPU oracle.
+- [x] WebGPU static-town matrices match the CPU reference path within Float32 tolerance.
+- [ ] WebGL2 static-town outputs match the CPU reference path where implemented.
+- [x] GPU pair invariants match the CPU reference path.
+- [x] GPU curve controls match the CPU reference path.
 - [x] WebGL2 path does not depend on fragile multi-pass GPU top-k selection.
 
 ## S5 — Dynamic Town Scientific Cache
@@ -184,7 +184,7 @@ Acceptance criteria:
 - [x] The population-derived alpha path is deleted.
 - [x] The scientific formula is the only source of transport alpha.
 - [x] CPU profile works as a complete scientific backend.
-- [x] WebGL2/WebGPU outputs are validated against CPU oracle.
+- [x] WebGL2/WebGPU outputs are validated against the CPU reference path.
 - [x] Raw cone rendering uses the compact `toBabylon` data model.
 
 **Note T1 :** Le dictionnaire `annualConeAlphaDictionaryByYear` est implémenté (type + builder + tests). `DynamicTownPrecompute` conserve ses champs internes `cityLinkOffsets`/`cityLinkCounts` séparés ; le contrat de sortie du dictionnaire les entrelace en `cityLinkRanges` (Uint32Array stride 2, single GPU binding).

@@ -44,7 +44,7 @@ export async function runWebGpuCountryParityProof(canvas: HTMLCanvasElement): Pr
 		const gpuPositions = new Float32Array(readResult.buffer, readResult.byteOffset, floatCount);
 		phases.readbackDone = 'yes';
 
-		const { computeFinalCountriesCpu } = await import('$lib/domain/precompute/cpu');
+		const { computeFinalCountriesCpu } = await import('$lib/domain/precompute');
 		const cpuFinal = computeFinalCountriesCpu(
 			countries, 'none', 'none', 0,
 			{ globeRadius: 1, referenceLongitudeRadians: 0, referenceLatitudeRadians: 0, referenceHeightMeters: 0, standardParallel1Radians: 0, standardParallel2Radians: 0, zCoefficient: 1 },

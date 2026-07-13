@@ -63,18 +63,16 @@ Box: computeStaticTownPrecomputeCpu (CPU)
 Notes: GPU could precompute matrix transforms but current code uses CPU reference; persistent caches recommended.
 
 ----
-Stage 3 — Dynamic per-year (CPU)
+Stage 3 — Dynamic annual map (CPU)
 
-Box: computeDynamicTownPrecomputeForYearCpu (CPU)
-- Phrase: Génère les paramètres dépendants de l'année et l'alpha annuel canonique consommé par T1/T2.
-- Prototype: computeDynamicTownPrecomputeForYearCpu(preparedDataset, staticTown, year): DynamicTownPrecompute
-- Entrées: preparedDataset, staticTown, year (number)
+Box: computeDynamicTownPrecompute (CPU)
+- Phrase: Génère la carte annuelle des paramètres dépendants de l'année à partir de la timeline scientifique.
+- Prototype: computeDynamicTownPrecompute(preparedDataset, staticTown, timeline): ReadonlyMap<number, DynamicTownPrecompute>
+- Entrées: preparedDataset, staticTown, timeline
 - Sorties:
-  - roadAlphaRadians: number (radians)
-  - cityLinkOffsets / cityLinkCounts: Uint32Array (indices)
-  - cityLinkAzimuthRadians / cityLinkAlphaRadians: Float32Array (radians)
-  - annual GPU contract: compact `terrestrialLinks` vec2 buffer + `cityLinkRanges` (Uint32Array stride 2: offset, count) per city
-- Usage: downstream raw-cones, annual alpha dictionary, and intersection stages
+  - map annuelle indexée par année
+  - `DynamicTownPrecompute` contient `roadAlphaRadians`, `cityLinkOffsets` / `cityLinkCounts`, et `cityLinkAzimuthRadians` / `cityLinkAlphaRadians`
+- Usage: downstream raw-cones, annual timeline, and intersection stages
 
 ----
 Stage 4 — Raw-cone sampling (CPU / GPU)
@@ -93,10 +91,10 @@ Box: computeRawConePrecomputeCpu (CPU)
   - runWebGl2RawConeAlphaPass(gl, ...) or runWebGpuRawConeAlphaPass(context, ...) produce GPU-side buffers (transform-feedback / storage buffer). In Phase C they allocate into getOrCreate*DoubleBuffer(...).back
 
 ----
-Stage 5 — Cone intersections (CPU oracle or GPU heuristic)
+Stage 5 — Cone intersections (CPU reference path or GPU heuristic)
 
 Box: runCpuConeIntersectionStage (CPU)
-- Phrase: Pour chaque rayon, teste faces voisines et retourne `tCones`, distances et indexes gagnants (oracle exhaustive).
+- Phrase: Pour chaque rayon, teste faces voisines et retourne `tCones`, distances et indexes gagnants (reference exhaustive).
 - Prototype: runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown, strategy, options): ConeIntersectionOraclePrecompute
 - Entrées:
   - staticTown invariants

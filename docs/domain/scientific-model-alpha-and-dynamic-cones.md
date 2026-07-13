@@ -184,9 +184,9 @@ Le vecteur local est ensuite transforme en ECEF metres par la matrice
 le bord du cone. Le sommet n'est pas duplique puisqu'il est deja disponible
 dans la colonne de translation de la matrice NED vers ECEF.
 
-Les profils WebGL2 et WebGPU consomment le meme contrat compact que le CPU:
-`roadAlpha`, `cityLinkOffsets`, `cityLinkCounts` et `terrestrialLinks`. Les preuves e2e comparent les sorties
-raw-cones GPU au CPU oracle, y compris le passage circulaire `0/2 PI` et le cas
+ Les profils WebGL2 et WebGPU consomment le meme contrat compact que la reference CPU:
+ `roadAlpha`, `cityLinkOffsets`, `cityLinkCounts` et `terrestrialLinks`. Les preuves e2e comparent les sorties
+ raw-cones GPU a la reference CPU, y compris le passage circulaire `0/2 PI` et le cas
 d'une ville sans lien.
 
 Schéma:
@@ -325,8 +325,8 @@ requêtes, interactions et futures evolutions algorithmiques.
 
 ## Etat De L'Implementation CPU
 
-Le profil CPU de reference est implemente dans
-`src/lib/domain/precompute/cpu/dynamic-town-cpu.ts`.
+ Le chemin CPU de reference est implemente dans
+ `src/lib/domain/precompute/dynamic-town-cpu.ts`.
 
 - `computeScientificTimeline` produit les vitesses/alphas annuels, signale les
   modes terrestres plus lents que Road et les clamp a la vitesse Road;
@@ -345,8 +345,8 @@ Le profil CPU de reference est implemente dans
 Ces sorties constituent la reference attendue pour les futurs profils WebGL2
 et WebGPU.
 
-La passe suivante est implementee dans
-`src/lib/domain/precompute/cpu/raw-cone-cpu.ts`:
+ La passe suivante est implementee dans
+ `src/lib/domain/precompute/raw-cone-cpu.ts`:
 
 - `computeConeAlphaSamplesCpu` selectionne les alphas directionnels;
 - `computeRawConePrecomputeCpu` produit le bord ECEF brut;

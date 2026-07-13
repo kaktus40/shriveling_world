@@ -1,8 +1,8 @@
 import { APP_COUNTRY_EXTRUSION_LIMIT_METERS } from '$lib/application/app/geometry';
 import type { CountryRenderPreGeometry } from '$lib/domain/geojson';
 import type { AppProjectionMode, ProjectionSettings } from '$lib/application/app/projection';
-import { finalizeCountryGeometry } from '../../../compute/shared/final-country-geometry';
-import type { FinalCountries, ProjectionPair } from '../types';
+import { finalizeCountryGeometry } from '../../compute/shared/final-country-geometry';
+import type { FinalCountries, ProjectionPair } from './types';
 
 function clampPercent(value: number): number {
 	return Math.max(0, Math.min(100, value));

@@ -6,7 +6,7 @@ import {
 	stripWebGl2VersionDirective,
 	composeWebGl2ShaderSourceWithVersion,
 } from '$lib/compute/webgl2/pass-utils';
-import { computeTpaysCpu, type TpaysCpuInput } from '$lib/domain/precompute/cpu/country-ray-cast';
+import { computeTpaysCpu, type TpaysCpuInput } from '$lib/domain/precompute/country-ray-cast';
 import type { CountryRayCastKernel } from './country-ray-cast-parity-proof';
 import { buildCountryRayCastGpuPayload } from './country-ray-cast-parity-proof';
 import countryRayCastWebGl2Vertex from '$lib/compute/kernels/country-ray-cast/webgl2.vert?raw';

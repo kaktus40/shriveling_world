@@ -8,7 +8,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 export interface ConeMeshDescriptor {
 	readonly name: string;
 	readonly cityIndex: number;
-	readonly sampleCount: number;
+	readonly azimuthSampleCount: number;
 	readonly apex: readonly [number, number, number];
 	readonly rimPoints: readonly (readonly [number, number, number])[];
 	readonly uvs: Float32Array;
@@ -22,19 +22,14 @@ export interface ConeMeshController {
 	dispose(): void;
 }
 
-const indexBufferCache = new Map<number, Uint32Array>();
-
-function createConeIndices(sampleCount: number): Uint32Array {
-	const cached = indexBufferCache.get(sampleCount);
-	if (cached) return cached;
-	const indices = new Uint32Array(sampleCount * 3);
-	for (let i = 0; i < sampleCount; i++) {
+function createConeIndices(azimuthSampleCount: number): Uint32Array {
+	const indices = new Uint32Array(azimuthSampleCount * 3);
+	for (let i = 0; i < azimuthSampleCount; i++) {
 		const offset = i * 3;
 		indices[offset] = 0;
 		indices[offset + 1] = i + 1;
-		indices[offset + 2] = ((i + 1) % sampleCount) + 1;
+		indices[offset + 2] = ((i + 1) % azimuthSampleCount) + 1;
 	}
-	indexBufferCache.set(sampleCount, indices);
 	return indices;
 }
 
@@ -44,15 +39,15 @@ function applyConeMaterial(material: StandardMaterial, color: readonly [number, 
 }
 
 function buildConePositions(
-	sampleCount: number,
+	azimuthSampleCount: number,
 	apex: readonly [number, number, number],
 	rimPoints: readonly (readonly [number, number, number])[],
 ): Float32Array {
-	const positions = new Float32Array((sampleCount + 1) * 3);
+	const positions = new Float32Array((azimuthSampleCount + 1) * 3);
 	positions[0] = apex[0];
 	positions[1] = apex[1];
 	positions[2] = apex[2];
-	for (let i = 0; i < sampleCount; i++) {
+	for (let i = 0; i < azimuthSampleCount; i++) {
 		const offset = (i + 1) * 3;
 		positions[offset] = rimPoints[i][0];
 		positions[offset + 1] = rimPoints[i][1];
@@ -64,7 +59,7 @@ function buildConePositions(
 interface ConeMeshState {
 	readonly mesh: Mesh;
 	readonly material: StandardMaterial;
-	sampleCount: number;
+	azimuthSampleCount: number;
 }
 
 /** Creates and refreshes the Babylon cone meshes from final cone geometry. */
@@ -80,16 +75,16 @@ export function createConeMeshController(scene: Scene): ConeMeshController {
 	}
 
 	function createOrUpdate(descriptor: ConeMeshDescriptor): void {
-		const { name, sampleCount, apex, rimPoints, uvs, color, opacity } = descriptor;
-		if (sampleCount < 3 || rimPoints.length < 3 || uvs.length !== (sampleCount + 1) * 2) return;
+		const { name, azimuthSampleCount, apex, rimPoints, uvs, color, opacity } = descriptor;
+		if (azimuthSampleCount < 3 || rimPoints.length < 3 || uvs.length !== (azimuthSampleCount + 1) * 2) return;
 
 		const existing = meshes.get(name);
-		const indices = createConeIndices(sampleCount);
+		const indices = createConeIndices(azimuthSampleCount);
 
-		if (existing && existing.sampleCount === sampleCount) {
+		if (existing && existing.azimuthSampleCount === azimuthSampleCount) {
 			applyConeMaterial(existing.material, color, opacity);
 			const vertexData = new VertexData();
-			vertexData.positions = Array.from(buildConePositions(sampleCount, apex, rimPoints));
+			vertexData.positions = Array.from(buildConePositions(azimuthSampleCount, apex, rimPoints));
 			vertexData.indices = Array.from(indices);
 			vertexData.uvs = Array.from(uvs);
 			vertexData.applyToMesh(existing.mesh, true);
@@ -109,7 +104,7 @@ export function createConeMeshController(scene: Scene): ConeMeshController {
 		mesh.metadata = { coneCityIndex: descriptor.cityIndex };
 		mesh.setIndices(indices);
 
-		const positions = buildConePositions(sampleCount, apex, rimPoints);
+		const positions = buildConePositions(azimuthSampleCount, apex, rimPoints);
 
 		const vertexData = new VertexData();
 		vertexData.positions = Array.from(positions);
@@ -122,7 +117,7 @@ export function createConeMeshController(scene: Scene): ConeMeshController {
 		mesh.material = material;
 		mesh.visibility = opacity;
 
-		meshes.set(name, { mesh, material, sampleCount });
+		meshes.set(name, { mesh, material, azimuthSampleCount });
 	}
 
 	return {

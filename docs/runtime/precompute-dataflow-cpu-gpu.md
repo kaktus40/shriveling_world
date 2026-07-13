@@ -21,7 +21,7 @@ Le detail des contrats runtime, des caches et des regles de replay est traite da
 
 Les profils `CPU`, `WebGL2` et `WebGPU` partagent le meme contrat logique:
 
-- `CPU` reste la reference fonctionnelle et l'oracle de conformite;
+- `CPU` reste la reference fonctionnelle de precompute;
 - `WebGL2` fournit le fallback accelere;
 - `WebGPU` vise l'execution de production.
 

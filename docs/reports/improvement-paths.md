@@ -22,9 +22,9 @@ GPU acceleration ratio: **×53–56 vs CPU** on the cone pipeline.
 Projected for production: **5000 cities, 360 rays/city (1° precision), neighborLimit up to 100–128**.
 
 Scaling estimate for intersections on target:
-- **CPU oracle**: ~6.6 min/year → ~33 min/5 years (×100 workload)
+- **CPU reference path**: ~6.6 min/year → ~33 min/5 years (×100 workload)
 - **WebGL2 combined**: ~2–3s/year → ~10–15s/5 years (near-linear scaling)
-- **Production GPU**: le shader combined-raw-inter WebGL2/WebGPU est ~100× plus rapide que l'oracle CPU et produit un resultat bit-identique.
+- **Production GPU**: le shader combined-raw-inter WebGL2/WebGPU est ~100× plus rapide que la référence CPU et produit un resultat bit-identique.
 
 ## Improvement Tracks
 
@@ -64,10 +64,10 @@ Scaling estimate for intersections on target:
 
 **Expected**: Reduce dataset-load from ~4s to ~1s (only data parsing, no compilation overhead).
 
-### 5. Intersection algorithm scaling benchmark (CPU oracle)
+### 5. Intersection algorithm scaling benchmark (CPU reference path)
 
 Le benchmark `cone-intersection-scaling-benchmark.spec.ts` mesure le temps
-d'intersection CPU oracle en fonction du nombre de villes, du nombre
+d'intersection CPU de référence en fonction du nombre de villes, du nombre
 d'echantillons et de la limite de voisinage.
 
 **Resultat actuel** (498 cities, 72 samples, neighborLimit 64) : oracle ~10s/yr.

@@ -132,8 +132,8 @@
 		activeKernel = null;
 	}
 
-	function signatureFromFloat32Array(values: Float32Array, sampleCount = 12): string {
-		const half = Math.floor(sampleCount / 2);
+	function signatureFromFloat32Array(values: Float32Array, sampleWindowSize = 12): string {
+		const half = Math.floor(sampleWindowSize / 2);
 		const headLimit = Math.min(half, values.length);
 		const tailLimit = Math.min(half, values.length);
 		const samples: number[] = [];
@@ -684,6 +684,7 @@
 				preparedDataset: dataset,
 				year: activeYear,
 				angularPrecisionDeg: $coneSettings.angularPrecision,
+				neighborLimit: $coneSettings.neighborLimit,
 				restrictionMode: $coneSettings.restrictionMode,
 				shape: 'road',
 				coneLengthMeters: $coneSettings.coneLengthKm * 1000,

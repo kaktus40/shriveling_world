@@ -85,7 +85,7 @@ Le lot de reecriture est suivi dans
 - Raw cone generation
   - computeRawConePrecomputeCpu(staticTown, dynamicTown, rawConeOptions) -> RawConePrecompute
     - Produces: coneAlphaRadians (radians), rawConeRimEcef (vec4 per ray in meters)
-   - WebGL2/WebGPU raw-cones consume the same compact scientific buffers (`roadAlpha`, `cityLinkOffsets`, `cityLinkCounts`, `terrestrialLinks`) and are checked against the CPU oracle by e2e parity proofs.
+   - WebGL2/WebGPU raw-cones consume the same compact scientific buffers (`roadAlpha`, `cityLinkOffsets`, `cityLinkCounts`, `terrestrialLinks`) and are checked against the CPU reference path by e2e parity proofs.
 
 - Cone intersections
   - runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown, strategy, options) -> ConeIntersectionOraclePrecompute

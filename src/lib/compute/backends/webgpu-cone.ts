@@ -103,7 +103,7 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 
 
 	// ═════════════════════════════════════════════════════════════════════════
-	//  Cone intersections (oracle)
+	//  Cone intersections
 	// ═════════════════════════════════════════════════════════════════════════
 
 	async prepareConeIntersections(

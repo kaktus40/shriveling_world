@@ -26,6 +26,7 @@ export function prepareDataset(dataset: IngestedDataset): PreparedDataset {
 			name: city.name,
 			latitudeRadians: degreesToRadians(city.latitudeDegrees),
 			longitudeRadians: degreesToRadians(city.longitudeDegrees),
+			yearlyRoadAlphaDegrees: city.yearlyRoadAlphaDegrees,
 		};
 	});
 
@@ -33,20 +34,6 @@ export function prepareDataset(dataset: IngestedDataset): PreparedDataset {
 		originCityIndex: cityIndexByCode.get(edge.originCode) ?? 0,
 		destinationCityIndex: cityIndexByCode.get(edge.destinationCode) ?? 0,
 	}));
-
-	const yearlyRoadAlphaRadians = new Map<number, Float32Array>();
-	for (const year of createYearValues(dataset.cities)) {
-		const values = new Float32Array(cities.length);
-		for (const city of dataset.cities) {
-			const cityIndex = cityIndexByCode.get(city.code);
-			if (cityIndex === undefined) {
-				continue;
-			}
-			const alphaDegrees = city.yearlyRoadAlphaDegrees?.[year];
-			values[cityIndex] = degreesToRadians(alphaDegrees ?? 0);
-		}
-		yearlyRoadAlphaRadians.set(year, values);
-	}
 
 	return {
 		datasetKey: dataset.datasetKey,
@@ -56,8 +43,6 @@ export function prepareDataset(dataset: IngestedDataset): PreparedDataset {
 		cityLonLatRadians: Float32Array.from(
 			cities.flatMap((city) => [city.longitudeRadians, city.latitudeRadians]),
 		),
-		yearlyRoadAlphaRadians,
 		yearValues: createYearValues(dataset.cities),
 	};
 }
-

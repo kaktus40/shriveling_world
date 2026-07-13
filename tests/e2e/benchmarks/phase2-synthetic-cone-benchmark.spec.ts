@@ -237,7 +237,7 @@ test('benchmarks synthetic phase 2 cone timings', async ({ page }) => {
       } = await im('/src/lib/domain/data/index.ts');
       const {
         computeStaticTownPrecomputeCpu,
-        computeDynamicTownPrecomputeForYearCpu,
+        computeDynamicTownPrecompute,
         computeRawConePrecomputeCpu,
       } = await im('/src/lib/domain/precompute/index.ts');
       const { WebGl2ConeGpuEngine } = await im('/src/lib/compute/backends/webgl2-cone.ts');
@@ -270,6 +270,7 @@ test('benchmarks synthetic phase 2 cone timings', async ({ page }) => {
         sectorCount: 4,
         neighborLimit: 100,
       });
+      const annualDynamicTown = computeDynamicTownPrecompute(preparedDataset, staticTown, timeline);
       const cityMatrices = packCityMatricesColumns(staticTown, preparedDataset.cities.length);
       const compactInvariants = (() => {
         const cityCount = preparedDataset.cities.length;
@@ -315,7 +316,8 @@ test('benchmarks synthetic phase 2 cone timings', async ({ page }) => {
             const steps: { name: string; durationMs: number }[] = [];
 
             let startedAt = performance.now();
-            const dynamicTown = computeDynamicTownPrecomputeForYearCpu(preparedDataset, staticTown, year);
+            const dynamicTown = annualDynamicTown.get(year);
+            if (!dynamicTown) throw new Error(`Missing dynamic town for year ${year}`);
             steps.push({ name: 'alpha-precompute', durationMs: Math.round(performance.now() - startedAt) });
 
             startedAt = performance.now();

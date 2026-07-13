@@ -338,7 +338,7 @@
 #   sectorCount      = 4
 #   shape            = 'road'
 #   cityCounts       = [250]
-#   sampleCounts     = [36, 72, 180, 360]
+#   azimuthSampleCounts = [36, 72, 180, 360]
 #   neighborLimits   = [32, 100]
 #   timeBudget       = 300_000 ms (5 min)
 #
@@ -374,10 +374,10 @@
 #
 # OUTPUT FINAL (ScalingBenchmarkReport) :
 #   { datasetKey, edgeCount, year, coneLengthMeters, sectorCount, shape,
-#     runs: [...], parameterGrid: { cityCounts, sampleCounts, neighborLimits } }
+#     runs: [...], parameterGrid: { cityCounts, azimuthSampleCounts, neighborLimits } }
 #
 # RAPPORTS :
-#   - Markdown : table Cities × Samples × NeighborLimit → Oracle (ms)
+#   - Markdown : table Cities × Azimuth Samples × NeighborLimit → Oracle (ms)
 #   - HTML : une carte par combinaison de paramètres
 
 

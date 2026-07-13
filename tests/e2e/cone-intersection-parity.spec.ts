@@ -23,7 +23,7 @@ test('verify tCones parity across CPU, WebGL2, and WebGPU', async ({ page }) => 
 		const { loadAppDataset } = await im('/src/lib/application/app/load-reduced-dataset.ts');
 		const {
 			computeStaticTownPrecomputeCpu,
-			computeDynamicTownPrecomputeForYearCpu,
+			computeDynamicTownPrecompute,
 			computeRawConePrecomputeCpu,
 		} = await im('/src/lib/domain/precompute/index.ts');
 		const { runCpuConeIntersectionStage } = await im('/src/lib/compute/cpu/cone.ts');
@@ -38,7 +38,9 @@ test('verify tCones parity across CPU, WebGL2, and WebGPU', async ({ page }) => 
 			sectorCount,
 			neighborLimit,
 		});
-		const dynamicTown = computeDynamicTownPrecomputeForYearCpu(dataset, staticTown, year);
+		const annualDynamicTown = computeDynamicTownPrecompute(dataset, staticTown, dataset.scientificTimeline);
+		const dynamicTown = annualDynamicTown.get(year);
+		if (!dynamicTown) throw new Error(`Missing dynamic town for year ${year}`);
 		const rawCones = computeRawConePrecomputeCpu(staticTown, dynamicTown, {
 			shape: 'road',
 			azimuthSampleCount,

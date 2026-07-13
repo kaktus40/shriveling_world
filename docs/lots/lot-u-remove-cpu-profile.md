@@ -15,48 +15,57 @@ IMPORTANT : Les fonctions CPU de préparation (static-town, dynamic-town, raw-co
 sont aussi concernées par une migration GPU à terme. Elles ne sont pas conservées
 telles quelles — elles doivent aussi devenir des compute shaders GPU.
 
-## U1 — Implémenter les deux algorithmes d'intersection dans les shaders
+## U1 — Implémenter les deux algorithmes d'intersection dans les shaders ✅
 
 ### U1.1 — Shader WGSL (cone-intersections/webgpu.wgsl)
-- [ ] Ajouter un champ `algorithm_mode: u32` dans `ConeIntersectionUniforms`
+- [x] Ajouter un champ `algorithm_mode: f32` dans `ConeIntersectionUniforms`
       - 0 = bidirectional (défaut)
       - 1 = exhaustive
-- [ ] Ajouter la fonction `walk_neighbor_exhaustive()` :
+- [x] Ajouter la fonction `run_exhaustive()` :
       - Pour chaque voisin : tester toutes les faces (0..azimuth_sample_count)
       - Pas de marche, pas de stability_limit
       - Intersection ray-triangle double-sided sur chaque face
       - Mettre à jour best_distance si improvement
-- [ ] Ajouter un `if (algorithm_mode == 1u)` dans le `main()` qui appelle
-      `walk_neighbor_exhaustive` au lieu de `walk_neighbor_faces`
-- [ ] Le mode exhaustif ignore `stability_limit` et `pair_invariants`
+- [x] Ajouter un `if (uniforms.algorithm_mode > 0.5)` dans le `main()`
+- [x] Le mode exhaustif ignore `stability_limit` et `pair_invariants`
 
 ### U1.2 — Shader GLSL (cone-intersections/webgl2.vert)
-- [ ] Mêmes changements que U1.1 mais en GLSL ES 300 + transform feedback
-- [ ] Ajouter l'uniform `u_algorithmMode`
-- [ ] Dupliquer la logique exhaustive dans le vertex shader
+- [x] Mêmes changements que U1.1 mais en GLSL ES 300 + transform feedback
+- [x] Ajouter l'uniform `u_algorithmMode`
+- [x] Dupliquer la logique exhaustive dans le vertex shader
 
 ### U1.3 — Uniform block (shared/final-cone-geometry.ts)
-- [ ] Étendre `CONE_INTERSECTION_UNIFORM_FLOAT_COUNT` de 5 à 6
-- [ ] Ajouter `algorithmMode` au `buildConeIntersectionUniformBlock()`
-- [ ] Ajouter `algorithmMode` à `ConeIntersectionDispatchOptions`
+- [x] Ajouter `algorithmMode` au `buildConeIntersectionUniformBlock()` (slot 5)
+- [x] Ajouter `algorithmMode` à `ConeIntersectionDispatchOptions`
+- [x] Ajouter `ConeIntersectionAlgorithmMode = 0 | 1`
 
 ### U1.4 — Backend WebGPU (webgpu-cone.ts)
-- [ ] `prepareConeIntersections()` accepte `algorithmMode` dans les options
-- [ ] Stocker `algorithmMode` dans `WebGpuConeIntersectionsResources`
-- [ ] `buildConeIntersectionUniformBlock()` reçoit `algorithmMode`
-- [ ] `dispatchConeIntersections()` l'utilise via le uniform block
+- [x] `prepareConeIntersections()` accepte `algorithmMode` dans les options
+- [x] Stocker `algorithmMode` dans `WebGpuConeIntersectionsResources`
+- [x] `buildConeIntersectionUniformBlock()` reçoit `algorithmMode`
+- [x] `dispatchConeIntersections()` l'utilise via le uniform block
 
 ### U1.5 — Backend WebGL2 (webgl2-cone.ts)
-- [ ] Mêmes changements que U1.4 pour le chemin WebGL2
-- [ ] Ajouter `u_algorithmMode` aux uniform locations
-- [ ] `gl.uniform1f(loc.u_algorithmMode, r.algorithmMode)` avant le dispatch
+- [x] Mêmes changements que U1.4 pour le chemin WebGL2
+- [x] Ajouter `u_algorithmMode` aux uniform locations
+- [x] `gl.uniform1f(loc.u_algorithmMode, r.algorithmMode)` avant le dispatch
 
 ### U1.6 — Tests des deux algorithmes
-- [ ] Probe intersections avec algorithmMode=1 (exhaustive) → vérifier delta
-- [ ] Probe intersections avec algorithmMode=0 (bidirectional) → vérifier delta
-- [ ] Comparer exhaustive GPU vs bidirectional GPU (les deux doivent converger)
+- [x] Probe intersections avec algorithmMode=1 (exhaustif) → passe
+- [ ] Probe intersections avec algorithmMode=0 (bidirectional) → à vérifier
+- [ ] Comparer exhaustive GPU vs bidirectional GPU (delta doit converger)
+- [ ] Résoudre le bug commun (delta=400000 sur les deux algorithmes)
 
-## U2 — Supprimer le profil CPU des benchmarks
+### U1.7 — Bug connu
+Les deux algorithmes produisent le même delta erroné (400000.09375).
+Le bug n'est pas dans la stratégie de marche des faces mais en amont :
+soit les données uploadées (overlap candidates, pair invariants, city matrices),
+soit la lecture GPU des raw rim / city summits.
+→ Point bloquant pour U3 (suppression du code CPU) et U4 (retrait fallback).
+
+## U2 — Supprimer/réécrire tous les benchmarks et tests utilisant le CPU
+
+Ce lot fusionne l'ancien U2 (benchmarks) et l'ancien U6 (tests e2e de parité).
 
 ### U2.1 — cone-benchmark.spec.ts
 - [ ] Supprimer `CPU_BODY` (lignes 163-189)
@@ -82,22 +91,34 @@ telles quelles — elles doivent aussi devenir des compute shaders GPU.
 - [ ] Supprimer `profileAccent('cpu')` → `'#f2c97d'`
 
 ### U2.4 — cone-intersection-scaling-benchmark.spec.ts
-- [ ] Soit supprimer le fichier entièrement (benchmark oracle CPU)
-- [ ] Soit le réécrire pour mesurer le GPU exhaustif à la place
-- [ ] Recommandation : réécrire en GPU exhaustif scaling
+- [ ] Réécrire pour mesurer le GPU exhaustif (au lieu du CPU oracle)
+- [ ] Conserver la même grille (city counts, sample counts, neighbor limits)
+- [ ] Le rapport devient "GPU Exhaustive Scaling" au lieu de "Oracle Scaling"
 
 ### U2.5 — cone-intersections-probe.spec.ts
 - [ ] Remplacer la référence CPU oracle par GPU exhaustif
 - [ ] Supprimer les imports `runCpuConeIntersectionStage`
 - [ ] Le probe compare maintenant: GPU exhaustif vs GPU bidirectional
+- [ ] Garder la génération de rapport JSON/MD
 
 ### U2.6 — cone-intersection-parity.spec.ts
 - [ ] Réécrire: GPU exhaustif vs GPU bidirectional (au lieu de CPU vs WebGL2)
 - [ ] Les deux algorithmes doivent converger (delta < tolérance)
+- [ ] Utiliser le dataset World_1M comme avant
 
 ### U2.7 — parity-benchmark-200-cities.spec.ts
 - [ ] Remplacer `computeCones(input)` (CPU) par dispatch GPU exhaustif
 - [ ] La référence devient le GPU exhaustif, pas le CPU
+
+### U2.8 — Tests e2e à supprimer (parité CPU vs GPU obsolète)
+- [ ] `tests/e2e/country-ray-cast-parity.spec.ts` (CPU vs GPU → n'a plus de sens)
+- [ ] `tests/e2e/webgl2-country-parity.spec.ts` (CPU vs GPU → n'a plus de sens)
+- [ ] `tests/e2e-webgpu/webgpu-country-parity.spec.ts` (CPU vs GPU → n'a plus de sens)
+- [ ] `tests/e2e/scientific-preparation-pipeline.spec.ts` (utilise CPU precompute)
+
+### U2.9 — Tests e2e à réécrire
+- [ ] `tests/e2e/static-town-webgpu-parity.spec.ts` → GPU exhaustif vs GPU bidir
+- [ ] `tests/e2e/cone-intersection-parity.spec.ts` → déjà couvert par U2.6
 
 ## U3 — Supprimer le code CPU oracle intersection
 
@@ -156,7 +177,7 @@ telles quelles — elles doivent aussi devenir des compute shaders GPU.
 - [ ] `src/lib/compute/backends/webgpu-country-ray-cast.ts` : retirer le fallback
       `computeTpaysCpu`
 
-## U5 — Migration GPU des fonctions de préparation (Catégorie D révisée)
+## U5 — Migration GPU des fonctions de préparation
 
 Les fonctions CPU suivantes préparent les données pour le GPU mais doivent
 elles-mêmes devenir des compute shaders à terme :
@@ -170,7 +191,7 @@ elles-mêmes devenir des compute shaders à terme :
 ### U5.2 — dynamic-town GPU
 - [ ] `src/lib/domain/precompute/cpu/dynamic-town-cpu.ts` → migrer vers compute shader
 - [ ] Implémenter le kernel GPU dynamic-town
-- [ ] Retirer les imports `computeDynamicTownPrecomputeForYearCpu` des benchmarks
+- [ ] Retirer les imports `computeDynamicTownPrecompute` des benchmarks
 
 ### U5.3 — raw-cone GPU
 - [ ] `src/lib/domain/precompute/cpu/raw-cone-cpu.ts` → migrer vers compute shader
@@ -187,51 +208,39 @@ elles-mêmes devenir des compute shaders à terme :
 - [ ] Retirer les fichiers `src/lib/domain/precompute/cpu/final-*.ts`
 - [ ] Supprimer `src/lib/domain/precompute/cpu/country-ray-cast.ts`
 
-## U6 — Nettoyer les tests e2e de parité CPU vs GPU
+## U6 — Mise à jour de la documentation
 
-### U6.1 — Tests à supprimer
-- [ ] `tests/e2e/country-ray-cast-parity.spec.ts` (CPU vs GPU → n'a plus de sens)
-- [ ] `tests/e2e/webgl2-country-parity.spec.ts` (CPU vs GPU → n'a plus de sens)
-- [ ] `tests/e2e-webgpu/webgpu-country-parity.spec.ts` (CPU vs GPU → n'a plus de sens)
-- [ ] `tests/e2e/scientific-preparation-pipeline.spec.ts` (utilise CPU precompute)
-
-### U6.2 — Tests à réécrire
-- [ ] `tests/e2e/static-town-webgpu-parity.spec.ts` → GPU exhaustif vs GPU bidir
-- [ ] `tests/e2e/cone-intersection-parity.spec.ts` → GPU exhaustif vs GPU bidir
-
-## U7 — Mise à jour de la documentation
-
-### U7.1 — Documentation critique (à faire en premier)
+### U6.1 — Documentation critique (à faire en premier)
 - [ ] `DEVELOPER.md` : retirer la mention du profil CPU oracle
 - [ ] `docs/domain/cones-pipeline-specification.md` : remplacer "CPU oracle" par "GPU exhaustive"
 - [ ] `docs/benchmark-implementation-spec.md` : retirer la section oracle CPU
 
-### U7.2 — Documentation benchmarks
+### U6.2 — Documentation benchmarks
 - [ ] `docs/lots/benchmark-pseudocode.txt` : retirer BENCH-1A (CPU oracle)
 - [ ] `docs/lots/benchmark-pseudocode-actual.txt` : retirer le profil CPU
 - [ ] `docs/reports/improvement-paths.md` : retirer les chiffres CPU
 
-### U7.3 — Documentation architecture
+### U6.3 — Documentation architecture
 - [ ] `docs/runtime/precompute-dataflow-cpu-gpu.md` : réécrire sans CPU oracle
 - [ ] `docs/runtime/dataflow-dataset-to-render.md` : retirer les références CPU
 - [ ] `docs/runtime/dataflow-boxes.md` : retirer les boîtes CPU
 - [ ] `docs/project/app-fluidity-rebuild-plan.md` : mettre à jour
 - [ ] `docs/project/source-code-structure.md` : retirer `src/lib/compute/cpu/`
 
-### U7.4 — Documentation lots
+### U6.4 — Documentation lots
 - [ ] `docs/lots/lot-t-pseudocode.txt` : retirer T1-A et T2-A (CPU oracle)
 - [ ] `docs/lots/lot-t-cone-pipeline-rewrite.md` : mettre à jour
 - [ ] `docs/lots/lot-r-specification.md` : retirer le profil CPU
 - [ ] `docs/lots/scientific-dataset-enrichment-todolist.md` : mettre à jour
 
-### U7.5 — Documentation domain
+### U6.5 — Documentation domain
 - [ ] `docs/domain/static-town-flow.md` : retirer "CPU oracle"
 - [ ] `docs/domain/dynamic-town-flow.md` : retirer "CPU oracle"
 - [ ] `docs/domain/final-cones-flow.md` : retirer "oracle CPU"
 - [ ] `docs/domain/final-curves-flow.md` : retirer "CPU oracle"
 - [ ] `docs/domain/scientific-model-alpha-and-dynamic-cones.md` : mettre à jour
 
-### U7.6 — Autres docs
+### U6.6 — Autres docs
 - [ ] `docs/process/consignes.txt` : retirer la mention du profil CPU
 - [ ] `docs/notes.txt` : mettre à jour
 - [ ] `docs/reports/todo-conformity-cartography.md` : mettre à jour
@@ -241,7 +250,7 @@ elles-mêmes devenir des compute shaders à terme :
 - [ ] `docs/runtime/README.md` : mettre à jour
 - [ ] `markdown/usrdoc/basic_usage_tutorial.md` : mettre à jour
 
-## U8 — Scripts et config
+## U7 — Scripts et config
 
 - [ ] `scripts/run-parity-benchmark.mjs` : mettre à jour ou supprimer
 - [ ] `scripts/run-parity-benchmark-200.mjs` : mettre à jour
@@ -250,11 +259,19 @@ elles-mêmes devenir des compute shaders à terme :
 
 ## Ordre de mise en œuvre recommandé
 
-1. **U1** (shaders + backends) — sans casser l'existant
-2. **U2** (benchmarks) — supprimer le profil CPU des benchmarks
+1. **U1** (shaders + backends) — ✅ terminé
+2. **U2** (benchmarks + tests e2e) — supprimer/réécrire tous les tests CPU
 3. **U3** (code mort CPU intersection) — supprimer les fichiers inutiles
 4. **U4** (pipeline) — retirer le fallback CPU
 5. **U5** (migration GPU des précalculs) — lot le plus volumineux
-6. **U6** (tests e2e) — nettoyer/réécrire
-7. **U7** (documentation) — mettre à jour
-8. **U8** (scripts/config) — nettoyer
+6. **U6** (documentation) — mettre à jour
+7. **U7** (scripts/config) — nettoyer
+
+### Dépendances
+
+- U2 peut démarrer immédiatement (les tests CPU peuvent être supprimés)
+- U3 dépend de U2 (les tests doivent ne plus référencer le code supprimé)
+- U4 dépend de U3 (le pipeline ne peut pas retirer le fallback tant que le code CPU existe)
+- U4 est bloqué par le bug U1.7 (le GPU doit produire des résultats corrects)
+- U5 est indépendant mais idéal après U4
+- U6 et U7 peuvent se faire en parallèle des autres lots

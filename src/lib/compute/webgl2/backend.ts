@@ -10,6 +10,6 @@ export function createWebGl2BackendState(): WebGl2BackendState {
 		createWebGl2PassContract,
 		createWebGl2BufferContract,
 		['raw-cones-precompute', 'final-cones-precompute', 'final-countries'],
-		['annual-cache', 'final-geometry'],
+		['session-state', 'final-geometry'],
 	);
 }

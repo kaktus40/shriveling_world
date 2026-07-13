@@ -13,12 +13,12 @@ Référence de planification: [`docs/lots/lot-t-cone-pipeline-rewrite.md`](../lo
 | 2.1 Static enrichment | `buildConeStep2StaticEnrichment()` | `computeStaticTownPrecomputeCpu(...)` | ✅ |
 | 2.2 tPays | `buildConeStep2CountryTPays()` → `annualTPaysByYear` | `computeTpaysCpu()`, shaders GPU, backends, tests | ✅ |
 | 2.3 Dictionnaire alpha | `buildConeStep2AnnualAlphaDictionary()` → `annualConeAlphaDictionaryByYear` | `buildAnnualConeAlphaDictionary()`, `AnnualConeAlphaDictionaryEntry` | ✅ |
-| 2Bis tCones | `buildConeStep2BisAnnualTConesCache()` → `AnnualTConesCache` | CPU oracle, shaders bidirectionnels GPU | ✅ T2 terminé |
+| 2Bis tCones | `buildConeStep2BisAnnualTConesCache()` → `AnnualTConesCache` | GPU exhaustif, shaders bidirectionnels GPU | ✅ T2 terminé |
 | 3 Finale | `buildConeStep3FinalConeGeometry()` → `finalConeGeometry` | Shaders combinés partiels | ⏳ Prochaine étape |
 
 **T1 est terminé ✅.** tPays (CPU + GPU + tests) et `annualConeAlphaDictionaryByYear` (type + builder + tests) sont implémentés.
 
-**T2 est terminé ✅.** `tCones` scalaire produit par les 3 profils. `stabilityLimit` et `neighborLimit` paramétrables utilisateur. Shaders combinés `combined-raw-intersections` supprimés (race condition entre workgroups).
+**T2 est terminé ✅.** `tCones` scalaire produit par les profils GPU. `stabilityLimit` et `neighborLimit` paramétrables utilisateur. Shaders combinés `combined-raw-intersections` supprimés (race condition entre workgroups).
 
 Validation complémentaire: le fixture Deno de parité confirme la conformité WebGPU/WebGL2 sur `raw-cones`, `cone-intersections` et la chaîne complète `raw-cones -> cone-intersections` sur un cas synthétique réduit. Le backend WebGPU a aussi été durci pour les petits buffers storage avec layout explicite et plancher de 32 bytes, afin d'éviter les faux échecs de validation WebGPU.
 
@@ -88,7 +88,7 @@ Entrées nommées:
 
 - `preparedDataset`
 - `staticTown`
-- `annualConeAlphaDictionaryByYear[year]` (prévu mais pas encore branché — le CPU oracle lit directement les données brutes)
+- `annualConeAlphaDictionaryByYear[year]` (prévu mais pas encore branché — le chemin de référence lit directement les données brutes)
 - `year`
 
 Traitement attendu:
@@ -106,8 +106,8 @@ Sorties nommées:
 
 | Rôle | Fichier |
 |---|---|
-| Oracle CPU (algorithme) | `src/lib/domain/precompute/cpu/country-ray-cast.ts` (189 lignes) |
-| Wrapper CPU oracle | `src/lib/compute/cpu/country-ray-cast.ts` |
+| Référence de precompute | `src/lib/domain/precompute/country-ray-cast.ts` (189 lignes) |
+| Wrapper de precompute | `src/lib/compute/cpu/country-ray-cast.ts` |
 | Shader WebGPU | `kernels/country-ray-cast/webgpu.wgsl` |
 | Shader WebGL2 | `kernels/country-ray-cast/webgl2.vert` |
 | Backend WebGPU | `backends/webgpu-country-ray-cast.ts` (157 lignes) |
@@ -115,64 +115,53 @@ Sorties nommées:
 | Tests unitaires CPU | `tests/unit/compute/country-ray-cast.test.ts` (204 lignes) |
 | Test e2e parité GPU | `tests/e2e/country-ray-cast-parity.spec.ts` (81 lignes) |
 
-**Statut :** ✅ CPU, WebGPU et WebGL2 sont codés et testés. Reste à brancher `tPays` comme entrée explicite du pipeline cônes GPU (étape 3) une fois T1 finalisé.
+**Statut :** ✅ WebGPU et WebGL2 sont codés et testés. Reste à brancher `tPays` comme entrée explicite du pipeline cônes GPU (étape 3) une fois T1 finalisé.
 
-### 2.3 Dictionnaire Annuel Des Alphas ✅ Implémenté
+### 2.3 Timeline Annuelle Des Alphas ✅ Implémenté
 
-Fonction cible: `buildConeStep2AnnualAlphaDictionary()`
+Fonction cible: `computeDynamicTownPrecompute()`
 
 Entrées nommées:
 
 - `preparedDataset`
 - `staticTown`
-- `year`
+- `timeline`
 
 Traitement attendu:
 
-- calculer `roadAlpha` pour l'année choisie;
+- calculer `roadAlpha` pour chaque année de la timeline;
 - calculer la liste ordonnée des couples `(azimutRadians, alphaRadians)` pour les edges de transport terrestre entre deux villes dans un buffer compact vec2;
 - calculer, pour chaque ville, `cityLinkOffsets` et `cityLinkCounts` afin de retrouver ses alphas terrestres sans taille prédéfinie;
-- produire un dictionnaire indexé par année;
+- produire une map indexée par année;
 - préparer l'étape 2Bis sans faire le calcul des `tCones`.
 
 Note de cadrage:
 
-- le code dispose déjà de `preparedDataset.yearlyRoadAlphaRadians`;
-- `annualConeAlphaDictionaryByYear` formalise ce contrat pour le pipeline cônes.
+- le code dispose déjà de `preparedDataset.scientificTimeline`;
+- `computeDynamicTownPrecompute(preparedDataset, staticTown, timeline)` formalise ce contrat pour le pipeline cônes.
 
 Sorties nommées:
 
-- `annualConeAlphaDictionaryByYear[year].roadAlpha` → `number`
-- `annualConeAlphaDictionaryByYear[year].terrestrialLinks` → `Float32Array` (couples `(azimutRadians, alphaRadians)` entrelacés)
-- `annualConeAlphaDictionaryByYear[year].cityLinkRanges` → `Uint32Array` (flat, stride 2: `[offset, count]` par ville)
+- `dynamicTownByYear.get(year)?.roadAlpha` → `number`
+- `dynamicTownByYear.get(year)?.cityLinks` → `Float32Array` (couples `(azimutRadians, alphaRadians)` entrelacés)
+- `dynamicTownByYear.get(year)?.cityLinkOffsets` / `cityLinkCounts` → `Uint32Array`
 
 Note de structure:
 
-- `terrestrialLinks` est le buffer compact global des couples `(azimutRadians, alphaRadians)`;
-- `cityLinkRanges` est un tableau plat de `uint32` où chaque ville occupe 2 créneaux consécutifs : `offset` = index du premier couple `vec2` dans `terrestrialLinks`, `count` = nombre de couples consommables;
-- en WGSL, ce buffer est bindé en `array<vec2<u32>>` : `cityLinkRanges[cityIndex].x` = offset, `cityLinkRanges[cityIndex].y` = count. Un seul binding, un seul load par ville.
+- `cityLinks` est le buffer compact global des couples `(azimutRadians, alphaRadians)`;
+- `cityLinkOffsets` et `cityLinkCounts` restent séparés dans `DynamicTownPrecompute`;
+- le pipeline de finalisation entrelace ces champs quand il doit exposer un buffer compact au GPU.
 
-**Données brutes disponibles** — `DynamicTownPrecompute` (produit par `computeDynamicTownPrecomputeForYearCpu()` dans `dynamic-town-cpu.ts`) conserve en interne `cityLinkOffsets` + `cityLinkCounts` séparés. Le builder du dictionnaire les entrelace en `cityLinkRanges`.
+**Données brutes disponibles** — `DynamicTownPrecompute` (produit par `computeDynamicTownPrecompute()` dans `dynamic-town-cpu.ts`) conserve en interne `cityLinkOffsets` + `cityLinkCounts` séparés.
 
 | Champ interne | Type | Dans `DynamicTownPrecompute` |
 |---|---|---|
 | `roadAlpha` | `number` | ✅ |
-| `cityLinks` (→ `terrestrialLinks`) | `Float32Array` (vec2) | ✅ |
+| `cityLinks` | `Float32Array` (vec2) | ✅ |
 | `cityLinkOffsets` | `Uint32Array` | ✅ |
 | `cityLinkCounts` | `Uint32Array` | ✅ |
 
-**✅ Implémenté :** le type `AnnualConeAlphaDictionaryEntry` et `AnnualConeAlphaDictionary` sont définis dans `src/lib/domain/precompute/types.ts`. Le builder `buildAnnualConeAlphaDictionaryEntry(dynamicTown)` entrelace les champs ; `buildAnnualConeAlphaDictionary(preparedDataset, staticTown)` itère les années. Tests : `tests/unit/compute/annual-cone-alpha-dictionary.test.ts` (7 tests).
-
-**Contrat :**
-```ts
-type AnnualConeAlphaDictionaryEntry = {
-  readonly roadAlpha: number;
-  readonly terrestrialLinks: Float32Array;
-  readonly cityLinkRanges: Uint32Array; // stride 2: (offset, count) per city, single GPU binding
-};
-
-type AnnualConeAlphaDictionary = Map<number, AnnualConeAlphaDictionaryEntry>;
-```
+**✅ Implémenté :** la timeline scientifique est attachée au dataset préparé et consommée par `computeDynamicTownPrecompute()` pour produire la carte annuelle des `DynamicTownPrecompute`.
 
 ## Étape 2Bis: Cache Annualisé Des `tCones` ⏳ Dépend de T1
 
@@ -208,7 +197,7 @@ Traitement attendu:
 Règle d'algorithme:
 
 - profils GPU: algorithme bidirectionnel uniquement (marche des voisins avec cache rim entre faces adjacentes, -50% lectures `raw_rim_ecef`);
-- profil CPU: balayage exhaustif complet servant d'oracle.
+- référence de parité: GPU exhaustif complet.
 
 Paramètres utilisateur:
 
@@ -221,7 +210,7 @@ Sorties nommées:
 
 Correspondance code actuelle:
 
-- CPU oracle: `runCpuConeIntersectionStage(..., 'oracle')`
+- GPU exhaustif: `dispatchConeIntersections(..., { algorithmMode: 1 })`
 - WebGL2: `dispatchConeIntersections(...)`
 - WebGPU: `dispatchConeIntersections(...)`
 
@@ -310,7 +299,7 @@ flowchart TD
 
 - `tPays` doit etre disponible a la sortie de l'etape 2.
 - `2Bis` doit produire le cache annualise des `tCones`.
-- le CPU reste l'oracle exhaustif.
+- le chemin exhaustif reste la référence de conformité.
 - les profils GPU utilisent l'algorithme bidirectionnel.
 - la projection finale doit etre mutualisee entre pays, cones et courbes.
 - les chemins historiques multiples doivent converger vers cette cartographie.
@@ -319,7 +308,7 @@ flowchart TD
 
 T0 définit la fondation de non-régression.
 
-- [x] Test e2e `country-ray-cast-parity.spec.ts` (CPU oracle vs WebGL2/WebGPU) — ✅ existe
+- [x] Test e2e `country-ray-cast-parity.spec.ts` (CPU reference path vs WebGL2/WebGPU) — ✅ existe
 - [ ] Test e2e `app-cone-pipeline` sur dataset réduit avec visibilité des cônes par défaut
 - [x] Benchmark `cone-benchmark.spec.ts` — ✅ existe
 - [x] Benchmark `cone-intersection-benchmark.spec.ts` — ✅ existe

@@ -68,7 +68,7 @@ async function runScalingBenchmark(page: Page): Promise<ScalingBenchmarkReport> 
 		const { loadAppDataset } = await im('/src/lib/application/app/load-reduced-dataset.ts');
 		const {
 			computeStaticTownPrecomputeCpu,
-			computeDynamicTownPrecomputeForYearCpu,
+			computeDynamicTownPrecompute,
 			computeRawConePrecomputeCpu,
 		} = await im('/src/lib/domain/precompute/index.ts');
 		const { runCpuConeIntersectionStage } = await im('/src/lib/compute/cpu/cone.ts');
@@ -104,11 +104,11 @@ async function runScalingBenchmark(page: Page): Promise<ScalingBenchmarkReport> 
 					const subsetEdges = fullDataset.edges.filter(
 						(e) => subsetCities.some((c: any) => c.code === e.originCode) && subsetCities.some((c: any) => c.code === e.destinationCode),
 					);
-					const subsetDataset = { ...fullDataset, cities: subsetCities, edges: subsetEdges };
+				const subsetDataset = { ...fullDataset, cities: subsetCities, edges: subsetEdges };
 
-					const staticTown = computeStaticTownPrecomputeCpu(subsetDataset, { sectorCount, neighborLimit });
-					const dynamicTown = computeDynamicTownPrecomputeForYearCpu(subsetDataset, staticTown, targetYear);
-					const rawCones = computeRawConePrecomputeCpu(staticTown, dynamicTown, {
+				const staticTown = computeStaticTownPrecomputeCpu(subsetDataset, { sectorCount, neighborLimit });
+				const dynamicTown = computeDynamicTownPrecompute(subsetDataset, staticTown, fullDataset.scientificTimeline).get(targetYear)!;
+				const rawCones = computeRawConePrecomputeCpu(staticTown, dynamicTown, {
 						shape,
 						azimuthSampleCount,
 						coneLengthMeters,

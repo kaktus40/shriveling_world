@@ -2,7 +2,7 @@ import {
 	type ConeIntersectionOraclePrecompute,
 	type ConeIntersectionStaticInput,
 	type RawConePrecompute,
-} from '../types';
+} from './types';
 import { RAW_CONE_RIM_ECEF_STRIDE } from './raw-cone-cpu';
 import { RAY_ORIGIN_EPSILON_METERS } from './cone-intersection-constants';
 import {

@@ -41,9 +41,7 @@ async function createWebGpuEngineFromCanvas(canvas: HTMLCanvasElement | Offscree
  * Creates the Babylon engine that matches a compute profile.
  *
  * `webgpu` resolves to a `WebGPUEngine` (hosting the WebGPU compute shaders on
- * the same device as the renderer); `webgl2` and `cpu` resolve to a WebGL
- * `Engine`. The CPU profile uses this WebGL engine only for display; its
- * compute is the pure-TS oracle.
+ * the same device as the renderer); `webgl2` resolves to a WebGL `Engine`.
  */
 export const createBabylonEngine: BabylonEngineFactory = async (profile, canvas) => {
 	const engine =
