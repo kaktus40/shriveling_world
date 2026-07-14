@@ -1,14 +1,13 @@
 import { tick } from 'svelte';
 import { APP_DEFAULT_PROJECTION_SETTINGS, APP_PROJECTION_LABELS } from './projection';
-import { type AppDatasetKey, type PreparedAppDataset } from './load-reduced-dataset';
-import { REDUCED_APP_DATASET_KEY } from './datasets';
+import { type AppDatasetKey, type PreparedAppDataset } from './dataset-loader';
 import type { AppProjectionMode, ProjectionSettings } from './projection';
 import type { LoadingIssue, LoadingIssueGroup, LoadingStep } from '$lib/components/app/loading';
 import type { DatasetLoadSummary } from '$lib/components/app/summary';
 import type {
 	AppDatasetLoadEventIssue,
 	AppDatasetLoadEventPhase,
-} from './load-reduced-dataset';
+} from './dataset-loader';
 
 /** Mutable page state owned by the application shell controller. */
 export interface AppShellControllerState {
@@ -104,9 +103,6 @@ export function createAppShellController(state: AppShellControllerState): AppShe
 	}
 
 	function formatDatasetLabel(datasetKey: string): string {
-		if (datasetKey === REDUCED_APP_DATASET_KEY) {
-			return 'Reduced demo';
-		}
 		return datasetKey;
 	}
 
@@ -168,7 +164,7 @@ export function createAppShellController(state: AppShellControllerState): AppShe
 				await tick();
 			};
 
-			const { loadAppDataset } = await import('./load-reduced-dataset');
+			const { loadAppDataset } = await import('./dataset-loader');
 			const loadedDataset = await loadAppDataset(state.getSelectedDatasetKey(), async (event: number | AppDatasetLoadEventPhase | AppDatasetLoadEventIssue) => {
 				if (typeof event === 'number') {
 					setLoadingSteps(event);

@@ -27,7 +27,7 @@ async function readBenchmarkInputs(
 	const baseUrl = page.url();
 	return page.evaluate(async ({ baseUrl, datasetKey, testedYears }) => {
 		const importModule = (path: string): Promise<any> => import(new URL(path, baseUrl).href);
-		const { loadAppDataset } = await importModule('/src/lib/application/app/load-reduced-dataset.ts');
+		const { loadAppDataset } = await importModule('/src/lib/application/app/dataset-loader.ts');
 		const dataset = await loadAppDataset(datasetKey);
 		return {
 			datasetKey: dataset.appDatasetKey,
@@ -229,7 +229,7 @@ async function benchmarkCpuOracle(page: Page): Promise<ProfileBenchmarkReport> {
 	const result = await page.evaluate(async ({ baseUrl }) => {
 		const importModule = (path: string): Promise<any> => import(new URL(path, baseUrl).href);
 
-		const { loadAppDataset } = await importModule('/src/lib/application/app/load-reduced-dataset.ts');
+		const { loadAppDataset } = await importModule('/src/lib/application/app/dataset-loader.ts');
 		const { APP_DEFAULT_PROJECTION_SETTINGS } = await importModule('/src/lib/application/app/projection.ts');
 		const {
 			computeDynamicTownPrecompute,
@@ -272,7 +272,6 @@ async function benchmarkCpuOracle(page: Page): Promise<ProfileBenchmarkReport> {
 
 		stageStartedAt = performance.now();
 		const rawCones = computeRawConePrecomputeCpu(staticTown, dynamicTown, {
-			shape: 'complex',
 			azimuthSampleCount: 72,
 			coneLengthMeters: 400_000,
 			attenuationRadians: 0.2617993878,
@@ -315,7 +314,6 @@ async function benchmarkCpuOracle(page: Page): Promise<ProfileBenchmarkReport> {
 			APP_DEFAULT_PROJECTION_SETTINGS,
 			APP_DEFAULT_PROJECTION_SETTINGS,
 			5,
-			dataset.appDatasetKey,
 		);
 		steps.push({
 			name: 'country-finalization',

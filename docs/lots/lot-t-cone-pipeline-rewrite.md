@@ -310,7 +310,7 @@ Le pipeline actuel a 4 chemins (A/B/C/D) hérités d'une époque où existaient 
 
 - `rawConeRimEcef` : rim ECEF brut (GPU-résident depuis T2 `dispatchRawCones`).
 - `annualTPaysByYear[year]` : limitation pays annuelle (GPU-résident depuis T1).
-- `AnnualTConesCache[year]` : limitation cônes annuelle (GPU-résident depuis T2).
+- annual tCones map: limitation cônes annuelle (GPU-résident depuis T2).
 - `staticTown.cityNed2EcefMatrices` : sommets et matrices ECEF/NED.
 - `projection` + `projectionSettings` + `userScale` : projection finale et mise à l'échelle.
 

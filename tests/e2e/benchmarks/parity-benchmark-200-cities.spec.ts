@@ -34,7 +34,7 @@ function loadDatasetFiles() {
 function createBenchFn(body: string): string {
 	return `async ({ bUrl }) => {
 const im = (path) => import(new URL(path, bUrl).href);
-const { loadAppDataset } = await im('/src/lib/application/app/load-reduced-dataset.ts');
+const { loadAppDataset } = await im('/src/lib/application/app/dataset-loader.ts');
 const { computeCones, invalidateConeIntersectionCache } = await im('/src/lib/application/app/cone-finalization.ts');
 const { computeStaticTownPrecomputeCpu, computeDynamicTownPrecompute, computeRawConePrecomputeCpu } = await im('/src/lib/domain/precompute/index.ts');
 const { runCpuConeIntersectionStage } = await im('/src/lib/compute/cpu/cone.ts');
@@ -75,7 +75,7 @@ steps.push({ name: 'dataset-load', durationMs: Math.round(performance.now() - lo
 invalidateConeIntersectionCache();
 
 const testedYears = resolveBenchmarkYears(dataset);
-const input = { preparedDataset: dataset, year: testedYears[0], testedYears, angularPrecisionDeg: BENCHMARK_ANGULAR_PRECISION_DEG, restrictionMode: 'country-and-cones', shape: 'complex', coneLengthMeters: BENCHMARK_CONE_LENGTH_METERS, projectionStart: APP_DEFAULT_PROJECTION, projectionEnd: APP_DEFAULT_PROJECTION, projectionPercent: 50, projectionStartSettings: APP_DEFAULT_PROJECTION_SETTINGS, projectionEndSettings: APP_DEFAULT_PROJECTION_SETTINGS };
+	const input = { preparedDataset: dataset, year: testedYears[0], testedYears, angularPrecisionDeg: BENCHMARK_ANGULAR_PRECISION_DEG, restrictionMode: 'country-and-cones', coneLengthMeters: BENCHMARK_CONE_LENGTH_METERS, projectionStart: APP_DEFAULT_PROJECTION, projectionEnd: APP_DEFAULT_PROJECTION, projectionPercent: 50, projectionStartSettings: APP_DEFAULT_PROJECTION_SETTINGS, projectionEndSettings: APP_DEFAULT_PROJECTION_SETTINGS };
 
 console.log('parity:webgl2:start');
 const cpuDesc = await computeCones(input);
@@ -126,7 +126,7 @@ for (let ci = 0; ci < dataset.cities.length && ci < gpuDesc.length; ci++) {
 }
 
 let maxRawRimError = 0;
-const rawCpu = computeRawConePrecomputeCpu(staticTown, dynamicTown, { shape: input.shape, azimuthSampleCount: ${AZIMUTH_5DEG}, coneLengthMeters: input.coneLengthMeters });
+	const rawCpu = computeRawConePrecomputeCpu(staticTown, dynamicTown, { azimuthSampleCount: ${AZIMUTH_5DEG}, coneLengthMeters: input.coneLengthMeters });
 for (let ci = 0; ci < dataset.cities.length; ci++) {
 	for (let k = 0; k < ${AZIMUTH_5DEG} * 4; k++) {
 		const cpuVal = rawCpu.rawConeRimEcef[ci * ${AZIMUTH_5DEG} * 4 + k] ?? 0;

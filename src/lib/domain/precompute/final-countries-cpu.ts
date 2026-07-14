@@ -38,7 +38,6 @@ export function computeFinalCountriesCpu(
 	projectionStartSettings: ProjectionSettings,
 	projectionEndSettings: ProjectionSettings,
 	extrusionPercent: number,
-	datasetKey = 'unknown',
 ): FinalCountries {
 	const projection: ProjectionPair = {
 		begin: projectionModeToIndex(projectionStart),
@@ -78,7 +77,6 @@ export function computeFinalCountriesCpu(
 	}
 
 	return {
-		datasetKey,
 		projection,
 		extrusionHeightMeters,
 		countryVertexPositions,

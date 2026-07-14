@@ -1,8 +1,13 @@
 <script lang="ts">
 	import { coneSettings, ANGULAR_PRECISION_OPTIONS, CONE_RESTRICTION_MODES } from '$lib/application/app/cone-settings';
+	import { citySettings } from '$lib/application/app/city-settings';
 
 	function toggleVisibility(): void {
 		coneSettings.update((s) => ({ ...s, visible: !s.visible }));
+	}
+
+	function toggleCityVisibility(): void {
+		citySettings.update((s) => ({ ...s, visible: !s.visible }));
 	}
 
 	function setAngularPrecision(value: number): void {
@@ -37,6 +42,20 @@
 			onclick={toggleVisibility}
 		>
 			{$coneSettings.visible ? 'Visible' : 'Hidden'}
+		</button>
+	</div>
+
+	<div class="field toggle-field">
+		<span class="label">City visibility</span>
+		<button
+			type="button"
+			class="pill"
+			class:active={$citySettings.visible}
+			aria-pressed={$citySettings.visible ? 'true' : 'false'}
+			data-testid="city-visibility-toggle"
+			onclick={toggleCityVisibility}
+		>
+			{$citySettings.visible ? 'Visible' : 'Hidden'}
 		</button>
 	</div>
 

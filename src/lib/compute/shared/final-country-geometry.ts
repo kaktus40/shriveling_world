@@ -42,7 +42,6 @@ export interface FinalCountryGeometryPackage {
 /** Minimal input required to rebuild the shared FinalCountries contract. */
 export interface FinalCountriesContractInput {
 	readonly countryGeometries: readonly CountryRenderPreGeometry[];
-	readonly datasetKey: string;
 	readonly projectionStart: AppProjectionMode;
 	readonly projectionEnd: AppProjectionMode;
 	readonly projectionPercent: number;
@@ -133,7 +132,6 @@ export function buildFinalCountriesWithCachedTopology(
 		percent: input.projectionPercent,
 	};
 	return {
-		datasetKey: input.datasetKey,
 		projection,
 		extrusionHeightMeters,
 		countryVertexPositions,

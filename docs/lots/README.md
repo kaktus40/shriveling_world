@@ -10,6 +10,7 @@ This folder contains implementation lots, delivery plans, and acceptance checkli
 
 - [Lot T — Cone Pipeline Rewrite](lot-t-cone-pipeline-rewrite.md)
 - [Lot U — Reprise des tests et benchmarks T2](lot-u-tests-and-benchmarks-reprise.md)
+- [Lot V — Framework de couches persistantes + courbes](lot-v-persistent-layers.md)
 - [Lot S — Scientific Dataset Enrichment Rewrite Checklist](scientific-dataset-enrichment-todolist.md) _(terminé)_
 
 Project backbone: [App Fluidity Rebuild Plan](../project/app-fluidity-rebuild-plan.md)

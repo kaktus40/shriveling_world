@@ -8,16 +8,14 @@ import {
 	prepareDataset,
 	type ScientificDatasetTimeline,
 	type ScientificYearlySpeeds,
-	type SourceCityRecord,
 	type PreparedDatasetWithTimeline,
 	type SourceDataset,
+	type SourceCityRecord,
 	type SourceEdgeRecord,
 	type SourceFile,
 } from '$lib/domain/data';
-import { prepareBoundaryPrecompute, type CountryRenderPreGeometry } from '$lib/domain/geojson';
+import { prepareBoundaryPrecompute, type BoundaryPrecomputeOptions, type CountryRenderPreGeometry } from '$lib/domain/geojson';
 import { parseCsv, toFiniteNumber } from './csv';
-import { REDUCED_APP_DATASET_KEY, createReducedAppDataset } from './datasets';
-import demoCountryGeojsonText from './demo-countries.geojson?raw';
 
 /** Dataset archive name used by the bundled World_1M app option. */
 export const WORLD_APP_DATASET_KEY = 'World_1M';
@@ -25,7 +23,7 @@ export const WORLD_APP_DATASET_KEY = 'World_1M';
 /** App dataset selection exposed by the shell. */
 export type AppDatasetKey = string;
 
-/** Reduced dataset returned by the app shell loader. */
+/** Prepared dataset returned by the app shell loader. */
 export interface PreparedAppDataset extends PreparedDatasetWithTimeline {
 	readonly countryGeometries: readonly CountryRenderPreGeometry[];
 	readonly countryCount: number;
@@ -362,33 +360,14 @@ export async function loadBundledDatasetFiles(fetchFn: typeof fetch, datasetKey:
 	return entries.map(({ name, text }) => ({ name, text }));
 }
 
-function loadCountryGeojson(
-	datasetKey: string,
-	files: readonly SourceFile[] | null,
-): GeoJSON.FeatureCollection {
-	if (datasetKey === REDUCED_APP_DATASET_KEY) {
-		return JSON.parse(demoCountryGeojsonText) as GeoJSON.FeatureCollection;
-	}
-	if (!files) {
-		throw new Error(`Dataset "${datasetKey}" did not provide any source files.`);
-	}
+function loadCountryGeojson(files: readonly SourceFile[]): GeoJSON.FeatureCollection {
 	return loadBundledCountryGeojson(files);
-}
-
-async function buildSourceDataset(datasetKey: string, files: readonly SourceFile[] | null): Promise<SourceDataset> {
-	if (datasetKey === REDUCED_APP_DATASET_KEY) {
-		return createReducedAppDataset();
-	}
-	if (!files) {
-		throw new Error(`Dataset "${datasetKey}" did not provide any source files.`);
-	}
-	return parseSourceDatasetFromBundle({ datasetKey, report: undefined, timing: undefined }, files);
 }
 
 /**
  * Loads and prepares one of the bundled datasets used by the app shell.
  *
- * @param datasetKey Dataset archive name or the built-in reduced dataset key.
+ * @param datasetKey Dataset archive name.
  * @param onProgress Progress callback for the loading modal.
  * @param fetchFn Fetch implementation provided by SvelteKit or the browser.
  * @returns Prepared data, GeoJSON boundaries, and country render geometry.
@@ -398,17 +377,15 @@ export async function loadAppDataset(
 	onProgress?: AppDatasetLoadProgress,
 	fetchFn: typeof fetch = fetch,
 	onTiming?: AppDatasetLoadTiming,
+	boundaryOptions: Partial<BoundaryPrecomputeOptions> = {},
 ): Promise<PreparedAppDataset> {
 	const totalStarted = performance.now();
 	await emitPhase(onProgress, 0, 6);
 	const bundledFilesStarted = performance.now();
-	const bundledFiles = datasetKey === REDUCED_APP_DATASET_KEY ? null : await loadBundledDatasetFiles(fetchFn, datasetKey);
+	const bundledFiles = await loadBundledDatasetFiles(fetchFn, datasetKey);
 	await emitTiming(onTiming, 'load-bundled-files', performance.now() - bundledFilesStarted);
 	const sourceStarted = performance.now();
-	const source =
-		datasetKey === REDUCED_APP_DATASET_KEY
-			? await buildSourceDataset(datasetKey, bundledFiles)
-			: await parseSourceDatasetFromBundle({ datasetKey, report: onProgress, timing: onTiming }, bundledFiles ?? []);
+	const source = await parseSourceDatasetFromBundle({ datasetKey, report: onProgress, timing: onTiming }, bundledFiles);
 	const scientificTimeline = 'scientificTimeline' in source
 		? (source as SourceDatasetWithTimeline).scientificTimeline
 		: buildSyntheticScientificTimeline(source);
@@ -426,13 +403,14 @@ export async function loadAppDataset(
 	await emitPhase(onProgress, 3, 6);
 	await yieldToBrowser();
 	const geojsonStarted = performance.now();
-	const countryGeojson = loadCountryGeojson(datasetKey, bundledFiles);
+	const countryGeojson = loadCountryGeojson(bundledFiles);
 	await emitTiming(onTiming, 'load-country-geojson', performance.now() - geojsonStarted);
 	await emitPhase(onProgress, 4, 6);
 	await yieldToBrowser();
 	const boundaryStarted = performance.now();
 	const boundary = prepareBoundaryPrecompute(countryGeojson, {
 		countryExtrusionHeightMeters: 0.04,
+		...boundaryOptions,
 	});
 	await emitTiming(onTiming, 'prepare-boundary-precompute', performance.now() - boundaryStarted);
 	await emitPhase(onProgress, 5, 6);
@@ -445,14 +423,4 @@ export async function loadAppDataset(
 		countryCount: boundary.countryGeometries.length,
 		countryGeojson,
 	};
-}
-
-/** Loads and prepares the built-in reduced dataset used by the app shell. */
-export function loadReducedAppDataset(onProgress?: AppDatasetLoadProgress): Promise<PreparedAppDataset> {
-	return loadAppDataset(REDUCED_APP_DATASET_KEY, onProgress);
-}
-
-/** Loads and prepares the bundled world dataset used by the app shell. */
-export function loadWorldAppDataset(onProgress?: AppDatasetLoadProgress): Promise<PreparedAppDataset> {
-	return loadAppDataset(WORLD_APP_DATASET_KEY, onProgress);
 }

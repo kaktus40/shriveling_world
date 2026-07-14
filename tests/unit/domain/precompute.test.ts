@@ -327,7 +327,6 @@ describe('domain precompute', () => {
 			APP_DEFAULT_PROJECTION_SETTINGS,
 			APP_DEFAULT_PROJECTION_SETTINGS,
 			25,
-			'demo',
 		);
 		const curves = computeFinalCurvesPrecomputeCpu(
 			{

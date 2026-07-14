@@ -3,7 +3,7 @@
 ## TL;DR
 - Canonical domain overview: [`docs/domain/README.md`](README.md)
 - Step 2 produces `annualConeAlphaDictionaryByYear` and `annualTPaysByYear`.
-- Step 2Bis produces `AnnualTConesCache[year]`.
+- Step 2Bis produces the annual tCones map for the current year.
 - Step 3 combines `tPays + tCones` with shared projection.
 - **Statut T1 :** `tPays` (CPU + GPU + tests) ✅ ; `annualConeAlphaDictionaryByYear` (type + builder) ✅.
 - **Statut T2 :** `tCones` scalaire (3 profils) ✅ ; `stabilityLimit` + `neighborLimit` paramétrables utilisateur ✅.
@@ -26,8 +26,8 @@ runtime matrix, replay rules, e2e coverage, and benchmark gates should follow.
 | Prepared dataset | Ingested source data | Static dataset summary | CPU only | No kernel | No kernel | Produces stable city and edge indices. |
 | Static town precompute | Prepared dataset | Static town invariants | CPU precompute | No kernel | No kernel | Builds the persistent spatial invariants reused downstream. |
 | Dynamic town precompute | Static town invariants, selected year | Year-keyed dynamic cache | CPU precompute | No kernel | No kernel | Keeps a yearly cache of alpha and road state. |
-| Step 2: Cone enrichment | Prepared dataset, selected year | `annualConeAlphaDictionaryByYear` + `annualTPaysByYear` | CPU precompute | No kernel | No kernel | Produces annual alpha, compact terrestrial link buffers, and country-limit inputs. |
-| Step 2Bis: Annual cone cache | Static invariants, annual alpha dictionary, stability limit, neighbor limit | `AnnualTConesCache[year]` | Exhaustive GPU reference | Bidirectional only (cache rim between adjacent faces) | Bidirectional only (cache rim between adjacent faces) | Computes scalar `tCones` per city and azimuth. `stabilityLimit` (def 32) controls radial walk depth; `neighborLimit` (def 8) controls neighbor graph size. |
+| Step 2: Cone enrichment | Prepared dataset, selected year, boundary payload | `annualConeAlphaDictionaryByYear` + `annualTPaysByYear` | CPU precompute | No kernel | No kernel | Produces annual alpha, compact terrestrial link buffers, and country-limit inputs derived from the current boundary payload. |
+| Step 2Bis: Annual cone cache | Static invariants, annual alpha dictionary, stability limit, neighbor limit | annual tCones map | Exhaustive GPU reference | Bidirectional only (cache rim between adjacent faces) | Bidirectional only (cache rim between adjacent faces) | Computes scalar `tCones` per city and azimuth. `stabilityLimit` (def 32) controls radial walk depth; `neighborLimit` (def 8) controls neighbor graph size. |
 | Step 3: Final cone geometry | Annual alpha, `tPays`, `tCones`, projection, user scale | Render-ready cone vertices, UVs, display positions | Yes | Yes | Yes | Rebuilds `rim_ecef`, then applies the effective restriction and the shared projection helpers. |
 | Babylon cone adapter | Final cone output | Babylon meshes | No kernel | No kernel | No kernel | Injects the final vertices into one mesh per cone. |
 
@@ -49,7 +49,7 @@ runtime matrix, replay rules, e2e coverage, and benchmark gates should follow.
 
 - Reduced e2e must prove cone visibility and replay behavior on at least WebGL2.
 - Deno parity tests must cover the reduced cone kernels directly: `raw-cones` WebGPU vs WebGL2, `cone-intersections` WebGPU vs WebGL2, and the chained `raw-cones -> cone-intersections` path.
-- Parity e2e must compare the exhaustive GPU reference, WebGL2, and WebGPU on the reduced dataset when available.
+- Parity e2e must compare the exhaustive GPU reference, WebGL2, and WebGPU on the bundled test dataset when available.
 - `benchmark/e2e` must keep `app-profile-benchmark`, `cone-benchmark`, and `cone-intersection-benchmark` explicit.
 - `app-profile-benchmark` should separate country and cone matrices.
 

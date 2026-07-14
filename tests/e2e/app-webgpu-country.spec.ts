@@ -24,14 +24,19 @@ test.describe('WebGPU country rendering', () => {
 		});
 
 		await page.getByTestId('launch-panel-toggle').click();
+		await page.getByRole('button', { name: 'World_1M', exact: true }).click();
 		await page.getByTestId('load-dataset-confirm').click();
+
+		const loadingModal = page.getByTestId('dataset-loading-modal');
+		await expect(loadingModal).toBeVisible({ timeout: 30_000 });
+		await expect(loadingModal).toBeHidden({ timeout: 120_000 });
 
 		const summaryModal = page.getByTestId('dataset-summary-modal');
 		await expect(summaryModal).toBeVisible({ timeout: 30_000 });
 		await summaryModal.getByRole('button', { name: 'Continue' }).click();
 		await expect(summaryModal).toBeHidden();
 
-		await expect(page.getByTestId('babylon-viewport')).toContainText('Dataset: demo-reduced', {
+		await expect(page.getByTestId('babylon-viewport')).toContainText('Dataset: World_1M', {
 			timeout: 30_000,
 		});
 
@@ -47,7 +52,7 @@ test.describe('WebGPU country rendering', () => {
 		await expect(page.getByTestId('babylon-viewport')).toContainText('Profile: webgpu', {
 			timeout: 30_000,
 		});
-		await expect(page.getByTestId('babylon-viewport')).toContainText('Dataset: demo-reduced');
+		await expect(page.getByTestId('babylon-viewport')).toContainText('Dataset: World_1M');
 		await expect(page.getByTestId('babylon-viewport')).toContainText('Countries layer: yes', {
 			timeout: 30_000,
 		});

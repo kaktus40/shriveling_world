@@ -232,7 +232,7 @@ the pipeline.
   base, the country boundaries are drawn in black with a white outline, and
   the material opacity is controlled by the country slider.
 - The country extrusion slider only adjusts the lower country layer; the upper
-  country layer remains fixed to preserve the historical shape contract.
+  country layer remains fixed to preserve the historical geometry contract.
 - The dataset loading modal is not reused for replay interactions; the compute
   session remains warm and the meshes are refreshed silently on year or
   projection changes.

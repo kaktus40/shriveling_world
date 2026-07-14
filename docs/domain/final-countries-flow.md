@@ -35,7 +35,7 @@ WebGL2 implementation note:
 - keep the WebGL2 counts texture simple and float-backed when possible; the
   important contract is the Babylon-ready `Float32Array` output, not the
   sampler type itself;
-- the same helper shape is intended for future cone and curve final stages.
+- the same helper contract is intended for future cone and curve final stages.
 
 ## Replay Rules
 

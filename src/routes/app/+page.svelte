@@ -6,7 +6,6 @@
 		createAppShellController,
 		createAppReplayCoordinator,
 		loadDatasetCatalog,
-		REDUCED_APP_DATASET_KEY,
 		type AppDatasetKey,
 		type AppShellRuntime,
 		type AppEventController,
@@ -18,6 +17,7 @@
 	import AppLaunchPanel from '$lib/components/app/AppLaunchPanel.svelte';
 	import AppCityPreviewPanel from '$lib/components/app/AppCityPreviewPanel.svelte';
 	import AppCountryTextureMixer from '$lib/components/app/AppCountryTextureMixer.svelte';
+	import AppCurvesPanel from '$lib/components/app/AppCurvesPanel.svelte';
 	import AppDatasetStatusCard from '$lib/components/app/AppDatasetStatusCard.svelte';
 	import AppProjectionRail from '$lib/components/app/AppProjectionRail.svelte';
 	import AppYearRail from '$lib/components/app/AppYearRail.svelte';
@@ -36,7 +36,7 @@
 		type ProjectionSettings,
 	} from '$lib/application/app';
 	import type { AppRuntimeProfile } from '$lib/application/runtime';
-	import type { PreparedAppDataset } from '$lib/application/app/load-reduced-dataset';
+	import type { PreparedAppDataset } from '$lib/application/app/dataset-loader';
 
 	interface AppDatasetOption {
 		key: AppDatasetKey;
@@ -47,11 +47,6 @@
 		key: AppRuntimeProfile;
 		label: string;
 	}
-
-	const DEMO_DATASET_OPTION: AppDatasetOption = {
-		key: REDUCED_APP_DATASET_KEY,
-		label: 'Reduced demo',
-	};
 
 	const PROFILE_OPTIONS: readonly ProfileOption[] = [
 		{ key: 'webgpu', label: 'WebGPU' },
@@ -77,9 +72,9 @@
 	let countryMaterialOpacityPercent = $state(100);
 	let countryExtrusionPercent = $state(5);
 	let viewportReplayNonce = $state(0);
-	let selectedDatasetKey = $state<AppDatasetKey>(REDUCED_APP_DATASET_KEY);
-	let datasetOptions = $state<AppDatasetOption[]>([DEMO_DATASET_OPTION]);
-	let activePanel = $state<'launch' | 'status' | 'cities' | 'countries' | 'cones' | null>(null);
+	let selectedDatasetKey = $state<AppDatasetKey>('');
+	let datasetOptions = $state<AppDatasetOption[]>([]);
+	let activePanel = $state<'launch' | 'status' | 'cities' | 'countries' | 'cones' | 'curves' | null>(null);
 	let replayCoordinator: AppReplayCoordinator | null = null;
 	let appEvents: AppEventController | null = null;
 	let shellController = $state<AppShellController | null>(null);
@@ -225,19 +220,19 @@
 				if (!mounted) {
 					return;
 				}
-				datasetOptions = [DEMO_DATASET_OPTION, ...catalog.filter((name) => name !== REDUCED_APP_DATASET_KEY).map((name) => ({
+				datasetOptions = catalog.map((name) => ({
 					key: name,
 					label: shellController?.formatDatasetLabel(name) ?? name,
-				}))];
+				}));
 				if (!datasetOptions.some((option) => option.key === selectedDatasetKey)) {
-					selectedDatasetKey = datasetOptions[0]?.key ?? REDUCED_APP_DATASET_KEY;
+					selectedDatasetKey = datasetOptions[0]?.key ?? '';
 				}
 			})
 			.catch((error) => {
 				console.error('Dataset catalog load failed', error);
 				if (mounted) {
-					datasetOptions = [DEMO_DATASET_OPTION];
-					selectedDatasetKey = REDUCED_APP_DATASET_KEY;
+					datasetOptions = [];
+					selectedDatasetKey = '';
 				}
 			});
 		void shellRuntime.runtimeReady.finally(() => {
@@ -346,6 +341,16 @@
 		>
 			△
 		</button>
+		<button
+			type="button"
+			class="dock-button"
+			title="Curves"
+			aria-label="Curves"
+			aria-pressed={activePanel === 'curves'}
+		onclick={() => togglePanel('curves')}
+		>
+			⌒
+		</button>
 	</nav>
 
 	<AppProjectionRail
@@ -441,6 +446,13 @@
 		<section class="panel panel-right" aria-label="Cone controls" use:draggablePanel>
 			<button class="panel-close" data-panel-close type="button" aria-label="Close cone controls" onclick={() => (activePanel = null)}>×</button>
 			<AppConesPanel />
+		</section>
+	{/if}
+
+	{#if activePanel === 'curves'}
+		<section class="panel panel-right" aria-label="Curve controls" use:draggablePanel>
+			<button class="panel-close" data-panel-close type="button" aria-label="Close curve controls" onclick={() => (activePanel = null)}>×</button>
+			<AppCurvesPanel />
 		</section>
 	{/if}
 

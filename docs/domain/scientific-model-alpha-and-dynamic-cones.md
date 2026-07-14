@@ -15,7 +15,7 @@ Sources de verite confrontees:
 - `markdown/devdoc/README_DEVDOC.md`;
 - blog TimeSpace, notamment `https://timespace.hypotheses.org/121`;
 - article scientifique cite par le projet:
-  *What Is the Shape of Geographical Time-Space? A Three-Dimensional Model
+  *What Is Geographical Time-Space? A Three-Dimensional Model
   Made of Curves and Cones*.
 
 Schéma synthétique:

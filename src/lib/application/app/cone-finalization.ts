@@ -1,10 +1,10 @@
 import type { PreparedDatasetWithTimeline } from '$lib/domain/data';
-import type { FinalConeRestrictionMode, ConeShape } from '$lib/domain/precompute';
+import type { FinalConeRestrictionMode } from '$lib/domain/precompute';
 import type { ConeGpuEngine } from '$lib/compute/backends/cone-compute-backend';
 import type { AppProjectionMode, ProjectionSettings } from './projection';
 import { projectAppGeographicPoint } from './projection';
 import { ECEF_TO_APP_SCALE } from './geometry';
-import type { ConeMeshDescriptor } from './cone-meshes';
+import type { ConeMeshDescriptor } from './cone-layer-controller';
 import {
 	createConePipeline,
 	type ConePipelineInput,
@@ -95,7 +95,6 @@ export interface ConeFinalizationInput {
 	readonly angularPrecisionDeg: number;
 	readonly neighborLimit?: number;
 	readonly restrictionMode: FinalConeRestrictionMode;
-	readonly shape: ConeShape;
 	readonly coneLengthMeters: number;
 	readonly projectionStart: AppProjectionMode;
 	readonly projectionEnd: AppProjectionMode;

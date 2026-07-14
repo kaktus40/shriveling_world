@@ -179,12 +179,11 @@ Boundary de reset = **premier stage GPU** (boundary raycast / static-town).
 - **R4** — Pays comme premier client : `final-countries` en `ComputeShader` →
   `StorageBuffer` bindé directement ; parité vs chemin CPU de référence ; readback webgpu
   supprimé. ✓ *Terminé : WGSL `var<uniform>` → `var<storage,read>` ; pass réécrite
-  via `WebGpuComputeBackend` ; `projectFinalCountries` retourne une union
-  discriminée `cpureadback`|`native` ; `setupCountryLayer` crée des `VertexBuffer`
-  par pays partageant le `DataBuffer` natif (zero-copy, auto-update sur les
-  dispatches suivants) ; cache du `WebGpuComputeBackend` par cycle de vie
-  d'engine ; canvas remplacé par `{#key}` + `tick()` pour le switch de profil
-  (contournement du verrou du contexte canvas).*
+  via `WebGpuComputeBackend` ; `projectFinalCountries` retourne un buffer natif
+  unique ; `setupCountryLayer` crée des `VertexBuffer` par pays partageant le
+  `DataBuffer` natif (zero-copy, auto-update sur les dispatches suivants) ; cache
+  du `WebGpuComputeBackend` par cycle de vie d'engine ; canvas remplacé par `{#key}` +
+  `tick()` pour le switch de profil (contournement du verrou du contexte canvas).*
 - **R5** — `WebGl2Backend` : transform-feedback raw sur le contexte GL du moteur
   (gestion rigoureuse de l'état GL : save/restore).
 - **R6 (partiel)** — Tests & parité : webgpu-direct vs chemin CPU de référence (zéro vertex

@@ -19,7 +19,6 @@
     3000000,
     6000000
   ],
-  "shape": "complex",
   "restrictionMode": "country-and-cones",
   "attenuationRadians": 0.2617993878,
   "runs": [

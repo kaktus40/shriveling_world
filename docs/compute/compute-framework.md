@@ -69,22 +69,20 @@ Le `PreparedCountryContext` contient les métadonnées partagées (vertex count,
 indices/UVs cachés) plus un sac `resources` opaque que chaque backend remplit
 avec ses propres handles GPU.
 
-### Deux modes de retour
+### Retour natif unique
 
-| Profil   | Type de retour  | Chemin mesh                  | Readback |
-|----------|-----------------|------------------------------|----------|
-| `webgpu` | `native`        | `DataBuffer` → `VertexBuffer` direct | Non      |
-| `webgl2` | `readback`      | `Float32Array` → `VertexData`        | Oui      |
+| Profil   | Type de retour  | Chemin mesh                  |
+|----------|-----------------|------------------------------|
+| `webgpu` | `native`        | `DataBuffer` → `VertexBuffer` direct |
+| `webgl2` | `native`        | `WebGLDataBuffer` → `VertexBuffer` direct |
 
 **WebGPU** retourne un `BindableBuffer` natif — le `StorageBuffer` de sortie est
 lié directement comme `VertexBuffer` sur le mesh Babylon. Aucune copie
 GPU→CPU.
 
-**WebGL2** retourne une `Float32Array` — après le pass Transform Feedback, les
-positions sont lues via `gl.getBufferSubData` puis injectées dans le mesh via le
-chemin `cpureadback` standard. Ce readback est nécessaire car
-`WebGLDataBuffer` enveloppant un `WebGLBuffer` externe provoque une suppression
-par le reference-counting de Babylon (`ThinEngine._releaseBuffer`).
+**WebGL2** retourne un `BindableBuffer` natif également: le `WebGLBuffer`
+Transform Feedback est encapsulé dans un `WebGLDataBuffer`, puis lié
+directement au mesh Babylon.
 
 ## Helpers partagés
 

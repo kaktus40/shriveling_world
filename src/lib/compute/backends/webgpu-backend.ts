@@ -61,6 +61,13 @@ export class WebGpuComputeBackend implements CountryComputeKernel {
 
 	constructor(private readonly engine: WebGPUEngine) {}
 
+	disposeResources(): void {
+		for (const shader of this.pipelineCache.values()) {
+			(shader as { dispose?: () => void }).dispose?.();
+		}
+		this.pipelineCache.clear();
+	}
+
 	getEngine(): WebGPUEngine {
 		return this.engine;
 	}

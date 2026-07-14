@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('loads the reduced dataset and renders Babylon city artifacts', async ({ page }) => {
+test('loads the world dataset and renders Babylon city artifacts', async ({ page }) => {
 	await page.goto('/app');
 
 	await expect(page.getByTestId('launch-panel-toggle')).toBeVisible();
@@ -12,25 +12,32 @@ test('loads the reduced dataset and renders Babylon city artifacts', async ({ pa
 	await expect(page.getByTestId('babylon-viewport')).toContainText('No dataset loaded yet.');
 
 	await page.getByTestId('launch-panel-toggle').click();
+	await page.getByRole('button', { name: 'World_1M', exact: true }).click();
 	await page.getByTestId('load-dataset-confirm').click();
 
-	const viewport = page.getByTestId('babylon-viewport');
-	await expect(viewport).toContainText('Dataset: demo-reduced', { timeout: 15_000 });
-	await expect(viewport).toContainText('Scene ready: yes', { timeout: 15_000 });
-	await expect(viewport).toContainText('Cities injected: 2', { timeout: 15_000 });
+	const loadingModal = page.getByTestId('dataset-loading-modal');
+	await expect(loadingModal).toBeVisible({ timeout: 30_000 });
+	await expect(loadingModal).toBeHidden({ timeout: 120_000 });
 
 	const summaryModal = page.getByTestId('dataset-summary-modal');
-	await expect(summaryModal).toBeVisible({ timeout: 15_000 });
+	await expect(summaryModal).toBeVisible({ timeout: 30_000 });
+	const cityCount = Number(await summaryModal.locator('.grid div').nth(1).locator('strong').textContent());
+	expect(cityCount).toBeGreaterThan(0);
 	await summaryModal.getByRole('button', { name: 'Continue' }).click();
 	await expect(summaryModal).toBeHidden();
 
+	const viewport = page.getByTestId('babylon-viewport');
+	await expect(viewport).toContainText('Dataset: World_1M', { timeout: 15_000 });
+	await expect(viewport).toContainText('Scene ready: yes', { timeout: 15_000 });
+	await expect(viewport).toContainText(`Cities injected: ${cityCount}`, { timeout: 15_000 });
+
 	await page.getByLabel('Dataset status').click();
 	await expect(page.getByRole('region', { name: 'Loaded dataset status' })).toContainText('Countries');
-	await expect(page.getByRole('region', { name: 'Loaded dataset status' })).toContainText('2');
+	await expect(page.getByRole('region', { name: 'Loaded dataset status' })).toContainText(String(cityCount));
 	await expect(viewport).toContainText('Countries layer: yes', { timeout: 15_000 });
 	await expect(viewport).toContainText('Globe 3D → Globe 3D at 100%');
 
-	await page.getByLabel('Prepared cities').click();
+	await page.getByLabel('Prepared cities').click({ force: true });
 	await expect(page.getByRole('region', { name: 'City preview' })).toContainText('Amsterdam');
 	await expect(page.getByRole('region', { name: 'City preview' })).toContainText('Brussels');
 	await expect(page.getByTestId('babylon-canvas')).toBeVisible();

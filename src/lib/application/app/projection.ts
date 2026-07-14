@@ -277,21 +277,6 @@ export function projectProjectionModePoint(
 }
 
 /**
- * Projects one geographic point expressed as longitude/latitude/height to the Babylon application space.
- *
- * The point contract stays internal: radians and meters in, projected units out.
- */
-export function projectAppLonLatPoint(
-	longitudeRadians: number,
-	latitudeRadians: number,
-	heightMeters = 0,
-	projectionMode: AppProjectionMode,
-	settings: ProjectionSettings = APP_DEFAULT_PROJECTION_SETTINGS,
-): ProjectionPoint3 {
-	return projectProjectionModePoint(longitudeRadians, latitudeRadians, heightMeters, projectionMode, settings);
-}
-
-/**
  * Projects one geographic point and blends the selected start/end projections.
  *
  * The helper keeps the application longitude convention consistent across both
@@ -351,33 +336,6 @@ export function projectAppEcefPoint(
 		startSettings,
 		endSettings,
 	);
-}
-
-/** Keeps the historical blend helper name used by the app tests and adapters. */
-export function mixAppProjectionPoints(
-	startPoint: ProjectionPoint3,
-	endPoint: ProjectionPoint3,
-	percent: number,
-): ProjectionPoint3 {
-	return blendProjectionPoints(startPoint, endPoint, percent);
-}
-
-/** Linearly blends two projection settings blocks. */
-export function blendProjectionSettings(
-	start: ProjectionSettings,
-	end: ProjectionSettings,
-	percent: number,
-): ProjectionSettings {
-	const ratio = Math.min(1, Math.max(0, percent / 100));
-	return {
-		globeRadius: lerp(start.globeRadius, end.globeRadius, ratio),
-		referenceLongitudeRadians: lerp(start.referenceLongitudeRadians, end.referenceLongitudeRadians, ratio),
-		referenceLatitudeRadians: lerp(start.referenceLatitudeRadians, end.referenceLatitudeRadians, ratio),
-		referenceHeightMeters: lerp(start.referenceHeightMeters, end.referenceHeightMeters, ratio),
-		standardParallel1Radians: lerp(start.standardParallel1Radians, end.standardParallel1Radians, ratio),
-		standardParallel2Radians: lerp(start.standardParallel2Radians, end.standardParallel2Radians, ratio),
-		zCoefficient: lerp(start.zCoefficient, end.zCoefficient, ratio),
-	};
 }
 
 /** Blends two projection results using the provided percentage. */

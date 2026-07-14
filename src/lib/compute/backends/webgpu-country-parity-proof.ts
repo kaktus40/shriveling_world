@@ -26,7 +26,6 @@ export async function runWebGpuCountryParityProof(canvas: HTMLCanvasElement): Pr
 
 		await kernel.dispatch(context, {
 			countryGeometries: countries,
-			datasetKey: 'parity-test',
 			projectionStart: 'none',
 			projectionEnd: 'none',
 			projectionPercent: 0,
@@ -49,7 +48,7 @@ export async function runWebGpuCountryParityProof(canvas: HTMLCanvasElement): Pr
 			countries, 'none', 'none', 0,
 			{ globeRadius: 1, referenceLongitudeRadians: 0, referenceLatitudeRadians: 0, referenceHeightMeters: 0, standardParallel1Radians: 0, standardParallel2Radians: 0, zCoefficient: 1 },
 			{ globeRadius: 1, referenceLongitudeRadians: 0, referenceLatitudeRadians: 0, referenceHeightMeters: 0, standardParallel1Radians: 0, standardParallel2Radians: 0, zCoefficient: 1 },
-			50, 'parity-test',
+			50,
 		);
 
 		kernel.dispose(context);

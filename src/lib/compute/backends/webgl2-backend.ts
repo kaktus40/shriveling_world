@@ -1,5 +1,6 @@
 import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
 import type { CountryRenderPreGeometry } from '$lib/domain/geojson';
+import { WebGLDataBuffer } from '@babylonjs/core/Meshes/WebGL/webGLDataBuffer';
 import type {
 	CountryComputeKernel,
 	FinalCountriesDispatchInput,
@@ -15,7 +16,6 @@ import {
 import {
 	createWebGl2Program,
 	createWebGl2Texture2D,
-	readBackWebGl2Float32Buffer,
 	composeWebGl2ShaderSourceWithVersion,
 	stripWebGl2VersionDirective,
 } from '$lib/compute/webgl2/pass-utils';
@@ -58,6 +58,10 @@ export class WebGl2ComputeBackend implements CountryComputeKernel {
 		private readonly engine: AbstractEngine,
 		private readonly gl: WebGL2RenderingContext,
 	) {}
+
+	disposeResources(): void {
+		// No shared shader cache yet; the per-context resources are owned by prepare/dispose.
+	}
 
 	getEngine(): AbstractEngine {
 		return this.engine;
@@ -181,14 +185,14 @@ export class WebGl2ComputeBackend implements CountryComputeKernel {
 		gl.useProgram(savedProgram as WebGLProgram | null);
 		gl.bindVertexArray(savedVertexArray as WebGLVertexArrayObject | null);
 
-		const positions = readBackWebGl2Float32Buffer(
-			gl,
-			gl.ARRAY_BUFFER,
-			r.outputBuffer,
-			ctx.vertexCount * 3,
-		);
-
-		return { kind: 'readback', positions };
+		return {
+			kind: 'native',
+			bindableBuffer: {
+				kind: 'native',
+				dataBuffer: new WebGLDataBuffer(r.outputBuffer),
+				vertexCount: ctx.vertexCount * 3,
+			},
+		};
 	}
 
 	// ── Private helpers ───────────────────────────────────────────────────

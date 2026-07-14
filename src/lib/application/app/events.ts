@@ -1,4 +1,4 @@
-import type { AppDatasetKey } from './load-reduced-dataset';
+import type { AppDatasetKey } from './dataset-loader';
 import type { AppReplayCoordinator } from './replay';
 import type { AppRuntimeProfile } from '../runtime';
 import type { AppProjectionMode, ProjectionSettings } from './projection';

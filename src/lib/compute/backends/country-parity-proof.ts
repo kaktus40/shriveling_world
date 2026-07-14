@@ -2,6 +2,9 @@ import type { CountryRenderPreGeometry } from '$lib/domain/geojson';
 import { computeFinalCountriesCpu } from '$lib/domain/precompute';
 import type { CountryComputeKernel } from './compute-backend';
 import type { ProjectionSettings } from '$lib/application/app/projection';
+import { readBackWebGl2Float32Buffer } from '$lib/compute/webgl2/pass-utils';
+import { type WebGpuCountryContext } from './webgpu-backend';
+import { WebGl2ComputeBackend, type WebGl2CountryContext } from './webgl2-backend';
 
 export interface CountryParityResult {
 	readonly success: boolean;
@@ -71,7 +74,6 @@ export async function runCountryParityProof(
 
 		const result = await kernel.dispatch(context, {
 			countryGeometries: countries,
-			datasetKey: 'parity-test',
 			projectionStart: 'none',
 			projectionEnd: 'none',
 			projectionPercent: 0,
@@ -81,16 +83,21 @@ export async function runCountryParityProof(
 		});
 		phases.dispatchDone = 'yes';
 
+		if (result.kind !== 'native') {
+			throw new Error('Final-country dispatch must return a native buffer');
+		}
+
 		let gpuPositions: Float32Array;
-		if (result.kind === 'native') {
-			// WebGPU: read back the storage buffer
-			const storage = (kernel as unknown as { getEngine: () => { _dummyReadStorageBuffer?: (buf: unknown) => Float32Array } }).getEngine();
-			void storage;
-			// For WebGPU native path, the parity proof reads back via the outputStorage.
-			// The kernel interface doesn't expose the storage buffer, so we handle this per-profile.
-			throw new Error('Native path requires profile-specific readback — use runWebGpuCountryParityProof instead');
+		if (kernel.profile === 'webgpu') {
+			const gpuContext = context as WebGpuCountryContext;
+			const floatCount = context.vertexCount * 3;
+			const readView = new Float32Array(floatCount);
+			const readResult = await gpuContext.resources.outputStorage.read(0, undefined, readView, true);
+			gpuPositions = new Float32Array(readResult.buffer, readResult.byteOffset, floatCount);
 		} else {
-			gpuPositions = result.positions;
+			const glContext = context as WebGl2CountryContext;
+			const gl = (kernel as WebGl2ComputeBackend).getGl();
+			gpuPositions = readBackWebGl2Float32Buffer(gl, gl.ARRAY_BUFFER, glContext.resources.outputBuffer, context.vertexCount * 3);
 		}
 		phases.readbackDone = 'yes';
 
@@ -102,7 +109,6 @@ export async function runCountryParityProof(
 			PARITY_DEFAULT_SETTINGS,
 			PARITY_DEFAULT_SETTINGS,
 			50,
-			'parity-test',
 		);
 		phases.cpuDone = 'yes';
 

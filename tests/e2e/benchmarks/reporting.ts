@@ -438,7 +438,7 @@ export function renderHtmlReport(results: readonly ProfileBenchmarkReport[], gen
 			<aside class="panel">
 				<h3>Report notes</h3>
 				<div class="panel-note">
-					<p>Le dataset de référence utilisé pour ce benchmark est plus lourd que <code>demo-reduced</code> afin de faire ressortir les écarts entre profils.</p>
+					<p>Le dataset de référence utilisé pour ce benchmark est un bundle complet afin de faire ressortir les écarts entre profils.</p>
 					<p>Le rapport JSON reste la source de vérité et la page HTML sert d’analyse visuelle rapide.</p>
 				</div>
 				<div class="panel-note">

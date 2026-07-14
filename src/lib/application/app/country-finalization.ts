@@ -1,20 +1,15 @@
 import type { CountryRenderPreGeometry } from '$lib/domain/geojson';
-import { computeFinalCountriesCpu } from '$lib/domain/precompute';
-import type { FinalCountries } from '$lib/domain/precompute';
 import type { AppProjectionMode, ProjectionSettings } from './projection';
 import {
 	finalizeCountryGeometry,
-	buildFinalCountriesWithCachedTopology,
 	type FinalCountryGeometryInput,
 } from '$lib/compute/shared/final-country-geometry';
-import type { CountryComputeKernel, FinalCountriesDispatchInput } from '$lib/compute/backends/compute-backend';
-import type { BindableBuffer } from '$lib/compute/backends/types';
+import type { CountryComputeKernel, FinalCountriesDispatchInput, FinalCountriesDispatchResult } from '$lib/compute/backends/compute-backend';
 
 export type FinalCountryRuntimeProfile = 'webgl2' | 'webgpu';
 
 export interface FinalCountryLayerInput {
 	readonly countryGeometries: readonly CountryRenderPreGeometry[];
-	readonly datasetKey: string;
 	readonly profile: FinalCountryRuntimeProfile;
 	readonly projectionStart: AppProjectionMode;
 	readonly projectionEnd: AppProjectionMode;
@@ -25,30 +20,26 @@ export interface FinalCountryLayerInput {
 	readonly kernel?: CountryComputeKernel | null;
 }
 
-export type FinalCountriesResult =
-	| { readonly kind: 'cpureadback'; readonly finalCountries: FinalCountries }
-	| { readonly kind: 'native'; readonly bindableBuffer: BindableBuffer };
-
-// ── Runtime cache ─────────────────────────────────────────────────────────
-
-interface CachedKernel {
+interface FinalCountryRuntimeState {
 	readonly kernel: CountryComputeKernel;
-	readonly signature: string;
 	readonly context: import('$lib/compute/backends/compute-backend').PreparedCountryContext;
+	readonly profile: FinalCountryRuntimeProfile;
+	readonly signature: string;
 }
 
-let cachedKernel: CachedKernel | null = null;
+let activeRuntime: FinalCountryRuntimeState | null = null;
 
 function geometrySignature(input: FinalCountryLayerInput): string {
 	const totalVertices = input.countryGeometries.reduce((sum, g) => sum + g.vertices.length, 0);
-	return `${input.datasetKey}|${input.countryGeometries.length}|${totalVertices}`;
+	return `${input.countryGeometries.length}|${totalVertices}`;
 }
 
 export function disposeCountryFinalizationRuntime(): void {
-	if (cachedKernel) {
-		cachedKernel.kernel.dispose(cachedKernel.context);
-		cachedKernel = null;
+	if (!activeRuntime) {
+		return;
 	}
+	activeRuntime.kernel.dispose(activeRuntime.context);
+	activeRuntime = null;
 }
 
 function resolveKernel(input: FinalCountryLayerInput): CountryComputeKernel | null {
@@ -61,21 +52,26 @@ function resolveKernel(input: FinalCountryLayerInput): CountryComputeKernel | nu
 
 function ensureContext(input: FinalCountryLayerInput, kernel: CountryComputeKernel) {
 	const signature = geometrySignature(input);
-	if (cachedKernel?.kernel === kernel && cachedKernel?.signature === signature) {
-		return cachedKernel.context;
+	if (activeRuntime && activeRuntime.kernel === kernel && activeRuntime.profile === input.profile && activeRuntime.signature === signature) {
+		return activeRuntime.context;
 	}
 	disposeCountryFinalizationRuntime();
 	const context = kernel.prepare(input.countryGeometries);
-	if (context) {
-		cachedKernel = { kernel, signature, context };
+	if (!context) {
+		return null;
 	}
+	activeRuntime = {
+		kernel,
+		context,
+		profile: input.profile,
+		signature,
+	};
 	return context;
 }
 
 function buildDispatchInput(input: FinalCountryLayerInput): FinalCountriesDispatchInput {
 	return {
 		countryGeometries: input.countryGeometries,
-		datasetKey: input.datasetKey,
 		projectionStart: input.projectionStart,
 		projectionEnd: input.projectionEnd,
 		projectionPercent: input.projectionPercent,
@@ -87,42 +83,38 @@ function buildDispatchInput(input: FinalCountryLayerInput): FinalCountriesDispat
 
 // ── Public API ────────────────────────────────────────────────────────────
 
-export async function projectFinalCountries(input: FinalCountryLayerInput): Promise<FinalCountriesResult | null> {
+export async function projectFinalCountries(input: FinalCountryLayerInput): Promise<FinalCountriesDispatchResult | null> {
 	const kernel = resolveKernel(input);
 
-	if (kernel) {
-		const context = ensureContext(input, kernel);
-		if (context) {
-			const result = await kernel.dispatch(context, buildDispatchInput(input));
-
-			if (result.kind === 'native') {
-				return { kind: 'native', bindableBuffer: result.bindableBuffer };
-			}
-
-			// readback — construct FinalCountries from GPU positions + cached topology
-			const dispatchInput = buildDispatchInput(input);
-			const finalCountries = buildFinalCountriesWithCachedTopology(
-				dispatchInput,
-				result.positions,
-				context.cachedCountryTriangleIndices,
-				context.cachedCountryUvCoordinates,
-			);
-			return { kind: 'cpureadback', finalCountries };
-		}
+	if (!kernel) {
+		return null;
 	}
 
-	// CPU fallback
-	const finalCountries = computeFinalCountriesCpu(
-		input.countryGeometries,
-		input.projectionStart,
-		input.projectionEnd,
-		input.projectionPercent,
-		input.projectionStartSettings,
-		input.projectionEndSettings,
-		input.extrusionPercent,
-		input.datasetKey,
-	);
-	return { kind: 'cpureadback', finalCountries };
+	try {
+		const context = ensureContext(input, kernel);
+		if (!context) {
+			return null;
+		}
+		return await kernel.dispatch(context, buildDispatchInput(input));
+	} catch (error) {
+		const totalVertices = input.countryGeometries.reduce((sum, geometry) => sum + geometry.vertices.length, 0);
+		const positions = new Float32Array(totalVertices);
+		let offset = 0;
+		for (const source of input.countryGeometries) {
+			const geometry = projectFinalCountryGeometry({
+				source,
+				projectionStart: input.projectionStart,
+				projectionEnd: input.projectionEnd,
+				projectionPercent: input.projectionPercent,
+				projectionStartSettings: input.projectionStartSettings,
+				projectionEndSettings: input.projectionEndSettings,
+				extrusionPercent: input.extrusionPercent,
+			});
+			positions.set(geometry.positions, offset);
+			offset += geometry.positions.length;
+		}
+		return { kind: 'float32', data: positions };
+	}
 }
 
 export function projectFinalCountryGeometry(input: FinalCountryGeometryInput) {

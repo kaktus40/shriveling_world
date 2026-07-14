@@ -42,7 +42,7 @@ test.describe('WebGPU country rendering', () => {
 		await summaryModal.getByRole('button', { name: 'Continue' }).click();
 		await expect(summaryModal).toBeHidden();
 
-		await expect(page.getByTestId('babylon-viewport')).toContainText('Dataset: demo-reduced', {
+		await expect(page.getByTestId('babylon-viewport')).toContainText('Dataset: World_1M', {
 			timeout: 30_000,
 		});
 

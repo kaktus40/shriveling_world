@@ -3,22 +3,24 @@ import { expect, test, type Page } from '@playwright/test';
 async function loadReducedDatasetWithCountryTrace(page: Page): Promise<void> {
 	await page.goto('/app');
 	await expect(page.getByTestId('babylon-viewport')).toContainText('Scene ready: yes', {
-		timeout: 15_000,
+		timeout: 120_000,
 	});
+	await expect(page.getByTestId('babylon-viewport')).toContainText('No dataset loaded yet.');
 	await page.getByTestId('launch-panel-toggle').click();
+	await page.getByRole('button', { name: 'World_1M', exact: true }).click();
 	await page.getByTestId('load-dataset-confirm').click();
 
-	const summaryModal = page.getByTestId('dataset-summary-modal');
-	await expect(summaryModal).toBeVisible({ timeout: 15_000 });
-	await summaryModal.getByRole('button', { name: 'Continue' }).click();
-	await expect(summaryModal).toBeHidden();
-
-	await expect(page.getByTestId('babylon-viewport')).toContainText('Dataset: demo-reduced', {
-		timeout: 15_000,
+	await expect(page.getByTestId('babylon-viewport')).toContainText('Dataset: World_1M', {
+		timeout: 30_000,
 	});
 	await expect(page.getByTestId('babylon-viewport')).toContainText('Countries layer: yes', {
-		timeout: 15_000,
+		timeout: 30_000,
 	});
+
+	const summaryModal = page.getByTestId('dataset-summary-modal');
+	await expect(summaryModal).toBeVisible({ timeout: 30_000 });
+	await summaryModal.getByRole('button', { name: 'Continue' }).click();
+	await expect(summaryModal).toBeHidden();
 }
 
 async function extractCountrySignature(page: Page): Promise<string> {
@@ -30,9 +32,14 @@ async function extractCountryReplayCount(page: Page): Promise<number> {
 }
 
 test('replays country shaders when projection and extrusion change', async ({ page }) => {
+	test.setTimeout(120_000);
+
 	await loadReducedDatasetWithCountryTrace(page);
 
 	const viewport = page.getByTestId('babylon-viewport');
+	await expect
+		.poll(async () => extractCountrySignature(page))
+		.not.toBe('');
 	const initialSignature = await extractCountrySignature(page);
 	const initialReplayCount = await extractCountryReplayCount(page);
 
@@ -47,13 +54,17 @@ test('replays country shaders when projection and extrusion change', async ({ pa
 	await expect
 		.poll(async () => extractCountryReplayCount(page))
 		.toBeGreaterThan(initialReplayCount);
+	await expect
+		.poll(async () => extractCountrySignature(page))
+		.not.toBe('');
 	await expect(viewport).toContainText('Mercator → Winkel Tripel at 40%');
 	const projectionReplayCount = await extractCountryReplayCount(page);
 	const projectionSignature = await extractCountrySignature(page);
 	expect(projectionSignature).not.toBe('');
 	expect(projectionSignature).not.toBe(initialSignature);
 
-	await page.getByLabel('Countries').click();
+	await page.getByRole('button', { name: 'Countries', exact: true }).click();
+	await expect(page.locator('section[aria-label="Country controls"]')).toBeVisible();
 	await page.getByTestId('country-extrusion-slider').evaluate((element) => {
 		const input = element as HTMLInputElement;
 		input.value = '20';

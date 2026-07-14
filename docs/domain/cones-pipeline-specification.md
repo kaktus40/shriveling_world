@@ -13,7 +13,7 @@ Référence de planification: [`docs/lots/lot-t-cone-pipeline-rewrite.md`](../lo
 | 2.1 Static enrichment | `buildConeStep2StaticEnrichment()` | `computeStaticTownPrecomputeCpu(...)` | ✅ |
 | 2.2 tPays | `buildConeStep2CountryTPays()` → `annualTPaysByYear` | `computeTpaysCpu()`, shaders GPU, backends, tests | ✅ |
 | 2.3 Dictionnaire alpha | `buildConeStep2AnnualAlphaDictionary()` → `annualConeAlphaDictionaryByYear` | `buildAnnualConeAlphaDictionary()`, `AnnualConeAlphaDictionaryEntry` | ✅ |
-| 2Bis tCones | `buildConeStep2BisAnnualTConesCache()` → `AnnualTConesCache` | GPU exhaustif, shaders bidirectionnels GPU | ✅ T2 terminé |
+| 2Bis tCones | `buildConeStep2BisAnnualTCones()` → map annuelle des tCones | GPU exhaustif, shaders bidirectionnels GPU | ✅ T2 terminé |
 | 3 Finale | `buildConeStep3FinalConeGeometry()` → `finalConeGeometry` | Shaders combinés partiels | ⏳ Prochaine étape |
 
 **T1 est terminé ✅.** tPays (CPU + GPU + tests) et `annualConeAlphaDictionaryByYear` (type + builder + tests) sont implémentés.
@@ -39,7 +39,7 @@ type AnnualTPaysDictionary = {
   [year: number]: Float32Array; // ville x azimut -> tPays
 };
 
-type AnnualTConesCache = {
+type AnnualTConesByYear = {
   [year: number]: Float32Array; // ville x azimut -> tCones
 };
 ```
@@ -89,11 +89,12 @@ Entrées nommées:
 - `preparedDataset`
 - `staticTown`
 - `annualConeAlphaDictionaryByYear[year]` (prévu mais pas encore branché — le chemin de référence lit directement les données brutes)
+- `country boundary / GeoJSON` (source de `tPays`)
 - `year`
 
 Traitement attendu:
 
-- solliciter le pipeline pays;
+- solliciter le pipeline pays sur le boundary courant;
 - calculer la distance minimale `tPays` par ville et par azimut (algorithme: grand cercle × arêtes du polygone pays);
 - rendre `tPays` disponible au pipeline cônes dès la sortie de l'étape 2;
 - ne pas retarder la préparation de l'étape 2Bis.
@@ -170,7 +171,7 @@ scalaire `tCones`.
 
 ### Fonction Cible
 
-`buildConeStep2BisAnnualTConesCache()`
+`buildConeStep2BisAnnualTCones()`
 
 Entrées nommées:
 
@@ -206,7 +207,7 @@ Paramètres utilisateur:
 
 Sorties nommées:
 
-- `AnnualTConesCache[year]`
+- `annualTConesByYear[year]`
 
 Correspondance code actuelle:
 
@@ -234,7 +235,7 @@ Entrées nommées:
 
 - `annualConeAlphaDictionaryByYear[year]`
 - `annualTPaysByYear[year]`
-- `AnnualTConesCache[year]`
+- `annualTConesByYear[year]`
 - `staticTown.cityNed2EcefMatrices`
 - `restrictionMode`
 - `projection`
@@ -288,7 +289,7 @@ flowchart TD
   B1 --> C
   C --> C1[raw-cones pass\nrayons NED]
   C1 --> C2[intersection-cones pass\nGPU bidirectionnel / CPU exhaustif]
-  C2 --> C3[AnnualTConesCache[year]]
+  C2 --> C3[annualTConesByYear[year]]
   B2 --> D[Étape 3 - Final geometry]
   B3 --> D
   C3 --> D

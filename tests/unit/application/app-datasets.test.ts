@@ -1,27 +1,28 @@
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
-import { createReducedAppDataset, loadAppDataset, loadReducedAppDataset } from '$lib/application/app';
-import { WORLD_APP_DATASET_KEY } from '$lib/application/app/load-reduced-dataset';
+import { deflate } from 'pako';
+import { loadAppDataset } from '$lib/application/app';
+import { WORLD_APP_DATASET_KEY } from '$lib/application/app/dataset-loader';
+import type { SourceFile } from '$lib/domain/data';
 
 describe('app datasets', () => {
-	it('exposes a reduced dataset for explicit loading', () => {
-		const source = createReducedAppDataset();
+	it('prepares a bundled dataset for the app shell', async () => {
+		const files: SourceFile[] = [
+			{ name: 'cities.csv', text: 'cityCode,latitude,longitude,radius,cityName\n1,0,0,1,A\n2,0,10,1,B' },
+			{ name: 'transport_modes.csv', text: 'code,name,terrestrial\n1,Road,1\n2,Rail,1' },
+			{ name: 'transport_mode_speed.csv', text: 'transportModeCode,year,speedKPH\n1,2000,50\n2,2000,100' },
+			{ name: 'transport_network.csv', text: 'transportModeCode,cityCodeDes,cityCodeOri,eYearBegin,eYearEnd\n1,2,1,2000,2000\n2,2,1,2000,2000' },
+			{ name: 'population.csv', text: 'cityCode,pop2000\n1,1\n2,999999' },
+			{ name: 'countries.geojson', text: '{"type":"FeatureCollection","features":[]}' },
+		];
+		const compressed = deflate(JSON.stringify(files));
+		const fetchDataset: typeof fetch = async () => new Response(compressed, { status: 200 });
+		const prepared = await loadAppDataset('scientific-test', undefined, fetchDataset);
 
-		expect(source.datasetKey).toBe('demo-reduced');
-		expect(source.cities).toHaveLength(2);
-		expect(source.edges).toHaveLength(1);
-	});
-
-	it('prepares the reduced dataset for the app shell', async () => {
-		const prepared = await loadReducedAppDataset();
-
-		expect(prepared.datasetKey).toBe('demo-reduced');
-		expect(prepared.cities.map((city) => city.code)).toEqual(['AMS', 'BRU']);
-		expect(prepared.yearValues).toEqual([2024, 2025]);
-		expect(prepared.countryCount).toBe(2);
-		expect(prepared.countryGeometries).toHaveLength(2);
+		expect(prepared.datasetKey).toBe('scientific-test');
+		expect(prepared.cities.map((city) => city.code)).toEqual(['1', '2']);
+		expect(prepared.yearValues).toEqual([2000]);
 		expect(prepared.countryGeojson.type).toBe('FeatureCollection');
-		expect(prepared.countryGeojson.features.length).toBeGreaterThan(0);
 	});
 
 	it('prepares the world dataset for the app shell', async () => {

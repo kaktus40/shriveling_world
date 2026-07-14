@@ -83,7 +83,7 @@ Already in place:
   country, stable triangle indices and UVs injected once;
 - shared projection kernels (seven projections plus blend) for both WGSL and
   GLSL;
-- reduced-dataset e2e coverage and a profile benchmark harness.
+- bundled-fixture e2e coverage and a profile benchmark harness.
 
 Not yet in place (the remaining work):
 
@@ -138,7 +138,7 @@ contracts do not have to match. What must match is:
 
 - the stage decomposition (the same named stages in the same order);
 - the boundary contract of each stage (what it consumes and what it emits);
-- the shape of the display-ready geometry handed to Babylon.
+- the geometry contract of the display-ready buffers handed to Babylon.
 
 Concretely, the WebGPU path may use storage buffers, compute shaders, and its
 own bind group layouts, while the WebGL2 path uses transform feedback or
@@ -191,7 +191,7 @@ Babylon must receive updated geometry within the same frame budget.
 
 ### Phase 5: Tests and measurements
 
-- add reduced-dataset e2e coverage first;
+- add bundled-fixture e2e coverage first;
 - validate Babylon mesh generation after dataset load;
 - validate year and projection replay latency;
 - compare the new behavior against the historical `master` reference.
@@ -231,7 +231,7 @@ This is the practical order to follow while rebuilding the branch.
 - then curves;
 - each adapter only consumes ready geometry.
 
-5. Add reduced e2e coverage as soon as one visible path exists.
+5. Add bundled-fixture e2e coverage as soon as one visible path exists.
 - explicit dataset load;
 - Babylon mesh generation;
 - year replay;
@@ -311,7 +311,7 @@ the same dataset, and replay scheduling must keep that fan-out explicit.
 | Lot | Input already implemented | Output produced | Depends on | Statut |
 |---|---|---|---|---|---|---|
 | T1 | `preparedDataset.yearlyRoadAlphaRadians`, static town invariants, country contours | `tPays` + annual alpha dictionary (`annualConeAlphaDictionaryByYear`) | none | ✅ Terminé |
-| T2 | `tPays` + annual alpha dictionary | scalar `tCones` cache (`AnnualTConesCache`), `stabilityLimit` + `neighborLimit` user params | T1 | ✅ Terminé |
+| T2 | `tPays` + annual alpha dictionary | scalar `tCones` cache, `stabilityLimit` + `neighborLimit` user params | T1 | ✅ Terminé |
 | T3 | `tPays` + `tCones` + shared projection helpers | final cone geometry + UVs + display positions | T1, T2 | ⏳ Prochaine étape |
 | T4 | T3 outputs | CPU/WebGL2 conformity for final geometry | T1, T2, T3 | ⏳ Bloqué |
 | T5 | T1-T4 outputs and legacy code paths | cleanup of dead shaders and dispatch paths | T1-T4 | ⏳ Bloqué |
@@ -332,7 +332,7 @@ the same dataset, and replay scheduling must keep that fan-out explicit.
 - [ ] Make Babylon consume only the final cone output.
 - [ ] Keep one mesh per cone and avoid recreating the whole scene on local replay.
 - [ ] Keep the cone branch replayed in parallel with the curve and country branches for shared events that affect all three pipelines.
-- [ ] Add reduced-dataset e2e coverage for the cone path in `app`.
+- [ ] Add bundled-fixture e2e coverage for the cone path in `app`.
 - [ ] Validate dataset load, year replay, projection replay, and restriction-mode replay with Playwright.
 
 #### Cone Replay Rules
@@ -352,7 +352,7 @@ the same dataset, and replay scheduling must keep that fan-out explicit.
 
 - Lot T follows the validated implementation order:
   - T1: `tPays` + annual alpha dictionary
-  - T2: scalar `tCones` cache (`AnnualTConesCache`)
+  - T2: scalar `tCones` cache
   - T3: mutualized projection and final cone geometry
 
 - [`docs/domain/final-cones-flow.md`](../domain/final-cones-flow.md)
@@ -712,7 +712,7 @@ at `final-curves` and `curve-geometry`.
 ### Lot Q: Characterization and conformance
 
 - [ ] Write `tests/characterization/backend-parity.test.ts` (currently a
-      placeholder) on the reduced 30-city fixture and on `World_1M`.
+      placeholder) on the small 30-city fixture and on `World_1M`.
 - [ ] Write `tests/conformance/cpu-gpu/` parity checks: zero missed
       intersections versus the oracle.
 - [ ] Use the existing profile benchmark as a non-regression gate for
@@ -726,7 +726,7 @@ Lot C3 makes the GPU path live with replay, lazy cache, and profile parity.
 
 ### Lot 7: E2E and characterization
 
-- [ ] Add a reduced-dataset e2e scenario for `app`.
+- [ ] Add a bundled-fixture e2e scenario for `app`.
 - [ ] Verify Babylon mesh generation after explicit dataset load.
 - [ ] Verify year replay without full reload.
 - [ ] Verify projection replay without full reload.
@@ -757,7 +757,7 @@ Lot C3 makes the GPU path live with replay, lazy cache, and profile parity.
       profile keeps its own GPU contracts.
 - [ ] Reuse the replay matrix and stage boundary rules already documented there.
 - [ ] Reuse the Babylon adapter decisions that proved stable in the migration branch.
-- [ ] Reuse the reduced e2e approach and fixture strategy from the migration branch.
+- [ ] Reuse the bundled-fixture e2e approach and fixture strategy from the migration branch.
 - [ ] Reuse the CPU reference behavior and the existing characterization logic.
 - [ ] Reuse only the code that improves fluidity or reduces ambiguity; do not copy over orchestration patterns that made the previous branch heavier.
 - [ ] Keep `/home/abdou/workspace/shriveling_world_migration` as the reference source for these reusable elements.

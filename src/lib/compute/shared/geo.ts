@@ -26,6 +26,24 @@ export interface NedBasis {
 	readonly position: [number, number, number];
 }
 
+/** Converts a cartesian ECEF position to geographic lon/lat/height in radians/meters. */
+export function ecefToGeographic(
+	x: number,
+	y: number,
+	z: number,
+	earthRadiusMeters: number,
+): [number, number, number] {
+	const radius = Math.sqrt((x * x) + (y * y) + (z * z));
+	if (radius <= 0) {
+		return [0, 0, 0];
+	}
+	return [
+		Math.atan2(z, x),
+		Math.asin(Math.max(-1, Math.min(1, y / radius))),
+		radius - earthRadiusMeters,
+	];
+}
+
 /**
  * Converts geographic spherical coordinates to a 3D cartesian position.
  *

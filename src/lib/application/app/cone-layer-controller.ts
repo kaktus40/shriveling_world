@@ -1,0 +1,355 @@
+import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
+import type { Scene } from '@babylonjs/core/scene';
+import type { PreparedDatasetWithTimeline } from '$lib/domain/data';
+import type { ConeGpuEngine } from '$lib/compute/backends/cone-compute-backend';
+import type { AppProjectionMode, ProjectionSettings } from './projection';
+import type { FinalConeRestrictionMode } from '$lib/domain/precompute';
+import { projectAppGeographicPoint } from './projection';
+import type { PersistentLayerController, RebuildTier } from './persistent-layers';
+import type { CitySettings } from './city-settings';
+import { computeCones } from './cone-finalization';
+
+export interface ConeMeshDescriptor {
+	readonly name: string;
+	readonly cityIndex: number;
+	readonly azimuthSampleCount: number;
+	readonly apex: readonly [number, number, number];
+	readonly rimPoints: readonly (readonly [number, number, number])[];
+	readonly uvs: Float32Array;
+	readonly color: readonly [number, number, number];
+	readonly opacity: number;
+}
+
+export interface ConeMeshController {
+	update(cones: readonly ConeMeshDescriptor[]): void;
+	dispose(): void;
+	readonly meshCount: number;
+}
+
+function createConeIndices(azimuthSampleCount: number): Uint32Array {
+	const indices = new Uint32Array(azimuthSampleCount * 3);
+	for (let i = 0; i < azimuthSampleCount; i += 1) {
+		const offset = i * 3;
+		indices[offset] = 0;
+		indices[offset + 1] = i + 1;
+		indices[offset + 2] = ((i + 1) % azimuthSampleCount) + 1;
+	}
+	return indices;
+}
+
+function applyConeMaterial(material: StandardMaterial, color: readonly [number, number, number], opacity: number): void {
+	material.diffuseColor = new Color3(color[0], color[1], color[2]);
+	material.alpha = opacity;
+}
+
+function buildConePositions(
+	azimuthSampleCount: number,
+	apex: readonly [number, number, number],
+	rimPoints: readonly (readonly [number, number, number])[],
+): Float32Array {
+	const positions = new Float32Array((azimuthSampleCount + 1) * 3);
+	positions[0] = apex[0];
+	positions[1] = apex[1];
+	positions[2] = apex[2];
+	for (let i = 0; i < azimuthSampleCount; i += 1) {
+		const offset = (i + 1) * 3;
+		positions[offset] = rimPoints[i][0];
+		positions[offset + 1] = rimPoints[i][1];
+		positions[offset + 2] = rimPoints[i][2];
+	}
+	return positions;
+}
+
+interface ConeMeshState {
+	readonly mesh: Mesh;
+	readonly material: StandardMaterial;
+	azimuthSampleCount: number;
+}
+
+export function createConeMeshController(scene: Scene): ConeMeshController {
+	const meshes = new Map<string, ConeMeshState>();
+
+	function disposeAll(): void {
+		for (const state of meshes.values()) {
+			state.mesh.dispose();
+			state.material.dispose();
+		}
+		meshes.clear();
+	}
+
+	function createOrUpdate(descriptor: ConeMeshDescriptor): void {
+		const { name, azimuthSampleCount, apex, rimPoints, uvs, color, opacity } = descriptor;
+		if (azimuthSampleCount < 3 || rimPoints.length < 3 || uvs.length !== (azimuthSampleCount + 1) * 2) return;
+
+		const existing = meshes.get(name);
+		const indices = createConeIndices(azimuthSampleCount);
+
+		if (existing && existing.azimuthSampleCount === azimuthSampleCount) {
+			applyConeMaterial(existing.material, color, opacity);
+			const vertexData = new VertexData();
+			vertexData.positions = Array.from(buildConePositions(azimuthSampleCount, apex, rimPoints));
+			vertexData.indices = Array.from(indices);
+			vertexData.uvs = Array.from(uvs);
+			vertexData.applyToMesh(existing.mesh, true);
+			existing.mesh.visibility = opacity;
+			existing.mesh.refreshBoundingInfo();
+			return;
+		}
+
+		if (existing) {
+			existing.mesh.dispose();
+			existing.material.dispose();
+			meshes.delete(name);
+		}
+
+		const mesh = new Mesh(name, scene);
+		mesh.isPickable = true;
+		mesh.metadata = { coneCityIndex: descriptor.cityIndex };
+		mesh.setIndices(indices);
+
+		const positions = buildConePositions(azimuthSampleCount, apex, rimPoints);
+
+		const vertexData = new VertexData();
+		vertexData.positions = Array.from(positions);
+		vertexData.indices = Array.from(indices);
+		vertexData.uvs = Array.from(uvs);
+		vertexData.applyToMesh(mesh, false);
+
+		const material = new StandardMaterial(`ConeMaterial-${name}`, scene);
+		applyConeMaterial(material, color, opacity);
+		mesh.material = material;
+		mesh.visibility = opacity;
+
+		meshes.set(name, { mesh, material, azimuthSampleCount });
+	}
+
+	return {
+		update(cones: readonly ConeMeshDescriptor[]): void {
+			const nextNames = new Set(cones.map((c) => c.name));
+			for (const [name, state] of meshes.entries()) {
+				if (!nextNames.has(name)) {
+					state.mesh.dispose();
+					state.material.dispose();
+					meshes.delete(name);
+				}
+			}
+			for (const cone of cones) {
+				createOrUpdate(cone);
+			}
+		},
+		dispose(): void {
+			disposeAll();
+		},
+		get meshCount(): number {
+			return meshes.size;
+		},
+	};
+}
+
+type CityArtifact = {
+	marker: Mesh;
+	label: Mesh;
+};
+
+export interface ConeLayerBuildDescriptor {
+	readonly preparedDataset: PreparedDatasetWithTimeline;
+	readonly year: number | null;
+	readonly angularPrecisionDeg: number;
+	readonly neighborLimit: number;
+	readonly restrictionMode: FinalConeRestrictionMode;
+	readonly coneLengthMeters: number;
+	readonly projectionStart: AppProjectionMode;
+	readonly projectionEnd: AppProjectionMode;
+	readonly projectionPercent: number;
+	readonly projectionStartSettings: ProjectionSettings;
+	readonly projectionEndSettings: ProjectionSettings;
+	readonly citySettings: CitySettings;
+	readonly coneGpuEngine: ConeGpuEngine | null;
+}
+
+export type ConeLayerReplayInput = ConeLayerBuildDescriptor;
+
+function projectCityPosition(
+	city: PreparedDatasetWithTimeline['cities'][number],
+	input: Pick<ConeLayerBuildDescriptor, 'projectionStart' | 'projectionEnd' | 'projectionPercent' | 'projectionStartSettings' | 'projectionEndSettings'>,
+): Vector3 {
+	const [x, y, z] = projectAppGeographicPoint(
+		city.longitudeRadians,
+		city.latitudeRadians,
+		0,
+		input.projectionStart,
+		input.projectionEnd,
+		input.projectionPercent,
+		input.projectionStartSettings,
+		input.projectionEndSettings,
+	);
+	return new Vector3(x, y, z);
+}
+
+function createLabelPlane(scene: Scene, text: string, position: Vector3): Mesh {
+	const plane = MeshBuilder.CreatePlane(`city-label-${text}`, { width: 0.65, height: 0.18 }, scene);
+	plane.position = position.clone().add(new Vector3(0, 0.1, 0));
+	plane.billboardMode = AbstractMesh.BILLBOARDMODE_ALL;
+	plane.isPickable = false;
+
+	const material = new StandardMaterial(`city-label-material-${text}`, scene);
+	material.backFaceCulling = false;
+	material.disableLighting = true;
+	material.emissiveColor = Color3.White();
+	material.diffuseColor = Color3.White();
+
+	const texture = new DynamicTexture(`city-label-texture-${text}`, { width: 512, height: 128 }, scene, false);
+	texture.hasAlpha = true;
+	texture.drawText(text, null, 92, 'bold 64px Inter, Segoe UI, sans-serif', '#eaf7f7', 'transparent', true, true);
+	material.diffuseTexture = texture;
+	plane.material = material;
+	return plane;
+}
+
+function createCityArtifacts(scene: Scene, descriptor: ConeLayerBuildDescriptor): CityArtifact[] {
+	if (!descriptor.citySettings.visible) {
+		return [];
+	}
+	const artifacts: CityArtifact[] = [];
+	for (const city of descriptor.preparedDataset.cities) {
+		const position = projectCityPosition(city, descriptor);
+		const marker = MeshBuilder.CreateSphere(`city-marker-${city.code}`, { diameter: 0.05, segments: 12 }, scene);
+		marker.position = position;
+		marker.isPickable = false;
+		const markerMaterial = new StandardMaterial(`city-marker-material-${city.code}`, scene);
+		markerMaterial.diffuseColor = new Color3(0.31, 0.85, 0.8);
+		markerMaterial.emissiveColor = new Color3(0.12, 0.55, 0.52);
+		marker.material = markerMaterial;
+		const label = createLabelPlane(scene, city.name, position);
+		artifacts.push({ marker, label });
+	}
+	return artifacts;
+}
+
+function disposeCityArtifacts(artifacts: CityArtifact[]): void {
+	for (const artifact of artifacts) {
+		artifact.label.dispose(true, true);
+		artifact.marker.dispose(true, true);
+	}
+}
+
+export interface ConeLayerController extends PersistentLayerController<ConeLayerBuildDescriptor, ConeLayerReplayInput> {
+	readonly cityCount: number;
+}
+
+export function createConeLayerController(scene: Scene): ConeLayerController {
+	const coneController = createConeMeshController(scene);
+	let cityArtifacts: CityArtifact[] = [];
+	let runtimeDescriptor: ConeLayerBuildDescriptor | null = null;
+	let ready = false;
+
+	function rebuildCityArtifacts(descriptor: ConeLayerBuildDescriptor): void {
+		disposeCityArtifacts(cityArtifacts);
+		cityArtifacts = createCityArtifacts(scene, descriptor);
+	}
+
+	async function build(descriptor: ConeLayerBuildDescriptor): Promise<void> {
+		runtimeDescriptor = descriptor;
+		ready = false;
+		coneController.update([]);
+		disposeCityArtifacts(cityArtifacts);
+		cityArtifacts = [];
+		if (descriptor.year === null) {
+			rebuildCityArtifacts(descriptor);
+			ready = true;
+			return;
+		}
+		const descriptors = await computeCones({
+			preparedDataset: descriptor.preparedDataset,
+			year: descriptor.year,
+			angularPrecisionDeg: descriptor.angularPrecisionDeg,
+			neighborLimit: descriptor.neighborLimit,
+			restrictionMode: descriptor.restrictionMode,
+			coneLengthMeters: descriptor.coneLengthMeters,
+			projectionStart: descriptor.projectionStart,
+			projectionEnd: descriptor.projectionEnd,
+			projectionPercent: descriptor.projectionPercent,
+			projectionStartSettings: descriptor.projectionStartSettings,
+			projectionEndSettings: descriptor.projectionEndSettings,
+		}, descriptor.coneGpuEngine);
+		coneController.update(descriptors);
+		rebuildCityArtifacts(descriptor);
+		ready = true;
+	}
+
+	async function replay(input: ConeLayerReplayInput, tier: RebuildTier): Promise<void> {
+		if (!runtimeDescriptor) {
+			return;
+		}
+		const nextDescriptor = input;
+		if (tier === 'reset') {
+			dispose();
+			return;
+		}
+		if (tier === 'topology') {
+			await build(nextDescriptor);
+			return;
+		}
+		if (nextDescriptor.year === null) {
+			coneController.update([]);
+			rebuildCityArtifacts(nextDescriptor);
+			runtimeDescriptor = nextDescriptor;
+			ready = true;
+			return;
+		}
+		if (!nextDescriptor.citySettings.visible) {
+			coneController.update([]);
+			disposeCityArtifacts(cityArtifacts);
+			cityArtifacts = [];
+			ready = true;
+			return;
+		}
+		const descriptors = await computeCones({
+			preparedDataset: nextDescriptor.preparedDataset,
+			year: nextDescriptor.year,
+			angularPrecisionDeg: nextDescriptor.angularPrecisionDeg,
+			neighborLimit: nextDescriptor.neighborLimit,
+			restrictionMode: nextDescriptor.restrictionMode,
+			coneLengthMeters: nextDescriptor.coneLengthMeters,
+			projectionStart: nextDescriptor.projectionStart,
+			projectionEnd: nextDescriptor.projectionEnd,
+			projectionPercent: nextDescriptor.projectionPercent,
+			projectionStartSettings: nextDescriptor.projectionStartSettings,
+			projectionEndSettings: nextDescriptor.projectionEndSettings,
+		}, nextDescriptor.coneGpuEngine);
+		coneController.update(descriptors);
+		rebuildCityArtifacts(nextDescriptor);
+		runtimeDescriptor = nextDescriptor;
+		ready = true;
+	}
+
+	function dispose(): void {
+		coneController.dispose();
+		disposeCityArtifacts(cityArtifacts);
+		cityArtifacts = [];
+		runtimeDescriptor = null;
+		ready = false;
+	}
+
+	return {
+		build,
+		replay,
+		dispose,
+		get meshCount(): number {
+			return coneController.meshCount;
+		},
+		get ready(): boolean {
+			return ready;
+		},
+		get cityCount(): number {
+			return cityArtifacts.length;
+		},
+	};
+}

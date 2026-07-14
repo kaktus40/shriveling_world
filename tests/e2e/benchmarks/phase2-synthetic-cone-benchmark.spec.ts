@@ -14,7 +14,6 @@ const BENCHMARK_AZIMUTH_SAMPLE_COUNT = 360;
 const BENCHMARK_ANGULAR_PRECISION_DEG = 1;
 const BENCHMARK_NEIGHBOR_LIMIT = 100;
 const BENCHMARK_CONE_LENGTH_METERS = 4_000_000;
-const BENCHMARK_SHAPE = 'complex';
 const BENCHMARK_RESTRICTION_MODE = 'country-and-cones';
 const BENCHMARK_ATTENUATION_RADIANS = 0.2617993878;
 const BENCHMARK_YEARS = [2000, 2004, 2008, 2012, 2016];
@@ -51,7 +50,6 @@ interface Phase2BenchmarkReport {
   readonly azimuthSampleCount: number;
   readonly neighborLimit: number;
   readonly coneLengths: readonly number[];
-  readonly shape: string;
   readonly restrictionMode: string;
   readonly attenuationRadians: number;
   readonly runs: readonly Phase2BenchmarkRun[];
@@ -159,7 +157,7 @@ function renderMarkdownReport(report: Phase2BenchmarkReport): string {
   const lines: string[] = [];
   lines.push('# Phase 2 Synthetic Cone Benchmark', '');
   lines.push('Measures the total delay from dynamic alpha computation to Babylon-ready cone vertices/UVs on the 5000-city synthetic dataset.', '');
-  lines.push(`Dataset: ${report.datasetKey}`, `Cities: ${report.cityCount}`, `Edges: ${report.edgeCount}`, `Years: ${report.years.join(', ')}`, `Cone lengths: ${report.coneLengths.map((value) => `${value / 1000} km`).join(', ')}`, `Profiles: ${profileLabels.join(', ')}`, `Angular precision: ${report.angularPrecisionDeg}° (${report.azimuthSampleCount} rays/city)`, `Neighbor limit: ${report.neighborLimit}`, `Shape: ${report.shape}`, `Restriction mode: ${report.restrictionMode}`, `Attenuation radians: ${report.attenuationRadians}`, '');
+  lines.push(`Dataset: ${report.datasetKey}`, `Cities: ${report.cityCount}`, `Edges: ${report.edgeCount}`, `Years: ${report.years.join(', ')}`, `Cone lengths: ${report.coneLengths.map((value) => `${value / 1000} km`).join(', ')}`, `Profiles: ${profileLabels.join(', ')}`, `Angular precision: ${report.angularPrecisionDeg}° (${report.azimuthSampleCount} rays/city)`, `Neighbor limit: ${report.neighborLimit}`, `Restriction mode: ${report.restrictionMode}`, `Attenuation radians: ${report.attenuationRadians}`, '');
 
   for (const coneLength of report.coneLengths) {
     const bucket = byConeLength.get(coneLength);
@@ -321,12 +319,11 @@ test('benchmarks synthetic phase 2 cone timings', async ({ page }) => {
             steps.push({ name: 'alpha-precompute', durationMs: Math.round(performance.now() - startedAt) });
 
             startedAt = performance.now();
-            const rawCones = computeRawConePrecomputeCpu(staticTown, dynamicTown, {
-              shape: 'complex',
-              azimuthSampleCount: 360,
-              coneLengthMeters: coneLengthMeters,
-              attenuationRadians: 0.2617993878,
-            });
+			const rawCones = computeRawConePrecomputeCpu(staticTown, dynamicTown, {
+				azimuthSampleCount: 360,
+				coneLengthMeters: coneLengthMeters,
+				attenuationRadians: 0.2617993878,
+			});
             steps.push({ name: 'raw-cones', durationMs: Math.round(performance.now() - startedAt) });
 
             startedAt = performance.now();
@@ -393,7 +390,6 @@ test('benchmarks synthetic phase 2 cone timings', async ({ page }) => {
         neighborLimit: 100,
         coneLengthMeters: 1_000_000,
         coneLengths: coneLengths as number[],
-        shape: 'complex',
         restrictionMode: 'country-and-cones',
         attenuationRadians: 0.2617993878,
         runs,

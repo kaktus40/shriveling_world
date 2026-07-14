@@ -26,7 +26,7 @@ export interface PreparedCountryContext {
 /** Result of a country projection dispatch. */
 export type FinalCountriesDispatchResult =
 	| { readonly kind: 'native'; readonly bindableBuffer: BindableBuffer }
-	| { readonly kind: 'readback'; readonly positions: Float32Array };
+	| { readonly kind: 'float32'; readonly data: Float32Array };
 
 /**
  * Uniform interface every compute profile implements for the final-country
@@ -46,6 +46,8 @@ export type FinalCountriesDispatchResult =
  */
 export interface CountryComputeKernel {
 	readonly profile: 'webgpu' | 'webgl2';
+
+	disposeResources?(): void;
 
 	prepare(geometries: readonly CountryRenderPreGeometry[]): PreparedCountryContext | null;
 

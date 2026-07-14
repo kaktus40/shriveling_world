@@ -14,7 +14,7 @@ Keep the GPU runtime persistent across successive interactive recomputations.
 The historical reference is the main-branch `GPUComputer.calculate()` flow:
 one canvas/context is created once, then reused for every subsequent pass.
 
-The compute shape must also remain consistent with that historical flow:
+The compute contract must also remain consistent with that historical flow:
 the fragment/compute stage traverses a two-dimensional table of outputs
 instead of rebuilding the backend for every year or projection change.
 
@@ -25,7 +25,7 @@ instead of rebuilding the backend for every year or projection change.
 - keep the same backend instance warm when the user only changes display
   parameters;
 - recreate the backend only when the profile changes or the page is disposed;
-- keep reduced datasets available for E2E coverage of the three profiles.
+- keep bundled test datasets available for E2E coverage of the three profiles.
 - keep the page-owned compute session alive while the route remains mounted;
 - prewarm the available browser GPU backends on route mount so their contexts
   and programs are operational before the first interactive recomputation;
@@ -95,7 +95,7 @@ instead of rebuilding the backend for every year or projection change.
   application helper so Babylon viewport setup stays separate from compute
   runtime setup;
 - the UI should not auto-load a dataset at route entry;
-- E2E tests should use reduced datasets and explicitly cover CPU, WebGL2 and
+- E2E tests should use bundled test datasets and explicitly cover CPU, WebGL2 and
   WebGPU paths.
 - repeated UI edits that belong to the same interaction, such as the year rail
   or the projection rail, should be coalesced into one replay request instead
@@ -136,7 +136,7 @@ instead of rebuilding the backend for every year or projection change.
     browser runtime still needs to keep that year-keyed cache as the canonical
     source when injecting uniforms / textures before replaying downstream
     passes;
-  - the desired yearly dynamic cache shape is a year-keyed map that keeps
+  - the desired yearly dynamic cache contract is a year-keyed map that keeps
     `roadAlphaRadians`, `cityLinkOffsets`, `cityLinkCounts`,
     `cityLinkDestinationIndexes`, `cityLinkAzimuthRadians`,
     `cityLinkAlphaRadians` and `cityFastestTerrestrialAlphaRadians`;
@@ -209,7 +209,7 @@ instead of rebuilding the backend for every year or projection change.
 
 ## Validation Snapshot
 
-- Brave e2e on the reduced datasets currently passes for both `app` and
+- Brave e2e on the bundled test datasets currently passes for both `app` and
   `workspace` across `CPU`, `WebGL2`, and `WebGPU`.
 - the WebGPU runtime failure that previously blocked Brave was caused by WGSL
   syntax issues in `raw-cone-alphas` and `ciseled-cones`; those kernels now

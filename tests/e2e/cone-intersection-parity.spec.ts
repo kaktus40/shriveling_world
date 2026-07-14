@@ -20,7 +20,7 @@ test('verify tCones parity across CPU, WebGL2, and WebGPU', async ({ page }) => 
 		neighborLimit 
 	}) => {
 		const im = (path: string): Promise<any> => import(new URL(path, baseUrl).href);
-		const { loadAppDataset } = await im('/src/lib/application/app/load-reduced-dataset.ts');
+		const { loadAppDataset } = await im('/src/lib/application/app/dataset-loader.ts');
 		const {
 			computeStaticTownPrecomputeCpu,
 			computeDynamicTownPrecompute,
@@ -41,11 +41,10 @@ test('verify tCones parity across CPU, WebGL2, and WebGPU', async ({ page }) => 
 		const annualDynamicTown = computeDynamicTownPrecompute(dataset, staticTown, dataset.scientificTimeline);
 		const dynamicTown = annualDynamicTown.get(year);
 		if (!dynamicTown) throw new Error(`Missing dynamic town for year ${year}`);
-		const rawCones = computeRawConePrecomputeCpu(staticTown, dynamicTown, {
-			shape: 'road',
-			azimuthSampleCount,
-			coneLengthMeters,
-		});
+			const rawCones = computeRawConePrecomputeCpu(staticTown, dynamicTown, {
+				azimuthSampleCount,
+				coneLengthMeters,
+			});
 		const cityMatrices = packCityMatricesColumns(staticTown, dataset.cities.length);
 		const compactInvariants = (() => {
 			const cc = dataset.cities.length;

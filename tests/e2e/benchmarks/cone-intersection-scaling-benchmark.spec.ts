@@ -10,8 +10,6 @@ const mdPath = resolve(reportRoot, 'cone-intersection-scaling-benchmark.latest.m
 const BENCHMARK_DATASET_KEY = 'World_1M';
 const BENCHMARK_CONE_LENGTH_METERS = 400_000;
 const BENCHMARK_SECTOR_COUNT = 4;
-const BENCHMARK_SHAPE = 'road';
-
 interface ScalingRunResult {
 	readonly cityCount: number;
 	readonly azimuthSampleCount: number;
@@ -25,7 +23,6 @@ interface ScalingBenchmarkReport {
 	readonly year: number;
 	readonly coneLengthMeters: number;
 	readonly sectorCount: number;
-	readonly shape: string;
 	readonly runs: readonly ScalingRunResult[];
 	readonly parameterGrid: {
 		readonly cityCounts: readonly number[];
@@ -42,9 +39,9 @@ function renderMarkdownReport(report: ScalingBenchmarkReport): string {
 	const lines: string[] = ['# Cone Intersection Scaling Benchmark (Oracle)', ''];
 	lines.push('Measures oracle CPU intersection time across city count, sample count (angular resolution), and neighbor limit.', '');
 	lines.push('', '## Inputs', '');
-	lines.push('| Dataset | Year | Cone length (m) | Sector count | Shape |');
-	lines.push('| --- | ---: | ---: | ---: | --- |');
-	lines.push(`| ${report.datasetKey} | ${report.year} | ${report.coneLengthMeters} | ${report.sectorCount} | ${report.shape} |`);
+	lines.push('| Dataset | Year | Cone length (m) | Sector count |');
+	lines.push('| --- | ---: | ---: | ---: |');
+	lines.push(`| ${report.datasetKey} | ${report.year} | ${report.coneLengthMeters} | ${report.sectorCount} |`);
 	lines.push('', '## Parameter Grid', '');
 	lines.push(`| City counts | ${report.parameterGrid.cityCounts.join(', ')} |`);
 	lines.push(`| Sample counts | ${report.parameterGrid.sampleCounts.join(', ')} |`);
@@ -63,9 +60,9 @@ async function runScalingBenchmark(page: Page): Promise<ScalingBenchmarkReport> 
 	await page.goto('/app');
 	await page.waitForLoadState('networkidle');
 	const baseUrl = page.url();
-	return page.evaluate(async ({ baseUrl, datasetKey, year, coneLengthMeters, sectorCount, shape }) => {
+	return page.evaluate(async ({ baseUrl, datasetKey, year, coneLengthMeters, sectorCount }) => {
 		const im = (path: string): Promise<any> => import(new URL(path, baseUrl).href);
-		const { loadAppDataset } = await im('/src/lib/application/app/load-reduced-dataset.ts');
+		const { loadAppDataset } = await im('/src/lib/application/app/dataset-loader.ts');
 		const {
 			computeStaticTownPrecomputeCpu,
 			computeDynamicTownPrecompute,
@@ -109,10 +106,9 @@ async function runScalingBenchmark(page: Page): Promise<ScalingBenchmarkReport> 
 				const staticTown = computeStaticTownPrecomputeCpu(subsetDataset, { sectorCount, neighborLimit });
 				const dynamicTown = computeDynamicTownPrecompute(subsetDataset, staticTown, fullDataset.scientificTimeline).get(targetYear)!;
 				const rawCones = computeRawConePrecomputeCpu(staticTown, dynamicTown, {
-						shape,
-						azimuthSampleCount,
-						coneLengthMeters,
-					});
+					azimuthSampleCount,
+					coneLengthMeters,
+				});
 
 					const oracleStart = performance.now();
 					runCpuConeIntersectionStage(
@@ -137,7 +133,6 @@ async function runScalingBenchmark(page: Page): Promise<ScalingBenchmarkReport> 
 			year: targetYear,
 			coneLengthMeters,
 			sectorCount,
-			shape,
 			runs,
 			parameterGrid: { cityCounts, sampleCounts, neighborLimits },
 		};
@@ -147,7 +142,6 @@ async function runScalingBenchmark(page: Page): Promise<ScalingBenchmarkReport> 
 		year: 2020,
 		coneLengthMeters: BENCHMARK_CONE_LENGTH_METERS,
 		sectorCount: BENCHMARK_SECTOR_COUNT,
-		shape: BENCHMARK_SHAPE,
 	});
 }
 

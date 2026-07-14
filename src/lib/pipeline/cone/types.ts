@@ -1,7 +1,6 @@
 import type { PreparedDatasetWithTimeline } from '$lib/domain/data';
 import type {
 	FinalConeRestrictionMode,
-	ConeShape,
 } from '$lib/domain/precompute';
 import type { ConeGpuEngine } from '$lib/compute/backends/cone-compute-backend';
 import type { AppProjectionMode, ProjectionSettings } from '$lib/application/app/projection';
@@ -13,7 +12,6 @@ import type { AppProjectionMode, ProjectionSettings } from '$lib/application/app
 	readonly angularPrecisionDeg: number;
 	readonly neighborLimit?: number;
 	readonly restrictionMode: FinalConeRestrictionMode;
-	readonly shape: ConeShape;
 	readonly coneLengthMeters: number;
 	readonly ecefToAppScale: number;
 	readonly projectionStart: AppProjectionMode;

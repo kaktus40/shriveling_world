@@ -6,7 +6,6 @@ export interface ComputeInvalidationInput {
 	readonly yearChanged?: boolean;
 	readonly projectionChanged?: boolean;
 	readonly profileChanged?: boolean;
-	readonly countryBoundaryChanged?: boolean;
 	readonly countryExtrusionChanged?: boolean;
 	readonly curveVisibilityChanged?: boolean;
 	readonly angularPrecisionChanged?: boolean;
@@ -34,7 +33,7 @@ export function resolveReplayBoundary(input: ComputeInvalidationInput): ComputeR
 	if (input.angularPrecisionChanged) {
 		return buildBoundary('display', 'raw-cones-precompute');
 	}
-	if (input.projectionChanged || input.countryBoundaryChanged || input.countryExtrusionChanged) {
+	if (input.projectionChanged || input.countryExtrusionChanged) {
 		return buildBoundary(input.countryExtrusionChanged ? 'country-extrusion' : 'projection', 'final-countries');
 	}
 	if (input.curveVisibilityChanged) {

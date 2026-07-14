@@ -71,6 +71,15 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 
 	constructor(private readonly engine: WebGPUEngine) {}
 
+	disposeResources(): void {
+		this.disposeConeIntersections();
+		this.disposeCombinedRawFinal();
+		for (const shader of this.pipelineCache.values()) {
+			(shader as { dispose?: () => void }).dispose?.();
+		}
+		this.pipelineCache.clear();
+	}
+
 	private logIntersectionPhase(phase: string): void {
 		const debug = (globalThis as { __coneDebugIntersectionPhases?: boolean }).__coneDebugIntersectionPhases === true;
 		if (debug) console.log(`cone-intersections:${phase}`);

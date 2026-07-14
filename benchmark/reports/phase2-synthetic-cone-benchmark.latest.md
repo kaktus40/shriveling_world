@@ -10,7 +10,6 @@ Cone lengths: 1000 km, 3000 km, 6000 km
 Profiles: heuristic SL32, heuristic SL50, heuristic SL360, exhaustive SL360
 Angular precision: 1° (360 rays/city)
 Neighbor limit: 100
-Shape: complex
 Restriction mode: country-and-cones
 Attenuation radians: 0.2617993878
 
@@ -52,4 +51,3 @@ Attenuation radians: 0.2617993878
 - The timing window starts at dynamic alpha computation and ends after final Babylon-ready cone buffers are read back.
 - Dataset loading and static-town setup are excluded from the measured window.
 - Cone length affects raw-cones, intersections, and final-vertices. It is swept explicitly to expose scaling.
-

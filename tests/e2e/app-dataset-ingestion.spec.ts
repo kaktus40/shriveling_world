@@ -5,7 +5,7 @@ test('loads Japan and World_1M through the browser loader without stalling', asy
 	await page.goto('/app');
 
 	const result = await page.evaluate(async () => {
-		const { loadAppDataset } = await import('/src/lib/application/app/load-reduced-dataset.ts');
+		const { loadAppDataset } = await import('/src/lib/application/app/dataset-loader.ts');
 
 		async function run(datasetKey: string) {
 			const events: Array<

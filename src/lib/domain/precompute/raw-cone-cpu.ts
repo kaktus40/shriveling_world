@@ -13,7 +13,7 @@ export const RAW_CONE_RIM_ECEF_STRIDE = 4;
 
 export function computeConeAlphaSamplesCpu(
 	dynamicTown: DynamicTownPrecompute,
-	options: Pick<RawConePrecomputeOptions, 'shape' | 'azimuthSampleCount' | 'attenuationRadians'>,
+	options: Pick<RawConePrecomputeOptions, 'azimuthSampleCount' | 'attenuationRadians'>,
 ): ConeAlphaSampleBuffers {
 	validateAlphaOptions(dynamicTown, options);
 	const cityCount = dynamicTown.citiesDict.length / 2;
@@ -82,7 +82,6 @@ export function computeRawConePrecomputeCpu(
 
 	return {
 		...alphaSamples,
-		shape: options.shape,
 		coneLengthMeters: options.coneLengthMeters,
 		attenuationRadians: options.attenuationRadians,
 		rawConeRimEcef,
@@ -122,22 +121,16 @@ function selectConeAlpha(
 	dynamicTown: DynamicTownPrecompute,
 	cityIndex: number,
 	azimuthRadians: number,
-	options: Pick<RawConePrecomputeOptions, 'shape' | 'attenuationRadians'>,
+	options: Pick<RawConePrecomputeOptions, 'attenuationRadians'>,
 ): number {
 	const roadAlpha = dynamicTown.roadAlpha;
-	if (options.shape === 'road') {
-		return roadAlpha;
-	}
-	if (options.shape === 'fastest-terrestrial') {
-		return dynamicTown.cityFastestTerrestrialAlphaRadians[cityIndex];
-	}
+	const attenuationRadians = options.attenuationRadians ?? 0.2617993878;
 
 	const first = dynamicTown.citiesDict[cityIndex * 2];
 	const last = dynamicTown.citiesDict[cityIndex * 2 + 1];
 	if (first < 0 || last < first) {
 		return roadAlpha;
 	}
-	const attenuationRadians = options.attenuationRadians as number;
 	let infAzimuth = azimuthRadians - TWO_PI;
 	let infAlpha = roadAlpha;
 	let supAzimuth = azimuthRadians + TWO_PI;
@@ -186,22 +179,14 @@ function smoothstep01(t: number): number {
 
 function validateAlphaOptions(
 	dynamicTown: DynamicTownPrecompute,
-	options: Pick<RawConePrecomputeOptions, 'shape' | 'azimuthSampleCount' | 'attenuationRadians'>,
+	options: Pick<RawConePrecomputeOptions, 'azimuthSampleCount' | 'attenuationRadians'>,
 ): void {
-	if (!['road', 'fastest-terrestrial', 'complex'].includes(options.shape)) {
-		throw new RangeError('shape must be road, fastest-terrestrial, or complex');
-	}
 	if (!Number.isSafeInteger(options.azimuthSampleCount) || options.azimuthSampleCount < 3) {
 		throw new RangeError('azimuthSampleCount must be a safe integer greater than or equal to 3');
 	}
-	if (options.shape === 'complex') {
-		if (
-			!Number.isFinite(options.attenuationRadians) ||
-			(options.attenuationRadians as number) <= 0 ||
-			(options.attenuationRadians as number) > TWO_PI
-		) {
-			throw new RangeError('attenuationRadians must belong to ]0, 2 PI] for complex cones');
-		}
+	const attenuationRadians = options.attenuationRadians ?? 0.2617993878;
+	if (!Number.isFinite(attenuationRadians) || attenuationRadians <= 0 || attenuationRadians > TWO_PI) {
+		throw new RangeError('attenuationRadians must belong to ]0, 2 PI] for cone interpolation');
 	}
 	const cityCount = dynamicTown.citiesDict.length / 2;
 	if (

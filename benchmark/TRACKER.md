@@ -63,7 +63,7 @@ Ce document suit les évolutions techniques et les corrections nécessaires pour
   - `benchmark/reports/phase2-synthetic-cone-benchmark.latest.md` couvre le Phase 2 Playwright sur le dataset synthétique 5000 villes,
   - ces rapports ne sont pas des duplicats du tracker, ils servent de points de mesure datés.
 - **Générateur de dataset synthétique** : désormais porté dans `scripts/generate-synthetic-dataset.mjs` (Node-compatible). Il génère `benchmark/synthetic-dataset/` avec `cities.csv`, `countries.geojson`, `transport_modes.csv`, `transport_mode_speed.csv`, `transport_network.csv` et `population.csv`.
-- **Phase 2 Playwright (synthétique 5000 villes)** : le benchmark total `alphas -> final vertices` a été mesuré sur 5 années (2000, 2004, 2008, 2012, 2016) avec `neighborLimit=100`, `coneLengthMeters=4_000_000`, `azimuthSampleCount=360`, shape `complex`, restriction `country-and-cones`.
+- **Phase 2 Playwright (synthétique 5000 villes)** : le benchmark total `alphas -> final vertices` a été mesuré sur 5 années (2000, 2004, 2008, 2012, 2016) avec `neighborLimit=100`, `coneLengthMeters=4_000_000`, `azimuthSampleCount=360`, restriction `country-and-cones`.
   - Heuristique (stabilityLimit=32) : ~3.94 s en moyenne.
   - Exhaustif (stabilityLimit=360) : ~3.97 s en moyenne.
   - Les intersections ne dominent pas le temps total ici; `raw-cones` et `final-vertices` restent les postes principaux.

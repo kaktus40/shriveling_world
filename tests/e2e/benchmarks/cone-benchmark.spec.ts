@@ -30,7 +30,6 @@ interface ConeBenchmarkInputs {
 	readonly coneLengthMeters: number;
 	readonly sectorCount: number;
 	readonly neighborLimit: number;
-	readonly shape: string;
 	readonly restrictionMode: string;
 }
 
@@ -67,11 +66,11 @@ function formatMatrixDuration(value: number, fastest: number | null): string {
 function renderMarkdownReport(results: readonly ConeBenchmarkReport[]): string {
 	const lines: string[] = ['# Cone Pipeline Benchmark', ''];
 	lines.push('## Inputs', '');
-	lines.push('| Profile | Dataset | Cities | Edges | Dataset years | Tested years | Angular precision | Samples | Cone length (m) | Sector count | Neighbor limit | Shape | Restriction |');
-	lines.push('| --- | --- | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: | --- | --- |');
+	lines.push('| Profile | Dataset | Cities | Edges | Dataset years | Tested years | Angular precision | Samples | Cone length (m) | Sector count | Neighbor limit | Restriction |');
+	lines.push('| --- | --- | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: | --- |');
 	for (const r of results) {
 		const i = r.inputs;
-		lines.push(`| ${r.profile} | ${i.datasetKey} | ${i.cityCount} | ${i.edgeCount} | ${i.datasetYearCount} | ${i.testedYears.join(', ')} (${i.testedYearCount}) | ${i.angularPrecisionDeg}° | ${i.azimuthSampleCount} | ${i.coneLengthMeters} | ${i.sectorCount} | ${i.neighborLimit} | ${i.shape} | ${i.restrictionMode} |`);
+		lines.push(`| ${r.profile} | ${i.datasetKey} | ${i.cityCount} | ${i.edgeCount} | ${i.datasetYearCount} | ${i.testedYears.join(', ')} (${i.testedYearCount}) | ${i.angularPrecisionDeg}° | ${i.azimuthSampleCount} | ${i.coneLengthMeters} | ${i.sectorCount} | ${i.neighborLimit} | ${i.restrictionMode} |`);
 	}
 	lines.push('', '## Step Matrix', '');
 	lines.push(`| Step | ${results.map((result) => result.profile).join(' | ')} |`);
@@ -109,7 +108,7 @@ function renderMarkdownReport(results: readonly ConeBenchmarkReport[]): string {
 function makeBenchFn(body: string): string {
 	return `async ({ bUrl, dKey }) => {
 const im = (path) => import(new URL(path, bUrl).href);
-const { loadAppDataset } = await im('/src/lib/application/app/load-reduced-dataset.ts');
+const { loadAppDataset } = await im('/src/lib/application/app/dataset-loader.ts');
 const { computeCones, invalidateConeIntersectionCache } = await im('/src/lib/application/app/cone-finalization.ts');
 const { computeStaticTownPrecomputeCpu, computeDynamicTownPrecompute, computeRawConePrecomputeCpu } = await im('/src/lib/domain/precompute/index.ts');
 const { runCpuConeIntersectionStage } = await im('/src/lib/compute/cpu/cone.ts');
@@ -141,7 +140,6 @@ const buildBenchmarkInputs = (dataset, input) => ({
 	coneLengthMeters: input.coneLengthMeters,
 	sectorCount: BENCHMARK_SECTOR_COUNT,
 	neighborLimit: BENCHMARK_NEIGHBOR_LIMIT,
-	shape: input.shape,
 	restrictionMode: input.restrictionMode,
 });
 ${body}
@@ -167,7 +165,7 @@ const dataset = await loadAppDataset(dKey);
 steps.push({ name: 'dataset-load', durationMs: Math.round(performance.now() - loadStart) });
 invalidateConeIntersectionCache();
 const testedYears = resolveBenchmarkYears(dataset);
-const input = { preparedDataset: dataset, year: testedYears[0], testedYears, angularPrecisionDeg: BENCHMARK_ANGULAR_PRECISION_DEG, restrictionMode: 'country-and-cones', shape: 'road', coneLengthMeters: BENCHMARK_CONE_LENGTH_METERS, projectionStart: APP_DEFAULT_PROJECTION, projectionEnd: APP_DEFAULT_PROJECTION, projectionPercent: 50, projectionStartSettings: APP_DEFAULT_PROJECTION_SETTINGS, projectionEndSettings: APP_DEFAULT_PROJECTION_SETTINGS };
+const input = { preparedDataset: dataset, year: testedYears[0], testedYears, angularPrecisionDeg: BENCHMARK_ANGULAR_PRECISION_DEG, restrictionMode: 'country-and-cones', coneLengthMeters: BENCHMARK_CONE_LENGTH_METERS, projectionStart: APP_DEFAULT_PROJECTION, projectionEnd: APP_DEFAULT_PROJECTION, projectionPercent: 50, projectionStartSettings: APP_DEFAULT_PROJECTION_SETTINGS, projectionEndSettings: APP_DEFAULT_PROJECTION_SETTINGS };
 let stageStart = performance.now();
 const staticTown = computeStaticTownPrecomputeCpu(dataset, { sectorCount: BENCHMARK_SECTOR_COUNT, neighborLimit: BENCHMARK_NEIGHBOR_LIMIT });
 steps.push({ name: 'static-precompute', durationMs: Math.round(performance.now() - stageStart) });
@@ -176,7 +174,7 @@ for (const year of input.testedYears) {
 	const dynamicTown = computeDynamicTownPrecompute(dataset, staticTown, dataset.scientificTimeline).get(year)!;
 	addStepDuration(steps, 'dynamic-precompute', Math.round(performance.now() - stageStart));
 	stageStart = performance.now();
-	const rawCones = computeRawConePrecomputeCpu(staticTown, dynamicTown, { shape: input.shape, azimuthSampleCount: ${AZIMUTH_5DEG}, coneLengthMeters: input.coneLengthMeters });
+	const rawCones = computeRawConePrecomputeCpu(staticTown, dynamicTown, { azimuthSampleCount: ${AZIMUTH_5DEG}, coneLengthMeters: input.coneLengthMeters });
 	addStepDuration(steps, 'raw-cones', Math.round(performance.now() - stageStart));
 	stageStart = performance.now();
 	const intersections = runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown, 'oracle');
@@ -203,7 +201,7 @@ steps.push({ name: 'dataset-load', durationMs: Math.round(performance.now() - lo
 invalidateConeIntersectionCache();
 
 const testedYears = resolveBenchmarkYears(dataset);
-const input = { preparedDataset: dataset, year: testedYears[0], testedYears, angularPrecisionDeg: BENCHMARK_ANGULAR_PRECISION_DEG, restrictionMode: 'country-and-cones', shape: 'complex', coneLengthMeters: BENCHMARK_CONE_LENGTH_METERS, projectionStart: APP_DEFAULT_PROJECTION, projectionEnd: APP_DEFAULT_PROJECTION, projectionPercent: 50, projectionStartSettings: APP_DEFAULT_PROJECTION_SETTINGS, projectionEndSettings: APP_DEFAULT_PROJECTION_SETTINGS };
+const input = { preparedDataset: dataset, year: testedYears[0], testedYears, angularPrecisionDeg: BENCHMARK_ANGULAR_PRECISION_DEG, restrictionMode: 'country-and-cones', coneLengthMeters: BENCHMARK_CONE_LENGTH_METERS, projectionStart: APP_DEFAULT_PROJECTION, projectionEnd: APP_DEFAULT_PROJECTION, projectionPercent: 50, projectionStartSettings: APP_DEFAULT_PROJECTION_SETTINGS, projectionEndSettings: APP_DEFAULT_PROJECTION_SETTINGS };
 console.log('webgpu:cpu-oracle:start');
 const cpuDesc = await computeCones(input);
 console.log('webgpu:cpu-oracle:done');
@@ -227,7 +225,7 @@ if (!gl) { canvas.remove(); return { steps, cityCount: 0, azimuthSampleCount: ${
 
    for (const year of input.testedYears) {
     const yearDynamicTown = computeDynamicTownPrecompute(dataset, staticTown, dataset.scientificTimeline).get(year)!;
-   	const rawCpu = computeRawConePrecomputeCpu(staticTown, yearDynamicTown, { shape: input.shape, azimuthSampleCount: ${AZIMUTH_5DEG}, coneLengthMeters: input.coneLengthMeters, attenuationRadians: 0.2617993878 });
+		const rawCpu = computeRawConePrecomputeCpu(staticTown, yearDynamicTown, { azimuthSampleCount: ${AZIMUTH_5DEG}, coneLengthMeters: input.coneLengthMeters, attenuationRadians: 0.2617993878 });
    	stageStart = performance.now();
    	await coneEngine.dispatchCombinedRawFinal(rawCpu.rawConeRimEcef, yearDynamicTown.roadAlpha, yearDynamicTown.citiesDict, cityMatrices, finalUniforms);
    	addStepDuration(steps, 'combined-raw-final-dispatch-readback', Math.round(performance.now() - stageStart));
@@ -268,7 +266,7 @@ steps.push({ name: 'dataset-load', durationMs: Math.round(performance.now() - lo
 invalidateConeIntersectionCache();
 
 const testedYears = resolveBenchmarkYears(dataset);
-const input = { preparedDataset: dataset, year: testedYears[0], testedYears, angularPrecisionDeg: BENCHMARK_ANGULAR_PRECISION_DEG, restrictionMode: 'country-and-cones', shape: 'complex', coneLengthMeters: BENCHMARK_CONE_LENGTH_METERS, projectionStart: APP_DEFAULT_PROJECTION, projectionEnd: APP_DEFAULT_PROJECTION, projectionPercent: 50, projectionStartSettings: APP_DEFAULT_PROJECTION_SETTINGS, projectionEndSettings: APP_DEFAULT_PROJECTION_SETTINGS };
+const input = { preparedDataset: dataset, year: testedYears[0], testedYears, angularPrecisionDeg: BENCHMARK_ANGULAR_PRECISION_DEG, restrictionMode: 'country-and-cones', coneLengthMeters: BENCHMARK_CONE_LENGTH_METERS, projectionStart: APP_DEFAULT_PROJECTION, projectionEnd: APP_DEFAULT_PROJECTION, projectionPercent: 50, projectionStartSettings: APP_DEFAULT_PROJECTION_SETTINGS, projectionEndSettings: APP_DEFAULT_PROJECTION_SETTINGS };
 const cpuDesc = await computeCones(input);
 
 const canvas = document.createElement('canvas'); canvas.width = 1; canvas.height = 1;
@@ -279,7 +277,7 @@ if (!gl) { canvas.remove(); return { steps, cityCount: 0, azimuthSampleCount: ${
   const staticTown = computeStaticTownPrecomputeCpu(dataset, { sectorCount: BENCHMARK_SECTOR_COUNT, neighborLimit: BENCHMARK_NEIGHBOR_LIMIT });
   const dynamicTown = computeDynamicTownPrecompute(dataset, staticTown, dataset.scientificTimeline).get(input.year)!;
   const cityMatrices = packCityMatricesColumns(staticTown, dataset.cities.length);
-  const baseRawCpu = computeRawConePrecomputeCpu(staticTown, dynamicTown, { shape: input.shape, azimuthSampleCount: ${AZIMUTH_5DEG}, coneLengthMeters: input.coneLengthMeters, attenuationRadians: 0.2617993878 });
+	  const baseRawCpu = computeRawConePrecomputeCpu(staticTown, dynamicTown, { azimuthSampleCount: ${AZIMUTH_5DEG}, coneLengthMeters: input.coneLengthMeters, attenuationRadians: 0.2617993878 });
   const intersectionsCpu = runCpuConeIntersectionStage(staticTown, baseRawCpu, dynamicTown, 'oracle');
  const compactInvariants = (() => { const cc = dataset.cities.length; const nl = staticTown.overlapCandidates.length / cc; const inv = new Float32Array(cc * nl * 2); for (let a = 0; a < cc; a++) { for (let ni = 0; ni < nl; ni++) { const b = staticTown.overlapCandidates[a * nl + ni]; if (b === 0xffffffff) continue; const po = (a * cc + b) * 4; inv[(a * nl + ni) * 2] = staticTown.cityPairInvariants[po]; inv[(a * nl + ni) * 2 + 1] = staticTown.cityPairInvariants[po + 1]; } } return inv; })();
 
@@ -292,7 +290,7 @@ if (!gl) { canvas.remove(); return { steps, cityCount: 0, azimuthSampleCount: ${
  const cpuDesc = await computeCones(input);
   for (const year of input.testedYears) {
   	const yearDynamicTown = computeDynamicTownPrecompute(dataset, staticTown, dataset.scientificTimeline).get(year)!;
-  	const yearRawCpu = computeRawConePrecomputeCpu(staticTown, yearDynamicTown, { shape: input.shape, azimuthSampleCount: ${AZIMUTH_5DEG}, coneLengthMeters: input.coneLengthMeters, attenuationRadians: 0.2617993878 });
+	  const yearRawCpu = computeRawConePrecomputeCpu(staticTown, yearDynamicTown, { azimuthSampleCount: ${AZIMUTH_5DEG}, coneLengthMeters: input.coneLengthMeters, attenuationRadians: 0.2617993878 });
    	const compactInvariants = (() => { const cc = dataset.cities.length; const nl = staticTown.overlapCandidates.length / cc; const inv = new Float32Array(cc * nl * 2); for (let a = 0; a < cc; a++) { for (let ni = 0; ni < nl; ni++) { const b = staticTown.overlapCandidates[a * nl + ni]; if (b === 0xffffffff) continue; const po = (a * cc + b) * 4; inv[(a * nl + ni) * 2] = staticTown.cityPairInvariants[po]; inv[(a * nl + ni) * 2 + 1] = staticTown.cityPairInvariants[po + 1]; } } return inv; })();
    	let stageStart = performance.now();
    	await coneEngine.prepareConeIntersections(dataset.cities.length, ${AZIMUTH_5DEG}, staticTown.overlapCandidates.length / dataset.cities.length);
@@ -358,7 +356,7 @@ steps.push({ name: 'dataset-load', durationMs: Math.round(performance.now() - lo
 invalidateConeIntersectionCache();
 
 const testedYears = resolveBenchmarkYears(dataset);
-const input = { preparedDataset: dataset, year: testedYears[0], testedYears, angularPrecisionDeg: BENCHMARK_ANGULAR_PRECISION_DEG, restrictionMode: 'country-and-cones', shape: 'complex', coneLengthMeters: BENCHMARK_CONE_LENGTH_METERS, projectionStart: APP_DEFAULT_PROJECTION, projectionEnd: APP_DEFAULT_PROJECTION, projectionPercent: 50, projectionStartSettings: APP_DEFAULT_PROJECTION_SETTINGS, projectionEndSettings: APP_DEFAULT_PROJECTION_SETTINGS };
+const input = { preparedDataset: dataset, year: testedYears[0], testedYears, angularPrecisionDeg: BENCHMARK_ANGULAR_PRECISION_DEG, restrictionMode: 'country-and-cones', coneLengthMeters: BENCHMARK_CONE_LENGTH_METERS, projectionStart: APP_DEFAULT_PROJECTION, projectionEnd: APP_DEFAULT_PROJECTION, projectionPercent: 50, projectionStartSettings: APP_DEFAULT_PROJECTION_SETTINGS, projectionEndSettings: APP_DEFAULT_PROJECTION_SETTINGS };
 const cpuDesc = await computeCones(input);
 
 const canvas = document.createElement('canvas'); canvas.width = 1; canvas.height = 1;
@@ -379,7 +377,7 @@ const cityMatrices = packCityMatricesColumns(staticTown, dataset.cities.length);
 
   for (const year of input.testedYears) {
  	const yearDynamicTown = computeDynamicTownPrecompute(dataset, staticTown, dataset.scientificTimeline).get(year)!;
- 	const yearRawCpu = computeRawConePrecomputeCpu(staticTown, yearDynamicTown, { shape: input.shape, azimuthSampleCount: ${AZIMUTH_5DEG}, coneLengthMeters: input.coneLengthMeters });
+	  const yearRawCpu = computeRawConePrecomputeCpu(staticTown, yearDynamicTown, { azimuthSampleCount: ${AZIMUTH_5DEG}, coneLengthMeters: input.coneLengthMeters });
    	stageStart = performance.now();
    	await coneEngine.dispatchCombinedRawFinal(yearRawCpu.rawConeRimEcef, defaultTRestriction, co.tCones, cityMatrices, finalUniforms);
    	addStepDuration(steps, 'combined-raw-final-dispatch-readback', Math.round(performance.now() - stageStart));
@@ -392,7 +390,7 @@ const uvComponentError = (cpu, gpu, wrapLongitude) => {
 	return wrapLongitude ? Math.min(d, 1 - d) : d;
 };
 const finalGpuOutput = gpuOutputs[gpuOutputs.length - 1];
-const finalCpuOutput = computeRawConePrecomputeCpu(staticTown, dynamicTown, { shape: input.shape, azimuthSampleCount: ${AZIMUTH_5DEG}, coneLengthMeters: input.coneLengthMeters, attenuationRadians: 0.2617993878 });
+	 const finalCpuOutput = computeRawConePrecomputeCpu(staticTown, dynamicTown, { azimuthSampleCount: ${AZIMUTH_5DEG}, coneLengthMeters: input.coneLengthMeters, attenuationRadians: 0.2617993878 });
 for (let ci = 0; ci < dataset.cities.length; ci++) {
 	for (let k = 0; k < ${AZIMUTH_5DEG} * 4; k++) {
 		const cpuVal = finalCpuOutput.rawConeRimEcef[ci * ${AZIMUTH_5DEG} * 4 + k] ?? 0;
@@ -419,7 +417,7 @@ steps.push({ name: 'dataset-load', durationMs: Math.round(performance.now() - lo
 invalidateConeIntersectionCache();
 
 const testedYears = resolveBenchmarkYears(dataset);
-const input = { preparedDataset: dataset, year: testedYears[0], testedYears, angularPrecisionDeg: BENCHMARK_ANGULAR_PRECISION_DEG, restrictionMode: 'country-and-cones', shape: 'complex', coneLengthMeters: BENCHMARK_CONE_LENGTH_METERS, projectionStart: APP_DEFAULT_PROJECTION, projectionEnd: APP_DEFAULT_PROJECTION, projectionPercent: 50, projectionStartSettings: APP_DEFAULT_PROJECTION_SETTINGS, projectionEndSettings: APP_DEFAULT_PROJECTION_SETTINGS };
+const input = { preparedDataset: dataset, year: testedYears[0], testedYears, angularPrecisionDeg: BENCHMARK_ANGULAR_PRECISION_DEG, restrictionMode: 'country-and-cones', coneLengthMeters: BENCHMARK_CONE_LENGTH_METERS, projectionStart: APP_DEFAULT_PROJECTION, projectionEnd: APP_DEFAULT_PROJECTION, projectionPercent: 50, projectionStartSettings: APP_DEFAULT_PROJECTION_SETTINGS, projectionEndSettings: APP_DEFAULT_PROJECTION_SETTINGS };
 const cpuDesc = await computeCones(input);
 
 const staticTown = computeStaticTownPrecomputeCpu(dataset, { sectorCount: BENCHMARK_SECTOR_COUNT, neighborLimit: BENCHMARK_NEIGHBOR_LIMIT });
@@ -520,7 +518,7 @@ const dataset = await loadAppDataset('${PARITY_DATASET_KEY}');
 steps.push({ name: 'dataset-load', durationMs: Math.round(performance.now() - loadStart) });
 invalidateConeIntersectionCache();
 const testedYears = dataset.yearValues.slice(Math.max(0, dataset.yearValues.length - ${PARITY_YEAR_COUNT}));
-const input = { preparedDataset: dataset, year: testedYears[0], testedYears, angularPrecisionDeg: ${BENCHMARK_ANGULAR_PRECISION_DEG}, restrictionMode: 'country-and-cones', shape: 'complex', coneLengthMeters: ${BENCHMARK_CONE_LENGTH_METERS}, projectionStart: APP_DEFAULT_PROJECTION, projectionEnd: APP_DEFAULT_PROJECTION, projectionPercent: 50, projectionStartSettings: APP_DEFAULT_PROJECTION_SETTINGS, projectionEndSettings: APP_DEFAULT_PROJECTION_SETTINGS };
+const input = { preparedDataset: dataset, year: testedYears[0], testedYears, angularPrecisionDeg: ${BENCHMARK_ANGULAR_PRECISION_DEG}, restrictionMode: 'country-and-cones', coneLengthMeters: ${BENCHMARK_CONE_LENGTH_METERS}, projectionStart: APP_DEFAULT_PROJECTION, projectionEnd: APP_DEFAULT_PROJECTION, projectionPercent: 50, projectionStartSettings: APP_DEFAULT_PROJECTION_SETTINGS, projectionEndSettings: APP_DEFAULT_PROJECTION_SETTINGS };
 console.log('parity:webgl2:start');
 const cpuDesc = await computeCones(input);
 console.log('parity:webgl2:cpu-done');
@@ -532,25 +530,25 @@ const { WebGl2ConeGpuEngine } = await im('/src/lib/compute/backends/webgl2-cone.
 const staticTown = computeStaticTownPrecomputeCpu(dataset, { sectorCount: ${BENCHMARK_SECTOR_COUNT}, neighborLimit: ${BENCHMARK_NEIGHBOR_LIMIT} });
   const dynamicTown = computeDynamicTownPrecompute(dataset, staticTown, dataset.scientificTimeline).get(input.year)!;
  const cityMatrices = packCityMatricesColumns(staticTown, dataset.cities.length);
- const coneEngine = new WebGl2ConeGpuEngine(null, gl);
- let stageStart = performance.now();
- await coneEngine.prepareCombinedRawFinal(dataset.cities.length, ${PARITY_AZIMUTH_SAMPLE_COUNT}, input.coneLengthMeters);
- addStepDuration(steps, 'combined-raw-final-prepare', Math.round(performance.now() - stageStart));
- const rawCpu = computeRawConePrecomputeCpu(staticTown, dynamicTown, { shape: input.shape, azimuthSampleCount: ${AZIMUTH_5DEG}, coneLengthMeters: input.coneLengthMeters, attenuationRadians: 0.2617993878 });
+  const coneEngine = new WebGl2ConeGpuEngine(null, gl);
+  let stageStart = performance.now();
+  await coneEngine.prepareCombinedRawFinal(dataset.cities.length, ${PARITY_AZIMUTH_SAMPLE_COUNT}, input.coneLengthMeters);
+  addStepDuration(steps, 'combined-raw-final-prepare', Math.round(performance.now() - stageStart));
+	 const rawCpu = computeRawConePrecomputeCpu(staticTown, dynamicTown, { azimuthSampleCount: ${PARITY_AZIMUTH_SAMPLE_COUNT}, coneLengthMeters: input.coneLengthMeters, attenuationRadians: 0.2617993878 });
 	const finalUniforms = { cityCount: dataset.cities.length, azimuthSampleCount: ${PARITY_AZIMUTH_SAMPLE_COUNT}, restrictionMode: 3, projectionStart: input.projectionStart, projectionEnd: input.projectionEnd, projectionPercent: input.projectionPercent, projectionStartSettings: input.projectionStartSettings, projectionEndSettings: input.projectionEndSettings };
 	const rayCount = dataset.cities.length * ${PARITY_AZIMUTH_SAMPLE_COUNT};
 	const defaultTRestriction = new Float32Array(rayCount).fill(Math.PI * 6371000);
 	let gpuOutput = null;
  for (const year of input.testedYears) {
 	const yearDynamicTown = computeDynamicTownPrecompute(dataset, staticTown, dataset.scientificTimeline).get(year)!;
-	const yearRawCpu = computeRawConePrecomputeCpu(staticTown, yearDynamicTown, { shape: input.shape, azimuthSampleCount: ${AZIMUTH_5DEG}, coneLengthMeters: input.coneLengthMeters, attenuationRadians: 0.2617993878 });
-  	const compactInvariants = (() => { const cc = dataset.cities.length; const nl = staticTown.overlapCandidates.length / cc; const inv = new Float32Array(cc * nl * 2); for (let a = 0; a < cc; a++) { for (let ni = 0; ni < nl; ni++) { const b = staticTown.overlapCandidates[a * nl + ni]; if (b === 0xffffffff) continue; const po = (a * cc + b) * 4; inv[(a * nl + ni) * 2] = staticTown.cityPairInvariants[po]; inv[(a * nl + ni) * 2 + 1] = staticTown.cityPairInvariants[po + 1]; } } return inv; })();
-  	let stageStart = performance.now();
-  	await coneEngine.prepareConeIntersections(dataset.cities.length, ${AZIMUTH_5DEG}, staticTown.overlapCandidates.length / dataset.cities.length);
-  	addStepDuration(steps, 'intersections-prepare', Math.round(performance.now() - stageStart));
-  	stageStart = performance.now();
-  	const co = await coneEngine.dispatchConeIntersections(cityMatrices, yearRawCpu.rawConeRimEcef, staticTown.overlapCandidates, staticTown.overlapCandidateCounts, compactInvariants);
-  	addStepDuration(steps, 'intersections-dispatch-readback', Math.round(performance.now() - stageStart));
+		const yearRawCpu = computeRawConePrecomputeCpu(staticTown, yearDynamicTown, { azimuthSampleCount: ${AZIMUTH_5DEG}, coneLengthMeters: input.coneLengthMeters, attenuationRadians: 0.2617993878 });
+	   	const compactInvariants = (() => { const cc = dataset.cities.length; const nl = staticTown.overlapCandidates.length / cc; const inv = new Float32Array(cc * nl * 2); for (let a = 0; a < cc; a++) { for (let ni = 0; ni < nl; ni++) { const b = staticTown.overlapCandidates[a * nl + ni]; if (b === 0xffffffff) continue; const po = (a * cc + b) * 4; inv[(a * nl + ni) * 2] = staticTown.cityPairInvariants[po]; inv[(a * nl + ni) * 2 + 1] = staticTown.cityPairInvariants[po + 1]; } } return inv; })();
+	   	let stageStart = performance.now();
+	   	await coneEngine.prepareConeIntersections(dataset.cities.length, ${AZIMUTH_5DEG}, staticTown.overlapCandidates.length / dataset.cities.length);
+	   	addStepDuration(steps, 'intersections-prepare', Math.round(performance.now() - stageStart));
+	   	stageStart = performance.now();
+	   	const co = await coneEngine.dispatchConeIntersections(cityMatrices, yearRawCpu.rawConeRimEcef, staticTown.overlapCandidates, staticTown.overlapCandidateCounts, compactInvariants);
+	   	addStepDuration(steps, 'intersections-dispatch-readback', Math.round(performance.now() - stageStart));
 	 	stageStart = performance.now();
 		const currentGpuOutput = await coneEngine.dispatchCombinedRawFinal(yearRawCpu.rawConeRimEcef, defaultTRestriction, co.tCones, cityMatrices, finalUniforms);
 		if (!gpuOutput) gpuOutput = currentGpuOutput;
@@ -574,7 +572,7 @@ const staticTown = computeStaticTownPrecomputeCpu(dataset, { sectorCount: ${BENC
 		}
 	}
 	let maxRawRimError = 0;
-	const finalRawCpu = computeRawConePrecomputeCpu(staticTown, dynamicTown, { shape: input.shape, azimuthSampleCount: ${PARITY_AZIMUTH_SAMPLE_COUNT}, coneLengthMeters: input.coneLengthMeters, attenuationRadians: 0.2617993878 });
+	 const finalRawCpu = computeRawConePrecomputeCpu(staticTown, dynamicTown, { azimuthSampleCount: ${PARITY_AZIMUTH_SAMPLE_COUNT}, coneLengthMeters: input.coneLengthMeters, attenuationRadians: 0.2617993878 });
 	for (let ci = 0; ci < dataset.cities.length; ci++) {
 		for (let k = 0; k < ${PARITY_AZIMUTH_SAMPLE_COUNT} * 4; k++) {
 			const cpuVal = finalRawCpu.rawConeRimEcef[ci * ${PARITY_AZIMUTH_SAMPLE_COUNT} * 4 + k] ?? 0;

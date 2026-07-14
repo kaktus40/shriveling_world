@@ -75,7 +75,7 @@ an input changes.
 | year / yearly dynamic state | `raw-cones-precompute` | Reuse the persistent runtime and the yearly dynamic cache prepared by `dynamic-town-precompute`, then replay raw cones and downstream stages. The route-level runtime should already be prewarmed so this replay only refreshes uniforms / textures and does not recreate Babylon or the compute session. |
 | annual ciseled rim cache hit | `final-cones-precompute` | If the warmed annual rim already exists, inject it into `final-cones` and skip the expensive ciseled pass; otherwise, run `cone-intersections-precompute` on demand and populate the cache in background for future year reuse. |
 | annual curve cache hit | `final-curves-precompute` | If the warmed annual curve prerequisites already exist, inject them into `final-curves`; otherwise, rebuild the yearly curve prerequisites on demand and keep the cache warm in background. |
-| raw cone shape / sample count / length / attenuation | `raw-cones-precompute` | Raw cone buffers change, so intersection, final geometry and curves depending on those outputs must be replayed. |
+| raw-cone sample count / length / attenuation | `raw-cones-precompute` | Raw cone buffers change, so intersection, final geometry and curves depending on those outputs must be replayed. |
 | cone intersection strategy / alpha heuristic | `cone-intersections-precompute` | Keep the same runtime, replay the ciseled / intersection stage and downstream outputs. |
 | shared final cone restriction mode (`raw`, `country-only`, `cones-only`, `country-and-cones`) | `final-cones-precompute` | The final cone emission stage chooses one global restriction mode for all cones in the frame: no restriction, only country clipping, only cone-vs-cone clipping, or both. This parameter does not rebuild the upstream caches; it only replays the final emission path and the dependent render buffers. |
 | country boundary enable / boundary limit flag | `final-cones-precompute` then `final-countries` | The country clipping decision is applied at final emission time; the country layer can be replayed independently once the final country contract is available and its vertex positions are already ready for Babylon. Stable triangle indices and UVs are not recomputed here. |
@@ -120,7 +120,7 @@ As long as the route remains mounted:
   render canvas itself, otherwise the viewport can self-sabotage its own
   context creation.
 - WebGL2 final emission stages currently converge on the same MRT fragment
-  shader shape. This makes the country pass a valid reference for the future
+  shader contract. This makes the country pass a valid reference for the future
   cone and curve passes, but the CPU readback remains the bottleneck to watch.
 
 ## Runtime Notes

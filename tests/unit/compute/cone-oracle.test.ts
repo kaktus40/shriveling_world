@@ -107,7 +107,6 @@ describe('cone CPU oracle pipeline', () => {
 
 	it('computes alpha samples for all cities', () => {
 		const alphaSamples = computeConeAlphaSamplesCpu(dynamicTown, {
-			shape: 'road',
 			azimuthSampleCount: 36,
 			attenuationRadians: Math.PI / 2,
 		});
@@ -124,7 +123,6 @@ describe('cone CPU oracle pipeline', () => {
 			cityFastestTerrestrialAlphaRadians: new Float32Array([0.42, 0.42, 0.42]),
 		};
 		const alphaSamples = computeConeAlphaSamplesCpu(noLinkDynamicTown, {
-			shape: 'complex',
 			azimuthSampleCount: 12,
 			attenuationRadians: Math.PI / 4,
 		});
@@ -155,7 +153,6 @@ describe('cone CPU oracle pipeline', () => {
 			cityFastestTerrestrialAlphaRadians: new Float32Array([fastAlpha]),
 		};
 		const alphaSamples = computeConeAlphaSamplesCpu(seamDynamicTown, {
-			shape: 'complex',
 			azimuthSampleCount: 36,
 			attenuationRadians: Math.PI / 3,
 		});
@@ -166,14 +163,12 @@ describe('cone CPU oracle pipeline', () => {
 
 	it('produces raw cone rims in ECEF', () => {
 		const rawCones = computeRawConePrecomputeCpu(staticTown, dynamicTown, {
-			shape: 'road',
 			azimuthSampleCount: 36,
 			coneLengthMeters: 500_000,
 		});
 		expect(rawCones.cityCount).toBe(3);
 		expect(rawCones.azimuthSampleCount).toBe(36);
 		expect(rawCones.rawConeRimEcef).toHaveLength(3 * 36 * 4);
-		expect(rawCones.shape).toBe('road');
 		const summitX = staticTown.cityNed2EcefMatrices[12];
 		const summitY = staticTown.cityNed2EcefMatrices[13];
 		const summitZ = staticTown.cityNed2EcefMatrices[14];
@@ -188,7 +183,6 @@ describe('cone CPU oracle pipeline', () => {
 
 	it('produces oracle intersections via dispatcher', () => {
 		const rawCones = computeRawConePrecomputeCpu(staticTown, dynamicTown, {
-			shape: 'road',
 			azimuthSampleCount: 36,
 			coneLengthMeters: 500_000,
 		});
@@ -201,7 +195,6 @@ describe('cone CPU oracle pipeline', () => {
 
 	it('produces final cone geometry with UVs', () => {
 		const rawCones = computeRawConePrecomputeCpu(staticTown, dynamicTown, {
-			shape: 'road',
 			azimuthSampleCount: 36,
 			coneLengthMeters: 500_000,
 		});
@@ -236,7 +229,6 @@ describe('cone intersection oracle vs heuristics', () => {
 
 	function runOracle(azimuthSampleCount: number) {
 		const rawCones = computeRawConePrecomputeCpu(staticTown, dynamicTown, {
-			shape: 'complex',
 			azimuthSampleCount,
 			coneLengthMeters: 500_000,
 			attenuationRadians: Math.PI / 2,

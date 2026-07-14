@@ -53,7 +53,6 @@ export type FinalConeRestrictionMode =
 
 /** Country geometry output ready for Babylon adapters. */
 export interface FinalCountries {
-	readonly datasetKey: string;
 	readonly projection: ProjectionPair;
 	readonly extrusionHeightMeters: number;
 	readonly countryVertexPositions: Float32Array;
@@ -118,12 +117,7 @@ export const CITY_NED2ECEF_MATRIX_STRIDE = 16;
 export const CITY_PAIR_INVARIANT_STRIDE = 4;
 export const UNUSED_INDEX = 0xffffffff;
 
-/// CPU Oracle Types ///
-
-export type ConeShape = 'road' | 'fastest-terrestrial' | 'complex';
-
 export interface RawConePrecomputeOptions {
-	readonly shape: ConeShape;
 	readonly azimuthSampleCount: number;
 	readonly coneLengthMeters: number;
 	readonly attenuationRadians?: number;
@@ -136,7 +130,6 @@ export interface ConeAlphaSampleBuffers {
 }
 
 export interface RawConePrecompute extends ConeAlphaSampleBuffers {
-	readonly shape: ConeShape;
 	readonly coneLengthMeters: number;
 	readonly attenuationRadians?: number;
 	readonly rawConeRimEcef: Float32Array;

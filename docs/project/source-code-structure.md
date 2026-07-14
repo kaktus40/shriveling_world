@@ -97,9 +97,8 @@ surface.
 
 | Fichier | Rôle |
 | --- | --- |
-| `datasets.ts` | Fournit le dataset réduit de validation et son precompute. |
 | `index.ts` | Reexporte les helpers app. |
-| `load-reduced-dataset.ts` | Charge le dataset réduit avec progression explicite. |
+| `dataset-loader.ts` | Charge les datasets de l'application avec progression explicite. |
 | `runtime.ts` | Encapsule le cycle de vie du runtime persistant de la page application. |
 
 ### `src/lib/application/workspace/`
@@ -169,7 +168,6 @@ et le viewport secondaire de mesure.
 | `AppCityPreviewPanel.svelte` | Affiche les villes preparees et leurs coordonnees de reference. |
 | `AppDatasetStatusCard.svelte` | Affiche l'etat persistant du dataset charge et les actions associées. |
 | `AppDatasetSummaryModal.svelte` | Resume le contenu du dataset charge et l'etat du warming apres chargement. |
-| `AppLandingState.svelte` | Affiche l'etat minimal de la page application avant chargement de dataset. |
 | `AppLoadingModal.svelte` | Affiche les etapes detaillees du chargement de dataset. |
 | `AppMeasurementPanel.svelte` | Affiche et pilote les outils de mesure 3D. |
 | `AppMeasurementViewport.svelte` | Rend le viewport secondaire dedie aux mesures. |

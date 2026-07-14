@@ -22,7 +22,7 @@ test('cone intersections WebGPU probe', async ({ page }) => {
 		try {
 			const {
 				loadAppDataset,
-			} = await import('/src/lib/application/app/load-reduced-dataset.ts');
+			} = await import('/src/lib/application/app/dataset-loader.ts');
 			const { createBabylonEngine } = await import('/src/lib/compute/backends/engine-factory.ts');
 			const { WebGpuConeGpuEngine } = await import('/src/lib/compute/backends/webgpu-cone.ts');
 			const {
@@ -34,7 +34,7 @@ test('cone intersections WebGPU probe', async ({ page }) => {
 			const { packCityMatricesColumns } = await import('/src/lib/compute/shared/final-cone-geometry.ts');
 
 			addPhase('dataset-load:start');
-			const dataset = await loadAppDataset('demo-reduced');
+			const dataset = await loadAppDataset('World_1M');
 			addPhase('dataset-load:done');
 
 			const year = dataset.yearValues[0] ?? 0;
@@ -44,7 +44,6 @@ test('cone intersections WebGPU probe', async ({ page }) => {
 			if (!dynamicTown) throw new Error(`Missing dynamic town for year ${year}`);
 			const azimuthSampleCount = 18;
 			const rawCones = computeRawConePrecomputeCpu(staticTown, dynamicTown, {
-				shape: 'complex',
 				azimuthSampleCount,
 				coneLengthMeters: 400_000,
 				attenuationRadians: 0.2617993878,
@@ -79,7 +78,7 @@ test('cone intersections WebGPU probe', async ({ page }) => {
  				]);
 				const coneEngine = new WebGpuConeGpuEngine(handle.engine);
 				addPhase('raw-prepare:start');
-				const rawCpu = computeRawConePrecomputeCpu(staticTown, dynamicTown, { shape: 'complex', azimuthSampleCount, coneLengthMeters: 400_000, attenuationRadians: 0.2617993878 });
+				const rawCpu = computeRawConePrecomputeCpu(staticTown, dynamicTown, { azimuthSampleCount, coneLengthMeters: 400_000, attenuationRadians: 0.2617993878 });
 				await coneEngine.prepareCombinedRawFinal(dataset.cities.length, azimuthSampleCount);
 				addPhase('raw-prepare:done');
 				addPhase('intersections-prepare:start');

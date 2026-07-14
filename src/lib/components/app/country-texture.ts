@@ -1,9 +1,8 @@
 import type GeoJSON from 'geojson';
-import { DynamicTexture, StandardMaterial } from '@babylonjs/core';
+import { DynamicTexture } from '@babylonjs/core';
 
 type BabylonScene = import('@babylonjs/core/scene').Scene;
 type BabylonDynamicTexture = import('@babylonjs/core/Materials/Textures/dynamicTexture').DynamicTexture;
-type BabylonStandardMaterial = import('@babylonjs/core/Materials/standardMaterial').StandardMaterial;
 
 /** Options used to size a raster texture derived from country GeoJSON data. */
 export interface CountryTextureOptions {
@@ -17,11 +16,6 @@ export interface CountryTextureMixOptions {
 	readonly mixRatio?: number;
 	readonly width?: number;
 	readonly height?: number;
-}
-
-/** Options used to build the standalone country boundary material. */
-export interface BoundaryMaterialOptions {
-	readonly mixRatio?: number;
 }
 
 function clamp01(value: number): number {
@@ -374,59 +368,6 @@ export async function createCountrySyntheticTexture(
 	earthMapTexture.dispose();
 	boundaryOverlayTexture.dispose();
 	return compositeTexture;
-}
-
-/** Creates a mixed earth-map and country-boundary texture for Babylon country meshes. */
-export async function createCountryTextureMix(
-	scene: BabylonScene,
-	geojson: GeoJSON.FeatureCollection,
-	options: CountryTextureMixOptions = {},
-): Promise<BabylonDynamicTexture> {
-	const {
-		earthMapUrl = '/assets/earthmap4k.jpg',
-		height = 1024,
-		mixRatio = 0.42,
-		width = 2048,
-	} = options;
-	const earthMapTexture = await createEarthMapTexture(scene, earthMapUrl, { width, height });
-	const boundaryTexture = await createCountryBoundaryTexture(scene, geojson, { width, height });
-	const { DynamicTexture } = await import('@babylonjs/core/Materials/Textures/dynamicTexture');
-	const mixedTexture = new DynamicTexture('app-country-mix-texture', { width, height }, scene, false);
-	const context = mixedTexture.getContext() as unknown as CanvasRenderingContext2D;
-
-	context.clearRect(0, 0, width, height);
-	context.globalAlpha = clamp01(1 - mixRatio);
-	context.drawImage(earthMapTexture.getContext().canvas as unknown as HTMLCanvasElement, 0, 0, width, height);
-	context.globalAlpha = clamp01(mixRatio);
-	context.drawImage(boundaryTexture.getContext().canvas as unknown as HTMLCanvasElement, 0, 0, width, height);
-	context.globalAlpha = 1;
-	mixedTexture.update(false);
-	earthMapTexture.dispose();
-	boundaryTexture.dispose();
-	return mixedTexture;
-}
-
-/** Creates the boundary texture/material used as an overlay for colored countries. */
-export async function createCountryBoundaryMaterial(
-	scene: BabylonScene,
-	geojson: GeoJSON.FeatureCollection,
-	options: BoundaryMaterialOptions = {},
-): Promise<BabylonStandardMaterial> {
-	const width = 2048;
-	const height = 1024;
-	const texture = new DynamicTexture('countryTextures', { height, width }, scene, false);
-	const context = texture.getContext() as unknown as CanvasRenderingContext2D;
-	drawBoundaryMaterialTexture(context, geojson, width, height);
-	texture.update(false);
-
-	const countriesMaterial = new StandardMaterial('countryBoundaries', scene);
-	countriesMaterial.diffuseTexture = texture;
-	countriesMaterial.emissiveTexture = texture;
-	countriesMaterial.alpha = 1;
-	countriesMaterial.transparencyMode = 1;
-	countriesMaterial.backFaceCulling = false;
-	countriesMaterial.freeze();
-	return countriesMaterial;
 }
 
 /** Creates a transparent boundary overlay texture with white/black outline. */
