@@ -75,11 +75,11 @@ Box: computeDynamicTownPrecompute (CPU)
 - Usage: downstream raw-cones, annual timeline, and intersection stages
 
 ----
-Stage 4 — Raw-cone sampling (CPU / GPU)
+Stage 4 — Raw-cone sampling (GPU)
 
-Box: computeRawConePrecomputeCpu (CPU)
+Box: buildRawConePrecomputeFixture (test fixture) / GPU raw-cone pass
 - Phrase: Échantillonne alphas par azimut pour chaque ville et calcule positions brutes de bords de cône (raw rim) en ECEF.
-- Prototype: computeRawConePrecomputeCpu(staticTown, dynamicTown, options): RawConePrecompute
+- Prototype: buildRawConePrecomputeFixture(staticTown, dynamicTown, options): RawConePrecompute
 - Entrées:
   - staticTown buffers (matrices)
   - dynamicTown (alphas, link ranges)

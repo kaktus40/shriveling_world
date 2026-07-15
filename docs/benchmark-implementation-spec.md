@@ -1,6 +1,6 @@
 # Spécifications Techniques : Benchmark du Pipeline de Cônes
 
-Ce document définit l'implémentation complète du système de benchmark pour le pipeline de calcul des cônes. L'objectif est de valider la **conformité numérique (parité)** et la **performance** des implémentations GPU (WebGPU, WebGL2) par rapport à la référence historique.
+Ce document définit l'implémentation complète du système de benchmark pour le pipeline de calcul des cônes. L'objectif est de valider la **cohérence numérique** et la **performance** des implémentations GPU (WebGPU, WebGL2) sans oracle CPU dédié.
 
 ## 1. Environnement d'Exécution
 - **Orchestrateur** : Node.js (CLI).
@@ -28,24 +28,24 @@ Le benchmark est structuré en trois phases.
   - Distribution aléatoire des positions et des poids.
 - **Attendus** : Fichiers déposés dans `benchmark/synthetic-dataset/`.
 
-### Phase 1 : Validation de Parité (Conformité)
-**But** : Vérifier que le GPU produit les mêmes résultats que le CPU pour une configuration unique.
+### Phase 1 : Validation de Cohérence
+**But** : Vérifier que les backends GPU produisent des résultats cohérents entre eux pour une configuration unique.
 **Config Fixe** : `{ neighborLimit: 32, year: 2000, coneLengthMeters: 4_000_000, stabilityLimit: 32 }`.
 
 #### Séquence de calcul et contrats de données :
-L'implémentation doit suivre strictement cet ordre. Chaque étape GPU doit être comparée à son équivalent CPU.
+L'implémentation doit suivre strictement cet ordre. Chaque étape GPU doit être comparée à la sortie de l'autre backend GPU disponible, ou validée par une fixture de test dédiée quand aucun oracle runtime n'existe.
 
-| Étape | Fonction CPU à utiliser | Entrée GPU | Sortie GPU (Buffer) | Attendu (Parité) |
+| Étape | Référence | Entrée GPU | Sortie GPU (Buffer) | Attendu |
 | :--- | :--- | :--- | :--- | :--- |
 | **1. Static Town** | `computeStaticTownPrecomputeCpu` | Dataset | `cityNed2EcefMatrices`, `overlapCandidates` | N/A (Input GPU) |
 | **2. Dynamic Town** | `computeDynamicTownPrecompute` | StaticTown + timeline | `citiesDict`, `cityLinks` | N/A (Input GPU) |
-| **3. Raw Cones** | `computeRawConePrecomputeCpu` | Static + Dynamic | `rawConeRimEcef` (Float32) | $\text{CPU}_{\text{raw}} \approx \text{GPU}_{\text{raw}}$ |
-| **4. Intersections** | `computeConeIntersectionReferenceCpu` | Static + RawRim | `tCones` (Float32) | $\text{CPU}_{\text{t}} \approx \text{GPU}_{\text{t}}$ |
-| **5. Final Cones** | `computeFinalConesPrecomputeCpu` | tCones + RawRim + Static | `finalConeGeometry` (Float32) | $\text{CPU}_{\text{final}} \approx \text{GPU}_{\text{final}}$ |
+| **3. Raw Cones** | Fixture de test | Static + Dynamic | `rawConeRimEcef` (Float32) | Cohérence WebGL2/WebGPU |
+| **4. Intersections** | Backend GPU opposé | Static + RawRim | `tCones` (Float32) | Cohérence WebGL2/WebGPU |
+| **5. Final Cones** | Backend GPU opposé | tCones + RawRim + Static | `finalConeGeometry` (Float32) | Cohérence WebGL2/WebGPU |
 
-**Règle de Parité** : 
+**Règle de Cohérence** : 
 - Comparaison élément par élément.
-- Verdict `PASS` si $\max(| \text{CPU}_i - \text{GPU}_i |) < 1e-4$.
+- Verdict `PASS` si l'écart entre les deux backends GPU reste sous la tolérance fixée.
 
 **Mode Debug (Optionnel)** :
 Si `debug: true`, le pipeline GPU doit extraire et retourner des buffers supplémentaires pour analyse :
@@ -73,8 +73,6 @@ Le développeur doit reprendre les fonctions suivantes sans les modifier pour ga
 ### 📁 Références de précompute
 - **Static Town** : `src/lib/domain/precompute/static-town-cpu.ts` $\rightarrow$ `computeStaticTownPrecomputeCpu()`
 - **Dynamic Town** : `src/lib/domain/precompute/dynamic-town-cpu.ts` $\rightarrow$ `computeDynamicTownPrecompute()`
-- **Raw Cones** : `src/lib/domain/precompute/raw-cone-cpu.ts` $\rightarrow$ `computeRawConePrecomputeCpu()`
-- **Intersections** : `src/lib/domain/precompute/cone-intersection-reference.ts` $\rightarrow$ `computeConeIntersectionReferenceCpu()`
 - **Final Cones** : `src/lib/domain/precompute/final-cones-cpu.ts` $\rightarrow$ `computeFinalConesPrecomputeCpu()`
 
 ### 📁 Kernels GPU (L'implémentation à tester)

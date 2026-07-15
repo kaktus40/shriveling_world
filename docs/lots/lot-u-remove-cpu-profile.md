@@ -124,24 +124,15 @@ Ce lot fusionne l'ancien U2 (benchmarks) et l'ancien U6 (tests e2e de parité).
 ## U3 — Supprimer le code de référence d'intersection
 
 ### U3.1 — Fichiers à supprimer
-- [ ] `src/lib/compute/cpu/cone.ts` (runCpuConeIntersectionStage + computeCombinedRawFinalCpu)
-- [ ] `src/lib/domain/precompute/cpu/cone-intersection-reference.ts`
-- [ ] `src/lib/domain/precompute/cpu/cone-intersection-symmetric.ts`
-- [ ] `src/lib/domain/precompute/cpu/cone-intersection-alpha-aware.ts`
-- [ ] `src/lib/domain/precompute/cpu/cone-intersection-block-pruned.ts`
-- [ ] `src/lib/domain/precompute/cpu/cone-intersection-traversal.ts`
-- [ ] `src/lib/domain/precompute/cpu/cone-intersection-validation.ts`
-- [ ] `src/lib/domain/precompute/cpu/cone-intersection-support.ts`
-- [ ] `src/lib/domain/precompute/cpu/cone-intersection-constants.ts`
-- [ ] `src/lib/compute/backends/country-ray-cast-parity-proof.ts`
+- [ ] Stage dispatcher et helpers d'intersection CPU hérités
+- [ ] Modules de référence d'intersection historiques
+- [ ] Backends de parité pays historiques
 
 ### U3.2 — Barrel à nettoyer
-- [ ] `src/lib/compute/cpu/index.ts` : retirer `export * from './cone'`
-- [ ] `src/lib/domain/precompute/cpu/index.ts` : retirer les exports
-      cone-intersection-*
+- [ ] Barrels CPU hérités : retirer les réexports obsolètes
 
 ### U3.3 — Tests unitaires à supprimer/réécrire
-- [ ] `tests/unit/compute/cone-reference.test.ts` → supprimer
+- [ ] Test unitaire de référence d'intersection → supprimer
 - [ ] `tests/unit/compute/core.test.ts` : retirer `expect(selectComputeProfile({})).toBe('cpu')`
 - [ ] `tests/unit/application/runtime.test.ts` : retirer les tests `warmAppRuntime('cpu')`
 - [ ] `tests/unit/domain/precompute.test.ts` : retirer "computes static town reference"
@@ -195,9 +186,9 @@ elles-mêmes devenir des compute shaders à terme :
 - [ ] Retirer les imports `computeDynamicTownPrecompute` des benchmarks
 
 ### U5.3 — raw-cone GPU
-- [ ] `src/lib/domain/precompute/cpu/raw-cone-cpu.ts` → migrer vers compute shader
+- [ ] Helper historique raw-cone CPU → migrer vers compute shader
 - [ ] Implémenter le kernel GPU raw-cone
-- [ ] Retirer les imports `computeRawConePrecomputeCpu` des benchmarks
+- [ ] Retirer les imports de la préparation raw-cone CPU des benchmarks
 
 ### U5.4 — country-ray-cast GPU
 - [ ] `src/lib/domain/precompute/cpu/country-ray-cast.ts` → migrer vers compute shader

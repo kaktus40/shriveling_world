@@ -625,7 +625,6 @@ reference, WebGL2 et WebGPU.
 | `backend.ts` | Definit le contrat du backend de calcul. |
 | `benchmark.ts` | Decrit les rapports de benchmark inter-profil. |
 | `cone-intersection-constants.ts` | Centralise les constantes des intersections de cones. |
-| `cone-intersection-reference.ts` | Contient la reference de verification. |
 | `cone-intersection-support.ts` | Fournit les helpers communs des intersections. |
 | `country-ray-cast.ts` | Contient le precompute pays de reference. |
 | `dynamic-town-cpu.ts` | Contient le cache annuel dynamique. |
@@ -633,7 +632,6 @@ reference, WebGL2 et WebGPU.
 | `final-countries-cpu.ts` | Construit la geometrie finale des pays avec projection et extrusion. |
 | `final-curves-cpu.ts` | Construit la geometrie finale des courbes et son cache annuel. |
 | `index.ts` | Reexporte les precomputes de domaine. |
-| `raw-cone-cpu.ts` | Contient le precompute brut des cones. |
 | `static-town-cpu.ts` | Contient le precompute statique des villes. |
 | `index.ts` | Reexporte le domaine de precompute. |
 | `types.ts` | Regroupe les types de precompute. |

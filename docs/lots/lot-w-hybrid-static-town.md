@@ -33,7 +33,7 @@ Objectif: rendre l’audit exécutable sans ambiguïté.
 - [x] Relire `docs/lots/precompute-audit-table.txt` et figer les
       colonnes `Decision` / `Ma decision` / `Appelants`.
 - [x] Classer `computeStaticTownPrecomputeCpu` en **réserve hybride**.
-- [x] Classer `computeRawConePrecomputeCpu` en **supprimer**.
+- [x] Classer le précompute raw-cone CPU en **supprimer**.
 - [x] Classer tous les fichiers CPU de référence en **déplacer** ou **supprimer**.
 - [x] Identifier les fonctions qui doivent rester visibles dans `src/lib/domain/precompute`
       après purge.
@@ -81,9 +81,9 @@ GPU `static-town` branché dans le runtime cone.
 
 ## Lot W3 — Purge du CPU runtime de `raw-cone`
 
-Objectif: supprimer définitivement `computeRawConePrecomputeCpu` du code applicatif.
+Objectif: supprimer définitivement le precompute raw-cone CPU du code applicatif.
 
-- [x] Retirer tous les imports applicatifs de `computeRawConePrecomputeCpu`.
+- [x] Retirer tous les imports applicatifs du precompute raw-cone CPU.
 - [x] Garder `rawConeRimEcef` produit uniquement par le GPU.
 - [x] Vérifier que `dispatchConeIntersections` et `dispatchCombinedRawFinal` consomment
       le buffer GPU partagé.
@@ -148,7 +148,7 @@ Objectif: faire correspondre la doc à la nouvelle architecture.
 
 - [ ] Valider le tableau d’audit final.
 - [ ] Découper `computeStaticTownPrecomputeCpu` en étapes GPU/CPU.
-- [x] Supprimer `computeRawConePrecomputeCpu` du runtime.
+- [x] Supprimer le precompute raw-cone CPU du runtime.
 - [ ] Supprimer `src/lib/compute/cpu` du projet applicatif.
 - [ ] Déplacer/supprimer les helpers CPU de référence.
 - [ ] Refaire les benchmarks sur le chemin GPU.

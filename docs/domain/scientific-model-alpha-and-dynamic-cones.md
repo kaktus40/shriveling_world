@@ -340,21 +340,17 @@ requêtes, interactions et futures evolutions algorithmiques.
   vitesse terrestre la plus elevee apres clamp Road;
 - les listes sont triees par azimut puis compactees sans trou;
 - les benchmarks applicatifs mesurent maintenant les etapes de preparation
-  static-town, dynamic-town, raw-cones, intersections et final-cones.
+  static-town, dynamic-town, raw-cones GPU, intersections GPU et final-cones.
 
 Ces sorties constituent la reference attendue pour les futurs profils WebGL2
 et WebGPU.
 
- La passe suivante est implementee dans
- `src/lib/domain/precompute/raw-cone-cpu.ts`:
+ La passe suivante est maintenant test-only, via la fixture `tests/helpers/raw-cone-fixture.ts`:
 
 - `computeConeAlphaSamplesCpu` selectionne les alphas directionnels;
-- `computeRawConePrecomputeCpu` produit le bord ECEF brut;
 - les formes `road`, `fastest-terrestrial` et `complex` partagent le meme
   contrat;
 - `RawConeRimView` expose un echantillon sans recopier les buffers;
-- `benchmarkRawConePrecomputeCpu` mesure separement les alphas et la geometrie
-  complete.
 
 ## Erreur D'Offsets Historique
 

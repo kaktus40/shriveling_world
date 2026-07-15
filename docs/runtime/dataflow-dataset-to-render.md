@@ -83,13 +83,12 @@ Le lot de reecriture est suivi dans
    - computeScientificTimeline emits an error diagnostic and clamps any terrestrial mode slower than Road to Road speed before alpha computation.
 
 - Raw cone generation
-  - computeRawConePrecomputeCpu(staticTown, dynamicTown, rawConeOptions) -> RawConePrecompute
-    - Produces: coneAlphaRadians (radians), rawConeRimEcef (vec4 per ray in meters)
-   - WebGL2/WebGPU raw-cones consume the same compact scientific buffers (`roadAlpha`, `cityLinkOffsets`, `cityLinkCounts`, `terrestrialLinks`) and are checked against the reference path by e2e parity proofs.
+  - buildRawConePrecomputeFixture(staticTown, dynamicTown, rawConeOptions) -> RawConePrecompute
+     - Produces: coneAlphaRadians (radians), rawConeRimEcef (vec4 per ray in meters)
+    - WebGL2/WebGPU raw-cones consume the same compact scientific buffers (`roadAlpha`, `cityLinkOffsets`, `cityLinkCounts`, `terrestrialLinks`) and are checked by GPU-to-GPU consistency tests.
 
 - Cone intersections
-  - runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown, strategy, options) -> ConeIntersectionReferencePrecompute
-    - Produces: tCones (scalar meters), winningNeighborCityIndexes, testedFaceCounts
+  - GPU cone-intersection passes consume `rawConeRimEcef` directly and produce `tCones` plus debug metadata when enabled.
     - Depends on the stage-2 alpha contract and on `tPays` for the cone/pays boundary coupling
     - WebGPU/WebGL2 passes implement partial / heuristic intersection kernels; outputs may be GPU buffers (double-buffer sets)
 

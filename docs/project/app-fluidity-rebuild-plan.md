@@ -421,7 +421,7 @@ already present in the rebuild; **SKIP** = duplicate, do not bring over.
 
 | Source (migration `src/lib/...`) | Lanes | Status | Note |
 |---|---|---|---|
-| `domain/precompute/cpu/raw-cone-cpu.ts` | CPU | REUSE | three cone shapes plus complex smoothstep |
+| raw-cone CPU module | CPU | REMOVED | deleted in W4/W5 |
 | `kernels/raw-cone-alphas/webgpu.wgsl` | WGPU | REUSE | needs extended `shared/math` |
 | `kernels/raw-cone-alphas/webgl2.vert` | WGL2 | ADAPT | strip the `#version` directive |
 
@@ -433,11 +433,11 @@ already present in the rebuild; **SKIP** = duplicate, do not bring over.
 | `domain/precompute/cpu/cone-intersection-support.ts` | CPU | REUSE | Moeller-Trumbore double-sided |
 | `domain/precompute/cpu/cone-intersection-validation.ts` | shared | REUSE | |
 | `domain/precompute/cpu/cone-intersection-traversal.ts` | CPU | REUSE | alpha-aware face ordering |
-| `domain/precompute/cone-intersection-reference.ts` | reference path | REUSE | parity source of truth |
+| cone-intersection reference path | reference path | REMOVED | deleted in W5 |
 | `domain/precompute/cpu/cone-intersection-symmetric.ts` | CPU | REUSE | |
 | `domain/precompute/cpu/cone-intersection-alpha-aware.ts` | CPU | REUSE | |
 | `domain/precompute/cpu/cone-intersection-block-pruned.ts` | CPU | REUSE | recommended production strategy |
-| `compute/cpu/cone.ts` | CPU | ADAPT | stage dispatcher (new folder) |
+| `compute/cpu/cone.ts` | CPU | REMOVED | deleted in W4 |
 | `kernels/ciseled-cones/webgpu.wgsl` | WGPU | REUSE | needs `shared/math` plus `shared/ray-intersect-triangle` |
 | `kernels/ciseled-cones/webgl2.vert` | WGL2 | REUSE | |
 
@@ -621,10 +621,9 @@ Sub-lots:
 Port the full reference path, add imperative annual intersection cache, and
 benchmark the four intersection algorithms.
 
-- [ ] Port the following CPU modules from the migration branch:
-      `raw-cone-cpu.ts`, `cone-intersection-*.ts` (reference, symmetric,
-      alpha-aware, block-pruned), `boundary-raycast.ts`, `final-cone-cpu.ts`,
-      `compute/cpu/cone.ts` (stage dispatcher).
+- [ ] Port the remaining historical CPU modules from the migration branch:
+      raw-cone helpers, cone-intersection helpers, boundary-raycast,
+      final-cone, and the old stage dispatcher.
 - [ ] Extend `kernels/shared/math` (WGSL + GLSL) from 40 to 88 lanes.
 - [ ] Create `kernels/shared/ray-intersect-triangle/` (WGSL + GLSL,
       Moeller-Trumbore double-sided).
