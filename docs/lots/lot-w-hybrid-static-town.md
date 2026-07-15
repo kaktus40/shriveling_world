@@ -109,9 +109,12 @@ passent, et aucun import runtime vers `src/lib/compute/cpu` ne subsiste.
 
 Objectif: isoler la référence CPU des chemins applicatifs.
 
-- [ ] Déplacer les helpers CPU utilisés par les tests hors de `src/lib/domain/precompute`.
-- [ ] Remplacer les imports app par des fixtures de test dédiées si besoin.
-- [ ] Supprimer ce qui n’est plus utile à la comparaison ou à la validation.
+- [x] Déplacer les helpers CPU utilisés par les tests hors de `src/lib/domain/precompute`.
+- [x] Remplacer les imports app par des fixtures de test dédiées si besoin.
+- [x] Supprimer ce qui n’est plus utile à la comparaison ou à la validation.
+
+Validation finale: aucun oracle CPU d'intersection ne subsiste dans les tests ou
+benchmarks, et les helpers de référence associés ont été supprimés.
 
 ## Lot W6 — Benchmarks et validation
 

@@ -1,6 +1,5 @@
 import {
 	CITY_NED2ECEF_MATRIX_STRIDE,
-	type ConeIntersectionStaticInput,
 	type DynamicTownPrecompute,
 	type RawConePrecompute,
 	type RawConePrecomputeOptions,
@@ -201,17 +200,5 @@ export function buildRawConePrecomputeFixture(
 		coneLengthMeters: options.coneLengthMeters,
 		attenuationRadians: options.attenuationRadians,
 		rawConeRimEcef,
-	};
-}
-
-export function buildConeIntersectionStaticInput(staticTown: StaticTownPrecompute): ConeIntersectionStaticInput {
-	const cityCount = staticTown.cityNed2EcefMatrices.length / CITY_NED2ECEF_MATRIX_STRIDE;
-	const neighborLimit = cityCount === 0 ? 0 : staticTown.overlapCandidates.length / cityCount;
-	return {
-		cityCount,
-		cityNed2EcefMatrices: staticTown.cityNed2EcefMatrices,
-		neighborLimit,
-		overlapCandidates: staticTown.overlapCandidates,
-		overlapCandidateCounts: staticTown.overlapCandidateCounts,
 	};
 }
