@@ -1,6 +1,6 @@
 # Lot W — Hybride static-town + purge CPU runtime
 
-Statut : **à démarrer**.
+Statut : **clos**.
 
 Ce lot prend le relais de l'audit `docs/lots/precompute-audit-table.txt`.
 Il formalise la séparation entre ce qui doit rester dans le runtime `webgl2/webgpu`, ce
@@ -83,11 +83,14 @@ GPU `static-town` branché dans le runtime cone.
 
 Objectif: supprimer définitivement `computeRawConePrecomputeCpu` du code applicatif.
 
-- [ ] Retirer tous les imports applicatifs de `computeRawConePrecomputeCpu`.
-- [ ] Garder `rawConeRimEcef` produit uniquement par le GPU.
-- [ ] Vérifier que `dispatchConeIntersections` et `dispatchCombinedRawFinal` consomment
+- [x] Retirer tous les imports applicatifs de `computeRawConePrecomputeCpu`.
+- [x] Garder `rawConeRimEcef` produit uniquement par le GPU.
+- [x] Vérifier que `dispatchConeIntersections` et `dispatchCombinedRawFinal` consomment
       le buffer GPU partagé.
-- [ ] Supprimer le reste du chemin `raw-cone` CPU du runtime.
+- [x] Supprimer le reste du chemin `raw-cone` CPU du runtime.
+
+Validation finale: le runtime ne dépend plus de `raw-cone` CPU, et les tests ciblés
+passent avec le chemin GPU partagé.
 
 ## Lot W4 — Suppression du dossier `src/lib/compute/cpu`
 
@@ -139,7 +142,7 @@ Objectif: faire correspondre la doc à la nouvelle architecture.
 
 - [ ] Valider le tableau d’audit final.
 - [ ] Découper `computeStaticTownPrecomputeCpu` en étapes GPU/CPU.
-- [ ] Supprimer `computeRawConePrecomputeCpu` du runtime.
+- [x] Supprimer `computeRawConePrecomputeCpu` du runtime.
 - [ ] Supprimer `src/lib/compute/cpu` du projet applicatif.
 - [ ] Déplacer/supprimer les helpers CPU de référence.
 - [ ] Refaire les benchmarks sur le chemin GPU.

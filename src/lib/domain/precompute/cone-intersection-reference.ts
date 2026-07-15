@@ -3,7 +3,6 @@ import {
 	type ConeIntersectionStaticInput,
 	type RawConePrecompute,
 } from './types';
-import { RAW_CONE_RIM_ECEF_STRIDE } from './raw-cone-cpu';
 import { RAY_ORIGIN_EPSILON_METERS } from './cone-intersection-constants';
 import {
 	intersectRayTriangleDoubleSided,
@@ -11,6 +10,8 @@ import {
 	readRawRim,
 	validateInputs,
 } from './cone-intersection-support';
+
+const RAW_CONE_RIM_ECEF_STRIDE = 4;
 
 export function computeConeIntersectionReferenceCpu(
 	staticInput: ConeIntersectionStaticInput,
