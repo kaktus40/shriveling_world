@@ -96,11 +96,14 @@ passent avec le chemin GPU partagé.
 
 Objectif: retirer la couche CPU de calcul du projet applicatif.
 
-- [ ] Supprimer `src/lib/compute/cpu/cone.ts` une fois les benchmarks réécrits.
-- [ ] Supprimer `src/lib/compute/cpu/country-ray-cast.ts` une fois le `tPays` GPU stable.
-- [ ] Supprimer `src/lib/compute/cpu/index.ts` et ses réexports.
-- [ ] Déplacer les usages de référence vers des fixtures de test ou des dossiers hors runtime.
-- [ ] Vérifier que les backends `webgl2` / `webgpu` n’importent plus rien de `compute/cpu`.
+- [x] Supprimer `src/lib/compute/cpu/cone.ts` une fois les benchmarks réécrits.
+- [x] Supprimer `src/lib/compute/cpu/country-ray-cast.ts` une fois le `tPays` GPU stable.
+- [x] Supprimer `src/lib/compute/cpu/index.ts` et ses réexports.
+- [x] Déplacer les usages de référence vers des fixtures de test ou des dossiers hors runtime.
+- [x] Vérifier que les backends `webgl2` / `webgpu` n’importent plus rien de `compute/cpu`.
+
+Validation finale: `tsc` passe, les tests unitaires cone reference / country ray cast
+passent, et aucun import runtime vers `src/lib/compute/cpu` ne subsiste.
 
 ## Lot W5 — Déplacement des helpers CPU de référence
 

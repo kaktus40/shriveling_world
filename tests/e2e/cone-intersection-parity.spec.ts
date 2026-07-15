@@ -25,11 +25,11 @@ test('verify tCones parity across CPU, WebGL2, and WebGPU', async ({ page }) => 
 			computeStaticTownPrecomputeCpu,
 			computeDynamicTownPrecompute,
 		} = await im('/src/lib/domain/precompute/index.ts');
-		const { runCpuConeIntersectionStage } = await im('/src/lib/compute/cpu/cone.ts');
+		const { computeConeIntersectionReferenceCpu } = await im('/src/lib/domain/precompute/cone-intersection-reference.ts');
 		const { WebGl2ConeGpuEngine } = await im('/src/lib/compute/backends/webgl2-cone.ts');
 		const { WebGpuConeGpuEngine } = await im('/src/lib/compute/backends/webgpu-cone.ts');
 		const { packCityMatricesColumns } = await im('/src/lib/compute/shared/final-cone-geometry.ts');
-		const { buildRawConePrecomputeFixture } = await im('/tests/helpers/raw-cone-fixture.ts');
+		const { buildRawConePrecomputeFixture, buildConeIntersectionStaticInput } = await im('/tests/helpers/raw-cone-fixture.ts');
 
 		const dataset = await loadAppDataset(datasetKey);
 		const year = dataset.yearValues[dataset.yearValues.length - 1];
@@ -63,7 +63,7 @@ test('verify tCones parity across CPU, WebGL2, and WebGPU', async ({ page }) => 
 		})();
 
 		// 1. CPU reference
-		const cpuOutput = runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown, 'reference');
+		const cpuOutput = computeConeIntersectionReferenceCpu(buildConeIntersectionStaticInput(staticTown), rawCones);
 		const cpuTCones = cpuOutput.tCones;
 
 		// 2. WebGL2

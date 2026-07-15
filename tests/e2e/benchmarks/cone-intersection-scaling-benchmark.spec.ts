@@ -67,8 +67,8 @@ async function runScalingBenchmark(page: Page): Promise<ScalingBenchmarkReport> 
 			computeStaticTownPrecomputeCpu,
 			computeDynamicTownPrecompute,
 		} = await im('/src/lib/domain/precompute/index.ts');
-		const { buildRawConePrecomputeFixture } = await im('/tests/helpers/raw-cone-fixture.ts');
-		const { runCpuConeIntersectionStage } = await im('/src/lib/compute/cpu/cone.ts');
+		const { buildRawConePrecomputeFixture, buildConeIntersectionStaticInput } = await im('/tests/helpers/raw-cone-fixture.ts');
+		const { computeConeIntersectionReferenceCpu } = await im('/src/lib/domain/precompute/cone-intersection-reference.ts');
 
 		const fullDataset = await loadAppDataset(datasetKey);
 		const targetYear = year;
@@ -111,10 +111,7 @@ async function runScalingBenchmark(page: Page): Promise<ScalingBenchmarkReport> 
 				});
 
 					const referenceStart = performance.now();
-					runCpuConeIntersectionStage(
-						staticTown, rawCones, dynamicTown, 'reference',
-						{ includeDebugMetadata: false },
-					);
+					computeConeIntersectionReferenceCpu(buildConeIntersectionStaticInput(staticTown), rawCones);
 					const referenceDurationMs = Math.round(performance.now() - referenceStart);
 
 					runs.push({

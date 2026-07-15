@@ -237,8 +237,8 @@ async function benchmarkReferenceProfile(page: Page): Promise<ProfileBenchmarkRe
 			computeFinalCountriesCpu,
 			computeStaticTownPrecomputeCpu,
 		} = await importModule('/src/lib/domain/precompute/index.ts');
-		const { buildRawConePrecomputeFixture } = await importModule('/tests/helpers/raw-cone-fixture.ts');
-		const { runCpuConeIntersectionStage } = await importModule('/src/lib/compute/cpu/cone.ts');
+		const { buildRawConePrecomputeFixture, buildConeIntersectionStaticInput } = await importModule('/tests/helpers/raw-cone-fixture.ts');
+		const { computeConeIntersectionReferenceCpu } = await importModule('/src/lib/domain/precompute/cone-intersection-reference.ts');
 		const { extractCitySummitsEcefFromMatrices } = await importModule('/src/lib/compute/shared/final-cone-rim.ts');
 
 		const steps: BenchmarkStep[] = [];
@@ -283,7 +283,7 @@ async function benchmarkReferenceProfile(page: Page): Promise<ProfileBenchmarkRe
 		});
 
 		stageStartedAt = performance.now();
-		const intersections = runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown, 'reference');
+		const intersections = computeConeIntersectionReferenceCpu(buildConeIntersectionStaticInput(staticTown), rawCones);
 		steps.push({
 			name: 'cone-intersections-precompute',
 			pipeline: 'cone' as const,

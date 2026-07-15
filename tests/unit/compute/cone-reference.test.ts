@@ -9,9 +9,10 @@ import {
 	getRawConeAzimuthRadians,
 	buildRawConeLocalNedDirection,
 	buildRawConePrecomputeFixture,
+	buildConeIntersectionStaticInput,
 } from '../../helpers/raw-cone-fixture';
 import { computeFinalConePrecomputeCpu } from '$lib/domain/precompute/final-cone-cpu';
-import { runCpuConeIntersectionStage } from '$lib/compute/cpu/cone';
+import { computeConeIntersectionReferenceCpu } from '$lib/domain/precompute/cone-intersection-reference';
 import {
 	encodeFinalConeRestrictionMode,
 	decodeFinalConeRestrictionMode,
@@ -186,7 +187,7 @@ describe('cone reference pipeline', () => {
 			azimuthSampleCount: 36,
 			coneLengthMeters: 500_000,
 		});
-		const result = runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown, 'reference');
+		const result = computeConeIntersectionReferenceCpu(buildConeIntersectionStaticInput(staticTown), rawCones);
 		expect(result.cityCount).toBe(3);
 		expect(result.azimuthSampleCount).toBe(36);
 		expect(result.tCones).toHaveLength(3 * 36);
@@ -198,7 +199,7 @@ describe('cone reference pipeline', () => {
 			azimuthSampleCount: 36,
 			coneLengthMeters: 500_000,
 		});
-		const intersections = runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown, 'reference');
+		const intersections = computeConeIntersectionReferenceCpu(buildConeIntersectionStaticInput(staticTown), rawCones);
 
 		const citySummitsEcef = new Float32Array(3 * 3);
 		for (let i = 0; i < 3; i++) {
@@ -233,7 +234,7 @@ describe('cone intersection reference vs heuristics', () => {
 			coneLengthMeters: 500_000,
 			attenuationRadians: Math.PI / 2,
 		});
-		const reference = runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown, 'reference');
+		const reference = computeConeIntersectionReferenceCpu(buildConeIntersectionStaticInput(staticTown), rawCones);
 		return { rawCones, reference };
 	}
 

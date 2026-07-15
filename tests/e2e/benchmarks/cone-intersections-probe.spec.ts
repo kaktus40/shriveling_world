@@ -29,8 +29,8 @@ test('cone intersections WebGPU probe', async ({ page }) => {
 				computeStaticTownPrecomputeCpu,
 				computeDynamicTownPrecompute,
 			} = await import('/src/lib/domain/precompute/index.ts');
-			const { buildRawConePrecomputeFixture } = await import('/tests/helpers/raw-cone-fixture.ts');
-			const { runCpuConeIntersectionStage } = await import('/src/lib/compute/cpu/cone.ts');
+			const { buildRawConePrecomputeFixture, buildConeIntersectionStaticInput } = await import('/tests/helpers/raw-cone-fixture.ts');
+			const { computeConeIntersectionReferenceCpu } = await import('/src/lib/domain/precompute/cone-intersection-reference.ts');
 			const { packCityMatricesColumns } = await import('/src/lib/compute/shared/final-cone-geometry.ts');
 
 			addPhase('dataset-load:start');
@@ -48,7 +48,7 @@ test('cone intersections WebGPU probe', async ({ page }) => {
 				coneLengthMeters: 400_000,
 				attenuationRadians: 0.2617993878,
 			});
-			const intersectionsCpu = runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown, 'reference');
+			const intersectionsCpu = computeConeIntersectionReferenceCpu(buildConeIntersectionStaticInput(staticTown), rawCones);
 			const cityMatrices = packCityMatricesColumns(staticTown, dataset.cities.length);
 			const compactInvariants = (() => {
 				const cc = dataset.cities.length;
