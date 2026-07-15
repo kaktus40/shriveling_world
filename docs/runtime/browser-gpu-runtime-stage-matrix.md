@@ -130,7 +130,7 @@ minimal replay chain. The following points remain intentionally open and should
 be revisited before we claim full parity with the historical event-driven GPU
 flow:
 
-- `dynamic-town-precompute` is now reused as a yearly cache on the CPU path;
+- `dynamic-town-precompute` is now reused as a yearly cache on the reference path;
   the remaining runtime work is to keep that cache as the single source of
   truth when the browser GPU backends inject the selected year into uniforms or
   textures before replaying downstream passes.
@@ -147,7 +147,7 @@ flow:
   (Uint32Array stride 2: offset, count — single GPU binding).
 - the curve pipeline now exposes `final-curves-precompute` as its visible final
   stage, while the internal kernel folder can remain focused on curve geometry.
-- the curve parameters already live in a year-keyed cache on the CPU precompute
+- the curve parameters already live in a year-keyed cache on the reference precompute
   side, and the final curve stage consumes the selected year and the projection
   mix so it can replay independently of earlier curve preparation when only
   the display mix changes.

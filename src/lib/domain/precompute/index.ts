@@ -1,6 +1,5 @@
 export * from './static-town-cpu';
 export * from './dynamic-town-cpu';
-export * from './raw-cone-cpu';
 export * from './country-ray-cast';
 export * from './final-cone-cpu';
 export * from './final-cones-cpu';
@@ -8,5 +7,5 @@ export * from './final-countries-cpu';
 export * from './final-curves-cpu';
 export * from './cone-intersection-constants';
 export * from './cone-intersection-support';
-export * from './cone-intersection-oracle';
+export * from './cone-intersection-reference';
 export * from './types';

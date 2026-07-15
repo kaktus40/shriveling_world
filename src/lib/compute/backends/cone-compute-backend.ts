@@ -1,4 +1,6 @@
 import type { CombinedRawFinalInputUniforms } from '../shared/final-cone-geometry';
+import type { DynamicTownPrecompute, StaticTownPrecompute } from '$lib/domain/precompute';
+import type { PreparedDataset } from '$lib/domain/data';
 
 export interface ConeGpuOutput {
 	readonly finalConeGeometry: Float32Array;
@@ -7,8 +9,7 @@ export interface ConeGpuOutput {
 
 export interface ConeGpuConeIntersectionsOutput {
 	readonly tCones: Float32Array;
-	readonly rawConeRimEcef?: Float32Array;
-	readonly intersectionDistances?: Float32Array;
+	readonly rawConeRimEcef: Float32Array;
 	winningNeighborCityIndexes?: Uint32Array;
 	winningFaceIndexes?: Uint32Array;
 	testedFaceCounts?: Uint32Array;
@@ -23,8 +24,27 @@ export interface ConeIntersectionDispatchOptions {
 }
 
 export interface ConeGpuEngine {
-    readonly profile: 'webgpu' | 'webgl2';
-    // algorithmMode: 0 = bidirectional (default), 1 = exhaustive
+	readonly profile: 'webgpu' | 'webgl2';
+	// algorithmMode: 0 = bidirectional (default), 1 = exhaustive
+
+	// ── Raw cones (GPU resident buffer shared by later stages) ────────────────
+	computeStaticTown(
+		preparedDataset: PreparedDataset,
+		sectorCount: number,
+		neighborLimit: number,
+	): Promise<StaticTownPrecompute>;
+
+	prepareRawCones(
+		cityCount: number,
+		azimuthSampleCount: number,
+	): Promise<void>;
+
+	dispatchRawCones(
+		staticTown: StaticTownPrecompute,
+		dynamicTown: DynamicTownPrecompute,
+		coneLengthMeters: number,
+		attenuationRadians?: number,
+	): Promise<void>;
 
 	// ── Combined raw+final (T3: restriction + projection + UVs in one dispatch) ──
 	prepareCombinedRawFinal(
@@ -33,7 +53,7 @@ export interface ConeGpuEngine {
 	): Promise<void>;
 
 	dispatchCombinedRawFinal(
-		rawRimEcef: Float32Array,
+		rawRimEcef: Float32Array | undefined,
 		tPays: Float32Array,
 		tCones: Float32Array,
 		cityMatrices: Float32Array,
@@ -50,7 +70,7 @@ export interface ConeGpuEngine {
 
 	dispatchConeIntersections(
 		cityMatrices: Float32Array,
-		rawRimEcef: Float32Array,
+		rawRimEcef: Float32Array | undefined,
 		overlapCandidates: Uint32Array,
 		overlapCandidateCounts: Uint32Array,
 		cityPairInvariants: Float32Array,

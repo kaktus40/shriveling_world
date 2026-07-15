@@ -28,7 +28,7 @@ Preuves:
 - primeComputeRuntime est invoqué depuis src/routes/app/+page.svelte et src/routes/workspace/+page.svelte.
 
 Gaps recommandés:
-- Assurer que le cache annuel (dynamicTown) produit par le CPU est injecté comme source de vérité dans les passes GPU avant dispatch.
+- Assurer que le cache annuel (dynamicTown) produit par la référence est injecté comme source de vérité dans les passes GPU avant dispatch.
 - Ajouter tests d'intégration pour valider persistence des contextes et warm semantics.
 
 2) docs/runtime/browser-gpu-runtime-stage-matrix.md
@@ -68,15 +68,15 @@ Gaps/actions:
 4) docs/runtime/precompute-dataflow-cpu-gpu.md
 ------------------------------------------------
 Exigences clés:
-- Contrats CPU↔GPU (staticTown, dynamicTown, geojsonRuns)
-- CPU comme référence pour certaines passes
+- Contrats référence↔GPU (staticTown, dynamicTown, geojsonRuns)
+- Référence comme base pour certaines passes
 
 Fichiers & points d'implémentation:
-- src/lib/compute/cpu/* (CPU reference implementations)
-- src/lib/compute/webgpu/passes/* and src/lib/compute/webgl2/passes/* — consomment outputs CPU (staticTown/dynamicTown) via buffers/textures
+- src/lib/compute/cpu/* (reference implementations)
+- src/lib/compute/webgpu/passes/* and src/lib/compute/webgl2/passes/* — consomment les sorties de référence (staticTown/dynamicTown) via buffers/textures
 
 Preuves:
-- CPU back-end produit staticTown/dynamicTown; GPU passes read these via writeBuffer / textures.
+- Le backend de référence produit staticTown/dynamicTown; les passes GPU les lisent via writeBuffer / textures.
 
 Gaps/actions:
 - Écrire tests assurant que dynamicTown (année) est injecté avant groupes d'ordonnancement GPU; tests de non-régression.

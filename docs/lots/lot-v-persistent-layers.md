@@ -2,7 +2,7 @@
 
 Statut : **à démarrer**. Absorbe le stub Lot V1 (`app-fluidity-rebuild-plan.md:698-710`).
 
-Dépend de Lot T (pipeline cône) et Lot U (suppression profil CPU). Lot R (unification
+Dépend de Lot T (pipeline cône) et Lot U (suppression du mode de référence). Lot R (unification
 compute ↔ rendu) est un prérequis terminé.
 
 ## Goal
@@ -393,7 +393,7 @@ parallèle de V2/V3 côté shaders, mais le tube controller dépend de V1 et V4.
 
 - Lot R — Unification compute ↔ rendu (prérequis terminé) : `docs/lots/lot-r-specification.md`
 - Lot T — Cone pipeline rewrite (dépendance) : `docs/lots/lot-t-cone-pipeline-rewrite.md`
-- Lot U — Suppression profil CPU (dépendance) : `docs/lots/lot-u-remove-cpu-profile.md`
+- Lot U — Suppression du mode de référence (dépendance) : `docs/lots/lot-u-remove-cpu-profile.md`
 - Lot V1 (stub absorbé) : `docs/project/app-fluidity-rebuild-plan.md:698-710`
 - Flow pays : `docs/domain/final-countries-flow.md`
 - Flow cônes : `docs/domain/final-cones-flow.md`

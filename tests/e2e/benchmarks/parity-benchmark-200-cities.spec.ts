@@ -36,7 +36,8 @@ function createBenchFn(body: string): string {
 const im = (path) => import(new URL(path, bUrl).href);
 const { loadAppDataset } = await im('/src/lib/application/app/dataset-loader.ts');
 const { computeCones, invalidateConeIntersectionCache } = await im('/src/lib/application/app/cone-finalization.ts');
-const { computeStaticTownPrecomputeCpu, computeDynamicTownPrecompute, computeRawConePrecomputeCpu } = await im('/src/lib/domain/precompute/index.ts');
+ const { computeStaticTownPrecomputeCpu, computeDynamicTownPrecompute } = await im('/src/lib/domain/precompute/index.ts');
+ const { buildRawConePrecomputeFixture } = await im('/tests/helpers/raw-cone-fixture.ts');
 const { runCpuConeIntersectionStage } = await im('/src/lib/compute/cpu/cone.ts');
 const { computeFinalConePrecomputeCpu } = await im('/src/lib/domain/precompute/final-cone-cpu.ts');
 const { packCityMatricesColumns } = await im('/src/lib/compute/shared/final-cone-geometry.ts');
@@ -78,8 +79,8 @@ const testedYears = resolveBenchmarkYears(dataset);
 	const input = { preparedDataset: dataset, year: testedYears[0], testedYears, angularPrecisionDeg: BENCHMARK_ANGULAR_PRECISION_DEG, restrictionMode: 'country-and-cones', coneLengthMeters: BENCHMARK_CONE_LENGTH_METERS, projectionStart: APP_DEFAULT_PROJECTION, projectionEnd: APP_DEFAULT_PROJECTION, projectionPercent: 50, projectionStartSettings: APP_DEFAULT_PROJECTION_SETTINGS, projectionEndSettings: APP_DEFAULT_PROJECTION_SETTINGS };
 
 console.log('parity:webgl2:start');
-const cpuDesc = await computeCones(input);
-console.log('parity:webgl2:cpu-done');
+const referenceDesc = await computeCones(input);
+console.log('parity:webgl2:reference-done');
 
 const canvas = document.createElement('canvas'); canvas.width = 1; canvas.height = 1;
 document.body.appendChild(canvas);
@@ -117,7 +118,7 @@ const uvComponentError = (cpu, gpu, wrapLongitude) => {
 	return wrapLongitude ? Math.min(d, 1 - d) : d;
 };
 for (let ci = 0; ci < dataset.cities.length && ci < gpuDesc.length; ci++) {
-	const cd = cpuDesc[ci], gd = gpuDesc[ci];
+	const cd = referenceDesc[ci], gd = gpuDesc[ci];
 	if (!cd || !gd) continue;
 	for (let k = 0; k < (${AZIMUTH_5DEG} + 1) * 2; k++) {
 		const e = uvComponentError(cd.uvs[k], gd.uvs[k], k % 2 === 0);
@@ -126,10 +127,10 @@ for (let ci = 0; ci < dataset.cities.length && ci < gpuDesc.length; ci++) {
 }
 
 let maxRawRimError = 0;
-	const rawCpu = computeRawConePrecomputeCpu(staticTown, dynamicTown, { azimuthSampleCount: ${AZIMUTH_5DEG}, coneLengthMeters: input.coneLengthMeters });
+  const rawReference = buildRawConePrecomputeFixture(staticTown, dynamicTown, { azimuthSampleCount: ${AZIMUTH_5DEG}, coneLengthMeters: input.coneLengthMeters });
 for (let ci = 0; ci < dataset.cities.length; ci++) {
 	for (let k = 0; k < ${AZIMUTH_5DEG} * 4; k++) {
-		const cpuVal = rawCpu.rawConeRimEcef[ci * ${AZIMUTH_5DEG} * 4 + k] ?? 0;
+		const cpuVal = rawReference.rawConeRimEcef[ci * ${AZIMUTH_5DEG} * 4 + k] ?? 0;
 		const gpuVal = gpuDesc.geometry[ci * ${AZIMUTH_5DEG} * 4 + k] ?? 0;
 		const d = Math.abs(cpuVal - gpuVal);
 		if (d > maxRawRimError) maxRawRimError = d;
@@ -142,7 +143,7 @@ return { steps, cityCount: dataset.cities.length, azimuthSampleCount: ${AZIMUTH_
 
 test.describe.configure({ mode: 'serial' });
 
-test('benchmarks parity CPU vs GPU on 200 cities', async ({ page }) => {
+test('benchmarks parity reference vs GPU on 200 cities', async ({ page }) => {
 	test.setTimeout(300_000);
 	const results: ParityBenchmarkReport[] = [];
 

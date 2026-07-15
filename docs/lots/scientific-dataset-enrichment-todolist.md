@@ -4,7 +4,7 @@
 
 Restore the `master` / `toBabylon` scientific dataset enrichment path and remove the current population-derived alpha shortcut.
 
-The migration must preserve the scientific formulas used by the historical branches while keeping profile-specific CPU, WebGL2, and WebGPU implementations explicit.
+The migration must preserve the scientific formulas used by the historical branches while keeping the reference path, WebGL2, and WebGPU implementations explicit.
 
 ## S0 — Dataset File Contract
 
@@ -67,15 +67,15 @@ Expected tests:
 - [ ] Higher speed produces lower alpha.
 - [ ] Population values never influence alpha.
 
-## S3 — Static Town CPU Oracle
+## S3 — Static Town Reference Path
 
-- [x] Implement/keep a complete CPU profile for static town precompute.
-- [x] Compute `cityNed2EcefMatrices` on CPU as the reference oracle.
-- [x] Compute full city A x city B invariants on CPU.
+- [x] Implement/keep a complete reference path for static town precompute.
+- [x] Compute `cityNed2EcefMatrices` on the reference path.
+- [x] Compute full city A x city B invariants on the reference path.
 - [x] Compute `azimuthAB`, `azimuthBA`, `theta`, and `halfTheta`.
 - [x] Compute curve midpoint, point P, and point Q for each ordered pair.
 - [x] Produce `cityPairCurveControlsEcef` for curve generation.
-- [x] Select sector-based `neighborLimit` candidates on CPU.
+- [x] Select sector-based `neighborLimit` candidates on the reference path.
 - [x] Produce `overlapCandidates` and `overlapCandidateCounts`.
 
 Expected tests:
@@ -94,16 +94,16 @@ Expected tests:
 - [x] Prefer one matrix buffer: `Float32Array(cityCount * 16)`.
 - [x] Add GPU pair-matrix computation for city A x city B invariants.
 - [x] Add GPU computation of curve midpoint, P, Q, and theta.
-- [x] Keep CPU top-k neighbor selection for WebGL2.
-- [x] Keep CPU top-k neighbor selection for WebGPU phase 1.
+- [x] Keep reference top-k neighbor selection for WebGL2.
+- [x] Keep reference top-k neighbor selection for WebGPU phase 1.
 - [x] Track WebGPU top-k neighbor selection as a later optimization only.
 
 Expected tests:
 
-- [x] WebGPU static-town matrices match the CPU reference path within Float32 tolerance.
-- [ ] WebGL2 static-town outputs match the CPU reference path where implemented.
-- [x] GPU pair invariants match the CPU reference path.
-- [x] GPU curve controls match the CPU reference path.
+- [x] WebGPU static-town matrices match the reference path within Float32 tolerance.
+- [ ] WebGL2 static-town outputs match the reference path where implemented.
+- [x] GPU pair invariants match the reference path.
+- [x] GPU curve controls match the reference path.
 - [x] WebGL2 path does not depend on fragile multi-pass GPU top-k selection.
 
 ## S5 — Dynamic Town Scientific Cache
@@ -131,9 +131,9 @@ Expected tests:
 - [x] Multi-mode same-destination links keep max speed / min alpha.
 - [x] `terrestrialLinks`, `cityLinkOffsets`, and `cityLinkCounts` match compact buffer contracts.
 
-## S6 — Raw Cones CPU/WebGL2/WebGPU
+## S6 — Raw Cones Reference/WebGL2/WebGPU
 
-- [x] Keep CPU raw-cones as the profile-specific oracle implementation.
+- [x] Keep reference raw-cones as the profile-specific implementation.
 - [x] Feed raw cones with `roadAlpha`, `cityLinkOffsets`, `cityLinkCounts`, and `terrestrialLinks`.
 - [x] Use circular `mod` interpolation around 0 / 2 PI.
 - [x] Apply attenuation fallback to `roadAlpha`.
@@ -143,7 +143,7 @@ Expected tests:
 
 Expected tests:
 
-- [x] CPU/WebGL2/WebGPU raw cone alpha samples match within tolerance.
+- [x] Reference/WebGL2/WebGPU raw cone alpha samples match within tolerance.
 - [x] Circular interpolation is correct at the 0 / 2 PI seam.
 - [x] A city with no links uses `roadAlpha` for every direction.
 - [x] Raw cone rim points are non-degenerate when `alpha > 0`.
@@ -183,8 +183,8 @@ Acceptance criteria:
 
 - [x] The population-derived alpha path is deleted.
 - [x] The scientific formula is the only source of transport alpha.
-- [x] CPU profile works as a complete scientific backend.
-- [x] WebGL2/WebGPU outputs are validated against the CPU reference path.
+- [x] Reference path works as a complete scientific backend.
+- [x] WebGL2/WebGPU outputs are validated against the reference path.
 - [x] Raw cone rendering uses the compact `toBabylon` data model.
 
 **Note T1 :** Le dictionnaire `annualConeAlphaDictionaryByYear` est implémenté (type + builder + tests). `DynamicTownPrecompute` conserve ses champs internes `cityLinkOffsets`/`cityLinkCounts` séparés ; le contrat de sortie du dictionnaire les entrelace en `cityLinkRanges` (Uint32Array stride 2, single GPU binding).

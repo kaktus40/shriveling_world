@@ -22,7 +22,7 @@
 # Commande : npm run benchmark:e2e (ou CONE_BENCHMARK_PROFILE=cpu,webgpu,…)
 #
 # OBJECTIF : Mesurer chaque étape du pipeline cônes sur 3 profils actifs,
-#            et vérifier la parité numérique GPU vs CPU oracle.
+#            et vérifier la parité numérique GPU vs CPU reference.
 #
 # CONFIGURATION :
 #   datasetKey            = 'World_1M'
@@ -36,7 +36,7 @@
 #   attenuationRadians    = 0.2617993878  (15°)
 #
 # PROFILS ACTIFS (après nettoyage T5) :
-#   cpu                        → CPU oracle (tout CPU)
+#   cpu                        → CPU reference (tout CPU)
 #   webgl2-fast                → WebGL2 combined raw+final (mode raw seulement, restrictionMode=0)
 #   webgl2-combined-raw-final  → WebGL2 combined raw+final (restrictionMode=3)
 #   webgpu                     → WebGPU combined raw+final (restrictionMode=3)
@@ -60,7 +60,7 @@
 #   writeFileSync(htmlPath, renderGenericHtmlReport(...))
 #
 # ─────────────────────────────────────────────────────────────────────────────
-# BENCH-1A : Profil CPU oracle
+# BENCH-1A : Profil CPU reference
 # ─────────────────────────────────────────────────────────────────────────────
 #
 # INPUTS :
@@ -92,10 +92,10 @@
 #        MESURE : computeRawConePrecomputeCpu(staticTown, dynamicTown, opts)
 #
 #     5. intersections (addStepDuration)
-#        INPUT  : staticTown, rawCones, dynamicTown, strategy='oracle'
+#        INPUT  : staticTown, rawCones, dynamicTown, strategy='reference'
 #        OUTPUT : intersections.tCones (Float32Array scalaire)
 #        MESURE : runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown,
-#                                              'oracle')
+#                                              'reference')
 #
 #     6. final-cones (addStepDuration)
 #        INPUT  : intersections, rawCones, citySummitsEcef,

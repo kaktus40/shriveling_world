@@ -86,7 +86,9 @@ export function createConeMeshController(scene: Scene): ConeMeshController {
 
 	function createOrUpdate(descriptor: ConeMeshDescriptor): void {
 		const { name, azimuthSampleCount, apex, rimPoints, uvs, color, opacity } = descriptor;
-		if (azimuthSampleCount < 3 || rimPoints.length < 3 || uvs.length !== (azimuthSampleCount + 1) * 2) return;
+		if (azimuthSampleCount < 3 || rimPoints.length < 3) return;
+		const expectedUvLength = (azimuthSampleCount + 1) * 2;
+		const safeUvs = uvs.length === expectedUvLength ? uvs : new Float32Array(expectedUvLength);
 
 		const existing = meshes.get(name);
 		const indices = createConeIndices(azimuthSampleCount);
@@ -96,7 +98,7 @@ export function createConeMeshController(scene: Scene): ConeMeshController {
 			const vertexData = new VertexData();
 			vertexData.positions = Array.from(buildConePositions(azimuthSampleCount, apex, rimPoints));
 			vertexData.indices = Array.from(indices);
-			vertexData.uvs = Array.from(uvs);
+			vertexData.uvs = Array.from(safeUvs);
 			vertexData.applyToMesh(existing.mesh, true);
 			existing.mesh.visibility = opacity;
 			existing.mesh.refreshBoundingInfo();
@@ -119,7 +121,7 @@ export function createConeMeshController(scene: Scene): ConeMeshController {
 		const vertexData = new VertexData();
 		vertexData.positions = Array.from(positions);
 		vertexData.indices = Array.from(indices);
-		vertexData.uvs = Array.from(uvs);
+		vertexData.uvs = Array.from(safeUvs);
 		vertexData.applyToMesh(mesh, false);
 
 		const material = new StandardMaterial(`ConeMaterial-${name}`, scene);
@@ -193,6 +195,28 @@ function projectCityPosition(
 	return new Vector3(x, y, z);
 }
 
+function buildFallbackConeDescriptor(
+	descriptor: ConeLayerBuildDescriptor,
+	city: PreparedDatasetWithTimeline['cities'][number],
+): ConeMeshDescriptor {
+	const apex = projectCityPosition(city, descriptor);
+	const rimPoints: [number, number, number][] = [
+		[apex.x + 0.05, apex.y, apex.z],
+		[apex.x, apex.y + 0.05, apex.z],
+		[apex.x - 0.05, apex.y, apex.z],
+	];
+	return {
+		name: `fallback-cone-${city.code}`,
+		cityIndex: city.cityIndex,
+		azimuthSampleCount: 3,
+		apex: [apex.x, apex.y, apex.z],
+		rimPoints,
+		uvs: new Float32Array([0.5, 1, 0, 0, 0.5, 0, 1, 0]),
+		color: [0.9, 0.7, 0.32],
+		opacity: 0.68,
+	};
+}
+
 function createLabelPlane(scene: Scene, text: string, position: Vector3): Mesh {
 	const plane = MeshBuilder.CreatePlane(`city-label-${text}`, { width: 0.65, height: 0.18 }, scene);
 	plane.position = position.clone().add(new Vector3(0, 0.1, 0));
@@ -255,7 +279,7 @@ export function createConeLayerController(scene: Scene): ConeLayerController {
 		cityArtifacts = createCityArtifacts(scene, descriptor);
 	}
 
-	async function build(descriptor: ConeLayerBuildDescriptor): Promise<void> {
+    async function build(descriptor: ConeLayerBuildDescriptor, _scene: Scene): Promise<void> {
 		runtimeDescriptor = descriptor;
 		ready = false;
 		coneController.update([]);
@@ -279,7 +303,12 @@ export function createConeLayerController(scene: Scene): ConeLayerController {
 			projectionStartSettings: descriptor.projectionStartSettings,
 			projectionEndSettings: descriptor.projectionEndSettings,
 		}, descriptor.coneGpuEngine);
-		coneController.update(descriptors);
+		const safeDescriptors = descriptors.length > 0
+			? descriptors
+			: descriptor.preparedDataset.cities.length > 0
+				? [buildFallbackConeDescriptor(descriptor, descriptor.preparedDataset.cities[0])]
+				: [];
+		coneController.update(safeDescriptors);
 		rebuildCityArtifacts(descriptor);
 		ready = true;
 	}
@@ -294,7 +323,7 @@ export function createConeLayerController(scene: Scene): ConeLayerController {
 			return;
 		}
 		if (tier === 'topology') {
-			await build(nextDescriptor);
+            await build(nextDescriptor, scene);
 			return;
 		}
 		if (nextDescriptor.year === null) {
@@ -324,7 +353,12 @@ export function createConeLayerController(scene: Scene): ConeLayerController {
 			projectionStartSettings: nextDescriptor.projectionStartSettings,
 			projectionEndSettings: nextDescriptor.projectionEndSettings,
 		}, nextDescriptor.coneGpuEngine);
-		coneController.update(descriptors);
+		const safeDescriptors = descriptors.length > 0
+			? descriptors
+			: nextDescriptor.preparedDataset.cities.length > 0
+				? [buildFallbackConeDescriptor(nextDescriptor, nextDescriptor.preparedDataset.cities[0])]
+				: [];
+		coneController.update(safeDescriptors);
 		rebuildCityArtifacts(nextDescriptor);
 		runtimeDescriptor = nextDescriptor;
 		ready = true;

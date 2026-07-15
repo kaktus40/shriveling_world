@@ -1,5 +1,5 @@
 import {
-	type ConeIntersectionOraclePrecompute,
+	type ConeIntersectionReferencePrecompute,
 	type ConeIntersectionStaticInput,
 	type RawConePrecompute,
 } from './types';
@@ -12,10 +12,10 @@ import {
 	validateInputs,
 } from './cone-intersection-support';
 
-export function computeConeIntersectionOracleCpu(
+export function computeConeIntersectionReferenceCpu(
 	staticInput: ConeIntersectionStaticInput,
 	rawCones: RawConePrecompute,
-): ConeIntersectionOraclePrecompute {
+): ConeIntersectionReferencePrecompute {
 	validateInputs(staticInput, rawCones);
 	const { cityCount, azimuthSampleCount, rawConeRimEcef } = rawCones;
 	const rayCount = cityCount * azimuthSampleCount;
@@ -73,7 +73,7 @@ export function computeConeIntersectionOracleCpu(
 		}
 	}
 
-	const output: ConeIntersectionOraclePrecompute = {
+	const output: ConeIntersectionReferencePrecompute = {
 		cityCount,
 		azimuthSampleCount,
 		tCones,

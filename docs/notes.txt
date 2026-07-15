@@ -27,7 +27,7 @@ La gestion du différé n'est pas la bonne quelque soit le profil choisi le trai
 L'évenement de changement d'année impose la récupération de données mise en cache pour les courbes et les cônes pour rejouer l'étape 3.
 
 
-Pour tPays on calcule sur GPU pour les profils GPU, sur CPU pour le profil CPU. Je rappelle que le profile CPU est présent à but de test et d'oracle.
+Pour tPays on calcule sur GPU pour les profils GPU, sur CPU pour le profil CPU. Je rappelle que le profile CPU est présent à but de test et de reference.
 Les courbes utiliseront aussi project_display comme dans le code historique.
 ECEF_TO_APP_SCALE supprimé et définir un facteur d'échelle qui sera à la main de l'utilisateur. Celà signifie que c'est un nouvel événement à gérer qui impose le replay de l'étape 3!
 L'ordre d'implémentation doit suivre l'ordre des étapes: Implémenter tPays dans Étape 2 puis Modifier Étape 2Bis (intersections → tCones scalaire) puis Créer le WGSL combined-raw-final (Étape 3) avec projection mutualisée puis Mettre en conformité CPU et WebGL2 puis refactoriser et nettoyer le code mort. À chaque étape, il faut mettre à jour les tests, les enrichir éventuellement, mettre à jour la documentation et commiter.
@@ -37,4 +37,3 @@ L'ordre d'implémentation doit suivre l'ordre des étapes: Implémenter tPays da
 Pour le format des frontières en GPU détermine la solution la plus efficiente, dans le code historique j'avais fait d'une manière, mais si tu as des solutions meilleures je suis preneur (tu expliqueras au préalable). Il n'y a pas de problème si une ville est proche de la frontière. Les rayons en direction de la frontière proches seront quasiment nuls dans ce cas mais celà ne dérange pas la modélisation finale.
 Pour Étape 2 — tCones scalaire (Étape 2Bis) il faut que stability_limit  soit aussi à la main de l'utilisateur avec un rejeu depuis l'étape 2bis. Pour tous les nouveaux événements identifiés, il faut les prendre en compte dans l'IHM.
 Dans le code surtout celui des shaders, il faut absolument détaillés en commentaire le contenu des entrées et uniforms.
-

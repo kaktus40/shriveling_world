@@ -223,7 +223,7 @@ async function benchmarkProfile(page: Page, profile: ProfileName): Promise<Profi
 	};
 }
 
-async function benchmarkCpuOracle(page: Page): Promise<ProfileBenchmarkReport> {
+async function benchmarkReferenceProfile(page: Page): Promise<ProfileBenchmarkReport> {
 	await page.goto('/app');
 	const baseUrl = page.url();
 	const result = await page.evaluate(async ({ baseUrl }) => {
@@ -235,9 +235,9 @@ async function benchmarkCpuOracle(page: Page): Promise<ProfileBenchmarkReport> {
 			computeDynamicTownPrecompute,
 			computeFinalConePrecomputeCpu,
 			computeFinalCountriesCpu,
-			computeRawConePrecomputeCpu,
 			computeStaticTownPrecomputeCpu,
 		} = await importModule('/src/lib/domain/precompute/index.ts');
+		const { buildRawConePrecomputeFixture } = await importModule('/tests/helpers/raw-cone-fixture.ts');
 		const { runCpuConeIntersectionStage } = await importModule('/src/lib/compute/cpu/cone.ts');
 		const { extractCitySummitsEcefFromMatrices } = await importModule('/src/lib/compute/shared/final-cone-rim.ts');
 
@@ -271,7 +271,7 @@ async function benchmarkCpuOracle(page: Page): Promise<ProfileBenchmarkReport> {
 		});
 
 		stageStartedAt = performance.now();
-		const rawCones = computeRawConePrecomputeCpu(staticTown, dynamicTown, {
+		const rawCones = buildRawConePrecomputeFixture(staticTown, dynamicTown, {
 			azimuthSampleCount: 72,
 			coneLengthMeters: 400_000,
 			attenuationRadians: 0.2617993878,
@@ -283,7 +283,7 @@ async function benchmarkCpuOracle(page: Page): Promise<ProfileBenchmarkReport> {
 		});
 
 		stageStartedAt = performance.now();
-		const intersections = runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown, 'oracle');
+		const intersections = runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown, 'reference');
 		steps.push({
 			name: 'cone-intersections-precompute',
 			pipeline: 'cone' as const,
@@ -339,16 +339,16 @@ async function benchmarkCpuOracle(page: Page): Promise<ProfileBenchmarkReport> {
 	}, { baseUrl });
 
 	return {
-		profile: 'cpu',
+		profile: 'reference',
 		steps: result.steps,
 		datasetKey: result.datasetKey,
 		inputs: result.inputs,
 		year: result.year,
-		projection: 'CPU oracle',
+		projection: 'reference',
 		countryReplayCount: null,
 		coneReplayCount: null,
 		coneDescriptorCount: null,
-		notes: 'Browser-side CPU oracle benchmark, not a UI profile.',
+		notes: 'Browser-side reference benchmark, not a UI profile.',
 	};
 }
 
@@ -357,7 +357,7 @@ test.describe.configure({ mode: 'serial' });
 test('benchmarks app profile replay timings and writes a report', async ({ page }) => {
 	test.setTimeout(180_000);
 	const results: ProfileBenchmarkReport[] = [];
-	results.push(await benchmarkCpuOracle(page));
+	results.push(await benchmarkReferenceProfile(page));
 	results.push(await benchmarkProfile(page, 'webgl2'));
 	results.push(await benchmarkProfile(page, 'webgpu'));
 
@@ -371,7 +371,7 @@ test('benchmarks app profile replay timings and writes a report', async ({ page 
 	for (const result of results) {
 		expect(result.steps.length).toBeGreaterThanOrEqual(2);
 		expect(result.countryReplayCount ?? 0).toBeGreaterThanOrEqual(0);
-		if (result.profile !== 'cpu') {
+		if (result.profile !== 'reference') {
 			expect(result.coneReplayCount ?? 0).toBeGreaterThanOrEqual(0);
 		}
 	}

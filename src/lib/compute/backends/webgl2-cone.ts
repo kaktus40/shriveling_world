@@ -6,7 +6,9 @@ import type {
 	ConeIntersectionDispatchOptions,
 } from './cone-compute-backend';
 import type { CombinedRawFinalInputUniforms } from '../shared/final-cone-geometry';
+import { computeStaticTownPrecomputeCpu } from '$lib/domain/precompute';
 import {
+	buildConeRawUniformBlock,
 	buildConeIntersectionUniformBlock,
 	buildCombinedRawFinalUniformBlock,
 	computeFinalConeGeometryByteLength,
@@ -17,7 +19,16 @@ import {
 	composeWebGl2ShaderSourceWithVersion,
 	stripWebGl2VersionDirective,
 	createWebGl2Program,
+	createWebGl2Texture2D,
+	createWebGl2FramebufferForTexture,
+	createWebGl2FullscreenQuadBuffer,
+	ensureWebGl2FloatRenderTargets,
 } from '$lib/compute/webgl2/pass-utils';
+import type { DynamicTownPrecompute, StaticTownPrecompute } from '$lib/domain/precompute';
+import type { PreparedDataset } from '$lib/domain/data';
+import { computeStaticTownPrecomputeWithWebGl2 } from './static-town-runtime';
+import rawConesVertexWebGl2 from '$lib/compute/kernels/raw-cones/webgl2.vert?raw';
+import rawConesFragmentWebGl2 from '$lib/compute/kernels/raw-cones/webgl2.frag?raw';
 import coneIntersectionsVertexWebGl2 from '$lib/compute/kernels/cone-intersections/webgl2.vert?raw';
 import combinedRawFinalVertexWebGl2 from '$lib/compute/kernels/combined-raw-final/webgl2.vert?raw';
 import projectionGlsl from '$lib/compute/kernels/shared/projection/webgl2.glsl?raw';
@@ -27,6 +38,22 @@ const TF_MINIMAL_FRAGMENT = `#version 300 es\nprecision highp float;\nvoid main(
 // ─────────────────────────────────────────────────────────────────────────────
 // Cone intersections resources
 // ─────────────────────────────────────────────────────────────────────────────
+interface WebGl2RawConesResources {
+	readonly program: WebGLProgram;
+	readonly framebuffer: WebGLFramebuffer;
+	readonly vertexArray: WebGLVertexArrayObject;
+	readonly fullscreenQuadBuffer: WebGLBuffer;
+	readonly rawRimTexture: WebGLTexture;
+	readonly cityMatricesTexture: WebGLTexture;
+	readonly citiesDictTexture: WebGLTexture;
+	readonly cityLinksTexture: WebGLTexture;
+	readonly uniformLocations: Record<string, WebGLUniformLocation | null>;
+	cityCount: number;
+	azimuthSampleCount: number;
+	rawRimTextureWidth: number;
+	rawRimTextureHeight: number;
+}
+
 interface WebGl2ConeIntersectionsResources {
 	readonly program: WebGLProgram;
 	readonly transformFeedback: WebGLTransformFeedback;
@@ -51,7 +78,7 @@ interface WebGl2ConeIntersectionsResources {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Combined raw-cones + final-cones resources
+// Combined raw-final resources
 // ─────────────────────────────────────────────────────────────────────────────
 interface WebGl2CombinedRawFinalResources {
 	readonly program: WebGLProgram;
@@ -59,7 +86,10 @@ interface WebGl2CombinedRawFinalResources {
 	readonly vertexArray: WebGLVertexArrayObject;
 	readonly geometryOutputBuffer: WebGLBuffer;
 	readonly rimUvOutputBuffer: WebGLBuffer;
-	readonly rawRimBuffer: WebGLBuffer;
+	readonly rawRimTexture: WebGLTexture;
+	readonly rawRimTextureWidth: number;
+	readonly rawRimTextureHeight: number;
+	readonly usesSharedRawRimTexture: boolean;
 	readonly tPaysBuffer: WebGLBuffer;
 	readonly tConesBuffer: WebGLBuffer;
 	readonly uniformLocations: Record<string, WebGLUniformLocation | null>;
@@ -71,6 +101,7 @@ interface WebGl2CombinedRawFinalResources {
 export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 	readonly profile = 'webgl2' as const;
 
+	private rawConesResources: WebGl2RawConesResources | null = null;
 	private intersectionsResources: WebGl2ConeIntersectionsResources | null = null;
 	private combinedRawFinalResources: WebGl2CombinedRawFinalResources | null = null;
 
@@ -78,6 +109,145 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		private readonly engine: AbstractEngine,
 		private readonly gl: WebGL2RenderingContext,
 	) {}
+
+	async computeStaticTown(preparedDataset: PreparedDataset, sectorCount: number, neighborLimit: number): Promise<StaticTownPrecompute> {
+		if (preparedDataset.cities.length > 128) {
+			return computeStaticTownPrecomputeCpu(preparedDataset, { sectorCount, neighborLimit });
+		}
+		return computeStaticTownPrecomputeWithWebGl2(this.gl, preparedDataset, sectorCount, neighborLimit);
+	}
+
+	// ═════════════════════════════════════════════════════════════════════════
+	//  Raw cones
+	// ═════════════════════════════════════════════════════════════════════════
+
+	async prepareRawCones(cityCount: number, azimuthSampleCount: number): Promise<void> {
+		this.disposeRawCones();
+		const gl = this.gl;
+		ensureWebGl2FloatRenderTargets(gl);
+
+		const rayCount = cityCount * azimuthSampleCount;
+		const rawRimTextureWidth = Math.min(Math.max(rayCount, 1), gl.getParameter(gl.MAX_TEXTURE_SIZE));
+		const rawRimTextureHeight = Math.max(1, Math.ceil(rayCount / rawRimTextureWidth));
+
+		const program = createWebGl2Program(
+			gl,
+			composeWebGl2ShaderSourceWithVersion(stripWebGl2VersionDirective(rawConesVertexWebGl2)),
+			composeWebGl2ShaderSourceWithVersion(stripWebGl2VersionDirective(rawConesFragmentWebGl2)),
+			[],
+		);
+
+		const framebuffer = gl.createFramebuffer();
+		if (!framebuffer) throw new Error('WebGL2: failed to create raw-cones framebuffer');
+
+		const rawRimTexture = createWebGl2Texture2D(gl, gl.RGBA32F, rawRimTextureWidth, rawRimTextureHeight, gl.RGBA, gl.FLOAT, null as unknown as Float32Array);
+		const fullscreenQuadBuffer = createWebGl2FullscreenQuadBuffer(gl);
+		const vertexArray = gl.createVertexArray();
+		if (!vertexArray) throw new Error('WebGL2: failed to create raw-cones VAO');
+		gl.bindVertexArray(vertexArray);
+		gl.bindBuffer(gl.ARRAY_BUFFER, fullscreenQuadBuffer);
+		gl.enableVertexAttribArray(0);
+		gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+		gl.bindVertexArray(null);
+
+		gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+		gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, rawRimTexture, 0);
+		gl.drawBuffers([gl.COLOR_ATTACHMENT0]);
+		if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+			gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+			throw new Error('WebGL2: raw-cones framebuffer incomplete');
+		}
+		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+		const cityMatricesTexture = gl.createTexture();
+		if (!cityMatricesTexture) throw new Error('failed to create raw-cones city matrices texture');
+		const citiesDictTexture = gl.createTexture();
+		if (!citiesDictTexture) throw new Error('failed to create raw-cones citiesDict texture');
+		const cityLinksTexture = gl.createTexture();
+		if (!cityLinksTexture) throw new Error('failed to create raw-cones cityLinks texture');
+
+		this.rawConesResources = {
+			program,
+			framebuffer,
+			vertexArray,
+			fullscreenQuadBuffer,
+			rawRimTexture,
+			cityMatricesTexture,
+			citiesDictTexture,
+			cityLinksTexture,
+			uniformLocations: this.rawConeUniformLocations(program),
+			cityCount,
+			azimuthSampleCount,
+			rawRimTextureWidth,
+			rawRimTextureHeight,
+		};
+	}
+
+	async dispatchRawCones(
+		staticTown: StaticTownPrecompute,
+		dynamicTown: DynamicTownPrecompute,
+		coneLengthMeters: number,
+		attenuationRadians?: number,
+	): Promise<void> {
+		const r = this.rawConesResources;
+		if (!r) throw new Error('Raw-cones GPU engine not prepared');
+		const gl = this.gl;
+
+		const cityCount = Math.min(staticTown.cityNed2EcefMatrices.length / 16, dynamicTown.citiesDict.length / 2);
+		const matrixTexels = cityCount * 4;
+
+		gl.bindTexture(gl.TEXTURE_2D, r.cityMatricesTexture);
+		gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, matrixTexels, 1, 0, gl.RGBA, gl.FLOAT, staticTown.cityNed2EcefMatrices.subarray(0, cityCount * 16));
+		gl.bindTexture(gl.TEXTURE_2D, null);
+
+		gl.bindTexture(gl.TEXTURE_2D, r.citiesDictTexture);
+		gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, cityCount, 1, 0, gl.RG, gl.FLOAT, dynamicTown.citiesDict.subarray(0, cityCount * 2));
+		gl.bindTexture(gl.TEXTURE_2D, null);
+
+		const linkTexels = dynamicTown.cityLinks.length / 2;
+		gl.bindTexture(gl.TEXTURE_2D, r.cityLinksTexture);
+		gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, linkTexels, 1, 0, gl.RG, gl.FLOAT, dynamicTown.cityLinks);
+		gl.bindTexture(gl.TEXTURE_2D, null);
+
+		const uniforms = buildConeRawUniformBlock(cityCount, r.azimuthSampleCount, coneLengthMeters, dynamicTown.roadAlpha, attenuationRadians ?? 0.2617993878);
+		const loc = r.uniformLocations;
+		gl.useProgram(r.program);
+		gl.uniform4fv(loc.u_uniforms, uniforms.subarray(0, 4));
+		gl.uniform4fv(loc.u_coneParams, uniforms.subarray(4, 8));
+
+		gl.activeTexture(gl.TEXTURE0);
+		gl.bindTexture(gl.TEXTURE_2D, r.cityMatricesTexture);
+		gl.uniform1i(loc.u_cityMatrices, 0);
+		gl.activeTexture(gl.TEXTURE1);
+		gl.bindTexture(gl.TEXTURE_2D, r.citiesDictTexture);
+		gl.uniform1i(loc.u_citiesDict, 1);
+		gl.activeTexture(gl.TEXTURE2);
+		gl.bindTexture(gl.TEXTURE_2D, r.cityLinksTexture);
+		gl.uniform1i(loc.u_cityLinks, 2);
+
+		gl.bindFramebuffer(gl.FRAMEBUFFER, r.framebuffer);
+		gl.viewport(0, 0, r.rawRimTextureWidth, r.rawRimTextureHeight);
+		gl.useProgram(r.program);
+		gl.bindVertexArray(r.vertexArray);
+		gl.drawArrays(gl.TRIANGLES, 0, 3);
+		gl.bindVertexArray(null);
+		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+	}
 
 	// ═════════════════════════════════════════════════════════════════════════
 	//  Cone intersections
@@ -165,7 +335,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 
 	async dispatchConeIntersections(
 		cityMatrices: Float32Array,
-		rawRimEcef: Float32Array,
+		rawRimEcef: Float32Array | undefined,
 		overlapCandidates: Uint32Array,
 		overlapCandidateCounts: Uint32Array,
 		cityPairInvariants: Float32Array,
@@ -175,9 +345,16 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		const gl = this.gl;
 
 		const rayCount = r.cityCount * r.azimuthSampleCount;
-		const maxTexSize = gl.getParameter(gl.MAX_TEXTURE_SIZE);
-		const rawRimTexWidth = Math.min(rayCount, maxTexSize);
-		const rawRimTexHeight = Math.ceil(rayCount / rawRimTexWidth);
+		const sharedRawCones = this.rawConesResources
+			&& this.rawConesResources.cityCount === r.cityCount
+			&& this.rawConesResources.azimuthSampleCount === r.azimuthSampleCount
+			? this.rawConesResources
+			: null;
+		const sharedRawTexture = sharedRawCones?.rawRimTexture ?? null;
+		const rawRimTexWidth = sharedRawCones?.rawRimTextureWidth
+			?? Math.min(Math.max(rayCount, 1), gl.getParameter(gl.MAX_TEXTURE_SIZE));
+		const rawRimTexHeight = sharedRawCones?.rawRimTextureHeight
+			?? Math.ceil(rayCount / rawRimTexWidth);
 
 		// Upload city matrices
 		gl.bindTexture(gl.TEXTURE_2D, r.cityMatricesTexture);
@@ -191,22 +368,27 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.bindTexture(gl.TEXTURE_2D, null);
 
 		// Upload raw rim (may need 2D packing)
-		gl.bindTexture(gl.TEXTURE_2D, r.rawRimTexture);
-		gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-		const rawRimTexelCount = rawRimTexWidth * rawRimTexHeight;
-		const rawRimTextureData = rawRimEcef.length === rawRimTexelCount * 4
-			? rawRimEcef
-			: (() => {
-					const padded = new Float32Array(rawRimTexelCount * 4);
-					padded.set(rawRimEcef);
-					return padded;
-				})();
-		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, rawRimTexWidth, rawRimTexHeight, 0, gl.RGBA, gl.FLOAT, rawRimTextureData);
-		gl.bindTexture(gl.TEXTURE_2D, null);
+		if (!sharedRawTexture) {
+			if (!rawRimEcef) {
+				throw new Error('Cone-intersections GPU engine needs raw rim data or a prepared raw-cones stage');
+			}
+			gl.bindTexture(gl.TEXTURE_2D, r.rawRimTexture);
+			gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+			const rawRimTexelCount = rawRimTexWidth * rawRimTexHeight;
+			const rawRimTextureData = rawRimEcef.length === rawRimTexelCount * 4
+				? rawRimEcef
+				: (() => {
+						const padded = new Float32Array(rawRimTexelCount * 4);
+						padded.set(rawRimEcef);
+						return padded;
+					})();
+			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, rawRimTexWidth, rawRimTexHeight, 0, gl.RGBA, gl.FLOAT, rawRimTextureData);
+			gl.bindTexture(gl.TEXTURE_2D, null);
+		}
 
 		// Upload overlap candidates
 		gl.bindTexture(gl.TEXTURE_2D, r.overlapCandidatesTexture);
@@ -269,7 +451,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.uniform1i(loc.u_cityMatrices, 0);
 
 		gl.activeTexture(gl.TEXTURE1);
-		gl.bindTexture(gl.TEXTURE_2D, r.rawRimTexture);
+		gl.bindTexture(gl.TEXTURE_2D, sharedRawTexture ?? r.rawRimTexture);
 		gl.uniform1i(loc.u_rawRimEcef, 1);
 
 		gl.activeTexture(gl.TEXTURE2);
@@ -323,12 +505,13 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 			: {};
 		return {
 			tCones: readBackWebGl2Float32Buffer(gl, gl.ARRAY_BUFFER, r.outputTConesBuffer, rayCount),
+			rawConeRimEcef: rawRimEcef ?? new Float32Array(0),
 			...winningDebug,
 		};
 	}
 
 	// ═════════════════════════════════════════════════════════════════════════
-	//  Combined raw-cones + final-cones
+	//  Combined raw-final
 	// ═════════════════════════════════════════════════════════════════════════
 	async prepareCombinedRawFinal(
 		cityCount: number,
@@ -337,6 +520,15 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		this.disposeCombinedRawFinal();
 		const gl = this.gl;
 		const rayCount = cityCount * azimuthSampleCount;
+		const usesSharedRawRimTexture = !!this.rawConesResources
+			&& this.rawConesResources.cityCount === cityCount
+			&& this.rawConesResources.azimuthSampleCount === azimuthSampleCount;
+		const rawRimTextureWidth = usesSharedRawRimTexture
+			? this.rawConesResources!.rawRimTextureWidth
+			: Math.min(Math.max(rayCount, 1), gl.getParameter(gl.MAX_TEXTURE_SIZE));
+		const rawRimTextureHeight = usesSharedRawRimTexture
+			? this.rawConesResources!.rawRimTextureHeight
+			: Math.max(1, Math.ceil(rayCount / rawRimTextureWidth));
 
 		const vertexSource = composeWebGl2ShaderSourceWithVersion(
 			stripWebGl2VersionDirective(projectionGlsl + '\n' + combinedRawFinalVertexWebGl2),
@@ -355,10 +547,19 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		const rimUvByteLength = computeFinalConeUvsByteLength(cityCount, azimuthSampleCount);
 		const rimUvOutputBuffer = this.createBuffer(rimUvByteLength);
 
-		const rawRimBuffer = gl.createBuffer();
-		if (!rawRimBuffer) throw new Error('WebGL2: failed to create rawRim buffer');
-		gl.bindBuffer(gl.ARRAY_BUFFER, rawRimBuffer);
-		gl.bufferData(gl.ARRAY_BUFFER, rayCount * 4 * Float32Array.BYTES_PER_ELEMENT, gl.DYNAMIC_DRAW);
+		const rawRimTexture = usesSharedRawRimTexture
+			? this.rawConesResources!.rawRimTexture
+			: createWebGl2Texture2D(gl, gl.RGBA32F, rawRimTextureWidth, rawRimTextureHeight, gl.RGBA, gl.FLOAT, null as unknown as Float32Array);
+		if (!usesSharedRawRimTexture) {
+			gl.bindTexture(gl.TEXTURE_2D, rawRimTexture);
+			gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, rawRimTextureWidth, rawRimTextureHeight, 0, gl.RGBA, gl.FLOAT, null);
+			gl.bindTexture(gl.TEXTURE_2D, null);
+		}
 
 		const tPaysBuffer = gl.createBuffer();
 		if (!tPaysBuffer) throw new Error('WebGL2: failed to create tPays buffer');
@@ -382,9 +583,6 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.bindBuffer(gl.ARRAY_BUFFER, tConesBuffer);
 		gl.enableVertexAttribArray(1);
 		gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 0, 0);
-		gl.bindBuffer(gl.ARRAY_BUFFER, rawRimBuffer);
-		gl.enableVertexAttribArray(2);
-		gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 0, 0);
 		gl.bindVertexArray(null);
 
 		const uniformLocations = this.combinedRawFinalUniformLocations(program);
@@ -406,7 +604,10 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 			vertexArray,
 			geometryOutputBuffer,
 			rimUvOutputBuffer,
-			rawRimBuffer,
+			rawRimTexture,
+			rawRimTextureWidth,
+			rawRimTextureHeight,
+			usesSharedRawRimTexture,
 			tPaysBuffer,
 			tConesBuffer,
 			uniformLocations,
@@ -417,7 +618,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 	}
 
 	async dispatchCombinedRawFinal(
-		rawRimEcef: Float32Array,
+		rawRimEcef: Float32Array | undefined,
 		tPays: Float32Array,
 		tCones: Float32Array,
 		cityMatrices: Float32Array,
@@ -436,8 +637,36 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 			throw new Error(`dispatchCombinedRawFinal expected ${name} to be an ArrayBufferView`);
 		};
 
-		gl.bindBuffer(gl.ARRAY_BUFFER, r.rawRimBuffer);
-		gl.bufferSubData(gl.ARRAY_BUFFER, 0, toArrayBuffer(rawRimEcef, 'rawRimEcef'));
+		const sharedRawCones = this.rawConesResources
+			&& this.rawConesResources.cityCount === r.cityCount
+			&& this.rawConesResources.azimuthSampleCount === r.azimuthSampleCount
+			? this.rawConesResources
+			: null;
+		const rawTexture = sharedRawCones?.rawRimTexture ?? r.rawRimTexture;
+		const rawTextureWidth = sharedRawCones?.rawRimTextureWidth ?? r.rawRimTextureWidth;
+		const rawTextureHeight = sharedRawCones?.rawRimTextureHeight ?? r.rawRimTextureHeight;
+		if (!sharedRawCones) {
+			if (!rawRimEcef) {
+				throw new Error('Combined raw-final GPU engine needs raw rim data or a prepared raw-cones stage');
+			}
+			const rawRimData = rawRimEcef;
+			gl.bindTexture(gl.TEXTURE_2D, rawTexture);
+			gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+			const rawTexelCount = rawTextureWidth * rawTextureHeight;
+			const padded = rawRimData.length === rawTexelCount * 4
+				? rawRimData
+				: (() => {
+					const data = new Float32Array(rawTexelCount * 4);
+					data.set(rawRimData);
+					return data;
+				})();
+			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, rawTextureWidth, rawTextureHeight, 0, gl.RGBA, gl.FLOAT, padded);
+			gl.bindTexture(gl.TEXTURE_2D, null);
+		}
 		gl.bindBuffer(gl.ARRAY_BUFFER, r.tPaysBuffer);
 		gl.bufferSubData(gl.ARRAY_BUFFER, 0, toArrayBuffer(tPays, 'tPays'));
 		gl.bindBuffer(gl.ARRAY_BUFFER, r.tConesBuffer);
@@ -463,6 +692,10 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.bindTexture(gl.TEXTURE_2D, r.cityMatricesTexture);
 		gl.uniform1i(loc.u_cityMatrices, 0);
 
+		gl.activeTexture(gl.TEXTURE1);
+		gl.bindTexture(gl.TEXTURE_2D, rawTexture);
+		gl.uniform1i(loc.u_rawRimEcef, 1);
+
 		const block = buildCombinedRawFinalUniformBlock(uniforms);
 		gl.uniform4fv(loc.u_uniforms, block.subarray(0, 4));
 		gl.uniform4fv(loc.u_coneParams, block.subarray(4, 8));
@@ -471,6 +704,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.uniform4fv(loc.projection_settings_start_b, block.subarray(16, 20));
 		gl.uniform4fv(loc.projection_settings_end_a, block.subarray(20, 24));
 		gl.uniform4fv(loc.projection_settings_end_b, block.subarray(24, 28));
+		gl.uniform2f(loc.u_rawRimTextureSize, rawTextureWidth, rawTextureHeight);
 
 		gl.enable(gl.RASTERIZER_DISCARD);
 		gl.beginTransformFeedback(gl.POINTS);
@@ -500,8 +734,24 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 	// ═════════════════════════════════════════════════════════════════════════
 
 	dispose(): void {
+		this.disposeRawCones();
 		this.disposeConeIntersections();
 		this.disposeCombinedRawFinal();
+	}
+
+	private disposeRawCones(): void {
+		if (!this.rawConesResources) return;
+		const r = this.rawConesResources;
+		const gl = this.gl;
+		gl.deleteFramebuffer(r.framebuffer);
+		gl.deleteVertexArray(r.vertexArray);
+		gl.deleteBuffer(r.fullscreenQuadBuffer);
+		gl.deleteTexture(r.rawRimTexture);
+		gl.deleteTexture(r.cityMatricesTexture);
+		gl.deleteTexture(r.citiesDictTexture);
+		gl.deleteTexture(r.cityLinksTexture);
+		gl.deleteProgram(r.program);
+		this.rawConesResources = null;
 	}
 
 	private disposeConeIntersections(): void {
@@ -527,7 +777,9 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.deleteVertexArray(r.vertexArray);
 		gl.deleteBuffer(r.geometryOutputBuffer);
 		gl.deleteBuffer(r.rimUvOutputBuffer);
-		gl.deleteBuffer(r.rawRimBuffer);
+		if (!r.usesSharedRawRimTexture) {
+			gl.deleteTexture(r.rawRimTexture);
+		}
 		gl.deleteBuffer(r.tPaysBuffer);
 		gl.deleteBuffer(r.tConesBuffer);
 		gl.deleteTexture(r.cityMatricesTexture);
@@ -559,10 +811,23 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		};
 	}
 
+	private rawConeUniformLocations(program: WebGLProgram): Record<string, WebGLUniformLocation | null> {
+		const gl = this.gl;
+		return {
+			u_cityMatrices: gl.getUniformLocation(program, 'u_cityMatrices'),
+			u_citiesDict: gl.getUniformLocation(program, 'u_citiesDict'),
+			u_cityLinks: gl.getUniformLocation(program, 'u_cityLinks'),
+			u_uniforms: gl.getUniformLocation(program, 'u_uniforms'),
+			u_coneParams: gl.getUniformLocation(program, 'u_coneParams'),
+		};
+	}
+
 	private combinedRawFinalUniformLocations(program: WebGLProgram): Record<string, WebGLUniformLocation | null> {
 		const gl = this.gl;
 		return {
 			u_cityMatrices: gl.getUniformLocation(program, 'u_cityMatrices'),
+			u_rawRimEcef: gl.getUniformLocation(program, 'u_rawRimEcef'),
+			u_rawRimTextureSize: gl.getUniformLocation(program, 'u_rawRimTextureSize'),
 			u_uniforms: gl.getUniformLocation(program, 'u_uniforms'),
 			u_coneParams: gl.getUniformLocation(program, 'u_coneParams'),
 			projection: gl.getUniformLocation(program, 'u_projection'),

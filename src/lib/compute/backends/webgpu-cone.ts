@@ -12,15 +12,22 @@ import type {
 } from './cone-compute-backend';
 import type { CombinedRawFinalInputUniforms } from '../shared/final-cone-geometry';
 import {
+	buildConeRawUniformBlock,
 	computeCiseledConeBufferByteLength,
 	computeFinalConeGeometryByteLength,
 	computeFinalConeUvsByteLength,
+	computeRawConeBufferByteLength,
 	CONE_INTERSECTION_UNIFORM_FLOAT_COUNT,
+	CONE_RAW_UNIFORM_FLOAT_COUNT,
 	COMBINED_RAW_FINAL_UNIFORM_FLOAT_COUNT,
 	buildConeIntersectionUniformBlock,
 	buildCombinedRawFinalUniformBlock,
 } from '../shared/final-cone-geometry';
+import type { DynamicTownPrecompute, StaticTownPrecompute } from '$lib/domain/precompute';
+import type { PreparedDataset } from '$lib/domain/data';
+import { computeStaticTownPrecomputeWithWebGpu } from './static-town-runtime';
 
+import rawConesShaderSource from '$lib/compute/kernels/raw-cones/webgpu.wgsl?raw';
 import coneIntersectionsShaderSource from '$lib/compute/kernels/cone-intersections/webgpu.wgsl?raw';
 import combinedRawFinalShaderSource from '$lib/compute/kernels/combined-raw-final/webgpu.wgsl?raw';
 import projectionShaderSource from '$lib/compute/kernels/shared/projection/webgpu.wgsl?raw';
@@ -48,9 +55,22 @@ interface WebGpuConeIntersectionsResources {
 	neighborLimit: number;
 }
 
-	interface WebGpuCombinedRawFinalResources {
+interface WebGpuRawConesResources {
+	readonly computeShader: ComputeShader;
+	readonly cityMatricesStorage: StorageBuffer;
+	readonly citiesDictStorage: StorageBuffer;
+	readonly cityLinksStorage: StorageBuffer;
+	readonly outputRawRimStorage: StorageBuffer;
+	readonly uniformStorage: StorageBuffer;
+	readonly shaderReadyPromise: Promise<void>;
+	cityCount: number;
+	azimuthSampleCount: number;
+}
+
+interface WebGpuCombinedRawFinalResources {
 	readonly computeShader: ComputeShader;
 	readonly rawRimStorage: StorageBuffer;
+	readonly usesSharedRawRimStorage: boolean;
 	readonly tPaysStorage: StorageBuffer;
 	readonly tConesStorage: StorageBuffer;
 	readonly cityMatricesStorage: StorageBuffer;
@@ -66,12 +86,18 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 	readonly profile = 'webgpu' as const;
 
 	private readonly pipelineCache = new Map<string, ComputeShader>();
+	private rawConesResources: WebGpuRawConesResources | null = null;
 	private intersectionsResources: WebGpuConeIntersectionsResources | null = null;
 	private combinedResources: WebGpuCombinedRawFinalResources | null = null;
 
 	constructor(private readonly engine: WebGPUEngine) {}
 
+	async computeStaticTown(preparedDataset: PreparedDataset, sectorCount: number, neighborLimit: number): Promise<StaticTownPrecompute> {
+		return computeStaticTownPrecomputeWithWebGpu(this.engine, preparedDataset, sectorCount, neighborLimit);
+	}
+
 	disposeResources(): void {
+		this.disposeRawCones();
 		this.disposeConeIntersections();
 		this.disposeCombinedRawFinal();
 		for (const shader of this.pipelineCache.values()) {
@@ -108,6 +134,95 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 		);
 		this.pipelineCache.set(cacheKey, cs);
 		return cs;
+	}
+
+	// ═════════════════════════════════════════════════════════════════════════
+	//  Raw cones
+	// ═════════════════════════════════════════════════════════════════════════
+
+	async prepareRawCones(cityCount: number, azimuthSampleCount: number): Promise<void> {
+		this.disposeRawCones();
+
+		const rawRimByteLength = computeRawConeBufferByteLength(cityCount, azimuthSampleCount);
+		const outputRawRimStorage = new StorageBuffer(
+			this.engine,
+			Math.max(32, Math.ceil(rawRimByteLength / 4) * 4),
+			Constants.BUFFER_CREATIONFLAG_STORAGE | Constants.BUFFER_CREATIONFLAG_READ | Constants.BUFFER_CREATIONFLAG_WRITE,
+			'raw-cones-output',
+		);
+
+		const cityMatricesStorage = this.createAndUploadStorage('raw-cones-city-matrices', new Float32Array(cityCount * 16));
+		const citiesDictStorage = this.createAndUploadStorage('raw-cones-cities-dict', new Float32Array(cityCount * 2));
+		const cityLinksStorage = this.createAndUploadStorage('raw-cones-city-links', new Float32Array(0));
+		const uniformStorage = new StorageBuffer(
+			this.engine,
+			CONE_RAW_UNIFORM_FLOAT_COUNT * Float32Array.BYTES_PER_ELEMENT,
+			Constants.BUFFER_CREATIONFLAG_STORAGE | Constants.BUFFER_CREATIONFLAG_WRITE,
+			'raw-cones-uniforms',
+		);
+		uniformStorage.update(new Float32Array(CONE_RAW_UNIFORM_FLOAT_COUNT));
+
+		const computeShader = this.createComputeShader({
+			name: 'raw-cones',
+			wgsl: rawConesShaderSource,
+			bindingsMapping: {
+				uniforms: { group: 0, binding: 0 },
+				city_matrices: { group: 0, binding: 1 },
+				cities_dict: { group: 0, binding: 2 },
+				city_links: { group: 0, binding: 3 },
+				raw_rim_ecef: { group: 0, binding: 4 },
+			},
+		});
+
+		const shaderReadyPromise = this.makeShaderReadyPromise(computeShader);
+		this.rawConesResources = {
+			computeShader,
+			cityMatricesStorage,
+			citiesDictStorage,
+			cityLinksStorage,
+			outputRawRimStorage,
+			uniformStorage,
+			shaderReadyPromise,
+			cityCount,
+			azimuthSampleCount,
+		};
+	}
+
+	async dispatchRawCones(
+		staticTown: StaticTownPrecompute,
+		dynamicTown: DynamicTownPrecompute,
+		coneLengthMeters: number,
+		attenuationRadians?: number,
+	): Promise<void> {
+		const r = this.rawConesResources;
+		if (!r) throw new Error('Raw-cones GPU engine not prepared');
+		const cs = r.computeShader;
+
+		const cityCount = Math.min(staticTown.cityNed2EcefMatrices.length / 16, dynamicTown.citiesDict.length / 2);
+		r.cityMatricesStorage.update(staticTown.cityNed2EcefMatrices.subarray(0, cityCount * 16));
+		r.citiesDictStorage.update(dynamicTown.citiesDict.subarray(0, cityCount * 2));
+		r.cityLinksStorage.update(dynamicTown.cityLinks);
+		r.uniformStorage.update(
+			buildConeRawUniformBlock(
+				cityCount,
+				r.azimuthSampleCount,
+				coneLengthMeters,
+				dynamicTown.roadAlpha,
+				attenuationRadians ?? 0.2617993878,
+			),
+		);
+
+		cs.setStorageBuffer('uniforms', r.uniformStorage);
+		cs.setStorageBuffer('city_matrices', r.cityMatricesStorage);
+		cs.setStorageBuffer('cities_dict', r.citiesDictStorage);
+		cs.setStorageBuffer('city_links', r.cityLinksStorage);
+		cs.setStorageBuffer('raw_rim_ecef', r.outputRawRimStorage);
+
+		await r.shaderReadyPromise;
+		if (!cs.dispatch(Math.max(Math.ceil((cityCount * r.azimuthSampleCount) / 64), 1), 1, 1)) {
+			throw new Error('WebGPU raw-cones dispatch failed');
+		}
+		await this.waitForGpuQueue();
 	}
 
 
@@ -212,7 +327,7 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 
 	async dispatchConeIntersections(
 		cityMatrices: Float32Array,
-		rawRimEcef: Float32Array,
+		rawRimEcef: Float32Array | undefined,
 		overlapCandidates: Uint32Array,
 		overlapCandidateCounts: Uint32Array,
 		cityPairInvariants: Float32Array,
@@ -227,13 +342,25 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 		r.candidateCountsStorage.update(overlapCandidateCounts);
 		r.invariantsStorage.update(cityPairInvariants);
 
-		const rawRimStorage = new StorageBuffer(
-			this.engine,
-			Math.max(32, Math.ceil(rawRimEcef.byteLength / 4) * 4),
-			Constants.BUFFER_CREATIONFLAG_STORAGE | Constants.BUFFER_CREATIONFLAG_READ | Constants.BUFFER_CREATIONFLAG_WRITE,
-			'intersection-rawrim-dispatch',
-		);
-		rawRimStorage.update(rawRimEcef);
+		const sharedRawCones = this.rawConesResources
+			&& this.rawConesResources.cityCount === r.cityCount
+			&& this.rawConesResources.azimuthSampleCount === r.azimuthSampleCount
+			? this.rawConesResources
+			: null;
+		const rawRimStorage = sharedRawCones?.outputRawRimStorage;
+		const rawRimDispatchStorage = rawRimStorage ?? (() => {
+			if (!rawRimEcef) {
+				throw new Error('Cone-intersections GPU engine needs raw rim data or a prepared raw-cones stage');
+			}
+			const storage = new StorageBuffer(
+				this.engine,
+				Math.max(32, Math.ceil(rawRimEcef.byteLength / 4) * 4),
+				Constants.BUFFER_CREATIONFLAG_STORAGE | Constants.BUFFER_CREATIONFLAG_READ | Constants.BUFFER_CREATIONFLAG_WRITE,
+				'intersection-rawrim-dispatch',
+			);
+			storage.update(rawRimEcef);
+			return storage;
+		})();
 
 		r.uniformStorage.update(
 			buildConeIntersectionUniformBlock(r.cityCount, r.azimuthSampleCount, r.neighborLimit, r.stabilityLimit, r.algorithmMode),
@@ -241,7 +368,7 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 
 		cs.setStorageBuffer('uniforms', r.uniformStorage);
 		cs.setStorageBuffer('city_matrices', r.matricesStorage);
-		cs.setStorageBuffer('raw_rim_ecef', rawRimStorage);
+		cs.setStorageBuffer('raw_rim_ecef', rawRimDispatchStorage);
 		cs.setStorageBuffer('t_cones', r.outputTConesStorage);
 		cs.setStorageBuffer('overlap_candidates', r.candidatesStorage);
 		cs.setStorageBuffer('overlap_candidate_counts', r.candidateCountsStorage);
@@ -273,10 +400,13 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 		const tConesData = await this.readStorageBuffer(r.outputTConesStorage, ciseledByteLength);
 		this.logIntersectionPhase('readback:done');
 
-		rawRimStorage.dispose();
+		if (!rawRimStorage) {
+			rawRimDispatchStorage.dispose();
+		}
 
 		const output: ConeGpuConeIntersectionsOutput = {
 			tCones: new Float32Array(tConesData, 0, rayCount),
+			rawConeRimEcef: rawRimEcef ?? new Float32Array(0),
 		};
 
 		if (r.includeDebugMetadata) {
@@ -333,10 +463,6 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 	}
 
 	// ═════════════════════════════════════════════════════════════════════════
-	//  Final cones
-	// ═════════════════════════════════════════════════════════════════════════
-
-	// ═════════════════════════════════════════════════════════════════════════
 	//  Combined raw+final (T3)
 	// ═════════════════════════════════════════════════════════════════════════
 
@@ -350,12 +476,17 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 		const geometryByteLength = computeFinalConeGeometryByteLength(cityCount, azimuthSampleCount);
 		const uvsByteLength = computeFinalConeUvsByteLength(cityCount, azimuthSampleCount);
 
-		const rawRimStorage = new StorageBuffer(
-			this.engine,
-			Math.max(32, Math.ceil(rayCount * 4 * Float32Array.BYTES_PER_ELEMENT / 4) * 4),
-			Constants.BUFFER_CREATIONFLAG_STORAGE | Constants.BUFFER_CREATIONFLAG_READ,
-			'combined-raw-rim',
-		);
+		const usesSharedRawRimStorage = !!this.rawConesResources
+			&& this.rawConesResources.cityCount === cityCount
+			&& this.rawConesResources.azimuthSampleCount === azimuthSampleCount;
+		const rawRimStorage = usesSharedRawRimStorage
+			? this.rawConesResources!.outputRawRimStorage
+			: new StorageBuffer(
+				this.engine,
+				Math.max(32, Math.ceil(rayCount * 4 * Float32Array.BYTES_PER_ELEMENT / 4) * 4),
+				Constants.BUFFER_CREATIONFLAG_STORAGE | Constants.BUFFER_CREATIONFLAG_READ,
+				'combined-raw-rim',
+			);
 		const tPaysStorage = new StorageBuffer(
 			this.engine,
 			Math.max(32, Math.ceil(rayCount * Float32Array.BYTES_PER_ELEMENT / 4) * 4),
@@ -415,6 +546,7 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 		this.combinedResources = {
 			computeShader,
 			rawRimStorage,
+			usesSharedRawRimStorage,
 			tPaysStorage,
 			tConesStorage,
 			cityMatricesStorage,
@@ -428,7 +560,7 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 	}
 
 	async dispatchCombinedRawFinal(
-		rawRimEcef: Float32Array,
+		rawRimEcef: Float32Array | undefined,
 		tPays: Float32Array,
 		tCones: Float32Array,
 		cityMatrices: Float32Array,
@@ -440,7 +572,19 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 		const rayCount = r.cityCount * r.azimuthSampleCount;
 		const cs = r.computeShader;
 
-		r.rawRimStorage.update(rawRimEcef);
+		const sharedRawCones = this.rawConesResources
+			&& this.rawConesResources.cityCount === r.cityCount
+			&& this.rawConesResources.azimuthSampleCount === r.azimuthSampleCount
+			? this.rawConesResources
+			: null;
+		const rawRimStorage = sharedRawCones?.outputRawRimStorage;
+		const rawRimDispatchStorage = rawRimStorage ?? (() => {
+			if (!rawRimEcef) {
+				throw new Error('Combined raw+final GPU engine needs raw rim data or a prepared raw-cones stage');
+			}
+			r.rawRimStorage.update(rawRimEcef);
+			return r.rawRimStorage;
+		})();
 		r.tPaysStorage.update(tPays);
 		r.tConesStorage.update(tCones);
 		r.cityMatricesStorage.update(cityMatrices);
@@ -448,7 +592,7 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 
 		cs.setStorageBuffer('uniforms', r.uniformStorage);
 		cs.setStorageBuffer('city_matrices', r.cityMatricesStorage);
-		cs.setStorageBuffer('raw_rim_ecef', r.rawRimStorage);
+		cs.setStorageBuffer('raw_rim_ecef', rawRimDispatchStorage);
 		cs.setStorageBuffer('t_pays', r.tPaysStorage);
 		cs.setStorageBuffer('t_cones', r.tConesStorage);
 		cs.setStorageBuffer('output_geometry', r.outputGeometryStorage);
@@ -476,7 +620,9 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 	private disposeCombinedRawFinal(): void {
 		if (!this.combinedResources) return;
 		const r = this.combinedResources;
-		r.rawRimStorage.dispose();
+		if (!r.usesSharedRawRimStorage) {
+			r.rawRimStorage.dispose();
+		}
 		r.tPaysStorage.dispose();
 		r.tConesStorage.dispose();
 		r.cityMatricesStorage.dispose();
@@ -491,8 +637,20 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 	// ═════════════════════════════════════════════════════════════════════════
 
 	dispose(): void {
+		this.disposeRawCones();
 		this.disposeConeIntersections();
 		this.disposeCombinedRawFinal();
+	}
+
+	private disposeRawCones(): void {
+		if (!this.rawConesResources) return;
+		const r = this.rawConesResources;
+		r.cityMatricesStorage.dispose();
+		r.citiesDictStorage.dispose();
+		r.cityLinksStorage.dispose();
+		r.outputRawRimStorage.dispose();
+		r.uniformStorage.dispose();
+		this.rawConesResources = null;
 	}
 
 	private disposeConeIntersections(): void {

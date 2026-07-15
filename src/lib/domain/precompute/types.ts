@@ -159,7 +159,7 @@ export interface SymmetricConeIntersectionStaticInput
 	extends ConeIntersectionStaticInput,
 		CityPairInvariantBuffers {}
 
-export interface ConeIntersectionOraclePrecompute {
+export interface ConeIntersectionReferencePrecompute {
 	readonly cityCount: number;
 	readonly azimuthSampleCount: number;
 	readonly tCones: Float32Array;
@@ -178,7 +178,7 @@ export interface FinalConePrecompute {
 	readonly finalConeUvs: Float32Array;
 }
 
-export interface SymmetricConeIntersectionPrecompute extends ConeIntersectionOraclePrecompute {
+export interface SymmetricConeIntersectionPrecompute extends ConeIntersectionReferencePrecompute {
 	readonly winningFaceVisitOrders: Uint32Array;
 }
 

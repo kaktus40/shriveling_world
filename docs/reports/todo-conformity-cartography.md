@@ -15,7 +15,7 @@ parallel, then converge on the Babylon adapters together.
   - [x] Transformer `final-countries` en vrai pass runtime WebGL2/WebGPU.
   - [x] Factoriser la logique de finalisation pays dans `compute/shared` et l’exposer par des wrappers `runWebGl2FinalCountriesPass` / `runWebGpuFinalCountriesPass`.
   - [ ] Faire alimenter Babylon uniquement par la sortie de ce pass.
-  - [ ] Vérifier la parité de replay entre CPU, WebGL2 et WebGPU sur les changements de dataset, projection et paramètres pays.
+- [ ] Vérifier la parité de replay entre référence, WebGL2 et WebGPU sur les changements de dataset, projection et paramètres pays.
 
 - [x] **Stabilisation de la compilation TypeScript**
   - [x] Corriger les erreurs `tsc` encore présentes hors du lot `final-countries`.
@@ -29,9 +29,9 @@ parallel, then converge on the Babylon adapters together.
   - [x] Vérifier la suppression des meshes obsolètes lors d’un changement de dataset.
 
 - [x] **Alignement complet du contrat `final-countries`**
-  - [x] Décider si le pays final reste un stage CPU de finalisation ou devient un vrai kernel GPU dédié.
+  - [x] Décider si le pays final reste un stage de référence ou devient un vrai kernel GPU dédié.
   - [x] Si le kernel GPU est retenu, remplacer la simple finalisation GeoJSON par un dispatch réel WebGL2/WebGPU.
-  - [x] Harmoniser les timings, les diagnostics et les contrats de buffers entre CPU, WebGL2 et WebGPU.
+  - [x] Harmoniser les timings, les diagnostics et les contrats de buffers entre référence, WebGL2 et WebGPU.
 
 - [x] **Mode canonique partagé de sortie des cônes**
   - [x] Ajouter un paramètre unique au kernel `final-cones` pour sélectionner le niveau de restriction à appliquer.
@@ -40,7 +40,7 @@ parallel, then converge on the Babylon adapters together.
     - [x] cônes limités uniquement par les frontières des pays;
     - [x] cônes limités uniquement par les intersections avec les autres cônes;
     - [x] cônes limités à la fois par les frontières des pays et par les intersections inter-cônes.
-  - [x] Propager ce contrat dans CPU, WebGL2 et WebGPU.
+  - [x] Propager ce contrat dans la référence, WebGL2 et WebGPU.
   - [x] Définir la règle de replay minimale quand seul ce paramètre change.
   - [x] Mettre à jour les schémas et la documentation de flux pour expliciter ce paramètre.
 
@@ -56,7 +56,7 @@ parallel, then converge on the Babylon adapters together.
     - [ ] changement d'année;
     - [ ] changement de mix de projection;
     - [ ] changement des paramètres de projection;
-    - [ ] changement du profil de calcul;
+    - [ ] changement du profil runtime;
     - [ ] changement d'état d'affichage des couches métier.
   - [ ] Supprimer tout chemin qui relance un chargement complet du workspace pour une interaction locale année/projection.
   - [ ] Rendre les replay strictement minimaux:
@@ -69,7 +69,7 @@ parallel, then converge on the Babylon adapters together.
     - [ ] update des uniforms et textures sans recréation des objets GPU;
     - [ ] replay ciblé sur les passes finales au lieu d'une recomputation globale.
   - [ ] Revoir l'orchestrateur `app` pour qu'il ne mélange plus chargement de dataset et replay d'interaction.
-  - [ ] Repenser les caches annuels pour qu'ils soient injectés intelligemment dans les passes finales des trois profils quand la donnée est déjà disponible.
+  - [ ] Repenser les caches annuels pour qu'ils soient injectés intelligemment dans les passes finales des deux profils runtime quand la donnée est déjà disponible.
   - [ ] Prévoir un warm-up des kernels au démarrage de `app`, sans affichage de modale hors chargement initial du dataset.
   - [ ] Reprendre les tests e2e en partant du comportement attendu:
     - [ ] ouverture de `app` sans dataset chargé automatiquement;
@@ -80,11 +80,11 @@ parallel, then converge on the Babylon adapters together.
 
 - [ ] **Reprise produit**
   - [ ] Consolider l’IHM `app` pour les pays, cônes et courbes.
-  - [ ] Reprendre les tests e2e réduits sur les trois profils.
+  - [ ] Reprendre les tests e2e réduits sur les deux profils runtime.
   - [ ] Mettre à jour les tests e2e Playwright pour couvrir les kernels WebGL2 et WebGPU avec des datasets réduits.
-    - [ ] Prévoir au moins un scénario par profil pour `final-cones`, `final-countries` et `final-curves`.
+    - [ ] Prévoir au moins un scénario par profil runtime pour `final-cones`, `final-countries` et `final-curves`.
     - [ ] Vérifier l’initialisation des contextes sans chargement automatique de dataset.
-    - [ ] Utiliser des fixtures réduites pour rester compatibles avec le chemin CPU de référence et garder les temps de test bornés.
+    - [ ] Utiliser des fixtures réduites pour rester compatibles avec le chemin de référence et garder les temps de test bornés.
     - [ ] Valider le replay année/projection et un contrôle de rendu minimal après chaque changement d’état.
     - [ ] Couvrir les erreurs de compilation / readback shader sur WebGL2 et WebGPU.
   - [ ] Valider la fluidité des changements d’année et de projection après branchement complet.
@@ -147,7 +147,7 @@ parallel, then converge on the Babylon adapters together.
 - [x] **1. Registre** : Séparer le `cpu` backend dans `createDefaultComputeBackendRegistry`.
 - [x] **2. Sécurité** : Implémenter la limite `cityCount <= 30` dans `src/lib/compute/cpu/backend.ts`.
 - [x] **3. Interface** : Exclure le profil `cpu` des sélecteurs de `src/lib/application/workspace`.
-- [x] **4. Documentation** : Mettre à jour `DEVELOPER.md` pour acter le rôle d'Oracle CPU.
+- [x] **4. Documentation** : Mettre à jour `DEVELOPER.md` pour acter le rôle de la référence historique.
 
 - [x] **Validation par Contrats (Contract-Based Mocking)** :
     - Remplacement de l'émulation WGSL binaire (incompatible) par une validation des contrats de buffers (taille, usage, bindgroups) dans les tests d'intégration.

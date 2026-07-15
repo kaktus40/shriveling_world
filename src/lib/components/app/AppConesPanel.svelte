@@ -1,6 +1,10 @@
 <script lang="ts">
 	import { coneSettings, ANGULAR_PRECISION_OPTIONS, CONE_RESTRICTION_MODES } from '$lib/application/app/cone-settings';
+	import { APP_GLOBE_RADIUS } from '$lib/application/app/geometry';
+	import { EARTH_RADIUS_METERS } from '$lib/compute/shared/constants';
 	import { citySettings } from '$lib/application/app/city-settings';
+
+	const DEFAULT_USER_SCALE = APP_GLOBE_RADIUS / EARTH_RADIUS_METERS;
 
 	function toggleVisibility(): void {
 		coneSettings.update((s) => ({ ...s, visible: !s.visible }));
@@ -21,6 +25,14 @@
 	function setConeLengthKm(value: number): void {
 		coneSettings.update((s) => ({ ...s, coneLengthKm: Math.max(50, Math.min(2000, value)) }));
 	}
+
+	function setUserScaleMultiplier(value: number): void {
+		const multiplier = Math.max(0.5, Math.min(2, value));
+		coneSettings.update((s) => ({ ...s, userScale: DEFAULT_USER_SCALE * multiplier }));
+	}
+
+	let userScaleMultiplier = 1;
+	$: userScaleMultiplier = $coneSettings.userScale / DEFAULT_USER_SCALE;
 </script>
 
 <section class="cones-panel" aria-label="Cone settings">
@@ -98,6 +110,20 @@
 			data-testid="cone-length-slider"
 			value={$coneSettings.coneLengthKm}
 			oninput={(e) => setConeLengthKm(Number((e.currentTarget as HTMLInputElement).value))}
+		/>
+	</div>
+
+	<div class="field">
+		<span class="label">User scale: {userScaleMultiplier.toFixed(2)}x</span>
+		<p class="hint">Final scale applied after the projection mix. This multiplies the default globe-to-app scale.</p>
+		<input
+			type="range"
+			min="0.5"
+			max="2"
+			step="0.05"
+			data-testid="cone-user-scale-slider"
+			value={userScaleMultiplier}
+			oninput={(e) => setUserScaleMultiplier(Number((e.currentTarget as HTMLInputElement).value))}
 		/>
 	</div>
 </section>

@@ -13,7 +13,7 @@ Rejouer et stabiliser la couverture de validation du lot T2 après livraison :
 
 - e2e `app-cone-pipeline`, `app-cone-events`, `country-ray-cast-parity`, `raw-cones-gpu-parity`, `scientific-preparation-pipeline`;
 - benchmarks `cone-benchmark`, `cone-intersection-benchmark`, `cone-intersection-scaling-benchmark`, `app-profile-benchmark`;
-- suivi des profils CPU / WebGL2 / WebGPU;
+- suivi des profils de reference / WebGL2 / WebGPU;
 - contrôle des temps de replay et des écarts de parité.
 
 ## Checklist

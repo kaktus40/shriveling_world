@@ -4,7 +4,7 @@
 #
 # Ce fichier décrit, pour chaque lot (T1, T2, T3), le pseudo-code attendu
 # avec les INPUTS / OUTPUTS de chaque sous-étape, pour les profils :
-#   - CPU oracle (référence de parité)
+#   - CPU reference (référence de parité)
 #   - GPU (WebGPU compute shader / WebGL2 transform-feedback)
 #
 # IMPORTANT :
@@ -29,7 +29,7 @@
 ################################################################################
 
 # ─────────────────────────────────────────────────────────────────────────────
-# T1-A : computeTpaysCpu  (CPU oracle — référence de parité).
+# T1-A : computeTpaysCpu  (CPU reference — référence de parité).
 # ─────────────────────────────────────────────────────────────────────────────
 #
 # Fichier réel : src/lib/domain/precompute/cpu/country-ray-cast.ts
@@ -169,12 +169,12 @@
 ################################################################################
 
 # ─────────────────────────────────────────────────────────────────────────────
-# T2-A : runCpuConeIntersectionStage  (CPU oracle — référence de parité)
+# T2-A : runCpuConeIntersectionStage  (CPU reference — référence de parité)
 # ─────────────────────────────────────────────────────────────────────────────
 #
 # Fichiers réels :
 #   src/lib/compute/cpu/cone.ts  (wrapper)
-#   src/lib/domain/precompute/cpu/cone-intersection-oracle.ts  (algorithme)
+#   src/lib/domain/precompute/cone-intersection-reference.ts  (algorithme)
 #
 # INPUTS :
 #   staticTown      : StaticTownPrecompute
@@ -186,7 +186,7 @@
 #   rawConeRimEcef : Float32Array  (rim ECEF, stride 4) doit être calculé au préalabe sur CPU dans la même logique que dispatchRawCones sur GPU
 #
 # OUTPUT :
-#   ConeIntersectionOraclePrecompute = {
+#   ConeIntersectionReferencePrecompute = {
 #     cityCount, azimuthSampleCount,
 #     tCones : Float32Array[cityCount × azimuthSampleCount]   (scalaire f32)
 #     coneIntersectionDistanceMeters?, winningNeighborCityIndexes?,
@@ -473,7 +473,7 @@
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# T3-CPU : computeCombinedRawFinalCpu  (oracle — référence de parité)
+# T3-CPU : computeCombinedRawFinalCpu  (reference — référence de parité)
 # ─────────────────────────────────────────────────────────────────────────────
 #
 # Fichier cible : src/lib/compute/cpu/cone.ts

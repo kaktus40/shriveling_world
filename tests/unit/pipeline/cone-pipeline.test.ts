@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ingestDataset, prepareDataset, type PreparedDatasetWithTimeline, type ScientificDatasetTimeline } from '$lib/domain/data';
 import { createConePipeline } from '$lib/pipeline/cone';
+import { computeStaticTownPrecomputeCpu } from '$lib/domain/precompute';
 import type { ConeGpuEngine } from '$lib/compute/backends/cone-compute-backend';
 import type { CombinedRawFinalInputUniforms } from '$lib/compute/shared/final-cone-geometry';
 import type { ConeIntersectionDispatchOptions } from '$lib/compute/backends/cone-compute-backend';
@@ -45,28 +46,43 @@ function buildDataset(): PreparedDatasetWithTimeline {
 }
 
 function createMockEngine() {
-	const counts = {
+ const counts = {
+		computeStaticTown: 0,
+		prepareRawCones: 0,
+		dispatchRawCones: 0,
 		prepareConeIntersections: 0,
 		prepareCombinedRawFinal: 0,
 		dispatchConeIntersections: 0,
 		dispatchCombinedRawFinal: 0,
 		dispose: 0,
 	};
+	let capturedCombinedRawFinalUniforms: CombinedRawFinalInputUniforms | null = null;
 
 	const gpuEngine: ConeGpuEngine = {
 		profile: 'webgpu',
+		async computeStaticTown(preparedDataset, sectorCount, neighborLimit) {
+			counts.computeStaticTown += 1;
+			return computeStaticTownPrecomputeCpu(preparedDataset, { sectorCount, neighborLimit });
+		},
+		async prepareRawCones(_cityCount: number, _azimuthSampleCount: number) {
+			counts.prepareRawCones += 1;
+		},
+		async dispatchRawCones() {
+			counts.dispatchRawCones += 1;
+		},
 		async prepareConeIntersections(_cityCount: number, _azimuthSampleCount: number, _neighborLimit: number, _options?: ConeIntersectionDispatchOptions) {
 			counts.prepareConeIntersections += 1;
 		},
 		async dispatchConeIntersections() {
 			counts.dispatchConeIntersections += 1;
-			return { tCones: new Float32Array(12) };
+			return { tCones: new Float32Array(12), rawConeRimEcef: new Float32Array(12) };
 		},
 		async prepareCombinedRawFinal() {
 			counts.prepareCombinedRawFinal += 1;
 		},
-		async dispatchCombinedRawFinal(_rawRimEcef: Float32Array, _tPays: Float32Array, _tCones: Float32Array, _cityMatrices: Float32Array, _uniforms: CombinedRawFinalInputUniforms) {
+		async dispatchCombinedRawFinal(_rawRimEcef: Float32Array | undefined, _tPays: Float32Array, _tCones: Float32Array, _cityMatrices: Float32Array, _uniforms: CombinedRawFinalInputUniforms) {
 			counts.dispatchCombinedRawFinal += 1;
+			capturedCombinedRawFinalUniforms = _uniforms;
 			return {
 				finalConeGeometry: new Float32Array(12),
 				finalConeUvs: new Float32Array(12),
@@ -77,14 +93,14 @@ function createMockEngine() {
 		},
 	};
 
-	return { gpuEngine, counts };
+	return { gpuEngine, counts, getCapturedCombinedRawFinalUniforms: () => capturedCombinedRawFinalUniforms };
 }
 
 describe('cone pipeline cache lifecycle', () => {
 	it('reuses prepared GPU resources across replays and re-prepares after invalidation', async () => {
 		const pipeline = createConePipeline();
 		const dataset = buildDataset();
-		const { gpuEngine, counts } = createMockEngine();
+		const { gpuEngine, counts, getCapturedCombinedRawFinalUniforms } = createMockEngine();
 		const input = {
 			preparedDataset: dataset,
 			year: 2024,
@@ -92,7 +108,7 @@ describe('cone pipeline cache lifecycle', () => {
 			neighborLimit: 32,
 			restrictionMode: 'raw' as const,
 			coneLengthMeters: 400_000,
-			ecefToAppScale: 1,
+			userScale: 1,
 			projectionStart: 'none' as const,
 			projectionEnd: 'none' as const,
 			projectionPercent: 100,
@@ -105,14 +121,19 @@ describe('cone pipeline cache lifecycle', () => {
 
 		expect(counts.prepareConeIntersections).toBe(1);
 		expect(counts.prepareCombinedRawFinal).toBe(1);
+		expect(counts.prepareRawCones).toBe(1);
+		expect(counts.computeStaticTown).toBe(1);
+		expect(counts.dispatchRawCones).toBe(2);
 		expect(counts.dispatchConeIntersections).toBe(2);
 		expect(counts.dispatchCombinedRawFinal).toBe(2);
+		expect(getCapturedCombinedRawFinalUniforms()?.userScale).toBe(1);
 
 		pipeline.invalidateIntersectionCache();
 		await pipeline.run({ ...input, year: 2025 }, gpuEngine);
 
 		expect(counts.prepareConeIntersections).toBe(2);
 		expect(counts.prepareCombinedRawFinal).toBe(2);
+		expect(counts.prepareRawCones).toBe(1);
 		expect(counts.dispose).toBe(0);
 
 		pipeline.dispose();

@@ -98,5 +98,6 @@ void main() {
 	outCurveP = vec4(pointP, 1.0);
 	outCurveQ = vec4(pointQ, 1.0);
 	outCurveB = vec4(pointB, 1.0);
+	gl_Position = vec4(0.0, 0.0, 0.0, 1.0);
 	gl_PointSize = 1.0;
 }

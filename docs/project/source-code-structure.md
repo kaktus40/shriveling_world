@@ -231,7 +231,7 @@ pour investiguer les pipelines.
 
 ## `src/lib/compute/`
 
-Le coeur compute regroupe les contrats, l'orchestration, les backends CPU/GPU,
+Le coeur compute regroupe les contrats, l'orchestration, les backends de reference/GPU,
 les kernels et les backends WebGL2/WebGPU. C'est la couche qui fait tourner le
 pipeline event-driven et les passes de finalisation.
 
@@ -254,16 +254,15 @@ persistante et la mesure de temps.
 
 ### `src/lib/compute/cpu/`
 
-Le backend CPU sert de reference fonctionnelle et de filet de secours. Il
-heberge aussi les implementations de comparaison et les calculations de base
-pour les autres profils.
+Le backend `cpu` sert de chemin de reference historique. Il heberge aussi les
+implementations de comparaison et les calculs de base pour les autres profils.
 
 | Fichier | Rôle |
 | --- | --- |
-| `backend.ts` | Ordonne le pipeline CPU et les passes finales. |
-| `boundary.ts` | Execute le chemin GeoJSON, boundary raycast et finalisation pays cote CPU. |
-| `cone.ts` | Execute les strategies d'intersection de cones cote CPU. |
-| `index.ts` | Reexporte le backend CPU. |
+| `backend.ts` | Ordonne le pipeline de reference et les passes finales. |
+| `boundary.ts` | Execute le chemin GeoJSON, boundary raycast et finalisation pays cote reference. |
+| `cone.ts` | Execute les strategies d'intersection de cones cote reference. |
+| `index.ts` | Reexporte le backend de reference. |
 
 ### `src/lib/compute/gpu/`
 
@@ -626,7 +625,7 @@ reference, WebGL2 et WebGPU.
 | `backend.ts` | Definit le contrat du backend de calcul. |
 | `benchmark.ts` | Decrit les rapports de benchmark inter-profil. |
 | `cone-intersection-constants.ts` | Centralise les constantes des intersections de cones. |
-| `cone-intersection-oracle.ts` | Contient la reference de verification. |
+| `cone-intersection-reference.ts` | Contient la reference de verification. |
 | `cone-intersection-support.ts` | Fournit les helpers communs des intersections. |
 | `country-ray-cast.ts` | Contient le precompute pays de reference. |
 | `dynamic-town-cpu.ts` | Contient le cache annuel dynamique. |

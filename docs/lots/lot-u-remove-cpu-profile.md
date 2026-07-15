@@ -1,15 +1,16 @@
-# LOT U — Suppression du profil CPU + Algorithmes d'intersection GPU
+# LOT U — Suppression du mode de benchmark de référence + Algorithmes d'intersection GPU
 
 ## Contexte
 
-Le profil CPU (oracle) est supprimé du projet pour éviter les confusions entre
-"profil CPU de benchmark" et "fonctions CPU de préparation de données".
+Le mode de benchmark de référence est supprimé du projet pour éviter les
+confusions entre les mesures de référence et les fonctions CPU de préparation
+de données.
 
 Deux algorithmes d'intersection sont implémentés côté shader GPU :
 - **bidirectional** : marche symétrique bisectionnelle (algorithme actuel)
 - **exhaustive** : balayage naïf de toutes les faces de tous les voisins
 
-L'algorithme exhaustif GPU remplace l'oracle CPU comme référence de parité.
+L'algorithme exhaustif GPU remplace l'ancienne référence comme référence de parité.
 
 IMPORTANT : Les fonctions CPU de préparation (static-town, dynamic-town, raw-cone)
 sont aussi concernées par une migration GPU à terme. Elles ne sont pas conservées
@@ -80,23 +81,23 @@ Ce lot fusionne l'ancien U2 (benchmarks) et l'ancien U6 (tests e2e de parité).
 - [ ] Supprimer les mentions `'cpu'` dans les couleurs/accent (ligne 720)
 
 ### U2.2 — app-profile-benchmark.spec.ts
-- [ ] Supprimer `benchmarkCpuOracle()` (lignes 226-353)
-- [ ] Supprimer `results.push(await benchmarkCpuOracle(page))` (ligne 360)
+- [ ] Supprimer `benchmarkReferenceProfile()` (lignes 226-353)
+- [ ] Supprimer `results.push(await benchmarkReferenceProfile(page))` (ligne 360)
 - [ ] Supprimer les imports CPU-only
 - [ ] Supprimer le test `result.profile !== 'cpu'` (ligne 374)
 
 ### U2.3 — reporting.ts
 - [ ] `ProfileName = 'webgl2' | 'webgpu'` (retirer `'cpu'`)
-- [ ] Supprimer `profileLabel('cpu')` → `'CPU oracle'`
+- [ ] Supprimer les libellés de benchmark de référence hérités
 - [ ] Supprimer `profileAccent('cpu')` → `'#f2c97d'`
 
 ### U2.4 — cone-intersection-scaling-benchmark.spec.ts
-- [ ] Réécrire pour mesurer le GPU exhaustif (au lieu du CPU oracle)
+- [ ] Réécrire pour mesurer le GPU exhaustif (au lieu de l'ancienne référence)
 - [ ] Conserver la même grille (city counts, sample counts, neighbor limits)
-- [ ] Le rapport devient "GPU Exhaustive Scaling" au lieu de "Oracle Scaling"
+- [ ] Le rapport devient "GPU Exhaustive Scaling" au lieu de "Reference Scaling"
 
 ### U2.5 — cone-intersections-probe.spec.ts
-- [ ] Remplacer la référence CPU oracle par GPU exhaustif
+- [ ] Remplacer la référence héritée par GPU exhaustif
 - [ ] Supprimer les imports `runCpuConeIntersectionStage`
 - [ ] Le probe compare maintenant: GPU exhaustif vs GPU bidirectional
 - [ ] Garder la génération de rapport JSON/MD
@@ -114,17 +115,17 @@ Ce lot fusionne l'ancien U2 (benchmarks) et l'ancien U6 (tests e2e de parité).
 - [ ] `tests/e2e/country-ray-cast-parity.spec.ts` (CPU vs GPU → n'a plus de sens)
 - [ ] `tests/e2e/webgl2-country-parity.spec.ts` (CPU vs GPU → n'a plus de sens)
 - [ ] `tests/e2e-webgpu/webgpu-country-parity.spec.ts` (CPU vs GPU → n'a plus de sens)
-- [ ] `tests/e2e/scientific-preparation-pipeline.spec.ts` (utilise CPU precompute)
+- [ ] `tests/e2e/scientific-preparation-pipeline.spec.ts` (utilise le precompute historique)
 
 ### U2.9 — Tests e2e à réécrire
 - [ ] `tests/e2e/static-town-webgpu-parity.spec.ts` → GPU exhaustif vs GPU bidir
 - [ ] `tests/e2e/cone-intersection-parity.spec.ts` → déjà couvert par U2.6
 
-## U3 — Supprimer le code CPU oracle intersection
+## U3 — Supprimer le code de référence d'intersection
 
 ### U3.1 — Fichiers à supprimer
 - [ ] `src/lib/compute/cpu/cone.ts` (runCpuConeIntersectionStage + computeCombinedRawFinalCpu)
-- [ ] `src/lib/domain/precompute/cpu/cone-intersection-oracle.ts`
+- [ ] `src/lib/domain/precompute/cpu/cone-intersection-reference.ts`
 - [ ] `src/lib/domain/precompute/cpu/cone-intersection-symmetric.ts`
 - [ ] `src/lib/domain/precompute/cpu/cone-intersection-alpha-aware.ts`
 - [ ] `src/lib/domain/precompute/cpu/cone-intersection-block-pruned.ts`
@@ -140,10 +141,10 @@ Ce lot fusionne l'ancien U2 (benchmarks) et l'ancien U6 (tests e2e de parité).
       cone-intersection-*
 
 ### U3.3 — Tests unitaires à supprimer/réécrire
-- [ ] `tests/unit/compute/cone-oracle.test.ts` → supprimer
+- [ ] `tests/unit/compute/cone-reference.test.ts` → supprimer
 - [ ] `tests/unit/compute/core.test.ts` : retirer `expect(selectComputeProfile({})).toBe('cpu')`
 - [ ] `tests/unit/application/runtime.test.ts` : retirer les tests `warmAppRuntime('cpu')`
-- [ ] `tests/unit/domain/precompute.test.ts` : retirer "computes static town CPU oracle"
+- [ ] `tests/unit/domain/precompute.test.ts` : retirer "computes static town reference"
 
 ## U4 — Retirer le fallback CPU du pipeline
 
@@ -167,7 +168,7 @@ Ce lot fusionne l'ancien U2 (benchmarks) et l'ancien U6 (tests e2e de parité).
 - [ ] `src/lib/application/app/cone-finalization.ts` : `gpuEngine` obligatoire
 
 ### U4.4 — App shell
-- [ ] `src/lib/application/app/runtime.ts` : retirer le commentaire sur le profil CPU réservé
+- [ ] `src/lib/application/app/runtime.ts` : retirer le commentaire sur le mode réservé
 - [ ] `src/lib/components/app/AppBabylonViewport.svelte` : `coneGpuEngine` non-null,
       erreur si GPU indisponible
 
@@ -211,37 +212,37 @@ elles-mêmes devenir des compute shaders à terme :
 ## U6 — Mise à jour de la documentation
 
 ### U6.1 — Documentation critique (à faire en premier)
-- [ ] `DEVELOPER.md` : retirer la mention du profil CPU oracle
-- [ ] `docs/domain/cones-pipeline-specification.md` : remplacer "CPU oracle" par "GPU exhaustive"
-- [ ] `docs/benchmark-implementation-spec.md` : retirer la section oracle CPU
+- [ ] `DEVELOPER.md` : retirer la mention de la référence historique
+- [ ] `docs/domain/cones-pipeline-specification.md` : remplacer la référence historique par "GPU exhaustive"
+- [ ] `docs/benchmark-implementation-spec.md` : retirer la section CPU historique
 
 ### U6.2 — Documentation benchmarks
-- [ ] `docs/lots/benchmark-pseudocode.txt` : retirer BENCH-1A (CPU oracle)
-- [ ] `docs/lots/benchmark-pseudocode-actual.txt` : retirer le profil CPU
+- [ ] `docs/lots/benchmark-pseudocode.txt` : retirer BENCH-1A (référence historique)
+- [ ] `docs/lots/benchmark-pseudocode-actual.txt` : retirer la mention historique
 - [ ] `docs/reports/improvement-paths.md` : retirer les chiffres CPU
 
 ### U6.3 — Documentation architecture
-- [ ] `docs/runtime/precompute-dataflow-cpu-gpu.md` : réécrire sans CPU oracle
+- [ ] `docs/runtime/precompute-dataflow-cpu-gpu.md` : réécrire sans référence historique
 - [ ] `docs/runtime/dataflow-dataset-to-render.md` : retirer les références CPU
 - [ ] `docs/runtime/dataflow-boxes.md` : retirer les boîtes CPU
 - [ ] `docs/project/app-fluidity-rebuild-plan.md` : mettre à jour
 - [ ] `docs/project/source-code-structure.md` : retirer `src/lib/compute/cpu/`
 
 ### U6.4 — Documentation lots
-- [ ] `docs/lots/lot-t-pseudocode.txt` : retirer T1-A et T2-A (CPU oracle)
+- [ ] `docs/lots/lot-t-pseudocode.txt` : retirer T1-A et T2-A (référence historique)
 - [ ] `docs/lots/lot-t-cone-pipeline-rewrite.md` : mettre à jour
-- [ ] `docs/lots/lot-r-specification.md` : retirer le profil CPU
+- [ ] `docs/lots/lot-r-specification.md` : retirer la mention historique
 - [ ] `docs/lots/scientific-dataset-enrichment-todolist.md` : mettre à jour
 
 ### U6.5 — Documentation domain
-- [ ] `docs/domain/static-town-flow.md` : retirer "CPU oracle"
-- [ ] `docs/domain/dynamic-town-flow.md` : retirer "CPU oracle"
-- [ ] `docs/domain/final-cones-flow.md` : retirer "oracle CPU"
-- [ ] `docs/domain/final-curves-flow.md` : retirer "CPU oracle"
+- [ ] `docs/domain/static-town-flow.md` : retirer la référence historique
+- [ ] `docs/domain/dynamic-town-flow.md` : retirer la référence historique
+- [ ] `docs/domain/final-cones-flow.md` : retirer la référence historique
+- [ ] `docs/domain/final-curves-flow.md` : retirer la référence historique
 - [ ] `docs/domain/scientific-model-alpha-and-dynamic-cones.md` : mettre à jour
 
 ### U6.6 — Autres docs
-- [ ] `docs/process/consignes.txt` : retirer la mention du profil CPU
+- [ ] `docs/process/consignes.txt` : retirer la mention historique
 - [ ] `docs/notes.txt` : mettre à jour
 - [ ] `docs/reports/todo-conformity-cartography.md` : mettre à jour
 - [ ] `docs/reports/mapping-report.md` : mettre à jour

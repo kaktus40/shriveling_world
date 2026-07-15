@@ -1,5 +1,4 @@
-import type { FinalConePrecompute, FinalConeRestrictionMode, RawConePrecompute } from './types';
-import type { ConeIntersectionOraclePrecompute } from './types';
+import type { ConeIntersectionReferencePrecompute, FinalConePrecompute, FinalConeRestrictionMode, RawConePrecompute } from './types';
 
 import { projectFlatVertices } from '../../compute/shared/projection';
 import {
@@ -9,7 +8,7 @@ import {
 import type { ProjectionPair } from './types';
 
 export function computeFinalConePrecomputeCpu(
-	coneIntersections: ConeIntersectionOraclePrecompute | undefined,
+	coneIntersections: ConeIntersectionReferencePrecompute | undefined,
 	rawCones: RawConePrecompute | undefined,
 	_earthRadiusMeters: number,
 	/** City summit ECEF: cityCount * 3 floats. */
@@ -31,7 +30,7 @@ export function computeFinalConePrecomputeCpu(
 }
 
 function getFinalConeSource(
-	coneIntersections: ConeIntersectionOraclePrecompute | undefined,
+	coneIntersections: ConeIntersectionReferencePrecompute | undefined,
 	rawCones: RawConePrecompute | undefined,
 	citySummitsEcef: Float32Array,
 	restrictionMode: FinalConeRestrictionMode,

@@ -5,11 +5,11 @@ import {
 	computeDynamicTownPrecompute,
 } from '$lib/domain/precompute';
 import {
-	computeRawConePrecomputeCpu,
 	computeConeAlphaSamplesCpu,
 	getRawConeAzimuthRadians,
 	buildRawConeLocalNedDirection,
 } from '$lib/domain/precompute/raw-cone-cpu';
+import { buildRawConePrecomputeFixture } from '../../helpers/raw-cone-fixture';
 import { computeFinalConePrecomputeCpu } from '$lib/domain/precompute/final-cone-cpu';
 import { runCpuConeIntersectionStage } from '$lib/compute/cpu/cone';
 import {
@@ -86,7 +86,7 @@ const commonOptions = {
 	coneLengthMeters: 500_000,
 };
 
-describe('cone CPU oracle pipeline', () => {
+describe('cone reference pipeline', () => {
 	const prepared = buildTestData();
 	const staticTown = computeStaticTownPrecomputeCpu(prepared, commonOptions);
 	const dynamicTown = computeDynamicTownPrecompute(prepared, staticTown, buildRoadAlphaTimeline(2024, 8 * Math.PI / 180)).get(2024)!;
@@ -162,7 +162,7 @@ describe('cone CPU oracle pipeline', () => {
 	});
 
 	it('produces raw cone rims in ECEF', () => {
-		const rawCones = computeRawConePrecomputeCpu(staticTown, dynamicTown, {
+		const rawCones = buildRawConePrecomputeFixture(staticTown, dynamicTown, {
 			azimuthSampleCount: 36,
 			coneLengthMeters: 500_000,
 		});
@@ -181,12 +181,12 @@ describe('cone CPU oracle pipeline', () => {
 		expect(Array.from(rawCones.rawConeRimEcef.slice(0, 3))).not.toEqual([summitX, summitY, summitZ]);
 	});
 
-	it('produces oracle intersections via dispatcher', () => {
-		const rawCones = computeRawConePrecomputeCpu(staticTown, dynamicTown, {
+	it('produces reference intersections via dispatcher', () => {
+		const rawCones = buildRawConePrecomputeFixture(staticTown, dynamicTown, {
 			azimuthSampleCount: 36,
 			coneLengthMeters: 500_000,
 		});
-		const result = runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown, 'oracle');
+		const result = runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown, 'reference');
 		expect(result.cityCount).toBe(3);
 		expect(result.azimuthSampleCount).toBe(36);
 		expect(result.tCones).toHaveLength(3 * 36);
@@ -194,11 +194,11 @@ describe('cone CPU oracle pipeline', () => {
 	});
 
 	it('produces final cone geometry with UVs', () => {
-		const rawCones = computeRawConePrecomputeCpu(staticTown, dynamicTown, {
+		const rawCones = buildRawConePrecomputeFixture(staticTown, dynamicTown, {
 			azimuthSampleCount: 36,
 			coneLengthMeters: 500_000,
 		});
-		const intersections = runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown, 'oracle');
+		const intersections = runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown, 'reference');
 
 		const citySummitsEcef = new Float32Array(3 * 3);
 		for (let i = 0; i < 3; i++) {
@@ -222,26 +222,26 @@ describe('cone CPU oracle pipeline', () => {
 	});
 });
 
-describe('cone intersection oracle vs heuristics', () => {
+describe('cone intersection reference vs heuristics', () => {
 	const prepared = buildTestData();
 	const staticTown = computeStaticTownPrecomputeCpu(prepared, commonOptions);
 	const dynamicTown = computeDynamicTownPrecompute(prepared, staticTown, buildRoadAlphaTimeline(2024, 8 * Math.PI / 180)).get(2024)!;
 
-	function runOracle(azimuthSampleCount: number) {
-		const rawCones = computeRawConePrecomputeCpu(staticTown, dynamicTown, {
+	function runReference(azimuthSampleCount: number) {
+		const rawCones = buildRawConePrecomputeFixture(staticTown, dynamicTown, {
 			azimuthSampleCount,
 			coneLengthMeters: 500_000,
 			attenuationRadians: Math.PI / 2,
 		});
-		const oracle = runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown, 'oracle');
-		return { rawCones, oracle };
+		const reference = runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown, 'reference');
+		return { rawCones, reference };
 	}
 
 	it('computes all 14 cities, all years', () => {
-		const { rawCones, oracle } = runOracle(36);
-		expect(oracle.cityCount).toBe(rawCones.cityCount);
-		expect(oracle.azimuthSampleCount).toBe(rawCones.azimuthSampleCount);
-		expect(oracle.tCones.length).toBe(rawCones.rawConeRimEcef.length / 4);
+		const { rawCones, reference } = runReference(36);
+		expect(reference.cityCount).toBe(rawCones.cityCount);
+		expect(reference.azimuthSampleCount).toBe(rawCones.azimuthSampleCount);
+		expect(reference.tCones.length).toBe(rawCones.rawConeRimEcef.length / 4);
 	});
 });
 

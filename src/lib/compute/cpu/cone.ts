@@ -1,7 +1,7 @@
 import {
-	computeConeIntersectionOracleCpu,
+	computeConeIntersectionReferenceCpu,
 	CITY_NED2ECEF_MATRIX_STRIDE,
-	type ConeIntersectionOraclePrecompute,
+	type ConeIntersectionReferencePrecompute,
 	type ConeIntersectionStaticInput,
 	type RawConePrecompute,
 	type StaticTownPrecompute,
@@ -11,7 +11,7 @@ import { projectAppEcefPoint } from '../../application/app/projection';
 import type { CombinedRawFinalInputUniforms } from '../shared/final-cone-geometry';
 import { buildFinalConeUvs, ecefToUv, extractCitySummitsEcefFromMatrices } from '../shared/final-cone-rim';
 
-export type ComputeConeIntersectionStrategy = 'oracle';
+export type ComputeConeIntersectionStrategy = 'reference';
 
 function buildConeIntersectionInput(staticTown: StaticTownPrecompute): ConeIntersectionStaticInput {
 	const cityCount = staticTown.cityNed2EcefMatrices.length / CITY_NED2ECEF_MATRIX_STRIDE;
@@ -34,10 +34,10 @@ export function runCpuConeIntersectionStage(
 		stabilityLimit?: number;
 		neighborLimit?: number;
 	},
-): ConeIntersectionOraclePrecompute {
+): ConeIntersectionReferencePrecompute {
 	void strategy;
 	void options;
-	return computeConeIntersectionOracleCpu(buildConeIntersectionInput(staticTown), rawCones);
+	return computeConeIntersectionReferenceCpu(buildConeIntersectionInput(staticTown), rawCones);
 }
 
 export function computeCombinedRawFinalCpu(

@@ -132,7 +132,7 @@ instead of rebuilding the backend for every year or projection change.
 - the replay matrix also documents the country-boundary final-stage decision and
   the curve final-stage dependency on year / projection state.
 - current migration gap:
-  - the yearly dynamic alpha cache is now reused on the CPU path, but the
+  - the yearly dynamic alpha cache is now reused on the reference path, but the
     browser runtime still needs to keep that year-keyed cache as the canonical
     source when injecting uniforms / textures before replaying downstream
     passes;

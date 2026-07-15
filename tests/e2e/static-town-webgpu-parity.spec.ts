@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('WebGPU static-town output matches CPU oracle', async ({ page }) => {
+test('WebGPU static-town output matches reference path', async ({ page }) => {
 	test.setTimeout(120_000);
 	await page.goto('/', { waitUntil: 'load', timeout: 60_000 });
 

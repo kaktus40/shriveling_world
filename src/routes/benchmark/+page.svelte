@@ -6,7 +6,7 @@
 		loadDatasetCatalog,
 		type AppDatasetKey,
 	} from '$lib/application/app';
-	import { computeFinalCountriesCpu } from '$lib/domain/precompute/cpu/final-countries-cpu';
+	import { computeFinalCountriesCpu } from '$lib/domain/precompute/final-countries-cpu';
 
 	type ProfileName = 'cpu' | 'webgl2' | 'webgpu';
 	type RunSource = 'local' | 'imported';
@@ -562,7 +562,6 @@
 			APP_DEFAULT_PROJECTION_SETTINGS,
 			APP_DEFAULT_PROJECTION_SETTINGS,
 			5,
-			dataset.appDatasetKey,
 		);
 		steps.push({
 			name: 'country-finalization',

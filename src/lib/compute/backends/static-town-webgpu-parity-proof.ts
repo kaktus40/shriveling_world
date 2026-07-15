@@ -1,5 +1,4 @@
 import staticTownShaderSource from '$lib/compute/kernels/static-town/webgpu.wgsl?raw';
-import { ingestDataset, prepareDataset } from '$lib/domain/data';
 import { computeStaticTownPrecomputeCpu } from '$lib/domain/precompute';
 import {
 	getStaticTownCurveControlFloatCount,
@@ -8,17 +7,12 @@ import {
 	getStaticTownSectorIndexCount,
 	STATIC_TOWN_WEBGPU_WORKGROUP_SIZE,
 } from '$lib/compute/shared';
-
-interface StaticTownWebGpuParityProofResult {
-	readonly success: boolean;
-	readonly skipped?: boolean;
-	readonly error?: string;
-	readonly phases?: Record<string, unknown>;
-	readonly maxMatrixDelta?: number;
-	readonly maxPairInvariantDelta?: number;
-	readonly maxCurveControlDelta?: number;
-	readonly mismatchedSectorIndexes?: number;
-}
+import {
+	countMismatches,
+	createStaticTownParityFixture,
+	maxDelta,
+	type StaticTownParityResult,
+} from './static-town-parity-common';
 
 const FLOAT_TOLERANCE = 1.25;
 const ANGLE_TOLERANCE = 1e-4;
@@ -29,37 +23,6 @@ const GPU_BUFFER_USAGE = {
 	STORAGE: 128,
 } as const;
 const GPU_MAP_MODE_READ = 1;
-
-function createFixture() {
-	return prepareDataset(
-		ingestDataset({
-			datasetKey: 'static-town-webgpu-proof',
-			cities: [
-				{ code: 'A', name: 'A', latitudeDegrees: 0, longitudeDegrees: 0 },
-				{ code: 'B', name: 'B', latitudeDegrees: 0, longitudeDegrees: 90 },
-			],
-			edges: [],
-		}),
-	);
-}
-
-function maxDelta(left: ArrayLike<number>, right: ArrayLike<number>): number {
-	let result = 0;
-	const length = Math.min(left.length, right.length);
-	for (let index = 0; index < length; index += 1) {
-		result = Math.max(result, Math.abs((left[index] ?? 0) - (right[index] ?? 0)));
-	}
-	return result;
-}
-
-function countMismatches(left: ArrayLike<number>, right: ArrayLike<number>): number {
-	let result = 0;
-	const length = Math.min(left.length, right.length);
-	for (let index = 0; index < length; index += 1) {
-		if (left[index] !== right[index]) result += 1;
-	}
-	return result + Math.abs(left.length - right.length);
-}
 
 function createBuffer(device: GPUDevice, label: string, data: BufferSource, usage: GPUBufferUsageFlags): GPUBuffer {
 	const source = data instanceof ArrayBuffer ? new Uint8Array(data) : new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
@@ -94,7 +57,7 @@ async function readBuffer(device: GPUDevice, source: GPUBuffer, byteLength: numb
 	return result;
 }
 
-export async function runStaticTownWebGpuParityProof(): Promise<StaticTownWebGpuParityProofResult> {
+export async function runStaticTownWebGpuParityProof(): Promise<StaticTownParityResult> {
 	const phases: Record<string, unknown> = {};
 	try {
 		const adapter = await navigator.gpu?.requestAdapter();
@@ -103,7 +66,7 @@ export async function runStaticTownWebGpuParityProof(): Promise<StaticTownWebGpu
 		const device = await adapter.requestDevice();
 		phases.deviceReady = 'yes';
 
-		const prepared = createFixture();
+		const prepared = createStaticTownParityFixture();
 		const cityCount = prepared.cities.length;
 		const sectorCount = 4;
 		const cpu = computeStaticTownPrecomputeCpu(prepared, { sectorCount, neighborLimit: 2 });

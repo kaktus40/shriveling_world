@@ -28,7 +28,7 @@
 # Commande : npm run benchmark:e2e (ou CONE_BENCHMARK_PROFILE=cpu,webgpu,…)
 #
 # OBJECTIF : Mesurer chaque étape du pipeline cônes sur 4 profils,
-#            et vérifier la parité numérique GPU vs CPU oracle.
+#            et vérifier la parité numérique GPU vs CPU reference.
 #
 # CONFIGURATION :
 #   datasetKey            = 'World_1M'
@@ -42,7 +42,7 @@
 #   attenuationRadians    = 0.2617993878  (15°)
 #
 # PROFILS MESURÉS :
-#   cpu                        → CPU oracle (tout CPU)
+#   cpu                        → CPU reference (tout CPU)
 #   webgl2-fast                → WebGL2 staged (raw → intersections → final)
 #   webgl2-combined-raw-inter  → WebGL2 (alias de staged, restriction 3)
 #   webgl2-combined-raw-final  → WebGL2 combined raw+final (mode raw seulement)
@@ -68,7 +68,7 @@
 #   writeFileSync(htmlPath, renderGenericHtmlReport(...))
 #
 # ─────────────────────────────────────────────────────────────────────────────
-# BENCH-1A : Profil CPU oracle
+# BENCH-1A : Profil CPU reference
 # ─────────────────────────────────────────────────────────────────────────────
 #
 # INPUTS :
@@ -100,10 +100,10 @@
 #        MESURE : computeRawConePrecomputeCpu(staticTown, dynamicTown, opts)
 #
 #     5. intersections (addStepDuration)
-#        INPUT  : staticTown, rawCones, dynamicTown, strategy='oracle'
+#        INPUT  : staticTown, rawCones, dynamicTown, strategy='reference'
 #        OUTPUT : intersections.tCones (Float32Array scalaire)
 #        MESURE : runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown,
-#                                              'oracle')
+#                                              'reference')
 #
 #     6. final-cones (addStepDuration)
 #        INPUT  : intersections, rawCones, citySummitsEcef,
@@ -321,14 +321,14 @@
 
 
 ################################################################################
-# BENCH-3 : cone-intersection-scaling-benchmark  — Scaling oracle CPU à supprimer
+# BENCH-3 : cone-intersection-scaling-benchmark  — Scaling reference CPU à supprimer
 ################################################################################
 #
 # Fichier : tests/e2e/benchmarks/cone-intersection-scaling-benchmark.spec.ts
 # Dataset : World_1M (sous-ensemble)
 # Rapport : benchmark/reports/cone-intersection-scaling-benchmark.latest.{json,md,html}
 #
-# OBJECTIF : Mesurer comment le temps d'intersection CPU oracle (T2-A)
+# OBJECTIF : Mesurer comment le temps d'intersection CPU reference (T2-A)
 #            évolue avec cityCount, azimuthSampleCount et neighborLimit.
 #
 # CONFIGURATION :
@@ -363,21 +363,21 @@
 #                      arêtes filtrées, neighborLimit, azimuthSampleCount
 #             OUTPUT : subsetDataset, staticTown, dynamicTown, rawCones
 #
-#         22. intersection-oracle (MESURÉ)
-#             INPUT  : staticTown, rawCones, dynamicTown, 'oracle'
+#         22. intersection-reference (MESURÉ)
+#             INPUT  : staticTown, rawCones, dynamicTown, 'reference'
 #             OUTPUT : intersections.tCones
 #             MESURE : performance.now() autour de
 #                      runCpuConeIntersectionStage(staticTown, rawCones,
-#                                                  dynamicTown, 'oracle')
+#                                                  dynamicTown, 'reference')
 #
-#         run = { cityCount, azimuthSampleCount, neighborLimit, oracleDurationMs }
+#         run = { cityCount, azimuthSampleCount, neighborLimit, referenceDurationMs }
 #
 # OUTPUT FINAL (ScalingBenchmarkReport) :
 #   { datasetKey, edgeCount, year, coneLengthMeters, sectorCount, shape,
 #     runs: [...], parameterGrid: { cityCounts, azimuthSampleCounts, neighborLimits } }
 #
 # RAPPORTS :
-#   - Markdown : table Cities × Azimuth Samples × NeighborLimit → Oracle (ms)
+#   - Markdown : table Cities × Azimuth Samples × NeighborLimit → Reference (ms)
 #   - HTML : une carte par combinaison de paramètres
 
 
@@ -390,7 +390,7 @@
 # Rapport : aucun (test de validation, pas de rapport fichier)
 #
 # OBJECTIF : Valider que le dispatch WebGPU des intersections fonctionne
-#            et produit tCones[0] ≈ CPU oracle (delta < 0.5).
+#            et produit tCones[0] ≈ CPU reference (delta < 0.5).
 #
 # CONFIGURATION :
 #   datasetKey         = 'demo-reduced'
@@ -414,7 +414,7 @@
 #     24. CPU reference
 #         INPUT  : dataset, year, staticTown opts, rawCones opts
 #         OUTPUT : staticTown, dynamicTown, rawCones,
-#                  intersectionsCpu (runCpuConeIntersectionStage oracle),
+#                  intersectionsCpu (runCpuConeIntersectionStage reference),
 #                  cityMatrices, compactInvariants
 #
 #     25. WebGPU engine init
@@ -446,7 +446,7 @@
 #
 # OBJECTIF : Mesurer le pipeline applicatif réel via l'IHM Playwright
 #            (dataset-load, year-replay, projection-replay) pour
-#            CPU oracle, WebGL2 et WebGPU.
+#            CPU reference, WebGL2 et WebGPU.
 #
 # CONFIGURATION :
 #   datasetKey    = 'World_1M'
@@ -454,7 +454,7 @@
 #   Profils testés : cpu, webgl2, webgpu
 #
 # ─────────────────────────────────────────────────────────────────────────────
-# BENCH-5A : Profil CPU oracle (page.evaluate, sans UI)
+# BENCH-5A : Profil CPU reference (page.evaluate, sans UI)
 # ─────────────────────────────────────────────────────────────────────────────
 #
 #   ÉTAPES MESURÉES :
@@ -473,7 +473,7 @@
 #                { shape='complex', azimuthSampleCount=72, coneLengthMeters=400_000 })
 #
 #   32. cone-intersections-precompute
-#       MESURE : runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown, 'oracle')
+#       MESURE : runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown, 'reference')
 #
 #   33. final-cones-precompute
 #       MESURE : computeFinalConePrecomputeCpu(intersections, rawCones, ...)

@@ -45,6 +45,7 @@ export interface CurveComputeKernel {
 	prepare(preparedDataset: PreparedDatasetWithTimeline): CurveComputeContext | null;
 	dispatch(context: CurveComputeContext, input: CurveComputeDispatchInput): Promise<CurveComputeDispatchResult>;
 	dispose(context: CurveComputeContext): void;
+	disposeResources?(): void;
 }
 
 function buildCompactCurveControls(preparedDataset: PreparedDatasetWithTimeline): Float32Array {

@@ -3,8 +3,9 @@ import type { FinalConeRestrictionMode } from '$lib/domain/precompute';
 import type { ConeGpuEngine } from '$lib/compute/backends/cone-compute-backend';
 import type { AppProjectionMode, ProjectionSettings } from './projection';
 import { projectAppGeographicPoint } from './projection';
-import { ECEF_TO_APP_SCALE } from './geometry';
+import { APP_GLOBE_RADIUS } from './geometry';
 import type { ConeMeshDescriptor } from './cone-layer-controller';
+import { EARTH_RADIUS_METERS } from '$lib/compute/shared/constants';
 import {
 	createConePipeline,
 	type ConePipelineInput,
@@ -96,6 +97,7 @@ export interface ConeFinalizationInput {
 	readonly neighborLimit?: number;
 	readonly restrictionMode: FinalConeRestrictionMode;
 	readonly coneLengthMeters: number;
+	readonly userScale?: number;
 	readonly projectionStart: AppProjectionMode;
 	readonly projectionEnd: AppProjectionMode;
 	readonly projectionPercent: number;
@@ -114,7 +116,7 @@ export async function computeCones(
 
 	const pipelineInput: ConePipelineInput = {
 		...input,
-		ecefToAppScale: ECEF_TO_APP_SCALE,
+		userScale: input.userScale ?? APP_GLOBE_RADIUS / EARTH_RADIUS_METERS,
 	};
 
 	const output = await getPipeline().run(pipelineInput, gpuEngine);

@@ -3,9 +3,6 @@ import { EARTH_RADIUS_METERS } from '$lib/compute/shared/constants';
 /** Radius used by the Babylon globe shell in the application viewport. */
 export const APP_GLOBE_RADIUS = 1.25;
 
-/** Scale factor from ECEF meters to the app globe space. */
-export const ECEF_TO_APP_SCALE = APP_GLOBE_RADIUS / EARTH_RADIUS_METERS;
-
 /**
  * Historical country extrusion limit used by the application.
  *

@@ -52,7 +52,7 @@ function buildSquareCountryScenario(): {
 	};
 }
 
-describe('country-ray-cast CPU oracle', () => {
+describe('country-ray-cast reference path', () => {
 	it('returns finite distances for a city inside a square country', () => {
 		const input = buildSquareCountryScenario();
 		const tPays = computeTpaysCpu(input);

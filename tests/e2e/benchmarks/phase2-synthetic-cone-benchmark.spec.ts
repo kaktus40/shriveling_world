@@ -178,7 +178,7 @@ function renderMarkdownReport(report: Phase2BenchmarkReport): string {
   }
 
   lines.push('', '## Notes', '');
-  lines.push(`- Heuristic treatment runs are swept at stabilityLimit=32, 50, and 360.`, `- Exhaustive treatment runs use stabilityLimit=${report.azimuthSampleCount}.`, '- The timing window starts at dynamic alpha computation and ends after final Babylon-ready cone buffers are read back.', '- Dataset loading and static-town setup are excluded from the measured window.', '- Cone length affects raw-cones, intersections, and final-vertices. It is swept explicitly to expose scaling.', '');
+  lines.push(`- Heuristic treatment runs are swept at stabilityLimit=32, 50, 180, and 360.`, `- Exhaustive treatment runs use stabilityLimit=${report.azimuthSampleCount}.`, '- The timing window starts at dynamic alpha computation and ends after final Babylon-ready cone buffers are read back.', '- Dataset loading and static-town setup are excluded from the measured window.', '- Cone length affects raw-cones, intersections, and final-vertices. It is swept explicitly to expose scaling.', '');
   return lines.join('\n');
 }
 
@@ -236,12 +236,12 @@ test('benchmarks synthetic phase 2 cone timings', async ({ page }) => {
       const {
         computeStaticTownPrecomputeCpu,
         computeDynamicTownPrecompute,
-        computeRawConePrecomputeCpu,
       } = await im('/src/lib/domain/precompute/index.ts');
       const { WebGl2ConeGpuEngine } = await im('/src/lib/compute/backends/webgl2-cone.ts');
       const { encodeFinalConeRestrictionMode } = await im('/src/lib/compute/shared/final-cone-restriction.ts');
       const { packCityMatricesColumns } = await im('/src/lib/compute/shared/final-cone-geometry.ts');
       const { APP_DEFAULT_PROJECTION_SETTINGS } = await im('/src/lib/application/app/projection.ts');
+      const { buildRawConePrecomputeFixture } = await im('/tests/helpers/raw-cone-fixture.ts');
 
       const merged = mergeScientificDatasetFiles('synthetic-5000', syntheticFiles as { name: string; text: string }[]);
       const timeline = computeScientificTimeline(merged);
@@ -303,6 +303,7 @@ test('benchmarks synthetic phase 2 cone timings', async ({ page }) => {
       const treatments = [
         { mode: 'heuristic' as const, stabilityLimit: 32 },
         { mode: 'heuristic' as const, stabilityLimit: 50 },
+        { mode: 'heuristic' as const, stabilityLimit: 180 },
         { mode: 'heuristic' as const, stabilityLimit: 360 },
         { mode: 'exhaustive' as const, stabilityLimit: 360 },
       ];
@@ -319,7 +320,7 @@ test('benchmarks synthetic phase 2 cone timings', async ({ page }) => {
             steps.push({ name: 'alpha-precompute', durationMs: Math.round(performance.now() - startedAt) });
 
             startedAt = performance.now();
-			const rawCones = computeRawConePrecomputeCpu(staticTown, dynamicTown, {
+			const rawCones = buildRawConePrecomputeFixture(staticTown, dynamicTown, {
 				azimuthSampleCount: 360,
 				coneLengthMeters: coneLengthMeters,
 				attenuationRadians: 0.2617993878,

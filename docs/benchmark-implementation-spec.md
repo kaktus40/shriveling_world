@@ -1,6 +1,6 @@
 # Spécifications Techniques : Benchmark du Pipeline de Cônes
 
-Ce document définit l'implémentation complète du système de benchmark pour le pipeline de calcul des cônes. L'objectif est de valider la **conformité numérique (parité)** et la **performance** des implémentations GPU (WebGPU, WebGL2) par rapport à l'Oracle CPU.
+Ce document définit l'implémentation complète du système de benchmark pour le pipeline de calcul des cônes. L'objectif est de valider la **conformité numérique (parité)** et la **performance** des implémentations GPU (WebGPU, WebGL2) par rapport à la référence historique.
 
 ## 1. Environnement d'Exécution
 - **Orchestrateur** : Node.js (CLI).
@@ -40,7 +40,7 @@ L'implémentation doit suivre strictement cet ordre. Chaque étape GPU doit êtr
 | **1. Static Town** | `computeStaticTownPrecomputeCpu` | Dataset | `cityNed2EcefMatrices`, `overlapCandidates` | N/A (Input GPU) |
 | **2. Dynamic Town** | `computeDynamicTownPrecompute` | StaticTown + timeline | `citiesDict`, `cityLinks` | N/A (Input GPU) |
 | **3. Raw Cones** | `computeRawConePrecomputeCpu` | Static + Dynamic | `rawConeRimEcef` (Float32) | $\text{CPU}_{\text{raw}} \approx \text{GPU}_{\text{raw}}$ |
-| **4. Intersections** | `computeConeIntersectionOracleCpu` | Static + RawRim | `tCones` (Float32) | $\text{CPU}_{\text{t}} \approx \text{GPU}_{\text{t}}$ |
+| **4. Intersections** | `computeConeIntersectionReferenceCpu` | Static + RawRim | `tCones` (Float32) | $\text{CPU}_{\text{t}} \approx \text{GPU}_{\text{t}}$ |
 | **5. Final Cones** | `computeFinalConesPrecomputeCpu` | tCones + RawRim + Static | `finalConeGeometry` (Float32) | $\text{CPU}_{\text{final}} \approx \text{GPU}_{\text{final}}$ |
 
 **Règle de Parité** : 
@@ -74,7 +74,7 @@ Le développeur doit reprendre les fonctions suivantes sans les modifier pour ga
 - **Static Town** : `src/lib/domain/precompute/static-town-cpu.ts` $\rightarrow$ `computeStaticTownPrecomputeCpu()`
 - **Dynamic Town** : `src/lib/domain/precompute/dynamic-town-cpu.ts` $\rightarrow$ `computeDynamicTownPrecompute()`
 - **Raw Cones** : `src/lib/domain/precompute/raw-cone-cpu.ts` $\rightarrow$ `computeRawConePrecomputeCpu()`
-- **Intersections** : `src/lib/domain/precompute/cone-intersection-oracle.ts` $\rightarrow$ `computeConeIntersectionOracleCpu()`
+- **Intersections** : `src/lib/domain/precompute/cone-intersection-reference.ts` $\rightarrow$ `computeConeIntersectionReferenceCpu()`
 - **Final Cones** : `src/lib/domain/precompute/final-cones-cpu.ts` $\rightarrow$ `computeFinalConesPrecomputeCpu()`
 
 ### 📁 Kernels GPU (L'implémentation à tester)

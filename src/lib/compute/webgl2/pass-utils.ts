@@ -89,6 +89,7 @@ export function createWebGl2Program(
 	vertexSource: string,
 	fragmentSource = '#version 300 es\nprecision highp float;\nout vec4 color;\nvoid main() { color = vec4(0.0); }\n',
 	transformFeedbackVaryings: readonly string[] = [],
+	transformFeedbackMode: number = gl.SEPARATE_ATTRIBS,
 ): WebGLProgram {
 	const program = gl.createProgram();
 	if (!program) {
@@ -99,7 +100,7 @@ export function createWebGl2Program(
 	gl.attachShader(program, vertexShader);
 	gl.attachShader(program, fragmentShader);
 	if (transformFeedbackVaryings.length > 0) {
-		gl.transformFeedbackVaryings(program, [...transformFeedbackVaryings], gl.SEPARATE_ATTRIBS);
+		gl.transformFeedbackVaryings(program, [...transformFeedbackVaryings], transformFeedbackMode);
 	}
 	gl.linkProgram(program);
 	gl.deleteShader(vertexShader);

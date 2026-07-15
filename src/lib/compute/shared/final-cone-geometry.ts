@@ -1,4 +1,4 @@
-import type { StaticTownPrecompute, DynamicTownPrecompute } from '$lib/domain/precompute';
+import type { StaticTownPrecompute } from '$lib/domain/precompute';
 import { EARTH_RADIUS_METERS } from './constants';
 import { projectionModeToIndex } from './final-country-geometry';
 import {
@@ -35,18 +35,22 @@ export function packCityMatricesColumns(
 }
 
 export function buildConeRawUniformBlock(
-	staticTown: StaticTownPrecompute,
-	dynamicTown: DynamicTownPrecompute,
 	cityCount: number,
 	azimuthSampleCount: number,
 	coneLengthMeters: number,
+	roadAlpha: number,
+	attenuationRadians: number,
 ): Float32Array {
 	const totalRays = cityCount * azimuthSampleCount;
 	return new Float32Array([
 		totalRays,
 		cityCount,
 		azimuthSampleCount,
+		roadAlpha,
 		coneLengthMeters,
+		attenuationRadians,
+		0,
+		0,
 	]);
 }
 
@@ -105,7 +109,7 @@ export function buildConeFinalUniformBlock(
 	);
 }
 
-export const CONE_RAW_UNIFORM_FLOAT_COUNT = 4;
+export const CONE_RAW_UNIFORM_FLOAT_COUNT = 8;
 export const CONE_INTERSECTION_UNIFORM_FLOAT_COUNT = 8;
 export const CONE_FINAL_UNIFORM_FLOAT_COUNT = 24;
 export const COMBINED_RAW_FINAL_UNIFORM_FLOAT_COUNT = 28;

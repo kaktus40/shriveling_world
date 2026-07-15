@@ -85,10 +85,10 @@ Le lot de reecriture est suivi dans
 - Raw cone generation
   - computeRawConePrecomputeCpu(staticTown, dynamicTown, rawConeOptions) -> RawConePrecompute
     - Produces: coneAlphaRadians (radians), rawConeRimEcef (vec4 per ray in meters)
-   - WebGL2/WebGPU raw-cones consume the same compact scientific buffers (`roadAlpha`, `cityLinkOffsets`, `cityLinkCounts`, `terrestrialLinks`) and are checked against the CPU reference path by e2e parity proofs.
+   - WebGL2/WebGPU raw-cones consume the same compact scientific buffers (`roadAlpha`, `cityLinkOffsets`, `cityLinkCounts`, `terrestrialLinks`) and are checked against the reference path by e2e parity proofs.
 
 - Cone intersections
-  - runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown, strategy, options) -> ConeIntersectionOraclePrecompute
+  - runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown, strategy, options) -> ConeIntersectionReferencePrecompute
     - Produces: tCones (scalar meters), winningNeighborCityIndexes, testedFaceCounts
     - Depends on the stage-2 alpha contract and on `tPays` for the cone/pays boundary coupling
     - WebGPU/WebGL2 passes implement partial / heuristic intersection kernels; outputs may be GPU buffers (double-buffer sets)
@@ -135,7 +135,7 @@ Le lot de reecriture est suivi dans
     - Uses the final country triangulation and rebinds the filled meshes when the replay state changes
 
 4) Prototypes (extraits)
-- computeFinalConePrecomputeCpu(coneIntersections: ConeIntersectionOraclePrecompute, boundaryRaycast: BoundaryRaycastResult, earthRadiusMeters: number, projection?: ProjectionTransition): FinalConePrecompute
+- computeFinalConePrecomputeCpu(coneIntersections: ConeIntersectionReferencePrecompute, boundaryRaycast: BoundaryRaycastResult, earthRadiusMeters: number, projection?: ProjectionTransition): FinalConePrecompute
 
 - runWebGl2FinalConePass(input: WebGl2FinalConesPassInput): Promise<WebGl2FinalConesPassResult>
   - Input includes WebGL2RenderingContext, computed buffers or GL handles, resources (program cache)
@@ -174,7 +174,7 @@ Le lot de reecriture est suivi dans
 - On year/projection rapid updates: coalesce on the next animation frame and run only necessary downstream stages:
   - Year change: reuse dynamicTown from the cache, then recompute rawCones -> intersections -> finalCones -> finalCountries (and curves if enabled)
   - Projection change: recompute finalCones (project and clip), finalCountries and finalCurves; avoid upstream recompute
-- Prefer worker-based CPU precompute (already scaffolded) transferring final arrays (ArrayBuffer) back via transferList to main for binding into meshes; for GPU-based passes, ensure readback of front buffer to Float32Array before building App descriptors (or adapt renderer to consume GPU buffers via OffscreenWebGL if feasible)
+- Prefer worker-based precompute (already scaffolded) transferring final arrays (ArrayBuffer) back via transferList to main for binding into meshes; for GPU-based passes, ensure readback of front buffer to Float32Array before building App descriptors (or adapt renderer to consume GPU buffers via OffscreenWebGL if feasible)
 - Ensure double-buffer swaps occur atomically after compute and before render frame binds the data
 
 8) Diagnostic additions to implement

@@ -20,7 +20,7 @@
         "test:integration": "vitest run tests/integration",
         "test:e2e": "PLAYWRIGHT_BROWSER_PATH=/usr/bin/brave-beta playwright test",
         "benchmark:e2e": "PLAYWRIGHT_BROWSER_PATH=/usr/bin/brave-beta playwright test --config ./playwright.benchmark.config.ts",
-        "benchmark:phase2": "RUN_PHASE2_SYNTHETIC_BENCHMARK=1 PLAYWRIGHT_BROWSER_PATH=/usr/bin/brave-beta playwright test --config ./playwright.benchmark.config.ts tests/e2e/benchmarks/phase2-synthetic-cone-benchmark.spec.ts",
+		"benchmark:phase2": "RUN_PHASE2_SYNTHETIC_BENCHMARK=1 PLAYWRIGHT_BROWSER_PATH=/usr/bin/brave-beta playwright test --config ./playwright.benchmark.config.ts tests/e2e/benchmarks/phase2-synthetic-app-pipeline-benchmark.spec.ts",
         "validate": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json"
     },
     "dependencies": {

@@ -7,24 +7,24 @@
 
 ## Current State
 
-| Benchmark | Dataset | Cities | Samples/Year | NeighborLimit | CPU | WebGL2 | WebGPU |
+| Benchmark | Dataset | Cities | Samples/Year | NeighborLimit | Reference | WebGL2 | WebGPU |
 |---|---|---|---|---|---|---|---|---|
 | cone (pipeline) | World_1M | 498 | 72 | 64 | 18821ms | 337ms | 462ms |
-| intersection (algo) | World_1M | 498 | 72 | 64 | 10301ms (oracle) | — | — |
+| intersection (algo) | World_1M | 498 | 72 | 64 | 10301ms (reference) | — | — |
 | app profile | World_1M | 498 | default | default | 311ms | 14431ms* | 16796ms* |
 
 *includes Babylon scene init, country & city layers, dataset loading.
 
-GPU acceleration ratio: **×53–56 vs CPU** on the cone pipeline.
+GPU acceleration ratio: **×53–56 vs reference** on the cone pipeline.
 
 ## Target Dataset
 
 Projected for production: **5000 cities, 360 rays/city (1° precision), neighborLimit up to 100–128**.
 
 Scaling estimate for intersections on target:
-- **CPU reference path**: ~6.6 min/year → ~33 min/5 years (×100 workload)
+- **Reference path**: ~6.6 min/year → ~33 min/5 years (×100 workload)
 - **WebGL2 combined**: ~2–3s/year → ~10–15s/5 years (near-linear scaling)
-- **Production GPU**: le shader combined-raw-inter WebGL2/WebGPU est ~100× plus rapide que la référence CPU et produit un resultat bit-identique.
+- **Production GPU**: le shader combined-raw-inter WebGL2/WebGPU est ~100× plus rapide que la reference et produit un resultat bit-identique.
 
 ## Improvement Tracks
 
@@ -64,13 +64,13 @@ Scaling estimate for intersections on target:
 
 **Expected**: Reduce dataset-load from ~4s to ~1s (only data parsing, no compilation overhead).
 
-### 5. Intersection algorithm scaling benchmark (CPU reference path)
+### 5. Intersection algorithm scaling benchmark (reference path)
 
 Le benchmark `cone-intersection-scaling-benchmark.spec.ts` mesure le temps
-d'intersection CPU de référence en fonction du nombre de villes, du nombre
-d'echantillons et de la limite de voisinage.
+d'intersection du chemin de référence en fonction du nombre de villes, du
+nombre d'echantillons et de la limite de voisinage.
 
-**Resultat actuel** (498 cities, 72 samples, neighborLimit 64) : oracle ~10s/yr.
+**Resultat actuel** (498 cities, 72 samples, neighborLimit 64) : reference ~10s/yr.
 
 ### 6. GPU timestamp queries for accurate dispatch timing
 

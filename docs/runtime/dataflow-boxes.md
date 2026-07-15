@@ -91,11 +91,11 @@ Box: computeRawConePrecomputeCpu (CPU)
   - runWebGl2RawConeAlphaPass(gl, ...) or runWebGpuRawConeAlphaPass(context, ...) produce GPU-side buffers (transform-feedback / storage buffer). In Phase C they allocate into getOrCreate*DoubleBuffer(...).back
 
 ----
-Stage 5 — Cone intersections (CPU reference path or GPU heuristic)
+Stage 5 — Cone intersections (reference path or GPU heuristic)
 
 Box: runCpuConeIntersectionStage (CPU)
 - Phrase: Pour chaque rayon, teste faces voisines et retourne `tCones`, distances et indexes gagnants (reference exhaustive).
-- Prototype: runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown, strategy, options): ConeIntersectionOraclePrecompute
+- Prototype: runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown, strategy, options): ConeIntersectionReferencePrecompute
 - Entrées:
   - staticTown invariants
   - rawConeRimEcef (Float32Array)

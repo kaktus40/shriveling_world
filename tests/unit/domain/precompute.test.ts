@@ -124,10 +124,10 @@ describe('domain precompute', () => {
 		expect(staticTown.overlapCandidates[0]).toBe(1);
 	});
 
-	it('computes static town CPU oracle geometry', () => {
+	it('computes static town reference geometry', () => {
 		const staticPrepared = prepareDataset(
 			ingestDataset({
-				datasetKey: 'static-town-oracle',
+				datasetKey: 'static-town-reference',
 				cities: [
 					{ code: 'O', name: 'Origin', latitudeDegrees: 0, longitudeDegrees: 0 },
 					{ code: 'E', name: 'East', latitudeDegrees: 0, longitudeDegrees: 10 },

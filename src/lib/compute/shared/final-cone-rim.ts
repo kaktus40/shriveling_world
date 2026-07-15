@@ -1,5 +1,5 @@
 import type {
-	ConeIntersectionOraclePrecompute,
+	ConeIntersectionReferencePrecompute,
 	FinalConeRestrictionMode,
 	RawConePrecompute,
 } from '$lib/domain/precompute';
@@ -61,7 +61,7 @@ export function reconstructFinalConeRimEcef(
 }
 
 export function selectFinalConeRimSource(
-	coneIntersections: ConeIntersectionOraclePrecompute | undefined,
+	coneIntersections: ConeIntersectionReferencePrecompute | undefined,
 	rawConeRimEcef: Float32Array,
 	citySummitsEcef: Float32Array,
 	restrictionMode: FinalConeRestrictionMode,

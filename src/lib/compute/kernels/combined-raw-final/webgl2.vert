@@ -1,5 +1,5 @@
 // Combined raw+final cone shader — WebGL2 transform feedback (T3)
-// Consumes rawRimEcef + tPays + tCones as attributes, applies restriction,
+// Consumes rawRimEcef + tPays + tCones, applies restriction,
 // projects via project_display_from_ecef (prepended from shared/projection/webgl2.glsl),
 // and outputs positions + per-ray rim UVs.
 
@@ -11,9 +11,10 @@ precision highp sampler2D;
 
 layout(location = 0) in float a_tPays;
 layout(location = 1) in float a_tCones;
-layout(location = 2) in vec4 a_rawRimEcef;
 
 uniform sampler2D u_cityMatrices;
+uniform sampler2D u_rawRimEcef;
+uniform vec2 u_rawRimTextureSize;
 uniform vec4 u_uniforms;
 uniform vec4 u_coneParams;
 uniform vec4 u_projection;
@@ -28,6 +29,13 @@ out vec2 outRimUv;
 vec3 readCitySummit(int cityIndex) {
 	int base = cityIndex * 4;
 	return texelFetch(u_cityMatrices, ivec2(base + 3, 0), 0).xyz;
+}
+
+vec3 readRawRim(int rimIndex) {
+	int texWidth = int(u_rawRimTextureSize.x);
+	int row = rimIndex / texWidth;
+	int col = rimIndex % texWidth;
+	return texelFetch(u_rawRimEcef, ivec2(col, row), 0).xyz;
 }
 
 vec2 ecefToUv(float x, float y, float z) {
@@ -65,7 +73,7 @@ void main() {
 	float userScale = u_coneParams.y;
 	float earthRadius = u_coneParams.z;
 
-	vec3 rawRim = a_rawRimEcef.xyz;
+	vec3 rawRim = readRawRim(vertexIndex);
 	vec3 summit = readCitySummit(cityIndex);
 	vec3 direction = normalize(rawRim - summit);
 	float tRaw = length(rawRim - summit);

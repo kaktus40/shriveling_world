@@ -28,8 +28,8 @@ test('cone intersections WebGPU probe', async ({ page }) => {
 			const {
 				computeStaticTownPrecomputeCpu,
 				computeDynamicTownPrecompute,
-				computeRawConePrecomputeCpu,
 			} = await import('/src/lib/domain/precompute/index.ts');
+			const { buildRawConePrecomputeFixture } = await import('/tests/helpers/raw-cone-fixture.ts');
 			const { runCpuConeIntersectionStage } = await import('/src/lib/compute/cpu/cone.ts');
 			const { packCityMatricesColumns } = await import('/src/lib/compute/shared/final-cone-geometry.ts');
 
@@ -43,12 +43,12 @@ test('cone intersections WebGPU probe', async ({ page }) => {
 			const dynamicTown = annualDynamicTown.get(year);
 			if (!dynamicTown) throw new Error(`Missing dynamic town for year ${year}`);
 			const azimuthSampleCount = 18;
-			const rawCones = computeRawConePrecomputeCpu(staticTown, dynamicTown, {
+			const rawCones = buildRawConePrecomputeFixture(staticTown, dynamicTown, {
 				azimuthSampleCount,
 				coneLengthMeters: 400_000,
 				attenuationRadians: 0.2617993878,
 			});
-			const intersectionsCpu = runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown, 'oracle');
+			const intersectionsCpu = runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown, 'reference');
 			const cityMatrices = packCityMatricesColumns(staticTown, dataset.cities.length);
 			const compactInvariants = (() => {
 				const cc = dataset.cities.length;
@@ -78,7 +78,7 @@ test('cone intersections WebGPU probe', async ({ page }) => {
  				]);
 				const coneEngine = new WebGpuConeGpuEngine(handle.engine);
 				addPhase('raw-prepare:start');
-				const rawCpu = computeRawConePrecomputeCpu(staticTown, dynamicTown, { azimuthSampleCount, coneLengthMeters: 400_000, attenuationRadians: 0.2617993878 });
+				const rawCpu = buildRawConePrecomputeFixture(staticTown, dynamicTown, { azimuthSampleCount, coneLengthMeters: 400_000, attenuationRadians: 0.2617993878 });
 				await coneEngine.prepareCombinedRawFinal(dataset.cities.length, azimuthSampleCount);
 				addPhase('raw-prepare:done');
 				addPhase('intersections-prepare:start');

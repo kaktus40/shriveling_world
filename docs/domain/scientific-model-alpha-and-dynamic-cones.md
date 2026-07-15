@@ -4,7 +4,7 @@
 
 Ce document definit le contrat scientifique retenu pour l'angle `alpha`, le
 precalcul dynamique annuel des cones et les courbes reliant deux villes. Il
-constitue la reference a utiliser lors des implementations CPU, WebGL2, WebGPU
+constitue la reference a utiliser lors des implementations de reference, WebGL2, WebGPU
 et du rendu final.
 
 Sources de verite confrontees:
@@ -261,7 +261,7 @@ Une arête influence une annee uniquement si:
 - `eYearBegin` est absent ou inferieur ou egal a l'annee;
 - `eYearEnd` est absent ou superieur ou egal a l'annee.
 
-## Algorithme Dynamique CPU Valide
+## Algorithme Dynamique De Reference Valide
 
 Pour chaque annee du span historique:
 
@@ -323,9 +323,9 @@ if (count > 0) {
 Les destinations sont conservees explicitement pour les tests, diagnostics,
 requêtes, interactions et futures evolutions algorithmiques.
 
-## Etat De L'Implementation CPU
+## Etat De L'Implementation De Reference
 
- Le chemin CPU de reference est implemente dans
+ Le chemin de reference est implemente dans
  `src/lib/domain/precompute/dynamic-town-cpu.ts`.
 
 - `computeScientificTimeline` produit les vitesses/alphas annuels, signale les

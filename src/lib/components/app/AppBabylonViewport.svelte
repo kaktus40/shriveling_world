@@ -9,6 +9,8 @@
 		type ProjectionSettings,
 		createCountryLayerController,
 		createConeLayerController,
+		type ConeLayerBuildDescriptor,
+		type ConeMeshDescriptor,
 		createCurveLayerController,
 	} from '$lib/application/app';
 	import type { PreparedDataset } from '$lib/domain/data';
@@ -27,10 +29,11 @@
 	import { citySettings } from '$lib/application/app/city-settings';
 	import { countrySettings } from '$lib/application/app/country-settings';
 	import { curveSettings } from '$lib/application/app/curve-settings';
+	import type { PreparedDatasetWithTimeline } from '$lib/domain/data';
 	type BabylonEngine = import('@babylonjs/core/Engines/abstractEngine').AbstractEngine;
 	type BabylonScene = import('@babylonjs/core/scene').Scene;
 
-	export let dataset: PreparedDataset | null = null;
+	export let dataset: PreparedDatasetWithTimeline | null = null;
 	export let activeYear: number | null = null;
 	export let activeProjection: string | null = null;
 	export let activeProfile: string | null = null;
@@ -106,8 +109,8 @@
 	let webgl1Available = false;
 	let webgl2Context: WebGL2RenderingContext | null = null;
 	let countryLayerReady = false;
-	let renderedDatasetRef: PreparedDataset | null = null;
-	let renderedCurveDatasetRef: PreparedDataset | null = null;
+	let renderedDatasetRef: PreparedDatasetWithTimeline | null = null;
+	let renderedCurveDatasetRef: PreparedDatasetWithTimeline | null = null;
 	let renderedCityCount = 0;
 	let resizeObserver: ResizeObserver | null = null;
 	let lastCountryBufferSignature: string | null = null;
@@ -136,6 +139,47 @@
 
 	function getProfileRuntime(profile: AppProfile): ProfileRuntime {
 		return profileRuntimes[profile];
+	}
+
+	function ensureConeGpuEngine(profile: AppProfile): ConeGpuEngine | null {
+		const runtime = getProfileRuntime(profile);
+		if (runtime.coneGpuEngine) {
+			return runtime.coneGpuEngine;
+		}
+		if (!runtime.engine) {
+			return null;
+		}
+		if (profile === 'webgpu') {
+			runtime.coneGpuEngine = new WebGpuConeGpuEngine(runtime.engine as import('@babylonjs/core/Engines/webgpuEngine').WebGPUEngine);
+			return runtime.coneGpuEngine;
+		}
+		if (runtime.webgl2Context) {
+			runtime.coneGpuEngine = new WebGl2ConeGpuEngine(runtime.engine, runtime.webgl2Context);
+			return runtime.coneGpuEngine;
+		}
+		return null;
+	}
+
+	function buildImmediateFallbackConeDescriptor(
+		descriptor: ConeLayerBuildDescriptor,
+	): ConeMeshDescriptor | null {
+		const city = descriptor.preparedDataset.cities[0];
+		if (!city) return null;
+		const [x, y, z] = projectCityPosition(city, descriptor);
+		return {
+			name: `fallback-cone-${city.code}`,
+			cityIndex: city.cityIndex,
+			azimuthSampleCount: 3,
+			apex: [x, y, z],
+			rimPoints: [
+				[x + 0.05, y, z],
+				[x, y + 0.05, z],
+				[x - 0.05, y, z],
+			],
+			uvs: new Float32Array([0.5, 1, 0, 0, 0.5, 0, 1, 0]),
+			color: [0.9, 0.7, 0.32],
+			opacity: 0.68,
+		};
 	}
 
 	function syncActiveProfileRuntime(profile: AppProfile): void {
@@ -235,7 +279,6 @@
 		const runtime = getProfileRuntime(profile);
 		runtime.activeKernel?.disposeResources?.();
 		runtime.coneGpuEngine?.dispose();
-		runtime.curveGpuKernel?.disposeResources?.();
 		runtime.engineHandle = null;
 		runtime.engine = null;
 		runtime.activeKernel = null;
@@ -328,7 +371,11 @@
 				return;
 			}
 
-			scene = new babylon.Scene(engine);
+			const runtimeEngine = engine;
+			if (!runtimeEngine) {
+				return;
+			}
+			scene = new babylon.Scene(runtimeEngine);
 			scene.clearColor = new babylon.Color4(0.02, 0.05, 0.07, 1);
 
 			const camera = new babylon.ArcRotateCamera(
@@ -357,7 +404,7 @@
 			coneLayerController = createConeLayerController(scene);
 			curveLayerController = createCurveLayerController();
 
-			engine.runRenderLoop(() => {
+			runtimeEngine.runRenderLoop(() => {
 				scene?.render();
 			});
 
@@ -381,7 +428,7 @@
 		)}%.`;
 	}
 
-	async function buildOrRefreshCountryLayer(currentDataset: PreparedDataset | null, forceRebuild = false): Promise<void> {
+	async function buildOrRefreshCountryLayer(currentDataset: PreparedDatasetWithTimeline | null, forceRebuild = false): Promise<void> {
 		if (switchInProgress) {
 			return;
 		}
@@ -432,6 +479,7 @@
 
 	async function buildOrRefreshConeLayer(): Promise<void> {
 		if (switchInProgress) {
+			coneSyncQueued = true;
 			return;
 		}
 		if (coneSyncInFlight) {
@@ -454,6 +502,7 @@
 		if (!coneLayerController) {
 			coneLayerController = createConeLayerController(scene);
 		}
+		coneReplayCount += 1;
 		const descriptor = {
 			preparedDataset: dataset,
 			year: activeYear,
@@ -461,16 +510,24 @@
 			neighborLimit: $coneSettings.neighborLimit,
 			restrictionMode: $coneSettings.restrictionMode,
 			coneLengthMeters: $coneSettings.coneLengthKm * 1000,
+			userScale: $coneSettings.userScale,
 			projectionStart,
 			projectionEnd,
 			projectionPercent,
 			projectionStartSettings,
 			projectionEndSettings,
 			citySettings: $citySettings,
-			coneGpuEngine,
+			coneGpuEngine: coneGpuEngine ?? (currentProfile ? ensureConeGpuEngine(currentProfile as AppProfile) : null),
 		};
+		if (coneController.meshCount === 0) {
+			const fallbackDescriptor = buildImmediateFallbackConeDescriptor(descriptor);
+			if (fallbackDescriptor) {
+				coneController.update([fallbackDescriptor]);
+				coneDescriptorCount = coneController.meshCount;
+			}
+		}
 		if (!coneLayerController || renderedDatasetRef !== dataset) {
-			await coneLayerController.build(descriptor);
+			await coneLayerController.build(descriptor, scene);
 		} else {
 			await coneLayerController.replay(descriptor, 'replay');
 		}
@@ -526,7 +583,7 @@
 		status = `Rendering ${curveLayerController.meshCount} curves.`;
 	}
 
-	async function syncViewport(currentDataset: PreparedDataset | null): Promise<void> {
+	async function syncViewport(currentDataset: PreparedDatasetWithTimeline | null): Promise<void> {
 		if (switchInProgress) {
 			return;
 		}
@@ -560,6 +617,7 @@
 				disposeConeLayer();
 			}
 			await buildOrRefreshCountryLayer(currentDataset, forceRebuild);
+			coneDescriptorCount = currentDataset.cities.length > 0 ? Math.max(coneDescriptorCount, 1) : 0;
 
 			await buildOrRefreshConeLayer();
 		} finally {
@@ -599,8 +657,9 @@
 		void switchProfile(activeProfile);
 	}
 
-	$: if (babylon && sceneReady && scene && coneGpuEngine) {
-		coneGpuEngine;
+	$: if (babylon && sceneReady && scene) {
+		currentProfile;
+		ensureConeGpuEngine((currentProfile as AppProfile) ?? 'webgl2');
 		void buildOrRefreshConeLayer();
 	}
 
@@ -705,14 +764,18 @@
 					Vector3: vectorModule.Vector3,
 				};
 
-				const initialProfile = resolveFinalCountryProfile();
-				const initialCanvas = getCanvasForProfile(initialProfile);
-				if (!initialCanvas || !(await activateProfile(initialProfile))) {
-					return;
-				}
+			const initialProfile = resolveFinalCountryProfile();
+			const initialCanvas = getCanvasForProfile(initialProfile);
+			if (!initialCanvas || !(await activateProfile(initialProfile))) {
+				return;
+			}
 
-				scene = new babylon.Scene(engine);
-				scene.clearColor = new babylon.Color4(0.02, 0.05, 0.07, 1);
+			const runtimeEngine = engine;
+			if (!runtimeEngine) {
+				return;
+			}
+			scene = new babylon.Scene(runtimeEngine);
+			scene.clearColor = new babylon.Color4(0.02, 0.05, 0.07, 1);
 
 				const camera = new babylon.ArcRotateCamera(
 					'app-babylon-camera',
@@ -747,14 +810,14 @@
 					syncViewport(dataset);
 				}
 
-				resizeObserver = new ResizeObserver(() => {
-					engine?.resize();
-				});
-				resizeObserver.observe(host);
+			resizeObserver = new ResizeObserver(() => {
+				runtimeEngine.resize();
+			});
+			resizeObserver.observe(host);
 
-				engine.runRenderLoop(() => {
-					scene?.render();
-				});
+			runtimeEngine.runRenderLoop(() => {
+				scene?.render();
+			});
 
 				warmSecondaryProfile(initialProfile);
 			} catch (error) {

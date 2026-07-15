@@ -6,14 +6,14 @@ import type { ConeGpuEngine } from '$lib/compute/backends/cone-compute-backend';
 import type { AppProjectionMode, ProjectionSettings } from '$lib/application/app/projection';
 
 /** Input contract for the cone pipeline orchestrator. */
-	export interface ConePipelineInput {
+export interface ConePipelineInput {
 	readonly preparedDataset: PreparedDatasetWithTimeline;
 	readonly year: number;
 	readonly angularPrecisionDeg: number;
 	readonly neighborLimit?: number;
 	readonly restrictionMode: FinalConeRestrictionMode;
 	readonly coneLengthMeters: number;
-	readonly ecefToAppScale: number;
+	readonly userScale: number;
 	readonly projectionStart: AppProjectionMode;
 	readonly projectionEnd: AppProjectionMode;
 	readonly projectionPercent: number;
@@ -21,7 +21,6 @@ import type { AppProjectionMode, ProjectionSettings } from '$lib/application/app
 	readonly projectionEndSettings: ProjectionSettings;
 	readonly attenuationRadians?: number;
 	readonly tPays?: Float32Array;
-	readonly userScale?: number;
 }
 
 /** Raw Float32Array output from the cone pipeline (pre-descriptor). */

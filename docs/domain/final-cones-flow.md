@@ -5,8 +5,8 @@
 - Step 2 produces `annualConeAlphaDictionaryByYear` and `annualTPaysByYear`.
 - Step 2Bis produces the annual tCones map for the current year.
 - Step 3 combines `tPays + tCones` with shared projection.
-- **Statut T1 :** `tPays` (CPU + GPU + tests) ✅ ; `annualConeAlphaDictionaryByYear` (type + builder) ✅.
-- **Statut T2 :** `tCones` scalaire (3 profils) ✅ ; `stabilityLimit` + `neighborLimit` paramétrables utilisateur ✅.
+- **Statut T1 :** `tPays` (reference + GPU + tests) ✅ ; `annualConeAlphaDictionaryByYear` (type + builder) ✅.
+- **Statut T2 :** `tCones` scalaire (2 profils runtime) ✅ ; `stabilityLimit` + `neighborLimit` paramétrables utilisateur ✅.
 
 This document tracks the cone path from dataset ingestion to Babylon mesh
 consumption.
@@ -20,13 +20,13 @@ runtime matrix, replay rules, e2e coverage, and benchmark gates should follow.
 
 ## Stage Table
 
-| Stage | Input | Output | CPU | WebGL2 | WebGPU | Notes |
+| Stage | Input | Output | Reference | WebGL2 | WebGPU | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | Dataset ingestion | Dataset files, embedded GeoJSON, profile selection | Prepared dataset | No kernel | No kernel | No kernel | Loads and validates the source bundle. |
-| Prepared dataset | Ingested source data | Static dataset summary | CPU only | No kernel | No kernel | Produces stable city and edge indices. |
-| Static town precompute | Prepared dataset | Static town invariants | CPU precompute | No kernel | No kernel | Builds the persistent spatial invariants reused downstream. |
-| Dynamic town precompute | Static town invariants, selected year | Year-keyed dynamic cache | CPU precompute | No kernel | No kernel | Keeps a yearly cache of alpha and road state. |
-| Step 2: Cone enrichment | Prepared dataset, selected year, boundary payload | `annualConeAlphaDictionaryByYear` + `annualTPaysByYear` | CPU precompute | No kernel | No kernel | Produces annual alpha, compact terrestrial link buffers, and country-limit inputs derived from the current boundary payload. |
+| Prepared dataset | Ingested source data | Static dataset summary | Reference only | No kernel | No kernel | Produces stable city and edge indices. |
+| Static town precompute | Prepared dataset | Static town invariants | Reference precompute | No kernel | No kernel | Builds the persistent spatial invariants reused downstream. |
+| Dynamic town precompute | Static town invariants, selected year | Year-keyed dynamic cache | Reference precompute | No kernel | No kernel | Keeps a yearly cache of alpha and road state. |
+| Step 2: Cone enrichment | Prepared dataset, selected year, boundary payload | `annualConeAlphaDictionaryByYear` + `annualTPaysByYear` | Reference precompute | No kernel | No kernel | Produces annual alpha, compact terrestrial link buffers, and country-limit inputs derived from the current boundary payload. |
 | Step 2Bis: Annual cone cache | Static invariants, annual alpha dictionary, stability limit, neighbor limit | annual tCones map | Exhaustive GPU reference | Bidirectional only (cache rim between adjacent faces) | Bidirectional only (cache rim between adjacent faces) | Computes scalar `tCones` per city and azimuth. `stabilityLimit` (def 32) controls radial walk depth; `neighborLimit` (def 8) controls neighbor graph size. |
 | Step 3: Final cone geometry | Annual alpha, `tPays`, `tCones`, projection, user scale | Render-ready cone vertices, UVs, display positions | Yes | Yes | Yes | Rebuilds `rim_ecef`, then applies the effective restriction and the shared projection helpers. |
 | Babylon cone adapter | Final cone output | Babylon meshes | No kernel | No kernel | No kernel | Injects the final vertices into one mesh per cone. |

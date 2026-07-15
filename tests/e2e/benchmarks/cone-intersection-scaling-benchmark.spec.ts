@@ -14,7 +14,7 @@ interface ScalingRunResult {
 	readonly cityCount: number;
 	readonly azimuthSampleCount: number;
 	readonly neighborLimit: number;
-	readonly oracleDurationMs: number;
+	readonly referenceDurationMs: number;
 }
 
 interface ScalingBenchmarkReport {
@@ -36,8 +36,8 @@ function formatDuration(value: number): string {
 }
 
 function renderMarkdownReport(report: ScalingBenchmarkReport): string {
-	const lines: string[] = ['# Cone Intersection Scaling Benchmark (Oracle)', ''];
-	lines.push('Measures oracle CPU intersection time across city count, sample count (angular resolution), and neighbor limit.', '');
+	const lines: string[] = ['# Cone Intersection Scaling Benchmark (Reference)', ''];
+	lines.push('Measures reference CPU intersection time across city count, sample count (angular resolution), and neighbor limit.', '');
 	lines.push('', '## Inputs', '');
 	lines.push('| Dataset | Year | Cone length (m) | Sector count |');
 	lines.push('| --- | ---: | ---: | ---: |');
@@ -47,10 +47,10 @@ function renderMarkdownReport(report: ScalingBenchmarkReport): string {
 	lines.push(`| Sample counts | ${report.parameterGrid.sampleCounts.join(', ')} |`);
 	lines.push(`| Neighbor limits | ${report.parameterGrid.neighborLimits.join(', ')} |`);
 	lines.push('', '## Results', '');
-	lines.push('| Cities | Samples | Neighbor limit | Oracle (ms) |');
+	lines.push('| Cities | Samples | Neighbor limit | Reference (ms) |');
 	lines.push('| ---: | ---: | ---: | ---: |');
 	for (const run of report.runs) {
-		lines.push(`| ${run.cityCount} | ${run.azimuthSampleCount} | ${run.neighborLimit} | ${formatDuration(run.oracleDurationMs)} |`);
+		lines.push(`| ${run.cityCount} | ${run.azimuthSampleCount} | ${run.neighborLimit} | ${formatDuration(run.referenceDurationMs)} |`);
 	}
 
 	return lines.join('\n');
@@ -66,8 +66,8 @@ async function runScalingBenchmark(page: Page): Promise<ScalingBenchmarkReport> 
 		const {
 			computeStaticTownPrecomputeCpu,
 			computeDynamicTownPrecompute,
-			computeRawConePrecomputeCpu,
 		} = await im('/src/lib/domain/precompute/index.ts');
+		const { buildRawConePrecomputeFixture } = await im('/tests/helpers/raw-cone-fixture.ts');
 		const { runCpuConeIntersectionStage } = await im('/src/lib/compute/cpu/cone.ts');
 
 		const fullDataset = await loadAppDataset(datasetKey);
@@ -105,23 +105,23 @@ async function runScalingBenchmark(page: Page): Promise<ScalingBenchmarkReport> 
 
 				const staticTown = computeStaticTownPrecomputeCpu(subsetDataset, { sectorCount, neighborLimit });
 				const dynamicTown = computeDynamicTownPrecompute(subsetDataset, staticTown, fullDataset.scientificTimeline).get(targetYear)!;
-				const rawCones = computeRawConePrecomputeCpu(staticTown, dynamicTown, {
+				const rawCones = buildRawConePrecomputeFixture(staticTown, dynamicTown, {
 					azimuthSampleCount,
 					coneLengthMeters,
 				});
 
-					const oracleStart = performance.now();
+					const referenceStart = performance.now();
 					runCpuConeIntersectionStage(
-						staticTown, rawCones, dynamicTown, 'oracle',
+						staticTown, rawCones, dynamicTown, 'reference',
 						{ includeDebugMetadata: false },
 					);
-					const oracleDurationMs = Math.round(performance.now() - oracleStart);
+					const referenceDurationMs = Math.round(performance.now() - referenceStart);
 
 					runs.push({
 						cityCount,
 						azimuthSampleCount,
 						neighborLimit,
-						oracleDurationMs,
+						referenceDurationMs,
 					});
 				}
 			}
@@ -147,7 +147,7 @@ async function runScalingBenchmark(page: Page): Promise<ScalingBenchmarkReport> 
 
 test.describe.configure({ mode: 'serial' });
 
-test('benchmarks cone intersection scaling (oracle)', async ({ page }) => {
+test('benchmarks cone intersection scaling (reference)', async ({ page }) => {
 	test.setTimeout(600_000);
 	const report = await runScalingBenchmark(page);
 
@@ -157,16 +157,16 @@ test('benchmarks cone intersection scaling (oracle)', async ({ page }) => {
 
 	const htmlPath = resolve(reportRoot, 'cone-intersection-scaling-benchmark.latest.html');
 	const htmlEntries: GenericBenchmarkEntry[] = report.runs.map((run) => ({
-		profile: `oracle-${run.cityCount}c-${run.azimuthSampleCount}s-${run.neighborLimit}nl`,
-		profileLabel: `Oracle ${run.cityCount}c × ${run.azimuthSampleCount}s × ${run.neighborLimit}nl`,
+		profile: `reference-${run.cityCount}c-${run.azimuthSampleCount}s-${run.neighborLimit}nl`,
+		profileLabel: `Reference ${run.cityCount}c × ${run.azimuthSampleCount}s × ${run.neighborLimit}nl`,
 		accent: '#f2c97d',
-		steps: [{ name: 'intersection', durationMs: run.oracleDurationMs }],
+		steps: [{ name: 'intersection', durationMs: run.referenceDurationMs }],
 		datasetKey: report.datasetKey,
 		cityCount: run.cityCount,
 		edgeCount: report.edgeCount,
 		yearCount: 1,
 	}));
-	writeFileSync(htmlPath, `${renderGenericHtmlReport('Cone Intersection Scaling Benchmark (Oracle)', 'Oracle CPU intersection scaling with city count, sample count, and neighbor limit.', htmlEntries, new Date().toISOString())}\n`, 'utf8');
+	writeFileSync(htmlPath, `${renderGenericHtmlReport('Cone Intersection Scaling Benchmark (Reference)', 'Reference CPU intersection scaling with city count, sample count, and neighbor limit.', htmlEntries, new Date().toISOString())}\n`, 'utf8');
 
 	expect(report.runs.length).toBeGreaterThan(0);
 });

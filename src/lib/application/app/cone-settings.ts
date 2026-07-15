@@ -1,4 +1,6 @@
 import { writable } from 'svelte/store';
+import { APP_GLOBE_RADIUS } from './geometry';
+import { EARTH_RADIUS_METERS } from '$lib/compute/shared/constants';
 
 /** Precision angles for the cone generation. */
 export const ANGULAR_PRECISION_OPTIONS = [1, 5, 15, 30] as const;
@@ -14,6 +16,7 @@ export interface ConeSettings {
 	visible: boolean;
 	restrictionMode: ConeRestrictionMode;
 	coneLengthKm: number;
+	userScale: number;
 	stabilityLimit: number;
 	neighborLimit: number;
 }
@@ -23,6 +26,7 @@ export const DEFAULT_CONE_SETTINGS: ConeSettings = {
 	visible: true,
 	restrictionMode: 'country-and-cones',
 	coneLengthKm: 400,
+	userScale: APP_GLOBE_RADIUS / EARTH_RADIUS_METERS,
 	stabilityLimit: 32,
 	neighborLimit: 8,
 };

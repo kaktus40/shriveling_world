@@ -24,12 +24,12 @@ test('verify tCones parity across CPU, WebGL2, and WebGPU', async ({ page }) => 
 		const {
 			computeStaticTownPrecomputeCpu,
 			computeDynamicTownPrecompute,
-			computeRawConePrecomputeCpu,
 		} = await im('/src/lib/domain/precompute/index.ts');
 		const { runCpuConeIntersectionStage } = await im('/src/lib/compute/cpu/cone.ts');
 		const { WebGl2ConeGpuEngine } = await im('/src/lib/compute/backends/webgl2-cone.ts');
 		const { WebGpuConeGpuEngine } = await im('/src/lib/compute/backends/webgpu-cone.ts');
 		const { packCityMatricesColumns } = await im('/src/lib/compute/shared/final-cone-geometry.ts');
+		const { buildRawConePrecomputeFixture } = await im('/tests/helpers/raw-cone-fixture.ts');
 
 		const dataset = await loadAppDataset(datasetKey);
 		const year = dataset.yearValues[dataset.yearValues.length - 1];
@@ -41,7 +41,7 @@ test('verify tCones parity across CPU, WebGL2, and WebGPU', async ({ page }) => 
 		const annualDynamicTown = computeDynamicTownPrecompute(dataset, staticTown, dataset.scientificTimeline);
 		const dynamicTown = annualDynamicTown.get(year);
 		if (!dynamicTown) throw new Error(`Missing dynamic town for year ${year}`);
-			const rawCones = computeRawConePrecomputeCpu(staticTown, dynamicTown, {
+			const rawCones = buildRawConePrecomputeFixture(staticTown, dynamicTown, {
 				azimuthSampleCount,
 				coneLengthMeters,
 			});
@@ -62,8 +62,8 @@ test('verify tCones parity across CPU, WebGL2, and WebGPU', async ({ page }) => 
 			return inv;
 		})();
 
-		// 1. CPU Oracle
-		const cpuOutput = runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown, 'oracle');
+		// 1. CPU reference
+		const cpuOutput = runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown, 'reference');
 		const cpuTCones = cpuOutput.tCones;
 
 		// 2. WebGL2

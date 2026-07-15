@@ -309,7 +309,7 @@ flowchart TD
 
 T0 définit la fondation de non-régression.
 
-- [x] Test e2e `country-ray-cast-parity.spec.ts` (CPU reference path vs WebGL2/WebGPU) — ✅ existe
+- [x] Test e2e `country-ray-cast-parity.spec.ts` (reference path vs WebGL2/WebGPU) — ✅ existe
 - [ ] Test e2e `app-cone-pipeline` sur dataset réduit avec visibilité des cônes par défaut
 - [x] Benchmark `cone-benchmark.spec.ts` — ✅ existe
 - [x] Benchmark `cone-intersection-benchmark.spec.ts` — ✅ existe
