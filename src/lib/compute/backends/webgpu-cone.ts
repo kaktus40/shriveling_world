@@ -331,6 +331,7 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 		overlapCandidates: Uint32Array,
 		overlapCandidateCounts: Uint32Array,
 		cityPairInvariants: Float32Array,
+		options?: { readonly readback?: boolean },
 	): Promise<ConeGpuConeIntersectionsOutput> {
 		const r = this.intersectionsResources;
 		if (!r) throw new Error('Cone-intersections GPU engine not prepared');
@@ -393,6 +394,16 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 		}
 		await this.waitForGpuQueue();
 		this.logIntersectionPhase('dispatch:done');
+
+		if (options?.readback === false) {
+			if (!rawRimStorage) {
+				rawRimDispatchStorage.dispose();
+			}
+			return {
+				tCones: new Float32Array(0),
+				rawConeRimEcef: new Float32Array(0),
+			};
+		}
 
 		const ciseledByteLength = computeCiseledConeBufferByteLength(r.cityCount, r.azimuthSampleCount);
 		this.logIntersectionPhase('readback:start');
@@ -565,6 +576,7 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 		tCones: Float32Array,
 		cityMatrices: Float32Array,
 		uniforms: CombinedRawFinalInputUniforms,
+		options?: { readonly readback?: boolean },
 	): Promise<ConeGpuOutput> {
 		const r = this.combinedResources;
 		if (!r) throw new Error('Combined raw+final GPU engine not prepared');
@@ -604,6 +616,16 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 			throw new Error('WebGPU combined-raw-final dispatch failed');
 		}
 		await this.waitForGpuQueue();
+
+		if (options?.readback === false) {
+			if (!rawRimStorage) {
+				r.rawRimStorage.dispose();
+			}
+			return {
+				finalConeGeometry: new Float32Array(0),
+				finalConeUvs: new Float32Array(0),
+			};
+		}
 
 		const geometryByteLength = computeFinalConeGeometryByteLength(r.cityCount, r.azimuthSampleCount);
 		const uvsByteLength = computeFinalConeUvsByteLength(r.cityCount, r.azimuthSampleCount);

@@ -13,6 +13,7 @@
 		type ConeMeshDescriptor,
 		createCurveLayerController,
 	} from '$lib/application/app';
+	import { projectAppGeographicPoint } from '$lib/application/app/projection';
 	import type { PreparedDataset } from '$lib/domain/data';
 	import type { CountryRenderPreGeometry } from '$lib/domain/geojson';
 	import type { CountryComputeKernel } from '$lib/compute/backends/compute-backend';
@@ -158,28 +159,6 @@
 			return runtime.coneGpuEngine;
 		}
 		return null;
-	}
-
-	function buildImmediateFallbackConeDescriptor(
-		descriptor: ConeLayerBuildDescriptor,
-	): ConeMeshDescriptor | null {
-		const city = descriptor.preparedDataset.cities[0];
-		if (!city) return null;
-		const [x, y, z] = projectCityPosition(city, descriptor);
-		return {
-			name: `fallback-cone-${city.code}`,
-			cityIndex: city.cityIndex,
-			azimuthSampleCount: 3,
-			apex: [x, y, z],
-			rimPoints: [
-				[x + 0.05, y, z],
-				[x, y + 0.05, z],
-				[x - 0.05, y, z],
-			],
-			uvs: new Float32Array([0.5, 1, 0, 0, 0.5, 0, 1, 0]),
-			color: [0.9, 0.7, 0.32],
-			opacity: 0.68,
-		};
 	}
 
 	function syncActiveProfileRuntime(profile: AppProfile): void {
@@ -519,13 +498,6 @@
 			citySettings: $citySettings,
 			coneGpuEngine: coneGpuEngine ?? (currentProfile ? ensureConeGpuEngine(currentProfile as AppProfile) : null),
 		};
-		if (coneController.meshCount === 0) {
-			const fallbackDescriptor = buildImmediateFallbackConeDescriptor(descriptor);
-			if (fallbackDescriptor) {
-				coneController.update([fallbackDescriptor]);
-				coneDescriptorCount = coneController.meshCount;
-			}
-		}
 		if (!coneLayerController || renderedDatasetRef !== dataset) {
 			await coneLayerController.build(descriptor, scene);
 		} else {
@@ -965,7 +937,6 @@
 			radial-gradient(circle at center, rgba(32, 72, 82, 0.36), rgba(2, 5, 8, 0.96) 66%);
 	}
 
-	.profile-canvas,
 	.active-canvas,
 	.inactive-canvas {
 		position: absolute;

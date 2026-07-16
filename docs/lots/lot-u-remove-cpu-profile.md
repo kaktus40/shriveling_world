@@ -86,7 +86,7 @@ Ce lot fusionne l'ancien U2 (benchmarks) et l'ancien U6 (tests e2e de parité).
 - [ ] Supprimer les imports CPU-only
 - [ ] Supprimer le test `result.profile !== 'cpu'` (ligne 374)
 
-### U2.3 — reporting.ts
+### U2.3 — reporting.ts (supprimé)
 - [ ] `ProfileName = 'webgl2' | 'webgpu'` (retirer `'cpu'`)
 - [ ] Supprimer les libellés de benchmark de référence hérités
 - [ ] Supprimer `profileAccent('cpu')` → `'#f2c97d'`
@@ -107,7 +107,7 @@ Ce lot fusionne l'ancien U2 (benchmarks) et l'ancien U6 (tests e2e de parité).
 - [ ] Les deux algorithmes doivent converger (delta < tolérance)
 - [ ] Utiliser le dataset World_1M comme avant
 
-### U2.7 — parity-benchmark-200-cities.spec.ts
+### U2.7 — parity-benchmark-200-cities.spec.ts (supprimé)
 - [ ] Remplacer `computeCones(input)` (CPU) par dispatch GPU exhaustif
 - [ ] La référence devient le GPU exhaustif, pas le CPU
 

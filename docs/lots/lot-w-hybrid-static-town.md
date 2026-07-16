@@ -120,11 +120,12 @@ benchmarks, et les helpers de référence associés ont été supprimés.
 
 Objectif: réaligner la mesure sur le GPU réel.
 
-- [ ] Corriger `tests/e2e/benchmarks/phase2-synthetic-app-pipeline-benchmark.spec.ts`
+- [x] Corriger `tests/e2e/benchmarks/phase2-synthetic-cone-benchmark.spec.ts`
       pour mesurer le stage GPU raw-cones.
-- [ ] Fixer `neighborLimit = 100` dans le benchmark concerné.
-- [ ] Réécrire les benchmarks et probes qui lisent encore le CPU raw-cone.
-- [ ] Valider avec `tsc`, tests ciblés, puis benchmark.
+- [x] Fixer `neighborLimit = 100` dans le benchmark concerné.
+- [x] Réécrire/supprimer les benchmarks et probes qui lisaient encore le CPU raw-cone.
+- [x] Relancer le benchmark ciblé `phase2-synthetic-cone-benchmark` sur le chemin GPU.
+- [x] Valider avec `tsc` et `svelte-check`.
 
 ## Lot W7 — Documentation et hygiène
 

@@ -339,6 +339,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		overlapCandidates: Uint32Array,
 		overlapCandidateCounts: Uint32Array,
 		cityPairInvariants: Float32Array,
+		options?: { readonly readback?: boolean },
 	): Promise<ConeGpuConeIntersectionsOutput> {
 		const r = this.intersectionsResources;
 		if (!r) throw new Error('Cone-intersections GPU engine not prepared');
@@ -490,6 +491,13 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.useProgram(savedProgram as WebGLProgram | null);
 		gl.bindVertexArray(savedVertexArray as WebGLVertexArrayObject | null);
 
+		if (options?.readback === false) {
+			return {
+				tCones: new Float32Array(0),
+				rawConeRimEcef: rawRimEcef ?? new Float32Array(0),
+			};
+		}
+
 		const winningDebug = r.outputWinningNeighborCityIndexesBuffer && r.outputWinningFaceIndexesBuffer && r.outputTestedFaceCountsBuffer
 			? {
 				winningNeighborCityIndexes: Uint32Array.from(
@@ -623,6 +631,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		tCones: Float32Array,
 		cityMatrices: Float32Array,
 		uniforms: CombinedRawFinalInputUniforms,
+		options?: { readonly readback?: boolean },
 	): Promise<ConeGpuOutput> {
 		const r = this.combinedRawFinalResources;
 		if (!r) throw new Error('Combined raw-final GPU engine not prepared');
@@ -716,6 +725,13 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, savedTransformFeedback as WebGLTransformFeedback | null);
 		gl.useProgram(savedProgram as WebGLProgram | null);
 		gl.bindVertexArray(savedVertexArray as WebGLVertexArrayObject | null);
+
+		if (options?.readback === false) {
+			return {
+				finalConeGeometry: new Float32Array(0),
+				finalConeUvs: new Float32Array(0),
+			};
+		}
 
 		const geometryData = readBackWebGl2Float32Buffer(
 			gl, gl.ARRAY_BUFFER, r.geometryOutputBuffer, rayCount * 4,

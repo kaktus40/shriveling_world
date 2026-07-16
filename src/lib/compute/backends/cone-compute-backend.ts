@@ -58,6 +58,7 @@ export interface ConeGpuEngine {
 		tCones: Float32Array,
 		cityMatrices: Float32Array,
 		uniforms: CombinedRawFinalInputUniforms,
+		options?: { readonly readback?: boolean },
 	): Promise<ConeGpuOutput>;
 
 	// ── Cone intersections ───────────────────────────────────────
@@ -74,6 +75,7 @@ export interface ConeGpuEngine {
 		overlapCandidates: Uint32Array,
 		overlapCandidateCounts: Uint32Array,
 		cityPairInvariants: Float32Array,
+		options?: { readonly readback?: boolean },
 	): Promise<ConeGpuConeIntersectionsOutput>;
 
 	dispose(): void;
