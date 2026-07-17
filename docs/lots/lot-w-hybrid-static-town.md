@@ -240,16 +240,20 @@ par le helper commun et uploadées dans les backends `webgpu` et `webgl2`.
 
 ### W7.3 — Intégration `raw-cones`
 
-- [ ] Brancher `raw-cones` sur ces tables et supprimer le scan complet des liens par rayon.
-- [ ] Vérifier que le replay annuel expose directement les données attendues par le
+- [x] Brancher `raw-cones` sur ces tables et supprimer le scan complet des liens par rayon.
+- [x] Vérifier que le replay annuel expose directement les données attendues par le
       shader.
-- [ ] Garder les readbacks hors section chronométrée dans les benchmarks.
-- [ ] Ajuster le benchmark pour comparer les profils et les algorithmes d'intersection sur
+- [x] Garder les readbacks hors section chronométrée dans les benchmarks.
+- [x] Ajuster le benchmark pour comparer les profils et les algorithmes d'intersection sur
       le nouveau chemin `raw-cones`.
-- [ ] Faire diverger l’implémentation `raw-cones` selon le profil: lookup direct WebGPU,
+- [x] Faire diverger l’implémentation `raw-cones` selon le profil: lookup direct WebGPU,
       binning + lookup pour WebGL2.
-- [ ] Mesurer en priorité le replay annuel end-to-end jusqu’aux buffers prêts pour le
+- [x] Mesurer en priorité le replay annuel end-to-end jusqu’aux buffers prêts pour le
       runtime GPU.
+
+Validation finale: `tests/unit/compute/raw-cones-lookup.test.ts`,
+`tests/unit/domain/precompute.test.ts` et
+`tests/e2e/benchmarks/phase2-synthetic-cone-benchmark.spec.ts` passent.
 
 ### W7.4 — Dette CPU liée
 

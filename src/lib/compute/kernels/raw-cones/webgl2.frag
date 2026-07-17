@@ -1,12 +1,14 @@
 precision highp float;
 precision highp int;
 precision highp sampler2D;
+precision highp usampler2D;
 
 #define TWO_PI 6.283185307179586
 
 uniform sampler2D u_cityMatrices;
-uniform sampler2D u_citiesDict;
 uniform sampler2D u_cityLinks;
+uniform usampler2D u_cityPrevLinkIndexBySample;
+uniform usampler2D u_cityNextLinkIndexBySample;
 uniform vec4 u_uniforms;
 uniform vec4 u_coneParams;
 
@@ -17,12 +19,16 @@ vec3 readCitySummit(int cityIndex) {
 	return texelFetch(u_cityMatrices, ivec2(base + 3, 0), 0).xyz;
 }
 
-vec2 readCityRange(int cityIndex) {
-	return texelFetch(u_citiesDict, ivec2(cityIndex, 0), 0).xy;
+vec2 readCityLink(int linkIndex) {
+    return texelFetch(u_cityLinks, ivec2(linkIndex, 0), 0).xy;
 }
 
-vec2 readCityLink(int linkIndex) {
-	return texelFetch(u_cityLinks, ivec2(linkIndex, 0), 0).xy;
+uint readCityPrevLinkIndex(int cityIndex, int sampleIndex) {
+	return texelFetch(u_cityPrevLinkIndexBySample, ivec2(sampleIndex, cityIndex), 0).r;
+}
+
+uint readCityNextLinkIndex(int cityIndex, int sampleIndex) {
+	return texelFetch(u_cityNextLinkIndexBySample, ivec2(sampleIndex, cityIndex), 0).r;
 }
 
 float positiveMod(float value, float modulus) {
@@ -50,37 +56,34 @@ vec3 buildRawConeLocalNedDirection(float azimuthRadians, float alphaRadians, flo
 	);
 }
 
-float selectConeAlpha(int cityIndex, float azimuthRadians, float roadAlpha, float attenuationRadians) {
-	vec2 range = readCityRange(cityIndex);
-	int first = int(range.x);
-	int last = int(range.y);
-	if (first < 0 || last < first) {
+float selectConeAlpha(int cityIndex, int sampleIndex, float azimuthRadians, float roadAlpha, float attenuationRadians) {
+	uint prevLinkIndex = readCityPrevLinkIndex(cityIndex, sampleIndex);
+	uint nextLinkIndex = readCityNextLinkIndex(cityIndex, sampleIndex);
+	if (prevLinkIndex == 0xffffffffu || nextLinkIndex == 0xffffffffu) {
 		return roadAlpha;
 	}
 
+	vec2 prevLink = readCityLink(int(prevLinkIndex));
+	vec2 nextLink = readCityLink(int(nextLinkIndex));
+
 	float infAzimuth = azimuthRadians - TWO_PI;
-	float infAlpha = roadAlpha;
+	float infAlpha = prevLink.y;
 	float supAzimuth = azimuthRadians + TWO_PI;
-	float supAlpha = roadAlpha;
+	float supAlpha = nextLink.y;
 	float deltaInf = TWO_PI;
 	float deltaSup = TWO_PI;
 
-	for (int linkIndex = first; linkIndex <= last; linkIndex++) {
-		vec2 link = readCityLink(linkIndex);
-		float linkAzimuth = link.x;
-		float linkAlpha = link.y;
-		float infDistance = positiveMod(azimuthRadians - linkAzimuth, TWO_PI);
-		if (infDistance < deltaInf) {
-			deltaInf = infDistance;
-			infAzimuth = azimuthRadians - infDistance;
-			infAlpha = linkAlpha;
-		}
-		float supDistance = positiveMod(linkAzimuth - azimuthRadians, TWO_PI);
-		if (supDistance < deltaSup) {
-			deltaSup = supDistance;
-			supAzimuth = azimuthRadians + supDistance;
-			supAlpha = linkAlpha;
-		}
+	float prevDistance = positiveMod(azimuthRadians - prevLink.x, TWO_PI);
+	if (prevDistance < deltaInf) {
+		deltaInf = prevDistance;
+		infAzimuth = azimuthRadians - prevDistance;
+		infAlpha = prevLink.y;
+	}
+	float nextDistance = positiveMod(nextLink.x - azimuthRadians, TWO_PI);
+	if (nextDistance < deltaSup) {
+		deltaSup = nextDistance;
+		supAzimuth = azimuthRadians + nextDistance;
+		supAlpha = nextLink.y;
 	}
 
 	if (deltaInf > attenuationRadians) {
@@ -123,7 +126,7 @@ void main() {
 	}
 
 	float azimuthRadians = getRawConeAzimuthRadians(sampleIndex, azimuthSampleCount);
-	float alphaRadians = selectConeAlpha(cityIndex, azimuthRadians, roadAlpha, attenuationRadians);
+	float alphaRadians = selectConeAlpha(cityIndex, sampleIndex, azimuthRadians, roadAlpha, attenuationRadians);
 	vec3 local = buildRawConeLocalNedDirection(azimuthRadians, alphaRadians, coneLengthMeters);
 	vec3 summit = readCitySummit(cityIndex);
 	int matrixBase = cityIndex * 4;
