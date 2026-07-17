@@ -1,2 +1,2 @@
 export { createConePipeline } from './pipeline';
-export type { ConePipeline, ConePipelineInput, ConePipelineOutput } from './types';
+export type { ConePipeline, ConePipelineInput, ConePipelineOutput, ConePreparedDataset } from './types';

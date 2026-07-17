@@ -105,6 +105,9 @@ Objectif: retirer la couche CPU de calcul du projet applicatif.
 Validation finale: `tsc` passe, les tests unitaires cone reference / country ray cast
 passent, et aucun import runtime vers `src/lib/compute/cpu` ne subsiste.
 
+Note de clôture: `Tpays` est désormais GPU-only côté `webgl2` et `webgpu`, sans cache
+par année, et la vérification e2e dédiée `tests/e2e/tpays-gpu.spec.ts` passe.
+
 ## Lot W5 — Déplacement des helpers CPU de référence
 
 Objectif: isoler la référence CPU des chemins applicatifs.
@@ -127,13 +130,143 @@ Objectif: réaligner la mesure sur le GPU réel.
 - [x] Relancer le benchmark ciblé `phase2-synthetic-cone-benchmark` sur le chemin GPU.
 - [x] Valider avec `tsc` et `svelte-check`.
 
-## Lot W7 — Documentation et hygiène
+## Lot W7 — Dynamic Town raw-cones lookup + dette CPU liée
 
-Objectif: faire correspondre la doc à la nouvelle architecture.
+Objectif: faire évoluer `DynamicTownPrecompute` vers les données réellement
+consommées par `raw-cones`, puis nettoyer la dette CPU devenue transitoire.
+
+Ce sous-lot doit être traité avant la clôture documentaire finale, car il modifie
+le contrat de données et le chemin de replay annuel.
+
+### W7.1 — Contrat dynamique par profil
+
+Statut : **spécification figée**. L’implémentation appartient à W7.2.
+
+W7.1 fixe le contrat cible, pas l'implémentation. Le but est de rendre explicite
+ce que le replay annuel doit fournir au runtime GPU.
+
+Le contrat public doit être un **GPU output contract** centré sur les lookup tables.
+Les tables de liens détaillées restent internes à la préparation si besoin.
+
+Invariants W7.1:
+- les buffers publiés restent GPU-residents jusqu'au changement d'année
+- les tables de lookup sont la seule sortie publique consommée par `raw-cones`
+- le contrat final est décliné en deux interfaces par profil, avec un type commun
+  minimal si nécessaire
+
+### Shape cible
+
+Public runtime output:
+- `roadAlpha`
+- `cityPrevLinkIndexBySample`
+- `cityNextLinkIndexBySample`
+
+Internal preparation only:
+- `citiesDict`
+- `cityLinks`
+- `cityLinkOffsets`
+- `cityLinkCounts`
+- `cityLinkDestinationIndexes`
+- `cityLinkAzimuthRadians`
+- `cityLinkAlphaRadians`
+- `cityFastestTerrestrialAlphaRadians`
+
+### Cible de sortie
+
+Le contrat W7.1 doit fournir, pour chaque année et pour chaque profil, une sortie GPU-
+résidente directement consommable par `raw-cones`.
+
+- entrée: année courante + `preparedDataset` + `staticTown` + timeline scientifique
+- sortie: buffers lookup prêts pour le dispatch GPU
+- fallback: `roadAlpha` lorsque la ville n'a aucun lien actif
+- invariant: le comportement fonctionnel reste équivalent entre `webgpu` et `webgl2`
+- invariant: les buffers restent GPU-residents jusqu'au changement d'année
+
+### Pseudo-code cible
+
+1. Lire les liens annuels actifs pour l'année courante.
+2. Construire une vue triée par azimut local pour chaque ville.
+3. Pour `webgpu`, calculer `prev/next` par ville et par sample d'azimut.
+4. Pour `webgl2`, calculer la même sortie fonctionnelle avec une implémentation adaptée
+   au backend.
+5. Publier uniquement les buffers GPU-résidents nécessaires au runtime.
+6. Laisser les structures de préparation détaillées dans le scope interne si elles sont
+   encore utiles.
+
+- [ ] Définir des variantes par profil de `DynamicTownPrecompute` (`webgpu`, `webgl2`).
+- [ ] Retirer `citiesDict` et `cityLinks` du contrat public.
+- [ ] Garder seulement les lookup tables publiques nécessaires au runtime GPU et les
+      rendre GPU-résidents.
+- [ ] Faire de `DynamicTownPrecompute` un producteur de buffers pour `raw-cones`, pas un
+      simple retour TypeScript orienté CPU.
+- [ ] Stabiliser un contrat de sortie compatible avec `raw-cones` sans regrouper les
+      buffers intermédiaires dans une structure CPU unique.
+- [ ] Définir explicitement que `webgpu` et `webgl2` peuvent diverger en interne tant que
+      le contrat public de sortie de lookup reste identique pour le runtime.
+- [ ] Valider ce contrat avec des tests de type, des tests unitaires, un e2e et un
+      benchmark de replay annuel sur le chemin GPU.
+- [ ] Considérer W7.1 terminé uniquement quand le contrat est typé, les tests unitaires
+      ciblés passent, et le runtime consomme la nouvelle sortie GPU sans readback dans le
+      chrono.
+- [ ] Pour `webgpu`, produire des tables `prev/next` par ville et par sample en azimut
+      NED local, avec wrap-around angulaire.
+- [ ] Pour `webgl2`, produire le même comportement fonctionnel que `webgpu` avec des
+      tables `prev/next`, tout en gardant une implémentation adaptée au backend.
+- [ ] Prévoir `roadAlpha` comme fallback pour les villes sans lien actif.
+- [ ] Retirer explicitement `cityLinkDestinationIndexes` et
+      `cityFastestTerrestrialAlphaRadians` du contrat public si le runtime n’en a plus
+      besoin.
+- [ ] Définir clairement que les tables triées internes ne sont pas exposées comme API
+      runtime tant qu’elles ne sont nécessaires qu’à la préparation.
+- [ ] Documenter l’ordre de calcul: données annuelles → lookup tables → `raw-cones`.
+- [ ] Marquer W7.1 terminé uniquement quand les deux contrats par profil existent et
+      que le runtime consomme les lookup tables sans readback dans le chrono.
+
+### W7.2 — Lookup tables GPU
+
+Statut : **implémentation terminée**. Les tables `prev/next` sont produites
+par le helper commun et uploadées dans les backends `webgpu` et `webgl2`.
+
+- [x] Ajouter `cityPrevLinkIndexBySample` et `cityNextLinkIndexBySample` côté WebGPU.
+- [x] Produire les tables de lookup au changement d’année, côté GPU quand c’est le plus
+      rapide.
+- [x] Définir un algorithme `webgpu` de construction des tables `prev/next` par ville et
+      par sample.
+- [x] Définir pour `webgl2` une stratégie de construction des mêmes tables `prev/next`
+      avec une implémentation adaptée aux textures / shaders du backend.
+- [x] Décrire le coût mémoire de ces buffers dans la doc de conception si besoin.
+- [x] Conserver les tables de liens triées comme données internes si elles sont encore
+      nécessaires à la construction des lookup tables, sans les exposer au runtime.
+
+### W7.3 — Intégration `raw-cones`
+
+- [ ] Brancher `raw-cones` sur ces tables et supprimer le scan complet des liens par rayon.
+- [ ] Vérifier que le replay annuel expose directement les données attendues par le
+      shader.
+- [ ] Garder les readbacks hors section chronométrée dans les benchmarks.
+- [ ] Ajuster le benchmark pour comparer les profils et les algorithmes d'intersection sur
+      le nouveau chemin `raw-cones`.
+- [ ] Faire diverger l’implémentation `raw-cones` selon le profil: lookup direct WebGPU,
+      binning + lookup pour WebGL2.
+- [ ] Mesurer en priorité le replay annuel end-to-end jusqu’aux buffers prêts pour le
+      runtime GPU.
+
+### W7.4 — Dette CPU liée
+
+- [x] Analyser `computeScientificDynamicTownPrecomputeForYearCpu` et ses helpers.
+- [x] Analyser aussi `projectAppGeographicPoint` et ses consommateurs pour confirmer
+      si elle reste utile dans le chemin replay / fallback.
+- [x] Supprimer les buffers intermédiaires qui ne servent plus au runtime.
+- [x] Réduire les dépendances du pipeline annuel aux helpers CPU de préparation.
+
+## Lot W8 — Documentation et hygiène
+
+Objectif: faire correspondre la doc à la nouvelle architecture une fois W7 stabilisé.
 
 - [ ] Mettre à jour `docs/lots/README.md` et les lots liés si la hiérarchie change.
 - [ ] Retirer les mentions d’un profil CPU applicatif dans la documentation.
 - [ ] Refléter la réserve hybride de `computeStaticTownPrecomputeCpu` dans les docs.
+- [ ] Finaliser les renvois doc après stabilisation du contrat `DynamicTownPrecompute`.
 
 ## Dépendances
 
@@ -143,7 +276,8 @@ Objectif: faire correspondre la doc à la nouvelle architecture.
 - W4 dépend de W3 et de la réécriture des benchmarks.
 - W5 dépend de W4 pour éviter les doublons de logique.
 - W6 dépend de W2/W3 pour mesurer le bon chemin.
-- W7 peut suivre en parallèle une fois W1 stabilisé.
+- W7 dépend du chemin GPU stabilisé par W2/W3/W6.
+- W8 suit après stabilisation de W7.
 
 ## Todo
 

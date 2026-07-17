@@ -8,6 +8,7 @@ import type { ConeMeshDescriptor } from './cone-layer-controller';
 import { EARTH_RADIUS_METERS } from '$lib/compute/shared/constants';
 import {
 	createConePipeline,
+	type ConePreparedDataset,
 	type ConePipelineInput,
 	type ConePipeline,
 } from '$lib/pipeline/cone';
@@ -91,7 +92,7 @@ function buildConeMeshDescriptors(
 // ── Public entry point ──────────────────────────────────────────────────────
 
 export interface ConeFinalizationInput {
-	readonly preparedDataset: PreparedDatasetWithTimeline;
+	readonly preparedDataset: ConePreparedDataset;
 	readonly year: number;
 	readonly angularPrecisionDeg: number;
 	readonly neighborLimit?: number;

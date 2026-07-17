@@ -14,7 +14,12 @@ import {
 	type SourceEdgeRecord,
 	type SourceFile,
 } from '$lib/domain/data';
-import { prepareBoundaryPrecompute, type BoundaryPrecomputeOptions, type CountryRenderPreGeometry } from '$lib/domain/geojson';
+import {
+	prepareBoundaryPrecompute,
+	pointInRing,
+	type BoundaryPrecomputeOptions,
+	type CountryRenderPreGeometry,
+} from '$lib/domain/geojson';
 import { parseCsv, toFiniteNumber } from './csv';
 
 /** Dataset archive name used by the bundled World_1M app option. */
@@ -28,6 +33,11 @@ export interface PreparedAppDataset extends PreparedDatasetWithTimeline {
 	readonly countryGeometries: readonly CountryRenderPreGeometry[];
 	readonly countryCount: number;
 	readonly countryGeojson: GeoJSON.FeatureCollection;
+	readonly countryContourBuffer: Float32Array;
+	readonly countryContourNVectorBuffer: Float32Array;
+	readonly countryContourOffsets: Int32Array;
+	readonly countryContourSizes: Int32Array;
+	readonly cityContourIndexes: Int32Array;
 	readonly appDatasetKey: AppDatasetKey;
 }
 
@@ -128,6 +138,26 @@ function buildSyntheticScientificTimeline(source: SourceDataset): ScientificData
 		yearlyData,
 		diagnostics: [],
 	};
+}
+
+function buildCityContourIndexes(
+	cities: ReadonlyArray<PreparedDatasetWithTimeline['cities'][number]>,
+	contours: ReadonlyArray<{ readonly ring: readonly (readonly [number, number])[] }>,
+): Int32Array {
+	const indexes = new Int32Array(cities.length);
+	indexes.fill(-1);
+	for (let cityIndex = 0; cityIndex < cities.length; cityIndex += 1) {
+		const city = cities[cityIndex];
+		if (!city) continue;
+		for (let contourIndex = 0; contourIndex < contours.length; contourIndex += 1) {
+			const contour = contours[contourIndex];
+			if (contour && pointInRing([city.longitudeRadians, city.latitudeRadians], contour.ring)) {
+				indexes[cityIndex] = contourIndex;
+				break;
+			}
+		}
+	}
+	return indexes;
 }
 
 async function yieldToBrowser(): Promise<void> {
@@ -412,6 +442,7 @@ export async function loadAppDataset(
 		countryExtrusionHeightMeters: 0.04,
 		...boundaryOptions,
 	});
+	const cityContourIndexes = buildCityContourIndexes(prepared.cities, boundary.contours);
 	await emitTiming(onTiming, 'prepare-boundary-precompute', performance.now() - boundaryStarted);
 	await emitPhase(onProgress, 5, 6);
 	await emitTiming(onTiming, 'total', performance.now() - totalStarted);
@@ -422,5 +453,10 @@ export async function loadAppDataset(
 		countryGeometries: boundary.countryGeometries,
 		countryCount: boundary.countryGeometries.length,
 		countryGeojson,
+		countryContourBuffer: boundary.countryContourBuffer,
+		countryContourNVectorBuffer: boundary.countryContourNVectorBuffer,
+		countryContourOffsets: boundary.countryContourOffsets,
+		countryContourSizes: boundary.countryContourSizes,
+		cityContourIndexes,
 	};
 }

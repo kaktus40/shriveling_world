@@ -3,7 +3,7 @@ Audit: Flux de données — Dataset → Affichage
 ## TL;DR
 - Canonical runtime overview: [`docs/runtime/README.md`](README.md)
 - This file is the end-to-end trace from dataset ingestion to Babylon meshes.
-- Cone-specific step coupling is now `tPays` + annual alpha dictionary + `tCones` + final geometry.
+- Cone-specific step coupling is now GPU `tPays` + annual alpha dictionary + `tCones` + final geometry.
 
 But: ce document trace la donnée depuis l'import dataset jusqu'aux meshes affichés.
 Il qualifie les formats (type, unité, sens), décrit les étapes (fonctions / kernels), prototypes, sorties attendues et points d'attention (double-buffer, workers).
@@ -29,7 +29,7 @@ Les chaînes équivalentes pour les cônes et les courbes sont décrites dans
 - StaticTown precompute (city invariants, NED→ECEF matrices)
 - DynamicTown (par année): per-year parameters (road alpha) cached by year
 - Annual cone alpha dictionary: yearlyRoadAlphaRadians is the source contract formalized by T1 as `annualConeAlphaDictionaryByYear`, with a global compact `terrestrialLinks` vec2 buffer and per-city `cityLinkRanges` (Uint32Array stride 2: offset, count — un seul binding GPU). ✅ Implémenté dans T1.
-- tPays (boundary raycast): `computeTpaysCpu()` + shaders WebGPU/WebGL2 + backends + tests — ✅ implémenté dans T1
+- tPays (boundary raycast): shaders WebGPU/WebGL2 + backends + e2e validation — ✅ GPU-only et validé
 - RawCones: per-city per-azimuth alpha samples + raw rim positions (ECEF meters)
 - ConeIntersections: scalar `tCones`, winning neighbor indices, distances (meters)
 - FinalCones: finalConeGeometryEcef (Float32Array aligned vec4 per ray) — display-space coordinates (meters), using `tPays + tCones` and shared projection

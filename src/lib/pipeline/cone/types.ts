@@ -7,7 +7,7 @@ import type { AppProjectionMode, ProjectionSettings } from '$lib/application/app
 
 /** Input contract for the cone pipeline orchestrator. */
 export interface ConePipelineInput {
-	readonly preparedDataset: PreparedDatasetWithTimeline;
+	readonly preparedDataset: ConePreparedDataset;
 	readonly year: number;
 	readonly angularPrecisionDeg: number;
 	readonly neighborLimit?: number;
@@ -20,7 +20,6 @@ export interface ConePipelineInput {
 	readonly projectionStartSettings: ProjectionSettings;
 	readonly projectionEndSettings: ProjectionSettings;
 	readonly attenuationRadians?: number;
-	readonly tPays?: Float32Array;
 }
 
 /** Raw Float32Array output from the cone pipeline (pre-descriptor). */
@@ -34,4 +33,11 @@ export interface ConePipeline {
 	run(input: ConePipelineInput, gpuEngine?: ConeGpuEngine | null): Promise<ConePipelineOutput>;
 	dispose(): void;
 	invalidateIntersectionCache(): void;
+}
+
+export interface ConePreparedDataset extends PreparedDatasetWithTimeline {
+	readonly countryContourNVectorBuffer?: Float32Array;
+	readonly countryContourOffsets?: Int32Array;
+	readonly countryContourSizes?: Int32Array;
+	readonly cityContourIndexes?: Int32Array;
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ingestDataset, prepareDataset, type PreparedDatasetWithTimeline, type ScientificDatasetTimeline } from '$lib/domain/data';
-import { createConePipeline } from '$lib/pipeline/cone';
+import { createConePipeline, type ConePreparedDataset } from '$lib/pipeline/cone';
 import { computeStaticTownPrecomputeCpu } from '$lib/domain/precompute';
 import type { ConeGpuEngine } from '$lib/compute/backends/cone-compute-backend';
 import type { CombinedRawFinalInputUniforms } from '$lib/compute/shared/final-cone-geometry';
@@ -23,7 +23,7 @@ function buildTimeline(years: readonly number[]): ScientificDatasetTimeline {
 	};
 }
 
-function buildDataset(): PreparedDatasetWithTimeline {
+function buildDataset(): ConePreparedDataset {
 	const prepared = prepareDataset(
 		ingestDataset({
 			datasetKey: 'cone-pipeline-cache-test',
@@ -42,6 +42,10 @@ function buildDataset(): PreparedDatasetWithTimeline {
 	return {
 		...prepared,
 		scientificTimeline: buildTimeline([2024, 2025]),
+		countryContourNVectorBuffer: new Float32Array(16),
+		countryContourOffsets: new Int32Array([0]),
+		countryContourSizes: new Int32Array([4]),
+		cityContourIndexes: new Int32Array([0, 0, 0]),
 	};
 }
 
@@ -50,6 +54,7 @@ function createMockEngine() {
 		computeStaticTown: 0,
 		prepareRawCones: 0,
 		dispatchRawCones: 0,
+		dispatchTpays: 0,
 		prepareConeIntersections: 0,
 		prepareCombinedRawFinal: 0,
 		dispatchConeIntersections: 0,
@@ -69,6 +74,10 @@ function createMockEngine() {
 		},
 		async dispatchRawCones() {
 			counts.dispatchRawCones += 1;
+		},
+		async dispatchTpays() {
+			counts.dispatchTpays += 1;
+			return new Float32Array(12);
 		},
 		async prepareConeIntersections(_cityCount: number, _azimuthSampleCount: number, _neighborLimit: number, _options?: ConeIntersectionDispatchOptions) {
 			counts.prepareConeIntersections += 1;
@@ -124,6 +133,7 @@ describe('cone pipeline cache lifecycle', () => {
 		expect(counts.prepareRawCones).toBe(1);
 		expect(counts.computeStaticTown).toBe(1);
 		expect(counts.dispatchRawCones).toBe(2);
+		expect(counts.dispatchTpays).toBe(2);
 		expect(counts.dispatchConeIntersections).toBe(2);
 		expect(counts.dispatchCombinedRawFinal).toBe(2);
 		expect(getCapturedCombinedRawFinalUniforms()?.userScale).toBe(1);
@@ -134,6 +144,7 @@ describe('cone pipeline cache lifecycle', () => {
 		expect(counts.prepareConeIntersections).toBe(2);
 		expect(counts.prepareCombinedRawFinal).toBe(2);
 		expect(counts.prepareRawCones).toBe(1);
+		expect(counts.dispatchTpays).toBe(3);
 		expect(counts.dispose).toBe(0);
 
 		pipeline.dispose();

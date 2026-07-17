@@ -2,6 +2,15 @@ import type { CombinedRawFinalInputUniforms } from '../shared/final-cone-geometr
 import type { DynamicTownPrecompute, StaticTownPrecompute } from '$lib/domain/precompute';
 import type { PreparedDataset } from '$lib/domain/data';
 
+export interface TpaysDispatchInput {
+	readonly preparedDataset: PreparedDataset;
+	readonly cityContourIndexes: Int32Array;
+	readonly countryContourNVectorBuffer: Float32Array;
+	readonly countryContourOffsets: Int32Array;
+	readonly countryContourSizes: Int32Array;
+	readonly azimuthSampleCount: number;
+}
+
 export interface ConeGpuOutput {
 	readonly finalConeGeometry: Float32Array;
 	readonly finalConeUvs: Float32Array;
@@ -45,6 +54,8 @@ export interface ConeGpuEngine {
 		coneLengthMeters: number,
 		attenuationRadians?: number,
 	): Promise<void>;
+
+	dispatchTpays(input: TpaysDispatchInput): Promise<Float32Array>;
 
 	// ── Combined raw+final (T3: restriction + projection + UVs in one dispatch) ──
 	prepareCombinedRawFinal(

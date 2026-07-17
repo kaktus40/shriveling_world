@@ -106,10 +106,7 @@ void main() {
 	float half_sample_radians = 3.141592653589793 / float(u_azimuth_sample_count);
 	float min_distance_radians = 1.0 / 0.0;
 
-	for (int edge_idx = 0; edge_idx < 8192; edge_idx += 1) {
-		if (edge_idx >= contour_size) {
-			break;
-		}
+	for (int edge_idx = 0; edge_idx < contour_size; edge_idx += 1) {
 		int a_index = contour_offset + edge_idx;
 		int b_index = contour_offset + ((edge_idx + 1) % contour_size);
 		vec3 a = texelFetch(u_contour_nvectors, ivec2(a_index, 0), 0).xyz;
