@@ -12,6 +12,7 @@
 		type AppShellController,
 		type AppReplayCoordinator,
 	} from '$lib/application/app';
+	import type { ComputeReplayBoundary } from '$lib/compute/core';
 	import type { AppRuntimeSession } from '$lib/application/runtime';
 	import AppBabylonViewport from '$lib/components/app/AppBabylonViewport.svelte';
 	import AppLaunchPanel from '$lib/components/app/AppLaunchPanel.svelte';
@@ -72,6 +73,7 @@
 	let countryMaterialOpacityPercent = $state(100);
 	let countryExtrusionPercent = $state(5);
 	let viewportReplayNonce = $state(0);
+	let viewportReplayBoundary = $state<ComputeReplayBoundary | null>(null);
 	let selectedDatasetKey = $state<AppDatasetKey>('');
 	let datasetOptions = $state<AppDatasetOption[]>([]);
 	let activePanel = $state<'launch' | 'status' | 'cities' | 'countries' | 'cones' | 'curves' | null>(null);
@@ -87,7 +89,8 @@
 		let mounted = true;
 		shellRuntime = createAppShellRuntime();
 		runtime = shellRuntime.runtime;
-		replayCoordinator = createAppReplayCoordinator(runtime.computeSession, () => {
+		replayCoordinator = createAppReplayCoordinator(runtime.computeSession, (boundary) => {
+			viewportReplayBoundary = boundary;
 			viewportReplayNonce += 1;
 		});
 		appEvents = createAppEventController({
@@ -262,21 +265,22 @@
 </svelte:head>
 
 <main class="app-shell" aria-label="Application shell">
-	<AppBabylonViewport
-		dataset={loadedDataset}
-		countryGeometries={loadedDataset?.countryGeometries ?? null}
-		countryGeojson={loadedDataset?.countryGeojson ?? null}
+		<AppBabylonViewport
+			dataset={loadedDataset}
+			countryGeometries={loadedDataset?.countryGeometries ?? null}
+			countryGeojson={loadedDataset?.countryGeojson ?? null}
 			countryMaterialOpacity={countryMaterialOpacityPercent / 100}
 			countryExtrusionPercent={countryExtrusionPercent}
 			activeYear={selectedYear}
-		activeProjection={shellController?.formatProjectionSummary() ?? ''}
+			activeProjection={shellController?.formatProjectionSummary() ?? ''}
 			activeProfile={selectedProfile}
+			replayBoundary={viewportReplayBoundary}
+			replayNonce={viewportReplayNonce}
 			projectionStart={projectionStart}
 			projectionEnd={projectionEnd}
 			projectionPercent={projectionPercent}
-		projectionStartSettings={projectionStartSettings}
-		projectionEndSettings={projectionEndSettings}
-		replayNonce={viewportReplayNonce}
+			projectionStartSettings={projectionStartSettings}
+			projectionEndSettings={projectionEndSettings}
 	/>
 
 	<AppYearRail

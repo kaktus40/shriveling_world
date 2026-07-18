@@ -29,7 +29,7 @@ function createProfileState(profile: ComputeBackendProfile): ComputeSessionProfi
 }
 
 /** Creates a long-lived compute session with a background cache. */
-export function createComputeSession(dirtyTickThreshold = 10): ComputeSession {
+export function createComputeSession(dirtyTickThreshold = 1): ComputeSession {
 	const profiles = new Map<ComputeBackendProfile, ComputeSessionProfileState>([
 		['webgl2', createProfileState('webgl2')],
 		['webgpu', createProfileState('webgpu')],

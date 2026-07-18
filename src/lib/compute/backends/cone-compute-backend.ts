@@ -32,7 +32,7 @@ export interface ConeIntersectionDispatchOptions {
     readonly algorithmMode?: ConeIntersectionAlgorithmMode;
 }
 
-export interface ConeGpuEngine {
+	export interface ConeGpuEngine {
 	readonly profile: 'webgpu' | 'webgl2';
 	// algorithmMode: 0 = bidirectional (default), 1 = exhaustive
 
@@ -86,7 +86,7 @@ export interface ConeGpuEngine {
 		overlapCandidates: Uint32Array,
 		overlapCandidateCounts: Uint32Array,
 		cityPairInvariants: Float32Array,
-		options?: { readonly readback?: boolean },
+		options?: ConeIntersectionDispatchOptions & { readonly readback?: boolean },
 	): Promise<ConeGpuConeIntersectionsOutput>;
 
 	dispose(): void;

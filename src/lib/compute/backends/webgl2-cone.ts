@@ -7,7 +7,7 @@ import type {
 	TpaysDispatchInput,
 } from './cone-compute-backend';
 import type { CombinedRawFinalInputUniforms } from '../shared/final-cone-geometry';
-import { computeDynamicTownLinkLookupTables, computeStaticTownPrecomputeCpu } from '$lib/domain/precompute';
+import { computeDynamicTownLinkLookupTables } from '$lib/domain/precompute';
 import {
 	buildConeRawUniformBlock,
 	buildConeIntersectionUniformBlock,
@@ -116,9 +116,6 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 	) {}
 
 	async computeStaticTown(preparedDataset: PreparedDataset, sectorCount: number, neighborLimit: number): Promise<StaticTownPrecompute> {
-		if (preparedDataset.cities.length > 128) {
-			return computeStaticTownPrecomputeCpu(preparedDataset, { sectorCount, neighborLimit });
-		}
 		return computeStaticTownPrecomputeWithWebGl2(this.gl, preparedDataset, sectorCount, neighborLimit);
 	}
 
@@ -491,7 +488,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		overlapCandidates: Uint32Array,
 		overlapCandidateCounts: Uint32Array,
 		cityPairInvariants: Float32Array,
-		options?: { readonly readback?: boolean },
+		options?: { readonly readback?: boolean; readonly stabilityLimit?: number; readonly algorithmMode?: 0 | 1 },
 	): Promise<ConeGpuConeIntersectionsOutput> {
 		const r = this.intersectionsResources;
 		if (!r) throw new Error('Cone-intersections GPU engine not prepared');

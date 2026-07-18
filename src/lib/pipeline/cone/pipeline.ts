@@ -1,6 +1,5 @@
 import type { PreparedDatasetWithTimeline } from '$lib/domain/data';
 import {
-	computeStaticTownPrecomputeCpu,
 	computeDynamicTownPrecompute,
 	CITY_PAIR_INVARIANT_STRIDE,
 	type StaticTownPrecompute,
@@ -40,13 +39,6 @@ function buildDatasetSignature(preparedDataset: ConePreparedDataset, neighborLim
 	].join('|');
 }
 
-function computeStaticTownFallback(preparedDataset: ConePreparedDataset, neighborLimit: number): StaticTownPrecompute {
-	return computeStaticTownPrecomputeCpu(preparedDataset, {
-		sectorCount: 4,
-		neighborLimit,
-	});
-}
-
 function buildCompactPairInvariants(
 	staticTown: StaticTownPrecompute,
 	cityCount: number,
@@ -70,11 +62,9 @@ function buildCompactPairInvariants(
 async function buildConeState(
 	preparedDataset: ConePreparedDataset,
 	neighborLimit: number,
-	gpuEngine: ConeGpuEngine | null,
+	gpuEngine: ConeGpuEngine,
 ): Promise<CachedConeState> {
-	const staticTown = gpuEngine
-		? await gpuEngine.computeStaticTown(preparedDataset, 4, neighborLimit)
-		: computeStaticTownFallback(preparedDataset, neighborLimit);
+	const staticTown = await gpuEngine.computeStaticTown(preparedDataset, 4, neighborLimit);
 	const annualDynamicTown = computeDynamicTownPrecompute(
 		preparedDataset,
 		staticTown,
@@ -105,6 +95,7 @@ async function computeConesGeometry(
 ): Promise<{ finalConeGeometry: Float32Array; finalConeUvs: Float32Array }> {
 	const { coneLengthMeters, restrictionMode } = input;
 	const attenuationRadians = input.attenuationRadians ?? 0.2617993878;
+	const stabilityLimit = input.stabilityLimit ?? 32;
 
 	if (!gpuEngine) {
 		throw new Error('Cone pipeline requires a GPU engine');
@@ -153,6 +144,9 @@ async function computeConesGeometry(
 		staticTown.overlapCandidates,
 		staticTown.overlapCandidateCounts,
 		compactPairInvariants,
+		{
+			stabilityLimit,
+		},
 	);
 
 	return gpuEngine.dispatchCombinedRawFinal(
@@ -173,7 +167,7 @@ export function createConePipeline(): ConePipeline {
 	let cachedIntersectionSignature: string | null = null;
 	let cachedCombinedSignature: string | null = null;
 
-	async function ensureStateAsync(preparedDataset: ConePreparedDataset, neighborLimit: number, gpuEngine: ConeGpuEngine | null): Promise<CachedConeState> {
+	async function ensureStateAsync(preparedDataset: ConePreparedDataset, neighborLimit: number, gpuEngine: ConeGpuEngine): Promise<CachedConeState> {
 		const signature = buildDatasetSignature(preparedDataset, neighborLimit);
 		if (cachedState && cachedState.signature === signature) {
 			return cachedState;
@@ -187,6 +181,7 @@ export function createConePipeline(): ConePipeline {
 		cityCount: number,
 		azimuthSampleCount: number,
 		neighborLimit: number,
+		stabilityLimit: number,
 	): Promise<void> {
 		if (cachedGpuEngine && cachedGpuEngine !== gpuEngine) {
 			cachedGpuEngine.dispose();
@@ -207,9 +202,11 @@ export function createConePipeline(): ConePipeline {
 			cityCount,
 			azimuthSampleCount,
 			neighborLimit,
+			stabilityLimit,
 		].join('|');
 		if (cachedGpuEngine !== gpuEngine || cachedIntersectionSignature !== intersectionSignature) {
 			await gpuEngine.prepareConeIntersections(cityCount, azimuthSampleCount, neighborLimit, {
+				stabilityLimit,
 				algorithmMode: 1,
 			});
 			cachedIntersectionSignature = intersectionSignature;
@@ -230,8 +227,12 @@ export function createConePipeline(): ConePipeline {
 	): Promise<ConePipelineOutput> {
 		const { preparedDataset, year, angularPrecisionDeg } = input;
 		const neighborLimit = input.neighborLimit ?? 64;
+		const stabilityLimit = input.stabilityLimit ?? 32;
+		if (!gpuEngine) {
+			return { finalConeGeometry: new Float32Array(0), finalConeUvs: new Float32Array(0) };
+		}
 
-		const state = await ensureStateAsync(preparedDataset, neighborLimit, gpuEngine ?? null);
+		const state = await ensureStateAsync(preparedDataset, neighborLimit, gpuEngine);
 		const cities = preparedDataset.cities;
 		if (cities.length === 0) return { finalConeGeometry: new Float32Array(0), finalConeUvs: new Float32Array(0) };
 
@@ -247,9 +248,9 @@ export function createConePipeline(): ConePipeline {
 		}
 
 		if (gpuEngine) {
-			await ensureGpuPreparation(gpuEngine, cityCount, azimuthSampleCount, state.neighborLimit);
+			await ensureGpuPreparation(gpuEngine, cityCount, azimuthSampleCount, state.neighborLimit, stabilityLimit);
 		}
-	const result = await computeConesGeometry(input, preparedDataset, state.staticTown, dynamicTown, azimuthSampleCount, cityCount, gpuEngine ?? null);
+		const result = await computeConesGeometry(input, preparedDataset, state.staticTown, dynamicTown, azimuthSampleCount, cityCount, gpuEngine);
 
 		return { finalConeGeometry: result.finalConeGeometry, finalConeUvs: result.finalConeUvs };
 	}

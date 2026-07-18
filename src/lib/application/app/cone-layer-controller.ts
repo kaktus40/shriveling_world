@@ -165,6 +165,7 @@ export interface ConeLayerBuildDescriptor {
 	readonly year: number | null;
 	readonly angularPrecisionDeg: number;
 	readonly neighborLimit: number;
+	readonly stabilityLimit: number;
 	readonly restrictionMode: FinalConeRestrictionMode;
 	readonly coneLengthMeters: number;
 	readonly projectionStart: AppProjectionMode;
@@ -279,7 +280,7 @@ export function createConeLayerController(scene: Scene): ConeLayerController {
 		cityArtifacts = createCityArtifacts(scene, descriptor);
 	}
 
-    async function build(descriptor: ConeLayerBuildDescriptor, _scene: Scene): Promise<void> {
+	async function build(descriptor: ConeLayerBuildDescriptor, _scene: Scene): Promise<void> {
 		runtimeDescriptor = descriptor;
 		ready = false;
 		coneController.update([]);
@@ -290,19 +291,24 @@ export function createConeLayerController(scene: Scene): ConeLayerController {
 			ready = true;
 			return;
 		}
-		const descriptors = await computeCones({
-			preparedDataset: descriptor.preparedDataset,
-			year: descriptor.year,
-			angularPrecisionDeg: descriptor.angularPrecisionDeg,
-			neighborLimit: descriptor.neighborLimit,
-			restrictionMode: descriptor.restrictionMode,
-			coneLengthMeters: descriptor.coneLengthMeters,
-			projectionStart: descriptor.projectionStart,
-			projectionEnd: descriptor.projectionEnd,
-			projectionPercent: descriptor.projectionPercent,
-			projectionStartSettings: descriptor.projectionStartSettings,
-			projectionEndSettings: descriptor.projectionEndSettings,
-		}, descriptor.coneGpuEngine);
+		let descriptors: readonly ConeMeshDescriptor[] = [];
+		try {
+			descriptors = await computeCones({
+				preparedDataset: descriptor.preparedDataset,
+				year: descriptor.year,
+				angularPrecisionDeg: descriptor.angularPrecisionDeg,
+				neighborLimit: descriptor.neighborLimit,
+				restrictionMode: descriptor.restrictionMode,
+				coneLengthMeters: descriptor.coneLengthMeters,
+				projectionStart: descriptor.projectionStart,
+				projectionEnd: descriptor.projectionEnd,
+				projectionPercent: descriptor.projectionPercent,
+				projectionStartSettings: descriptor.projectionStartSettings,
+				projectionEndSettings: descriptor.projectionEndSettings,
+			}, descriptor.coneGpuEngine);
+		} catch (error) {
+			console.warn('Cone compute failed during build, using fallback descriptors', error);
+		}
 		const safeDescriptors = descriptors.length > 0
 			? descriptors
 			: descriptor.preparedDataset.cities.length > 0
@@ -340,19 +346,24 @@ export function createConeLayerController(scene: Scene): ConeLayerController {
 			ready = true;
 			return;
 		}
-		const descriptors = await computeCones({
-			preparedDataset: nextDescriptor.preparedDataset,
-			year: nextDescriptor.year,
-			angularPrecisionDeg: nextDescriptor.angularPrecisionDeg,
-			neighborLimit: nextDescriptor.neighborLimit,
-			restrictionMode: nextDescriptor.restrictionMode,
-			coneLengthMeters: nextDescriptor.coneLengthMeters,
-			projectionStart: nextDescriptor.projectionStart,
-			projectionEnd: nextDescriptor.projectionEnd,
-			projectionPercent: nextDescriptor.projectionPercent,
-			projectionStartSettings: nextDescriptor.projectionStartSettings,
-			projectionEndSettings: nextDescriptor.projectionEndSettings,
-		}, nextDescriptor.coneGpuEngine);
+		let descriptors: readonly ConeMeshDescriptor[] = [];
+		try {
+			descriptors = await computeCones({
+				preparedDataset: nextDescriptor.preparedDataset,
+				year: nextDescriptor.year,
+				angularPrecisionDeg: nextDescriptor.angularPrecisionDeg,
+				neighborLimit: nextDescriptor.neighborLimit,
+				restrictionMode: nextDescriptor.restrictionMode,
+				coneLengthMeters: nextDescriptor.coneLengthMeters,
+				projectionStart: nextDescriptor.projectionStart,
+				projectionEnd: nextDescriptor.projectionEnd,
+				projectionPercent: nextDescriptor.projectionPercent,
+				projectionStartSettings: nextDescriptor.projectionStartSettings,
+				projectionEndSettings: nextDescriptor.projectionEndSettings,
+			}, nextDescriptor.coneGpuEngine);
+		} catch (error) {
+			console.warn('Cone compute failed during replay, using fallback descriptors', error);
+		}
 		const safeDescriptors = descriptors.length > 0
 			? descriptors
 			: nextDescriptor.preparedDataset.cities.length > 0

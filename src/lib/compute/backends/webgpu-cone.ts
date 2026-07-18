@@ -447,7 +447,7 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 		overlapCandidates: Uint32Array,
 		overlapCandidateCounts: Uint32Array,
 		cityPairInvariants: Float32Array,
-		options?: { readonly readback?: boolean },
+		options?: { readonly readback?: boolean; readonly stabilityLimit?: number; readonly algorithmMode?: 0 | 1 },
 	): Promise<ConeGpuConeIntersectionsOutput> {
 		const r = this.intersectionsResources;
 		if (!r) throw new Error('Cone-intersections GPU engine not prepared');

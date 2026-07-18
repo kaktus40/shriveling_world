@@ -14,6 +14,7 @@ export interface ConePipelineInput {
 	readonly restrictionMode: FinalConeRestrictionMode;
 	readonly coneLengthMeters: number;
 	readonly userScale: number;
+	readonly stabilityLimit?: number;
 	readonly projectionStart: AppProjectionMode;
 	readonly projectionEnd: AppProjectionMode;
 	readonly projectionPercent: number;
