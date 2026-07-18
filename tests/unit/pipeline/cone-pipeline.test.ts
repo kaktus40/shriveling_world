@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { ingestDataset, prepareDataset, type PreparedDatasetWithTimeline, type ScientificDatasetTimeline } from '$lib/domain/data';
+import { ingestDataset, prepareDataset, type PreparedDataset, type PreparedDatasetWithTimeline, type ScientificDatasetTimeline } from '$lib/domain/data';
 import { createConePipeline, type ConePreparedDataset } from '$lib/pipeline/cone';
-import { computeStaticTownPrecomputeCpu } from '$lib/domain/precompute';
 import type { ConeGpuEngine } from '$lib/compute/backends/cone-compute-backend';
 import type { CombinedRawFinalInputUniforms } from '$lib/compute/shared/final-cone-geometry';
 import type { ConeIntersectionDispatchOptions } from '$lib/compute/backends/cone-compute-backend';
+import type { StaticTownPrecompute } from '$lib/domain/precompute';
 
 function buildTimeline(years: readonly number[]): ScientificDatasetTimeline {
 	const yearlyData = new Map(years.map((year) => [year, {
@@ -50,7 +50,7 @@ function buildDataset(): ConePreparedDataset {
 }
 
 function createMockEngine() {
- const counts = {
+  const counts = {
 		computeStaticTown: 0,
 		prepareRawCones: 0,
 		dispatchRawCones: 0,
@@ -63,11 +63,28 @@ function createMockEngine() {
 	};
 	let capturedCombinedRawFinalUniforms: CombinedRawFinalInputUniforms | null = null;
 
+	function buildStaticTownStub(preparedDataset: PreparedDataset, sectorCount: number, neighborLimit: number): StaticTownPrecompute {
+		const cityCount = preparedDataset.cities.length;
+		const pairCount = cityCount * cityCount;
+		return {
+			datasetKey: preparedDataset.datasetKey,
+			cityCount,
+			sectorCount,
+			neighborLimit,
+			cityNed2EcefMatrices: new Float32Array(cityCount * 16),
+			cityPairInvariants: new Float32Array(pairCount * 4),
+			cityPairSectorIndexes: new Uint32Array(pairCount),
+			cityPairCurveControlsEcef: new Float32Array(pairCount * 16),
+			overlapCandidates: new Uint32Array(Math.max(1, cityCount)),
+			overlapCandidateCounts: new Uint32Array(cityCount),
+		};
+	}
+
 	const gpuEngine: ConeGpuEngine = {
 		profile: 'webgpu',
 		async computeStaticTown(preparedDataset, sectorCount, neighborLimit) {
 			counts.computeStaticTown += 1;
-			return computeStaticTownPrecomputeCpu(preparedDataset, { sectorCount, neighborLimit });
+			return buildStaticTownStub(preparedDataset, sectorCount, neighborLimit);
 		},
 		async prepareRawCones(_cityCount: number, _azimuthSampleCount: number) {
 			counts.prepareRawCones += 1;

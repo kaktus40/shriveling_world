@@ -26,15 +26,16 @@ export interface DynamicTownPrecompute {
 	readonly datasetKey: string;
 	readonly year: number;
 	readonly roadAlpha: number;
-	readonly citiesDict: Float32Array;
-	/** Compact city link payload: interleaved (azimuthRadians, alphaRadians) pairs. */
 	readonly cityLinks: Float32Array;
 	readonly cityLinkOffsets: Uint32Array;
 	readonly cityLinkCounts: Uint32Array;
-	readonly cityLinkDestinationIndexes: Uint32Array;
 	readonly cityLinkAzimuthRadians: Float32Array;
-	readonly cityLinkAlphaRadians: Float32Array;
-	readonly cityFastestTerrestrialAlphaRadians: Float32Array;
+}
+
+/** Per-city/per-sample lookup tables for raw-cones link selection. */
+export interface DynamicTownLinkLookupTables {
+	readonly cityPrevLinkIndexBySample: Uint32Array;
+	readonly cityNextLinkIndexBySample: Uint32Array;
 }
 
 /** Projection pair used by final display stages. */

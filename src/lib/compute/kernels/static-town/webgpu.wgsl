@@ -1,7 +1,7 @@
 const TWO_PI: f32 = 6.283185307179586;
 
 struct StaticTownUniforms {
-	values: vec4<f32>, // cityCount, earthRadiusMeters, sectorCount, reserved
+	values: vec4<u32>, // cityCount, earthRadiusBits, sectorCount, dispatchStride
 }
 
 @group(0) @binding(0) var<storage, read> city_lon_lat: array<vec2<f32>>;
@@ -61,10 +61,11 @@ fn midpoint_on_sphere(left: vec3<f32>, right: vec3<f32>, fallback: vec3<f32>, ra
 @compute @workgroup_size(64, 1, 1)
 fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 	let city_count = u32(uniforms.values.x);
-	let radius = uniforms.values.y;
+	let radius = bitcast<f32>(uniforms.values.y);
 	let sector_count = u32(uniforms.values.z);
+	let dispatch_stride = u32(uniforms.values.w);
 	let pair_count = city_count * city_count;
-	let index = global_id.x;
+	let index = dispatch_stride * global_id.y + global_id.x;
 
 	if (index < city_count) {
 		let lon_lat = city_lon_lat[index];

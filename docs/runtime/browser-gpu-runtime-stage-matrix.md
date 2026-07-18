@@ -31,6 +31,51 @@ The table also includes the target `final-countries` slot so the
 country layer can be tracked as a first-class final stage while the migration
 work aligns the code path with the contract.
 
+## Active GPU Entry Points
+
+The following functions are the current runtime entry points that can exploit
+browser GPU capabilities directly in the active profiles:
+
+- `computeStaticTownPrecomputeWithWebGpu(...)` and `computeStaticTownPrecomputeWithWebGl2(...)` for static-town preparation.
+- `dispatchTpays(...)` for the boundary ray-cast pass in both profiles.
+- `prepareRawCones(...)` and `dispatchRawCones(...)` for raw-cone emission.
+- `prepareConeIntersections(...)` and `dispatchConeIntersections(...)` for ciseled cone computation.
+- `prepareCombinedRawFinal(...)` and `dispatchCombinedRawFinal(...)` for the final cone projection and UV emission.
+- `computeCones(...)` as the application entry point that orchestrates the active GPU path.
+- `createBabylonEngine(...)` as the profile switch that selects the underlying GPU-capable engine.
+
+## CPU-To-GPU Candidates
+
+The following functions still spend meaningful CPU time and would benefit the most
+from a GPU implementation when the data volume grows:
+
+1. `prepareBoundaryPrecompute(...)` and its internal helpers `generateCountryGeometry(...)`, `buildContourBuffers(...)`, `buildDensifiedContourBuffers(...)`.
+1. `computeDynamicTownPrecompute(...)` for yearly link packing and alpha lookup preparation.
+1. `buildCompactCurveControls(...)` in `curve-compute-backend.ts` when curve counts become large enough to amortize the extra setup.
+
+These are the only CPU-heavy functions in the active pipelines that still look like
+clear GPU wins. The other CPU helpers are mostly small packing / orchestration
+steps and should remain on the CPU.
+
+## Pipeline View
+
+| Pipeline | Active GPU functions | CPU functions that still deserve GPU | CPU functions to keep |
+| --- | --- | --- | --- |
+| Ingestion / prepared dataset | `createBabylonEngine(...)` only provides the runtime; no GPU work here | `prepareDataset(...)` if we ever want to offload pure normalization | `prepareDataset(...)`, `loadAppDataset(...)` |
+| Boundary / `tPays` | `dispatchTpays(...)` | `prepareBoundaryPrecompute(...)`, `generateCountryGeometry(...)`, `buildContourBuffers(...)`, `buildDensifiedContourBuffers(...)` | `pointInRing(...)`, `openRing(...)`, `degreesToRadians(...)` |
+| Static town | `computeStaticTownPrecomputeWithWebGpu(...)`, `computeStaticTownPrecomputeWithWebGl2(...)` | none in production; the remaining CPU oracle lives only in tests and benchmark fixtures | `createNedBasis(...)`, `azimuthRadians(...)`, `angularDistanceRadians(...)` |
+| Dynamic town | `computeDynamicTownPrecompute(...)` uses the yearly runtime contract | `computeDynamicTownPrecompute(...)` itself, especially link packing and alpha lookup construction | `buildDynamicTownPrecomputeForYear(...)`-style helpers that only package small annual state |
+| Raw cones | `prepareRawCones(...)`, `dispatchRawCones(...)` | none: this stage is already GPU-bound and is the right place to stay | small dispatch orchestration in the backend |
+| Cone intersections | `prepareConeIntersections(...)`, `dispatchConeIntersections(...)` | none: this is already the GPU-heavy stage | backend orchestration and resource lifetime management |
+| Final cones | `prepareCombinedRawFinal(...)`, `dispatchCombinedRawFinal(...)` | none: this stage is already GPU-bound | `buildCombinedRawFinalUniformBlock(...)`, `packCityMatricesColumns(...)` |
+| Final countries | `runWebGl2FinalCountriesPass` / `runWebGpuFinalCountriesPass` | none in the active runtime | `prepareBoundaryPrecompute(...)` feeds it; the layer controller remains CPU |
+| Final curves | `CurveComputeBackend.dispatch(...)` (GPU path) | `buildCompactCurveControls(...)` if curve volume grows enough to amortize upload cost | `buildCurveUniformBlock(...)`, curve controller orchestration |
+
+Summary:
+
+- The only clear remaining GPU migration candidates are boundary precompute, yearly dynamic-town packing, and possibly curve-control packing.
+- Static-town is GPU-only in production; the CPU oracle now exists only in tests and benchmark fixtures.
+
 ## Insertion Legend
 
 - `CPU`: CPU-side preparation or rewrite.

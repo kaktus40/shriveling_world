@@ -7,9 +7,10 @@ struct RawConeUniforms {
 
 @group(0) @binding(0) var<storage, read> uniforms: RawConeUniforms;
 @group(0) @binding(1) var<storage, read> city_matrices: array<vec4<f32>>;
-@group(0) @binding(2) var<storage, read> cities_dict: array<vec2<f32>>;
-@group(0) @binding(3) var<storage, read> city_links: array<vec2<f32>>;
-@group(0) @binding(4) var<storage, read_write> raw_rim_ecef: array<vec4<f32>>;
+@group(0) @binding(2) var<storage, read> city_links: array<vec2<f32>>;
+@group(0) @binding(3) var<storage, read> city_prev_link_index_by_sample: array<u32>;
+@group(0) @binding(4) var<storage, read> city_next_link_index_by_sample: array<u32>;
+@group(0) @binding(5) var<storage, read_write> raw_rim_ecef: array<vec4<f32>>;
 
 fn read_city_summit(city_index: u32) -> vec3<f32> {
 	let base = city_index * 4u;
@@ -52,38 +53,39 @@ fn build_raw_cone_local_ned_direction(
 	);
 }
 
-fn select_cone_alpha(city_index: u32, azimuth_radians: f32, road_alpha: f32, attenuation_radians: f32) -> f32 {
-	let range = cities_dict[city_index];
-	let first = i32(range.x);
-	let last = i32(range.y);
-	if (first < 0 || last < first) {
-		return road_alpha;
-	}
+fn select_cone_alpha(city_index: u32, sample_index: u32, azimuth_radians: f32, road_alpha: f32, attenuation_radians: f32) -> f32 {
+    let lookup_index = city_index * u32(uniforms.values.z) + sample_index;
+    let prev_link_index = city_prev_link_index_by_sample[lookup_index];
+    let next_link_index = city_next_link_index_by_sample[lookup_index];
+    if (prev_link_index == 0xffffffffu || next_link_index == 0xffffffffu) {
+        return road_alpha;
+    }
 
-	var inf_azimuth = azimuth_radians - TWO_PI;
-	var inf_alpha = road_alpha;
-	var sup_azimuth = azimuth_radians + TWO_PI;
-	var sup_alpha = road_alpha;
-	var delta_inf = TWO_PI;
-	var delta_sup = TWO_PI;
+    let prev_link = city_links[prev_link_index];
+    let next_link = city_links[next_link_index];
 
-	for (var link_index = first; link_index <= last; link_index += 1) {
-		let link = city_links[u32(link_index)];
-		let link_azimuth = link.x;
-		let link_alpha = link.y;
-		let inf_distance = positive_mod(azimuth_radians - link_azimuth, TWO_PI);
-		if (inf_distance < delta_inf) {
-			delta_inf = inf_distance;
-			inf_azimuth = azimuth_radians - inf_distance;
-			inf_alpha = link_alpha;
-		}
-		let sup_distance = positive_mod(link_azimuth - azimuth_radians, TWO_PI);
-		if (sup_distance < delta_sup) {
-			delta_sup = sup_distance;
-			sup_azimuth = azimuth_radians + sup_distance;
-			sup_alpha = link_alpha;
-		}
-	}
+    var inf_azimuth = azimuth_radians - TWO_PI;
+    var inf_alpha = prev_link.y;
+    var sup_azimuth = azimuth_radians + TWO_PI;
+    var sup_alpha = next_link.y;
+    var delta_inf = TWO_PI;
+    var delta_sup = TWO_PI;
+
+    let prev_azimuth = prev_link.x;
+    let prev_distance = positive_mod(azimuth_radians - prev_azimuth, TWO_PI);
+    if (prev_distance < delta_inf) {
+        delta_inf = prev_distance;
+        inf_azimuth = azimuth_radians - prev_distance;
+        inf_alpha = prev_link.y;
+    }
+
+    let next_azimuth = next_link.x;
+    let next_distance = positive_mod(next_azimuth - azimuth_radians, TWO_PI);
+    if (next_distance < delta_sup) {
+        delta_sup = next_distance;
+        sup_azimuth = azimuth_radians + next_distance;
+        sup_alpha = next_link.y;
+    }
 
 	if (delta_inf > attenuation_radians) {
 		inf_azimuth = azimuth_radians - attenuation_radians;
@@ -118,7 +120,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 	}
 
 	let azimuth_radians = get_raw_cone_azimuth_radians(sample_index, azimuth_sample_count);
-	let alpha_radians = select_cone_alpha(city_index, azimuth_radians, road_alpha, attenuation_radians);
+	let alpha_radians = select_cone_alpha(city_index, sample_index, azimuth_radians, road_alpha, attenuation_radians);
 	let local = build_raw_cone_local_ned_direction(azimuth_radians, alpha_radians, cone_length_meters);
 
 	let matrix_base = city_index * 4u;

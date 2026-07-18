@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { APP_DEFAULT_PROJECTION_SETTINGS } from '$lib/application/app/projection';
 import {
 	computeScientificTimeline,
 	ingestDataset,
@@ -10,15 +9,12 @@ import {
 } from '$lib/domain/data';
 import {
 	computeDynamicTownPrecompute,
-	computeFinalConesPrecomputeCpu,
-	computeFinalCountriesCpu,
-	computeFinalCurvesPrecomputeCpu,
-	computeScientificCurvePrecomputeForYearCpu,
-	computeScientificDynamicTownPrecomputeForYearCpu,
-	computeStaticTownPrecomputeCpu,
-	getModelledSpeed,
+	computeDynamicTownLinkLookupTables,
+	UNUSED_INDEX,
 } from '$lib/domain/precompute';
 import { sphericalToCartesian } from '$lib/compute/shared/geo';
+import { computeScientificDynamicTownPrecomputeForYearCpu } from '../../helpers/scientific-dynamic-town-fixture';
+import { computeStaticTownPrecomputeOracle } from '../../helpers/static-town-oracle';
 
 const FLOAT_TOLERANCE = 1e-4;
 
@@ -41,17 +37,6 @@ function scientificDynamicFiles(): SourceFile[] {
 		{ name: 'transport_mode_speed.csv', text: 'transportModeCode,year,speedKPH\n1,2000,50\n2,1998,100\n2,2002,150\n3,2000,80\n4,2000,100' },
 		{ name: 'transport_network.csv', text: 'transportModeCode,cityCodeDes,cityCodeOri,eYearBegin,eYearEnd\n1,2,1,2000,2000\n2,2,1,1998,2002\n4,2,1,2000,2000\n3,3,1,2000,2000\n2,3,1,2001,2002' },
 		{ name: 'population.csv', text: 'cityCode,pop2000\n1,1000\n2,2000\n3,3000' },
-		{ name: 'countries.geojson', text: '{"type":"FeatureCollection","features":[]}' },
-	];
-}
-
-function scientificCurveFiles(): SourceFile[] {
-	return [
-		{ name: 'cities.csv', text: 'cityCode,latitude,longitude,radius,cityName\n1,0,0,1,A\n2,0,10,1,B' },
-		{ name: 'transport_modes.csv', text: 'code,name,terrestrial\n1,Road,1\n2,Air,0\n3,Rail,1' },
-		{ name: 'transport_mode_speed.csv', text: 'transportModeCode,year,speedKPH\n1,2000,50\n2,2000,800\n3,2000,100' },
-		{ name: 'transport_network.csv', text: 'transportModeCode,cityCodeDes,cityCodeOri,eYearBegin,eYearEnd\n2,2,1,2000,2000\n2,1,2,2000,2000\n3,2,1,2001,2001' },
-		{ name: 'population.csv', text: 'cityCode,pop2000\n1,1000\n2,2000' },
 		{ name: 'countries.geojson', text: '{"type":"FeatureCollection","features":[]}' },
 	];
 }
@@ -110,11 +95,8 @@ describe('domain precompute', () => {
 		}),
 	);
 
-	it('builds stable static invariants', () => {
-		const staticTown = computeStaticTownPrecomputeCpu(prepared, {
-			sectorCount: 8,
-			neighborLimit: 1,
-		});
+	it('builds stable static invariants', async () => {
+		const staticTown = computeStaticTownPrecomputeOracle(prepared, { sectorCount: 8, neighborLimit: 1 });
 
 		expect(staticTown.cityNed2EcefMatrices).toHaveLength(32);
 		expect(staticTown.cityPairInvariants).toHaveLength(16);
@@ -124,7 +106,7 @@ describe('domain precompute', () => {
 		expect(staticTown.overlapCandidates[0]).toBe(1);
 	});
 
-	it('computes static town reference geometry', () => {
+	it('computes static town reference geometry', async () => {
 		const staticPrepared = prepareDataset(
 			ingestDataset({
 				datasetKey: 'static-town-reference',
@@ -136,10 +118,7 @@ describe('domain precompute', () => {
 				edges: [],
 			}),
 		);
-		const staticTown = computeStaticTownPrecomputeCpu(staticPrepared, {
-			sectorCount: 4,
-			neighborLimit: 2,
-		});
+		const staticTown = computeStaticTownPrecomputeOracle(staticPrepared, { sectorCount: 4, neighborLimit: 2 });
 
 		const matrices = staticTown.cityNed2EcefMatrices;
 		for (let cityIndex = 0; cityIndex < staticPrepared.cities.length; cityIndex += 1) {
@@ -181,11 +160,8 @@ describe('domain precompute', () => {
 		expect(firstAzimuth).toBeLessThanOrEqual(secondAzimuth + FLOAT_TOLERANCE);
 	});
 
-	it('builds yearly dynamic invariants from the prepared dataset', () => {
-		const staticTown = computeStaticTownPrecomputeCpu(prepared, {
-			sectorCount: 8,
-			neighborLimit: 1,
-		});
+	it('builds yearly dynamic invariants from the prepared dataset', async () => {
+		const staticTown = computeStaticTownPrecomputeOracle(prepared, { sectorCount: 8, neighborLimit: 1 });
 		const dynamicTownByYear = computeDynamicTownPrecompute(
 			prepared,
 			staticTown,
@@ -199,13 +175,12 @@ describe('domain precompute', () => {
 		expect(dynamicTown.year).toBe(2024);
 		expect(dynamicTown.roadAlpha).toBeGreaterThan(0);
 		expect(dynamicTown.cityLinkCounts[0]).toBe(1);
-		expect(Array.from(dynamicTown.citiesDict.slice(0, 2))).toEqual([0, 0]);
 		expect(dynamicTown.cityLinks).toHaveLength(4);
-		expect(dynamicTown.cityLinkDestinationIndexes[0]).toBe(1);
-		expect(dynamicTown.cityFastestTerrestrialAlphaRadians).toHaveLength(2);
+		expect(Array.from(dynamicTown.cityLinkOffsets)).toEqual([0, 1]);
+		expect(Array.from(dynamicTown.cityLinkCounts)).toEqual([1, 1]);
 	});
 
-	it('builds scientific dynamic-town buffers from active terrestrial transport edges', () => {
+	it('builds scientific dynamic-town buffers from active terrestrial transport edges', async () => {
 		const merged = mergeScientificDatasetFiles('scientific-dynamic-town', scientificDynamicFiles());
 		const timeline = computeScientificTimeline(merged);
 		const scientificPrepared = prepareDataset(
@@ -220,10 +195,7 @@ describe('domain precompute', () => {
 				edges: [],
 			}),
 		);
-		const staticTown = computeStaticTownPrecomputeCpu(scientificPrepared, {
-			sectorCount: 4,
-			neighborLimit: 2,
-		});
+		const staticTown = computeStaticTownPrecomputeOracle(scientificPrepared, { sectorCount: 4, neighborLimit: 2 });
 		const dynamicTown = computeScientificDynamicTownPrecomputeForYearCpu(
 			merged,
 			timeline,
@@ -237,7 +209,7 @@ describe('domain precompute', () => {
 		expect(dynamicTown.roadAlpha).toBe(data2000?.roadAlpha);
 
 		expect(Array.from(dynamicTown.cityLinkCounts)).toEqual([1, 1, 0]);
-		expect(Array.from(dynamicTown.citiesDict)).toEqual([0, 0, 1, 1, -1, -1]);
+		expect(Array.from(dynamicTown.cityLinkOffsets)).toEqual([0, 1, 2]);
 		expect(dynamicTown.cityLinks).toHaveLength(4);
 
 		const cityAIndex = scientificPrepared.cityIndexByCode.get('1') ?? -1;
@@ -246,8 +218,9 @@ describe('domain precompute', () => {
 		expect(cityAIndex).toBe(0);
 		expect(cityBIndex).toBe(1);
 		expect(cityCIndex).toBe(2);
-		expect(dynamicTown.cityLinkDestinationIndexes[0]).toBe(cityBIndex);
-		expect(dynamicTown.cityLinkDestinationIndexes[1]).toBe(cityAIndex);
+
+		const azimuthAB = staticTown.cityPairInvariants[(cityAIndex * scientificPrepared.cities.length + cityBIndex) * 4];
+		const azimuthBA = staticTown.cityPairInvariants[(cityBIndex * scientificPrepared.cities.length + cityAIndex) * 4];
 
 		const railAlpha = data2000?.modeAlphas.get(2);
 		const tramAlpha = data2000?.modeAlphas.get(4);
@@ -256,102 +229,31 @@ describe('domain precompute', () => {
 		expect(tramAlpha).toBeDefined();
 		expect(airAlpha).toBeDefined();
 		expect(railAlpha as number).toBeLessThan(tramAlpha as number);
-		expect(dynamicTown.cityLinkAlphaRadians[0]).toBe(railAlpha);
-		expect(dynamicTown.cityLinkAlphaRadians[1]).toBe(railAlpha);
-		expect(dynamicTown.cityFastestTerrestrialAlphaRadians[0]).toBe(railAlpha);
-		expect(dynamicTown.cityFastestTerrestrialAlphaRadians[1]).toBe(railAlpha);
-		expect(dynamicTown.cityFastestTerrestrialAlphaRadians[2]).toBeCloseTo(dynamicTown.roadAlpha, 6);
-
-		const azimuthAB = staticTown.cityPairInvariants[(cityAIndex * scientificPrepared.cities.length + cityBIndex) * 4];
-		const azimuthBA = staticTown.cityPairInvariants[(cityBIndex * scientificPrepared.cities.length + cityAIndex) * 4];
+		expect(dynamicTown.cityLinkAzimuthRadians[0]).toBeCloseTo(azimuthAB, 6);
+		expect(dynamicTown.cityLinkAzimuthRadians[1]).toBeCloseTo(azimuthBA, 6);
 		expect(dynamicTown.cityLinks[0]).toBe(azimuthAB);
 		expect(dynamicTown.cityLinks[2]).toBe(azimuthBA);
 	});
 
-	it('builds scientific curve prerequisites with historical speed ratios', () => {
-		const merged = mergeScientificDatasetFiles('scientific-curves', scientificCurveFiles());
-		const timeline = computeScientificTimeline(merged);
-		const curvePrepared = prepareDataset(
-			ingestDataset({
-				datasetKey: merged.datasetKey,
-				cities: merged.cities.map((city) => ({
-					code: String(city.cityCode),
-					name: city.cityName,
-					latitudeDegrees: city.latitude,
-					longitudeDegrees: city.longitude,
-				})),
-				edges: [],
-			}),
-		);
-		const staticTown = computeStaticTownPrecomputeCpu(curvePrepared, {
-			sectorCount: 4,
-			neighborLimit: 1,
-		});
-		const curves = computeScientificCurvePrecomputeForYearCpu(merged, timeline, curvePrepared, staticTown, 2000);
-		const cityCount = curvePrepared.cities.length;
-		const theta = staticTown.cityPairInvariants[(0 * cityCount + 1) * 4 + 2];
-		const expectedAirSpeed = getModelledSpeed(theta, 800, false);
-		const expectedRatio = ((timeline.yearlyData.get(2000)?.maxSpeed ?? 0) * theta) / (2 * expectedAirSpeed);
+	it('builds prev/next lookup tables with wrap-around and fallback', () => {
+		const lookupSource = {
+			cityLinkOffsets: new Uint32Array([0, 3, 4]),
+			cityLinkCounts: new Uint32Array([3, 0, 1]),
+			cityLinkAzimuthRadians: new Float32Array([0, Math.PI / 2, Math.PI, Math.PI / 4]),
+		};
 
-		expect(getModelledSpeed(theta, 100, true)).toBe(100);
-		expect(expectedAirSpeed).toBeCloseTo((6_371 * theta * 800) / 2_000, 5);
-		expect(curves.curveEdgePairs).toEqual(new Uint32Array([0, 1, 1, 0]));
-		expect(curves.curveTransportModeCodes).toEqual(new Uint32Array([2, 2]));
-		expect(curves.thetaRadians[0]).toBeCloseTo(theta, 6);
-		expect(curves.modelledSpeedKph[0]).toBeCloseTo(expectedAirSpeed, 4);
-		expect(curves.speedRatio[0]).toBeCloseTo(expectedRatio, 5);
+		const lookups = computeDynamicTownLinkLookupTables(lookupSource, 4);
 
-		const forwardControls = staticTown.cityPairCurveControlsEcef.subarray((0 * cityCount + 1) * 16, (0 * cityCount + 1) * 16 + 16);
-		const reverseControls = staticTown.cityPairCurveControlsEcef.subarray((1 * cityCount + 0) * 16, (1 * cityCount + 0) * 16 + 16);
-		expect(Array.from(curves.curveControlPointsEcef.slice(0, 16))).toEqual(Array.from(forwardControls));
-		expect(Array.from(curves.curveControlPointsEcef.slice(16, 32))).toEqual(Array.from(reverseControls));
-	});
-
-	it('builds final geometry for countries, curves, and cones', () => {
-		const projection = { begin: 1, end: 2, percent: 50 };
-		const countries = computeFinalCountriesCpu(
-			[
-				{
-					sourceFeatureId: 1,
-					sourceContourId: 1,
-					vertices: new Float32Array([1, 2, 3, 4, 5, 6]),
-					uvs: new Float32Array([0, 0, 1, 1]),
-					indexes: new Uint32Array([0, 1, 2]),
-					bottomVertexCount: 1,
-					extruded: { begin: 0, end: 1 },
-				},
-			],
-			'none',
-			'equirectangular',
-			50,
-			APP_DEFAULT_PROJECTION_SETTINGS,
-			APP_DEFAULT_PROJECTION_SETTINGS,
-			25,
-		);
-		const curves = computeFinalCurvesPrecomputeCpu(
-			{
-				curveControlPoints: new Float32Array([1, 1, 1, 2, 2, 2]),
-				curveVertexPositions: new Float32Array([1, 2, 3, 4, 5, 6]),
-			},
-			projection,
-			2024,
-			'demo',
-		);
-		const cones = computeFinalConesPrecomputeCpu(
-			{
-				tMin: new Float32Array([1, 2, 3]),
-				annualCiseledRim: new Float32Array([1, 1, 1, 2, 2, 2]),
-			},
-			projection,
-			2024,
-			'country-and-cones',
-			'demo',
-		);
-
-		expect(countries.countryVertexPositions).toHaveLength(6);
-		expect(curves.curveVertexPositions).toHaveLength(6);
-		expect(cones.finalConeGeometry).toHaveLength(6);
-		expect(cones.restrictionMode).toBe('country-and-cones');
+		expect(Array.from(lookups.cityPrevLinkIndexBySample)).toEqual([
+			0, 1, 2, 2,
+			UNUSED_INDEX, UNUSED_INDEX, UNUSED_INDEX, UNUSED_INDEX,
+			4, 4, 4, 4,
+		]);
+		expect(Array.from(lookups.cityNextLinkIndexBySample)).toEqual([
+			0, 1, 2, 0,
+			UNUSED_INDEX, UNUSED_INDEX, UNUSED_INDEX, UNUSED_INDEX,
+			4, 4, 4, 4,
+		]);
 	});
 
 });

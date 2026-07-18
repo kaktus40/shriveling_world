@@ -70,11 +70,12 @@ Le lot de reecriture est suivi dans
     - Outputs: PreparedDataset (city list, edges, etc.)
 
 - Static town precompute
-  - computeStaticTownPrecomputeCpu(input, options) -> StaticTownPrecompute
+  - computeStaticTownPrecomputeWithWebGpu(input, options) -> StaticTownPrecompute
+  - computeStaticTownPrecomputeWithWebGl2(input, options) -> StaticTownPrecompute
     - Produces: cityNed2Ecef matrices, overlapCandidate buffers, curve control points (meters / radians)
     - Consumers: raw cones, cone intersections
-  - WebGPU static-town shader computes the matrix, pair invariant and curve-control buffers and is checked against CPU by browser readback parity.
-  - WebGL2 static-town shader contract exists; CPU top-k remains the phase-1 neighbor selector.
+   - WebGPU static-town shader computes the matrix, pair invariant and curve-control buffers and is checked by browser readback parity.
+   - WebGL2 static-town shader contract exists and matches the same production contract.
 
 - Dynamic town (per year)
   - computeScientificDynamicTownPrecomputeForYearCpu(merged, timeline, preparedDataset, staticTown, year) -> DynamicTownPrecompute
@@ -118,8 +119,8 @@ Le lot de reecriture est suivi dans
     rebuilding the whole curve setup
 
 - Orchestration & session
-  - CpuComputeBackend.computeFrame(...) : orchestrates parse→static→dynamic→raw→intersections→final steps; uses createInprocessWorker() or real Worker to offload CPU-heavy steps
-  - WebGl2ComputeBackend & WebGpuComputeBackend: delegate earlier stages to CPU but run heavy kernels on GPU; they must ensure final outputs are converted to JS arrays when required by renderer
+  - computeCones(...) : orchestrates parse→static→dynamic→raw→intersections→final steps using the active GPU backend
+  - WebGl2ComputeBackend & WebGpuComputeBackend: run the active compute stages on GPU and convert final outputs to JS arrays when required by renderer
 
 - App adapter & render
   - buildAppConeMeshDescriptors(result: ComputeResult, cities, projection...) -> AppConeMeshDescriptor[]

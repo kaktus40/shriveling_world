@@ -5,7 +5,6 @@ import type { WebGPUEngine } from '@babylonjs/core/Engines/webgpuEngine';
 import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
 import type { ComputeBindingMapping } from '@babylonjs/core/Engines/Extensions/engine.computeShader.pure';
 import type { PreparedDatasetWithTimeline } from '$lib/domain/data';
-import { computeStaticTownPrecomputeCpu } from '$lib/domain/precompute';
 import { buildCurveUniformBlock } from '$lib/compute/shared/final-curve-geometry';
 import type { AppProjectionMode, ProjectionSettings } from '$lib/application/app/projection';
 import type { CurveSettings } from '$lib/application/app/curve-settings';
@@ -20,6 +19,33 @@ import {
 } from '$lib/compute/webgl2/pass-utils';
 
 import '@babylonjs/core/Engines/WebGPU/Extensions/engine.computeShader';
+
+const EARTH_RADIUS_METERS = 6_371_000;
+
+function sphericalToCartesian(longitudeRadians: number, latitudeRadians: number, radius: number): [number, number, number] {
+	const cosLatitude = Math.cos(latitudeRadians);
+	return [
+		radius * cosLatitude * Math.cos(longitudeRadians),
+		radius * Math.sin(latitudeRadians),
+		radius * cosLatitude * Math.sin(longitudeRadians),
+	];
+}
+
+function midpointOnSphere(
+	left: [number, number, number],
+	right: [number, number, number],
+	fallback: [number, number, number],
+): [number, number, number] {
+	const sumX = left[0] + right[0];
+	const sumY = left[1] + right[1];
+	const sumZ = left[2] + right[2];
+	const length = Math.hypot(sumX, sumY, sumZ);
+	if (length === 0) {
+		return fallback;
+	}
+	const scale = EARTH_RADIUS_METERS / length;
+	return [sumX * scale, sumY * scale, sumZ * scale];
+}
 
 export interface CurveComputeDispatchInput {
 	readonly roadAlpha: number;
@@ -49,13 +75,28 @@ export interface CurveComputeKernel {
 }
 
 function buildCompactCurveControls(preparedDataset: PreparedDatasetWithTimeline): Float32Array {
-	const staticTown = computeStaticTownPrecomputeCpu(preparedDataset, { sectorCount: 4, neighborLimit: 1 });
 	const curveControls = new Float32Array(preparedDataset.edges.length * 16);
+	const cityRadius = EARTH_RADIUS_METERS;
 	for (let edgeIndex = 0; edgeIndex < preparedDataset.edges.length; edgeIndex += 1) {
 		const edge = preparedDataset.edges[edgeIndex];
-		const pairOffset = (edge.originCityIndex * preparedDataset.cities.length + edge.destinationCityIndex) * 16;
 		const controlOffset = edgeIndex * 16;
-		curveControls.set(staticTown.cityPairCurveControlsEcef.subarray(pairOffset, pairOffset + 16), controlOffset);
+		const origin = preparedDataset.cities[edge.originCityIndex];
+		const destination = preparedDataset.cities[edge.destinationCityIndex];
+		if (!origin || !destination) {
+			continue;
+		}
+		const originPosition = sphericalToCartesian(origin.longitudeRadians, origin.latitudeRadians, cityRadius);
+		const destinationPosition = sphericalToCartesian(destination.longitudeRadians, destination.latitudeRadians, cityRadius);
+		const midpoint = edge.originCityIndex === edge.destinationCityIndex
+			? originPosition
+			: midpointOnSphere(originPosition, destinationPosition, originPosition);
+		const pointP = edge.originCityIndex === edge.destinationCityIndex
+			? originPosition
+			: midpointOnSphere(originPosition, midpoint, originPosition);
+		const pointQ = edge.originCityIndex === edge.destinationCityIndex
+			? destinationPosition
+			: midpointOnSphere(midpoint, destinationPosition, destinationPosition);
+		curveControls.set([...originPosition, 1, ...pointP, 1, ...pointQ, 1, ...destinationPosition, 1], controlOffset);
 	}
 	return curveControls;
 }

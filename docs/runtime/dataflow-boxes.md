@@ -46,11 +46,12 @@ Box: prepareDataset
   - units: radians (lon/lat), unitless indices
 
 ----
-Stage 2 — Static-town precompute (CPU, possible GPU partial)
+Stage 2 — Static-town precompute (GPU production, CPU oracle test-only)
 
-Box: computeStaticTownPrecomputeCpu (CPU)
+Box: computeStaticTownPrecomputeWithWebGpu / computeStaticTownPrecomputeWithWebGl2
 - Phrase: Calcule invariants par ville (matrices NED→ECEF), listes de voisins candidates et points de contrôle de courbes.
-- Prototype: computeStaticTownPrecomputeCpu(input: StaticTownInput, opts: StaticTownPrecomputeOptions): StaticTownPrecompute
+- Prototype: computeStaticTownPrecomputeWithWebGpu(input: StaticTownInput, opts: StaticTownPrecomputeOptions): StaticTownPrecompute
+- Prototype: computeStaticTownPrecomputeWithWebGl2(input: StaticTownInput, opts: StaticTownPrecomputeOptions): StaticTownPrecompute
 - Entrées:
   - cityLonLatRadians: Float32Array (radians) [stride 2]
   - options: sectorCount, neighborLimit
@@ -60,7 +61,7 @@ Box: computeStaticTownPrecomputeCpu (CPU)
   - curveControlPointsEcef: Float32Array (meters)
 - Unités: matrices en mètres, angles en radians
 
-Notes: GPU could precompute matrix transforms but current code uses CPU reference; persistent caches recommended.
+Notes: production static-town is GPU-only; CPU oracles are retained for tests and benchmark fixtures.
 
 ----
 Stage 3 — Dynamic annual map (CPU)

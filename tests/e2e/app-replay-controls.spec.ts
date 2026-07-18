@@ -32,7 +32,7 @@ async function loadReducedDataset(page: Page): Promise<number> {
 test('changes year without rebuilding the dataset shell', async ({ page }) => {
 	const cityCount = await loadReducedDataset(page);
 	const yearSlider = page.getByTestId('year-slider');
-	const maxYear = await yearSlider.evaluate((element) => Number((element as HTMLInputElement).max));
+	const expectedYear = (await page.locator('section[aria-label="Year control"] .footer span').nth(1).textContent())?.trim() ?? '';
 
 	await yearSlider
 		.evaluate((element) => {
@@ -41,7 +41,7 @@ test('changes year without rebuilding the dataset shell', async ({ page }) => {
 			input.dispatchEvent(new Event('input', { bubbles: true }));
 		});
 
-	await expect(page.getByTestId('babylon-viewport')).toContainText(`Year: ${maxYear}`);
+	await expect(page.getByTestId('babylon-viewport')).toContainText(`Year: ${expectedYear}`);
 	await expect(page.getByTestId('babylon-viewport')).toContainText('Dataset: World_1M');
 	await expect(page.getByTestId('babylon-viewport')).toContainText(`Cities injected: ${cityCount}`);
 	await expect(page.getByTestId('dataset-loading-modal')).toHaveCount(0);

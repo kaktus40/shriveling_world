@@ -18,11 +18,11 @@ It is the upstream counterpart to the final display flow documents.
 
 | Stage | Input | Output | Reference | WebGL2 | WebGPU | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| Prepared dataset | Scientific prepared dataset summary | Static town input | Reference only | No kernel | No kernel | Provides canonical city and edge lists after `master` / `toBabylon` enrichment. |
-| Static town precompute | Prepared dataset, sector count, neighbor limit | City invariant buffers | Reference precompute | GPU pair-matrix where practical, reference top-k | GPU pair-matrix, reference top-k phase 1 | Builds stable city matrices, pair invariants, curve P/Q controls, and overlap candidates. |
+| Prepared dataset | Scientific prepared dataset summary | Static town input | Runtime input | No kernel | No kernel | Provides canonical city and edge lists after `master` / `toBabylon` enrichment. |
+| Static town precompute | Prepared dataset, sector count, neighbor limit | City invariant buffers | Runtime precompute | GPU-only | GPU-only | Builds stable city matrices, pair invariants, curve P/Q controls, and overlap candidates. |
 | City invariant buffers | Static town output | Reusable spatial invariants | Reference precompute | Profile-specific buffers | Profile-specific buffers | Reused by every later yearly replay. |
 | Raw cones precompute | City invariant buffers, yearly dynamic cache | Raw cone buffers | Yes, when accelerated | Yes, via native shader path when available | Yes, via native shader path when available | Consumes the stable invariants without rebuilding them. |
-| Dynamic town precompute | City invariant buffers, selected year | Year-keyed dynamic cache | Reference only | No kernel | No kernel | Stores the yearly road alphas and routing state. |
+| Dynamic town precompute | City invariant buffers, selected year | Year-keyed dynamic cache | Runtime precompute | No kernel | No kernel | Stores the yearly road alphas and routing state. |
 
 ## Replay Rules
 
@@ -32,16 +32,15 @@ It is the upstream counterpart to the final display flow documents.
 
 ## Scientific Rewrite Notes
 
-- The reference path remains the precompute path for now.
-- `cityNed2EcefMatrices` should stay a single `cityCount * 16` matrix buffer.
+- `cityNed2EcefMatrices` stays a single `cityCount * 16` matrix buffer.
 - The city A x city B table must also produce curve midpoint, point P, point Q, and `theta`.
-- WebGPU static-town matrix, pair invariant and curve-control outputs are validated against the reference path by a browser readback parity proof.
-- WebGL2 has the static-town transform-feedback shader contract; it keeps reference top-k neighbor selection by sector.
-- WebGPU may move top-k neighbor selection to GPU later, but phase 1 keeps reference top-k.
+- WebGPU static-town matrix, pair invariant and curve-control outputs are validated by browser readback.
+- WebGL2 uses the same production contract through transform feedback.
+- The CPU oracle is test-only; production static-town is GPU-only.
 - Detailed checklist: [`docs/lots/scientific-dataset-enrichment-todolist.md`](../lots/scientific-dataset-enrichment-todolist.md).
 
 ## Files Involved
 
-- [`src/lib/domain/precompute/static-town-cpu.ts`](/home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/lib/domain/precompute/static-town-cpu.ts)
-- [`src/lib/domain/precompute/dynamic-town-cpu.ts`](/home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/lib/domain/precompute/dynamic-town-cpu.ts)
+- [`src/lib/compute/backends/static-town-runtime.ts`](/home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/lib/compute/backends/static-town-runtime.ts)
+- [`src/lib/domain/precompute/dynamic-town.ts`](/home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/lib/domain/precompute/dynamic-town.ts)
 - [`docs/runtime/browser-gpu-runtime-stage-matrix.md`](../runtime/browser-gpu-runtime-stage-matrix.md)

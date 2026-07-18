@@ -389,6 +389,10 @@ already present in the rebuild; **SKIP** = duplicate, do not bring over.
 
 ### Foundations (shared across stages)
 
+Note: les colonnes et chemins marqués `CPU` ci-dessous sont des traces de
+migration historiques. Le runtime actif n'utilise plus ces chemins CPU; ils
+restent listés pour documenter les étapes d'adaptation ou de suppression.
+
 | Source (migration `src/lib/...`) | Lanes | Status | Note |
 |---|---|---|---|
 | `domain/precompute/types.ts` | shared | ADAPT | merge with rebuild `types.ts` |
@@ -411,7 +415,7 @@ already present in the rebuild; **SKIP** = duplicate, do not bring over.
 
 | Source (migration `src/lib/...`) | Lanes | Status | Note |
 |---|---|---|---|
-| `domain/precompute/cpu/static-town-cpu.ts` | CPU | ADAPT | replace the naive rebuild version |
+| `compute/backends/static-town-runtime.ts` | GPU | HAVE | static-town production runtime is GPU-only; keep the test oracle separate |
 | `domain/precompute/cpu/overlap-cpu.ts` | CPU | REUSE | sector-balanced neighbor selection |
 | `domain/precompute/cpu/dynamic-town-cpu.ts` | CPU | ADAPT | fix min-alpha and Road bound |
 | `kernels/city-ned2ecef/webgpu.wgsl` | WGPU | REUSE | |

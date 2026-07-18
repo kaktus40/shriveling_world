@@ -37,8 +37,11 @@ test('loads the world dataset and renders Babylon city artifacts', async ({ page
 	await expect(viewport).toContainText('Countries layer: yes', { timeout: 15_000 });
 	await expect(viewport).toContainText('Globe 3D → Globe 3D at 100%');
 
-	await page.getByLabel('Prepared cities').click({ force: true });
-	await expect(page.getByRole('region', { name: 'City preview' })).toContainText('Amsterdam');
-	await expect(page.getByRole('region', { name: 'City preview' })).toContainText('Brussels');
+	await page.getByRole('button', { name: 'Close dataset status', exact: true }).click();
+	await page.getByRole('button', { name: 'Prepared cities', exact: true }).click({ force: true });
+	const cityPreview = page.getByRole('region', { name: 'Prepared cities' });
+	await expect(cityPreview).toBeVisible();
+	await expect(cityPreview).toContainText('Amsterdam');
+	await expect(cityPreview).toContainText('Bruxelles-Brussel');
 	await expect(page.getByTestId('babylon-canvas')).toBeVisible();
 });

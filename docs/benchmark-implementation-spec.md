@@ -37,7 +37,7 @@ L'implémentation doit suivre strictement cet ordre. Chaque étape GPU doit êtr
 
 | Étape | Référence | Entrée GPU | Sortie GPU (Buffer) | Attendu |
 | :--- | :--- | :--- | :--- | :--- |
-| **1. Static Town** | `computeStaticTownPrecomputeCpu` | Dataset | `cityNed2EcefMatrices`, `overlapCandidates` | N/A (Input GPU) |
+| **1. Static Town** | `computeStaticTownPrecomputeWithWebGpu` / `computeStaticTownPrecomputeWithWebGl2` | Dataset | `cityNed2EcefMatrices`, `overlapCandidates` | N/A (Input GPU) |
 | **2. Dynamic Town** | `computeDynamicTownPrecompute` | StaticTown + timeline | `citiesDict`, `cityLinks` | N/A (Input GPU) |
 | **3. Raw Cones** | Fixture de test | Static + Dynamic | `rawConeRimEcef` (Float32) | Cohérence WebGL2/WebGPU |
 | **4. Intersections** | Backend GPU opposé | Static + RawRim | `tCones` (Float32) | Cohérence WebGL2/WebGPU |
@@ -71,7 +71,7 @@ Si `debug: true`, le pipeline GPU doit extraire et retourner des buffers supplé
 Le développeur doit reprendre les fonctions suivantes sans les modifier pour garantir la fidélité du benchmark.
 
 ### 📁 Références de précompute
-- **Static Town** : `src/lib/domain/precompute/static-town-cpu.ts` $\rightarrow$ `computeStaticTownPrecomputeCpu()`
+- **Static Town** : `src/lib/compute/backends/static-town-runtime.ts` $\rightarrow$ `computeStaticTownPrecomputeWithWebGpu()` / `computeStaticTownPrecomputeWithWebGl2()`
 - **Dynamic Town** : `src/lib/domain/precompute/dynamic-town-cpu.ts` $\rightarrow$ `computeDynamicTownPrecompute()`
 - **Final Cones** : `src/lib/domain/precompute/final-cones-cpu.ts` $\rightarrow$ `computeFinalConesPrecomputeCpu()`
 

@@ -22,6 +22,8 @@ const GPU_BUFFER_USAGE = {
 	STORAGE: 128,
 } as const;
 const GPU_MAP_MODE_READ = 1;
+const MAX_WEBGPU_WORKGROUPS_PER_DISPATCH = 65_535;
+const STATIC_TOWN_EARTH_RADIUS_METERS = 6_371_000;
 const TWO_PI = Math.PI * 2;
 const TF_MINIMAL_FRAGMENT = `#version 300 es
 precision highp float;
@@ -115,7 +117,13 @@ export async function computeStaticTownPrecomputeWithWebGpu(
 	const sectorIndexes = getStaticTownSectorIndexCount(cityCount);
 	const curveFloats = getStaticTownCurveControlFloatCount(cityCount);
 	const cityLonLatBuffer = createBuffer(device, 'static-town-city-lon-lat', cityLonLat, GPU_BUFFER_USAGE.STORAGE | GPU_BUFFER_USAGE.COPY_DST);
-	const uniformBuffer = createBuffer(device, 'static-town-uniforms', new Float32Array([cityCount, 6_371_000, sectorCount, 0]), GPU_BUFFER_USAGE.STORAGE | GPU_BUFFER_USAGE.COPY_DST);
+	const radiusBits = new Uint32Array(new Float32Array([STATIC_TOWN_EARTH_RADIUS_METERS]).buffer)[0] ?? 0;
+	const uniformBuffer = createBuffer(
+		device,
+		'static-town-uniforms',
+		new Uint32Array([cityCount, radiusBits, sectorCount, 0]),
+		GPU_BUFFER_USAGE.STORAGE | GPU_BUFFER_USAGE.COPY_DST,
+	);
 	const matrixBuffer = createEmptyBuffer(device, 'static-town-city-matrices', matrixFloats * Float32Array.BYTES_PER_ELEMENT);
 	const invariantBuffer = createEmptyBuffer(device, 'static-town-pair-invariants', invariantFloats * Float32Array.BYTES_PER_ELEMENT);
 	const sectorBuffer = createEmptyBuffer(device, 'static-town-pair-sectors', sectorIndexes * Uint32Array.BYTES_PER_ELEMENT);
@@ -136,11 +144,22 @@ export async function computeStaticTownPrecomputeWithWebGpu(
 		],
 	});
 
+	const pairCount = cityCount * cityCount;
+	const totalWorkgroups = Math.ceil(pairCount / STATIC_TOWN_WEBGPU_WORKGROUP_SIZE);
+	const dispatchX = Math.min(totalWorkgroups, MAX_WEBGPU_WORKGROUPS_PER_DISPATCH);
+	const dispatchY = Math.ceil(totalWorkgroups / dispatchX);
+	const dispatchStride = dispatchX * STATIC_TOWN_WEBGPU_WORKGROUP_SIZE;
+	device.queue.writeBuffer(
+		uniformBuffer,
+		0,
+		new Uint32Array([cityCount, radiusBits, sectorCount, dispatchStride]),
+	);
+
 	const encoder = device.createCommandEncoder();
 	const pass = encoder.beginComputePass({ label: 'static-town-runtime-webgpu' });
 	pass.setPipeline(pipeline);
 	pass.setBindGroup(0, bindGroup);
-	pass.dispatchWorkgroups(Math.ceil((cityCount * cityCount) / STATIC_TOWN_WEBGPU_WORKGROUP_SIZE));
+	pass.dispatchWorkgroups(dispatchX, dispatchY, 1);
 	pass.end();
 	device.queue.submit([encoder.finish()]);
 	await device.queue.onSubmittedWorkDone();

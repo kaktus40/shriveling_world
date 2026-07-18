@@ -254,15 +254,29 @@ persistante et la mesure de temps.
 
 ### `src/lib/compute/cpu/`
 
-Le backend `cpu` sert de chemin de reference historique. Il heberge aussi les
-implementations de comparaison et les calculs de base pour les autres profils.
+Section historique. Le runtime applicatif n'utilise plus ces chemins; ils sont
+conserves ici comme trace d'architecture et pour comprendre les anciens plans de
+migration.
+
+Les fonctions runtime actives qui utilisent les capacités GPU sont maintenant
+dans `src/lib/compute/backends/` et `src/lib/compute/kernels/`:
+
+- `dispatchTpays(...)`
+- `dispatchRawCones(...)`
+- `dispatchConeIntersections(...)`
+- `dispatchCombinedRawFinal(...)`
+- `prepareRawCones(...)`
+- `prepareConeIntersections(...)`
+- `prepareCombinedRawFinal(...)`
+- `computeStaticTownPrecomputeWithWebGpu(...)`
+- `computeStaticTownPrecomputeWithWebGl2(...)`
 
 | Fichier | Rôle |
 | --- | --- |
-| `backend.ts` | Ordonne le pipeline de reference et les passes finales. |
-| `boundary.ts` | Execute le chemin GeoJSON, boundary raycast et finalisation pays cote reference. |
-| `cone.ts` | Execute les strategies d'intersection de cones cote reference. |
-| `index.ts` | Reexporte le backend de reference. |
+| `backend.ts` | Ancien orchestrateur de reference. |
+| `boundary.ts` | Ancien chemin GeoJSON, boundary raycast et finalisation pays. |
+| `cone.ts` | Anciennes strategies d'intersection de cones. |
+| `index.ts` | Ancien reexport de backend de reference. |
 
 ### `src/lib/compute/gpu/`
 
@@ -632,7 +646,6 @@ reference, WebGL2 et WebGPU.
 | `final-countries-cpu.ts` | Construit la geometrie finale des pays avec projection et extrusion. |
 | `final-curves-cpu.ts` | Construit la geometrie finale des courbes et son cache annuel. |
 | `index.ts` | Reexporte les precomputes de domaine. |
-| `static-town-cpu.ts` | Contient le precompute statique des villes. |
 | `index.ts` | Reexporte le domaine de precompute. |
 | `types.ts` | Regroupe les types de precompute. |
 

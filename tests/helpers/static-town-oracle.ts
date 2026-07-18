@@ -1,7 +1,7 @@
-import type { PreparedDataset } from '../data';
-import type { StaticTownPrecompute, StaticTownPrecomputeOptions } from './types';
-import { createNedBasis } from '../../compute/shared/geo';
-import { assembleStaticTownPrecompute } from './static-town-assembly';
+import type { PreparedDataset } from '$lib/domain/data';
+import type { StaticTownPrecompute, StaticTownPrecomputeOptions } from '$lib/domain/precompute';
+import { createNedBasis } from '$lib/compute/shared/geo';
+import { assembleStaticTownPrecompute } from '$lib/domain/precompute/static-town-assembly';
 
 const TWO_PI = Math.PI * 2;
 const EARTH_RADIUS_METERS = 6_371_000;
@@ -25,18 +25,6 @@ function midpointOnSphere(
 	if (length === 0) return fallback;
 	const unit = normalize(sum);
 	return [unit[0] * EARTH_RADIUS_METERS, unit[1] * EARTH_RADIUS_METERS, unit[2] * EARTH_RADIUS_METERS];
-}
-
-function writeCurveControlPoint(
-	buffer: Float32Array,
-	offset: number,
-	pointOffset: number,
-	point: [number, number, number],
-): void {
-	buffer[offset + pointOffset] = point[0];
-	buffer[offset + pointOffset + 1] = point[1];
-	buffer[offset + pointOffset + 2] = point[2];
-	buffer[offset + pointOffset + 3] = 1;
 }
 
 function toNedBasis(longitudeRadians: number, latitudeRadians: number): {
@@ -86,8 +74,8 @@ function azimuthRadians(
 	return angle >= 0 ? angle : angle + TWO_PI;
 }
 
-/** Builds the static town invariants reused by later passes. */
-export function computeStaticTownPrecomputeCpu(
+/** Test-only CPU oracle for static-town invariants. */
+export function computeStaticTownPrecomputeOracle(
 	preparedDataset: PreparedDataset,
 	options: StaticTownPrecomputeOptions,
 ): StaticTownPrecompute {
@@ -183,4 +171,16 @@ export function computeStaticTownPrecomputeCpu(
 		cityPairSectorIndexes,
 		cityPairCurveControlsEcef,
 	});
+}
+
+function writeCurveControlPoint(
+	buffer: Float32Array,
+	offset: number,
+	pointOffset: number,
+	point: [number, number, number],
+): void {
+	buffer[offset + pointOffset] = point[0];
+	buffer[offset + pointOffset + 1] = point[1];
+	buffer[offset + pointOffset + 2] = point[2];
+	buffer[offset + pointOffset + 3] = 1;
 }

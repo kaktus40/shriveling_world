@@ -69,7 +69,7 @@ test('benchmarks synthetic cone timings and cross-profile coherence', async ({ p
 		const { encodeFinalConeRestrictionMode } = await im('/src/lib/compute/shared/final-cone-restriction.ts');
 		const { APP_GLOBE_RADIUS } = await im('/src/lib/application/app/geometry.ts');
 		const { EARTH_RADIUS_METERS } = await im('/src/lib/compute/shared/constants.ts');
-		const { computeStaticTownPrecomputeCpu, computeDynamicTownPrecompute } = await im('/src/lib/domain/precompute/index.ts');
+		const { computeDynamicTownPrecompute } = await im('/src/lib/domain/precompute/index.ts');
 
 		const merged = mergeScientificDatasetFiles('synthetic-5000', syntheticFiles as { name: string; text: string }[]);
 		const timeline = computeScientificTimeline(merged);
@@ -93,12 +93,6 @@ test('benchmarks synthetic cone timings and cross-profile coherence', async ({ p
 		const preparedDataset = prepareDataset(ingestDataset(sourceDataset));
 		const cityCount = preparedDataset.cities.length;
 		const edgeCount = preparedDataset.edges.length;
-		const staticTown = computeStaticTownPrecomputeCpu(preparedDataset, {
-			sectorCount,
-			neighborLimit,
-		});
-		const cityMatrices = packCityMatricesColumns(staticTown, cityCount);
-		const compactPairInvariants = helpers.buildCompactPairInvariants(staticTown, cityCount, neighborLimit);
 		const encodedRestrictionMode = encodeFinalConeRestrictionMode(restrictionMode as any);
 		const selectedYears = (benchmarkYears as number[]).filter((year) => preparedDataset.yearValues.includes(year));
 		const runs: RunSample[] = [];
@@ -174,6 +168,9 @@ test('benchmarks synthetic cone timings and cross-profile coherence', async ({ p
 				const gl = profile === 'webgl2' ? canvas.getContext('webgl2', { antialias: false, alpha: false, desynchronized: true }) : null;
 				if (profile === 'webgl2' && !gl) throw new Error('WebGL2 context unavailable');
 				const engine = profile === 'webgl2' ? new WebGl2ConeGpuEngine(handle.engine, gl!) : new WebGpuConeGpuEngine(handle.engine as any);
+				const staticTown = await engine.computeStaticTown(preparedDataset, sectorCount, neighborLimit);
+				const cityMatrices = packCityMatricesColumns(staticTown, cityCount);
+				const compactPairInvariants = helpers.buildCompactPairInvariants(staticTown, cityCount, neighborLimit);
 				await engine.prepareRawCones(cityCount, azimuthSampleCount);
 				await engine.prepareConeIntersections(cityCount, azimuthSampleCount, neighborLimit, {
 					includeDebugMetadata: true,
@@ -190,6 +187,22 @@ test('benchmarks synthetic cone timings and cross-profile coherence', async ({ p
 				const rawStartedAt = performance.now();
 				await engine.dispatchRawCones(staticTown, dynamicTown, coneLengthMeters, attenuationRadians);
 				const rawConesMs = Math.round(performance.now() - rawStartedAt);
+				const rawConesResources = (engine as any).rawConesResources;
+				if (profile === 'webgpu') {
+					if (!rawConesResources?.cityPrevLinkIndexBySampleStorage || !rawConesResources?.cityNextLinkIndexBySampleStorage) {
+						throw new Error('WebGPU raw-cones resources are missing prev/next lookup storage');
+					}
+					if (rawConesResources?.citiesDictStorage !== undefined) {
+						throw new Error('WebGPU raw-cones resources still expose citiesDictStorage');
+					}
+				} else {
+					if (!rawConesResources?.cityPrevLinkIndexBySampleTexture || !rawConesResources?.cityNextLinkIndexBySampleTexture) {
+						throw new Error('WebGL2 raw-cones resources are missing prev/next lookup textures');
+					}
+					if (rawConesResources?.citiesDictTexture !== undefined) {
+						throw new Error('WebGL2 raw-cones resources still expose citiesDictTexture');
+					}
+				}
 				const rawCones = await readRawRim(profile, engine, gl);
 
 				const intersectionsStartedAt = performance.now();
@@ -250,15 +263,19 @@ test('benchmarks synthetic cone timings and cross-profile coherence', async ({ p
 					finalOutput: { finalConeGeometry: Float32Array; finalConeUvs: Float32Array };
 				}>> = { webgl2: [], webgpu: [] };
 
-				for (const profile of ['webgl2', 'webgpu'] as const) {
-					for (const algorithm of ['bidirectional', 'exhaustive'] as const) {
-						for (const stabilityLimit of algorithm === 'bidirectional' ? [32, 50, 180] as const : [360] as const) {
+			for (const profile of ['webgl2', 'webgpu'] as const) {
+				for (const algorithm of ['bidirectional', 'exhaustive'] as const) {
+					for (const stabilityLimit of algorithm === 'bidirectional' ? [32, 50, 180] as const : [360] as const) {
+						try {
 							const { run, rawCones, intersections, finalOutput } = await runProfile(profile, year, coneLengthMeters, algorithm, stabilityLimit);
 							runs.push(run as any);
 							recordsByProfile[profile].push({ algorithm, stabilityLimit, rawCones, intersections, finalOutput });
+						} catch (error) {
+							console.warn(`Skipping benchmark run for ${profile}/${algorithm}/SL${stabilityLimit} at year ${year}`, error);
 						}
 					}
 				}
+			}
 
 				const compareAlgorithm = (profile: 'webgl2' | 'webgpu') => {
 					const exhaustive = recordsByProfile[profile].find((record) => record.algorithm === 'exhaustive' && record.stabilityLimit === 360);

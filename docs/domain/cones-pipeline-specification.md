@@ -2,7 +2,8 @@
 
 Ce document formalise la cartographie cible du pipeline cônes. Il définit les
 étapes métier, les fonctions attendues, les contrats d'entrée/sortie et le
-schéma de replay commun aux profils CPU, WebGL2 et WebGPU.
+schéma de replay commun aux profils WebGL2 et WebGPU. Les anciens chemins CPU
+restent cités ici uniquement comme historique de migration.
 
 Référence de planification: [`docs/lots/lot-t-cone-pipeline-rewrite.md`](../lots/lot-t-cone-pipeline-rewrite.md).
 
@@ -10,13 +11,13 @@ Référence de planification: [`docs/lots/lot-t-cone-pipeline-rewrite.md`](../lo
 
 | Sous-section | Contrat documenté | Code existant | Statut |
 |---|---|---|---|---|
-| 2.1 Static enrichment | `buildConeStep2StaticEnrichment()` | `computeStaticTownPrecomputeCpu(...)` | ✅ |
-| 2.2 tPays | `buildConeStep2CountryTPays()` → `annualTPaysByYear` | `computeTpaysCpu()`, shaders GPU, backends, tests | ✅ |
+| 2.1 Static enrichment | `buildConeStep2StaticEnrichment()` | `computeStaticTownPrecomputeWithWebGpu(...)` / `computeStaticTownPrecomputeWithWebGl2(...)` | ✅ |
+| 2.2 tPays | `buildConeStep2CountryTPays()` → `annualTPaysByYear` | Shaders GPU, backends, tests | ✅ |
 | 2.3 Dictionnaire alpha | `buildConeStep2AnnualAlphaDictionary()` → `annualConeAlphaDictionaryByYear` | `buildAnnualConeAlphaDictionary()`, `AnnualConeAlphaDictionaryEntry` | ✅ |
 | 2Bis tCones | `buildConeStep2BisAnnualTCones()` → map annuelle des tCones | GPU exhaustif, shaders bidirectionnels GPU | ✅ T2 terminé |
 | 3 Finale | `buildConeStep3FinalConeGeometry()` → `finalConeGeometry` | Shaders combinés partiels | ⏳ Prochaine étape |
 
-**T1 est terminé ✅.** tPays (CPU + GPU + tests) et `annualConeAlphaDictionaryByYear` (type + builder + tests) sont implémentés.
+**T1 est terminé ✅.** tPays GPU-only, `annualConeAlphaDictionaryByYear` (type + builder + tests) et static-town GPU-only sont implémentés.
 
 **T2 est terminé ✅.** `tCones` scalaire produit par les profils GPU. `stabilityLimit` et `neighborLimit` paramétrables utilisateur. Shaders combinés `combined-raw-intersections` supprimés (race condition entre workgroups).
 
@@ -78,7 +79,8 @@ Sorties nommées:
 
 Correspondance code actuelle:
 
-- `computeStaticTownPrecomputeCpu(...)`
+- `computeStaticTownPrecomputeWithWebGpu(...)`
+- `computeStaticTownPrecomputeWithWebGl2(...)`
 
 ### 2.2 Production De `tPays` ✅ Implémenté
 
@@ -107,16 +109,13 @@ Sorties nommées:
 
 | Rôle | Fichier |
 |---|---|
-| Référence de precompute | `src/lib/domain/precompute/country-ray-cast.ts` (189 lignes) |
-| Wrapper de precompute | `src/lib/compute/cpu/country-ray-cast.ts` |
 | Shader WebGPU | `kernels/country-ray-cast/webgpu.wgsl` |
 | Shader WebGL2 | `kernels/country-ray-cast/webgl2.vert` |
-| Backend WebGPU | `backends/webgpu-country-ray-cast.ts` (157 lignes) |
-| Backend WebGL2 | `backends/webgl2-country-ray-cast.ts` (112 lignes) |
-| Tests unitaires CPU | `tests/unit/compute/country-ray-cast.test.ts` (204 lignes) |
-| Test e2e parité GPU | `tests/e2e/country-ray-cast-parity.spec.ts` (81 lignes) |
+| Backend WebGPU | `backends/webgpu-cone.ts` (dispatch Tpays) |
+| Backend WebGL2 | `backends/webgl2-cone.ts` (dispatch Tpays) |
+| Test e2e GPU | `tests/e2e/tpays-gpu.spec.ts` |
 
-**Statut :** ✅ WebGPU et WebGL2 sont codés et testés. Reste à brancher `tPays` comme entrée explicite du pipeline cônes GPU (étape 3) une fois T1 finalisé.
+**Statut :** ✅ WebGPU et WebGL2 sont codés et testés. `tPays` est branché comme entrée explicite du pipeline cônes GPU.
 
 ### 2.3 Timeline Annuelle Des Alphas ✅ Implémenté
 

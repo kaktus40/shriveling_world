@@ -1,12 +1,9 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import {
-		APP_DEFAULT_PROJECTION_SETTINGS,
-		loadAppDataset,
 		loadDatasetCatalog,
 		type AppDatasetKey,
 	} from '$lib/application/app';
-	import { computeFinalCountriesCpu } from '$lib/domain/precompute/final-countries-cpu';
 
 	type ProfileName = 'cpu' | 'webgl2' | 'webgpu';
 	type RunSource = 'local' | 'imported';
@@ -58,7 +55,7 @@
 	}
 
 	const DEFAULT_BENCHMARK_DATASET = 'World_1M';
-	const PROFILE_ORDER: readonly ProfileName[] = ['cpu', 'webgl2', 'webgpu'];
+	const PROFILE_ORDER: readonly ProfileName[] = ['webgl2', 'webgpu'];
 	const DATASET_PALETTE = ['#88d6d2', '#8fa2ff', '#f2c97d', '#ff9a8b', '#b38cff', '#9bf59c', '#ffc96e'];
 	const HISTORY_STORAGE_KEY = 'shriveling-world-benchmark-history-v2';
 	const SELECTION_STORAGE_KEY = 'shriveling-world-benchmark-selection-v2';
@@ -544,43 +541,6 @@
 		await dismissSummaryModalIfPresent(doc);
 	}
 
-	async function benchmarkCpuOracle(datasetKey: string): Promise<BenchmarkReport> {
-		const steps: BenchmarkStep[] = [];
-		const loadStartedAt = now();
-		const dataset = await loadAppDataset(datasetKey);
-		steps.push({
-			name: 'dataset-load',
-			durationMs: Math.round(now() - loadStartedAt),
-		});
-
-		const finalStartedAt = now();
-		computeFinalCountriesCpu(
-			dataset.countryGeometries,
-			'none',
-			'none',
-			100,
-			APP_DEFAULT_PROJECTION_SETTINGS,
-			APP_DEFAULT_PROJECTION_SETTINGS,
-			5,
-		);
-		steps.push({
-			name: 'country-finalization',
-			durationMs: Math.round(now() - finalStartedAt),
-		});
-
-		return {
-			profile: 'cpu',
-			datasetKey: dataset.appDatasetKey,
-			year: null,
-			projection: 'CPU oracle',
-			countryReplayCount: null,
-			coneReplayCount: null,
-			coneDescriptorCount: null,
-			steps,
-			notes: 'Browser-side CPU oracle benchmark, not a UI profile.',
-		};
-	}
-
 	async function benchmarkProfile(doc: Document, datasetKey: string, profile: Exclude<ProfileName, 'cpu'>): Promise<BenchmarkReport> {
 		await selectProfile(doc, profile);
 		const steps: BenchmarkStep[] = [];
@@ -649,7 +609,6 @@
 
 	async function runDatasetBenchmark(datasetKey: string): Promise<BenchmarkRun> {
 		const startedIso = new Date().toISOString();
-		const cpuReport = await benchmarkCpuOracle(datasetKey);
 		if (!benchmarkFrame) {
 			throw new Error('Benchmark frame is not mounted.');
 		}
@@ -662,7 +621,7 @@
 			timestampIso: startedIso,
 			datasetKey,
 			source: 'local',
-			reports: [cpuReport, webgl2Report, webgpuReport],
+			reports: [webgl2Report, webgpuReport],
 		};
 	}
 

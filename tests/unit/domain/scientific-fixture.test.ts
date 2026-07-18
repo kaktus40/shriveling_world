@@ -8,10 +8,8 @@ import {
 	prepareDataset,
 	type SourceFile,
 } from '$lib/domain/data';
-import {
-	computeScientificDynamicTownPrecomputeForYearCpu,
-	computeStaticTownPrecomputeCpu,
-} from '$lib/domain/precompute';
+import { computeScientificDynamicTownPrecomputeForYearCpu } from '../../helpers/scientific-dynamic-town-fixture';
+import { computeStaticTownPrecomputeOracle } from '../../helpers/static-town-oracle';
 
 const fixtureDir = join(process.cwd(), 'tests/fixtures/scientific-historical');
 
@@ -28,7 +26,7 @@ function roundArray(values: Iterable<number>, precision = 6): number[] {
 }
 
 describe('scientific historical fixture', () => {
-	it('snapshots numeric non-regression values for the scientific pipeline', () => {
+	it('snapshots numeric non-regression values for the scientific pipeline', async () => {
 		const files = loadHistoricalFixture();
 		const merged = mergeScientificDatasetFiles('scientific-historical-fixture', files);
 		const timeline = computeScientificTimeline(merged);
@@ -44,7 +42,7 @@ describe('scientific historical fixture', () => {
 				edges: [],
 			}),
 		);
-		const staticTown = computeStaticTownPrecomputeCpu(prepared, { sectorCount: 4, neighborLimit: 2 });
+		const staticTown = computeStaticTownPrecomputeOracle(prepared, { sectorCount: 4, neighborLimit: 2 });
 		const dynamicTown = computeScientificDynamicTownPrecomputeForYearCpu(
 			merged,
 			timeline,
@@ -65,31 +63,15 @@ describe('scientific historical fixture', () => {
 			span: timeline.span,
 			maxSpeedPerYear,
 			roadAlpha,
-			citiesDict: Array.from(dynamicTown.citiesDict),
 			cityLinks: roundArray(dynamicTown.cityLinks),
 			cityLinkOffsets: Array.from(dynamicTown.cityLinkOffsets),
 			cityLinkCounts: Array.from(dynamicTown.cityLinkCounts),
-			cityLinkDestinationIndexes: Array.from(dynamicTown.cityLinkDestinationIndexes),
 		}).toMatchInlineSnapshot(`
 			{
-			  "citiesDict": [
-			    0,
-			    1,
-			    2,
-			    2,
-			    3,
-			    3,
-			  ],
 			  "cityLinkCounts": [
 			    2,
 			    1,
 			    1,
-			  ],
-			  "cityLinkDestinationIndexes": [
-			    2,
-			    1,
-			    0,
-			    0,
 			  ],
 			  "cityLinkOffsets": [
 			    0,
@@ -123,7 +105,7 @@ describe('scientific historical fixture', () => {
 		`);
 	});
 
-	it('validates compact buffer invariants across all cities', () => {
+	it('validates compact buffer invariants across all cities', async () => {
 		const files = loadHistoricalFixture();
 		const merged = mergeScientificDatasetFiles('scientific-historical-fixture', files);
 		const timeline = computeScientificTimeline(merged);
@@ -139,7 +121,7 @@ describe('scientific historical fixture', () => {
 				edges: [],
 			}),
 		);
-		const staticTown = computeStaticTownPrecomputeCpu(prepared, { sectorCount: 4, neighborLimit: 2 });
+		const staticTown = computeStaticTownPrecomputeOracle(prepared, { sectorCount: 4, neighborLimit: 2 });
 		const dynamicTown = computeScientificDynamicTownPrecomputeForYearCpu(
 			merged,
 			timeline,
@@ -148,36 +130,14 @@ describe('scientific historical fixture', () => {
 			2000,
 		);
 
-		const { cityLinkOffsets, cityLinkCounts, cityLinkDestinationIndexes, citiesDict, cityLinks } = dynamicTown;
+		const { cityLinkOffsets, cityLinkCounts, cityLinks } = dynamicTown;
 		const totalDeclared = cityLinkCounts.reduce((sum, count) => sum + count, 0);
 
 		// Each link offset points to start of a valid range
 		for (let ci = 0; ci < cityLinkOffsets.length; ci++) {
-			const first = citiesDict[ci * 2];
-			const last = citiesDict[ci * 2 + 1];
-			if (cityLinkCounts[ci] === 0) {
-				expect(first).toBe(-1);
-				expect(last).toBe(-1);
-			} else {
-				expect(cityLinkOffsets[ci]).toBe(first);
-				expect(cityLinkOffsets[ci] + cityLinkCounts[ci] - 1).toBe(last);
-			}
+			expect(cityLinkOffsets[ci]).toBeLessThanOrEqual(cityLinks.length / 2);
+			expect(cityLinkOffsets[ci] + cityLinkCounts[ci]).toBeLessThanOrEqual(cityLinks.length / 2);
 		}
-
-		// No duplicate destination indexes for the same origin city
-		let destSetsValid = true;
-		let cursor = 0;
-		for (let ci = 0; ci < cityLinkCounts.length; ci++) {
-			const seen = new Set<number>();
-			for (let k = 0; k < cityLinkCounts[ci]; k++) {
-				const dest = cityLinkDestinationIndexes[cursor + k];
-				if (seen.has(dest)) { destSetsValid = false; break; }
-				seen.add(dest);
-			}
-			if (!destSetsValid) break;
-			cursor += cityLinkCounts[ci];
-		}
-		expect(destSetsValid).toBe(true);
 
 		// Total link count consistency
 		expect(totalDeclared).toBe(cityLinkOffsets.reduce((max, _, i) => Math.max(max, cityLinkOffsets[i] + cityLinkCounts[i]), 0));
