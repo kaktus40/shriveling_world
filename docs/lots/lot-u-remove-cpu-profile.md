@@ -1,5 +1,9 @@
 # LOT U — Suppression du mode de benchmark de référence + Algorithmes d'intersection GPU
 
+Statut : **en cours**. Les implémentations GPU de base sont en place, mais il reste
+la validation bidirectional/exhaustive, la purge des benchmarks/tests CPU hérités
+et le nettoyage final des références documentaires.
+
 ## Contexte
 
 Le mode de benchmark de référence est supprimé du projet pour éviter les

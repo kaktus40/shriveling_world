@@ -267,10 +267,12 @@ Validation finale: `tests/unit/compute/raw-cones-lookup.test.ts`,
 
 Objectif: faire correspondre la doc à la nouvelle architecture une fois W7 stabilisé.
 
-- [ ] Mettre à jour `docs/lots/README.md` et les lots liés si la hiérarchie change.
-- [ ] Retirer les mentions d’un profil CPU applicatif dans la documentation.
-- [ ] Refléter la réserve hybride de `computeStaticTownPrecomputeCpu` dans les docs.
-- [ ] Finaliser les renvois doc après stabilisation du contrat `DynamicTownPrecompute`.
+- [x] Mettre à jour `docs/lots/README.md` et les lots liés si la hiérarchie change.
+- [x] Retirer les mentions d’un profil CPU applicatif dans la documentation.
+- [x] Refléter la réserve hybride de `computeStaticTownPrecomputeCpu` dans les docs.
+- [x] Finaliser les renvois doc après stabilisation du contrat `DynamicTownPrecompute`.
+
+Clôture W8: l'index des lots reflète désormais Lot W comme lot historique clos, et la documentation de replay/topologie pointe vers le contrat annuel `DynamicTownPrecompute` stabilisé.
 
 ## Dépendances
 
@@ -291,7 +293,7 @@ Objectif: faire correspondre la doc à la nouvelle architecture une fois W7 stab
 - [ ] Supprimer `src/lib/compute/cpu` du projet applicatif.
 - [ ] Déplacer/supprimer les helpers CPU de référence.
 - [ ] Refaire les benchmarks sur le chemin GPU.
-- [ ] Synchroniser la documentation.
+- [x] Synchroniser la documentation.
 
 ## Référence
 

@@ -1,6 +1,8 @@
 # Lot V — Framework de couches persistantes + courbes
 
-Statut : **à démarrer**. Absorbe le stub Lot V1 (`app-fluidity-rebuild-plan.md:698-710`).
+Statut : **en cours**. La base framework est déjà en place dans le code; il reste
+principalement les raffinements de replay/topology/reset, la vérification de
+non-allocation et quelques ajouts de contrat.
 
 Dépend de Lot T (pipeline cône) et Lot U (suppression du mode de référence). Lot R (unification
 compute ↔ rendu) est un prérequis terminé.
@@ -27,6 +29,17 @@ Refondre le rendu Babylon des pays, cônes, villes et courbes pour :
    **est** la ville). Le contrôleur cône gère les artefacts villes.
 6. **Framework commun** : une interface `PersistentLayerController` partagée par les
    quatre couches (pays, cônes+villes, courbes), réduisant la duplication.
+
+## Déjà livré dans le code
+
+- `RebuildTier = 'replay' | 'topology' | 'reset'`
+- `PersistentLayerController`
+- `rebuildMeshTopology(...)`
+- `createUpdatableTube(...)`
+- contrôleurs persistants pour les pays, les cônes et les courbes
+- `countrySettings` et les replay boundaries de topologie associées
+- propagation du replay boundary dans le viewport Babylon
+- `stabilityLimit` et `neighborLimit` branchés sur le replay cône
 
 ## Principes directeurs (sentinelles)
 

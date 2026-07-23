@@ -63,9 +63,10 @@ checks.
 
 ## Resumption Status
 
-The country pipeline is considered mature and is the only business branch
-currently rendered end to end. The cones and curves pipelines are not yet
-implemented in the runtime.
+ The country pipeline is considered mature and the cones and curves pipelines
+ are now implemented in the runtime. The remaining work is mostly replay/
+ topology tightening, parity cleanup, and keeping the documentation aligned with
+ the current code.
 
 Already in place:
 
@@ -75,6 +76,8 @@ Already in place:
 - country pipeline end to end: ingestion, preparation, geojson meshing, and a
   real `final-countries` GPU pass for both WebGPU and WebGL2, plus the
   reference path;
+- cone adapter and curve adapter are both present in the Babylon viewport and
+  consume the persistent replay boundary;
 - cone pipeline T2 has reduced parity coverage in Deno: `raw-cones` WebGPU vs
   WebGL2, `cone-intersections` WebGPU vs WebGL2, and the chained
   `raw-cones -> cone-intersections` path all pass on a reduced synthetic
@@ -87,19 +90,14 @@ Already in place:
 
 Not yet in place (the remaining work):
 
-- static-town is now wired into the runtime cone path, but the dynamic-town
-  reference path still needs the final GPU-oriented cleanup;
-- raw-cones stage (implemented for the cone pipeline, but not yet wired to the
-  final combined cone path);
-- cone-intersections stage (implemented for the cone pipeline, but still
-  awaiting the T3 final geometry fusion);
-- final-cones stage (reference placeholder only, not wired to GPU);
-- boundary raycast (partially present: tPays reference + GPU exist, `annualConeAlphaDictionaryByYear` missing);
-- final-curves and curve-geometry (reference placeholder only, not wired to GPU);
-- cone and curve Babylon adapters;
-- annual warming for cones and curves (a `WarmingOrchestrator` class exists
-  but is not instantiated);
-- backend-parity characterization tests (placeholders only).
+- finish tightening the replay/topology boundaries now that the runtime path is
+  wired end to end;
+- close the remaining benchmark/reference cleanup items that still mention the
+  historical CPU path;
+- finish the remaining parity and characterization checks for the cone and
+  curve pipelines where the docs still lag the code;
+- keep the project docs aligned with the current split between replay, topology,
+  and reset.
 
 Known defects to fix before extending (see Lot 0):
 
