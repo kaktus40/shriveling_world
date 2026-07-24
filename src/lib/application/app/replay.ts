@@ -9,7 +9,7 @@ import type { ReplayTaskScheduler } from '$lib/application/replay';
 
 /** Central replay gate for the application shell. */
 export interface AppReplayCoordinator {
-	request(input: ComputeInvalidationInput): void;
+	request(input: ComputeInvalidationInput): void | Promise<void>;
 	getDirtyStage(): ComputeStageName | undefined;
 	dispose(): void;
 }
@@ -36,6 +36,25 @@ export function createAppReplayCoordinator(
 	let disposed = false;
 	let scheduled = false;
 	let latestBoundary: ComputeReplayBoundary | undefined;
+	let requestVersion = 0;
+	let replayPromise: Promise<void> | null = null;
+	let replayResolve: (() => void) | null = null;
+
+	function ensureReplayPromise(): Promise<void> {
+		if (replayPromise) {
+			return replayPromise;
+		}
+		replayPromise = new Promise<void>((resolve) => {
+			replayResolve = resolve;
+		});
+		return replayPromise;
+	}
+
+	function settleReplayPromise(): void {
+		replayResolve?.();
+		replayResolve = null;
+		replayPromise = null;
+	}
 
 	function flush(): void {
 		if (disposed) {
@@ -50,9 +69,16 @@ export function createAppReplayCoordinator(
 			schedule();
 			return;
 		}
+		const runVersion = requestVersion;
 		const boundary = latestBoundary ?? resolveReplayBoundary({});
 		latestBoundary = undefined;
-		void Promise.resolve(run(boundary)).catch(() => undefined);
+		void Promise.resolve(run(boundary))
+			.catch(() => undefined)
+			.finally(() => {
+				if (!disposed && runVersion === requestVersion && !scheduled) {
+					settleReplayPromise();
+				}
+			});
 	}
 
 	function schedule(): void {
@@ -64,13 +90,15 @@ export function createAppReplayCoordinator(
 	}
 
 	return {
-		request(input: ComputeInvalidationInput): void {
+		request(input: ComputeInvalidationInput): Promise<void> | void {
 			if (disposed) {
-				return;
+				return Promise.resolve();
 			}
+			requestVersion += 1;
 			latestBoundary = resolveReplayBoundary(input);
 			session.markDirty(latestBoundary.stage);
 			schedule();
+			return ensureReplayPromise();
 		},
 		getDirtyStage(): ComputeStageName | undefined {
 			return session.getDirtyStage();

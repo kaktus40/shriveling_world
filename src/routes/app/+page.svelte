@@ -79,8 +79,13 @@
 	let datasetOptions = $state<AppDatasetOption[]>([]);
 	let activePanel = $state<'launch' | 'status' | 'cities' | 'countries' | 'cones' | 'curves' | null>(null);
 	let replayCoordinator: AppReplayCoordinator | null = null;
+	let rawConesPending = $state(false);
 	let appEvents: AppEventController | null = null;
 	let shellController = $state<AppShellController | null>(null);
+
+	function setRawConesPending(pending: boolean): void {
+		rawConesPending = pending;
+	}
 
 	function togglePanel(panel: NonNullable<typeof activePanel>): void {
 		activePanel = activePanel === panel ? null : panel;
@@ -151,7 +156,7 @@
 				coneSettings.update((s) => ({ ...s, visible }));
 			},
 			requestReplay: (input) => {
-				replayCoordinator?.request(input);
+				return replayCoordinator?.request(input);
 			},
 		});
 		(window as any).__appEvents = appEvents;
@@ -223,7 +228,7 @@
 				datasetSummary = summary;
 			},
 			requestReplay: (input) => {
-				replayCoordinator?.request(input);
+				return replayCoordinator?.request(input);
 			},
 		});
 		void loadDatasetCatalog(fetch)
@@ -272,7 +277,12 @@
 	/>
 </svelte:head>
 
-<main class="app-shell" aria-label="Application shell">
+	<main class="app-shell" aria-label="Application shell">
+	{#if rawConesPending && !loading}
+		<div class="replay-overlay" aria-hidden="true">
+			<div class="replay-card">Rebuilding the scene</div>
+		</div>
+	{/if}
 		<AppBabylonViewport
 			dataset={loadedDataset}
 			countryGeometries={loadedDataset?.countryGeometries ?? null}
@@ -289,7 +299,8 @@
 			projectionPercent={projectionPercent}
 			projectionStartSettings={projectionStartSettings}
 			projectionEndSettings={projectionEndSettings}
-	/>
+			onRawConesPendingChange={setRawConesPending}
+		/>
 
 	<AppYearRail
 		yearOptions={loadedDataset?.yearValues ?? []}
@@ -614,5 +625,26 @@
 
 	:global(body) {
 		overflow: hidden;
+	}
+
+	.replay-overlay {
+		position: fixed;
+		inset: 0;
+		z-index: 19;
+		display: grid;
+		place-items: center;
+		background: rgba(4, 10, 13, 0.16);
+		backdrop-filter: blur(14px) saturate(0.8);
+		pointer-events: all;
+	}
+
+	.replay-card {
+		padding: 0.8rem 1rem;
+		border-radius: 999px;
+		background: rgba(7, 14, 18, 0.72);
+		border: 1px solid rgba(136, 214, 210, 0.18);
+		color: #eaf7f7;
+		font-size: 0.85rem;
+		letter-spacing: 0.02em;
 	}
 </style>

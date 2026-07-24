@@ -16,3 +16,4 @@ export * from './cone-finalization';
 export * from './curve-settings';
 export * from './curve-finalization';
 export * from './curve-layer-controller';
+export * from './raw-cones-cache';

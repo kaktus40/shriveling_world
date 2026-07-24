@@ -22,7 +22,7 @@ export interface AppEventControllerState {
 	readonly setConeNeighborLimit: (limit: number) => void;
 	readonly setConeRestrictionMode: (mode: FinalConeRestrictionMode) => void;
 	readonly setConeVisible: (visible: boolean) => void;
-	readonly requestReplay: (input: Parameters<AppReplayCoordinator['request']>[0]) => void;
+	readonly requestReplay: (input: Parameters<AppReplayCoordinator['request']>[0]) => void | Promise<void>;
 }
 
 /** Centralized event handlers for the application shell. */

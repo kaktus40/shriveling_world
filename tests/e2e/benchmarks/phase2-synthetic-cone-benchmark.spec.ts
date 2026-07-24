@@ -52,7 +52,10 @@ test('benchmarks synthetic cone timings and cross-profile coherence', async ({ p
 	const syntheticFiles = readSyntheticDatasetFiles(SYNTHETIC_DATASET_DIR);
 	const generatedAtIso = new Date().toISOString();
 
-	await page.goto('/app');
+	await page.goto('/app', { waitUntil: 'domcontentloaded', timeout: 60_000 });
+	await expect(page.getByTestId('babylon-viewport')).toContainText('Scene ready: yes', {
+		timeout: 120_000,
+	});
 	const baseUrl = page.url();
 
 	const report = await page.evaluate(async ({ baseUrl, syntheticFiles, generatedAtIso, benchmarkYears, coneLengths, azimuthSampleCount, sectorCount, neighborLimit, attenuationRadians, restrictionMode }) => {
@@ -185,7 +188,7 @@ test('benchmarks synthetic cone timings and cross-profile coherence', async ({ p
 				const alphaPrecomputeMs = Math.round(performance.now() - alphaStartedAt);
 
 				const rawStartedAt = performance.now();
-				await engine.dispatchRawCones(staticTown, dynamicTown, coneLengthMeters, attenuationRadians);
+				const rawCones = await engine.dispatchRawCones(staticTown, dynamicTown, coneLengthMeters, attenuationRadians);
 				const rawConesMs = Math.round(performance.now() - rawStartedAt);
 				const rawConesResources = (engine as any).rawConesResources;
 				if (profile === 'webgpu') {
@@ -203,7 +206,7 @@ test('benchmarks synthetic cone timings and cross-profile coherence', async ({ p
 						throw new Error('WebGL2 raw-cones resources still expose citiesDictTexture');
 					}
 				}
-				const rawCones = await readRawRim(profile, engine, gl);
+				const rawRim = await readRawRim(profile, engine, gl);
 
 				const intersectionsStartedAt = performance.now();
 				await engine.dispatchConeIntersections(cityMatrices, undefined, staticTown.overlapCandidates, staticTown.overlapCandidateCounts, compactPairInvariants, { readback: false });
@@ -241,12 +244,12 @@ test('benchmarks synthetic cone timings and cross-profile coherence', async ({ p
 					algorithm,
 					stabilityLimit,
 					stageDurations: { alphaPrecomputeMs, rawConesMs, intersectionsMs, finalConesMs, totalMs },
-					rawConeCount: rawCones.length,
+					rawConeCount: rawCones.rawConeRimEcef.length,
 					intersectionCount: intersections.tCones.length,
 					finalGeometryCount: finalOutput.finalConeGeometry.length,
 				};
 
-				return { run, rawCones, intersections, finalOutput };
+				return { run, rawCones: rawRim, intersections, finalOutput };
 			} finally {
 				handle?.dispose();
 				canvas.remove();
@@ -255,13 +258,13 @@ test('benchmarks synthetic cone timings and cross-profile coherence', async ({ p
 
 		for (const year of selectedYears) {
 			for (const coneLengthMeters of coneLengths as number[]) {
-				const recordsByProfile: Record<'webgl2' | 'webgpu', Array<{
-					algorithm: 'bidirectional' | 'exhaustive';
-					stabilityLimit: number;
-					rawCones: Float32Array;
-					intersections: { tCones: Float32Array; winningNeighborCityIndexes?: Uint32Array; winningFaceIndexes?: Uint32Array; testedFaceCounts?: Uint32Array };
-					finalOutput: { finalConeGeometry: Float32Array; finalConeUvs: Float32Array };
-				}>> = { webgl2: [], webgpu: [] };
+			const recordsByProfile: Record<'webgl2' | 'webgpu', Array<{
+				algorithm: 'bidirectional' | 'exhaustive';
+				stabilityLimit: number;
+				rawCones: { rawConeRimEcef: Float32Array };
+				intersections: { tCones: Float32Array; winningNeighborCityIndexes?: Uint32Array; winningFaceIndexes?: Uint32Array; testedFaceCounts?: Uint32Array };
+				finalOutput: { finalConeGeometry: Float32Array; finalConeUvs: Float32Array };
+			}>> = { webgl2: [], webgpu: [] };
 
 			for (const profile of ['webgl2', 'webgpu'] as const) {
 				for (const algorithm of ['bidirectional', 'exhaustive'] as const) {
@@ -358,7 +361,7 @@ test('benchmarks synthetic cone timings and cross-profile coherence', async ({ p
 				const webgl2Raw = recordsByProfile.webgl2.find((record) => record.algorithm === 'bidirectional' && record.stabilityLimit === 32);
 				const webgpuRaw = recordsByProfile.webgpu.find((record) => record.algorithm === 'bidirectional' && record.stabilityLimit === 32);
 				if (webgl2Raw && webgpuRaw) {
-					const sharedRawLength = Math.min(webgl2Raw.rawCones.length, webgpuRaw.rawCones.length);
+					const sharedRawLength = Math.min(webgl2Raw.rawCones.rawConeRimEcef.length, webgpuRaw.rawCones.rawConeRimEcef.length);
 					comparisons.push({
 						kind: 'profile',
 						stage: 'raw-cones',
@@ -371,8 +374,8 @@ test('benchmarks synthetic cone timings and cross-profile coherence', async ({ p
 						stabilityLimit: webgl2Raw.stabilityLimit,
 						otherStabilityLimit: webgpuRaw.stabilityLimit,
 						stats: helpers.compareNumericArrays(
-							webgl2Raw.rawCones.subarray(0, sharedRawLength),
-							webgpuRaw.rawCones.subarray(0, sharedRawLength),
+							webgl2Raw.rawCones.rawConeRimEcef.subarray(0, sharedRawLength),
+							webgpuRaw.rawCones.rawConeRimEcef.subarray(0, sharedRawLength),
 						),
 					});
 				}

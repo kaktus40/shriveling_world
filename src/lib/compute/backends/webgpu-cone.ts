@@ -12,6 +12,7 @@ import type {
 	TpaysDispatchInput,
 } from './cone-compute-backend';
 import type { CombinedRawFinalInputUniforms } from '../shared/final-cone-geometry';
+import { buildRawConePrecompute } from '../shared/raw-cone-precompute';
 import {
 	buildConeRawUniformBlock,
 	computeCiseledConeBufferByteLength,
@@ -24,7 +25,7 @@ import {
 	buildConeIntersectionUniformBlock,
 	buildCombinedRawFinalUniformBlock,
 } from '../shared/final-cone-geometry';
-import { computeDynamicTownLinkLookupTables, type DynamicTownPrecompute, type StaticTownPrecompute } from '$lib/domain/precompute';
+import { computeDynamicTownLinkLookupTables, type DynamicTownPrecompute, type RawConePrecompute, type StaticTownPrecompute } from '$lib/domain/precompute';
 import type { PreparedDataset } from '$lib/domain/data';
 import { computeStaticTownPrecomputeWithWebGpu } from './static-town-runtime';
 
@@ -313,7 +314,7 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 		dynamicTown: DynamicTownPrecompute,
 		coneLengthMeters: number,
 		attenuationRadians?: number,
-	): Promise<void> {
+	): Promise<RawConePrecompute> {
 		const r = this.rawConesResources;
 		if (!r) throw new Error('Raw-cones GPU engine not prepared');
 		const cs = r.computeShader;
@@ -346,6 +347,17 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 			throw new Error('WebGPU raw-cones dispatch failed');
 		}
 		await this.waitForGpuQueue();
+
+		const rawRimByteLength = cityCount * r.azimuthSampleCount * 4 * Float32Array.BYTES_PER_ELEMENT;
+		const data = await this.readStorageBuffer(r.outputRawRimStorage, rawRimByteLength);
+		return buildRawConePrecompute({
+			cityCount,
+			azimuthSampleCount: r.azimuthSampleCount,
+			coneLengthMeters,
+			attenuationRadians,
+			roadAlpha: dynamicTown.roadAlpha,
+			rawConeRimEcef: new Float32Array(data, 0, cityCount * r.azimuthSampleCount * 4),
+		});
 	}
 
 
@@ -477,7 +489,7 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 		r.candidateCountsStorage.update(overlapCandidateCounts);
 		r.invariantsStorage.update(cityPairInvariants);
 
-		const sharedRawCones = this.rawConesResources
+		const sharedRawCones = !rawRimEcef && this.rawConesResources
 			&& this.rawConesResources.cityCount === r.cityCount
 			&& this.rawConesResources.azimuthSampleCount === r.azimuthSampleCount
 			? this.rawConesResources
@@ -725,7 +737,7 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 		const rayCount = r.cityCount * r.azimuthSampleCount;
 		const cs = r.computeShader;
 
-		const sharedRawCones = this.rawConesResources
+		const sharedRawCones = !rawRimEcef && this.rawConesResources
 			&& this.rawConesResources.cityCount === r.cityCount
 			&& this.rawConesResources.azimuthSampleCount === r.azimuthSampleCount
 			? this.rawConesResources

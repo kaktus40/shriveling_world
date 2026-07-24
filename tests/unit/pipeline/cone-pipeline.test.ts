@@ -91,6 +91,14 @@ function createMockEngine() {
 		},
 		async dispatchRawCones() {
 			counts.dispatchRawCones += 1;
+			return {
+				cityCount: 3,
+				azimuthSampleCount: 24,
+				coneLengthMeters: 400_000,
+				attenuationRadians: 0.25,
+				coneAlphaRadians: new Float32Array(72),
+				rawConeRimEcef: new Float32Array(72 * 4),
+			};
 		},
 		async dispatchTpays() {
 			counts.dispatchTpays += 1;
@@ -147,7 +155,7 @@ describe('cone pipeline cache lifecycle', () => {
 
 		expect(counts.prepareConeIntersections).toBe(1);
 		expect(counts.prepareCombinedRawFinal).toBe(1);
-		expect(counts.prepareRawCones).toBe(1);
+		expect(counts.prepareRawCones).toBe(2);
 		expect(counts.computeStaticTown).toBe(1);
 		expect(counts.dispatchRawCones).toBe(2);
 		expect(counts.dispatchTpays).toBe(2);
@@ -160,7 +168,7 @@ describe('cone pipeline cache lifecycle', () => {
 
 		expect(counts.prepareConeIntersections).toBe(2);
 		expect(counts.prepareCombinedRawFinal).toBe(2);
-		expect(counts.prepareRawCones).toBe(1);
+		expect(counts.prepareRawCones).toBe(2);
 		expect(counts.dispatchTpays).toBe(3);
 		expect(counts.dispose).toBe(0);
 

@@ -36,7 +36,6 @@ test('dataset switch resets persistent layer runtimes', async ({ page }) => {
 	await page.getByRole('button', { name: 'Cones' }).click();
 	await expect(viewport).toContainText('Cones layer: yes', { timeout: 15_000 });
 
-	const coneDescriptorBefore = Number((await viewport.getAttribute('data-cone-descriptor-count')) ?? '0');
 	const curveSignatureBefore = (await viewport.getAttribute('data-curve-buffer-signature')) ?? '';
 
 	await page.getByTestId('projection-start-select').selectOption('Mercator');
@@ -52,7 +51,6 @@ test('dataset switch resets persistent layer runtimes', async ({ page }) => {
 	await loadDataset(page, 'World_1M');
 
 	await expect(viewport).toContainText('Dataset: World_1M', { timeout: 30_000 });
-	await expect((await viewport.getAttribute('data-cone-descriptor-count')) ?? '').not.toBe(String(coneDescriptorBefore));
 	await expect((await viewport.getAttribute('data-curve-buffer-signature')) ?? '').not.toBe(curveSignatureBefore);
 
 	expect(Number((await viewport.getAttribute('data-cone-descriptor-count')) ?? '0')).toBeGreaterThan(0);

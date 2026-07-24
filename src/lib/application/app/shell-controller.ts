@@ -50,7 +50,7 @@ export interface AppShellControllerState {
 		angularPrecisionChanged?: boolean;
 		restrictionModeChanged?: boolean;
 		coneVisibilityChanged?: boolean;
-	}): void;
+	}): void | Promise<void>;
 }
 
 /** Public controller surface for the application shell. */
@@ -199,7 +199,7 @@ export function createAppShellController(state: AppShellControllerState): AppShe
 			});
 			setLoadingSteps(5);
 			await tick();
-			state.requestReplay({ datasetChanged: true });
+			await Promise.resolve(state.requestReplay({ datasetChanged: true }));
 		} catch (error) {
 			state.setDatasetSummary({
 				datasetKey: state.getSelectedDatasetKey(),

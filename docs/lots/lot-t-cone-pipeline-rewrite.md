@@ -15,6 +15,12 @@ Refondre le pipeline de rendu des cônes pour :
 9. **Prévoir la non-régression** via tests e2e Playwright et benchmarks dédiés.
 10. **Maintenir `tPays`, `tCones` et `rawConeRimEcef` GPU-résidents** tant que l'année ne change pas — supprime les readbacks inutiles entre T1, T2 et T3.
 
+## État réel
+
+- T1, T2 et T3 sont déjà livrés dans le code.
+- Le pipeline runtime utilise déjà la voie unifiée `combined-raw-final` avec `userScale` et `stabilityLimit` branchés.
+- Le travail restant ici est surtout de la validation, du nettoyage et de la mise à jour documentaire.
+
 ## Principes directeurs (sentinelles)
 
 - **tPays** : sentinelle = demi-périmètre terrestre (~20 000 km) si pas d'intersection. Cette valeur est naturellement écartée par `min()` dans la restriction effective.
@@ -26,11 +32,11 @@ Refondre le pipeline de rendu des cônes pour :
 
 - [ ] Définir le test e2e réduit de parité `country-ray-cast` (chemin de référence vs WebGL2/WebGPU).
 - [ ] Définir le test e2e `app-cone-pipeline` sur dataset réduit avec visibilité des cônes par défaut.
-- [ ] Conserver les benchmarks dédiés `tests/e2e/benchmarks/cone-benchmark.spec.ts` (BENCH-1) et `tests/e2e/benchmarks/phase2-synthetic-cone-benchmark.spec.ts` (BENCH-2).
-- [ ] Supprimer les benchmarks obsolètes : `cone-intersection-scaling-benchmark.spec.ts` (BENCH-3), `cone-intersections-probe.spec.ts` (BENCH-4), `app-profile-benchmark.spec.ts` (BENCH-5).
-- [ ] Vérifier : `npm run test:e2e` passe.
-- [ ] Vérifier : `npm run benchmark:e2e` passe.
-- [ ] Vérifier : `npm test` passe.
+- [ ] Le benchmark actif est `tests/e2e/benchmarks/phase2-synthetic-cone-benchmark.spec.ts`.
+- [ ] Les anciens BENCH-1/3/4/5 ne sont plus présents dans le repo.
+- [x] Vérifier : `npm run test:e2e` passe.
+- [x] Vérifier : `npm run benchmark:e2e` avec `RUN_PHASE2_SYNTHETIC_BENCHMARK=1` et timeout long.
+- [x] Vérifier : `npm test` avec le benchmark long.
 
 ### T1 — tPays + dictionnaire annuel des alphas (Étape 2)
 
@@ -46,7 +52,7 @@ Refondre le pipeline de rendu des cônes pour :
 - [x] Implémenter le backend WebGL2 `webgl2-country-ray-cast.ts`
 - [x] Écrire le test de parité e2e (`tests/e2e/country-ray-cast-parity.spec.ts`)
 - [x] Vérifier : `npm run test:units` passe
-- [ ] Vérifier : `npm run test:e2e` passe (profil chrome)
+- [x] Vérifier : `npm run test:e2e` passe (profil chrome)
 - [x] Vérifier : `npm run benchmark:e2e` passe pour le reporting app-level (benchmark dédié existant)
 - [x] Vérifier : `npm run validate` passe
 - [ ] Commit `feat(lot-t1): add tPays and annual alpha dictionary` (bloqué par le dictionnaire manquant)
@@ -83,7 +89,7 @@ Refondre le pipeline de rendu des cônes pour :
 
 ### T3 — Shader final unique (Étape 3)
 
-**Statut :** prochaine phase après stabilisation T2. Objectif = créer un shader final unique qui consomme `rawConeRimEcef` (GPU-résident depuis T2), applique la restriction effective (`tPays` + `tCones`), projette et produit les UVs. Fermer la cascade A/B/C/D.
+**Statut :** livré dans le code. Le chemin final unique consomme déjà `rawConeRimEcef`, applique la restriction effective (`tPays` + `tCones`), projette et produit les UVs.
 
 **Intention T3 :**
 - consommer `rawConeRimEcef` depuis le buffer de sortie de T2 (pas de recalcul) ;

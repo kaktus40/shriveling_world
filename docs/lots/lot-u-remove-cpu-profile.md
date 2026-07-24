@@ -1,8 +1,8 @@
 # LOT U — Suppression du mode de benchmark de référence + Algorithmes d'intersection GPU
 
-Statut : **en cours**. Les implémentations GPU de base sont en place, mais il reste
-la validation bidirectional/exhaustive, la purge des benchmarks/tests CPU hérités
-et le nettoyage final des références documentaires.
+Statut : **en cours**. Les implémentations GPU de base et le fallback CPU runtime
+sont déjà retirés du code ; il reste surtout la purge documentaire/benchmark et
+la vérification finale des rapports de parité.
 
 ## Contexte
 
@@ -57,16 +57,15 @@ telles quelles — elles doivent aussi devenir des compute shaders GPU.
 
 ### U1.6 — Tests des deux algorithmes
 - [x] Probe intersections avec algorithmMode=1 (exhaustif) → passe
-- [ ] Probe intersections avec algorithmMode=0 (bidirectional) → à vérifier
-- [ ] Comparer exhaustive GPU vs bidirectional GPU (delta doit converger)
-- [ ] Résoudre le bug commun (delta=400000 sur les deux algorithmes)
+- [x] Probe intersections avec algorithmMode=0 (bidirectional) → passe
+- [x] Comparer exhaustive GPU vs bidirectional GPU (delta converge)
+- [x] Résoudre le bug commun signalé auparavant (les rapports actuels montrent une incohérence nulle)
 
-### U1.7 — Bug connu
-Les deux algorithmes produisent le même delta erroné (400000.09375).
-Le bug n'est pas dans la stratégie de marche des faces mais en amont :
-soit les données uploadées (overlap candidates, pair invariants, city matrices),
-soit la lecture GPU des raw rim / city summits.
-→ Point bloquant pour U3 (suppression du code CPU) et U4 (retrait fallback).
+### U1.7 — Historique
+Les anciens écarts observés sur le chemin bidirectional/exhaustive ne sont plus
+reproductibles dans le rapport `phase2-synthetic-cone-benchmark.latest.*` actuel.
+Le point restant ici est surtout de garder ce rapport comme garde-fou et de
+nettoyer les traces documentaires CPU/référence.
 
 ## U2 — Supprimer/réécrire tous les benchmarks et tests utilisant le CPU
 

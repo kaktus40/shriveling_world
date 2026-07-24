@@ -1,6 +1,7 @@
 # Lots Documentation Index
 
 ## TL;DR
+- `lot-x-raw-cones-cache.md` is the next active lot for the raw-cones cache.
 - `lot-t-cone-pipeline-rewrite.md` is the canonical active lot for the cone pipeline.
 - `README.md` points to the current active and historical lots.
 
@@ -8,6 +9,7 @@ This folder contains implementation lots, delivery plans, and acceptance checkli
 
 ## Active Lots
 
+- [Lot X — Cache CPU des raw-cones](lot-x-raw-cones-cache.md)
 - [Lot T — Cone Pipeline Rewrite](lot-t-cone-pipeline-rewrite.md)
 - [Lot U — Suppression du mode de référence](lot-u-remove-cpu-profile.md)
 - [Lot S — Scientific Dataset Enrichment Rewrite Checklist](scientific-dataset-enrichment-todolist.md) _(terminé)_

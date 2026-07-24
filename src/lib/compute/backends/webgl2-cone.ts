@@ -7,7 +7,9 @@ import type {
 	TpaysDispatchInput,
 } from './cone-compute-backend';
 import type { CombinedRawFinalInputUniforms } from '../shared/final-cone-geometry';
+import { buildRawConePrecompute } from '../shared/raw-cone-precompute';
 import { computeDynamicTownLinkLookupTables } from '$lib/domain/precompute';
+import type { RawConePrecompute } from '$lib/domain/precompute';
 import {
 	buildConeRawUniformBlock,
 	buildConeIntersectionUniformBlock,
@@ -25,6 +27,7 @@ import {
 	createWebGl2FullscreenQuadBuffer,
 	createWebGl2VertexArray,
 	ensureWebGl2FloatRenderTargets,
+	readBackWebGl2Float32Texture,
 	createWebGl2UintTexture2D,
 } from '$lib/compute/webgl2/pass-utils';
 import type { DynamicTownPrecompute, StaticTownPrecompute } from '$lib/domain/precompute';
@@ -212,7 +215,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		dynamicTown: DynamicTownPrecompute,
 		coneLengthMeters: number,
 		attenuationRadians?: number,
-	): Promise<void> {
+	): Promise<RawConePrecompute> {
 		const r = this.rawConesResources;
 		if (!r) throw new Error('Raw-cones GPU engine not prepared');
 		const gl = this.gl;
@@ -304,6 +307,15 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.drawArrays(gl.TRIANGLES, 0, 3);
 		gl.bindVertexArray(null);
 		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+		return buildRawConePrecompute({
+			cityCount,
+			azimuthSampleCount: r.azimuthSampleCount,
+			coneLengthMeters,
+			attenuationRadians,
+			roadAlpha: dynamicTown.roadAlpha,
+			rawConeRimEcef: readBackWebGl2Float32Texture(gl, r.framebuffer, 0, r.rawRimTextureWidth, r.rawRimTextureHeight).subarray(0, cityCount * r.azimuthSampleCount * 4),
+		});
 	}
 
 	async dispatchTpays(input: TpaysDispatchInput): Promise<Float32Array> {
@@ -513,12 +525,12 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		const gl = this.gl;
 
 		const rayCount = r.cityCount * r.azimuthSampleCount;
-		const sharedRawCones = this.rawConesResources
+		const sharedRawCones = !rawRimEcef && this.rawConesResources
 			&& this.rawConesResources.cityCount === r.cityCount
 			&& this.rawConesResources.azimuthSampleCount === r.azimuthSampleCount
 			? this.rawConesResources
 			: null;
-		const sharedRawTexture = sharedRawCones?.rawRimTexture ?? null;
+		const sharedRawTexture = rawRimEcef ? null : sharedRawCones?.rawRimTexture ?? null;
 		const rawRimTexWidth = sharedRawCones?.rawRimTextureWidth
 			?? Math.min(Math.max(rayCount, 1), gl.getParameter(gl.MAX_TEXTURE_SIZE));
 		const rawRimTexHeight = sharedRawCones?.rawRimTextureHeight
@@ -820,18 +832,15 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 			throw new Error(`dispatchCombinedRawFinal expected ${name} to be an ArrayBufferView`);
 		};
 
-		const sharedRawCones = this.rawConesResources
+		const sharedRawCones = !rawRimEcef && this.rawConesResources
 			&& this.rawConesResources.cityCount === r.cityCount
 			&& this.rawConesResources.azimuthSampleCount === r.azimuthSampleCount
 			? this.rawConesResources
 			: null;
-		const rawTexture = sharedRawCones?.rawRimTexture ?? r.rawRimTexture;
-		const rawTextureWidth = sharedRawCones?.rawRimTextureWidth ?? r.rawRimTextureWidth;
-		const rawTextureHeight = sharedRawCones?.rawRimTextureHeight ?? r.rawRimTextureHeight;
-		if (!sharedRawCones) {
-			if (!rawRimEcef) {
-				throw new Error('Combined raw-final GPU engine needs raw rim data or a prepared raw-cones stage');
-			}
+		const rawTexture = rawRimEcef ? r.rawRimTexture : sharedRawCones?.rawRimTexture ?? r.rawRimTexture;
+		const rawTextureWidth = rawRimEcef ? r.rawRimTextureWidth : sharedRawCones?.rawRimTextureWidth ?? r.rawRimTextureWidth;
+		const rawTextureHeight = rawRimEcef ? r.rawRimTextureHeight : sharedRawCones?.rawRimTextureHeight ?? r.rawRimTextureHeight;
+		if (rawRimEcef) {
 			const rawRimData = rawRimEcef;
 			gl.bindTexture(gl.TEXTURE_2D, rawTexture);
 			gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
@@ -849,6 +858,8 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 				})();
 			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, rawTextureWidth, rawTextureHeight, 0, gl.RGBA, gl.FLOAT, padded);
 			gl.bindTexture(gl.TEXTURE_2D, null);
+		} else if (!sharedRawCones) {
+			throw new Error('Combined raw-final GPU engine needs raw rim data or a prepared raw-cones stage');
 		}
 		gl.bindBuffer(gl.ARRAY_BUFFER, r.tPaysBuffer);
 		gl.bufferSubData(gl.ARRAY_BUFFER, 0, toArrayBuffer(tPays, 'tPays'));

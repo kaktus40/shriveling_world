@@ -1,4 +1,5 @@
 import type { CombinedRawFinalInputUniforms } from '../shared/final-cone-geometry';
+import type { RawConePrecompute } from '$lib/domain/precompute';
 import type { DynamicTownPrecompute, StaticTownPrecompute } from '$lib/domain/precompute';
 import type { PreparedDataset } from '$lib/domain/data';
 
@@ -53,7 +54,7 @@ export interface ConeIntersectionDispatchOptions {
 		dynamicTown: DynamicTownPrecompute,
 		coneLengthMeters: number,
 		attenuationRadians?: number,
-	): Promise<void>;
+	): Promise<RawConePrecompute>;
 
 	dispatchTpays(input: TpaysDispatchInput): Promise<Float32Array>;
 

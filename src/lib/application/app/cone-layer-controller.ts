@@ -179,6 +179,7 @@ export interface ConeLayerBuildDescriptor {
 	readonly projectionEndSettings: ProjectionSettings;
 	readonly citySettings: CitySettings;
 	readonly coneGpuEngine: ConeGpuEngine | null;
+	readonly onRawConesPendingChange?: (pending: boolean) => void;
 }
 
 export type ConeLayerReplayInput = ConeLayerBuildDescriptor;
@@ -320,6 +321,7 @@ export function createConeLayerController(scene: Scene): ConeLayerController {
 				projectionPercent: descriptor.projectionPercent,
 				projectionStartSettings: descriptor.projectionStartSettings,
 				projectionEndSettings: descriptor.projectionEndSettings,
+				onRawConesPendingChange: descriptor.onRawConesPendingChange,
 			}, descriptor.coneGpuEngine);
 		} catch (error) {
 			console.warn(`Cone compute failed during ${phase}, using fallback descriptors`, error);
