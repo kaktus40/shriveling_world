@@ -303,7 +303,10 @@ Couverture e2e associée : `tests/e2e/app-cone-pipeline.spec.ts`,
 
 ### V5 — Port courbes (absorbe l'ancien Lot V1)
 
-**Fichiers nouveaux** :
+Statut : **livré**. Le pipeline de courbes existe déjà dans le code; cette section
+sert de référence documentaire et d'acceptance, pas de plan d'implémentation.
+
+**Fichiers concernés** :
 - `src/lib/compute/kernels/curve-geometry/webgpu.wgsl`
 - `src/lib/compute/kernels/curve-geometry/webgl2.vert`
 - `src/lib/application/app/curve-finalization.ts`
@@ -385,7 +388,7 @@ Couverture e2e associée : `tests/e2e/app-cone-pipeline.spec.ts`,
 | `app-country-density.spec.ts` (nouveau) | Densité Fibonacci change → tier topology (VertexBuffers recréés, Mesh persiste) | `tests/e2e/app-country-density.spec.ts` |
 | `app-cone-pipeline.spec.ts` étendu | angularPrecision change → topology rebuild compté, pas reset | `tests/e2e/app-cone-pipeline.spec.ts` |
 | `app-cone-city-artifacts.spec.ts` (nouveau) | Villes dérivées des apex cônes ; marqueurs visibles même cônes cachés | `tests/e2e/app-cone-city-artifacts.spec.ts` |
-| `app-curve-rendering.spec.ts` | Dataset → courbes visibles → projection → positions évoluent → dataset change → reset | `tests/e2e/app-curve-rendering.spec.ts` (nouveau) |
+| `app-curve-rendering.spec.ts` | Dataset → courbes visibles → projection → positions évoluent → dataset change → reset | `tests/e2e/app-curve-rendering.spec.ts` |
 | Test fuite GPU | Compter `gl.createBuffer` / `gl.deleteBuffer` sur 10 replays — ratio ≈ 1:1 (build = N buffers, 10 replays = 0 nouveaux) | `tests/e2e/` ou `tests/unit/` |
 
 - [ ] Écrire `layer-runtime.test.ts`.
@@ -398,7 +401,7 @@ Couverture e2e associée : `tests/e2e/app-cone-pipeline.spec.ts`,
 - [ ] Écrire `app-cone-city-artifacts.spec.ts` : charger dataset → marqueurs villes
       visibles aux apex cônes → cacher cônes (`$coneSettings.visible = false`) →
       marqueurs villes toujours visibles (fallback projection directe).
-- [ ] Écrire `app-curve-rendering.spec.ts`.
+- [x] `app-curve-rendering.spec.ts`.
 - [ ] Écrire le test de fuite GPU (comptage buffers).
 
 ## Sentinelles d'acceptance
