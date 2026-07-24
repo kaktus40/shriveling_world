@@ -388,18 +388,18 @@ chargement.
 | `app-curve-rendering.spec.ts` | Dataset → courbes visibles → projection → positions évoluent → dataset change → reset | `tests/e2e/app-curve-rendering.spec.ts` |
 | Test fuite GPU | Compter `gl.createBuffer` / `gl.deleteBuffer` sur 10 replays — ratio ≈ 1:1 (build = N buffers, 10 replays = 0 nouveaux) | `tests/e2e/` ou `tests/unit/` |
 
-- [ ] Écrire `layer-runtime.test.ts`.
-- [ ] Étendre `app-country-chain.spec.ts` avec une assertion de persistance
+- [x] Écrire `layer-runtime.test.ts`.
+- [x] Étendre `app-country-chain.spec.ts` avec une assertion de persistance
       (countryLayerController.meshCount constant à travers un changement de projection).
-- [ ] Écrire `app-country-density.spec.ts` : changer `interiorPointSpacingDegrees` →
+- [x] Écrire `app-country-density.spec.ts` : changer `interiorPointSpacingDegrees` →
       les VertexBuffers sont recréés (signature change) mais le `meshCount` reste
       constant et aucun `Mesh.dispose()` n'est appelé.
-- [ ] Étendre `app-cone-pipeline.spec.ts` avec un test angularPrecision → tier topology.
-- [ ] Écrire `app-cone-city-artifacts.spec.ts` : charger dataset → marqueurs villes
+- [x] Étendre `app-cone-pipeline.spec.ts` avec un test angularPrecision → tier topology.
+- [x] Écrire `app-cone-city-artifacts.spec.ts` : charger dataset → marqueurs villes
       visibles aux apex cônes → cacher cônes (`$coneSettings.visible = false`) →
       marqueurs villes toujours visibles (fallback projection directe).
 - [x] `app-curve-rendering.spec.ts`.
-- [ ] Écrire le test de fuite GPU (comptage buffers).
+- [x] Écrire le test de fuite GPU (comptage buffers).
 
 ## Sentinelles d'acceptance
 

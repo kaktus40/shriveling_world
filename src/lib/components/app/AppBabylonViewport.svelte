@@ -689,6 +689,11 @@
 			return;
 		}
 
+		if (boundary.reason === 'display' && boundary.stage === 'final-countries') {
+			await buildOrRefreshCountryLayer(dataset, false);
+			return;
+		}
+
 		if (boundary.reason === 'year') {
 			await buildOrRefreshConeLayer();
 			await buildOrRefreshCurveLayer();
@@ -904,10 +909,15 @@
 	data-testid="babylon-viewport"
 	data-country-replay-count={countryReplayCount}
 	data-country-buffer-signature={lastCountryBufferSignature ?? ''}
+	data-country-mesh-count={countryController?.meshCount ?? 0}
 	data-curve-replay-count={curveReplayCount}
 	data-curve-buffer-signature={lastCurveBufferSignature ?? ''}
+	data-cone-buffer-signature={lastConeReplaySignature ?? ''}
 	data-cone-replay-count={coneReplayCount}
 	data-cone-descriptor-count={coneDescriptorCount}
+	data-cone-mesh-count={coneLayerController?.meshCount ?? 0}
+	data-city-mesh-count={coneLayerController?.cityMeshCount ?? 0}
+	data-rendered-city-count={renderedCityCount}
 >
 	<header class="viewport-header">
 		<div>

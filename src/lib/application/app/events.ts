@@ -16,6 +16,7 @@ export interface AppEventControllerState {
 	readonly setProjectionEndSettings: (settings: ProjectionSettings) => void;
 	readonly setCountryMaterialOpacityPercent: (percent: number) => void;
 	readonly setCountryExtrusionPercent: (percent: number) => void;
+	readonly setCountryInteriorPointSpacingDegrees: (degrees: number) => void;
 	readonly setConeAngularPrecision: (precision: number) => void;
 	readonly setConeStabilityLimit: (limit: number) => void;
 	readonly setConeNeighborLimit: (limit: number) => void;
@@ -36,6 +37,7 @@ export interface AppEventController {
 	readonly setProjectionEndSettings: (settings: ProjectionSettings) => void;
 	readonly setCountryMaterialOpacityPercent: (percent: number) => void;
 	readonly setCountryExtrusionPercent: (percent: number) => void;
+	readonly setCountryInteriorPointSpacingDegrees: (degrees: number) => void;
 	readonly setConeAngularPrecision: (precision: number) => void;
 	readonly setConeStabilityLimit: (limit: number) => void;
 	readonly setConeNeighborLimit: (limit: number) => void;
@@ -89,6 +91,10 @@ export function createAppEventController(state: AppEventControllerState): AppEve
 		setCountryExtrusionPercent(percent: number): void {
 			state.setCountryExtrusionPercent(percent);
 			state.requestReplay({ countryExtrusionChanged: true });
+		},
+		setCountryInteriorPointSpacingDegrees(degrees: number): void {
+			state.setCountryInteriorPointSpacingDegrees(degrees);
+			state.requestReplay({ countryDensityChanged: true });
 		},
 		setConeAngularPrecision(precision: number): void {
 			state.setConeAngularPrecision(precision);

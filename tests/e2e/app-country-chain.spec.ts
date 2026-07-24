@@ -31,6 +31,10 @@ async function extractCountryReplayCount(page: Page): Promise<number> {
 	return Number((await page.getByTestId('babylon-viewport').getAttribute('data-country-replay-count')) ?? '0');
 }
 
+async function extractCountryMeshCount(page: Page): Promise<number> {
+	return Number((await page.getByTestId('babylon-viewport').getAttribute('data-country-mesh-count')) ?? '0');
+}
+
 test('replays country shaders when projection and extrusion change', async ({ page }) => {
 	test.setTimeout(120_000);
 
@@ -42,6 +46,7 @@ test('replays country shaders when projection and extrusion change', async ({ pa
 		.not.toBe('');
 	const initialSignature = await extractCountrySignature(page);
 	const initialReplayCount = await extractCountryReplayCount(page);
+	const initialMeshCount = await extractCountryMeshCount(page);
 
 	await page.getByTestId('projection-start-select').selectOption('Mercator');
 	await page.getByTestId('projection-end-select').selectOption('Winkel');
@@ -60,8 +65,10 @@ test('replays country shaders when projection and extrusion change', async ({ pa
 	await expect(viewport).toContainText('Mercator → Winkel Tripel at 40%');
 	const projectionReplayCount = await extractCountryReplayCount(page);
 	const projectionSignature = await extractCountrySignature(page);
+	const projectionMeshCount = await extractCountryMeshCount(page);
 	expect(projectionSignature).not.toBe('');
 	expect(projectionSignature).not.toBe(initialSignature);
+	expect(projectionMeshCount).toBe(initialMeshCount);
 
 	await page.getByRole('button', { name: 'Countries', exact: true }).click();
 	await expect(page.locator('section[aria-label="Country controls"]')).toBeVisible();

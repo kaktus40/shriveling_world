@@ -31,6 +31,10 @@ async function coneDescriptorCount(page: Page): Promise<number> {
 	return Number((await page.getByTestId('babylon-viewport').getAttribute('data-cone-descriptor-count')) ?? '0');
 }
 
+async function coneSignature(page: Page): Promise<string> {
+	return (await page.getByTestId('babylon-viewport').getAttribute('data-cone-buffer-signature')) ?? '';
+}
+
 test('cone pipeline runs and responds to year and projection changes', async ({ page }) => {
 	await loadReducedDataset(page);
 
@@ -75,6 +79,20 @@ test('cone pipeline runs and responds to year and projection changes', async ({ 
 
 	const afterProjectionCount = await coneDescriptorCount(page);
 	expect(afterProjectionCount).toBeGreaterThan(0);
+	expect(await coneSignature(page)).not.toBe('');
+
+	await page.getByRole('button', { name: 'Cones' }).click();
+	await expect(page.locator('section[aria-label="Cone settings"]')).toBeVisible();
+
+	const replayBeforeAngularPrecision = await coneReplayCount(page);
+	const signatureBeforeAngularPrecision = await coneSignature(page);
+	await page.getByTestId('cone-angular-precision').selectOption('5');
+	await expect
+		.poll(async () => coneReplayCount(page), { timeout: 30_000 })
+		.toBeGreaterThan(replayBeforeAngularPrecision);
+	await expect
+		.poll(async () => coneSignature(page), { timeout: 30_000 })
+		.not.toBe(signatureBeforeAngularPrecision);
 
 	const replayBeforeStability = await coneReplayCount(page);
 	await page.evaluate(() => (window as any).__appEvents?.setConeStabilityLimit(64));

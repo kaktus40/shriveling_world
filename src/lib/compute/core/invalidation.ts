@@ -7,6 +7,7 @@ export interface ComputeInvalidationInput {
 	readonly projectionChanged?: boolean;
 	readonly profileChanged?: boolean;
 	readonly countryExtrusionChanged?: boolean;
+	readonly countryDensityChanged?: boolean;
 	readonly curveVisibilityChanged?: boolean;
 	readonly angularPrecisionChanged?: boolean;
 	readonly restrictionModeChanged?: boolean;
@@ -35,6 +36,9 @@ export function resolveReplayBoundary(input: ComputeInvalidationInput): ComputeR
 	}
 	if (input.projectionChanged || input.countryExtrusionChanged) {
 		return buildBoundary(input.countryExtrusionChanged ? 'country-extrusion' : 'projection', 'final-countries');
+	}
+	if (input.countryDensityChanged) {
+		return buildBoundary('display', 'final-countries');
 	}
 	if (input.curveVisibilityChanged) {
 		return buildBoundary('display', 'final-curves-precompute');

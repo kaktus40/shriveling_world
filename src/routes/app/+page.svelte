@@ -32,6 +32,7 @@
 		ANGULAR_PRECISION_OPTIONS,
 		APP_DEFAULT_PROJECTION_SETTINGS,
 		coneSettings,
+		countrySettings,
 		type AngularPrecision,
 		type AppProjectionMode,
 		type ProjectionSettings,
@@ -123,6 +124,13 @@
 			},
 			setCountryExtrusionPercent: (percent) => {
 				countryExtrusionPercent = percent;
+			},
+			setCountryInteriorPointSpacingDegrees: (degrees) => {
+				countrySettings.update((settings) => ({
+					...settings,
+					interiorPointSpacingDegrees: degrees,
+				}));
+				replayCoordinator?.request({ countryDensityChanged: true });
 			},
 			setConeAngularPrecision: (precision) => {
 				const valid = (ANGULAR_PRECISION_OPTIONS as readonly number[]).includes(precision)
