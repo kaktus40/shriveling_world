@@ -244,25 +244,59 @@ gérés indépendamment par `createCityArtifacts` / `updateCityArtifactPositions
 `src/lib/application/app/cone-finalization.ts`,
 `src/lib/application/app/country-finalization.ts`.
 
-- [ ] **CountryComputeKernel** : confirmer que `prepare()` est appelé au dataset load
-      seulement (déjà le cas dans l'API — c'est l'usage qui est cassé). Le
-      `PreparedCountryContext` doit être réutilisé entre dispatches.
-- [ ] **ConeGpuEngine** : `prepareConeIntersections()` et `prepareCombinedRawFinal()`
-      sont appelés au build seulement. Retirer les `this.dispose*()` en tête de chaque
-      `prepare*()` (`webgl2-cone.ts:92`, `webgl2-cone.ts:337`,
-      `webgpu-cone.ts:115`, `webgpu-cone.ts:338`).
-- [ ] **ConeGpuEngine.rebuildTopology()** : nouvelle méthode qui recrée seulement les
-      resources dont la taille dépend d'`azimuthSampleCount` (output buffers, textures
-      dimensionnées par `cityCount * azimuthSampleCount`). Les programs/shaders
-      compilés restent cachés.
-- [ ] **pipeline.ts** : cacher `staticTown`, `cityMatrices`, `compactPairInvariants` par
-      dataset + angularPrecision. Implémenter réellement le cache au lieu des
-      `dispose()` / `invalidateIntersectionCache()` no-op (`pipeline.ts:155-159`).
-- [ ] **pipeline.ts** : retirer les imports morts (`buildFinalConeUvs`,
-      `extractCitySummitsEcefFromMatrices`, `selectFinalConeRimSource`, `ecefToUv`,
-      `projectFlatVertices` — `pipeline.ts:13-20`).
-- [ ] **cone-finalization.ts** : `disposeConeFinalizationRuntime()` libère le singleton
-      pipeline et ses caches, pas seulement le handle.
+- [x] **CountryComputeKernel** : `prepare()` est appelé au dataset load seulement.
+      Le `PreparedCountryContext` est réutilisé entre dispatches.
+- [x] **ConeGpuEngine** : `prepareConeIntersections()` et `prepareCombinedRawFinal()`
+      sont idempotents pour une même taille/options, sans teardown/rebuild inutile.
+- [x] **pipeline.ts** : cache réel pour `staticTown`, `cityMatrices`,
+      `compactPairInvariants` et invalidation explicite du cache d'intersection.
+- [x] **pipeline.ts** : imports morts retirés.
+- [x] **cone-finalization.ts** : `disposeConeFinalizationRuntime()` libère le singleton
+      pipeline et ses caches.
+
+### V4b — Orientation des caches et portée dataset
+
+Objectif : supprimer `ConeGpuEngine.rebuildTopology()` du plan V4, puis alléger les
+caches `5`, `6` et `7` pour qu'ils ne rebuildent complètement qu'au changement de
+dataset. La stabilité n'est garantie que pendant un même dataset.
+
+**Fichiers** : `src/lib/application/app/cone-layer-controller.ts`,
+`src/lib/application/app/curve-layer-controller.ts`,
+`src/lib/pipeline/cone/pipeline.ts`,
+`src/lib/application/app/cone-finalization.ts`,
+`src/lib/components/app/AppBabylonViewport.svelte`.
+
+#### Orientation des caches
+
+| Cache | Résidence | Rôle | Règle de vie |
+|---|---|---|---|
+| `curve-layer-controller` runtime | JS + GPU/Babylon | Persiste les tubes, le material et le contexte courbes | Reset complet seulement au changement de dataset |
+| `cone-layer-controller` runtime | JS + GPU/Babylon | Persiste cônes, material et artefacts villes | Reset complet seulement au changement de dataset |
+| `cone pipeline.cachedState` | JS/CPU | Caches `staticTown`, `annualDynamicTown`, `cityMatrices`, `compactPairInvariants` | Rebuild complet seulement au changement de dataset ou de portée de cache explicite |
+| `cone pipeline.cachedGpuEngine` + signatures | JS + GPU | Évite les préparations GPU répétées pour la même taille | Réutilisé tant que le dataset actif ne change pas |
+
+#### Ce qu’on retire
+
+- [x] Supprimer `ConeGpuEngine.rebuildTopology()` du plan.
+- [x] Ne pas introduire de couche de rebuild explicite séparée si `prepare*()` couvre déjà
+      le besoin.
+
+#### Ce qu’on allège
+
+- [ ] `curve-layer-controller` : garder un runtime persistant, mais invalider tout le bloc
+      au changement de dataset plutôt que maintenir plusieurs sous-caches indépendants.
+- [ ] `cone-layer-controller` : garder le runtime persistant pour le dataset courant,
+      mais simplifier la logique de reprise pour qu’un nouveau dataset force un reset
+      complet.
+- [ ] `pipeline.ts` : garder un seul cache dataset-scoped pour le pipeline cône,
+      sans sous-couches de rebuild supplémentaires.
+
+#### Sentinelles
+
+- [ ] Même dataset + replay/projection/toggles = pas de rebuild complet.
+- [ ] Nouveau dataset = reset complet des caches `5`, `6`, `7`.
+- [ ] Les objets GPU/Babylon ne survivent pas au dataset switch.
+- [ ] Les états JS/CPU de cache ne survivent pas au dataset switch.
 
 ### V5 — Port courbes (absorbe l'ancien Lot V1)
 

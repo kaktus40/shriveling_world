@@ -242,6 +242,13 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 	// ═════════════════════════════════════════════════════════════════════════
 
 	async prepareRawCones(cityCount: number, azimuthSampleCount: number): Promise<void> {
+		if (
+			this.rawConesResources
+			&& this.rawConesResources.cityCount === cityCount
+			&& this.rawConesResources.azimuthSampleCount === azimuthSampleCount
+		) {
+			return;
+		}
 		this.disposeRawCones();
 
 		const rawRimByteLength = computeRawConeBufferByteLength(cityCount, azimuthSampleCount);
@@ -352,12 +359,23 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 		neighborLimit: number,
 		options?: { includeDebugMetadata?: boolean; stabilityLimit?: number; algorithmMode?: number },
 	): Promise<void> {
-		this.disposeConeIntersections();
-
-		const rayCount = cityCount * azimuthSampleCount;
 		const includeDebugMetadata = options?.includeDebugMetadata === true;
 		const stabilityLimit = options?.stabilityLimit ?? 32;
 		const algorithmMode = options?.algorithmMode ?? 0;
+		if (
+			this.intersectionsResources
+			&& this.intersectionsResources.cityCount === cityCount
+			&& this.intersectionsResources.azimuthSampleCount === azimuthSampleCount
+			&& this.intersectionsResources.neighborLimit === neighborLimit
+			&& this.intersectionsResources.stabilityLimit === stabilityLimit
+			&& this.intersectionsResources.algorithmMode === algorithmMode
+			&& this.intersectionsResources.includeDebugMetadata === includeDebugMetadata
+		) {
+			return;
+		}
+		this.disposeConeIntersections();
+
+		const rayCount = cityCount * azimuthSampleCount;
 
 		const matricesStorage = this.createAndUploadStorage(
 			'intersections-matrices',
@@ -597,6 +615,13 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 		cityCount: number,
 		azimuthSampleCount: number,
 	): Promise<void> {
+		if (
+			this.combinedResources
+			&& this.combinedResources.cityCount === cityCount
+			&& this.combinedResources.azimuthSampleCount === azimuthSampleCount
+		) {
+			return;
+		}
 		this.disposeCombinedRawFinal();
 
 		const rayCount = cityCount * azimuthSampleCount;

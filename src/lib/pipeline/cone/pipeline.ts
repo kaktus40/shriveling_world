@@ -1,19 +1,9 @@
-import type { PreparedDatasetWithTimeline } from '$lib/domain/data';
 import {
 	computeDynamicTownPrecompute,
-	CITY_PAIR_INVARIANT_STRIDE,
 	type StaticTownPrecompute,
 	type DynamicTownPrecompute,
 } from '$lib/domain/precompute';
 import { encodeFinalConeRestrictionMode } from '$lib/compute/shared/final-cone-restriction';
-import {
-	buildFinalConeUvs,
-	extractCitySummitsEcefFromMatrices,
-	selectFinalConeRimSource,
-	ecefToUv,
-} from '$lib/compute/shared/final-cone-rim';
-import { EARTH_RADIUS_METERS } from '$lib/compute/shared/constants';
-import { projectFlatVertices } from '$lib/compute/shared/projection';
 import type { ConeGpuEngine } from '$lib/compute/backends/cone-compute-backend';
 import type { CombinedRawFinalInputUniforms } from '$lib/compute/shared/final-cone-geometry';
 import { packCityMatricesColumns } from '$lib/compute/shared/final-cone-geometry';
@@ -87,10 +77,9 @@ async function buildConeState(
 async function computeConesGeometry(
 	input: ConePipelineInput,
 	preparedDataset: ConePreparedDataset,
-	staticTown: StaticTownPrecompute,
+	state: CachedConeState,
 	dynamicTown: DynamicTownPrecompute,
 	azimuthSampleCount: number,
-	cityCount: number,
 	gpuEngine: ConeGpuEngine | null,
 ): Promise<{ finalConeGeometry: Float32Array; finalConeUvs: Float32Array }> {
 	const { coneLengthMeters, restrictionMode } = input;
@@ -100,33 +89,26 @@ async function computeConesGeometry(
 	if (!gpuEngine) {
 		throw new Error('Cone pipeline requires a GPU engine');
 	}
-	await gpuEngine.dispatchRawCones(staticTown, dynamicTown, coneLengthMeters, attenuationRadians);
+	await gpuEngine.dispatchRawCones(state.staticTown, dynamicTown, coneLengthMeters, attenuationRadians);
 
-	const rayCount = cityCount * azimuthSampleCount;
-	if (
-		preparedDataset.cityContourIndexes === undefined ||
-		preparedDataset.countryContourNVectorBuffer === undefined ||
-		preparedDataset.countryContourOffsets === undefined ||
-		preparedDataset.countryContourSizes === undefined
-	) {
-		throw new Error('Cone pipeline requires country contour buffers for Tpays generation');
+	if (state.cityCount <= 0) {
+		return { finalConeGeometry: new Float32Array(0), finalConeUvs: new Float32Array(0) };
 	}
 	const tPays = await gpuEngine.dispatchTpays({
 		preparedDataset,
-		cityContourIndexes: preparedDataset.cityContourIndexes,
-		countryContourNVectorBuffer: preparedDataset.countryContourNVectorBuffer,
-		countryContourOffsets: preparedDataset.countryContourOffsets,
-		countryContourSizes: preparedDataset.countryContourSizes,
+		cityContourIndexes: preparedDataset.cityContourIndexes ?? new Int32Array(0),
+		countryContourNVectorBuffer: preparedDataset.countryContourNVectorBuffer ?? new Float32Array(0),
+		countryContourOffsets: preparedDataset.countryContourOffsets ?? new Int32Array(0),
+		countryContourSizes: preparedDataset.countryContourSizes ?? new Int32Array(0),
 		azimuthSampleCount,
 	});
 	const userScale = input.userScale;
-	const cityMatrices = packCityMatricesColumns(staticTown, cityCount);
+	const cityMatrices = state.cityMatrices;
 	const restrictionModeIndex = encodeFinalConeRestrictionMode(restrictionMode);
-	const neighborLimit = staticTown.overlapCandidates.length / cityCount;
-	const compactPairInvariants = buildCompactPairInvariants(staticTown, cityCount, neighborLimit);
+	const compactPairInvariants = state.compactPairInvariants;
 
 	const uniforms: CombinedRawFinalInputUniforms = {
-		cityCount,
+		cityCount: state.cityCount,
 		azimuthSampleCount,
 		restrictionMode: restrictionModeIndex,
 		coneLengthMeters,
@@ -141,8 +123,8 @@ async function computeConesGeometry(
 	const coneIntersections = await gpuEngine.dispatchConeIntersections(
 		cityMatrices,
 		undefined,
-		staticTown.overlapCandidates,
-		staticTown.overlapCandidateCounts,
+		state.staticTown.overlapCandidates,
+		state.staticTown.overlapCandidateCounts,
 		compactPairInvariants,
 		{
 			stabilityLimit,
@@ -250,7 +232,7 @@ export function createConePipeline(): ConePipeline {
 		if (gpuEngine) {
 			await ensureGpuPreparation(gpuEngine, cityCount, azimuthSampleCount, state.neighborLimit, stabilityLimit);
 		}
-		const result = await computeConesGeometry(input, preparedDataset, state.staticTown, dynamicTown, azimuthSampleCount, cityCount, gpuEngine);
+		const result = await computeConesGeometry(input, preparedDataset, state, dynamicTown, azimuthSampleCount, gpuEngine);
 
 		return { finalConeGeometry: result.finalConeGeometry, finalConeUvs: result.finalConeUvs };
 	}

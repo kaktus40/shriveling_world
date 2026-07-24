@@ -33,6 +33,7 @@ function buildConeMeshDescriptors(
 	cityCount: number,
 	cities: ReadonlyArray<{
 		readonly code: string;
+		readonly name: string;
 		readonly cityIndex: number;
 		readonly longitudeRadians: number;
 		readonly latitudeRadians: number;
@@ -78,6 +79,7 @@ function buildConeMeshDescriptors(
 		descriptors.push({
 			name: `final-cone-${city.code}`,
 			cityIndex: city.cityIndex,
+			cityName: city.name,
 			azimuthSampleCount,
 			apex,
 			rimPoints,

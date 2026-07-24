@@ -19,6 +19,7 @@ import { computeCones } from './cone-finalization';
 export interface ConeMeshDescriptor {
 	readonly name: string;
 	readonly cityIndex: number;
+	readonly cityName: string;
 	readonly azimuthSampleCount: number;
 	readonly apex: readonly [number, number, number];
 	readonly rimPoints: readonly (readonly [number, number, number])[];
@@ -156,6 +157,8 @@ export function createConeMeshController(scene: Scene): ConeMeshController {
 }
 
 type CityArtifact = {
+	readonly cityIndex: number;
+	readonly cityName: string;
 	marker: Mesh;
 	label: Mesh;
 };
@@ -168,6 +171,7 @@ export interface ConeLayerBuildDescriptor {
 	readonly stabilityLimit: number;
 	readonly restrictionMode: FinalConeRestrictionMode;
 	readonly coneLengthMeters: number;
+	readonly coneVisible: boolean;
 	readonly projectionStart: AppProjectionMode;
 	readonly projectionEnd: AppProjectionMode;
 	readonly projectionPercent: number;
@@ -179,28 +183,21 @@ export interface ConeLayerBuildDescriptor {
 
 export type ConeLayerReplayInput = ConeLayerBuildDescriptor;
 
-function projectCityPosition(
-	city: PreparedDatasetWithTimeline['cities'][number],
-	input: Pick<ConeLayerBuildDescriptor, 'projectionStart' | 'projectionEnd' | 'projectionPercent' | 'projectionStartSettings' | 'projectionEndSettings'>,
-): Vector3 {
-	const [x, y, z] = projectAppGeographicPoint(
-		city.longitudeRadians,
-		city.latitudeRadians,
-		0,
-		input.projectionStart,
-		input.projectionEnd,
-		input.projectionPercent,
-		input.projectionStartSettings,
-		input.projectionEndSettings,
-	);
-	return new Vector3(x, y, z);
-}
-
 function buildFallbackConeDescriptor(
 	descriptor: ConeLayerBuildDescriptor,
 	city: PreparedDatasetWithTimeline['cities'][number],
 ): ConeMeshDescriptor {
-	const apex = projectCityPosition(city, descriptor);
+	const [x, y, z] = projectAppGeographicPoint(
+		city.longitudeRadians,
+		city.latitudeRadians,
+		0,
+		descriptor.projectionStart,
+		descriptor.projectionEnd,
+		descriptor.projectionPercent,
+		descriptor.projectionStartSettings,
+		descriptor.projectionEndSettings,
+	);
+	const apex = new Vector3(x, y, z);
 	const rimPoints: [number, number, number][] = [
 		[apex.x + 0.05, apex.y, apex.z],
 		[apex.x, apex.y + 0.05, apex.z],
@@ -209,6 +206,7 @@ function buildFallbackConeDescriptor(
 	return {
 		name: `fallback-cone-${city.code}`,
 		cityIndex: city.cityIndex,
+		cityName: city.name,
 		azimuthSampleCount: 3,
 		apex: [apex.x, apex.y, apex.z],
 		rimPoints,
@@ -238,26 +236,6 @@ function createLabelPlane(scene: Scene, text: string, position: Vector3): Mesh {
 	return plane;
 }
 
-function createCityArtifacts(scene: Scene, descriptor: ConeLayerBuildDescriptor): CityArtifact[] {
-	if (!descriptor.citySettings.visible) {
-		return [];
-	}
-	const artifacts: CityArtifact[] = [];
-	for (const city of descriptor.preparedDataset.cities) {
-		const position = projectCityPosition(city, descriptor);
-		const marker = MeshBuilder.CreateSphere(`city-marker-${city.code}`, { diameter: 0.05, segments: 12 }, scene);
-		marker.position = position;
-		marker.isPickable = false;
-		const markerMaterial = new StandardMaterial(`city-marker-material-${city.code}`, scene);
-		markerMaterial.diffuseColor = new Color3(0.31, 0.85, 0.8);
-		markerMaterial.emissiveColor = new Color3(0.12, 0.55, 0.52);
-		marker.material = markerMaterial;
-		const label = createLabelPlane(scene, city.name, position);
-		artifacts.push({ marker, label });
-	}
-	return artifacts;
-}
-
 function disposeCityArtifacts(artifacts: CityArtifact[]): void {
 	for (const artifact of artifacts) {
 		artifact.label.dispose(true, true);
@@ -265,8 +243,45 @@ function disposeCityArtifacts(artifacts: CityArtifact[]): void {
 	}
 }
 
+function syncCityArtifacts(scene: Scene, current: CityArtifact[], descriptors: readonly ConeMeshDescriptor[]): CityArtifact[] {
+	const nextArtifacts = new Map<number, CityArtifact>();
+	const nextDescriptors = new Map<number, ConeMeshDescriptor>(descriptors.map((descriptor) => [descriptor.cityIndex, descriptor] as const));
+
+	for (const artifact of current) {
+		const nextDescriptor = nextDescriptors.get(artifact.cityIndex);
+		if (!nextDescriptor) {
+			artifact.label.dispose(true, true);
+			artifact.marker.dispose(true, true);
+			continue;
+		}
+		const nextPosition = new Vector3(nextDescriptor.apex[0], nextDescriptor.apex[1], nextDescriptor.apex[2]);
+		artifact.marker.position = nextPosition;
+		artifact.label.position = nextPosition.clone().add(new Vector3(0, 0.1, 0));
+		nextArtifacts.set(artifact.cityIndex, artifact);
+	}
+
+	for (const descriptor of descriptors) {
+		if (nextArtifacts.has(descriptor.cityIndex)) {
+			continue;
+		}
+		const position = new Vector3(descriptor.apex[0], descriptor.apex[1], descriptor.apex[2]);
+		const marker = MeshBuilder.CreateSphere(`city-marker-${descriptor.cityName}`, { diameter: 0.05, segments: 12 }, scene);
+		marker.position = position;
+		marker.isPickable = false;
+		const markerMaterial = new StandardMaterial(`city-marker-material-${descriptor.cityName}`, scene);
+		markerMaterial.diffuseColor = new Color3(0.31, 0.85, 0.8);
+		markerMaterial.emissiveColor = new Color3(0.12, 0.55, 0.52);
+		marker.material = markerMaterial;
+		const label = createLabelPlane(scene, descriptor.cityName, position);
+		nextArtifacts.set(descriptor.cityIndex, { cityIndex: descriptor.cityIndex, cityName: descriptor.cityName, marker, label });
+	}
+
+	return Array.from(nextArtifacts.values());
+}
+
 export interface ConeLayerController extends PersistentLayerController<ConeLayerBuildDescriptor, ConeLayerReplayInput> {
 	readonly cityCount: number;
+	readonly cityMeshCount: number;
 }
 
 export function createConeLayerController(scene: Scene): ConeLayerController {
@@ -275,9 +290,13 @@ export function createConeLayerController(scene: Scene): ConeLayerController {
 	let runtimeDescriptor: ConeLayerBuildDescriptor | null = null;
 	let ready = false;
 
-	function rebuildCityArtifacts(descriptor: ConeLayerBuildDescriptor): void {
-		disposeCityArtifacts(cityArtifacts);
-		cityArtifacts = createCityArtifacts(scene, descriptor);
+	function updateCityArtifacts(descriptors: readonly ConeMeshDescriptor[]): void {
+		if (!runtimeDescriptor?.citySettings.visible) {
+			disposeCityArtifacts(cityArtifacts);
+			cityArtifacts = [];
+			return;
+		}
+		cityArtifacts = syncCityArtifacts(scene, cityArtifacts, descriptors);
 	}
 
 	async function build(descriptor: ConeLayerBuildDescriptor, _scene: Scene): Promise<void> {
@@ -287,7 +306,7 @@ export function createConeLayerController(scene: Scene): ConeLayerController {
 		disposeCityArtifacts(cityArtifacts);
 		cityArtifacts = [];
 		if (descriptor.year === null) {
-			rebuildCityArtifacts(descriptor);
+			updateCityArtifacts([]);
 			ready = true;
 			return;
 		}
@@ -314,8 +333,8 @@ export function createConeLayerController(scene: Scene): ConeLayerController {
 			: descriptor.preparedDataset.cities.length > 0
 				? [buildFallbackConeDescriptor(descriptor, descriptor.preparedDataset.cities[0])]
 				: [];
-		coneController.update(safeDescriptors);
-		rebuildCityArtifacts(descriptor);
+		coneController.update(descriptor.coneVisible ? safeDescriptors : []);
+		updateCityArtifacts(safeDescriptors);
 		ready = true;
 	}
 
@@ -329,20 +348,13 @@ export function createConeLayerController(scene: Scene): ConeLayerController {
 			return;
 		}
 		if (tier === 'topology') {
-            await build(nextDescriptor, scene);
+			await build(nextDescriptor, scene);
 			return;
 		}
 		if (nextDescriptor.year === null) {
 			coneController.update([]);
-			rebuildCityArtifacts(nextDescriptor);
+			updateCityArtifacts([]);
 			runtimeDescriptor = nextDescriptor;
-			ready = true;
-			return;
-		}
-		if (!nextDescriptor.citySettings.visible) {
-			coneController.update([]);
-			disposeCityArtifacts(cityArtifacts);
-			cityArtifacts = [];
 			ready = true;
 			return;
 		}
@@ -369,8 +381,8 @@ export function createConeLayerController(scene: Scene): ConeLayerController {
 			: nextDescriptor.preparedDataset.cities.length > 0
 				? [buildFallbackConeDescriptor(nextDescriptor, nextDescriptor.preparedDataset.cities[0])]
 				: [];
-		coneController.update(safeDescriptors);
-		rebuildCityArtifacts(nextDescriptor);
+		coneController.update(nextDescriptor.coneVisible ? safeDescriptors : []);
+		updateCityArtifacts(safeDescriptors);
 		runtimeDescriptor = nextDescriptor;
 		ready = true;
 	}
@@ -394,6 +406,9 @@ export function createConeLayerController(scene: Scene): ConeLayerController {
 			return ready;
 		},
 		get cityCount(): number {
+			return cityArtifacts.length;
+		},
+		get cityMeshCount(): number {
 			return cityArtifacts.length;
 		},
 	};

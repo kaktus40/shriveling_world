@@ -124,6 +124,13 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 	// ═════════════════════════════════════════════════════════════════════════
 
 	async prepareRawCones(cityCount: number, azimuthSampleCount: number): Promise<void> {
+		if (
+			this.rawConesResources
+			&& this.rawConesResources.cityCount === cityCount
+			&& this.rawConesResources.azimuthSampleCount === azimuthSampleCount
+		) {
+			return;
+		}
 		this.disposeRawCones();
 		const gl = this.gl;
 		ensureWebGl2FloatRenderTargets(gl);
@@ -408,12 +415,23 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		neighborLimit: number,
 		options?: { includeDebugMetadata?: boolean; stabilityLimit?: number; algorithmMode?: number },
 	): Promise<void> {
-		this.disposeConeIntersections();
-		const gl = this.gl;
-
 		const includeDebugMetadata = options?.includeDebugMetadata === true;
 		const stabilityLimit = options?.stabilityLimit ?? 32;
 		const algorithmMode = options?.algorithmMode ?? 0;
+		if (
+			this.intersectionsResources
+			&& this.intersectionsResources.cityCount === cityCount
+			&& this.intersectionsResources.azimuthSampleCount === azimuthSampleCount
+			&& this.intersectionsResources.neighborLimit === neighborLimit
+			&& this.intersectionsResources.stabilityLimit === stabilityLimit
+			&& this.intersectionsResources.algorithmMode === algorithmMode
+			&& Boolean(this.intersectionsResources.outputWinningNeighborCityIndexesBuffer) === includeDebugMetadata
+		) {
+			return;
+		}
+		this.disposeConeIntersections();
+		const gl = this.gl;
+
 		const debugDefine = includeDebugMetadata ? '#define DEBUG_INTERSECTION_METADATA\n' : '';
 		const vertexSource = composeWebGl2ShaderSourceWithVersion(
 			debugDefine,
@@ -674,6 +692,13 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		cityCount: number,
 		azimuthSampleCount: number,
 	): Promise<void> {
+		if (
+			this.combinedRawFinalResources
+			&& this.combinedRawFinalResources.cityCount === cityCount
+			&& this.combinedRawFinalResources.azimuthSampleCount === azimuthSampleCount
+		) {
+			return;
+		}
 		this.disposeCombinedRawFinal();
 		const gl = this.gl;
 		const rayCount = cityCount * azimuthSampleCount;

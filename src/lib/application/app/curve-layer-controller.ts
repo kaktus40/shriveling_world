@@ -202,6 +202,10 @@ export function createCurveLayerController(): CurveLayerController {
 			await build(descriptor, runtime.scene);
 			return;
 		}
+		if (runtime.kernel !== descriptor.kernel || runtime.context.datasetKey !== descriptor.preparedDataset.datasetKey) {
+			await build(descriptor, runtime.scene);
+			return;
+		}
 
 		const nextReplaySignature = replaySignature(descriptor);
 		const nextTopologySignature = topologySignature(descriptor);
@@ -235,7 +239,7 @@ export function createCurveLayerController(): CurveLayerController {
 						opacity: descriptor.curveSettings.opacity,
 						color: descriptor.curveSettings.color,
 					},
-			});
+				});
 			}
 			runtime.curveCount = runtime.meshes.length;
 			runtime.ready = true;

@@ -281,6 +281,7 @@
 		disposeConeFinalizationRuntime();
 		coneReplayCount = 0;
 		coneDescriptorCount = 0;
+		lastConeReplaySignature = null;
 	}
 
 	function disposeCurveLayer(): void {
@@ -288,6 +289,7 @@
 		curveLayerController = null;
 		renderedCurveDatasetRef = null;
 		lastCurveBufferSignature = null;
+		lastCurveReplaySignature = null;
 		curveReplayCount = 0;
 	}
 
@@ -519,10 +521,13 @@
 		if (!sceneReady) {
 			return;
 		}
+		const nextReplaySignature = buildConeReplaySignature();
 		if (!coneLayerController) {
 			coneLayerController = createConeLayerController(scene);
 		}
-		coneReplayCount += 1;
+		if (coneLayerController && renderedDatasetRef === dataset && lastConeReplaySignature === nextReplaySignature) {
+			return;
+		}
 		const descriptor = {
 			preparedDataset: dataset,
 			year: activeYear,
@@ -531,6 +536,7 @@
 			stabilityLimit: $coneSettings.stabilityLimit,
 			restrictionMode: $coneSettings.restrictionMode,
 			coneLengthMeters: $coneSettings.coneLengthKm * 1000,
+			coneVisible: $coneSettings.visible,
 			userScale: $coneSettings.userScale,
 			projectionStart,
 			projectionEnd,
@@ -553,6 +559,7 @@
 		coneDescriptorCount = Math.max(coneLayerController.meshCount, dataset.cities.length > 0 ? 1 : 0);
 		renderedCityCount = dataset?.cities.length ?? 0;
 		renderedDatasetRef = dataset;
+		lastConeReplaySignature = nextReplaySignature;
 		status = `Rendering ${coneDescriptorCount} cones and ${renderedCityCount} cities.`;
 		} finally {
 			coneSyncInFlight = false;
@@ -578,6 +585,10 @@
 		if (!curveLayerController) {
 			curveLayerController = createCurveLayerController();
 		}
+		const nextReplaySignature = buildCurveReplaySignature();
+		if (curveLayerController && renderedCurveDatasetRef === dataset && lastCurveReplaySignature === nextReplaySignature) {
+			return;
+		}
 		const roadAlpha = activeYear === null ? 0 : dataset.scientificTimeline.yearlyData.get(activeYear)?.roadAlpha ?? 0;
 		const descriptor = {
 			preparedDataset: dataset,
@@ -597,6 +608,7 @@
 		}
 		curveReplayCount += 1;
 		renderedCurveDatasetRef = dataset;
+		lastCurveReplaySignature = nextReplaySignature;
 		lastCurveBufferSignature = `curve:${curveLayerController.meshCount}:${curveReplayCount}`;
 		status = `Rendering ${curveLayerController.meshCount} curves.`;
 	}
@@ -709,6 +721,17 @@
 		currentProfile;
 		ensureConeGpuEngine((currentProfile as AppProfile) ?? 'webgl2');
 		void buildOrRefreshConeLayer();
+	}
+
+	$: if (babylon && sceneReady && scene && dataset && coneGpuEngine) {
+		$coneSettings;
+		$citySettings;
+		void buildOrRefreshConeLayer();
+	}
+
+	$: if (babylon && sceneReady && scene && dataset && curveGpuKernel) {
+		$curveSettings;
+		void buildOrRefreshCurveLayer();
 	}
 
 	$: if (babylon && sceneReady && scene && replayBoundary) {
