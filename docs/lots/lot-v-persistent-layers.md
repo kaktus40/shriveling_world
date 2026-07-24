@@ -1,8 +1,7 @@
 # Lot V — Framework de couches persistantes + courbes
 
-Statut : **en cours**. La base framework est déjà en place dans le code; il reste
-principalement les raffinements de replay/topology/reset, la vérification de
-non-allocation et quelques ajouts de contrat.
+Statut : **clos**. La base framework est en place dans le code et les branchements
+ persistants, courbes comprises, sont livrés.
 
 Dépend de Lot T (pipeline cône) et Lot U (suppression du mode de référence). Lot R (unification
 compute ↔ rendu) est un prérequis terminé.
