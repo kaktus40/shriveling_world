@@ -363,20 +363,20 @@ sert de référence documentaire et d'acceptance, pas de plan d'implémentation.
 **Fichiers** : `src/lib/components/app/AppBabylonViewport.svelte`,
 `src/lib/compute/backends/engine-factory.ts`.
 
-- [ ] Avant `switchProfile`, cacher les `Descriptor` courants sur chaque contrôleur
-      (country, cone, curve). Les meshes Babylon sont perdus (nouveau canvas = nouveau
-      contexte GL) mais les descriptors persistent.
-- [ ] Après switch, appeler `controller.build(cachedDescriptor)` au lieu de tout
-      recalculer. Le GPU compute ne rejoue pas — on rebind depuis les positions déjà
-      calculées.
-- [ ] Retirer `engineRegistry.reassign` (dispose + recréer) → utiliser
-      `engineRegistry.obtain` (cache). Le engine survit au switch au lieu d'être
-      disposé puis recréé.
+Objectif : le switch de profil est traité comme un **reset complet du runtime**.
+On ne migre aucun buffer GPU entre WebGPU et WebGL2. Le dataset courant et l'état UI
+restent en mémoire côté app, puis les couches sont reconstruites comme pour un nouveau
+chargement.
+
+- [x] `switchProfile` dispose la scène et les couches persistantes, puis relance la
+      reconstruction depuis le dataset courant après activation du nouveau profil.
+- [x] `engineRegistry.obtain` conserve les engines chauds par profil, mais aucun
+      transfert de buffers ou de descripteurs GPU n'est effectué entre profils.
 - [ ] Évaluer si `{#key activeProfile}` peut être retiré du template
       (`AppBabylonViewport.svelte:951-953`). Si WebGL2-only temporaire, canvas unique =
       zéro flicker au switch.
-- [ ] Test e2e `app-webgl2-country.spec.ts` : switch WebGPU → WebGL2 → Countries layer
-      reste visible sans flicker.
+- [ ] Test e2e `app-webgl2-country.spec.ts` : switch WebGPU → WebGL2 → couches
+      reconstruites depuis le dataset courant.
 
 ### V7 — Tests et validation
 
