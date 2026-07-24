@@ -290,8 +290,8 @@ export function createConeLayerController(scene: Scene): ConeLayerController {
 	let runtimeDescriptor: ConeLayerBuildDescriptor | null = null;
 	let ready = false;
 
-	function updateCityArtifacts(descriptors: readonly ConeMeshDescriptor[]): void {
-		if (!runtimeDescriptor?.citySettings.visible) {
+	function updateCityArtifacts(descriptors: readonly ConeMeshDescriptor[], visible: boolean): void {
+		if (!visible) {
 			disposeCityArtifacts(cityArtifacts);
 			cityArtifacts = [];
 			return;
@@ -299,16 +299,12 @@ export function createConeLayerController(scene: Scene): ConeLayerController {
 		cityArtifacts = syncCityArtifacts(scene, cityArtifacts, descriptors);
 	}
 
-	async function build(descriptor: ConeLayerBuildDescriptor, _scene: Scene): Promise<void> {
-		runtimeDescriptor = descriptor;
-		ready = false;
-		coneController.update([]);
-		disposeCityArtifacts(cityArtifacts);
-		cityArtifacts = [];
+	async function computeSafeDescriptors(
+		descriptor: ConeLayerBuildDescriptor,
+		phase: 'build' | 'replay',
+	): Promise<readonly ConeMeshDescriptor[]> {
 		if (descriptor.year === null) {
-			updateCityArtifacts([]);
-			ready = true;
-			return;
+			return [];
 		}
 		let descriptors: readonly ConeMeshDescriptor[] = [];
 		try {
@@ -326,16 +322,36 @@ export function createConeLayerController(scene: Scene): ConeLayerController {
 				projectionEndSettings: descriptor.projectionEndSettings,
 			}, descriptor.coneGpuEngine);
 		} catch (error) {
-			console.warn('Cone compute failed during build, using fallback descriptors', error);
+			console.warn(`Cone compute failed during ${phase}, using fallback descriptors`, error);
 		}
-		const safeDescriptors = descriptors.length > 0
+
+		return descriptors.length > 0
 			? descriptors
 			: descriptor.preparedDataset.cities.length > 0
 				? [buildFallbackConeDescriptor(descriptor, descriptor.preparedDataset.cities[0])]
 				: [];
-		coneController.update(descriptor.coneVisible ? safeDescriptors : []);
-		updateCityArtifacts(safeDescriptors);
+	}
+
+	function applyConeDescriptors(descriptor: ConeLayerBuildDescriptor, descriptors: readonly ConeMeshDescriptor[]): void {
+		runtimeDescriptor = descriptor;
+		coneController.update(descriptor.coneVisible ? descriptors : []);
+		updateCityArtifacts(descriptors, descriptor.citySettings.visible);
 		ready = true;
+	}
+
+	async function build(descriptor: ConeLayerBuildDescriptor, _scene: Scene): Promise<void> {
+		runtimeDescriptor = descriptor;
+		ready = false;
+		coneController.update([]);
+		disposeCityArtifacts(cityArtifacts);
+		cityArtifacts = [];
+		if (descriptor.year === null) {
+			updateCityArtifacts([], descriptor.citySettings.visible);
+			ready = true;
+			return;
+		}
+		const safeDescriptors = await computeSafeDescriptors(descriptor, 'build');
+		applyConeDescriptors(descriptor, safeDescriptors);
 	}
 
 	async function replay(input: ConeLayerReplayInput, tier: RebuildTier): Promise<void> {
@@ -353,38 +369,13 @@ export function createConeLayerController(scene: Scene): ConeLayerController {
 		}
 		if (nextDescriptor.year === null) {
 			coneController.update([]);
-			updateCityArtifacts([]);
+			updateCityArtifacts([], nextDescriptor.citySettings.visible);
 			runtimeDescriptor = nextDescriptor;
 			ready = true;
 			return;
 		}
-		let descriptors: readonly ConeMeshDescriptor[] = [];
-		try {
-			descriptors = await computeCones({
-				preparedDataset: nextDescriptor.preparedDataset,
-				year: nextDescriptor.year,
-				angularPrecisionDeg: nextDescriptor.angularPrecisionDeg,
-				neighborLimit: nextDescriptor.neighborLimit,
-				restrictionMode: nextDescriptor.restrictionMode,
-				coneLengthMeters: nextDescriptor.coneLengthMeters,
-				projectionStart: nextDescriptor.projectionStart,
-				projectionEnd: nextDescriptor.projectionEnd,
-				projectionPercent: nextDescriptor.projectionPercent,
-				projectionStartSettings: nextDescriptor.projectionStartSettings,
-				projectionEndSettings: nextDescriptor.projectionEndSettings,
-			}, nextDescriptor.coneGpuEngine);
-		} catch (error) {
-			console.warn('Cone compute failed during replay, using fallback descriptors', error);
-		}
-		const safeDescriptors = descriptors.length > 0
-			? descriptors
-			: nextDescriptor.preparedDataset.cities.length > 0
-				? [buildFallbackConeDescriptor(nextDescriptor, nextDescriptor.preparedDataset.cities[0])]
-				: [];
-		coneController.update(nextDescriptor.coneVisible ? safeDescriptors : []);
-		updateCityArtifacts(safeDescriptors);
-		runtimeDescriptor = nextDescriptor;
-		ready = true;
+		const safeDescriptors = await computeSafeDescriptors(nextDescriptor, 'replay');
+		applyConeDescriptors(nextDescriptor, safeDescriptors);
 	}
 
 	function dispose(): void {

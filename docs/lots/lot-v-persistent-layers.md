@@ -283,20 +283,23 @@ dataset. La stabilité n'est garantie que pendant un même dataset.
 
 #### Ce qu’on allège
 
-- [ ] `curve-layer-controller` : garder un runtime persistant, mais invalider tout le bloc
+- [x] `curve-layer-controller` : garder un runtime persistant, mais invalider tout le bloc
       au changement de dataset plutôt que maintenir plusieurs sous-caches indépendants.
-- [ ] `cone-layer-controller` : garder le runtime persistant pour le dataset courant,
-      mais simplifier la logique de reprise pour qu’un nouveau dataset force un reset
+- [x] `cone-layer-controller` : garder le runtime persistant pour le dataset courant,
+      mais simplifier la logique de reprise pour qu'un nouveau dataset force un reset
       complet.
-- [ ] `pipeline.ts` : garder un seul cache dataset-scoped pour le pipeline cône,
+- [x] `pipeline.ts` : garder un seul cache dataset-scoped pour le pipeline cône,
       sans sous-couches de rebuild supplémentaires.
 
 #### Sentinelles
 
-- [ ] Même dataset + replay/projection/toggles = pas de rebuild complet.
-- [ ] Nouveau dataset = reset complet des caches `5`, `6`, `7`.
-- [ ] Les objets GPU/Babylon ne survivent pas au dataset switch.
-- [ ] Les états JS/CPU de cache ne survivent pas au dataset switch.
+- [x] Même dataset + replay/projection/toggles = pas de rebuild complet.
+- [x] Nouveau dataset = reset complet des caches `5`, `6`, `7`.
+- [x] Les objets GPU/Babylon ne survivent pas au dataset switch.
+- [x] Les états JS/CPU de cache ne survivent pas au dataset switch.
+
+Couverture e2e associée : `tests/e2e/app-cone-pipeline.spec.ts`,
+`tests/e2e/app-curve-rendering.spec.ts`, `tests/e2e/app-dataset-switch-reset.spec.ts`.
 
 ### V5 — Port courbes (absorbe l'ancien Lot V1)
 

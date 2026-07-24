@@ -111,6 +111,57 @@ function buildPathsFromOutput(output: Float32Array, edgeCount: number, pointsPer
 	return paths;
 }
 
+function createCurveMeshStates(
+	scene: Scene,
+	descriptor: CurveLayerBuildDescriptor,
+	paths: readonly Vector3[][],
+	material: StandardMaterial,
+): CurveMeshState[] {
+	const meshes: CurveMeshState[] = [];
+	for (let edgeIndex = 0; edgeIndex < paths.length; edgeIndex += 1) {
+		const path = paths[edgeIndex];
+		const tube = createUpdatableTube(scene, `curve-${edgeIndex}`, path, {
+			radius: descriptor.curveSettings.tubeRadius,
+			tessellation: 6,
+			cap: Mesh.CAP_ALL,
+		});
+		tube.mesh.material = material;
+		tube.mesh.isVisible = descriptor.curveSettings.visible;
+		meshes.push({
+			tube,
+			descriptor: {
+				name: tube.mesh.name,
+				path,
+				edgeIndex,
+				originCityIndex: descriptor.preparedDataset.edges[edgeIndex]?.originCityIndex ?? 0,
+				destinationCityIndex: descriptor.preparedDataset.edges[edgeIndex]?.destinationCityIndex ?? 0,
+				opacity: descriptor.curveSettings.opacity,
+				color: descriptor.curveSettings.color,
+			},
+		});
+	}
+	return meshes;
+}
+
+function rebuildCurveMeshes(
+	runtime: CurveLayerRuntime,
+	descriptor: CurveLayerBuildDescriptor,
+	paths: readonly Vector3[][],
+): void {
+	for (const meshState of runtime.meshes) {
+		disposeMeshState(meshState);
+	}
+	runtime.meshes = [];
+	updateMaterial(runtime.material, descriptor.curveSettings);
+	runtime.meshes = createCurveMeshStates(runtime.scene, descriptor, paths, runtime.material);
+	runtime.curveCount = runtime.meshes.length;
+	runtime.ready = true;
+	runtime.lastTopologySignature = topologySignature(descriptor);
+	for (const meshState of runtime.meshes) {
+		meshState.tube.mesh.isVisible = descriptor.curveSettings.visible;
+	}
+}
+
 function disposeMeshState(state: CurveMeshState): void {
 	state.tube.mesh.dispose(true, true);
 }
@@ -159,29 +210,7 @@ export function createCurveLayerController(): CurveLayerController {
 		const output = await kernel.dispatch(context, buildDispatchInput(descriptor));
 		const pointsPerCurve = Math.max(5, Math.min(360, Math.round(descriptor.curveSettings.pointsPerCurve)));
 		const paths = buildPathsFromOutput(output, context.curveCount, pointsPerCurve);
-		const meshes: CurveMeshState[] = [];
-		for (let edgeIndex = 0; edgeIndex < paths.length; edgeIndex += 1) {
-			const path = paths[edgeIndex];
-			const tube = createUpdatableTube(scene, `curve-${edgeIndex}`, path, {
-				radius: descriptor.curveSettings.tubeRadius,
-				tessellation: 6,
-				cap: Mesh.CAP_ALL,
-			});
-			tube.mesh.material = material;
-			tube.mesh.isVisible = descriptor.curveSettings.visible;
-			meshes.push({
-				tube,
-				descriptor: {
-					name: tube.mesh.name,
-					path,
-					edgeIndex,
-					originCityIndex: descriptor.preparedDataset.edges[edgeIndex]?.originCityIndex ?? 0,
-					destinationCityIndex: descriptor.preparedDataset.edges[edgeIndex]?.destinationCityIndex ?? 0,
-					opacity: descriptor.curveSettings.opacity,
-					color: descriptor.curveSettings.color,
-				},
-			});
-		}
+		const meshes = createCurveMeshStates(scene, descriptor, paths, material);
 		tempRuntime.meshes = meshes;
 		tempRuntime.ready = true;
 		tempRuntime.curveCount = meshes.length;
@@ -214,37 +243,8 @@ export function createCurveLayerController(): CurveLayerController {
 		const paths = buildPathsFromOutput(output, runtime.context.curveCount, pointsPerCurve);
 
 		if (tier === 'topology' || nextTopologySignature !== runtime.lastTopologySignature) {
-			for (const meshState of runtime.meshes) {
-				disposeMeshState(meshState);
-			}
-			runtime.meshes = [];
-			updateMaterial(runtime.material, descriptor.curveSettings);
-			for (let edgeIndex = 0; edgeIndex < paths.length; edgeIndex += 1) {
-				const path = paths[edgeIndex];
-				const tube = createUpdatableTube(runtime.scene, `curve-${edgeIndex}`, path, {
-					radius: descriptor.curveSettings.tubeRadius,
-					tessellation: 6,
-					cap: Mesh.CAP_ALL,
-				});
-				tube.mesh.material = runtime.material;
-				tube.mesh.isVisible = descriptor.curveSettings.visible;
-				runtime.meshes.push({
-					tube,
-					descriptor: {
-						name: tube.mesh.name,
-						path,
-						edgeIndex,
-						originCityIndex: descriptor.preparedDataset.edges[edgeIndex]?.originCityIndex ?? 0,
-						destinationCityIndex: descriptor.preparedDataset.edges[edgeIndex]?.destinationCityIndex ?? 0,
-						opacity: descriptor.curveSettings.opacity,
-						color: descriptor.curveSettings.color,
-					},
-				});
-			}
-			runtime.curveCount = runtime.meshes.length;
-			runtime.ready = true;
+			rebuildCurveMeshes(runtime, descriptor, paths);
 			runtime.lastReplaySignature = nextReplaySignature;
-			runtime.lastTopologySignature = nextTopologySignature;
 			return;
 		}
 

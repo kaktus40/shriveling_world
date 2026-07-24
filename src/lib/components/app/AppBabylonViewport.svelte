@@ -222,6 +222,12 @@
 		lastCountrySettingsSignature = null;
 	}
 
+	function resetDatasetScopedLayers(): void {
+		disposeCountryLayer();
+		disposeConeLayer();
+		disposeCurveLayer();
+	}
+
 	function detectWebGlSupport(): { webgl2: boolean; webgl1: boolean } {
 		const probeCanvas = document.createElement('canvas');
 		const webgl2 = Boolean(
@@ -377,10 +383,7 @@
 		try {
 			engine?.stopRenderLoop();
 			sceneReady = false;
-			disposeCountryLayer();
-			disposeConeLayer();
-			disposeCurveLayer();
-			disposeCountryFinalizationRuntime();
+			resetDatasetScopedLayers();
 			curveGpuKernel = null;
 			activeKernel = null;
 			coneGpuEngine = null;
@@ -521,6 +524,10 @@
 		if (!sceneReady) {
 			return;
 		}
+		const resolvedConeGpuEngine = coneGpuEngine ?? (currentProfile ? ensureConeGpuEngine(currentProfile as AppProfile) : null);
+		if (!resolvedConeGpuEngine) {
+			return;
+		}
 		const nextReplaySignature = buildConeReplaySignature();
 		if (!coneLayerController) {
 			coneLayerController = createConeLayerController(scene);
@@ -544,7 +551,7 @@
 			projectionStartSettings,
 			projectionEndSettings,
 			citySettings: $citySettings,
-			coneGpuEngine: coneGpuEngine ?? (currentProfile ? ensureConeGpuEngine(currentProfile as AppProfile) : null),
+			coneGpuEngine: resolvedConeGpuEngine,
 		};
 		try {
 			if (!coneLayerController || renderedDatasetRef !== dataset) {
@@ -582,6 +589,7 @@
 			disposeCurveLayer();
 			return;
 		}
+		const resolvedCurveGpuKernel = curveGpuKernel;
 		if (!curveLayerController) {
 			curveLayerController = createCurveLayerController();
 		}
@@ -589,6 +597,7 @@
 		if (curveLayerController && renderedCurveDatasetRef === dataset && lastCurveReplaySignature === nextReplaySignature) {
 			return;
 		}
+		const controller = curveLayerController ?? (curveLayerController = createCurveLayerController());
 		const roadAlpha = activeYear === null ? 0 : dataset.scientificTimeline.yearlyData.get(activeYear)?.roadAlpha ?? 0;
 		const descriptor = {
 			preparedDataset: dataset,
@@ -599,12 +608,12 @@
 			projectionStartSettings,
 			projectionEndSettings,
 			curveSettings: $curveSettings,
-			kernel: curveGpuKernel,
+			kernel: resolvedCurveGpuKernel,
 		};
-		if (!curveLayerController || renderedCurveDatasetRef !== dataset) {
-			await curveLayerController.build(descriptor, scene);
+		if (!controller.ready) {
+			await controller.build(descriptor, scene);
 		} else {
-			await curveLayerController.replay(descriptor, 'replay');
+			await controller.replay(descriptor, 'replay');
 		}
 		curveReplayCount += 1;
 		renderedCurveDatasetRef = dataset;
@@ -626,28 +635,24 @@
 			viewportSyncInFlight = false;
 			return;
 		}
-		if (!activeKernel) {
-			viewportSyncInFlight = false;
-			return;
-		}
 
 		try {
 			if (!currentDataset) {
 				renderedDatasetRef = null;
-				disposeCountryLayer();
-			disposeConeLayer();
-			disposeCurveLayer();
-				status = 'Load a dataset to display the Babylon city viewport.';
-				return;
+				resetDatasetScopedLayers();
+			status = 'Load a dataset to display the Babylon city viewport.';
+			return;
 			}
 
-			const forceRebuild = currentDataset !== renderedDatasetRef || !countryLayerReady;
+			const forceRebuild = currentDataset !== renderedDatasetRef || (!countryLayerReady && Boolean(activeKernel));
 			if (forceRebuild) {
-				disposeCountryLayer();
-				disposeConeLayer();
-				disposeCurveLayer();
+				resetDatasetScopedLayers();
 			}
-			await buildOrRefreshCountryLayer(currentDataset, forceRebuild);
+			if (activeKernel) {
+				await buildOrRefreshCountryLayer(currentDataset, forceRebuild);
+			} else {
+				renderedDatasetRef = currentDataset;
+			}
 			await buildOrRefreshConeLayer();
 			await buildOrRefreshCurveLayer();
 		} finally {
@@ -744,9 +749,7 @@
 			sceneReady = false;
 			resizeObserver?.disconnect();
 			resizeObserver = null;
-			disposeCountryLayer();
-			disposeConeLayer();
-			disposeCurveLayer();
+			resetDatasetScopedLayers();
 			disposeProfileRuntime('webgl2');
 			disposeProfileRuntime('webgpu');
 			engine?.stopRenderLoop();
