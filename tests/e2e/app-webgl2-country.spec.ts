@@ -38,7 +38,7 @@ test.describe('WebGL2 country rendering', () => {
 		expect(bufferSignature).not.toBe('');
 	});
 
-	test('switches from WebGPU to WebGL2 without reloading', async ({ page }) => {
+	test('rebuilds from the loaded dataset when switching profiles', async ({ page }) => {
 		test.setTimeout(120_000);
 
 		await page.goto('/app');
@@ -74,6 +74,9 @@ test.describe('WebGL2 country rendering', () => {
 			timeout: 30_000,
 		});
 		await expect(page.getByTestId('babylon-viewport')).toContainText('Dataset: World_1M');
+		await expect(page.getByTestId('babylon-viewport')).toContainText('Countries layer: yes', {
+			timeout: 30_000,
+		});
 
 		// Switch back to WebGL2
 		await page.getByTestId('profile-webgl2').click();
@@ -84,5 +87,6 @@ test.describe('WebGL2 country rendering', () => {
 		await expect(page.getByTestId('babylon-viewport')).toContainText('Countries layer: yes', {
 			timeout: 30_000,
 		});
+		await expect(page.getByTestId('babylon-viewport')).toContainText('Dataset: World_1M');
 	});
 });

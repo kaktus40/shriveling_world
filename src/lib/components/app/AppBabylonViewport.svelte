@@ -438,7 +438,7 @@
 			}
 		} finally {
 			switchInProgress = false;
-			if (dataset && babylon && sceneReady && scene && activeKernel && coneGpuEngine) {
+			if (dataset && babylon && sceneReady && scene) {
 				await syncViewport(dataset);
 			}
 		}

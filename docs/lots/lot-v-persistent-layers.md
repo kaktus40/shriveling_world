@@ -372,10 +372,8 @@ chargement.
       reconstruction depuis le dataset courant après activation du nouveau profil.
 - [x] `engineRegistry.obtain` conserve les engines chauds par profil, mais aucun
       transfert de buffers ou de descripteurs GPU n'est effectué entre profils.
-- [ ] Évaluer si `{#key activeProfile}` peut être retiré du template
-      (`AppBabylonViewport.svelte:951-953`). Si WebGL2-only temporaire, canvas unique =
-      zéro flicker au switch.
-- [ ] Test e2e `app-webgl2-country.spec.ts` : switch WebGPU → WebGL2 → couches
+- [x] `{#key activeProfile}` n'est pas utilisé dans le template courant.
+- [x] Test e2e `app-webgl2-country.spec.ts` : switch WebGPU → WebGL2 → couches
       reconstruites depuis le dataset courant.
 
 ### V7 — Tests et validation
