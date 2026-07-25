@@ -60,25 +60,17 @@ test('cone app exposes replay controls through __appEvents', async ({ page }) =>
 		.poll(async () => coneReplayCount(page), { timeout: 15_000 })
 		.toBeGreaterThan(replayBeforeNeighbor);
 
-	const gpuAvailable = await page.evaluate(async () => {
-		try {
-			return Boolean(await navigator.gpu?.requestAdapter());
-		} catch {
-			return false;
-		}
-	});
+	await page.getByRole('button', { name: 'Cones' }).click();
+	await expect(page.locator('section[aria-label="Cone settings"]')).toBeVisible();
 
-	if (gpuAvailable) {
-		await page.getByTestId('profile-webgpu').click();
-		await expect(page.getByTestId('profile-webgpu')).toHaveAttribute('aria-pressed', 'true');
-		await expect(viewport).toContainText('Profile: webgpu', { timeout: 30_000 });
-
-		const replayBeforeGpuStability = await coneReplayCount(page);
-		await page.evaluate(() => (window as any).__appEvents?.setConeStabilityLimit(48));
-		await expect
-			.poll(async () => coneReplayCount(page), { timeout: 15_000 })
-			.toBeGreaterThan(replayBeforeGpuStability);
-	}
+	const replayBeforeRestriction = await coneReplayCount(page);
+	const restrictionSelect = page.getByTestId('cone-restriction-mode');
+	const currentRestrictionMode = await restrictionSelect.inputValue();
+	const nextRestrictionMode = currentRestrictionMode === 'country-and-cones' ? 'cones-only' : 'country-and-cones';
+	await restrictionSelect.selectOption(nextRestrictionMode);
+	await expect
+		.poll(async () => coneReplayCount(page), { timeout: 15_000 })
+		.toBeGreaterThan(replayBeforeRestriction);
 
 	await expect
 		.poll(async () => Number((await viewport.getAttribute('data-cone-descriptor-count')) ?? '0'), { timeout: 15_000 })

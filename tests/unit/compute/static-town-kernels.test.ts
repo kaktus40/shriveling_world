@@ -10,10 +10,17 @@ import {
 	getStaticTownMatrixFloatCount,
 	getStaticTownPairInvariantFloatCount,
 	getStaticTownSectorIndexCount,
-	STATIC_TOWN_BUFFER_NAMES,
 	STATIC_TOWN_CURVE_CONTROL_STRIDE,
 	STATIC_TOWN_WEBGPU_WORKGROUP_SIZE,
 } from '$lib/compute/shared';
+
+const STATIC_TOWN_BUFFER_NAMES = [
+	'cityLonLatRadians',
+	'cityNed2EcefMatrices',
+	'cityPairInvariants',
+	'cityPairSectorIndexes',
+	'cityPairCurveControlsEcef',
+] as const;
 
 describe('static town GPU kernel contracts', () => {
 	it('keeps shared static-town buffer layouts aligned with CPU strides', () => {

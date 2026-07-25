@@ -4,14 +4,6 @@ export const STATIC_TOWN_CITY_LON_LAT_STRIDE = 2;
 export const STATIC_TOWN_CURVE_CONTROL_STRIDE = 16;
 export const STATIC_TOWN_WEBGPU_WORKGROUP_SIZE = 64;
 
-export const STATIC_TOWN_BUFFER_NAMES = [
-	'cityLonLatRadians',
-	'cityNed2EcefMatrices',
-	'cityPairInvariants',
-	'cityPairSectorIndexes',
-	'cityPairCurveControlsEcef',
-] as const;
-
 export function getStaticTownMatrixFloatCount(cityCount: number): number {
 	return cityCount * CITY_NED2ECEF_MATRIX_STRIDE;
 }
