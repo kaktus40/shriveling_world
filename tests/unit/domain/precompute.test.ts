@@ -15,7 +15,7 @@ import {
 import { sphericalToCartesian } from '$lib/compute/shared/geo';
 import { computeScientificDynamicTownPrecomputeForYearCpu } from '../../helpers/scientific-dynamic-town-fixture';
 import { computeStaticTownPrecomputeOracle } from '../../helpers/static-town-oracle';
-import { selectOverlapCandidates } from '$lib/domain/precompute/static-town-selection';
+import { selectOverlapCandidates } from '../../helpers/static-town-selection';
 
 const FLOAT_TOLERANCE = 1e-4;
 

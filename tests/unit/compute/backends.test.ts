@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BabylonEngineRegistry, probeGpuCapabilities, type BabylonEngineFactory } from '$lib/compute/backends';
+import { BabylonEngineRegistry, type BabylonEngineFactory } from '$lib/compute/backends';
+import { probeGpuCapabilities } from '../../helpers/gpu-capabilities';
 
 describe('GPU capability probe', () => {
 	it('reports no GPU capability in a node environment without navigator/window GPU features', () => {

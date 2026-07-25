@@ -61,33 +61,3 @@ export function selectOverlapCandidateIndexes(
 		);
 	});
 }
-
-export function selectOverlapCandidates(
-	candidates: readonly NeighborCandidate[],
-	sectorCount: number,
-	neighborLimit: number,
-): NeighborCandidate[] {
-	if (neighborLimit <= 0 || sectorCount <= 0 || candidates.length === 0) return [];
-	const destinationIndexes = new Array<number>(candidates.length);
-	const azimuths = new Array<number>(candidates.length);
-	const distances = new Array<number>(candidates.length);
-	const sectorIndexes = new Array<number>(candidates.length);
-	for (let candidateIndex = 0; candidateIndex < candidates.length; candidateIndex += 1) {
-		const candidate = candidates[candidateIndex];
-		destinationIndexes[candidateIndex] = candidate.destinationIndex;
-		azimuths[candidateIndex] = candidate.azimuth;
-		distances[candidateIndex] = candidate.distance;
-		sectorIndexes[candidateIndex] = candidate.sectorIndex;
-	}
-	const selectedIndexes = selectOverlapCandidateIndexes(
-		{ destinationIndexes, azimuths, distances, sectorIndexes },
-		sectorCount,
-		neighborLimit,
-	);
-	const selected: NeighborCandidate[] = [];
-	for (const candidateIndex of selectedIndexes) {
-		const candidate = candidates[candidateIndex];
-		if (candidate) selected.push(candidate);
-	}
-	return selected;
-}

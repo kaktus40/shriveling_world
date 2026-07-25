@@ -26,24 +26,6 @@ export interface NedBasis {
 	readonly position: [number, number, number];
 }
 
-/** Converts a cartesian ECEF position to geographic lon/lat/height in radians/meters. */
-export function ecefToGeographic(
-	x: number,
-	y: number,
-	z: number,
-	earthRadiusMeters: number,
-): [number, number, number] {
-	const radius = Math.sqrt((x * x) + (y * y) + (z * z));
-	if (radius <= 0) {
-		return [0, 0, 0];
-	}
-	return [
-		Math.atan2(z, x),
-		Math.asin(Math.max(-1, Math.min(1, y / radius))),
-		radius - earthRadiusMeters,
-	];
-}
-
 /**
  * Converts geographic spherical coordinates to a 3D cartesian position.
  *
@@ -85,40 +67,4 @@ export function sphericalToEquirectangularUv(
 	const u = (longitude + Math.PI) / (2 * Math.PI);
 	const v = (Math.PI / 2 - latitudeRadians) / Math.PI;
 	return { u, v };
-}
-
-/**
- * Builds the local NED basis at a spherical position.
- */
-export function createNedBasis(
-	longitudeRadians: number,
-	latitudeRadians: number,
-	radius: number,
-	options: SphericalToCartesianOptions = {},
-): NedBasis {
-	const longitude =
-		options.longitudeOrientation === 'mirrored' ? -longitudeRadians : longitudeRadians;
-	const cosLatitude = Math.cos(latitudeRadians);
-	const sinLatitude = Math.sin(latitudeRadians);
-	const cosLongitude = Math.cos(longitude);
-	const sinLongitude = Math.sin(longitude);
-
-	const north: [number, number, number] = [
-		-sinLatitude * cosLongitude,
-		-sinLatitude * sinLongitude,
-		cosLatitude,
-	];
-	const east: [number, number, number] = [-sinLongitude, cosLongitude, 0];
-	const down: [number, number, number] = [
-		-cosLatitude * cosLongitude,
-		-cosLatitude * sinLongitude,
-		-sinLatitude,
-	];
-
-	return {
-		north,
-		east,
-		down,
-		position: sphericalToCartesian(longitudeRadians, latitudeRadians, radius, options),
-	};
 }

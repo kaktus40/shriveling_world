@@ -13,7 +13,7 @@ interface DataPoint {
 }
 
 /** Standard linear extrapolating interpolator matching the historical toBabylon behavior. */
-export function createSpeedInterpolator(basePoints: readonly DataPoint[]): (year: number) => number {
+function createSpeedInterpolator(basePoints: readonly DataPoint[]): (year: number) => number {
 	const length = basePoints.length;
 	if (length === 0) {
 		return () => 0;

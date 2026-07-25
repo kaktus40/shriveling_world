@@ -1,10 +1,36 @@
 import type { PreparedDataset } from '$lib/domain/data';
 import type { StaticTownPrecompute, StaticTownPrecomputeOptions } from '$lib/domain/precompute';
-import { createNedBasis } from '$lib/compute/shared/geo';
 import { assembleStaticTownPrecompute } from '$lib/domain/precompute/static-town-assembly';
 
 const TWO_PI = Math.PI * 2;
 const EARTH_RADIUS_METERS = 6_371_000;
+
+function createNedBasis(
+	longitudeRadians: number,
+	latitudeRadians: number,
+	radius: number,
+): {
+	readonly north: [number, number, number];
+	readonly east: [number, number, number];
+	readonly down: [number, number, number];
+	readonly position: [number, number, number];
+} {
+	const cosLatitude = Math.cos(latitudeRadians);
+	const sinLatitude = Math.sin(latitudeRadians);
+	const cosLongitude = Math.cos(longitudeRadians);
+	const sinLongitude = Math.sin(longitudeRadians);
+
+	return {
+		north: [-sinLatitude * cosLongitude, -sinLatitude * sinLongitude, cosLatitude],
+		east: [-sinLongitude, cosLongitude, 0],
+		down: [-cosLatitude * cosLongitude, -cosLatitude * sinLongitude, -sinLatitude],
+		position: [
+			radius * cosLatitude * cosLongitude,
+			radius * sinLatitude,
+			radius * cosLatitude * sinLongitude,
+		],
+	};
+}
 
 function createVector(x: number, y: number, z: number): [number, number, number] {
 	return [x, y, z];
