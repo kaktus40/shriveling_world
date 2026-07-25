@@ -32,7 +32,7 @@ export function reconstructFinalConeRimEcef(
 	azimuthSampleCount: number,
 	citySummitsEcef: Float32Array,
 	rawConeRimEcef: Float32Array,
-	tCones: Float32Array,
+	tDistances: Float32Array,
 ): Float32Array {
 	const rim = new Float32Array(cityCount * azimuthSampleCount * 4);
 	for (let cityIndex = 0; cityIndex < cityCount; cityIndex += 1) {
@@ -50,7 +50,7 @@ export function reconstructFinalConeRimEcef(
 			const dy = rawY - sy;
 			const dz = rawZ - sz;
 			const length = Math.hypot(dx, dy, dz) || 1;
-			const t = tCones[rayIndex] ?? length;
+			const t = tDistances[rayIndex] ?? length;
 			rim[offset] = sx + (dx / length) * t;
 			rim[offset + 1] = sy + (dy / length) * t;
 			rim[offset + 2] = sz + (dz / length) * t;
@@ -60,24 +60,81 @@ export function reconstructFinalConeRimEcef(
 	return rim;
 }
 
+function inferConeGridDimensions(
+	citySummitsEcef: Float32Array,
+	rawConeRimEcef: Float32Array,
+): { readonly cityCount: number; readonly azimuthSampleCount: number } | null {
+	const cityCount = Math.floor(citySummitsEcef.length / 3);
+	if (cityCount <= 0) return null;
+	const rayCount = rawConeRimEcef.length / 4;
+	if (!Number.isInteger(rayCount) || rayCount <= 0 || rayCount % cityCount !== 0) return null;
+	return { cityCount, azimuthSampleCount: rayCount / cityCount };
+}
+
+function buildCountryAndConesDistances(
+	tPays: Float32Array,
+	tCones: Float32Array,
+	count: number,
+): Float32Array {
+	const distances = new Float32Array(count);
+	for (let i = 0; i < count; i += 1) {
+		const tPaysValue = tPays[i] ?? Number.POSITIVE_INFINITY;
+		const tConesValue = tCones[i] ?? Number.POSITIVE_INFINITY;
+		distances[i] = Math.min(tPaysValue, tConesValue);
+	}
+	return distances;
+}
+
 export function selectFinalConeRimSource(
 	coneIntersections: ConeIntersectionReferencePrecompute | undefined,
 	rawConeRimEcef: Float32Array,
 	citySummitsEcef: Float32Array,
+	tPays: Float32Array | undefined,
 	restrictionMode: FinalConeRestrictionMode,
 ): Float32Array {
-	if (restrictionMode === 'raw' || restrictionMode === 'country-only') {
+	if (restrictionMode === 'raw') {
 		return rawConeRimEcef;
+	}
+	const dimensions = coneIntersections
+		? {
+			cityCount: coneIntersections.cityCount,
+			azimuthSampleCount: coneIntersections.azimuthSampleCount,
+		}
+		: inferConeGridDimensions(citySummitsEcef, rawConeRimEcef);
+	if (!dimensions) {
+		return rawConeRimEcef;
+	}
+	if (restrictionMode === 'country-only') {
+		if (!tPays) return rawConeRimEcef;
+		return reconstructFinalConeRimEcef(
+			dimensions.cityCount,
+			dimensions.azimuthSampleCount,
+			citySummitsEcef,
+			rawConeRimEcef,
+			tPays,
+		);
 	}
 	if (!coneIntersections) {
 		return rawConeRimEcef;
 	}
+	const tDistances = restrictionMode === 'cones-only'
+		? coneIntersections.tCones
+		: tPays
+			? buildCountryAndConesDistances(
+				tPays,
+				coneIntersections.tCones,
+				dimensions.cityCount * dimensions.azimuthSampleCount,
+			)
+			: undefined;
+	if (!tDistances) {
+		return rawConeRimEcef;
+	}
 	return reconstructFinalConeRimEcef(
-		coneIntersections.cityCount,
-		coneIntersections.azimuthSampleCount,
+		dimensions.cityCount,
+		dimensions.azimuthSampleCount,
 		citySummitsEcef,
 		rawConeRimEcef,
-		coneIntersections.tCones,
+		tDistances,
 	);
 }
 

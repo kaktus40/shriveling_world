@@ -34,6 +34,7 @@ describe('final cone rim helper', () => {
 			{ cityCount: 1, azimuthSampleCount: 2, tCones: new Float32Array([6, 2]) },
 			rawConeRimEcef,
 			citySummitsEcef,
+			new Float32Array([5, 7]),
 			'cones-only',
 		);
 
@@ -51,11 +52,11 @@ describe('final cone rim helper', () => {
 		]);
 
 		expect(
-			selectFinalConeRimSource(undefined, rawConeRimEcef, citySummitsEcef, 'raw'),
+			selectFinalConeRimSource(undefined, rawConeRimEcef, citySummitsEcef, undefined, 'raw'),
 		).toBe(rawConeRimEcef);
 		expect(
-			selectFinalConeRimSource(undefined, rawConeRimEcef, citySummitsEcef, 'country-only'),
-		).toBe(rawConeRimEcef);
+			selectFinalConeRimSource(undefined, rawConeRimEcef, citySummitsEcef, new Float32Array([5, 7]), 'country-only'),
+		).toEqual(new Float32Array([15, 20, 30, 1, 10, 27, 30, 1]));
 	});
 
 	it('uses the reconstructed rim for country-and-cones mode', () => {
@@ -68,11 +69,12 @@ describe('final cone rim helper', () => {
 			{ cityCount: 1, azimuthSampleCount: 2, tCones: new Float32Array([6, 2]) },
 			rawConeRimEcef,
 			citySummitsEcef,
+			new Float32Array([5, 7]),
 			'country-and-cones',
 		);
 
 		expect(Array.from(selected)).toEqual([
-			16, 20, 30, 1,
+			15, 20, 30, 1,
 			10, 22, 30, 1,
 		]);
 	});
