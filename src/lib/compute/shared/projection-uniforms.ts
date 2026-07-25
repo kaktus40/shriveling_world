@@ -1,14 +1,4 @@
-import type { ProjectionMixSelection } from '../core/types';
 import type { ProjectionSettings } from '$lib/application/app/projection';
-
-/** Creates the uniform bundle used by final projection passes. */
-export function createProjectionUniforms(selection: ProjectionMixSelection): ProjectionMixSelection {
-	return {
-		begin: selection.begin,
-		end: selection.end,
-		percent: selection.percent,
-	};
-}
 
 /** Settings packed in the canonical 4-float blocks shared by GPU kernels. */
 export interface ProjectionSettingsUniformInput {

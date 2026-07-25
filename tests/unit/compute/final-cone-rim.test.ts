@@ -3,7 +3,7 @@ import {
 	buildFinalConeUvs,
 	extractCitySummitsEcefFromMatrices,
 	selectFinalConeRimSource,
-} from '$lib/compute/shared/final-cone-rim';
+} from '../../helpers/final-cone-rim';
 
 describe('final cone rim helper', () => {
 	it('extracts city summits from packed matrices', () => {

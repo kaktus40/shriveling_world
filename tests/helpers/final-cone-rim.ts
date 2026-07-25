@@ -1,10 +1,8 @@
 import type {
 	ConeIntersectionReferencePrecompute,
 	FinalConeRestrictionMode,
-	RawConePrecompute,
 } from '$lib/domain/precompute';
 
-/** Compute UV from ECEF (x, y, z) using spherical projection. */
 export function ecefToUv(x: number, y: number, z: number): [number, number] {
 	const radius = Math.hypot(x, y, z);
 	if (radius <= 0) return [0.5, 0.5];

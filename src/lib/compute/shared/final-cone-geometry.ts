@@ -7,23 +7,6 @@ import {
 } from './projection-uniforms';
 import type { AppProjectionMode, ProjectionSettings } from '$lib/application/app/projection';
 
-export const CONE_MATRIX_COLUMN_COUNT = 4;
-
-export function extractCitySummitsEcef(
-	staticTown: StaticTownPrecompute,
-	cityCount: number,
-): Float32Array {
-	const m = staticTown.cityNed2EcefMatrices;
-	const summits = new Float32Array(cityCount * 3);
-	for (let i = 0; i < cityCount; i++) {
-		const matrixOffset = i * 16;
-		summits[i * 3] = m[matrixOffset + 12];
-		summits[i * 3 + 1] = m[matrixOffset + 13];
-		summits[i * 3 + 2] = m[matrixOffset + 14];
-	}
-	return summits;
-}
-
 export function packCityMatricesColumns(
 	staticTown: StaticTownPrecompute,
 	cityCount: number,
@@ -100,33 +83,8 @@ export interface ConeFinalizationInputUniforms {
 	projectionEndSettings: ProjectionSettings;
 }
 
-export function buildConeFinalUniformBlock(
-	input: ConeFinalizationInputUniforms,
-): Float32Array {
-	const totalRays = input.cityCount * input.azimuthSampleCount;
-	return packProjectionDualSettingsUniformBlock(
-		[
-			totalRays,
-			input.cityCount,
-			input.azimuthSampleCount,
-			input.restrictionMode,
-		],
-		{
-			projectionInit: projectionModeToIndex(input.projectionStart),
-			projectionEnd: projectionModeToIndex(input.projectionEnd),
-			projectionPercent: input.projectionPercent,
-			globeRadius: input.projectionStartSettings.globeRadius,
-		},
-		{
-			start: toProjectionSettingsUniformInput(input.projectionStartSettings),
-			end: toProjectionSettingsUniformInput(input.projectionEndSettings),
-		},
-	);
-}
-
 export const CONE_RAW_UNIFORM_FLOAT_COUNT = 8;
 export const CONE_INTERSECTION_UNIFORM_FLOAT_COUNT = 8;
-export const CONE_FINAL_UNIFORM_FLOAT_COUNT = 24;
 export const COMBINED_RAW_FINAL_UNIFORM_FLOAT_COUNT = 28;
 
 export interface CombinedRawFinalInputUniforms extends ConeFinalizationInputUniforms {
@@ -188,14 +146,6 @@ export function computeCiseledConeBufferByteLength(
 	azimuthSampleCount: number,
 ): number {
 	return cityCount * azimuthSampleCount * T_CONES_BYTES_PER_RAY;
-}
-
-export function computeIntersectionMetadataByteLength(
-	cityCount: number,
-	azimuthSampleCount: number,
-): number {
-	const rayCount = cityCount * azimuthSampleCount;
-	return rayCount * (Float32Array.BYTES_PER_ELEMENT + Uint32Array.BYTES_PER_ELEMENT * 3);
 }
 
 export function computeFinalConeGeometryByteLength(

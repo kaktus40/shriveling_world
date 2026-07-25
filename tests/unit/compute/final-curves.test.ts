@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import finalCurvesWebGl2Source from '$lib/compute/kernels/final-curves/webgl2.vert?raw';
 import finalCurvesWebGpuSource from '$lib/compute/kernels/final-curves/webgpu.wgsl?raw';
+import { buildCurveUniformBlock } from '$lib/compute/shared/final-curve-geometry';
 import {
-	buildCurveUniformBlock,
 	clampPointsPerCurve,
 	computeCurveOutputByteLength,
 	curveTotalSamples,
-} from '$lib/compute/shared/final-curve-geometry';
+} from '../../helpers/final-curve-geometry';
 import { APP_DEFAULT_PROJECTION_SETTINGS } from '$lib/application/app';
 
 describe('final-curves helpers', () => {
