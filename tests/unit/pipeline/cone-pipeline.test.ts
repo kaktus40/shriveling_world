@@ -206,15 +206,47 @@ describe('cone pipeline cache lifecycle', () => {
 		expect(counts.dispatchCombinedRawFinal).toBe(3);
 		expect(getCapturedCombinedRawFinalUniforms()?.coneLengthMeters).toBe(700_000);
 
+		await pipeline.run({
+			...input,
+			projectionStart: 'Mercator' as const,
+			projectionEnd: 'Winkel' as const,
+			projectionPercent: 37,
+			projectionStartSettings: {
+				globeRadius: 2,
+				referenceLongitudeRadians: 0.2,
+				referenceLatitudeRadians: -0.3,
+				referenceHeightMeters: 150,
+				standardParallel1Radians: 0.4,
+				standardParallel2Radians: 0.6,
+				zCoefficient: 1.25,
+			},
+			projectionEndSettings: {
+				globeRadius: 3,
+				referenceLongitudeRadians: -0.15,
+				referenceLatitudeRadians: 0.1,
+				referenceHeightMeters: 75,
+				standardParallel1Radians: 0.2,
+				standardParallel2Radians: 0.5,
+				zCoefficient: 0.75,
+			},
+		}, gpuEngine);
+
+		expect(counts.prepareRawCones).toBe(2);
+		expect(counts.dispatchRawCones).toBe(2);
+		expect(counts.dispatchCombinedRawFinal).toBe(4);
+		expect(getCapturedCombinedRawFinalUniforms()?.projectionStart).toBe('Mercator');
+		expect(getCapturedCombinedRawFinalUniforms()?.projectionEnd).toBe('Winkel');
+		expect(getCapturedCombinedRawFinalUniforms()?.projectionPercent).toBe(37);
+
 		pipeline.invalidateIntersectionCache();
 		await pipeline.run({ ...input, year: 2025 }, gpuEngine);
 
 		expect(counts.prepareConeIntersections).toBe(2);
 		expect(counts.prepareCombinedRawFinal).toBe(2);
 		expect(counts.prepareRawCones).toBe(2);
-		expect(counts.dispatchTpays).toBe(4);
-		expect(counts.dispatchConeIntersections).toBe(4);
-		expect(counts.dispatchCombinedRawFinal).toBe(4);
+		expect(counts.dispatchTpays).toBe(5);
+		expect(counts.dispatchConeIntersections).toBe(5);
+		expect(counts.dispatchCombinedRawFinal).toBe(5);
 		expect(counts.dispose).toBe(0);
 
 		pipeline.dispose();
