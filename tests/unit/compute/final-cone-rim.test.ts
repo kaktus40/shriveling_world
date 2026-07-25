@@ -43,6 +43,40 @@ describe('final cone rim helper', () => {
 		]);
 	});
 
+	it('keeps the raw rim for raw and country-only modes', () => {
+		const citySummitsEcef = new Float32Array([10, 20, 30]);
+		const rawConeRimEcef = new Float32Array([
+			13, 20, 30, 1,
+			10, 24, 30, 1,
+		]);
+
+		expect(
+			selectFinalConeRimSource(undefined, rawConeRimEcef, citySummitsEcef, 'raw'),
+		).toBe(rawConeRimEcef);
+		expect(
+			selectFinalConeRimSource(undefined, rawConeRimEcef, citySummitsEcef, 'country-only'),
+		).toBe(rawConeRimEcef);
+	});
+
+	it('uses the reconstructed rim for country-and-cones mode', () => {
+		const citySummitsEcef = new Float32Array([10, 20, 30]);
+		const rawConeRimEcef = new Float32Array([
+			13, 20, 30, 1,
+			10, 24, 30, 1,
+		]);
+		const selected = selectFinalConeRimSource(
+			{ cityCount: 1, azimuthSampleCount: 2, tCones: new Float32Array([6, 2]) },
+			rawConeRimEcef,
+			citySummitsEcef,
+			'country-and-cones',
+		);
+
+		expect(Array.from(selected)).toEqual([
+			16, 20, 30, 1,
+			10, 22, 30, 1,
+		]);
+	});
+
 	it('builds apex and rim UVs from ECEF positions', () => {
 		const citySummitsEcef = new Float32Array([1, 0, 0]);
 		const rimEcef = new Float32Array([
