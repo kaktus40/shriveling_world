@@ -6,8 +6,6 @@ import {
 	type ProjectionSettings,
 } from '$lib/application/app/projection';
 import type { CountryRenderPreGeometry } from '$lib/domain/geojson';
-import type { FinalCountries } from '$lib/domain/precompute';
-import type { ProjectionPair } from '$lib/domain/precompute';
 import { EARTH_RADIUS_METERS } from '$lib/compute/shared/constants';
 import {
 	packProjectionDualSettingsUniformBlock,
@@ -33,13 +31,7 @@ export interface FinalCountryGeometryOutput {
 	readonly uvs: Float32Array;
 }
 
-/** Country geometry package ready for Babylon adapters. */
-export interface FinalCountryGeometryPackage {
-	readonly countryGeometries: readonly CountryRenderPreGeometry[];
-	readonly finalCountries: FinalCountries;
-}
-
-/** Minimal input required to rebuild the shared FinalCountries contract. */
+/** Minimal input required to rebuild the country dispatch contract. */
 export interface FinalCountriesContractInput {
 	readonly countryGeometries: readonly CountryRenderPreGeometry[];
 	readonly projectionStart: AppProjectionMode;
@@ -97,57 +89,9 @@ export function flattenCountryUvs(countryGeometries: readonly CountryRenderPreGe
 	return uvs;
 }
 
-/** Rebuilds the canonical `FinalCountries` contract from the final-country output. */
-export function buildFinalCountries(
-	input: FinalCountriesContractInput,
-	countryVertexPositions: Float32Array,
-	extrusionHeightMeters = APP_COUNTRY_EXTRUSION_LIMIT_METERS * (clampPercent(input.extrusionPercent) / 100),
-): FinalCountries {
-	return buildFinalCountriesWithCachedTopology(
-		input,
-		countryVertexPositions,
-		flattenCountryIndices(input.countryGeometries),
-		flattenCountryUvs(input.countryGeometries),
-		extrusionHeightMeters,
-	);
-}
-
-/**
- * Builds `FinalCountries` reusing pre-flattened topology.
- *
- * Country triangle indices and UVs are invariant across projection and extrusion
- * replays, so persistent GPU passes compute them once at preparation time and
- * reuse them on every replay instead of re-allocating and copying them.
- */
-export function buildFinalCountriesWithCachedTopology(
-	input: FinalCountriesContractInput,
-	countryVertexPositions: Float32Array,
-	cachedCountryTriangleIndices: Uint32Array,
-	cachedCountryUvCoordinates: Float32Array,
-	extrusionHeightMeters = APP_COUNTRY_EXTRUSION_LIMIT_METERS * (clampPercent(input.extrusionPercent) / 100),
-): FinalCountries {
-	const projection: ProjectionPair = {
-		begin: projectionModeToIndex(input.projectionStart),
-		end: projectionModeToIndex(input.projectionEnd),
-		percent: input.projectionPercent,
-	};
-	return {
-		projection,
-		extrusionHeightMeters,
-		countryVertexPositions,
-		countryTriangleIndices: cachedCountryTriangleIndices,
-		countryUvCoordinates: cachedCountryUvCoordinates,
-	};
-}
-
 function clampPercent(value: number): number {
 	return Math.max(0, Math.min(100, value));
 }
-
-// ── Shared kernel helpers (used by both WebGPU and WebGL2 passes) ──────────
-
-/** Float count of the shared dual-projection uniform block (6 vec4s). */
-export const COUNTRY_UNIFORM_FLOAT_COUNT = 24;
 
 /**
  * Packs all country vertex data into a flat `Float32Array` with a 4-float
@@ -243,39 +187,4 @@ export function finalizeCountryGeometry(input: FinalCountryGeometryInput): Final
 		indices: input.source.indexes,
 		uvs: input.source.uvs,
 	};
-}
-
-/** Flattens country vertices into a single xyz buffer ready for GPU upload. */
-export function flattenCountryVertices(countryGeometries: readonly CountryRenderPreGeometry[]): Float32Array {
-	const totalLength = countryGeometries.reduce((sum, geometry) => sum + geometry.vertices.length, 0);
-	const flattened = new Float32Array(totalLength);
-	let offset = 0;
-	for (const geometry of countryGeometries) {
-		flattened.set(geometry.vertices, offset);
-		offset += geometry.vertices.length;
-	}
-	return flattened;
-}
-
-/**
- * Rebuilds the prepared country geometries from a projected flat buffer.
- *
- * Stable triangle indices and UV buffers are preserved.
- */
-export function rebuildCountryGeometries(
-	countryGeometries: readonly CountryRenderPreGeometry[],
-	projectedVertices: Float32Array,
-): readonly CountryRenderPreGeometry[] {
-	const rebuilt: CountryRenderPreGeometry[] = [];
-	let vertexOffset = 0;
-	for (const geometry of countryGeometries) {
-		const vertexCount = geometry.vertices.length;
-		const nextVertices = projectedVertices.slice(vertexOffset, vertexOffset + vertexCount);
-		rebuilt.push({
-			...geometry,
-			vertices: nextVertices,
-		});
-		vertexOffset += vertexCount;
-	}
-	return rebuilt;
 }
