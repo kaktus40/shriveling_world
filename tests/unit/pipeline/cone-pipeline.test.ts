@@ -82,6 +82,9 @@ function createMockEngine() {
 
 	const gpuEngine: ConeGpuEngine = {
 		profile: 'webgpu',
+		async setStaticTownPrecompute() {
+			return;
+		},
 		async computeStaticTown(preparedDataset, sectorCount, neighborLimit) {
 			counts.computeStaticTown += 1;
 			return buildStaticTownStub(preparedDataset, sectorCount, neighborLimit);
@@ -194,6 +197,14 @@ describe('cone pipeline cache lifecycle', () => {
 		expect(counts.dispatchConeIntersections).toBe(2);
 		expect(counts.dispatchCombinedRawFinal).toBe(2);
 		expect(getCapturedCombinedRawFinalUniforms()?.userScale).toBe(1);
+		expect(getCapturedCombinedRawFinalUniforms()?.coneLengthMeters).toBe(400_000);
+
+		await pipeline.run({ ...input, coneLengthMeters: 700_000 }, gpuEngine);
+
+		expect(counts.prepareRawCones).toBe(2);
+		expect(counts.dispatchRawCones).toBe(2);
+		expect(counts.dispatchCombinedRawFinal).toBe(3);
+		expect(getCapturedCombinedRawFinalUniforms()?.coneLengthMeters).toBe(700_000);
 
 		pipeline.invalidateIntersectionCache();
 		await pipeline.run({ ...input, year: 2025 }, gpuEngine);
@@ -201,7 +212,9 @@ describe('cone pipeline cache lifecycle', () => {
 		expect(counts.prepareConeIntersections).toBe(2);
 		expect(counts.prepareCombinedRawFinal).toBe(2);
 		expect(counts.prepareRawCones).toBe(2);
-		expect(counts.dispatchTpays).toBe(3);
+		expect(counts.dispatchTpays).toBe(4);
+		expect(counts.dispatchConeIntersections).toBe(4);
+		expect(counts.dispatchCombinedRawFinal).toBe(4);
 		expect(counts.dispose).toBe(0);
 
 		pipeline.dispose();

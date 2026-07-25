@@ -63,23 +63,22 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 	let user_scale = uniforms.cone_params.y;
 	let earth_radius = uniforms.cone_params.z;
 
-	// (a) Read raw rim and compute direction + tRaw
+	// (a) Read raw rim and compute direction from the max-length raw cone
 	let raw_rim = raw_rim_ecef[global_id.x].xyz;
 	let summit = read_city_summit(city_index);
 	let direction = normalize(raw_rim - summit);
-	let t_raw = length(raw_rim - summit);
 
 	// (b) Restriction effective — sentinelles écartées par min()
 	let t_pays_ray = t_pays[global_id.x];
 	let t_cones_ray = t_cones[global_id.x];
 
-	var t_effectif = t_raw;
+	var t_effectif = cone_length_meters;
 	if (restriction_mode == 1u) {
-		t_effectif = min(t_raw, t_cones_ray);
+		t_effectif = min(t_effectif, t_cones_ray);
 	} else if (restriction_mode == 2u) {
-		t_effectif = min(t_raw, t_pays_ray);
+		t_effectif = min(t_effectif, t_pays_ray);
 	} else if (restriction_mode == 3u) {
-		t_effectif = min(t_raw, min(t_pays_ray, t_cones_ray));
+		t_effectif = min(t_effectif, min(t_pays_ray, t_cones_ray));
 	}
 
 	// (c) Final rim

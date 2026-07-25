@@ -318,6 +318,9 @@ the same dataset, and replay scheduling must keep that fan-out explicit.
 - [ ] Preserve the prepared dataset as the stable source for city indices, edge indices, and profile selection.
 - [ ] Keep the static-town stage responsible for the persistent spatial invariants reused downstream.
 - [ ] Ensure city matrices and ordered-pair invariants remain stable across yearly replay.
+- [ ] Keep `raw-cones` pinned to the maximum allowed `coneLength`; move the effective `coneLength` control to `final-cones`.
+- [ ] Keep auditing which event-stable invariants can stay GPU-resident across year, projection, restriction, and boundary changes.
+- [ ] Keep the annual raw-rim cache in GPU-ready form so replay does not repack CPU buffers before intersections/final-cones.
 - [ ] Keep T1 responsible for `tPays` and the annual alpha dictionary required by `tCones`.
 - [ ] Keep T2 responsible for scalar `tCones` and the `stabilityLimit` replay boundary.
 - [ ] Keep T3 limited to final cone emission and projection mutualization.

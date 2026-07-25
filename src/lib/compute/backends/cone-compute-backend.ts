@@ -33,8 +33,9 @@ export interface ConeIntersectionDispatchOptions {
     readonly algorithmMode?: ConeIntersectionAlgorithmMode;
 }
 
-	export interface ConeGpuEngine {
+export interface ConeGpuEngine {
 	readonly profile: 'webgpu' | 'webgl2';
+	setStaticTownPrecompute(staticTown: StaticTownPrecompute, compactPairInvariants?: Float32Array): Promise<void>;
 	// algorithmMode: 0 = bidirectional (default), 1 = exhaustive
 
 	// ── Raw cones (GPU resident buffer shared by later stages) ────────────────

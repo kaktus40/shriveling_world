@@ -40,6 +40,8 @@ export function buildConeRawUniformBlock(
 	coneLengthMeters: number,
 	roadAlpha: number,
 	attenuationRadians: number,
+	rawRimTextureWidth: number,
+	rawRimTextureHeight: number,
 ): Float32Array {
 	const totalRays = cityCount * azimuthSampleCount;
 	return new Float32Array([
@@ -49,9 +51,22 @@ export function buildConeRawUniformBlock(
 		roadAlpha,
 		coneLengthMeters,
 		attenuationRadians,
-		0,
-		0,
+		rawRimTextureWidth,
+		rawRimTextureHeight,
 	]);
+}
+
+export function computeRawRimTextureDimensions(
+	cityCount: number,
+	azimuthSampleCount: number,
+	maxTextureSize: number,
+): { readonly width: number; readonly height: number } {
+	const rayCount = cityCount * azimuthSampleCount;
+	if (cityCount > 0 && azimuthSampleCount > 0 && cityCount <= maxTextureSize && azimuthSampleCount <= maxTextureSize) {
+		return { width: azimuthSampleCount, height: cityCount };
+	}
+	const width = Math.min(Math.max(rayCount, 1), maxTextureSize);
+	return { width, height: Math.max(1, Math.ceil(rayCount / width)) };
 }
 
 export function buildConeIntersectionUniformBlock(

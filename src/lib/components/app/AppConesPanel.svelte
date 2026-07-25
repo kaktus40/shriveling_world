@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { coneSettings, ANGULAR_PRECISION_OPTIONS, CONE_RESTRICTION_MODES } from '$lib/application/app/cone-settings';
+	import { MAX_CONE_LENGTH_KM } from '$lib/compute/shared/constants';
 	import { APP_GLOBE_RADIUS } from '$lib/application/app/geometry';
 	import { EARTH_RADIUS_METERS } from '$lib/compute/shared/constants';
 	import { citySettings } from '$lib/application/app/city-settings';
@@ -23,7 +24,7 @@
 	}
 
 	function setConeLengthKm(value: number): void {
-		coneSettings.update((s) => ({ ...s, coneLengthKm: Math.max(50, Math.min(2000, value)) }));
+		coneSettings.update((s) => ({ ...s, coneLengthKm: Math.max(50, Math.min(MAX_CONE_LENGTH_KM, value)) }));
 	}
 
 	function setUserScaleMultiplier(value: number): void {
@@ -105,7 +106,7 @@
 		<input
 			type="range"
 			min="50"
-			max="2000"
+			max={MAX_CONE_LENGTH_KM}
 			step="10"
 			data-testid="cone-length-slider"
 			value={$coneSettings.coneLengthKm}

@@ -5,6 +5,7 @@ import {
 	type DynamicTownPrecompute,
 } from '$lib/domain/precompute';
 import { encodeFinalConeRestrictionMode } from '$lib/compute/shared/final-cone-restriction';
+import { MAX_CONE_LENGTH_METERS } from '$lib/compute/shared/constants';
 import type { ConeGpuEngine } from '$lib/compute/backends/cone-compute-backend';
 import type { CombinedRawFinalInputUniforms } from '$lib/compute/shared/final-cone-geometry';
 import { packCityMatricesColumns } from '$lib/compute/shared/final-cone-geometry';
@@ -26,7 +27,6 @@ function buildRawConesCacheSignature(
 	profile: ConeGpuEngine['profile'],
 	neighborLimit: number,
 	azimuthSampleCount: number,
-	coneLengthMeters: number,
 	attenuationRadians: number,
 ): string {
 	return [
@@ -37,7 +37,6 @@ function buildRawConesCacheSignature(
 		profile,
 		neighborLimit,
 		azimuthSampleCount,
-		coneLengthMeters,
 		attenuationRadians,
 	].join('|');
 }
@@ -232,6 +231,7 @@ export function createConePipeline(): ConePipeline {
 		}
 
 		const state = await ensureStateAsync(preparedDataset, neighborLimit, gpuEngine);
+		await gpuEngine.setStaticTownPrecompute(state.staticTown, state.compactPairInvariants);
 		const cities = preparedDataset.cities;
 		if (cities.length === 0) return { finalConeGeometry: new Float32Array(0), finalConeUvs: new Float32Array(0) };
 
@@ -245,7 +245,6 @@ export function createConePipeline(): ConePipeline {
 			gpuEngine.profile,
 			state.neighborLimit,
 			azimuthSampleCount,
-			input.coneLengthMeters,
 			attenuationRadians,
 		);
 		if (!rawConesCache || rawConesCacheSignature !== rawConesSignature) {
@@ -259,7 +258,7 @@ export function createConePipeline(): ConePipeline {
 				return gpuEngine.dispatchRawCones(
 					state.staticTown,
 					cachedDynamicTown,
-					input.coneLengthMeters,
+					MAX_CONE_LENGTH_METERS,
 					attenuationRadians,
 				);
 			});

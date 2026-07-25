@@ -76,18 +76,17 @@ void main() {
 	vec3 rawRim = readRawRim(vertexIndex);
 	vec3 summit = readCitySummit(cityIndex);
 	vec3 direction = normalize(rawRim - summit);
-	float tRaw = length(rawRim - summit);
 
 	float tPaysRay = a_tPays;
 	float tConesRay = a_tCones;
 
-	float tEffectif = tRaw;
+	float tEffectif = u_coneParams.x;
 	if (restrictionMode == 1) {
-		tEffectif = min(tRaw, tConesRay);
+		tEffectif = min(tEffectif, tConesRay);
 	} else if (restrictionMode == 2) {
-		tEffectif = min(tRaw, tPaysRay);
+		tEffectif = min(tEffectif, tPaysRay);
 	} else if (restrictionMode == 3) {
-		tEffectif = min(tRaw, min(tPaysRay, tConesRay));
+		tEffectif = min(tEffectif, min(tPaysRay, tConesRay));
 	}
 
 	vec3 finalRim = summit + direction * tEffectif;

@@ -20,143 +20,143 @@ Note: each measured run is preceded by an unmeasured warmup pass; readbacks are 
 
 | Year | Cone length | Profile | Algorithm | SL | Prep | Alpha | Raw cones | Intersections | Final cones | Total |
 | ---: | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 2000 | 2,000,000 | webgl2 | bidirectional | 32 | 0 ms | 99 ms | 1,291 ms | 0 ms | 16 ms | 1,406 ms |
-| 2000 | 2,000,000 | webgl2 | bidirectional | 50 | 0 ms | 104 ms | 1,335 ms | 0 ms | 14 ms | 1,453 ms |
-| 2000 | 2,000,000 | webgl2 | bidirectional | 180 | 0 ms | 100 ms | 1,328 ms | 0 ms | 15 ms | 1,443 ms |
-| 2000 | 2,000,000 | webgl2 | exhaustive | 360 | 0 ms | 104 ms | 1,287 ms | 0 ms | 14 ms | 1,405 ms |
-| 2000 | 4,000,000 | webgl2 | bidirectional | 32 | 0 ms | 105 ms | 1,372 ms | 0 ms | 15 ms | 1,492 ms |
-| 2000 | 4,000,000 | webgl2 | bidirectional | 50 | 0 ms | 94 ms | 1,330 ms | 0 ms | 13 ms | 1,437 ms |
-| 2000 | 4,000,000 | webgl2 | bidirectional | 180 | 0 ms | 92 ms | 1,232 ms | 0 ms | 13 ms | 1,337 ms |
-| 2000 | 4,000,000 | webgl2 | exhaustive | 360 | 0 ms | 98 ms | 1,198 ms | 0 ms | 13 ms | 1,309 ms |
-| 2000 | 7,000,000 | webgl2 | bidirectional | 32 | 0 ms | 100 ms | 1,219 ms | 0 ms | 12 ms | 1,331 ms |
-| 2000 | 7,000,000 | webgl2 | bidirectional | 50 | 0 ms | 100 ms | 1,311 ms | 0 ms | 13 ms | 1,424 ms |
-| 2000 | 7,000,000 | webgl2 | bidirectional | 180 | 0 ms | 95 ms | 1,233 ms | 0 ms | 12 ms | 1,340 ms |
-| 2000 | 7,000,000 | webgl2 | exhaustive | 360 | 0 ms | 118 ms | 1,570 ms | 0 ms | 18 ms | 1,706 ms |
-| 2004 | 2,000,000 | webgl2 | bidirectional | 32 | 0 ms | 119 ms | 1,515 ms | 0 ms | 17 ms | 1,651 ms |
-| 2004 | 2,000,000 | webgl2 | bidirectional | 50 | 0 ms | 124 ms | 1,551 ms | 0 ms | 15 ms | 1,690 ms |
-| 2004 | 2,000,000 | webgl2 | bidirectional | 180 | 0 ms | 120 ms | 1,530 ms | 0 ms | 15 ms | 1,665 ms |
-| 2004 | 2,000,000 | webgl2 | exhaustive | 360 | 0 ms | 121 ms | 1,553 ms | 0 ms | 17 ms | 1,691 ms |
-| 2004 | 4,000,000 | webgl2 | bidirectional | 32 | 0 ms | 116 ms | 1,622 ms | 0 ms | 16 ms | 1,754 ms |
-| 2004 | 4,000,000 | webgl2 | bidirectional | 50 | 0 ms | 120 ms | 1,582 ms | 0 ms | 17 ms | 1,719 ms |
-| 2004 | 4,000,000 | webgl2 | bidirectional | 180 | 0 ms | 119 ms | 1,657 ms | 0 ms | 20 ms | 1,796 ms |
-| 2004 | 4,000,000 | webgl2 | exhaustive | 360 | 0 ms | 116 ms | 1,657 ms | 0 ms | 14 ms | 1,787 ms |
-| 2004 | 7,000,000 | webgl2 | bidirectional | 32 | 0 ms | 125 ms | 1,527 ms | 0 ms | 17 ms | 1,669 ms |
-| 2004 | 7,000,000 | webgl2 | bidirectional | 50 | 0 ms | 131 ms | 1,586 ms | 0 ms | 18 ms | 1,735 ms |
-| 2004 | 7,000,000 | webgl2 | bidirectional | 180 | 0 ms | 127 ms | 1,566 ms | 0 ms | 17 ms | 1,710 ms |
-| 2004 | 7,000,000 | webgl2 | exhaustive | 360 | 0 ms | 120 ms | 1,537 ms | 0 ms | 14 ms | 1,671 ms |
-| 2008 | 2,000,000 | webgl2 | bidirectional | 32 | 0 ms | 119 ms | 1,594 ms | 0 ms | 17 ms | 1,730 ms |
-| 2008 | 2,000,000 | webgl2 | bidirectional | 50 | 0 ms | 125 ms | 1,634 ms | 0 ms | 18 ms | 1,777 ms |
-| 2008 | 2,000,000 | webgl2 | bidirectional | 180 | 0 ms | 120 ms | 1,621 ms | 0 ms | 18 ms | 1,759 ms |
-| 2008 | 2,000,000 | webgl2 | exhaustive | 360 | 0 ms | 128 ms | 1,725 ms | 0 ms | 17 ms | 1,870 ms |
-| 2008 | 4,000,000 | webgl2 | bidirectional | 32 | 0 ms | 125 ms | 1,525 ms | 0 ms | 27 ms | 1,677 ms |
-| 2008 | 4,000,000 | webgl2 | bidirectional | 50 | 0 ms | 117 ms | 1,531 ms | 0 ms | 17 ms | 1,665 ms |
-| 2008 | 4,000,000 | webgl2 | bidirectional | 180 | 0 ms | 123 ms | 1,642 ms | 0 ms | 16 ms | 1,781 ms |
-| 2008 | 4,000,000 | webgl2 | exhaustive | 360 | 0 ms | 122 ms | 1,635 ms | 0 ms | 16 ms | 1,773 ms |
-| 2008 | 7,000,000 | webgl2 | bidirectional | 32 | 0 ms | 118 ms | 1,630 ms | 1 ms | 18 ms | 1,767 ms |
-| 2008 | 7,000,000 | webgl2 | bidirectional | 50 | 0 ms | 127 ms | 1,627 ms | 0 ms | 17 ms | 1,771 ms |
-| 2008 | 7,000,000 | webgl2 | bidirectional | 180 | 0 ms | 128 ms | 1,701 ms | 0 ms | 17 ms | 1,846 ms |
-| 2008 | 7,000,000 | webgl2 | exhaustive | 360 | 0 ms | 127 ms | 1,691 ms | 0 ms | 16 ms | 1,834 ms |
-| 2012 | 2,000,000 | webgl2 | bidirectional | 32 | 0 ms | 121 ms | 1,550 ms | 0 ms | 15 ms | 1,686 ms |
-| 2012 | 2,000,000 | webgl2 | bidirectional | 50 | 0 ms | 123 ms | 1,612 ms | 0 ms | 17 ms | 1,752 ms |
-| 2012 | 2,000,000 | webgl2 | bidirectional | 180 | 0 ms | 123 ms | 1,558 ms | 0 ms | 16 ms | 1,697 ms |
-| 2012 | 2,000,000 | webgl2 | exhaustive | 360 | 0 ms | 124 ms | 1,641 ms | 0 ms | 20 ms | 1,785 ms |
-| 2012 | 4,000,000 | webgl2 | bidirectional | 32 | 0 ms | 120 ms | 1,508 ms | 0 ms | 16 ms | 1,644 ms |
-| 2012 | 4,000,000 | webgl2 | bidirectional | 50 | 0 ms | 120 ms | 1,512 ms | 0 ms | 17 ms | 1,649 ms |
-| 2012 | 4,000,000 | webgl2 | bidirectional | 180 | 0 ms | 123 ms | 1,590 ms | 0 ms | 16 ms | 1,729 ms |
-| 2012 | 4,000,000 | webgl2 | exhaustive | 360 | 0 ms | 136 ms | 1,630 ms | 0 ms | 17 ms | 1,783 ms |
-| 2012 | 7,000,000 | webgl2 | bidirectional | 32 | 0 ms | 116 ms | 1,499 ms | 0 ms | 17 ms | 1,632 ms |
-| 2012 | 7,000,000 | webgl2 | bidirectional | 50 | 0 ms | 118 ms | 1,586 ms | 1 ms | 18 ms | 1,723 ms |
-| 2012 | 7,000,000 | webgl2 | bidirectional | 180 | 0 ms | 119 ms | 1,545 ms | 0 ms | 19 ms | 1,683 ms |
-| 2012 | 7,000,000 | webgl2 | exhaustive | 360 | 0 ms | 118 ms | 1,602 ms | 0 ms | 19 ms | 1,739 ms |
-| 2016 | 2,000,000 | webgl2 | bidirectional | 32 | 0 ms | 120 ms | 1,599 ms | 0 ms | 16 ms | 1,735 ms |
-| 2016 | 2,000,000 | webgl2 | bidirectional | 50 | 0 ms | 117 ms | 1,604 ms | 0 ms | 16 ms | 1,737 ms |
-| 2016 | 2,000,000 | webgl2 | bidirectional | 180 | 0 ms | 124 ms | 1,610 ms | 0 ms | 17 ms | 1,751 ms |
-| 2016 | 2,000,000 | webgl2 | exhaustive | 360 | 0 ms | 122 ms | 1,550 ms | 0 ms | 15 ms | 1,687 ms |
-| 2016 | 4,000,000 | webgl2 | bidirectional | 32 | 0 ms | 122 ms | 1,611 ms | 0 ms | 16 ms | 1,749 ms |
-| 2016 | 4,000,000 | webgl2 | bidirectional | 50 | 0 ms | 122 ms | 1,623 ms | 0 ms | 16 ms | 1,761 ms |
-| 2016 | 4,000,000 | webgl2 | bidirectional | 180 | 0 ms | 125 ms | 1,637 ms | 0 ms | 16 ms | 1,778 ms |
-| 2016 | 4,000,000 | webgl2 | exhaustive | 360 | 0 ms | 122 ms | 1,509 ms | 0 ms | 16 ms | 1,647 ms |
-| 2016 | 7,000,000 | webgl2 | bidirectional | 32 | 0 ms | 126 ms | 1,562 ms | 0 ms | 16 ms | 1,704 ms |
-| 2016 | 7,000,000 | webgl2 | bidirectional | 50 | 0 ms | 121 ms | 1,562 ms | 0 ms | 15 ms | 1,698 ms |
-| 2016 | 7,000,000 | webgl2 | bidirectional | 180 | 0 ms | 123 ms | 1,538 ms | 0 ms | 16 ms | 1,677 ms |
-| 2016 | 7,000,000 | webgl2 | exhaustive | 360 | 0 ms | 127 ms | 1,645 ms | 0 ms | 16 ms | 1,788 ms |
+| 2000 | 2,000,000 | webgl2 | bidirectional | 32 | 0 ms | 118 ms | 1,686 ms | 0 ms | 16 ms | 1,820 ms |
+| 2000 | 2,000,000 | webgl2 | bidirectional | 50 | 0 ms | 122 ms | 1,574 ms | 0 ms | 16 ms | 1,712 ms |
+| 2000 | 2,000,000 | webgl2 | bidirectional | 180 | 0 ms | 119 ms | 1,676 ms | 0 ms | 16 ms | 1,811 ms |
+| 2000 | 2,000,000 | webgl2 | exhaustive | 360 | 0 ms | 119 ms | 1,626 ms | 0 ms | 18 ms | 1,763 ms |
+| 2000 | 4,000,000 | webgl2 | bidirectional | 32 | 0 ms | 114 ms | 1,616 ms | 0 ms | 15 ms | 1,745 ms |
+| 2000 | 4,000,000 | webgl2 | bidirectional | 50 | 0 ms | 113 ms | 1,718 ms | 0 ms | 16 ms | 1,847 ms |
+| 2000 | 4,000,000 | webgl2 | bidirectional | 180 | 0 ms | 119 ms | 1,562 ms | 0 ms | 17 ms | 1,698 ms |
+| 2000 | 4,000,000 | webgl2 | exhaustive | 360 | 0 ms | 120 ms | 1,571 ms | 0 ms | 12 ms | 1,703 ms |
+| 2000 | 7,000,000 | webgl2 | bidirectional | 32 | 0 ms | 99 ms | 1,233 ms | 0 ms | 12 ms | 1,344 ms |
+| 2000 | 7,000,000 | webgl2 | bidirectional | 50 | 0 ms | 98 ms | 1,230 ms | 0 ms | 14 ms | 1,342 ms |
+| 2000 | 7,000,000 | webgl2 | bidirectional | 180 | 0 ms | 103 ms | 1,205 ms | 0 ms | 15 ms | 1,323 ms |
+| 2000 | 7,000,000 | webgl2 | exhaustive | 360 | 0 ms | 99 ms | 1,269 ms | 0 ms | 15 ms | 1,383 ms |
+| 2004 | 2,000,000 | webgl2 | bidirectional | 32 | 0 ms | 99 ms | 1,208 ms | 0 ms | 13 ms | 1,320 ms |
+| 2004 | 2,000,000 | webgl2 | bidirectional | 50 | 0 ms | 95 ms | 1,278 ms | 0 ms | 12 ms | 1,385 ms |
+| 2004 | 2,000,000 | webgl2 | bidirectional | 180 | 0 ms | 103 ms | 1,207 ms | 0 ms | 15 ms | 1,325 ms |
+| 2004 | 2,000,000 | webgl2 | exhaustive | 360 | 0 ms | 99 ms | 1,232 ms | 0 ms | 14 ms | 1,345 ms |
+| 2004 | 4,000,000 | webgl2 | bidirectional | 32 | 0 ms | 98 ms | 1,243 ms | 0 ms | 14 ms | 1,355 ms |
+| 2004 | 4,000,000 | webgl2 | bidirectional | 50 | 0 ms | 96 ms | 1,201 ms | 0 ms | 15 ms | 1,312 ms |
+| 2004 | 4,000,000 | webgl2 | bidirectional | 180 | 0 ms | 109 ms | 1,239 ms | 0 ms | 12 ms | 1,360 ms |
+| 2004 | 4,000,000 | webgl2 | exhaustive | 360 | 0 ms | 98 ms | 1,253 ms | 0 ms | 15 ms | 1,366 ms |
+| 2004 | 7,000,000 | webgl2 | bidirectional | 32 | 0 ms | 99 ms | 1,257 ms | 0 ms | 12 ms | 1,368 ms |
+| 2004 | 7,000,000 | webgl2 | bidirectional | 50 | 0 ms | 97 ms | 1,259 ms | 0 ms | 15 ms | 1,371 ms |
+| 2004 | 7,000,000 | webgl2 | bidirectional | 180 | 0 ms | 97 ms | 1,281 ms | 0 ms | 14 ms | 1,392 ms |
+| 2004 | 7,000,000 | webgl2 | exhaustive | 360 | 0 ms | 108 ms | 1,250 ms | 0 ms | 14 ms | 1,372 ms |
+| 2008 | 2,000,000 | webgl2 | bidirectional | 32 | 0 ms | 96 ms | 1,191 ms | 0 ms | 14 ms | 1,301 ms |
+| 2008 | 2,000,000 | webgl2 | bidirectional | 50 | 0 ms | 100 ms | 1,260 ms | 0 ms | 13 ms | 1,373 ms |
+| 2008 | 2,000,000 | webgl2 | bidirectional | 180 | 0 ms | 96 ms | 1,183 ms | 0 ms | 14 ms | 1,293 ms |
+| 2008 | 2,000,000 | webgl2 | exhaustive | 360 | 0 ms | 94 ms | 1,265 ms | 0 ms | 14 ms | 1,373 ms |
+| 2008 | 4,000,000 | webgl2 | bidirectional | 32 | 0 ms | 101 ms | 1,266 ms | 0 ms | 14 ms | 1,381 ms |
+| 2008 | 4,000,000 | webgl2 | bidirectional | 50 | 0 ms | 105 ms | 1,266 ms | 0 ms | 14 ms | 1,385 ms |
+| 2008 | 4,000,000 | webgl2 | bidirectional | 180 | 0 ms | 92 ms | 1,224 ms | 0 ms | 15 ms | 1,331 ms |
+| 2008 | 4,000,000 | webgl2 | exhaustive | 360 | 0 ms | 93 ms | 1,176 ms | 0 ms | 15 ms | 1,284 ms |
+| 2008 | 7,000,000 | webgl2 | bidirectional | 32 | 0 ms | 95 ms | 1,181 ms | 0 ms | 11 ms | 1,287 ms |
+| 2008 | 7,000,000 | webgl2 | bidirectional | 50 | 0 ms | 96 ms | 1,235 ms | 0 ms | 14 ms | 1,345 ms |
+| 2008 | 7,000,000 | webgl2 | bidirectional | 180 | 0 ms | 97 ms | 1,282 ms | 0 ms | 16 ms | 1,395 ms |
+| 2008 | 7,000,000 | webgl2 | exhaustive | 360 | 0 ms | 99 ms | 1,242 ms | 0 ms | 12 ms | 1,353 ms |
+| 2012 | 2,000,000 | webgl2 | bidirectional | 32 | 0 ms | 94 ms | 1,221 ms | 0 ms | 12 ms | 1,327 ms |
+| 2012 | 2,000,000 | webgl2 | bidirectional | 50 | 0 ms | 89 ms | 1,231 ms | 0 ms | 12 ms | 1,332 ms |
+| 2012 | 2,000,000 | webgl2 | bidirectional | 180 | 0 ms | 100 ms | 1,160 ms | 0 ms | 15 ms | 1,275 ms |
+| 2012 | 2,000,000 | webgl2 | exhaustive | 360 | 0 ms | 96 ms | 1,240 ms | 0 ms | 12 ms | 1,348 ms |
+| 2012 | 4,000,000 | webgl2 | bidirectional | 32 | 0 ms | 98 ms | 1,228 ms | 0 ms | 14 ms | 1,340 ms |
+| 2012 | 4,000,000 | webgl2 | bidirectional | 50 | 0 ms | 90 ms | 1,219 ms | 0 ms | 14 ms | 1,323 ms |
+| 2012 | 4,000,000 | webgl2 | bidirectional | 180 | 0 ms | 107 ms | 1,260 ms | 0 ms | 15 ms | 1,382 ms |
+| 2012 | 4,000,000 | webgl2 | exhaustive | 360 | 0 ms | 91 ms | 1,221 ms | 0 ms | 12 ms | 1,324 ms |
+| 2012 | 7,000,000 | webgl2 | bidirectional | 32 | 0 ms | 102 ms | 1,307 ms | 0 ms | 15 ms | 1,424 ms |
+| 2012 | 7,000,000 | webgl2 | bidirectional | 50 | 0 ms | 88 ms | 1,238 ms | 0 ms | 15 ms | 1,341 ms |
+| 2012 | 7,000,000 | webgl2 | bidirectional | 180 | 0 ms | 99 ms | 1,258 ms | 0 ms | 15 ms | 1,372 ms |
+| 2012 | 7,000,000 | webgl2 | exhaustive | 360 | 0 ms | 98 ms | 1,158 ms | 0 ms | 14 ms | 1,270 ms |
+| 2016 | 2,000,000 | webgl2 | bidirectional | 32 | 0 ms | 109 ms | 1,168 ms | 0 ms | 14 ms | 1,291 ms |
+| 2016 | 2,000,000 | webgl2 | bidirectional | 50 | 0 ms | 91 ms | 1,270 ms | 0 ms | 11 ms | 1,372 ms |
+| 2016 | 2,000,000 | webgl2 | bidirectional | 180 | 0 ms | 108 ms | 1,219 ms | 0 ms | 16 ms | 1,343 ms |
+| 2016 | 2,000,000 | webgl2 | exhaustive | 360 | 0 ms | 102 ms | 1,271 ms | 0 ms | 15 ms | 1,388 ms |
+| 2016 | 4,000,000 | webgl2 | bidirectional | 32 | 0 ms | 105 ms | 1,267 ms | 0 ms | 14 ms | 1,386 ms |
+| 2016 | 4,000,000 | webgl2 | bidirectional | 50 | 0 ms | 92 ms | 1,254 ms | 0 ms | 12 ms | 1,358 ms |
+| 2016 | 4,000,000 | webgl2 | bidirectional | 180 | 0 ms | 94 ms | 1,241 ms | 0 ms | 14 ms | 1,349 ms |
+| 2016 | 4,000,000 | webgl2 | exhaustive | 360 | 0 ms | 95 ms | 1,261 ms | 0 ms | 12 ms | 1,368 ms |
+| 2016 | 7,000,000 | webgl2 | bidirectional | 32 | 0 ms | 93 ms | 1,236 ms | 0 ms | 13 ms | 1,342 ms |
+| 2016 | 7,000,000 | webgl2 | bidirectional | 50 | 0 ms | 92 ms | 1,297 ms | 0 ms | 15 ms | 1,404 ms |
+| 2016 | 7,000,000 | webgl2 | bidirectional | 180 | 0 ms | 97 ms | 1,251 ms | 0 ms | 13 ms | 1,361 ms |
+| 2016 | 7,000,000 | webgl2 | exhaustive | 360 | 0 ms | 99 ms | 1,244 ms | 0 ms | 12 ms | 1,355 ms |
 
 ## Duration Summary
 
 | Profile | Algorithm | SL | Stage | Cone length | Min | Max | Mean | Std dev | Samples |
 | --- | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | webgl2 | bidirectional | 32 | pipelinePrepareMs | 2,000,000 | 0 ms | 0 ms | 0 ms | 0 ms | 5 |
-| webgl2 | bidirectional | 32 | alphaPrecomputeMs | 2,000,000 | 99 ms | 121 ms | 115.6 ms | 8.333 ms | 5 |
-| webgl2 | bidirectional | 32 | rawConesMs | 2,000,000 | 1,291 ms | 1,599 ms | 1,509.8 ms | 113.633 ms | 5 |
+| webgl2 | bidirectional | 32 | alphaPrecomputeMs | 2,000,000 | 94 ms | 118 ms | 103.2 ms | 9.02 ms | 5 |
+| webgl2 | bidirectional | 32 | rawConesMs | 2,000,000 | 1,168 ms | 1,686 ms | 1,294.8 ms | 196.403 ms | 5 |
 | webgl2 | bidirectional | 32 | intersectionsMs | 2,000,000 | 0 ms | 0 ms | 0 ms | 0 ms | 5 |
-| webgl2 | bidirectional | 32 | finalConesMs | 2,000,000 | 15 ms | 17 ms | 16.2 ms | 0.748 ms | 5 |
-| webgl2 | bidirectional | 32 | totalMs | 2,000,000 | 1,406 ms | 1,735 ms | 1,641.6 ms | 121.742 ms | 5 |
+| webgl2 | bidirectional | 32 | finalConesMs | 2,000,000 | 12 ms | 16 ms | 13.8 ms | 1.327 ms | 5 |
+| webgl2 | bidirectional | 32 | totalMs | 2,000,000 | 1,291 ms | 1,820 ms | 1,411.8 ms | 204.507 ms | 5 |
 | webgl2 | bidirectional | 50 | pipelinePrepareMs | 2,000,000 | 0 ms | 0 ms | 0 ms | 0 ms | 5 |
-| webgl2 | bidirectional | 50 | alphaPrecomputeMs | 2,000,000 | 104 ms | 125 ms | 118.6 ms | 7.813 ms | 5 |
-| webgl2 | bidirectional | 50 | rawConesMs | 2,000,000 | 1,335 ms | 1,634 ms | 1,547.2 ms | 109.547 ms | 5 |
+| webgl2 | bidirectional | 50 | alphaPrecomputeMs | 2,000,000 | 89 ms | 122 ms | 99.4 ms | 11.91 ms | 5 |
+| webgl2 | bidirectional | 50 | rawConesMs | 2,000,000 | 1,231 ms | 1,574 ms | 1,322.6 ms | 126.702 ms | 5 |
 | webgl2 | bidirectional | 50 | intersectionsMs | 2,000,000 | 0 ms | 0 ms | 0 ms | 0 ms | 5 |
-| webgl2 | bidirectional | 50 | finalConesMs | 2,000,000 | 14 ms | 18 ms | 16 ms | 1.414 ms | 5 |
-| webgl2 | bidirectional | 50 | totalMs | 2,000,000 | 1,453 ms | 1,777 ms | 1,681.8 ms | 117.86 ms | 5 |
+| webgl2 | bidirectional | 50 | finalConesMs | 2,000,000 | 11 ms | 16 ms | 12.8 ms | 1.72 ms | 5 |
+| webgl2 | bidirectional | 50 | totalMs | 2,000,000 | 1,332 ms | 1,712 ms | 1,434.8 ms | 139.75 ms | 5 |
 | webgl2 | bidirectional | 180 | pipelinePrepareMs | 2,000,000 | 0 ms | 0 ms | 0 ms | 0 ms | 5 |
-| webgl2 | bidirectional | 180 | alphaPrecomputeMs | 2,000,000 | 100 ms | 124 ms | 117.4 ms | 8.845 ms | 5 |
-| webgl2 | bidirectional | 180 | rawConesMs | 2,000,000 | 1,328 ms | 1,621 ms | 1,529.4 ms | 106.082 ms | 5 |
+| webgl2 | bidirectional | 180 | alphaPrecomputeMs | 2,000,000 | 96 ms | 119 ms | 105.2 ms | 7.935 ms | 5 |
+| webgl2 | bidirectional | 180 | rawConesMs | 2,000,000 | 1,160 ms | 1,676 ms | 1,289 ms | 194.561 ms | 5 |
 | webgl2 | bidirectional | 180 | intersectionsMs | 2,000,000 | 0 ms | 0 ms | 0 ms | 0 ms | 5 |
-| webgl2 | bidirectional | 180 | finalConesMs | 2,000,000 | 15 ms | 18 ms | 16.2 ms | 1.166 ms | 5 |
-| webgl2 | bidirectional | 180 | totalMs | 2,000,000 | 1,443 ms | 1,759 ms | 1,663 ms | 115.343 ms | 5 |
+| webgl2 | bidirectional | 180 | finalConesMs | 2,000,000 | 14 ms | 16 ms | 15.2 ms | 0.748 ms | 5 |
+| webgl2 | bidirectional | 180 | totalMs | 2,000,000 | 1,275 ms | 1,811 ms | 1,409.4 ms | 202.201 ms | 5 |
 | webgl2 | exhaustive | 360 | pipelinePrepareMs | 2,000,000 | 0 ms | 0 ms | 0 ms | 0 ms | 5 |
-| webgl2 | exhaustive | 360 | alphaPrecomputeMs | 2,000,000 | 104 ms | 128 ms | 119.8 ms | 8.256 ms | 5 |
-| webgl2 | exhaustive | 360 | rawConesMs | 2,000,000 | 1,287 ms | 1,725 ms | 1,551.2 ms | 147.022 ms | 5 |
+| webgl2 | exhaustive | 360 | alphaPrecomputeMs | 2,000,000 | 94 ms | 119 ms | 102 ms | 8.922 ms | 5 |
+| webgl2 | exhaustive | 360 | rawConesMs | 2,000,000 | 1,232 ms | 1,626 ms | 1,326.8 ms | 150.316 ms | 5 |
 | webgl2 | exhaustive | 360 | intersectionsMs | 2,000,000 | 0 ms | 0 ms | 0 ms | 0 ms | 5 |
-| webgl2 | exhaustive | 360 | finalConesMs | 2,000,000 | 14 ms | 20 ms | 16.6 ms | 2.059 ms | 5 |
-| webgl2 | exhaustive | 360 | totalMs | 2,000,000 | 1,405 ms | 1,870 ms | 1,687.6 ms | 156.609 ms | 5 |
+| webgl2 | exhaustive | 360 | finalConesMs | 2,000,000 | 12 ms | 18 ms | 14.6 ms | 1.96 ms | 5 |
+| webgl2 | exhaustive | 360 | totalMs | 2,000,000 | 1,345 ms | 1,763 ms | 1,443.4 ms | 160.595 ms | 5 |
 | webgl2 | bidirectional | 32 | pipelinePrepareMs | 4,000,000 | 0 ms | 0 ms | 0 ms | 0 ms | 5 |
-| webgl2 | bidirectional | 32 | alphaPrecomputeMs | 4,000,000 | 105 ms | 125 ms | 117.6 ms | 6.946 ms | 5 |
-| webgl2 | bidirectional | 32 | rawConesMs | 4,000,000 | 1,372 ms | 1,622 ms | 1,527.6 ms | 89.966 ms | 5 |
+| webgl2 | bidirectional | 32 | alphaPrecomputeMs | 4,000,000 | 98 ms | 114 ms | 103.2 ms | 5.98 ms | 5 |
+| webgl2 | bidirectional | 32 | rawConesMs | 4,000,000 | 1,228 ms | 1,616 ms | 1,324 ms | 146.734 ms | 5 |
 | webgl2 | bidirectional | 32 | intersectionsMs | 4,000,000 | 0 ms | 0 ms | 0 ms | 0 ms | 5 |
-| webgl2 | bidirectional | 32 | finalConesMs | 4,000,000 | 15 ms | 27 ms | 18 ms | 4.517 ms | 5 |
-| webgl2 | bidirectional | 32 | totalMs | 4,000,000 | 1,492 ms | 1,754 ms | 1,663.2 ms | 95.367 ms | 5 |
+| webgl2 | bidirectional | 32 | finalConesMs | 4,000,000 | 14 ms | 15 ms | 14.2 ms | 0.4 ms | 5 |
+| webgl2 | bidirectional | 32 | totalMs | 4,000,000 | 1,340 ms | 1,745 ms | 1,441.4 ms | 152.733 ms | 5 |
 | webgl2 | bidirectional | 50 | pipelinePrepareMs | 4,000,000 | 0 ms | 0 ms | 0 ms | 0 ms | 5 |
-| webgl2 | bidirectional | 50 | alphaPrecomputeMs | 4,000,000 | 94 ms | 122 ms | 114.6 ms | 10.423 ms | 5 |
-| webgl2 | bidirectional | 50 | rawConesMs | 4,000,000 | 1,330 ms | 1,623 ms | 1,515.6 ms | 100.639 ms | 5 |
+| webgl2 | bidirectional | 50 | alphaPrecomputeMs | 4,000,000 | 90 ms | 113 ms | 99.2 ms | 8.612 ms | 5 |
+| webgl2 | bidirectional | 50 | rawConesMs | 4,000,000 | 1,201 ms | 1,718 ms | 1,331.6 ms | 194.61 ms | 5 |
 | webgl2 | bidirectional | 50 | intersectionsMs | 4,000,000 | 0 ms | 0 ms | 0 ms | 0 ms | 5 |
-| webgl2 | bidirectional | 50 | finalConesMs | 4,000,000 | 13 ms | 17 ms | 16 ms | 1.549 ms | 5 |
-| webgl2 | bidirectional | 50 | totalMs | 4,000,000 | 1,437 ms | 1,761 ms | 1,646.2 ms | 111.897 ms | 5 |
+| webgl2 | bidirectional | 50 | finalConesMs | 4,000,000 | 12 ms | 16 ms | 14.2 ms | 1.327 ms | 5 |
+| webgl2 | bidirectional | 50 | totalMs | 4,000,000 | 1,312 ms | 1,847 ms | 1,445 ms | 202.655 ms | 5 |
 | webgl2 | bidirectional | 180 | pipelinePrepareMs | 4,000,000 | 0 ms | 0 ms | 0 ms | 0 ms | 5 |
-| webgl2 | bidirectional | 180 | alphaPrecomputeMs | 4,000,000 | 92 ms | 125 ms | 116.4 ms | 12.355 ms | 5 |
-| webgl2 | bidirectional | 180 | rawConesMs | 4,000,000 | 1,232 ms | 1,657 ms | 1,551.6 ms | 161.365 ms | 5 |
+| webgl2 | bidirectional | 180 | alphaPrecomputeMs | 4,000,000 | 92 ms | 119 ms | 104.2 ms | 10.028 ms | 5 |
+| webgl2 | bidirectional | 180 | rawConesMs | 4,000,000 | 1,224 ms | 1,562 ms | 1,305.2 ms | 128.908 ms | 5 |
 | webgl2 | bidirectional | 180 | intersectionsMs | 4,000,000 | 0 ms | 0 ms | 0 ms | 0 ms | 5 |
-| webgl2 | bidirectional | 180 | finalConesMs | 4,000,000 | 13 ms | 20 ms | 16.2 ms | 2.227 ms | 5 |
-| webgl2 | bidirectional | 180 | totalMs | 4,000,000 | 1,337 ms | 1,796 ms | 1,684.2 ms | 175.056 ms | 5 |
+| webgl2 | bidirectional | 180 | finalConesMs | 4,000,000 | 12 ms | 17 ms | 14.6 ms | 1.625 ms | 5 |
+| webgl2 | bidirectional | 180 | totalMs | 4,000,000 | 1,331 ms | 1,698 ms | 1,424 ms | 137.993 ms | 5 |
 | webgl2 | exhaustive | 360 | pipelinePrepareMs | 4,000,000 | 0 ms | 0 ms | 0 ms | 0 ms | 5 |
-| webgl2 | exhaustive | 360 | alphaPrecomputeMs | 4,000,000 | 98 ms | 136 ms | 118.8 ms | 12.303 ms | 5 |
-| webgl2 | exhaustive | 360 | rawConesMs | 4,000,000 | 1,198 ms | 1,657 ms | 1,525.8 ms | 171.89 ms | 5 |
+| webgl2 | exhaustive | 360 | alphaPrecomputeMs | 4,000,000 | 91 ms | 120 ms | 99.4 ms | 10.557 ms | 5 |
+| webgl2 | exhaustive | 360 | rawConesMs | 4,000,000 | 1,176 ms | 1,571 ms | 1,296.4 ms | 140.516 ms | 5 |
 | webgl2 | exhaustive | 360 | intersectionsMs | 4,000,000 | 0 ms | 0 ms | 0 ms | 0 ms | 5 |
-| webgl2 | exhaustive | 360 | finalConesMs | 4,000,000 | 13 ms | 17 ms | 15.2 ms | 1.47 ms | 5 |
-| webgl2 | exhaustive | 360 | totalMs | 4,000,000 | 1,309 ms | 1,787 ms | 1,659.8 ms | 182.974 ms | 5 |
+| webgl2 | exhaustive | 360 | finalConesMs | 4,000,000 | 12 ms | 15 ms | 13.2 ms | 1.47 ms | 5 |
+| webgl2 | exhaustive | 360 | totalMs | 4,000,000 | 1,284 ms | 1,703 ms | 1,409 ms | 150.211 ms | 5 |
 | webgl2 | bidirectional | 32 | pipelinePrepareMs | 7,000,000 | 0 ms | 0 ms | 0 ms | 0 ms | 5 |
-| webgl2 | bidirectional | 32 | alphaPrecomputeMs | 7,000,000 | 100 ms | 126 ms | 117 ms | 9.338 ms | 5 |
-| webgl2 | bidirectional | 32 | rawConesMs | 7,000,000 | 1,219 ms | 1,630 ms | 1,487.4 ms | 141.167 ms | 5 |
-| webgl2 | bidirectional | 32 | intersectionsMs | 7,000,000 | 0 ms | 1 ms | 0.2 ms | 0.4 ms | 5 |
-| webgl2 | bidirectional | 32 | finalConesMs | 7,000,000 | 12 ms | 18 ms | 16 ms | 2.098 ms | 5 |
-| webgl2 | bidirectional | 32 | totalMs | 7,000,000 | 1,331 ms | 1,767 ms | 1,620.6 ms | 151.479 ms | 5 |
+| webgl2 | bidirectional | 32 | alphaPrecomputeMs | 7,000,000 | 93 ms | 102 ms | 97.6 ms | 3.2 ms | 5 |
+| webgl2 | bidirectional | 32 | rawConesMs | 7,000,000 | 1,181 ms | 1,307 ms | 1,242.8 ms | 40.706 ms | 5 |
+| webgl2 | bidirectional | 32 | intersectionsMs | 7,000,000 | 0 ms | 0 ms | 0 ms | 0 ms | 5 |
+| webgl2 | bidirectional | 32 | finalConesMs | 7,000,000 | 11 ms | 15 ms | 12.6 ms | 1.356 ms | 5 |
+| webgl2 | bidirectional | 32 | totalMs | 7,000,000 | 1,287 ms | 1,424 ms | 1,353 ms | 44.326 ms | 5 |
 | webgl2 | bidirectional | 50 | pipelinePrepareMs | 7,000,000 | 0 ms | 0 ms | 0 ms | 0 ms | 5 |
-| webgl2 | bidirectional | 50 | alphaPrecomputeMs | 7,000,000 | 100 ms | 131 ms | 119.4 ms | 10.707 ms | 5 |
-| webgl2 | bidirectional | 50 | rawConesMs | 7,000,000 | 1,311 ms | 1,627 ms | 1,534.4 ms | 113.639 ms | 5 |
-| webgl2 | bidirectional | 50 | intersectionsMs | 7,000,000 | 0 ms | 1 ms | 0.2 ms | 0.4 ms | 5 |
-| webgl2 | bidirectional | 50 | finalConesMs | 7,000,000 | 13 ms | 18 ms | 16.2 ms | 1.939 ms | 5 |
-| webgl2 | bidirectional | 50 | totalMs | 7,000,000 | 1,424 ms | 1,771 ms | 1,670.2 ms | 125.327 ms | 5 |
+| webgl2 | bidirectional | 50 | alphaPrecomputeMs | 7,000,000 | 88 ms | 98 ms | 94.2 ms | 3.709 ms | 5 |
+| webgl2 | bidirectional | 50 | rawConesMs | 7,000,000 | 1,230 ms | 1,297 ms | 1,251.8 ms | 24.669 ms | 5 |
+| webgl2 | bidirectional | 50 | intersectionsMs | 7,000,000 | 0 ms | 0 ms | 0 ms | 0 ms | 5 |
+| webgl2 | bidirectional | 50 | finalConesMs | 7,000,000 | 14 ms | 15 ms | 14.6 ms | 0.49 ms | 5 |
+| webgl2 | bidirectional | 50 | totalMs | 7,000,000 | 1,341 ms | 1,404 ms | 1,360.6 ms | 24.352 ms | 5 |
 | webgl2 | bidirectional | 180 | pipelinePrepareMs | 7,000,000 | 0 ms | 0 ms | 0 ms | 0 ms | 5 |
-| webgl2 | bidirectional | 180 | alphaPrecomputeMs | 7,000,000 | 95 ms | 128 ms | 118.4 ms | 12.126 ms | 5 |
-| webgl2 | bidirectional | 180 | rawConesMs | 7,000,000 | 1,233 ms | 1,701 ms | 1,516.6 ms | 153.712 ms | 5 |
+| webgl2 | bidirectional | 180 | alphaPrecomputeMs | 7,000,000 | 97 ms | 103 ms | 98.6 ms | 2.332 ms | 5 |
+| webgl2 | bidirectional | 180 | rawConesMs | 7,000,000 | 1,205 ms | 1,282 ms | 1,255.4 ms | 28.033 ms | 5 |
 | webgl2 | bidirectional | 180 | intersectionsMs | 7,000,000 | 0 ms | 0 ms | 0 ms | 0 ms | 5 |
-| webgl2 | bidirectional | 180 | finalConesMs | 7,000,000 | 12 ms | 19 ms | 16.2 ms | 2.315 ms | 5 |
-| webgl2 | bidirectional | 180 | totalMs | 7,000,000 | 1,340 ms | 1,846 ms | 1,651.2 ms | 167.288 ms | 5 |
+| webgl2 | bidirectional | 180 | finalConesMs | 7,000,000 | 13 ms | 16 ms | 14.6 ms | 1.02 ms | 5 |
+| webgl2 | bidirectional | 180 | totalMs | 7,000,000 | 1,323 ms | 1,395 ms | 1,368.6 ms | 26.051 ms | 5 |
 | webgl2 | exhaustive | 360 | pipelinePrepareMs | 7,000,000 | 0 ms | 0 ms | 0 ms | 0 ms | 5 |
-| webgl2 | exhaustive | 360 | alphaPrecomputeMs | 7,000,000 | 118 ms | 127 ms | 122 ms | 4.147 ms | 5 |
-| webgl2 | exhaustive | 360 | rawConesMs | 7,000,000 | 1,537 ms | 1,691 ms | 1,609 ms | 54.358 ms | 5 |
+| webgl2 | exhaustive | 360 | alphaPrecomputeMs | 7,000,000 | 98 ms | 108 ms | 100.6 ms | 3.72 ms | 5 |
+| webgl2 | exhaustive | 360 | rawConesMs | 7,000,000 | 1,158 ms | 1,269 ms | 1,232.6 ms | 38.5 ms | 5 |
 | webgl2 | exhaustive | 360 | intersectionsMs | 7,000,000 | 0 ms | 0 ms | 0 ms | 0 ms | 5 |
-| webgl2 | exhaustive | 360 | finalConesMs | 7,000,000 | 14 ms | 19 ms | 16.6 ms | 1.744 ms | 5 |
-| webgl2 | exhaustive | 360 | totalMs | 7,000,000 | 1,671 ms | 1,834 ms | 1,747.6 ms | 57.912 ms | 5 |
+| webgl2 | exhaustive | 360 | finalConesMs | 7,000,000 | 12 ms | 15 ms | 13.4 ms | 1.2 ms | 5 |
+| webgl2 | exhaustive | 360 | totalMs | 7,000,000 | 1,270 ms | 1,383 ms | 1,346.6 ms | 39.873 ms | 5 |
 
 ## Incoherence Summary
 

@@ -19,6 +19,7 @@ import {
 	computeFinalConeGeometryByteLength,
 	computeFinalConeUvsByteLength,
 	computeRawConeBufferByteLength,
+	computeRawRimTextureDimensions,
 	CONE_INTERSECTION_UNIFORM_FLOAT_COUNT,
 	CONE_RAW_UNIFORM_FLOAT_COUNT,
 	COMBINED_RAW_FINAL_UNIFORM_FLOAT_COUNT,
@@ -93,8 +94,29 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 	private rawConesResources: WebGpuRawConesResources | null = null;
 	private intersectionsResources: WebGpuConeIntersectionsResources | null = null;
 	private combinedResources: WebGpuCombinedRawFinalResources | null = null;
+	private staticTownPrecompute: StaticTownPrecompute | null = null;
+	private compactPairInvariants: Float32Array | null = null;
 
 	constructor(private readonly engine: WebGPUEngine) {}
+
+	async setStaticTownPrecompute(staticTown: StaticTownPrecompute, compactPairInvariants?: Float32Array): Promise<void> {
+		this.staticTownPrecompute = staticTown;
+		this.compactPairInvariants = compactPairInvariants ?? null;
+		if (this.rawConesResources) {
+			this.rawConesResources.cityMatricesStorage.update(staticTown.cityNed2EcefMatrices);
+		}
+		if (this.intersectionsResources) {
+			this.intersectionsResources.matricesStorage.update(staticTown.cityNed2EcefMatrices);
+			this.intersectionsResources.candidatesStorage.update(staticTown.overlapCandidates);
+			this.intersectionsResources.candidateCountsStorage.update(staticTown.overlapCandidateCounts);
+			if (this.compactPairInvariants) {
+				this.intersectionsResources.invariantsStorage.update(this.compactPairInvariants);
+			}
+		}
+		if (this.combinedResources) {
+			this.combinedResources.cityMatricesStorage.update(staticTown.cityNed2EcefMatrices);
+		}
+	}
 
 	async computeStaticTown(preparedDataset: PreparedDataset, sectorCount: number, neighborLimit: number): Promise<StaticTownPrecompute> {
 		return computeStaticTownPrecomputeWithWebGpu(this.engine, preparedDataset, sectorCount, neighborLimit);
@@ -260,7 +282,10 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 			'raw-cones-output',
 		);
 
-	const cityMatricesStorage = this.createAndUploadStorage('raw-cones-city-matrices', new Float32Array(cityCount * 16));
+		const cityMatricesStorage = this.createAndUploadStorage(
+			'raw-cones-city-matrices',
+			this.staticTownPrecompute?.cityNed2EcefMatrices.subarray(0, cityCount * 16) ?? new Float32Array(cityCount * 16),
+		);
 		const cityLinksStorage = this.createAndUploadStorage('raw-cones-city-links', new Float32Array(0));
 		const lookupBufferByteLength = cityCount * azimuthSampleCount * Uint32Array.BYTES_PER_ELEMENT;
 		const cityPrevLinkIndexBySampleStorage = this.createStorageBuffer(
@@ -322,7 +347,7 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 
 		const cityCount = Math.min(staticTown.cityNed2EcefMatrices.length / 16, dynamicTown.cityLinkCounts.length);
 		const lookupTables = computeDynamicTownLinkLookupTables(dynamicTown, r.azimuthSampleCount);
-		r.cityMatricesStorage.update(staticTown.cityNed2EcefMatrices.subarray(0, cityCount * 16));
+		const rawRimTextureDimensions = computeRawRimTextureDimensions(cityCount, r.azimuthSampleCount, Number.MAX_SAFE_INTEGER);
 		r.cityLinksStorage.update(dynamicTown.cityLinks);
 		r.cityPrevLinkIndexBySampleStorage.update(lookupTables.cityPrevLinkIndexBySample);
 		r.cityNextLinkIndexBySampleStorage.update(lookupTables.cityNextLinkIndexBySample);
@@ -333,6 +358,8 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 				coneLengthMeters,
 				dynamicTown.roadAlpha,
 				attenuationRadians ?? 0.2617993878,
+				rawRimTextureDimensions.width,
+				rawRimTextureDimensions.height,
 			),
 		);
 
@@ -402,22 +429,22 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 
 		const matricesStorage = this.createAndUploadStorage(
 			'intersections-matrices',
-			new Float32Array(cityCount * 16), // placeholder, updated at dispatch
+			this.staticTownPrecompute?.cityNed2EcefMatrices.subarray(0, cityCount * 16) ?? new Float32Array(cityCount * 16),
 		);
 
 		const candidatesStorage = this.createAndUploadStorage(
 			'intersections-candidates',
-			new Uint32Array(cityCount * neighborLimit),
+			this.staticTownPrecompute?.overlapCandidates.subarray(0, cityCount * neighborLimit) ?? new Uint32Array(cityCount * neighborLimit),
 		);
 
 		const candidateCountsStorage = this.createAndUploadStorage(
 			'intersections-counts',
-			new Uint32Array(cityCount),
+			this.staticTownPrecompute?.overlapCandidateCounts.subarray(0, cityCount) ?? new Uint32Array(cityCount),
 		);
 
 		const invariantsStorage = this.createAndUploadStorage(
 			'intersections-invariants',
-			new Float32Array(cityCount * neighborLimit * 2),
+			this.compactPairInvariants?.subarray(0, cityCount * neighborLimit * 2) ?? new Float32Array(cityCount * neighborLimit * 2),
 		);
 
 		const outputTConesStorage = new StorageBuffer(
@@ -494,11 +521,6 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 		if (!r) throw new Error('Cone-intersections GPU engine not prepared');
 		const rayCount = r.cityCount * r.azimuthSampleCount;
 		const cs = r.computeShader;
-
-		r.matricesStorage.update(cityMatrices);
-		r.candidatesStorage.update(overlapCandidates);
-		r.candidateCountsStorage.update(overlapCandidateCounts);
-		r.invariantsStorage.update(cityPairInvariants);
 
 		const sharedRawCones = !rawRimEcef && this.rawConesResources
 			&& this.rawConesResources.cityCount === r.cityCount
@@ -680,6 +702,9 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 			Constants.BUFFER_CREATIONFLAG_STORAGE | Constants.BUFFER_CREATIONFLAG_READ,
 			'combined-city-matrices',
 		);
+		if (this.staticTownPrecompute) {
+			cityMatricesStorage.update(this.staticTownPrecompute.cityNed2EcefMatrices.subarray(0, cityCount * 16));
+		}
 		const uniformStorage = new StorageBuffer(
 			this.engine,
 			COMBINED_RAW_FINAL_UNIFORM_FLOAT_COUNT * Float32Array.BYTES_PER_ELEMENT,
@@ -763,7 +788,6 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 		})();
 		r.tPaysStorage.update(tPays);
 		r.tConesStorage.update(tCones);
-		r.cityMatricesStorage.update(cityMatrices);
 		r.uniformStorage.update(buildCombinedRawFinalUniformBlock(uniforms));
 
 		cs.setStorageBuffer('uniforms', r.uniformStorage);

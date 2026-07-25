@@ -82,6 +82,10 @@ le reste du pipeline.
 
 **Status**: the assembly path now uses reused flat arrays instead of per-candidate objects.
 
+**Tracker note**: `raw-cones` stays fixed to the maximum allowed `coneLength`; `final-cones` owns the effective `coneLength` uniform. `cityMatrices` and pair invariants remain GPU-resident for the dataset lifetime. Audit and keep additional event-stable invariants on GPU when they can survive year/projection/restriction changes.
+
+**Next candidates**: keep the annual raw-rim cache GPU-ready, avoid CPU repacking on replay, and maintain any invariant buffers that remain valid across year/restriction/projection changes.
+
 **Resultat actuel** (498 cities, 72 samples, neighborLimit 64) : reference ~10s/yr.
 
 ### 6. GPU timestamp queries for accurate dispatch timing
