@@ -1,1 +1,1 @@
-export * from '$lib/benchmarks/phase2-synthetic-cone';
+export * from '../../../helpers/phase2-synthetic-cone';
