@@ -80,6 +80,8 @@ le reste du pipeline.
 - Évaluer si la sélection `remainingSlots` doit rester CPU, devenir incrémentale,
   ou être déplacée sur GPU selon le coût observé sur 5000 villes.
 
+**Status**: the assembly path now uses reused flat arrays instead of per-candidate objects.
+
 **Resultat actuel** (498 cities, 72 samples, neighborLimit 64) : reference ~10s/yr.
 
 ### 6. GPU timestamp queries for accurate dispatch timing
