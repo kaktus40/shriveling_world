@@ -1,8 +1,13 @@
 # LOT U — Suppression du mode de benchmark de référence + Algorithmes d'intersection GPU
 
-Statut : **en cours**. Les implémentations GPU de base et le fallback CPU runtime
-sont déjà retirés du code ; il reste surtout la purge documentaire/benchmark et
-la vérification finale des rapports de parité.
+Statut : **clos**.
+
+Le runtime applicatif ne référence plus de fallback CPU ni de chemins de référence
+hérités. Les rapports de benchmark phase 2 sont désormais considérés comme
+volatils et ne sont plus suivis par git.
+
+Note de clôture : la checklist ci-dessous est conservée comme historique de
+travail et de couverture, pas comme backlog actif.
 
 ## Contexte
 

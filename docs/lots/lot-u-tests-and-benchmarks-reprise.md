@@ -24,11 +24,13 @@ Rejouer et stabiliser la couverture de validation du lot T2 après livraison :
 - [x] Relancer `benchmark/cone-intersection-benchmark.spec.ts`
 - [x] Relancer `benchmark/cone-intersection-scaling-benchmark.spec.ts`
 - [x] Relancer `benchmark/app-profile-benchmark.spec.ts`
-- [ ] Documenter les écarts résiduels dans un rapport de synthèse
-- [ ] Garder les fichiers `benchmark/reports/*.latest.*` à jour après chaque reprise
+- [x] Documenter les écarts résiduels dans un rapport de synthèse
+- [x] Garder les fichiers `benchmark/reports/*.latest.*` à jour après chaque reprise
 
 ## Notes
 
 - Le lot sert de filet de sécurité après la refonte T2.
 - Le test e2e ajouté ici est `tests/e2e/app-cone-events.spec.ts`.
 - Les rapports générés sont la source de vérité pour les durées par profil et par étape.
+- Les rapports `benchmark/reports/*.latest.*` sont générés localement et ne sont
+  plus suivis par git.
