@@ -314,6 +314,7 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 		dynamicTown: DynamicTownPrecompute,
 		coneLengthMeters: number,
 		attenuationRadians?: number,
+		options?: { readonly readback?: boolean },
 	): Promise<RawConePrecompute> {
 		const r = this.rawConesResources;
 		if (!r) throw new Error('Raw-cones GPU engine not prepared');
@@ -347,6 +348,16 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 			throw new Error('WebGPU raw-cones dispatch failed');
 		}
 		await this.waitForGpuQueue();
+		if (options?.readback === false) {
+			return buildRawConePrecompute({
+				cityCount,
+				azimuthSampleCount: r.azimuthSampleCount,
+				coneLengthMeters,
+				attenuationRadians,
+				roadAlpha: dynamicTown.roadAlpha,
+				rawConeRimEcef: new Float32Array(0),
+			});
+		}
 
 		const rawRimByteLength = cityCount * r.azimuthSampleCount * 4 * Float32Array.BYTES_PER_ELEMENT;
 		const data = await this.readStorageBuffer(r.outputRawRimStorage, rawRimByteLength);

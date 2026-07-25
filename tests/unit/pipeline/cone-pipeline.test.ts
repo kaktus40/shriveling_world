@@ -131,6 +131,38 @@ function createMockEngine() {
 }
 
 describe('cone pipeline cache lifecycle', () => {
+	it('warms the remaining raw-cones years after the first run', async () => {
+		const pipeline = createConePipeline();
+		const dataset = buildDataset();
+		const { gpuEngine, counts } = createMockEngine();
+		const input = {
+			preparedDataset: dataset,
+			year: 2024,
+			angularPrecisionDeg: 15,
+			neighborLimit: 32,
+			restrictionMode: 'raw' as const,
+			coneLengthMeters: 400_000,
+			userScale: 1,
+			projectionStart: 'none' as const,
+			projectionEnd: 'none' as const,
+			projectionPercent: 100,
+			projectionStartSettings: { globeRadius: 1, referenceLongitudeRadians: 0, referenceLatitudeRadians: 0, referenceHeightMeters: 0, standardParallel1Radians: 0, standardParallel2Radians: 0, zCoefficient: 1 },
+			projectionEndSettings: { globeRadius: 1, referenceLongitudeRadians: 0, referenceLatitudeRadians: 0, referenceHeightMeters: 0, standardParallel1Radians: 0, standardParallel2Radians: 0, zCoefficient: 1 },
+		};
+
+		await pipeline.run(input, gpuEngine);
+		for (let attempt = 0; attempt < 10 && counts.prepareRawCones < 2; attempt += 1) {
+			await new Promise((resolve) => setTimeout(resolve, 0));
+		}
+
+		expect(counts.prepareRawCones).toBe(2);
+		expect(counts.dispatchRawCones).toBe(2);
+
+		await pipeline.run({ ...input, year: 2025 }, gpuEngine);
+		expect(counts.prepareRawCones).toBe(2);
+		expect(counts.dispatchRawCones).toBe(2);
+	});
+
 	it('reuses prepared GPU resources across replays and re-prepares after invalidation', async () => {
 		const pipeline = createConePipeline();
 		const dataset = buildDataset();

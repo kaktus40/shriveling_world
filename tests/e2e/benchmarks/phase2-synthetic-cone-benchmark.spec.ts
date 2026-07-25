@@ -174,6 +174,8 @@ test('benchmarks synthetic cone timings and cross-profile coherence', async ({ p
 				const staticTown = await engine.computeStaticTown(preparedDataset, sectorCount, neighborLimit);
 				const cityMatrices = packCityMatricesColumns(staticTown, cityCount);
 				const compactPairInvariants = helpers.buildCompactPairInvariants(staticTown, cityCount, neighborLimit);
+
+				const pipelinePrepareStartedAt = performance.now();
 				await engine.prepareRawCones(cityCount, azimuthSampleCount);
 				await engine.prepareConeIntersections(cityCount, azimuthSampleCount, neighborLimit, {
 					includeDebugMetadata: true,
@@ -181,6 +183,7 @@ test('benchmarks synthetic cone timings and cross-profile coherence', async ({ p
 					algorithmMode: algorithm === 'exhaustive' ? 1 : 0,
 				});
 				await engine.prepareCombinedRawFinal(cityCount, azimuthSampleCount);
+				const pipelinePrepareMs = Math.round(performance.now() - pipelinePrepareStartedAt);
 
 				const alphaStartedAt = performance.now();
 				const dynamicTown = computeDynamicTownPrecompute(preparedDataset, staticTown, timeline).get(year);
@@ -188,7 +191,7 @@ test('benchmarks synthetic cone timings and cross-profile coherence', async ({ p
 				const alphaPrecomputeMs = Math.round(performance.now() - alphaStartedAt);
 
 				const rawStartedAt = performance.now();
-				const rawCones = await engine.dispatchRawCones(staticTown, dynamicTown, coneLengthMeters, attenuationRadians);
+				await engine.dispatchRawCones(staticTown, dynamicTown, coneLengthMeters, attenuationRadians, { readback: false });
 				const rawConesMs = Math.round(performance.now() - rawStartedAt);
 				const rawConesResources = (engine as any).rawConesResources;
 				if (profile === 'webgpu') {
@@ -235,7 +238,7 @@ test('benchmarks synthetic cone timings and cross-profile coherence', async ({ p
 				);
 				const finalConesMs = Math.round(performance.now() - finalStartedAt);
 				const finalOutput = await readFinalOutput(profile, engine, gl);
-				const totalMs = alphaPrecomputeMs + rawConesMs + intersectionsMs + finalConesMs;
+				const totalMs = pipelinePrepareMs + alphaPrecomputeMs + rawConesMs + intersectionsMs + finalConesMs;
 
 				const run = {
 					year,
@@ -243,8 +246,8 @@ test('benchmarks synthetic cone timings and cross-profile coherence', async ({ p
 					profile,
 					algorithm,
 					stabilityLimit,
-					stageDurations: { alphaPrecomputeMs, rawConesMs, intersectionsMs, finalConesMs, totalMs },
-					rawConeCount: rawCones.rawConeRimEcef.length,
+					stageDurations: { pipelinePrepareMs, alphaPrecomputeMs, rawConesMs, intersectionsMs, finalConesMs, totalMs },
+					rawConeCount: rawRim.length,
 					intersectionCount: intersections.tCones.length,
 					finalGeometryCount: finalOutput.finalConeGeometry.length,
 				};

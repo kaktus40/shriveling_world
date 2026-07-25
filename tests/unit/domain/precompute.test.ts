@@ -15,6 +15,7 @@ import {
 import { sphericalToCartesian } from '$lib/compute/shared/geo';
 import { computeScientificDynamicTownPrecomputeForYearCpu } from '../../helpers/scientific-dynamic-town-fixture';
 import { computeStaticTownPrecomputeOracle } from '../../helpers/static-town-oracle';
+import { selectOverlapCandidates } from '$lib/domain/precompute/static-town-selection';
 
 const FLOAT_TOLERANCE = 1e-4;
 
@@ -104,6 +105,41 @@ describe('domain precompute', () => {
 		expect(staticTown.cityPairCurveControlsEcef).toHaveLength(64);
 		expect(staticTown.overlapCandidateCounts[0]).toBe(1);
 		expect(staticTown.overlapCandidates[0]).toBe(1);
+	});
+
+	it('guarantees min(neighborLimit, cityCount - 1) neighbors when enough candidates exist', async () => {
+		const quadPrepared = prepareDataset(
+			ingestDataset({
+				datasetKey: 'quad',
+				cities: [
+					{ code: 'A', name: 'A', latitudeDegrees: 0, longitudeDegrees: 0 },
+					{ code: 'B', name: 'B', latitudeDegrees: 0, longitudeDegrees: 10 },
+					{ code: 'C', name: 'C', latitudeDegrees: 10, longitudeDegrees: 0 },
+					{ code: 'D', name: 'D', latitudeDegrees: 10, longitudeDegrees: 10 },
+				],
+				edges: [],
+			}),
+		);
+		const staticTown = computeStaticTownPrecomputeOracle(quadPrepared, { sectorCount: 8, neighborLimit: 100 });
+
+		expect(staticTown.overlapCandidateCounts.every((count) => count === 3)).toBe(true);
+		expect(staticTown.overlapCandidates.slice(0, 3)).toHaveLength(3);
+	});
+
+	it('selects all remaining slots when enough candidates exist', () => {
+		const selected = selectOverlapCandidates(
+			[
+				{ destinationIndex: 1, azimuth: 0.1, distance: 10, sectorIndex: 0 },
+				{ destinationIndex: 2, azimuth: 0.2, distance: 8, sectorIndex: 1 },
+				{ destinationIndex: 3, azimuth: 0.3, distance: 6, sectorIndex: 2 },
+				{ destinationIndex: 4, azimuth: 0.4, distance: 4, sectorIndex: 3 },
+			],
+			4,
+			3,
+		);
+
+		expect(selected).toHaveLength(3);
+		expect(selected.map((candidate) => candidate.destinationIndex)).toEqual([1, 2, 3]);
 	});
 
 	it('computes static town reference geometry', async () => {

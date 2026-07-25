@@ -107,6 +107,12 @@ Le cache `raw-cones` entraîne une révision de la chaîne suivante :
 - Documenter la consommation mémoire par année.
 - Documenter l’impact sur les étapes `cone-intersections` et `final-cones`.
 
+### Notes de livraison
+
+- Le lot est maintenant complet: le warmup idle est relancé depuis le pipeline et les tests couvrent le cache, la priorité et le retour sur une année déjà chaude.
+- Le cache `raw-cones` reste CPU-résident, mais la source consommée par les étapes suivantes est le payload annuel déjà calculé, sans recomputation de l’année chaude.
+- Le `final-cones` ne duplique plus les données amont: il consomme `rawConeRimEcef` et ne rejoue que la finalisation quand la projection ou la restriction change.
+
 ## Lotissage
 
 | Lot | Contenu | Sortie attendue |
@@ -130,6 +136,9 @@ Le cache `raw-cones` entraîne une révision de la chaîne suivante :
 
 ## Budget mémoire
 
-- Le lot doit documenter la taille moyenne d’une entrée `raw-cones`.
-- Le lot doit expliciter si le cache complet du dataset tient en RAM.
+- Une entrée `RawConePrecompute` contient deux tableaux principaux: `coneAlphaRadians` et `rawConeRimEcef`.
+- Taille par année: `20 * cityCount * azimuthSampleCount` octets, hors overhead des objets JavaScript.
+- Décomposition: `4 * cityCount * azimuthSampleCount` octets pour `coneAlphaRadians` + `16 * cityCount * azimuthSampleCount` octets pour `rawConeRimEcef`.
+- Le cache complet du dataset reste donc linéaire en `#villes × #échantillons` et n’implique pas de duplication côté `cone-intersections` / `final-cones`.
+- `cone-intersections` ajoute seulement ses buffers de travail par exécution, et `final-cones` réutilise les sorties précédentes tant que l’année ne change pas.
 - Si le budget mémoire devient trop élevé, un lot ultérieur devra introduire une politique de compression ou de limitation.

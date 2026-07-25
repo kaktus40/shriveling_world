@@ -264,6 +264,7 @@ export function createConePipeline(): ConePipeline {
 				);
 			});
 			rawConesCacheSignature = rawConesSignature;
+			rawConesCache.schedule(preparedDataset.yearValues);
 		}
 		const rawConesWasCached = rawConesCache.has(year);
 		if (!rawConesWasCached) {

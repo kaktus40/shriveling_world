@@ -54,6 +54,7 @@ export interface ConeIntersectionDispatchOptions {
 		dynamicTown: DynamicTownPrecompute,
 		coneLengthMeters: number,
 		attenuationRadians?: number,
+		options?: { readonly readback?: boolean },
 	): Promise<RawConePrecompute>;
 
 	dispatchTpays(input: TpaysDispatchInput): Promise<Float32Array>;

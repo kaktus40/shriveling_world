@@ -215,6 +215,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		dynamicTown: DynamicTownPrecompute,
 		coneLengthMeters: number,
 		attenuationRadians?: number,
+		options?: { readonly readback?: boolean },
 	): Promise<RawConePrecompute> {
 		const r = this.rawConesResources;
 		if (!r) throw new Error('Raw-cones GPU engine not prepared');
@@ -307,6 +308,16 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.drawArrays(gl.TRIANGLES, 0, 3);
 		gl.bindVertexArray(null);
 		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+		if (options?.readback === false) {
+			return buildRawConePrecompute({
+				cityCount,
+				azimuthSampleCount: r.azimuthSampleCount,
+				coneLengthMeters,
+				attenuationRadians,
+				roadAlpha: dynamicTown.roadAlpha,
+				rawConeRimEcef: new Float32Array(0),
+			});
+		}
 
 		return buildRawConePrecompute({
 			cityCount,

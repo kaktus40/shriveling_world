@@ -5,9 +5,10 @@ export const ALGORITHM_NAMES = ['bidirectional', 'exhaustive'] as const;
 
 export type ProfileName = typeof PROFILE_NAMES[number];
 export type AlgorithmName = typeof ALGORITHM_NAMES[number];
-export type StageName = 'alpha-precompute' | 'raw-cones' | 'intersections' | 'final-cones' | 'total';
+export type StageName = 'pipeline-prepare' | 'alpha-precompute' | 'raw-cones' | 'intersections' | 'final-cones' | 'total';
 
 export interface StageDurations {
+	readonly pipelinePrepareMs: number;
 	readonly alphaPrecomputeMs: number;
 	readonly rawConesMs: number;
 	readonly intersectionsMs: number;
@@ -284,10 +285,10 @@ export function renderMarkdownReport(report: BenchmarkReport): string {
 	lines.push(`Treatments: bidirectional SL32/50/180, exhaustive SL360`, '');
 
 	lines.push('## Raw Samples', '');
-	lines.push('| Year | Cone length | Profile | Algorithm | SL | Alpha | Raw cones | Intersections | Final cones | Total |');
-	lines.push('| ---: | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |');
+	lines.push('| Year | Cone length | Profile | Algorithm | SL | Prep | Alpha | Raw cones | Intersections | Final cones | Total |');
+	lines.push('| ---: | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |');
 	for (const run of report.runs) {
-		lines.push(`| ${run.year} | ${formatNumber(run.coneLengthMeters)} | ${run.profile} | ${run.algorithm} | ${run.stabilityLimit} | ${formatMs(run.stageDurations.alphaPrecomputeMs)} | ${formatMs(run.stageDurations.rawConesMs)} | ${formatMs(run.stageDurations.intersectionsMs)} | ${formatMs(run.stageDurations.finalConesMs)} | ${formatMs(run.stageDurations.totalMs)} |`);
+		lines.push(`| ${run.year} | ${formatNumber(run.coneLengthMeters)} | ${run.profile} | ${run.algorithm} | ${run.stabilityLimit} | ${formatMs(run.stageDurations.pipelinePrepareMs)} | ${formatMs(run.stageDurations.alphaPrecomputeMs)} | ${formatMs(run.stageDurations.rawConesMs)} | ${formatMs(run.stageDurations.intersectionsMs)} | ${formatMs(run.stageDurations.finalConesMs)} | ${formatMs(run.stageDurations.totalMs)} |`);
 	}
 
 	lines.push('', '## Duration Summary', '');

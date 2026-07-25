@@ -64,11 +64,21 @@ Scaling estimate for intersections on target:
 
 **Expected**: Reduce dataset-load from ~4s to ~1s (only data parsing, no compilation overhead).
 
-### 5. Intersection algorithm scaling benchmark (reference path)
+### 5. Static-town post-pairwise optimization
 
-Le benchmark `cone-intersection-scaling-benchmark.spec.ts` mesure le temps
-d'intersection du chemin de référence en fonction du nombre de villes, du
-nombre d'echantillons et de la limite de voisinage.
+Le cœur pairwise GPU doit rester rapide. Le travail d'optimisation cible les
+étapes qui suivent la génération des candidats pairwise et des invariants
+pairwise: sélection finale, compactage et préparation des buffers consommés par
+le reste du pipeline.
+
+**Sous-tâches**
+- Mesurer séparément le temps pairwise GPU, le readback et la sélection finale
+  des voisins pour isoler le vrai coût du post-pairwise.
+- Réduire les allocations et copies sur la phase de compactage `overlapCandidates`
+  / `overlapCandidateCounts`, en gardant la garantie
+  `min(neighborLimit, cityCount - 1)`.
+- Évaluer si la sélection `remainingSlots` doit rester CPU, devenir incrémentale,
+  ou être déplacée sur GPU selon le coût observé sur 5000 villes.
 
 **Resultat actuel** (498 cities, 72 samples, neighborLimit 64) : reference ~10s/yr.
 

@@ -218,8 +218,12 @@ Le chemin combiné `combined-raw-intersections` a été supprimé (architecture 
 
 Écart code actuel:
 
-- le cache annualisé est encore implicite dans le runtime, pas encore un contrat
-  partagé et nommé partout.
+- le cache annualisé est désormais explicite côté runtime; la documentation doit
+  maintenant le traiter comme un contrat de replay et non comme un détail
+  d'implémentation.
+- le point d'attention restant est la mémoire: le payload annuel `RawConePrecompute`
+  est proportionnel à `cityCount × azimuthSampleCount`, et `cone-intersections`
+  ne doit pas dupliquer cette source.
 
 ## Étape 3: Géométrie Finale ⏳ Dépend de T1 + T2
 

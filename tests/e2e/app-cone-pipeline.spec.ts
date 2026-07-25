@@ -106,3 +106,38 @@ test('cone pipeline runs and responds to year and projection changes', async ({ 
 		.poll(async () => coneReplayCount(page), { timeout: 15_000 })
 		.toBeGreaterThan(replayBeforeNeighbor);
 });
+
+test('returns to a cached year without showing the raw-cones pending overlay', async ({ page }) => {
+	await loadReducedDataset(page);
+
+	const viewport = page.getByTestId('babylon-viewport');
+	const yearRail = page.locator('section[aria-label="Year control"] input[type="range"]');
+	const selectedYear = page.locator('section[aria-label="Year control"] .summary span').first();
+	const rawConesPendingOverlay = page.getByTestId('raw-cones-pending-overlay');
+	const initialIndex = Number(await yearRail.inputValue());
+	const maxIndex = Number((await yearRail.getAttribute('max')) ?? '0');
+	const nextIndex = initialIndex >= maxIndex ? Math.max(0, initialIndex - 1) : initialIndex + 1;
+	const initialYearLabel = (await selectedYear.textContent()) ?? '';
+	const initialReplayCount = await coneReplayCount(page);
+
+	await yearRail.evaluate((element, nextValue) => {
+		const input = element as HTMLInputElement;
+		input.value = String(nextValue);
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+	}, nextIndex);
+
+	await expect
+		.poll(async () => coneReplayCount(page), { timeout: 30_000 })
+		.toBeGreaterThan(initialReplayCount);
+	await expect(rawConesPendingOverlay).toHaveCount(0);
+
+	await yearRail.evaluate((element, nextValue) => {
+		const input = element as HTMLInputElement;
+		input.value = String(nextValue);
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+	}, initialIndex);
+
+	await expect(rawConesPendingOverlay).toHaveCount(0);
+	await expect(selectedYear).toHaveText(initialYearLabel);
+	await expect(viewport).toContainText(`Year: ${initialYearLabel}`);
+});

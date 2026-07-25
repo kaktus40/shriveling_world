@@ -279,7 +279,7 @@
 
 	<main class="app-shell" aria-label="Application shell">
 	{#if rawConesPending && !loading}
-		<div class="replay-overlay" aria-hidden="true">
+		<div class="replay-overlay" aria-hidden="true" data-testid="raw-cones-pending-overlay">
 			<div class="replay-card">Rebuilding the scene</div>
 		</div>
 	{/if}

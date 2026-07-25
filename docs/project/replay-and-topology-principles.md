@@ -27,5 +27,6 @@
 ## Practical Notes
 - `stabilityLimit` is a topology boundary for the cone intersection stage.
 - `neighborLimit` is a structural boundary because it changes the static neighborhood graph.
+- The yearly `raw-cones` cache is an optimization inside the `raw-cones-precompute` boundary; it does not move the replay boundary itself.
 - The viewport should consume replay boundaries explicitly instead of relying on reactive rebuild loops.
 - When in doubt, replay from the earliest contract change and let downstream stages reuse cached inputs where possible.

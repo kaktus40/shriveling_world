@@ -113,7 +113,7 @@ The following rules are fixed by the migration documentation and must be
 respected in the rebuild:
 
 - `dynamic-town-precompute` owns the year-keyed cache;
-- `raw-cones-precompute` is the first replay point for year changes;
+- `raw-cones-precompute` is the first replay point for year changes and the home of the annual warmup cache;
 - `final-cones-precompute` owns the four-state global restriction mode;
 - `final-countries` and `final-curves-precompute` consume the same
   projection pair contract;

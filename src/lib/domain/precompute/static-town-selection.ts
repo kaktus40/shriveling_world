@@ -10,10 +10,11 @@ export function selectOverlapCandidates(
 	sectorCount: number,
 	neighborLimit: number,
 ): NeighborCandidate[] {
-	if (neighborLimit <= 0) return [];
+	if (neighborLimit <= 0 || sectorCount <= 0 || candidates.length === 0) return [];
 	const sectors: NeighborCandidate[][] = Array.from({ length: sectorCount }, () => []);
 	for (const candidate of candidates) {
-		sectors[candidate.sectorIndex]?.push(candidate);
+		const sectorIndex = Math.min(Math.max(candidate.sectorIndex, 0), sectorCount - 1);
+		sectors[sectorIndex]?.push(candidate);
 	}
 	for (const sector of sectors) {
 		sector.sort((left, right) =>
@@ -21,20 +22,16 @@ export function selectOverlapCandidates(
 		);
 	}
 
+	const orderedSectors = [...sectors].sort((left, right) => left.length - right.length);
+	let remainingSlots = Math.min(neighborLimit, candidates.length);
 	const selected: NeighborCandidate[] = [];
-	let sectorCursor = 0;
-	while (selected.length < neighborLimit && selected.length < candidates.length) {
-		let picked = false;
-		for (let scan = 0; scan < sectorCount && selected.length < neighborLimit; scan += 1) {
-			const sectorIndex = (sectorCursor + scan) % sectorCount;
-			const candidate = sectors[sectorIndex].shift();
-			if (candidate) {
-				selected.push(candidate);
-				sectorCursor = (sectorIndex + 1) % sectorCount;
-				picked = true;
-			}
-		}
-		if (!picked) break;
+	for (let sectorIndex = 0; sectorIndex < orderedSectors.length && remainingSlots > 0; sectorIndex += 1) {
+		const sector = orderedSectors[sectorIndex];
+		const sectorsRemaining = orderedSectors.length - sectorIndex;
+		const contributionNb = Math.min(sector.length, Math.ceil(remainingSlots / sectorsRemaining));
+		if (contributionNb <= 0) continue;
+		selected.push(...sector.slice(0, contributionNb));
+		remainingSlots -= contributionNb;
 	}
 
 	return selected.sort((left, right) =>
