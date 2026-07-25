@@ -130,8 +130,8 @@ export function buildCombinedRawFinalUniformBlock(
 	]);
 }
 
-export const RAW_CONE_RIM_BYTES_PER_RAY = 4 * Float32Array.BYTES_PER_ELEMENT;
-export const T_CONES_BYTES_PER_RAY = 1 * Float32Array.BYTES_PER_ELEMENT;
+const RAW_CONE_RIM_BYTES_PER_RAY = 4 * Float32Array.BYTES_PER_ELEMENT;
+const T_CONES_BYTES_PER_RAY = 1 * Float32Array.BYTES_PER_ELEMENT;
 
 export function computeRawConeBufferByteLength(
 	cityCount: number,
