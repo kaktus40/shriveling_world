@@ -2,10 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import {
-	applyUpdatablePositionData,
 	createUpdatableTube,
 	rebuildMeshTopology,
 } from '$lib/application/app/persistent-layers';
+import { applyUpdatablePositionData } from '../../helpers/persistent-layers';
 
 describe('layer runtime helpers', () => {
 	it('updates positions without recreating the mesh', () => {

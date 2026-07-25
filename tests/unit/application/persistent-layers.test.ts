@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
-import { applyUpdatablePositionData, createCountrySettingsStore, createUpdatableTube, normalizeCountrySettings, rebuildMeshTopology, createCitySettingsStore } from '$lib/application/app';
+import { createCountrySettingsStore, createUpdatableTube, normalizeCountrySettings, rebuildMeshTopology, createCitySettingsStore } from '$lib/application/app';
+import { applyUpdatablePositionData } from '../../helpers/persistent-layers';
 import { get } from 'svelte/store';
 
 describe('persistent layer primitives', () => {

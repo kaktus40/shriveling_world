@@ -1,5 +1,4 @@
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
-import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import type { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
@@ -24,11 +23,6 @@ export interface PersistentLayerController<Descriptor, ReplayInput> {
 export interface UpdatablePositionMesh {
 	updateVerticesData(kind: string, data: Float32Array, updateExtends?: boolean): void;
 	refreshBoundingInfo(force?: boolean): void;
-}
-
-export function applyUpdatablePositionData(mesh: UpdatablePositionMesh, positions: Float32Array): void {
-	mesh.updateVerticesData(VertexBuffer.PositionKind, positions, false);
-	mesh.refreshBoundingInfo(true);
 }
 
 export interface UpdatableVertexData {
