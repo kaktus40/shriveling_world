@@ -19,7 +19,7 @@
   ],
   "attenuationRadians": 0.2617993877991494,
   "restrictionMode": "country-and-cones",
-  "generatedAtIso": "2026-07-24T21:19:59.994Z",
+  "generatedAtIso": "2026-07-25T05:07:00.763Z",
   "runs": [
     {
       "year": 2000,
@@ -28,12 +28,12 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 32,
       "stageDurations": {
-        "pipelinePrepareMs": 857,
-        "alphaPrecomputeMs": 179,
-        "rawConesMs": 1637,
-        "intersectionsMs": 1,
-        "finalConesMs": 19,
-        "totalMs": 2693
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 99,
+        "rawConesMs": 1291,
+        "intersectionsMs": 0,
+        "finalConesMs": 16,
+        "totalMs": 1406
       },
       "rawConeCount": 7200000,
       "intersectionCount": 1800000,
@@ -46,30 +46,30 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 50,
       "stageDurations": {
-        "pipelinePrepareMs": 33,
-        "alphaPrecomputeMs": 131,
-        "rawConesMs": 1596,
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 104,
+        "rawConesMs": 1335,
+        "intersectionsMs": 0,
+        "finalConesMs": 14,
+        "totalMs": 1453
+      },
+      "rawConeCount": 7200000,
+      "intersectionCount": 1800000,
+      "finalGeometryCount": 7200000
+    },
+    {
+      "year": 2000,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stageDurations": {
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 100,
+        "rawConesMs": 1328,
         "intersectionsMs": 0,
         "finalConesMs": 15,
-        "totalMs": 1775
-      },
-      "rawConeCount": 7200000,
-      "intersectionCount": 1800000,
-      "finalGeometryCount": 7200000
-    },
-    {
-      "year": 2000,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stageDurations": {
-        "pipelinePrepareMs": 35,
-        "alphaPrecomputeMs": 131,
-        "rawConesMs": 1610,
-        "intersectionsMs": 0,
-        "finalConesMs": 17,
-        "totalMs": 1793
+        "totalMs": 1443
       },
       "rawConeCount": 7200000,
       "intersectionCount": 1800000,
@@ -82,12 +82,12 @@
       "algorithm": "exhaustive",
       "stabilityLimit": 360,
       "stageDurations": {
-        "pipelinePrepareMs": 34,
-        "alphaPrecomputeMs": 125,
-        "rawConesMs": 1652,
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 104,
+        "rawConesMs": 1287,
         "intersectionsMs": 0,
-        "finalConesMs": 19,
-        "totalMs": 1830
+        "finalConesMs": 14,
+        "totalMs": 1405
       },
       "rawConeCount": 7200000,
       "intersectionCount": 1800000,
@@ -100,12 +100,12 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 32,
       "stageDurations": {
-        "pipelinePrepareMs": 834,
-        "alphaPrecomputeMs": 144,
-        "rawConesMs": 1679,
-        "intersectionsMs": 1,
-        "finalConesMs": 18,
-        "totalMs": 2676
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 105,
+        "rawConesMs": 1372,
+        "intersectionsMs": 0,
+        "finalConesMs": 15,
+        "totalMs": 1492
       },
       "rawConeCount": 7200000,
       "intersectionCount": 1800000,
@@ -118,12 +118,12 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 50,
       "stageDurations": {
-        "pipelinePrepareMs": 67,
-        "alphaPrecomputeMs": 139,
-        "rawConesMs": 1684,
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 94,
+        "rawConesMs": 1330,
         "intersectionsMs": 0,
-        "finalConesMs": 18,
-        "totalMs": 1908
+        "finalConesMs": 13,
+        "totalMs": 1437
       },
       "rawConeCount": 7200000,
       "intersectionCount": 1800000,
@@ -136,12 +136,12 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 180,
       "stageDurations": {
-        "pipelinePrepareMs": 32,
-        "alphaPrecomputeMs": 125,
-        "rawConesMs": 1636,
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 92,
+        "rawConesMs": 1232,
         "intersectionsMs": 0,
-        "finalConesMs": 18,
-        "totalMs": 1811
+        "finalConesMs": 13,
+        "totalMs": 1337
       },
       "rawConeCount": 7200000,
       "intersectionCount": 1800000,
@@ -154,12 +154,12 @@
       "algorithm": "exhaustive",
       "stabilityLimit": 360,
       "stageDurations": {
-        "pipelinePrepareMs": 71,
-        "alphaPrecomputeMs": 121,
-        "rawConesMs": 1541,
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 98,
+        "rawConesMs": 1198,
         "intersectionsMs": 0,
-        "finalConesMs": 16,
-        "totalMs": 1749
+        "finalConesMs": 13,
+        "totalMs": 1309
       },
       "rawConeCount": 7200000,
       "intersectionCount": 1800000,
@@ -172,389 +172,281 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 32,
       "stageDurations": {
-        "pipelinePrepareMs": 842,
-        "alphaPrecomputeMs": 132,
-        "rawConesMs": 1670,
-        "intersectionsMs": 0,
-        "finalConesMs": 17,
-        "totalMs": 2661
-      },
-      "rawConeCount": 7200000,
-      "intersectionCount": 1800000,
-      "finalGeometryCount": 7200000
-    },
-    {
-      "year": 2000,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stageDurations": {
-        "pipelinePrepareMs": 33,
-        "alphaPrecomputeMs": 150,
-        "rawConesMs": 1703,
-        "intersectionsMs": 1,
-        "finalConesMs": 16,
-        "totalMs": 1903
-      },
-      "rawConeCount": 7200000,
-      "intersectionCount": 1800000,
-      "finalGeometryCount": 7200000
-    },
-    {
-      "year": 2000,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stageDurations": {
-        "pipelinePrepareMs": 31,
-        "alphaPrecomputeMs": 126,
-        "rawConesMs": 1542,
-        "intersectionsMs": 0,
-        "finalConesMs": 17,
-        "totalMs": 1716
-      },
-      "rawConeCount": 7200000,
-      "intersectionCount": 1800000,
-      "finalGeometryCount": 7200000
-    },
-    {
-      "year": 2000,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stageDurations": {
-        "pipelinePrepareMs": 99,
-        "alphaPrecomputeMs": 133,
-        "rawConesMs": 1644,
-        "intersectionsMs": 0,
-        "finalConesMs": 16,
-        "totalMs": 1892
-      },
-      "rawConeCount": 7200000,
-      "intersectionCount": 1800000,
-      "finalGeometryCount": 7200000
-    },
-    {
-      "year": 2004,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stageDurations": {
-        "pipelinePrepareMs": 36,
-        "alphaPrecomputeMs": 125,
-        "rawConesMs": 1562,
-        "intersectionsMs": 0,
-        "finalConesMs": 18,
-        "totalMs": 1741
-      },
-      "rawConeCount": 7200000,
-      "intersectionCount": 1800000,
-      "finalGeometryCount": 7200000
-    },
-    {
-      "year": 2004,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stageDurations": {
-        "pipelinePrepareMs": 871,
-        "alphaPrecomputeMs": 164,
-        "rawConesMs": 1619,
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 100,
+        "rawConesMs": 1219,
         "intersectionsMs": 0,
         "finalConesMs": 12,
-        "totalMs": 2666
+        "totalMs": 1331
       },
       "rawConeCount": 7200000,
       "intersectionCount": 1800000,
       "finalGeometryCount": 7200000
     },
     {
-      "year": 2004,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stageDurations": {
-        "pipelinePrepareMs": 64,
-        "alphaPrecomputeMs": 149,
-        "rawConesMs": 1611,
-        "intersectionsMs": 0,
-        "finalConesMs": 16,
-        "totalMs": 1840
-      },
-      "rawConeCount": 7200000,
-      "intersectionCount": 1800000,
-      "finalGeometryCount": 7200000
-    },
-    {
-      "year": 2004,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stageDurations": {
-        "pipelinePrepareMs": 73,
-        "alphaPrecomputeMs": 132,
-        "rawConesMs": 1557,
-        "intersectionsMs": 0,
-        "finalConesMs": 17,
-        "totalMs": 1779
-      },
-      "rawConeCount": 7200000,
-      "intersectionCount": 1800000,
-      "finalGeometryCount": 7200000
-    },
-    {
-      "year": 2004,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stageDurations": {
-        "pipelinePrepareMs": 844,
-        "alphaPrecomputeMs": 189,
-        "rawConesMs": 1651,
-        "intersectionsMs": 0,
-        "finalConesMs": 17,
-        "totalMs": 2701
-      },
-      "rawConeCount": 7200000,
-      "intersectionCount": 1800000,
-      "finalGeometryCount": 7200000
-    },
-    {
-      "year": 2004,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stageDurations": {
-        "pipelinePrepareMs": 33,
-        "alphaPrecomputeMs": 121,
-        "rawConesMs": 1642,
-        "intersectionsMs": 0,
-        "finalConesMs": 17,
-        "totalMs": 1813
-      },
-      "rawConeCount": 7200000,
-      "intersectionCount": 1800000,
-      "finalGeometryCount": 7200000
-    },
-    {
-      "year": 2004,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stageDurations": {
-        "pipelinePrepareMs": 35,
-        "alphaPrecomputeMs": 134,
-        "rawConesMs": 1560,
-        "intersectionsMs": 0,
-        "finalConesMs": 22,
-        "totalMs": 1751
-      },
-      "rawConeCount": 7200000,
-      "intersectionCount": 1800000,
-      "finalGeometryCount": 7200000
-    },
-    {
-      "year": 2004,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stageDurations": {
-        "pipelinePrepareMs": 29,
-        "alphaPrecomputeMs": 119,
-        "rawConesMs": 1583,
-        "intersectionsMs": 0,
-        "finalConesMs": 16,
-        "totalMs": 1747
-      },
-      "rawConeCount": 7200000,
-      "intersectionCount": 1800000,
-      "finalGeometryCount": 7200000
-    },
-    {
-      "year": 2004,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stageDurations": {
-        "pipelinePrepareMs": 835,
-        "alphaPrecomputeMs": 188,
-        "rawConesMs": 1511,
-        "intersectionsMs": 0,
-        "finalConesMs": 16,
-        "totalMs": 2550
-      },
-      "rawConeCount": 7200000,
-      "intersectionCount": 1800000,
-      "finalGeometryCount": 7200000
-    },
-    {
-      "year": 2004,
+      "year": 2000,
       "coneLengthMeters": 7000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
       "stabilityLimit": 50,
       "stageDurations": {
-        "pipelinePrepareMs": 36,
-        "alphaPrecomputeMs": 122,
-        "rawConesMs": 1531,
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 100,
+        "rawConesMs": 1311,
         "intersectionsMs": 0,
-        "finalConesMs": 16,
-        "totalMs": 1705
+        "finalConesMs": 13,
+        "totalMs": 1424
       },
       "rawConeCount": 7200000,
       "intersectionCount": 1800000,
       "finalGeometryCount": 7200000
     },
     {
-      "year": 2004,
+      "year": 2000,
       "coneLengthMeters": 7000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
       "stabilityLimit": 180,
       "stageDurations": {
-        "pipelinePrepareMs": 67,
-        "alphaPrecomputeMs": 128,
-        "rawConesMs": 1576,
-        "intersectionsMs": 1,
-        "finalConesMs": 22,
-        "totalMs": 1794
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 95,
+        "rawConesMs": 1233,
+        "intersectionsMs": 0,
+        "finalConesMs": 12,
+        "totalMs": 1340
       },
       "rawConeCount": 7200000,
       "intersectionCount": 1800000,
       "finalGeometryCount": 7200000
     },
     {
-      "year": 2004,
+      "year": 2000,
       "coneLengthMeters": 7000000,
       "profile": "webgl2",
       "algorithm": "exhaustive",
       "stabilityLimit": 360,
       "stageDurations": {
-        "pipelinePrepareMs": 67,
-        "alphaPrecomputeMs": 121,
-        "rawConesMs": 1470,
-        "intersectionsMs": 0,
-        "finalConesMs": 16,
-        "totalMs": 1674
-      },
-      "rawConeCount": 7200000,
-      "intersectionCount": 1800000,
-      "finalGeometryCount": 7200000
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stageDurations": {
-        "pipelinePrepareMs": 514,
-        "alphaPrecomputeMs": 117,
-        "rawConesMs": 1483,
-        "intersectionsMs": 0,
-        "finalConesMs": 16,
-        "totalMs": 2130
-      },
-      "rawConeCount": 7200000,
-      "intersectionCount": 1800000,
-      "finalGeometryCount": 7200000
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stageDurations": {
-        "pipelinePrepareMs": 65,
-        "alphaPrecomputeMs": 127,
-        "rawConesMs": 1572,
-        "intersectionsMs": 0,
-        "finalConesMs": 15,
-        "totalMs": 1779
-      },
-      "rawConeCount": 7200000,
-      "intersectionCount": 1800000,
-      "finalGeometryCount": 7200000
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stageDurations": {
-        "pipelinePrepareMs": 32,
-        "alphaPrecomputeMs": 127,
-        "rawConesMs": 1517,
-        "intersectionsMs": 0,
-        "finalConesMs": 16,
-        "totalMs": 1692
-      },
-      "rawConeCount": 7200000,
-      "intersectionCount": 1800000,
-      "finalGeometryCount": 7200000
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stageDurations": {
-        "pipelinePrepareMs": 70,
+        "pipelinePrepareMs": 0,
         "alphaPrecomputeMs": 118,
-        "rawConesMs": 1591,
+        "rawConesMs": 1570,
         "intersectionsMs": 0,
-        "finalConesMs": 16,
-        "totalMs": 1795
+        "finalConesMs": 18,
+        "totalMs": 1706
       },
       "rawConeCount": 7200000,
       "intersectionCount": 1800000,
       "finalGeometryCount": 7200000
     },
     {
-      "year": 2008,
+      "year": 2004,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stageDurations": {
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 119,
+        "rawConesMs": 1515,
+        "intersectionsMs": 0,
+        "finalConesMs": 17,
+        "totalMs": 1651
+      },
+      "rawConeCount": 7200000,
+      "intersectionCount": 1800000,
+      "finalGeometryCount": 7200000
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stageDurations": {
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 124,
+        "rawConesMs": 1551,
+        "intersectionsMs": 0,
+        "finalConesMs": 15,
+        "totalMs": 1690
+      },
+      "rawConeCount": 7200000,
+      "intersectionCount": 1800000,
+      "finalGeometryCount": 7200000
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stageDurations": {
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 120,
+        "rawConesMs": 1530,
+        "intersectionsMs": 0,
+        "finalConesMs": 15,
+        "totalMs": 1665
+      },
+      "rawConeCount": 7200000,
+      "intersectionCount": 1800000,
+      "finalGeometryCount": 7200000
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stageDurations": {
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 121,
+        "rawConesMs": 1553,
+        "intersectionsMs": 0,
+        "finalConesMs": 17,
+        "totalMs": 1691
+      },
+      "rawConeCount": 7200000,
+      "intersectionCount": 1800000,
+      "finalGeometryCount": 7200000
+    },
+    {
+      "year": 2004,
       "coneLengthMeters": 4000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
       "stabilityLimit": 32,
       "stageDurations": {
-        "pipelinePrepareMs": 33,
-        "alphaPrecomputeMs": 180,
-        "rawConesMs": 1496,
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 116,
+        "rawConesMs": 1622,
         "intersectionsMs": 0,
-        "finalConesMs": 15,
-        "totalMs": 1724
+        "finalConesMs": 16,
+        "totalMs": 1754
       },
       "rawConeCount": 7200000,
       "intersectionCount": 1800000,
       "finalGeometryCount": 7200000
     },
     {
-      "year": 2008,
+      "year": 2004,
       "coneLengthMeters": 4000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
       "stabilityLimit": 50,
       "stageDurations": {
-        "pipelinePrepareMs": 38,
-        "alphaPrecomputeMs": 122,
-        "rawConesMs": 1495,
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 120,
+        "rawConesMs": 1582,
         "intersectionsMs": 0,
-        "finalConesMs": 16,
+        "finalConesMs": 17,
+        "totalMs": 1719
+      },
+      "rawConeCount": 7200000,
+      "intersectionCount": 1800000,
+      "finalGeometryCount": 7200000
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stageDurations": {
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 119,
+        "rawConesMs": 1657,
+        "intersectionsMs": 0,
+        "finalConesMs": 20,
+        "totalMs": 1796
+      },
+      "rawConeCount": 7200000,
+      "intersectionCount": 1800000,
+      "finalGeometryCount": 7200000
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stageDurations": {
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 116,
+        "rawConesMs": 1657,
+        "intersectionsMs": 0,
+        "finalConesMs": 14,
+        "totalMs": 1787
+      },
+      "rawConeCount": 7200000,
+      "intersectionCount": 1800000,
+      "finalGeometryCount": 7200000
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stageDurations": {
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 125,
+        "rawConesMs": 1527,
+        "intersectionsMs": 0,
+        "finalConesMs": 17,
+        "totalMs": 1669
+      },
+      "rawConeCount": 7200000,
+      "intersectionCount": 1800000,
+      "finalGeometryCount": 7200000
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stageDurations": {
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 131,
+        "rawConesMs": 1586,
+        "intersectionsMs": 0,
+        "finalConesMs": 18,
+        "totalMs": 1735
+      },
+      "rawConeCount": 7200000,
+      "intersectionCount": 1800000,
+      "finalGeometryCount": 7200000
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stageDurations": {
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 127,
+        "rawConesMs": 1566,
+        "intersectionsMs": 0,
+        "finalConesMs": 17,
+        "totalMs": 1710
+      },
+      "rawConeCount": 7200000,
+      "intersectionCount": 1800000,
+      "finalGeometryCount": 7200000
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stageDurations": {
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 120,
+        "rawConesMs": 1537,
+        "intersectionsMs": 0,
+        "finalConesMs": 14,
         "totalMs": 1671
       },
       "rawConeCount": 7200000,
@@ -563,17 +455,125 @@
     },
     {
       "year": 2008,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stageDurations": {
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 119,
+        "rawConesMs": 1594,
+        "intersectionsMs": 0,
+        "finalConesMs": 17,
+        "totalMs": 1730
+      },
+      "rawConeCount": 7200000,
+      "intersectionCount": 1800000,
+      "finalGeometryCount": 7200000
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stageDurations": {
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 125,
+        "rawConesMs": 1634,
+        "intersectionsMs": 0,
+        "finalConesMs": 18,
+        "totalMs": 1777
+      },
+      "rawConeCount": 7200000,
+      "intersectionCount": 1800000,
+      "finalGeometryCount": 7200000
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stageDurations": {
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 120,
+        "rawConesMs": 1621,
+        "intersectionsMs": 0,
+        "finalConesMs": 18,
+        "totalMs": 1759
+      },
+      "rawConeCount": 7200000,
+      "intersectionCount": 1800000,
+      "finalGeometryCount": 7200000
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stageDurations": {
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 128,
+        "rawConesMs": 1725,
+        "intersectionsMs": 0,
+        "finalConesMs": 17,
+        "totalMs": 1870
+      },
+      "rawConeCount": 7200000,
+      "intersectionCount": 1800000,
+      "finalGeometryCount": 7200000
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stageDurations": {
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 125,
+        "rawConesMs": 1525,
+        "intersectionsMs": 0,
+        "finalConesMs": 27,
+        "totalMs": 1677
+      },
+      "rawConeCount": 7200000,
+      "intersectionCount": 1800000,
+      "finalGeometryCount": 7200000
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stageDurations": {
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 117,
+        "rawConesMs": 1531,
+        "intersectionsMs": 0,
+        "finalConesMs": 17,
+        "totalMs": 1665
+      },
+      "rawConeCount": 7200000,
+      "intersectionCount": 1800000,
+      "finalGeometryCount": 7200000
+    },
+    {
+      "year": 2008,
       "coneLengthMeters": 4000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
       "stabilityLimit": 180,
       "stageDurations": {
-        "pipelinePrepareMs": 29,
-        "alphaPrecomputeMs": 116,
-        "rawConesMs": 1609,
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 123,
+        "rawConesMs": 1642,
         "intersectionsMs": 0,
         "finalConesMs": 16,
-        "totalMs": 1770
+        "totalMs": 1781
       },
       "rawConeCount": 7200000,
       "intersectionCount": 1800000,
@@ -586,12 +586,12 @@
       "algorithm": "exhaustive",
       "stabilityLimit": 360,
       "stageDurations": {
-        "pipelinePrepareMs": 831,
-        "alphaPrecomputeMs": 127,
-        "rawConesMs": 1666,
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 122,
+        "rawConesMs": 1635,
         "intersectionsMs": 0,
-        "finalConesMs": 12,
-        "totalMs": 2636
+        "finalConesMs": 16,
+        "totalMs": 1773
       },
       "rawConeCount": 7200000,
       "intersectionCount": 1800000,
@@ -604,48 +604,48 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 32,
       "stageDurations": {
-        "pipelinePrepareMs": 831,
-        "alphaPrecomputeMs": 188,
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 118,
+        "rawConesMs": 1630,
+        "intersectionsMs": 1,
+        "finalConesMs": 18,
+        "totalMs": 1767
+      },
+      "rawConeCount": 7200000,
+      "intersectionCount": 1800000,
+      "finalGeometryCount": 7200000
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stageDurations": {
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 127,
+        "rawConesMs": 1627,
+        "intersectionsMs": 0,
+        "finalConesMs": 17,
+        "totalMs": 1771
+      },
+      "rawConeCount": 7200000,
+      "intersectionCount": 1800000,
+      "finalGeometryCount": 7200000
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stageDurations": {
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 128,
         "rawConesMs": 1701,
         "intersectionsMs": 0,
-        "finalConesMs": 16,
-        "totalMs": 2736
-      },
-      "rawConeCount": 7200000,
-      "intersectionCount": 1800000,
-      "finalGeometryCount": 7200000
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stageDurations": {
-        "pipelinePrepareMs": 36,
-        "alphaPrecomputeMs": 123,
-        "rawConesMs": 1666,
-        "intersectionsMs": 0,
-        "finalConesMs": 16,
-        "totalMs": 1841
-      },
-      "rawConeCount": 7200000,
-      "intersectionCount": 1800000,
-      "finalGeometryCount": 7200000
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stageDurations": {
-        "pipelinePrepareMs": 31,
-        "alphaPrecomputeMs": 124,
-        "rawConesMs": 1626,
-        "intersectionsMs": 0,
-        "finalConesMs": 16,
-        "totalMs": 1797
+        "finalConesMs": 17,
+        "totalMs": 1846
       },
       "rawConeCount": 7200000,
       "intersectionCount": 1800000,
@@ -658,84 +658,84 @@
       "algorithm": "exhaustive",
       "stabilityLimit": 360,
       "stageDurations": {
-        "pipelinePrepareMs": 34,
-        "alphaPrecomputeMs": 136,
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 127,
+        "rawConesMs": 1691,
+        "intersectionsMs": 0,
+        "finalConesMs": 16,
+        "totalMs": 1834
+      },
+      "rawConeCount": 7200000,
+      "intersectionCount": 1800000,
+      "finalGeometryCount": 7200000
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stageDurations": {
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 121,
+        "rawConesMs": 1550,
+        "intersectionsMs": 0,
+        "finalConesMs": 15,
+        "totalMs": 1686
+      },
+      "rawConeCount": 7200000,
+      "intersectionCount": 1800000,
+      "finalGeometryCount": 7200000
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stageDurations": {
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 123,
+        "rawConesMs": 1612,
+        "intersectionsMs": 0,
+        "finalConesMs": 17,
+        "totalMs": 1752
+      },
+      "rawConeCount": 7200000,
+      "intersectionCount": 1800000,
+      "finalGeometryCount": 7200000
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stageDurations": {
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 123,
+        "rawConesMs": 1558,
+        "intersectionsMs": 0,
+        "finalConesMs": 16,
+        "totalMs": 1697
+      },
+      "rawConeCount": 7200000,
+      "intersectionCount": 1800000,
+      "finalGeometryCount": 7200000
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stageDurations": {
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 124,
         "rawConesMs": 1641,
         "intersectionsMs": 0,
-        "finalConesMs": 17,
-        "totalMs": 1828
-      },
-      "rawConeCount": 7200000,
-      "intersectionCount": 1800000,
-      "finalGeometryCount": 7200000
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stageDurations": {
-        "pipelinePrepareMs": 835,
-        "alphaPrecomputeMs": 124,
-        "rawConesMs": 1632,
-        "intersectionsMs": 0,
-        "finalConesMs": 17,
-        "totalMs": 2608
-      },
-      "rawConeCount": 7200000,
-      "intersectionCount": 1800000,
-      "finalGeometryCount": 7200000
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stageDurations": {
-        "pipelinePrepareMs": 39,
-        "alphaPrecomputeMs": 129,
-        "rawConesMs": 1536,
-        "intersectionsMs": 0,
-        "finalConesMs": 15,
-        "totalMs": 1719
-      },
-      "rawConeCount": 7200000,
-      "intersectionCount": 1800000,
-      "finalGeometryCount": 7200000
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stageDurations": {
-        "pipelinePrepareMs": 33,
-        "alphaPrecomputeMs": 125,
-        "rawConesMs": 1625,
-        "intersectionsMs": 0,
-        "finalConesMs": 16,
-        "totalMs": 1799
-      },
-      "rawConeCount": 7200000,
-      "intersectionCount": 1800000,
-      "finalGeometryCount": 7200000
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stageDurations": {
-        "pipelinePrepareMs": 33,
-        "alphaPrecomputeMs": 124,
-        "rawConesMs": 1679,
-        "intersectionsMs": 0,
-        "finalConesMs": 17,
-        "totalMs": 1853
+        "finalConesMs": 20,
+        "totalMs": 1785
       },
       "rawConeCount": 7200000,
       "intersectionCount": 1800000,
@@ -748,12 +748,102 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 32,
       "stageDurations": {
-        "pipelinePrepareMs": 831,
-        "alphaPrecomputeMs": 201,
-        "rawConesMs": 1606,
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 120,
+        "rawConesMs": 1508,
+        "intersectionsMs": 0,
+        "finalConesMs": 16,
+        "totalMs": 1644
+      },
+      "rawConeCount": 7200000,
+      "intersectionCount": 1800000,
+      "finalGeometryCount": 7200000
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stageDurations": {
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 120,
+        "rawConesMs": 1512,
+        "intersectionsMs": 0,
+        "finalConesMs": 17,
+        "totalMs": 1649
+      },
+      "rawConeCount": 7200000,
+      "intersectionCount": 1800000,
+      "finalGeometryCount": 7200000
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stageDurations": {
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 123,
+        "rawConesMs": 1590,
+        "intersectionsMs": 0,
+        "finalConesMs": 16,
+        "totalMs": 1729
+      },
+      "rawConeCount": 7200000,
+      "intersectionCount": 1800000,
+      "finalGeometryCount": 7200000
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stageDurations": {
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 136,
+        "rawConesMs": 1630,
+        "intersectionsMs": 0,
+        "finalConesMs": 17,
+        "totalMs": 1783
+      },
+      "rawConeCount": 7200000,
+      "intersectionCount": 1800000,
+      "finalGeometryCount": 7200000
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stageDurations": {
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 116,
+        "rawConesMs": 1499,
+        "intersectionsMs": 0,
+        "finalConesMs": 17,
+        "totalMs": 1632
+      },
+      "rawConeCount": 7200000,
+      "intersectionCount": 1800000,
+      "finalGeometryCount": 7200000
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stageDurations": {
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 118,
+        "rawConesMs": 1586,
         "intersectionsMs": 1,
-        "finalConesMs": 16,
-        "totalMs": 2655
+        "finalConesMs": 18,
+        "totalMs": 1723
       },
       "rawConeCount": 7200000,
       "intersectionCount": 1800000,
@@ -761,35 +851,17 @@
     },
     {
       "year": 2012,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stageDurations": {
-        "pipelinePrepareMs": 34,
-        "alphaPrecomputeMs": 137,
-        "rawConesMs": 1528,
-        "intersectionsMs": 0,
-        "finalConesMs": 17,
-        "totalMs": 1716
-      },
-      "rawConeCount": 7200000,
-      "intersectionCount": 1800000,
-      "finalGeometryCount": 7200000
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 4000000,
+      "coneLengthMeters": 7000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
       "stabilityLimit": 180,
       "stageDurations": {
-        "pipelinePrepareMs": 34,
-        "alphaPrecomputeMs": 125,
-        "rawConesMs": 1571,
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 119,
+        "rawConesMs": 1545,
         "intersectionsMs": 0,
-        "finalConesMs": 16,
-        "totalMs": 1746
+        "finalConesMs": 19,
+        "totalMs": 1683
       },
       "rawConeCount": 7200000,
       "intersectionCount": 1800000,
@@ -797,125 +869,53 @@
     },
     {
       "year": 2012,
-      "coneLengthMeters": 4000000,
+      "coneLengthMeters": 7000000,
       "profile": "webgl2",
       "algorithm": "exhaustive",
       "stabilityLimit": 360,
       "stageDurations": {
-        "pipelinePrepareMs": 40,
-        "alphaPrecomputeMs": 131,
-        "rawConesMs": 1638,
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 118,
+        "rawConesMs": 1602,
         "intersectionsMs": 0,
-        "finalConesMs": 15,
-        "totalMs": 1824
+        "finalConesMs": 19,
+        "totalMs": 1739
       },
       "rawConeCount": 7200000,
       "intersectionCount": 1800000,
       "finalGeometryCount": 7200000
     },
     {
-      "year": 2012,
-      "coneLengthMeters": 7000000,
+      "year": 2016,
+      "coneLengthMeters": 2000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
       "stabilityLimit": 32,
       "stageDurations": {
-        "pipelinePrepareMs": 839,
-        "alphaPrecomputeMs": 202,
-        "rawConesMs": 1497,
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 120,
+        "rawConesMs": 1599,
         "intersectionsMs": 0,
-        "finalConesMs": 17,
-        "totalMs": 2555
+        "finalConesMs": 16,
+        "totalMs": 1735
       },
       "rawConeCount": 7200000,
       "intersectionCount": 1800000,
       "finalGeometryCount": 7200000
     },
     {
-      "year": 2012,
-      "coneLengthMeters": 7000000,
+      "year": 2016,
+      "coneLengthMeters": 2000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
       "stabilityLimit": 50,
       "stageDurations": {
-        "pipelinePrepareMs": 30,
+        "pipelinePrepareMs": 0,
         "alphaPrecomputeMs": 117,
-        "rawConesMs": 1628,
-        "intersectionsMs": 0,
-        "finalConesMs": 17,
-        "totalMs": 1792
-      },
-      "rawConeCount": 7200000,
-      "intersectionCount": 1800000,
-      "finalGeometryCount": 7200000
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stageDurations": {
-        "pipelinePrepareMs": 38,
-        "alphaPrecomputeMs": 127,
-        "rawConesMs": 1538,
-        "intersectionsMs": 0,
-        "finalConesMs": 17,
-        "totalMs": 1720
-      },
-      "rawConeCount": 7200000,
-      "intersectionCount": 1800000,
-      "finalGeometryCount": 7200000
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stageDurations": {
-        "pipelinePrepareMs": 36,
-        "alphaPrecomputeMs": 127,
-        "rawConesMs": 1631,
+        "rawConesMs": 1604,
         "intersectionsMs": 0,
         "finalConesMs": 16,
-        "totalMs": 1810
-      },
-      "rawConeCount": 7200000,
-      "intersectionCount": 1800000,
-      "finalGeometryCount": 7200000
-    },
-    {
-      "year": 2016,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stageDurations": {
-        "pipelinePrepareMs": 838,
-        "alphaPrecomputeMs": 219,
-        "rawConesMs": 1671,
-        "intersectionsMs": 0,
-        "finalConesMs": 15,
-        "totalMs": 2743
-      },
-      "rawConeCount": 7200000,
-      "intersectionCount": 1800000,
-      "finalGeometryCount": 7200000
-    },
-    {
-      "year": 2016,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stageDurations": {
-        "pipelinePrepareMs": 44,
-        "alphaPrecomputeMs": 128,
-        "rawConesMs": 1556,
-        "intersectionsMs": 0,
-        "finalConesMs": 16,
-        "totalMs": 1744
+        "totalMs": 1737
       },
       "rawConeCount": 7200000,
       "intersectionCount": 1800000,
@@ -928,12 +928,12 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 180,
       "stageDurations": {
-        "pipelinePrepareMs": 34,
-        "alphaPrecomputeMs": 129,
-        "rawConesMs": 1640,
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 124,
+        "rawConesMs": 1610,
         "intersectionsMs": 0,
-        "finalConesMs": 14,
-        "totalMs": 1817
+        "finalConesMs": 17,
+        "totalMs": 1751
       },
       "rawConeCount": 7200000,
       "intersectionCount": 1800000,
@@ -946,9 +946,9 @@
       "algorithm": "exhaustive",
       "stabilityLimit": 360,
       "stageDurations": {
-        "pipelinePrepareMs": 30,
+        "pipelinePrepareMs": 0,
         "alphaPrecomputeMs": 122,
-        "rawConesMs": 1520,
+        "rawConesMs": 1550,
         "intersectionsMs": 0,
         "finalConesMs": 15,
         "totalMs": 1687
@@ -964,12 +964,12 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 32,
       "stageDurations": {
-        "pipelinePrepareMs": 833,
-        "alphaPrecomputeMs": 207,
-        "rawConesMs": 1585,
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 122,
+        "rawConesMs": 1611,
         "intersectionsMs": 0,
         "finalConesMs": 16,
-        "totalMs": 2641
+        "totalMs": 1749
       },
       "rawConeCount": 7200000,
       "intersectionCount": 1800000,
@@ -982,12 +982,12 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 50,
       "stageDurations": {
-        "pipelinePrepareMs": 47,
-        "alphaPrecomputeMs": 121,
-        "rawConesMs": 1601,
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 122,
+        "rawConesMs": 1623,
         "intersectionsMs": 0,
         "finalConesMs": 16,
-        "totalMs": 1785
+        "totalMs": 1761
       },
       "rawConeCount": 7200000,
       "intersectionCount": 1800000,
@@ -1000,12 +1000,12 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 180,
       "stageDurations": {
-        "pipelinePrepareMs": 34,
-        "alphaPrecomputeMs": 138,
-        "rawConesMs": 1675,
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 125,
+        "rawConesMs": 1637,
         "intersectionsMs": 0,
-        "finalConesMs": 20,
-        "totalMs": 1867
+        "finalConesMs": 16,
+        "totalMs": 1778
       },
       "rawConeCount": 7200000,
       "intersectionCount": 1800000,
@@ -1018,12 +1018,12 @@
       "algorithm": "exhaustive",
       "stabilityLimit": 360,
       "stageDurations": {
-        "pipelinePrepareMs": 40,
-        "alphaPrecomputeMs": 142,
-        "rawConesMs": 1608,
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 122,
+        "rawConesMs": 1509,
         "intersectionsMs": 0,
         "finalConesMs": 16,
-        "totalMs": 1806
+        "totalMs": 1647
       },
       "rawConeCount": 7200000,
       "intersectionCount": 1800000,
@@ -1036,12 +1036,12 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 32,
       "stageDurations": {
-        "pipelinePrepareMs": 833,
-        "alphaPrecomputeMs": 205,
-        "rawConesMs": 1519,
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 126,
+        "rawConesMs": 1562,
         "intersectionsMs": 0,
         "finalConesMs": 16,
-        "totalMs": 2573
+        "totalMs": 1704
       },
       "rawConeCount": 7200000,
       "intersectionCount": 1800000,
@@ -1054,12 +1054,12 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 50,
       "stageDurations": {
-        "pipelinePrepareMs": 66,
-        "alphaPrecomputeMs": 128,
-        "rawConesMs": 1615,
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 121,
+        "rawConesMs": 1562,
         "intersectionsMs": 0,
-        "finalConesMs": 16,
-        "totalMs": 1825
+        "finalConesMs": 15,
+        "totalMs": 1698
       },
       "rawConeCount": 7200000,
       "intersectionCount": 1800000,
@@ -1072,12 +1072,12 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 180,
       "stageDurations": {
-        "pipelinePrepareMs": 30,
-        "alphaPrecomputeMs": 127,
-        "rawConesMs": 1655,
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 123,
+        "rawConesMs": 1538,
         "intersectionsMs": 0,
-        "finalConesMs": 18,
-        "totalMs": 1830
+        "finalConesMs": 16,
+        "totalMs": 1677
       },
       "rawConeCount": 7200000,
       "intersectionCount": 1800000,
@@ -1090,12 +1090,12 @@
       "algorithm": "exhaustive",
       "stabilityLimit": 360,
       "stageDurations": {
-        "pipelinePrepareMs": 32,
-        "alphaPrecomputeMs": 122,
-        "rawConesMs": 1535,
-        "intersectionsMs": 1,
+        "pipelinePrepareMs": 0,
+        "alphaPrecomputeMs": 127,
+        "rawConesMs": 1645,
+        "intersectionsMs": 0,
         "finalConesMs": 16,
-        "totalMs": 1706
+        "totalMs": 1788
       },
       "rawConeCount": 7200000,
       "intersectionCount": 1800000,
@@ -1110,7 +1110,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 32,
       "stage": "pipelinePrepareMs",
-      "durationMs": 857
+      "durationMs": 0
     },
     {
       "year": 2000,
@@ -1119,7 +1119,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 32,
       "stage": "alphaPrecomputeMs",
-      "durationMs": 179
+      "durationMs": 99
     },
     {
       "year": 2000,
@@ -1128,7 +1128,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 32,
       "stage": "rawConesMs",
-      "durationMs": 1637
+      "durationMs": 1291
     },
     {
       "year": 2000,
@@ -1137,7 +1137,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 32,
       "stage": "intersectionsMs",
-      "durationMs": 1
+      "durationMs": 0
     },
     {
       "year": 2000,
@@ -1146,7 +1146,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 32,
       "stage": "finalConesMs",
-      "durationMs": 19
+      "durationMs": 16
     },
     {
       "year": 2000,
@@ -1155,7 +1155,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 32,
       "stage": "totalMs",
-      "durationMs": 2693
+      "durationMs": 1406
     },
     {
       "year": 2000,
@@ -1164,7 +1164,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 50,
       "stage": "pipelinePrepareMs",
-      "durationMs": 33
+      "durationMs": 0
     },
     {
       "year": 2000,
@@ -1173,7 +1173,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 50,
       "stage": "alphaPrecomputeMs",
-      "durationMs": 131
+      "durationMs": 104
     },
     {
       "year": 2000,
@@ -1182,7 +1182,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 50,
       "stage": "rawConesMs",
-      "durationMs": 1596
+      "durationMs": 1335
     },
     {
       "year": 2000,
@@ -1199,6 +1199,60 @@
       "profile": "webgl2",
       "algorithm": "bidirectional",
       "stabilityLimit": 50,
+      "stage": "finalConesMs",
+      "durationMs": 14
+    },
+    {
+      "year": 2000,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stage": "totalMs",
+      "durationMs": 1453
+    },
+    {
+      "year": 2000,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stage": "pipelinePrepareMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2000,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stage": "alphaPrecomputeMs",
+      "durationMs": 100
+    },
+    {
+      "year": 2000,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stage": "rawConesMs",
+      "durationMs": 1328
+    },
+    {
+      "year": 2000,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stage": "intersectionsMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2000,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
       "stage": "finalConesMs",
       "durationMs": 15
     },
@@ -1207,81 +1261,27 @@
       "coneLengthMeters": 2000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
-      "stabilityLimit": 50,
+      "stabilityLimit": 180,
       "stage": "totalMs",
-      "durationMs": 1775
+      "durationMs": 1443
     },
     {
       "year": 2000,
       "coneLengthMeters": 2000000,
       "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
       "stage": "pipelinePrepareMs",
-      "durationMs": 35
-    },
-    {
-      "year": 2000,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "alphaPrecomputeMs",
-      "durationMs": 131
-    },
-    {
-      "year": 2000,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "rawConesMs",
-      "durationMs": 1610
-    },
-    {
-      "year": 2000,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "intersectionsMs",
       "durationMs": 0
     },
     {
       "year": 2000,
       "coneLengthMeters": 2000000,
       "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "finalConesMs",
-      "durationMs": 17
-    },
-    {
-      "year": 2000,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "totalMs",
-      "durationMs": 1793
-    },
-    {
-      "year": 2000,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stage": "pipelinePrepareMs",
-      "durationMs": 34
-    },
-    {
-      "year": 2000,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
       "algorithm": "exhaustive",
       "stabilityLimit": 360,
       "stage": "alphaPrecomputeMs",
-      "durationMs": 125
+      "durationMs": 104
     },
     {
       "year": 2000,
@@ -1290,7 +1290,7 @@
       "algorithm": "exhaustive",
       "stabilityLimit": 360,
       "stage": "rawConesMs",
-      "durationMs": 1652
+      "durationMs": 1287
     },
     {
       "year": 2000,
@@ -1308,7 +1308,7 @@
       "algorithm": "exhaustive",
       "stabilityLimit": 360,
       "stage": "finalConesMs",
-      "durationMs": 19
+      "durationMs": 14
     },
     {
       "year": 2000,
@@ -1317,7 +1317,7 @@
       "algorithm": "exhaustive",
       "stabilityLimit": 360,
       "stage": "totalMs",
-      "durationMs": 1830
+      "durationMs": 1405
     },
     {
       "year": 2000,
@@ -1326,7 +1326,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 32,
       "stage": "pipelinePrepareMs",
-      "durationMs": 834
+      "durationMs": 0
     },
     {
       "year": 2000,
@@ -1335,7 +1335,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 32,
       "stage": "alphaPrecomputeMs",
-      "durationMs": 144
+      "durationMs": 105
     },
     {
       "year": 2000,
@@ -1344,7 +1344,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 32,
       "stage": "rawConesMs",
-      "durationMs": 1679
+      "durationMs": 1372
     },
     {
       "year": 2000,
@@ -1353,7 +1353,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 32,
       "stage": "intersectionsMs",
-      "durationMs": 1
+      "durationMs": 0
     },
     {
       "year": 2000,
@@ -1362,7 +1362,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 32,
       "stage": "finalConesMs",
-      "durationMs": 18
+      "durationMs": 15
     },
     {
       "year": 2000,
@@ -1371,7 +1371,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 32,
       "stage": "totalMs",
-      "durationMs": 2676
+      "durationMs": 1492
     },
     {
       "year": 2000,
@@ -1380,7 +1380,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 50,
       "stage": "pipelinePrepareMs",
-      "durationMs": 67
+      "durationMs": 0
     },
     {
       "year": 2000,
@@ -1389,7 +1389,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 50,
       "stage": "alphaPrecomputeMs",
-      "durationMs": 139
+      "durationMs": 94
     },
     {
       "year": 2000,
@@ -1398,7 +1398,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 50,
       "stage": "rawConesMs",
-      "durationMs": 1684
+      "durationMs": 1330
     },
     {
       "year": 2000,
@@ -1416,7 +1416,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 50,
       "stage": "finalConesMs",
-      "durationMs": 18
+      "durationMs": 13
     },
     {
       "year": 2000,
@@ -1425,7 +1425,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 50,
       "stage": "totalMs",
-      "durationMs": 1908
+      "durationMs": 1437
     },
     {
       "year": 2000,
@@ -1434,7 +1434,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 180,
       "stage": "pipelinePrepareMs",
-      "durationMs": 32
+      "durationMs": 0
     },
     {
       "year": 2000,
@@ -1443,7 +1443,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 180,
       "stage": "alphaPrecomputeMs",
-      "durationMs": 125
+      "durationMs": 92
     },
     {
       "year": 2000,
@@ -1452,7 +1452,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 180,
       "stage": "rawConesMs",
-      "durationMs": 1636
+      "durationMs": 1232
     },
     {
       "year": 2000,
@@ -1470,7 +1470,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 180,
       "stage": "finalConesMs",
-      "durationMs": 18
+      "durationMs": 13
     },
     {
       "year": 2000,
@@ -1479,7 +1479,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 180,
       "stage": "totalMs",
-      "durationMs": 1811
+      "durationMs": 1337
     },
     {
       "year": 2000,
@@ -1488,7 +1488,7 @@
       "algorithm": "exhaustive",
       "stabilityLimit": 360,
       "stage": "pipelinePrepareMs",
-      "durationMs": 71
+      "durationMs": 0
     },
     {
       "year": 2000,
@@ -1497,7 +1497,7 @@
       "algorithm": "exhaustive",
       "stabilityLimit": 360,
       "stage": "alphaPrecomputeMs",
-      "durationMs": 121
+      "durationMs": 98
     },
     {
       "year": 2000,
@@ -1506,7 +1506,7 @@
       "algorithm": "exhaustive",
       "stabilityLimit": 360,
       "stage": "rawConesMs",
-      "durationMs": 1541
+      "durationMs": 1198
     },
     {
       "year": 2000,
@@ -1524,7 +1524,7 @@
       "algorithm": "exhaustive",
       "stabilityLimit": 360,
       "stage": "finalConesMs",
-      "durationMs": 16
+      "durationMs": 13
     },
     {
       "year": 2000,
@@ -1533,7 +1533,7 @@
       "algorithm": "exhaustive",
       "stabilityLimit": 360,
       "stage": "totalMs",
-      "durationMs": 1749
+      "durationMs": 1309
     },
     {
       "year": 2000,
@@ -1542,7 +1542,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 32,
       "stage": "pipelinePrepareMs",
-      "durationMs": 842
+      "durationMs": 0
     },
     {
       "year": 2000,
@@ -1551,7 +1551,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 32,
       "stage": "alphaPrecomputeMs",
-      "durationMs": 132
+      "durationMs": 100
     },
     {
       "year": 2000,
@@ -1560,7 +1560,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 32,
       "stage": "rawConesMs",
-      "durationMs": 1670
+      "durationMs": 1219
     },
     {
       "year": 2000,
@@ -1577,318 +1577,102 @@
       "profile": "webgl2",
       "algorithm": "bidirectional",
       "stabilityLimit": 32,
-      "stage": "finalConesMs",
-      "durationMs": 17
-    },
-    {
-      "year": 2000,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stage": "totalMs",
-      "durationMs": 2661
-    },
-    {
-      "year": 2000,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stage": "pipelinePrepareMs",
-      "durationMs": 33
-    },
-    {
-      "year": 2000,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stage": "alphaPrecomputeMs",
-      "durationMs": 150
-    },
-    {
-      "year": 2000,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stage": "rawConesMs",
-      "durationMs": 1703
-    },
-    {
-      "year": 2000,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stage": "intersectionsMs",
-      "durationMs": 1
-    },
-    {
-      "year": 2000,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stage": "finalConesMs",
-      "durationMs": 16
-    },
-    {
-      "year": 2000,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stage": "totalMs",
-      "durationMs": 1903
-    },
-    {
-      "year": 2000,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "pipelinePrepareMs",
-      "durationMs": 31
-    },
-    {
-      "year": 2000,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "alphaPrecomputeMs",
-      "durationMs": 126
-    },
-    {
-      "year": 2000,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "rawConesMs",
-      "durationMs": 1542
-    },
-    {
-      "year": 2000,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "intersectionsMs",
-      "durationMs": 0
-    },
-    {
-      "year": 2000,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "finalConesMs",
-      "durationMs": 17
-    },
-    {
-      "year": 2000,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "totalMs",
-      "durationMs": 1716
-    },
-    {
-      "year": 2000,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stage": "pipelinePrepareMs",
-      "durationMs": 99
-    },
-    {
-      "year": 2000,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stage": "alphaPrecomputeMs",
-      "durationMs": 133
-    },
-    {
-      "year": 2000,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stage": "rawConesMs",
-      "durationMs": 1644
-    },
-    {
-      "year": 2000,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stage": "intersectionsMs",
-      "durationMs": 0
-    },
-    {
-      "year": 2000,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stage": "finalConesMs",
-      "durationMs": 16
-    },
-    {
-      "year": 2000,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stage": "totalMs",
-      "durationMs": 1892
-    },
-    {
-      "year": 2004,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stage": "pipelinePrepareMs",
-      "durationMs": 36
-    },
-    {
-      "year": 2004,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stage": "alphaPrecomputeMs",
-      "durationMs": 125
-    },
-    {
-      "year": 2004,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stage": "rawConesMs",
-      "durationMs": 1562
-    },
-    {
-      "year": 2004,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stage": "intersectionsMs",
-      "durationMs": 0
-    },
-    {
-      "year": 2004,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stage": "finalConesMs",
-      "durationMs": 18
-    },
-    {
-      "year": 2004,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stage": "totalMs",
-      "durationMs": 1741
-    },
-    {
-      "year": 2004,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stage": "pipelinePrepareMs",
-      "durationMs": 871
-    },
-    {
-      "year": 2004,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stage": "alphaPrecomputeMs",
-      "durationMs": 164
-    },
-    {
-      "year": 2004,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stage": "rawConesMs",
-      "durationMs": 1619
-    },
-    {
-      "year": 2004,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stage": "intersectionsMs",
-      "durationMs": 0
-    },
-    {
-      "year": 2004,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
       "stage": "finalConesMs",
       "durationMs": 12
     },
     {
-      "year": 2004,
-      "coneLengthMeters": 2000000,
+      "year": 2000,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "totalMs",
+      "durationMs": 1331
+    },
+    {
+      "year": 2000,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stage": "pipelinePrepareMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2000,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stage": "alphaPrecomputeMs",
+      "durationMs": 100
+    },
+    {
+      "year": 2000,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stage": "rawConesMs",
+      "durationMs": 1311
+    },
+    {
+      "year": 2000,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stage": "intersectionsMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2000,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stage": "finalConesMs",
+      "durationMs": 13
+    },
+    {
+      "year": 2000,
+      "coneLengthMeters": 7000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
       "stabilityLimit": 50,
       "stage": "totalMs",
-      "durationMs": 2666
+      "durationMs": 1424
     },
     {
-      "year": 2004,
-      "coneLengthMeters": 2000000,
+      "year": 2000,
+      "coneLengthMeters": 7000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
       "stabilityLimit": 180,
       "stage": "pipelinePrepareMs",
-      "durationMs": 64
+      "durationMs": 0
     },
     {
-      "year": 2004,
-      "coneLengthMeters": 2000000,
+      "year": 2000,
+      "coneLengthMeters": 7000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
       "stabilityLimit": 180,
       "stage": "alphaPrecomputeMs",
-      "durationMs": 149
+      "durationMs": 95
     },
     {
-      "year": 2004,
-      "coneLengthMeters": 2000000,
+      "year": 2000,
+      "coneLengthMeters": 7000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
       "stabilityLimit": 180,
       "stage": "rawConesMs",
-      "durationMs": 1611
+      "durationMs": 1233
     },
     {
-      "year": 2004,
-      "coneLengthMeters": 2000000,
+      "year": 2000,
+      "coneLengthMeters": 7000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
       "stabilityLimit": 180,
@@ -1896,53 +1680,53 @@
       "durationMs": 0
     },
     {
-      "year": 2004,
-      "coneLengthMeters": 2000000,
+      "year": 2000,
+      "coneLengthMeters": 7000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
       "stabilityLimit": 180,
       "stage": "finalConesMs",
-      "durationMs": 16
+      "durationMs": 12
     },
     {
-      "year": 2004,
-      "coneLengthMeters": 2000000,
+      "year": 2000,
+      "coneLengthMeters": 7000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
       "stabilityLimit": 180,
       "stage": "totalMs",
-      "durationMs": 1840
+      "durationMs": 1340
     },
     {
-      "year": 2004,
-      "coneLengthMeters": 2000000,
+      "year": 2000,
+      "coneLengthMeters": 7000000,
       "profile": "webgl2",
       "algorithm": "exhaustive",
       "stabilityLimit": 360,
       "stage": "pipelinePrepareMs",
-      "durationMs": 73
+      "durationMs": 0
     },
     {
-      "year": 2004,
-      "coneLengthMeters": 2000000,
+      "year": 2000,
+      "coneLengthMeters": 7000000,
       "profile": "webgl2",
       "algorithm": "exhaustive",
       "stabilityLimit": 360,
       "stage": "alphaPrecomputeMs",
-      "durationMs": 132
+      "durationMs": 118
     },
     {
-      "year": 2004,
-      "coneLengthMeters": 2000000,
+      "year": 2000,
+      "coneLengthMeters": 7000000,
       "profile": "webgl2",
       "algorithm": "exhaustive",
       "stabilityLimit": 360,
       "stage": "rawConesMs",
-      "durationMs": 1557
+      "durationMs": 1570
     },
     {
-      "year": 2004,
-      "coneLengthMeters": 2000000,
+      "year": 2000,
+      "coneLengthMeters": 7000000,
       "profile": "webgl2",
       "algorithm": "exhaustive",
       "stabilityLimit": 360,
@@ -1950,11 +1734,65 @@
       "durationMs": 0
     },
     {
-      "year": 2004,
-      "coneLengthMeters": 2000000,
+      "year": 2000,
+      "coneLengthMeters": 7000000,
       "profile": "webgl2",
       "algorithm": "exhaustive",
       "stabilityLimit": 360,
+      "stage": "finalConesMs",
+      "durationMs": 18
+    },
+    {
+      "year": 2000,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stage": "totalMs",
+      "durationMs": 1706
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "pipelinePrepareMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "alphaPrecomputeMs",
+      "durationMs": 119
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "rawConesMs",
+      "durationMs": 1515
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "intersectionsMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
       "stage": "finalConesMs",
       "durationMs": 17
     },
@@ -1962,91 +1800,253 @@
       "year": 2004,
       "coneLengthMeters": 2000000,
       "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
       "stage": "totalMs",
-      "durationMs": 1779
-    },
-    {
-      "year": 2004,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stage": "pipelinePrepareMs",
-      "durationMs": 844
-    },
-    {
-      "year": 2004,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stage": "alphaPrecomputeMs",
-      "durationMs": 189
-    },
-    {
-      "year": 2004,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stage": "rawConesMs",
       "durationMs": 1651
     },
     {
       "year": 2004,
-      "coneLengthMeters": 4000000,
+      "coneLengthMeters": 2000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
-      "stabilityLimit": 32,
+      "stabilityLimit": 50,
+      "stage": "pipelinePrepareMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stage": "alphaPrecomputeMs",
+      "durationMs": 124
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stage": "rawConesMs",
+      "durationMs": 1551
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
       "stage": "intersectionsMs",
       "durationMs": 0
     },
     {
       "year": 2004,
-      "coneLengthMeters": 4000000,
+      "coneLengthMeters": 2000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
-      "stabilityLimit": 32,
+      "stabilityLimit": 50,
       "stage": "finalConesMs",
-      "durationMs": 17
+      "durationMs": 15
     },
     {
       "year": 2004,
-      "coneLengthMeters": 4000000,
+      "coneLengthMeters": 2000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
-      "stabilityLimit": 32,
+      "stabilityLimit": 50,
       "stage": "totalMs",
-      "durationMs": 2701
+      "durationMs": 1690
     },
     {
       "year": 2004,
-      "coneLengthMeters": 4000000,
+      "coneLengthMeters": 2000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
-      "stabilityLimit": 50,
+      "stabilityLimit": 180,
       "stage": "pipelinePrepareMs",
-      "durationMs": 33
+      "durationMs": 0
     },
     {
       "year": 2004,
-      "coneLengthMeters": 4000000,
+      "coneLengthMeters": 2000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
-      "stabilityLimit": 50,
+      "stabilityLimit": 180,
+      "stage": "alphaPrecomputeMs",
+      "durationMs": 120
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stage": "rawConesMs",
+      "durationMs": 1530
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stage": "intersectionsMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stage": "finalConesMs",
+      "durationMs": 15
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stage": "totalMs",
+      "durationMs": 1665
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stage": "pipelinePrepareMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
       "stage": "alphaPrecomputeMs",
       "durationMs": 121
     },
     {
       "year": 2004,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stage": "rawConesMs",
+      "durationMs": 1553
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stage": "intersectionsMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stage": "finalConesMs",
+      "durationMs": 17
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stage": "totalMs",
+      "durationMs": 1691
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "pipelinePrepareMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "alphaPrecomputeMs",
+      "durationMs": 116
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "rawConesMs",
+      "durationMs": 1622
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "intersectionsMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "finalConesMs",
+      "durationMs": 16
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "totalMs",
+      "durationMs": 1754
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stage": "pipelinePrepareMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stage": "alphaPrecomputeMs",
+      "durationMs": 120
+    },
+    {
+      "year": 2004,
       "coneLengthMeters": 4000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
       "stabilityLimit": 50,
       "stage": "rawConesMs",
-      "durationMs": 1642
+      "durationMs": 1582
     },
     {
       "year": 2004,
@@ -2073,7 +2073,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 50,
       "stage": "totalMs",
-      "durationMs": 1813
+      "durationMs": 1719
     },
     {
       "year": 2004,
@@ -2082,33 +2082,6 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 180,
       "stage": "pipelinePrepareMs",
-      "durationMs": 35
-    },
-    {
-      "year": 2004,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "alphaPrecomputeMs",
-      "durationMs": 134
-    },
-    {
-      "year": 2004,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "rawConesMs",
-      "durationMs": 1560
-    },
-    {
-      "year": 2004,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "intersectionsMs",
       "durationMs": 0
     },
     {
@@ -2117,33 +2090,6 @@
       "profile": "webgl2",
       "algorithm": "bidirectional",
       "stabilityLimit": 180,
-      "stage": "finalConesMs",
-      "durationMs": 22
-    },
-    {
-      "year": 2004,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "totalMs",
-      "durationMs": 1751
-    },
-    {
-      "year": 2004,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stage": "pipelinePrepareMs",
-      "durationMs": 29
-    },
-    {
-      "year": 2004,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
       "stage": "alphaPrecomputeMs",
       "durationMs": 119
     },
@@ -2151,10 +2097,64 @@
       "year": 2004,
       "coneLengthMeters": 4000000,
       "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stage": "rawConesMs",
+      "durationMs": 1657
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stage": "intersectionsMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stage": "finalConesMs",
+      "durationMs": 20
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stage": "totalMs",
+      "durationMs": 1796
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stage": "pipelinePrepareMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stage": "alphaPrecomputeMs",
+      "durationMs": 116
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
       "algorithm": "exhaustive",
       "stabilityLimit": 360,
       "stage": "rawConesMs",
-      "durationMs": 1583
+      "durationMs": 1657
     },
     {
       "year": 2004,
@@ -2172,7 +2172,7 @@
       "algorithm": "exhaustive",
       "stabilityLimit": 360,
       "stage": "finalConesMs",
-      "durationMs": 16
+      "durationMs": 14
     },
     {
       "year": 2004,
@@ -2181,7 +2181,7 @@
       "algorithm": "exhaustive",
       "stabilityLimit": 360,
       "stage": "totalMs",
-      "durationMs": 1747
+      "durationMs": 1787
     },
     {
       "year": 2004,
@@ -2190,7 +2190,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 32,
       "stage": "pipelinePrepareMs",
-      "durationMs": 835
+      "durationMs": 0
     },
     {
       "year": 2004,
@@ -2199,7 +2199,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 32,
       "stage": "alphaPrecomputeMs",
-      "durationMs": 188
+      "durationMs": 125
     },
     {
       "year": 2004,
@@ -2208,7 +2208,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 32,
       "stage": "rawConesMs",
-      "durationMs": 1511
+      "durationMs": 1527
     },
     {
       "year": 2004,
@@ -2226,7 +2226,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 32,
       "stage": "finalConesMs",
-      "durationMs": 16
+      "durationMs": 17
     },
     {
       "year": 2004,
@@ -2235,7 +2235,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 32,
       "stage": "totalMs",
-      "durationMs": 2550
+      "durationMs": 1669
     },
     {
       "year": 2004,
@@ -2244,7 +2244,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 50,
       "stage": "pipelinePrepareMs",
-      "durationMs": 36
+      "durationMs": 0
     },
     {
       "year": 2004,
@@ -2253,7 +2253,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 50,
       "stage": "alphaPrecomputeMs",
-      "durationMs": 122
+      "durationMs": 131
     },
     {
       "year": 2004,
@@ -2262,7 +2262,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 50,
       "stage": "rawConesMs",
-      "durationMs": 1531
+      "durationMs": 1586
     },
     {
       "year": 2004,
@@ -2280,7 +2280,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 50,
       "stage": "finalConesMs",
-      "durationMs": 16
+      "durationMs": 18
     },
     {
       "year": 2004,
@@ -2289,7 +2289,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 50,
       "stage": "totalMs",
-      "durationMs": 1705
+      "durationMs": 1735
     },
     {
       "year": 2004,
@@ -2298,10 +2298,658 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 180,
       "stage": "pipelinePrepareMs",
-      "durationMs": 67
+      "durationMs": 0
     },
     {
       "year": 2004,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stage": "alphaPrecomputeMs",
+      "durationMs": 127
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stage": "rawConesMs",
+      "durationMs": 1566
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stage": "intersectionsMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stage": "finalConesMs",
+      "durationMs": 17
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stage": "totalMs",
+      "durationMs": 1710
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stage": "pipelinePrepareMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stage": "alphaPrecomputeMs",
+      "durationMs": 120
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stage": "rawConesMs",
+      "durationMs": 1537
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stage": "intersectionsMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stage": "finalConesMs",
+      "durationMs": 14
+    },
+    {
+      "year": 2004,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stage": "totalMs",
+      "durationMs": 1671
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "pipelinePrepareMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "alphaPrecomputeMs",
+      "durationMs": 119
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "rawConesMs",
+      "durationMs": 1594
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "intersectionsMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "finalConesMs",
+      "durationMs": 17
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "totalMs",
+      "durationMs": 1730
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stage": "pipelinePrepareMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stage": "alphaPrecomputeMs",
+      "durationMs": 125
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stage": "rawConesMs",
+      "durationMs": 1634
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stage": "intersectionsMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stage": "finalConesMs",
+      "durationMs": 18
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stage": "totalMs",
+      "durationMs": 1777
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stage": "pipelinePrepareMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stage": "alphaPrecomputeMs",
+      "durationMs": 120
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stage": "rawConesMs",
+      "durationMs": 1621
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stage": "intersectionsMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stage": "finalConesMs",
+      "durationMs": 18
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stage": "totalMs",
+      "durationMs": 1759
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stage": "pipelinePrepareMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stage": "alphaPrecomputeMs",
+      "durationMs": 128
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stage": "rawConesMs",
+      "durationMs": 1725
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stage": "intersectionsMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stage": "finalConesMs",
+      "durationMs": 17
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stage": "totalMs",
+      "durationMs": 1870
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "pipelinePrepareMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "alphaPrecomputeMs",
+      "durationMs": 125
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "rawConesMs",
+      "durationMs": 1525
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "intersectionsMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "finalConesMs",
+      "durationMs": 27
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "totalMs",
+      "durationMs": 1677
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stage": "pipelinePrepareMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stage": "alphaPrecomputeMs",
+      "durationMs": 117
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stage": "rawConesMs",
+      "durationMs": 1531
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stage": "intersectionsMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stage": "finalConesMs",
+      "durationMs": 17
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stage": "totalMs",
+      "durationMs": 1665
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stage": "pipelinePrepareMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stage": "alphaPrecomputeMs",
+      "durationMs": 123
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stage": "rawConesMs",
+      "durationMs": 1642
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stage": "intersectionsMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stage": "finalConesMs",
+      "durationMs": 16
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stage": "totalMs",
+      "durationMs": 1781
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stage": "pipelinePrepareMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stage": "alphaPrecomputeMs",
+      "durationMs": 122
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stage": "rawConesMs",
+      "durationMs": 1635
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stage": "intersectionsMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stage": "finalConesMs",
+      "durationMs": 16
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stage": "totalMs",
+      "durationMs": 1773
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "pipelinePrepareMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "alphaPrecomputeMs",
+      "durationMs": 118
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "rawConesMs",
+      "durationMs": 1630
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "intersectionsMs",
+      "durationMs": 1
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "finalConesMs",
+      "durationMs": 18
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "totalMs",
+      "durationMs": 1767
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stage": "pipelinePrepareMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stage": "alphaPrecomputeMs",
+      "durationMs": 127
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stage": "rawConesMs",
+      "durationMs": 1627
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stage": "intersectionsMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stage": "finalConesMs",
+      "durationMs": 17
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stage": "totalMs",
+      "durationMs": 1771
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stage": "pipelinePrepareMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2008,
       "coneLengthMeters": 7000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
@@ -2310,551 +2958,11 @@
       "durationMs": 128
     },
     {
-      "year": 2004,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "rawConesMs",
-      "durationMs": 1576
-    },
-    {
-      "year": 2004,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "intersectionsMs",
-      "durationMs": 1
-    },
-    {
-      "year": 2004,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "finalConesMs",
-      "durationMs": 22
-    },
-    {
-      "year": 2004,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "totalMs",
-      "durationMs": 1794
-    },
-    {
-      "year": 2004,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stage": "pipelinePrepareMs",
-      "durationMs": 67
-    },
-    {
-      "year": 2004,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stage": "alphaPrecomputeMs",
-      "durationMs": 121
-    },
-    {
-      "year": 2004,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stage": "rawConesMs",
-      "durationMs": 1470
-    },
-    {
-      "year": 2004,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stage": "intersectionsMs",
-      "durationMs": 0
-    },
-    {
-      "year": 2004,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stage": "finalConesMs",
-      "durationMs": 16
-    },
-    {
-      "year": 2004,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stage": "totalMs",
-      "durationMs": 1674
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stage": "pipelinePrepareMs",
-      "durationMs": 514
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stage": "alphaPrecomputeMs",
-      "durationMs": 117
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stage": "rawConesMs",
-      "durationMs": 1483
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stage": "intersectionsMs",
-      "durationMs": 0
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stage": "finalConesMs",
-      "durationMs": 16
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stage": "totalMs",
-      "durationMs": 2130
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stage": "pipelinePrepareMs",
-      "durationMs": 65
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stage": "alphaPrecomputeMs",
-      "durationMs": 127
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stage": "rawConesMs",
-      "durationMs": 1572
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stage": "intersectionsMs",
-      "durationMs": 0
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stage": "finalConesMs",
-      "durationMs": 15
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stage": "totalMs",
-      "durationMs": 1779
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "pipelinePrepareMs",
-      "durationMs": 32
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "alphaPrecomputeMs",
-      "durationMs": 127
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "rawConesMs",
-      "durationMs": 1517
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "intersectionsMs",
-      "durationMs": 0
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "finalConesMs",
-      "durationMs": 16
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "totalMs",
-      "durationMs": 1692
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stage": "pipelinePrepareMs",
-      "durationMs": 70
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stage": "alphaPrecomputeMs",
-      "durationMs": 118
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stage": "rawConesMs",
-      "durationMs": 1591
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stage": "intersectionsMs",
-      "durationMs": 0
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stage": "finalConesMs",
-      "durationMs": 16
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stage": "totalMs",
-      "durationMs": 1795
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stage": "pipelinePrepareMs",
-      "durationMs": 33
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stage": "alphaPrecomputeMs",
-      "durationMs": 180
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stage": "rawConesMs",
-      "durationMs": 1496
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stage": "intersectionsMs",
-      "durationMs": 0
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stage": "finalConesMs",
-      "durationMs": 15
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stage": "totalMs",
-      "durationMs": 1724
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stage": "pipelinePrepareMs",
-      "durationMs": 38
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stage": "alphaPrecomputeMs",
-      "durationMs": 122
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stage": "rawConesMs",
-      "durationMs": 1495
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stage": "intersectionsMs",
-      "durationMs": 0
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stage": "finalConesMs",
-      "durationMs": 16
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stage": "totalMs",
-      "durationMs": 1671
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "pipelinePrepareMs",
-      "durationMs": 29
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "alphaPrecomputeMs",
-      "durationMs": 116
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "rawConesMs",
-      "durationMs": 1609
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "intersectionsMs",
-      "durationMs": 0
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "finalConesMs",
-      "durationMs": 16
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "totalMs",
-      "durationMs": 1770
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stage": "pipelinePrepareMs",
-      "durationMs": 831
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stage": "alphaPrecomputeMs",
-      "durationMs": 127
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stage": "rawConesMs",
-      "durationMs": 1666
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stage": "intersectionsMs",
-      "durationMs": 0
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stage": "finalConesMs",
-      "durationMs": 12
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stage": "totalMs",
-      "durationMs": 2636
-    },
-    {
       "year": 2008,
       "coneLengthMeters": 7000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stage": "pipelinePrepareMs",
-      "durationMs": 831
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stage": "alphaPrecomputeMs",
-      "durationMs": 188
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
+      "stabilityLimit": 180,
       "stage": "rawConesMs",
       "durationMs": 1701
     },
@@ -2863,7 +2971,7 @@
       "coneLengthMeters": 7000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
-      "stabilityLimit": 32,
+      "stabilityLimit": 180,
       "stage": "intersectionsMs",
       "durationMs": 0
     },
@@ -2872,7 +2980,61 @@
       "coneLengthMeters": 7000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
-      "stabilityLimit": 32,
+      "stabilityLimit": 180,
+      "stage": "finalConesMs",
+      "durationMs": 17
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stage": "totalMs",
+      "durationMs": 1846
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stage": "pipelinePrepareMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stage": "alphaPrecomputeMs",
+      "durationMs": 127
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stage": "rawConesMs",
+      "durationMs": 1691
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stage": "intersectionsMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2008,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
       "stage": "finalConesMs",
       "durationMs": 16
     },
@@ -2880,23 +3042,77 @@
       "year": 2008,
       "coneLengthMeters": 7000000,
       "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stage": "totalMs",
+      "durationMs": 1834
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "pipelinePrepareMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "alphaPrecomputeMs",
+      "durationMs": 121
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "rawConesMs",
+      "durationMs": 1550
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "intersectionsMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "finalConesMs",
+      "durationMs": 15
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
       "algorithm": "bidirectional",
       "stabilityLimit": 32,
       "stage": "totalMs",
-      "durationMs": 2736
+      "durationMs": 1686
     },
     {
-      "year": 2008,
-      "coneLengthMeters": 7000000,
+      "year": 2012,
+      "coneLengthMeters": 2000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
       "stabilityLimit": 50,
       "stage": "pipelinePrepareMs",
-      "durationMs": 36
+      "durationMs": 0
     },
     {
-      "year": 2008,
-      "coneLengthMeters": 7000000,
+      "year": 2012,
+      "coneLengthMeters": 2000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
       "stabilityLimit": 50,
@@ -2904,17 +3120,17 @@
       "durationMs": 123
     },
     {
-      "year": 2008,
-      "coneLengthMeters": 7000000,
+      "year": 2012,
+      "coneLengthMeters": 2000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
       "stabilityLimit": 50,
       "stage": "rawConesMs",
-      "durationMs": 1666
+      "durationMs": 1612
     },
     {
-      "year": 2008,
-      "coneLengthMeters": 7000000,
+      "year": 2012,
+      "coneLengthMeters": 2000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
       "stabilityLimit": 50,
@@ -2922,98 +3138,98 @@
       "durationMs": 0
     },
     {
-      "year": 2008,
-      "coneLengthMeters": 7000000,
+      "year": 2012,
+      "coneLengthMeters": 2000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
       "stabilityLimit": 50,
       "stage": "finalConesMs",
-      "durationMs": 16
+      "durationMs": 17
     },
     {
-      "year": 2008,
-      "coneLengthMeters": 7000000,
+      "year": 2012,
+      "coneLengthMeters": 2000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
       "stabilityLimit": 50,
       "stage": "totalMs",
-      "durationMs": 1841
+      "durationMs": 1752
     },
     {
-      "year": 2008,
-      "coneLengthMeters": 7000000,
+      "year": 2012,
+      "coneLengthMeters": 2000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
       "stabilityLimit": 180,
       "stage": "pipelinePrepareMs",
-      "durationMs": 31
+      "durationMs": 0
     },
     {
-      "year": 2008,
-      "coneLengthMeters": 7000000,
+      "year": 2012,
+      "coneLengthMeters": 2000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
       "stabilityLimit": 180,
+      "stage": "alphaPrecomputeMs",
+      "durationMs": 123
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stage": "rawConesMs",
+      "durationMs": 1558
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stage": "intersectionsMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stage": "finalConesMs",
+      "durationMs": 16
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stage": "totalMs",
+      "durationMs": 1697
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stage": "pipelinePrepareMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
       "stage": "alphaPrecomputeMs",
       "durationMs": 124
     },
     {
-      "year": 2008,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "rawConesMs",
-      "durationMs": 1626
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "intersectionsMs",
-      "durationMs": 0
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "finalConesMs",
-      "durationMs": 16
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "totalMs",
-      "durationMs": 1797
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stage": "pipelinePrepareMs",
-      "durationMs": 34
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stage": "alphaPrecomputeMs",
-      "durationMs": 136
-    },
-    {
-      "year": 2008,
-      "coneLengthMeters": 7000000,
+      "year": 2012,
+      "coneLengthMeters": 2000000,
       "profile": "webgl2",
       "algorithm": "exhaustive",
       "stabilityLimit": 360,
@@ -3021,8 +3237,8 @@
       "durationMs": 1641
     },
     {
-      "year": 2008,
-      "coneLengthMeters": 7000000,
+      "year": 2012,
+      "coneLengthMeters": 2000000,
       "profile": "webgl2",
       "algorithm": "exhaustive",
       "stabilityLimit": 360,
@@ -3030,161 +3246,161 @@
       "durationMs": 0
     },
     {
-      "year": 2008,
-      "coneLengthMeters": 7000000,
+      "year": 2012,
+      "coneLengthMeters": 2000000,
       "profile": "webgl2",
       "algorithm": "exhaustive",
       "stabilityLimit": 360,
+      "stage": "finalConesMs",
+      "durationMs": 20
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stage": "totalMs",
+      "durationMs": 1785
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "pipelinePrepareMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "alphaPrecomputeMs",
+      "durationMs": 120
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "rawConesMs",
+      "durationMs": 1508
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "intersectionsMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "finalConesMs",
+      "durationMs": 16
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "totalMs",
+      "durationMs": 1644
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stage": "pipelinePrepareMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stage": "alphaPrecomputeMs",
+      "durationMs": 120
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stage": "rawConesMs",
+      "durationMs": 1512
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stage": "intersectionsMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
       "stage": "finalConesMs",
       "durationMs": 17
     },
     {
-      "year": 2008,
-      "coneLengthMeters": 7000000,
+      "year": 2012,
+      "coneLengthMeters": 4000000,
       "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
       "stage": "totalMs",
-      "durationMs": 1828
+      "durationMs": 1649
     },
     {
       "year": 2012,
-      "coneLengthMeters": 2000000,
+      "coneLengthMeters": 4000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
-      "stabilityLimit": 32,
+      "stabilityLimit": 180,
       "stage": "pipelinePrepareMs",
-      "durationMs": 835
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stage": "alphaPrecomputeMs",
-      "durationMs": 124
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stage": "rawConesMs",
-      "durationMs": 1632
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stage": "intersectionsMs",
       "durationMs": 0
     },
     {
       "year": 2012,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stage": "finalConesMs",
-      "durationMs": 17
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stage": "totalMs",
-      "durationMs": 2608
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stage": "pipelinePrepareMs",
-      "durationMs": 39
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stage": "alphaPrecomputeMs",
-      "durationMs": 129
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stage": "rawConesMs",
-      "durationMs": 1536
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stage": "intersectionsMs",
-      "durationMs": 0
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stage": "finalConesMs",
-      "durationMs": 15
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stage": "totalMs",
-      "durationMs": 1719
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "pipelinePrepareMs",
-      "durationMs": 33
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 2000000,
+      "coneLengthMeters": 4000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
       "stabilityLimit": 180,
       "stage": "alphaPrecomputeMs",
-      "durationMs": 125
+      "durationMs": 123
     },
     {
       "year": 2012,
-      "coneLengthMeters": 2000000,
+      "coneLengthMeters": 4000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
       "stabilityLimit": 180,
       "stage": "rawConesMs",
-      "durationMs": 1625
+      "durationMs": 1590
     },
     {
       "year": 2012,
-      "coneLengthMeters": 2000000,
+      "coneLengthMeters": 4000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
       "stabilityLimit": 180,
@@ -3193,7 +3409,7 @@
     },
     {
       "year": 2012,
-      "coneLengthMeters": 2000000,
+      "coneLengthMeters": 4000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
       "stabilityLimit": 180,
@@ -3202,43 +3418,43 @@
     },
     {
       "year": 2012,
-      "coneLengthMeters": 2000000,
+      "coneLengthMeters": 4000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
       "stabilityLimit": 180,
       "stage": "totalMs",
-      "durationMs": 1799
+      "durationMs": 1729
     },
     {
       "year": 2012,
-      "coneLengthMeters": 2000000,
+      "coneLengthMeters": 4000000,
       "profile": "webgl2",
       "algorithm": "exhaustive",
       "stabilityLimit": 360,
       "stage": "pipelinePrepareMs",
-      "durationMs": 33
+      "durationMs": 0
     },
     {
       "year": 2012,
-      "coneLengthMeters": 2000000,
+      "coneLengthMeters": 4000000,
       "profile": "webgl2",
       "algorithm": "exhaustive",
       "stabilityLimit": 360,
       "stage": "alphaPrecomputeMs",
-      "durationMs": 124
+      "durationMs": 136
     },
     {
       "year": 2012,
-      "coneLengthMeters": 2000000,
+      "coneLengthMeters": 4000000,
       "profile": "webgl2",
       "algorithm": "exhaustive",
       "stabilityLimit": 360,
       "stage": "rawConesMs",
-      "durationMs": 1679
+      "durationMs": 1630
     },
     {
       "year": 2012,
-      "coneLengthMeters": 2000000,
+      "coneLengthMeters": 4000000,
       "profile": "webgl2",
       "algorithm": "exhaustive",
       "stabilityLimit": 360,
@@ -3247,7 +3463,7 @@
     },
     {
       "year": 2012,
-      "coneLengthMeters": 2000000,
+      "coneLengthMeters": 4000000,
       "profile": "webgl2",
       "algorithm": "exhaustive",
       "stabilityLimit": 360,
@@ -3256,52 +3472,268 @@
     },
     {
       "year": 2012,
-      "coneLengthMeters": 2000000,
+      "coneLengthMeters": 4000000,
       "profile": "webgl2",
       "algorithm": "exhaustive",
       "stabilityLimit": 360,
       "stage": "totalMs",
-      "durationMs": 1853
+      "durationMs": 1783
     },
     {
       "year": 2012,
-      "coneLengthMeters": 4000000,
+      "coneLengthMeters": 7000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
       "stabilityLimit": 32,
       "stage": "pipelinePrepareMs",
-      "durationMs": 831
+      "durationMs": 0
     },
     {
       "year": 2012,
-      "coneLengthMeters": 4000000,
+      "coneLengthMeters": 7000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
       "stabilityLimit": 32,
       "stage": "alphaPrecomputeMs",
-      "durationMs": 201
+      "durationMs": 116
     },
     {
       "year": 2012,
-      "coneLengthMeters": 4000000,
+      "coneLengthMeters": 7000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
       "stabilityLimit": 32,
       "stage": "rawConesMs",
-      "durationMs": 1606
+      "durationMs": 1499
     },
     {
       "year": 2012,
-      "coneLengthMeters": 4000000,
+      "coneLengthMeters": 7000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
       "stabilityLimit": 32,
+      "stage": "intersectionsMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "finalConesMs",
+      "durationMs": 17
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "totalMs",
+      "durationMs": 1632
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stage": "pipelinePrepareMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stage": "alphaPrecomputeMs",
+      "durationMs": 118
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stage": "rawConesMs",
+      "durationMs": 1586
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
       "stage": "intersectionsMs",
       "durationMs": 1
     },
     {
       "year": 2012,
-      "coneLengthMeters": 4000000,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stage": "finalConesMs",
+      "durationMs": 18
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stage": "totalMs",
+      "durationMs": 1723
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stage": "pipelinePrepareMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stage": "alphaPrecomputeMs",
+      "durationMs": 119
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stage": "rawConesMs",
+      "durationMs": 1545
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stage": "intersectionsMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stage": "finalConesMs",
+      "durationMs": 19
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stage": "totalMs",
+      "durationMs": 1683
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stage": "pipelinePrepareMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stage": "alphaPrecomputeMs",
+      "durationMs": 118
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stage": "rawConesMs",
+      "durationMs": 1602
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stage": "intersectionsMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stage": "finalConesMs",
+      "durationMs": 19
+    },
+    {
+      "year": 2012,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stage": "totalMs",
+      "durationMs": 1739
+    },
+    {
+      "year": 2016,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "pipelinePrepareMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2016,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "alphaPrecomputeMs",
+      "durationMs": 120
+    },
+    {
+      "year": 2016,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "rawConesMs",
+      "durationMs": 1599
+    },
+    {
+      "year": 2016,
+      "coneLengthMeters": 2000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "intersectionsMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2016,
+      "coneLengthMeters": 2000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
       "stabilityLimit": 32,
@@ -3309,242 +3741,26 @@
       "durationMs": 16
     },
     {
-      "year": 2012,
-      "coneLengthMeters": 4000000,
+      "year": 2016,
+      "coneLengthMeters": 2000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
       "stabilityLimit": 32,
       "stage": "totalMs",
-      "durationMs": 2655
+      "durationMs": 1735
     },
     {
-      "year": 2012,
-      "coneLengthMeters": 4000000,
+      "year": 2016,
+      "coneLengthMeters": 2000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
       "stabilityLimit": 50,
       "stage": "pipelinePrepareMs",
-      "durationMs": 34
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stage": "alphaPrecomputeMs",
-      "durationMs": 137
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stage": "rawConesMs",
-      "durationMs": 1528
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stage": "intersectionsMs",
       "durationMs": 0
     },
     {
-      "year": 2012,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stage": "finalConesMs",
-      "durationMs": 17
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stage": "totalMs",
-      "durationMs": 1716
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "pipelinePrepareMs",
-      "durationMs": 34
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "alphaPrecomputeMs",
-      "durationMs": 125
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "rawConesMs",
-      "durationMs": 1571
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "intersectionsMs",
-      "durationMs": 0
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "finalConesMs",
-      "durationMs": 16
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "totalMs",
-      "durationMs": 1746
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stage": "pipelinePrepareMs",
-      "durationMs": 40
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stage": "alphaPrecomputeMs",
-      "durationMs": 131
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stage": "rawConesMs",
-      "durationMs": 1638
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stage": "intersectionsMs",
-      "durationMs": 0
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stage": "finalConesMs",
-      "durationMs": 15
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stage": "totalMs",
-      "durationMs": 1824
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stage": "pipelinePrepareMs",
-      "durationMs": 839
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stage": "alphaPrecomputeMs",
-      "durationMs": 202
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stage": "rawConesMs",
-      "durationMs": 1497
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stage": "intersectionsMs",
-      "durationMs": 0
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stage": "finalConesMs",
-      "durationMs": 17
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stage": "totalMs",
-      "durationMs": 2555
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stage": "pipelinePrepareMs",
-      "durationMs": 30
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 7000000,
+      "year": 2016,
+      "coneLengthMeters": 2000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
       "stabilityLimit": 50,
@@ -3552,229 +3768,13 @@
       "durationMs": 117
     },
     {
-      "year": 2012,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stage": "rawConesMs",
-      "durationMs": 1628
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stage": "intersectionsMs",
-      "durationMs": 0
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stage": "finalConesMs",
-      "durationMs": 17
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stage": "totalMs",
-      "durationMs": 1792
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "pipelinePrepareMs",
-      "durationMs": 38
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "alphaPrecomputeMs",
-      "durationMs": 127
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "rawConesMs",
-      "durationMs": 1538
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "intersectionsMs",
-      "durationMs": 0
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "finalConesMs",
-      "durationMs": 17
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "totalMs",
-      "durationMs": 1720
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stage": "pipelinePrepareMs",
-      "durationMs": 36
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stage": "alphaPrecomputeMs",
-      "durationMs": 127
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stage": "rawConesMs",
-      "durationMs": 1631
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stage": "intersectionsMs",
-      "durationMs": 0
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stage": "finalConesMs",
-      "durationMs": 16
-    },
-    {
-      "year": 2012,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stage": "totalMs",
-      "durationMs": 1810
-    },
-    {
-      "year": 2016,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stage": "pipelinePrepareMs",
-      "durationMs": 838
-    },
-    {
-      "year": 2016,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stage": "alphaPrecomputeMs",
-      "durationMs": 219
-    },
-    {
-      "year": 2016,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stage": "rawConesMs",
-      "durationMs": 1671
-    },
-    {
-      "year": 2016,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stage": "intersectionsMs",
-      "durationMs": 0
-    },
-    {
-      "year": 2016,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stage": "finalConesMs",
-      "durationMs": 15
-    },
-    {
-      "year": 2016,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stage": "totalMs",
-      "durationMs": 2743
-    },
-    {
-      "year": 2016,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stage": "pipelinePrepareMs",
-      "durationMs": 44
-    },
-    {
-      "year": 2016,
-      "coneLengthMeters": 2000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stage": "alphaPrecomputeMs",
-      "durationMs": 128
-    },
-    {
       "year": 2016,
       "coneLengthMeters": 2000000,
       "profile": "webgl2",
       "algorithm": "bidirectional",
       "stabilityLimit": 50,
       "stage": "rawConesMs",
-      "durationMs": 1556
+      "durationMs": 1604
     },
     {
       "year": 2016,
@@ -3801,7 +3801,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 50,
       "stage": "totalMs",
-      "durationMs": 1744
+      "durationMs": 1737
     },
     {
       "year": 2016,
@@ -3810,7 +3810,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 180,
       "stage": "pipelinePrepareMs",
-      "durationMs": 34
+      "durationMs": 0
     },
     {
       "year": 2016,
@@ -3819,7 +3819,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 180,
       "stage": "alphaPrecomputeMs",
-      "durationMs": 129
+      "durationMs": 124
     },
     {
       "year": 2016,
@@ -3828,7 +3828,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 180,
       "stage": "rawConesMs",
-      "durationMs": 1640
+      "durationMs": 1610
     },
     {
       "year": 2016,
@@ -3846,7 +3846,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 180,
       "stage": "finalConesMs",
-      "durationMs": 14
+      "durationMs": 17
     },
     {
       "year": 2016,
@@ -3855,7 +3855,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 180,
       "stage": "totalMs",
-      "durationMs": 1817
+      "durationMs": 1751
     },
     {
       "year": 2016,
@@ -3864,7 +3864,7 @@
       "algorithm": "exhaustive",
       "stabilityLimit": 360,
       "stage": "pipelinePrepareMs",
-      "durationMs": 30
+      "durationMs": 0
     },
     {
       "year": 2016,
@@ -3882,7 +3882,7 @@
       "algorithm": "exhaustive",
       "stabilityLimit": 360,
       "stage": "rawConesMs",
-      "durationMs": 1520
+      "durationMs": 1550
     },
     {
       "year": 2016,
@@ -3918,7 +3918,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 32,
       "stage": "pipelinePrepareMs",
-      "durationMs": 833
+      "durationMs": 0
     },
     {
       "year": 2016,
@@ -3927,7 +3927,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 32,
       "stage": "alphaPrecomputeMs",
-      "durationMs": 207
+      "durationMs": 122
     },
     {
       "year": 2016,
@@ -3936,7 +3936,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 32,
       "stage": "rawConesMs",
-      "durationMs": 1585
+      "durationMs": 1611
     },
     {
       "year": 2016,
@@ -3963,7 +3963,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 32,
       "stage": "totalMs",
-      "durationMs": 2641
+      "durationMs": 1749
     },
     {
       "year": 2016,
@@ -3972,7 +3972,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 50,
       "stage": "pipelinePrepareMs",
-      "durationMs": 47
+      "durationMs": 0
     },
     {
       "year": 2016,
@@ -3981,7 +3981,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 50,
       "stage": "alphaPrecomputeMs",
-      "durationMs": 121
+      "durationMs": 122
     },
     {
       "year": 2016,
@@ -3990,7 +3990,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 50,
       "stage": "rawConesMs",
-      "durationMs": 1601
+      "durationMs": 1623
     },
     {
       "year": 2016,
@@ -4017,7 +4017,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 50,
       "stage": "totalMs",
-      "durationMs": 1785
+      "durationMs": 1761
     },
     {
       "year": 2016,
@@ -4026,7 +4026,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 180,
       "stage": "pipelinePrepareMs",
-      "durationMs": 34
+      "durationMs": 0
     },
     {
       "year": 2016,
@@ -4035,7 +4035,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 180,
       "stage": "alphaPrecomputeMs",
-      "durationMs": 138
+      "durationMs": 125
     },
     {
       "year": 2016,
@@ -4044,7 +4044,7 @@
       "algorithm": "bidirectional",
       "stabilityLimit": 180,
       "stage": "rawConesMs",
-      "durationMs": 1675
+      "durationMs": 1637
     },
     {
       "year": 2016,
@@ -4061,60 +4061,6 @@
       "profile": "webgl2",
       "algorithm": "bidirectional",
       "stabilityLimit": 180,
-      "stage": "finalConesMs",
-      "durationMs": 20
-    },
-    {
-      "year": 2016,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "totalMs",
-      "durationMs": 1867
-    },
-    {
-      "year": 2016,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stage": "pipelinePrepareMs",
-      "durationMs": 40
-    },
-    {
-      "year": 2016,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stage": "alphaPrecomputeMs",
-      "durationMs": 142
-    },
-    {
-      "year": 2016,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stage": "rawConesMs",
-      "durationMs": 1608
-    },
-    {
-      "year": 2016,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stage": "intersectionsMs",
-      "durationMs": 0
-    },
-    {
-      "year": 2016,
-      "coneLengthMeters": 4000000,
-      "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
       "stage": "finalConesMs",
       "durationMs": 16
     },
@@ -4122,185 +4068,23 @@
       "year": 2016,
       "coneLengthMeters": 4000000,
       "profile": "webgl2",
-      "algorithm": "exhaustive",
-      "stabilityLimit": 360,
-      "stage": "totalMs",
-      "durationMs": 1806
-    },
-    {
-      "year": 2016,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stage": "pipelinePrepareMs",
-      "durationMs": 833
-    },
-    {
-      "year": 2016,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stage": "alphaPrecomputeMs",
-      "durationMs": 205
-    },
-    {
-      "year": 2016,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stage": "rawConesMs",
-      "durationMs": 1519
-    },
-    {
-      "year": 2016,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stage": "intersectionsMs",
-      "durationMs": 0
-    },
-    {
-      "year": 2016,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stage": "finalConesMs",
-      "durationMs": 16
-    },
-    {
-      "year": 2016,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 32,
-      "stage": "totalMs",
-      "durationMs": 2573
-    },
-    {
-      "year": 2016,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stage": "pipelinePrepareMs",
-      "durationMs": 66
-    },
-    {
-      "year": 2016,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stage": "alphaPrecomputeMs",
-      "durationMs": 128
-    },
-    {
-      "year": 2016,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stage": "rawConesMs",
-      "durationMs": 1615
-    },
-    {
-      "year": 2016,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stage": "intersectionsMs",
-      "durationMs": 0
-    },
-    {
-      "year": 2016,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stage": "finalConesMs",
-      "durationMs": 16
-    },
-    {
-      "year": 2016,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 50,
-      "stage": "totalMs",
-      "durationMs": 1825
-    },
-    {
-      "year": 2016,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "pipelinePrepareMs",
-      "durationMs": 30
-    },
-    {
-      "year": 2016,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "alphaPrecomputeMs",
-      "durationMs": 127
-    },
-    {
-      "year": 2016,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "rawConesMs",
-      "durationMs": 1655
-    },
-    {
-      "year": 2016,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "intersectionsMs",
-      "durationMs": 0
-    },
-    {
-      "year": 2016,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
-      "algorithm": "bidirectional",
-      "stabilityLimit": 180,
-      "stage": "finalConesMs",
-      "durationMs": 18
-    },
-    {
-      "year": 2016,
-      "coneLengthMeters": 7000000,
-      "profile": "webgl2",
       "algorithm": "bidirectional",
       "stabilityLimit": 180,
       "stage": "totalMs",
-      "durationMs": 1830
+      "durationMs": 1778
     },
     {
       "year": 2016,
-      "coneLengthMeters": 7000000,
+      "coneLengthMeters": 4000000,
       "profile": "webgl2",
       "algorithm": "exhaustive",
       "stabilityLimit": 360,
       "stage": "pipelinePrepareMs",
-      "durationMs": 32
+      "durationMs": 0
     },
     {
       "year": 2016,
-      "coneLengthMeters": 7000000,
+      "coneLengthMeters": 4000000,
       "profile": "webgl2",
       "algorithm": "exhaustive",
       "stabilityLimit": 360,
@@ -4309,12 +4093,228 @@
     },
     {
       "year": 2016,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stage": "rawConesMs",
+      "durationMs": 1509
+    },
+    {
+      "year": 2016,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stage": "intersectionsMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2016,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stage": "finalConesMs",
+      "durationMs": 16
+    },
+    {
+      "year": 2016,
+      "coneLengthMeters": 4000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stage": "totalMs",
+      "durationMs": 1647
+    },
+    {
+      "year": 2016,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "pipelinePrepareMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2016,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "alphaPrecomputeMs",
+      "durationMs": 126
+    },
+    {
+      "year": 2016,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "rawConesMs",
+      "durationMs": 1562
+    },
+    {
+      "year": 2016,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "intersectionsMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2016,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "finalConesMs",
+      "durationMs": 16
+    },
+    {
+      "year": 2016,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 32,
+      "stage": "totalMs",
+      "durationMs": 1704
+    },
+    {
+      "year": 2016,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stage": "pipelinePrepareMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2016,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stage": "alphaPrecomputeMs",
+      "durationMs": 121
+    },
+    {
+      "year": 2016,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stage": "rawConesMs",
+      "durationMs": 1562
+    },
+    {
+      "year": 2016,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stage": "intersectionsMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2016,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stage": "finalConesMs",
+      "durationMs": 15
+    },
+    {
+      "year": 2016,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 50,
+      "stage": "totalMs",
+      "durationMs": 1698
+    },
+    {
+      "year": 2016,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stage": "pipelinePrepareMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2016,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stage": "alphaPrecomputeMs",
+      "durationMs": 123
+    },
+    {
+      "year": 2016,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stage": "rawConesMs",
+      "durationMs": 1538
+    },
+    {
+      "year": 2016,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stage": "intersectionsMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2016,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stage": "finalConesMs",
+      "durationMs": 16
+    },
+    {
+      "year": 2016,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "bidirectional",
+      "stabilityLimit": 180,
+      "stage": "totalMs",
+      "durationMs": 1677
+    },
+    {
+      "year": 2016,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stage": "pipelinePrepareMs",
+      "durationMs": 0
+    },
+    {
+      "year": 2016,
+      "coneLengthMeters": 7000000,
+      "profile": "webgl2",
+      "algorithm": "exhaustive",
+      "stabilityLimit": 360,
+      "stage": "alphaPrecomputeMs",
+      "durationMs": 127
+    },
+    {
+      "year": 2016,
       "coneLengthMeters": 7000000,
       "profile": "webgl2",
       "algorithm": "exhaustive",
       "stabilityLimit": 360,
       "stage": "rawConesMs",
-      "durationMs": 1535
+      "durationMs": 1645
     },
     {
       "year": 2016,
@@ -4323,7 +4323,7 @@
       "algorithm": "exhaustive",
       "stabilityLimit": 360,
       "stage": "intersectionsMs",
-      "durationMs": 1
+      "durationMs": 0
     },
     {
       "year": 2016,
@@ -4341,7 +4341,7 @@
       "algorithm": "exhaustive",
       "stabilityLimit": 360,
       "stage": "totalMs",
-      "durationMs": 1706
+      "durationMs": 1788
     }
   ],
   "comparisons": [

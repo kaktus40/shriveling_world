@@ -175,84 +175,93 @@ test('benchmarks synthetic cone timings and cross-profile coherence', async ({ p
 				const cityMatrices = packCityMatricesColumns(staticTown, cityCount);
 				const compactPairInvariants = helpers.buildCompactPairInvariants(staticTown, cityCount, neighborLimit);
 
-				const pipelinePrepareStartedAt = performance.now();
-				await engine.prepareRawCones(cityCount, azimuthSampleCount);
-				await engine.prepareConeIntersections(cityCount, azimuthSampleCount, neighborLimit, {
-					includeDebugMetadata: true,
-					stabilityLimit,
-					algorithmMode: algorithm === 'exhaustive' ? 1 : 0,
-				});
-				await engine.prepareCombinedRawFinal(cityCount, azimuthSampleCount);
-				const pipelinePrepareMs = Math.round(performance.now() - pipelinePrepareStartedAt);
+				const executePass = async (measure: boolean) => {
+					const pipelinePrepareStartedAt = performance.now();
+					await engine.prepareRawCones(cityCount, azimuthSampleCount);
+					await engine.prepareConeIntersections(cityCount, azimuthSampleCount, neighborLimit, {
+						includeDebugMetadata: true,
+						stabilityLimit,
+						algorithmMode: algorithm === 'exhaustive' ? 1 : 0,
+					});
+					await engine.prepareCombinedRawFinal(cityCount, azimuthSampleCount);
+					const pipelinePrepareMs = measure ? Math.round(performance.now() - pipelinePrepareStartedAt) : 0;
 
-				const alphaStartedAt = performance.now();
-				const dynamicTown = computeDynamicTownPrecompute(preparedDataset, staticTown, timeline).get(year);
-				if (!dynamicTown) throw new Error(`Missing dynamic town for year ${year}`);
-				const alphaPrecomputeMs = Math.round(performance.now() - alphaStartedAt);
+					const alphaStartedAt = performance.now();
+					const dynamicTown = computeDynamicTownPrecompute(preparedDataset, staticTown, timeline).get(year);
+					if (!dynamicTown) throw new Error(`Missing dynamic town for year ${year}`);
+					const alphaPrecomputeMs = measure ? Math.round(performance.now() - alphaStartedAt) : 0;
 
-				const rawStartedAt = performance.now();
-				await engine.dispatchRawCones(staticTown, dynamicTown, coneLengthMeters, attenuationRadians, { readback: false });
-				const rawConesMs = Math.round(performance.now() - rawStartedAt);
-				const rawConesResources = (engine as any).rawConesResources;
-				if (profile === 'webgpu') {
-					if (!rawConesResources?.cityPrevLinkIndexBySampleStorage || !rawConesResources?.cityNextLinkIndexBySampleStorage) {
-						throw new Error('WebGPU raw-cones resources are missing prev/next lookup storage');
+					const rawStartedAt = performance.now();
+					await engine.dispatchRawCones(staticTown, dynamicTown, coneLengthMeters, attenuationRadians, { readback: false });
+					const rawConesMs = measure ? Math.round(performance.now() - rawStartedAt) : 0;
+					const rawConesResources = (engine as any).rawConesResources;
+					if (profile === 'webgpu') {
+						if (!rawConesResources?.cityPrevLinkIndexBySampleStorage || !rawConesResources?.cityNextLinkIndexBySampleStorage) {
+							throw new Error('WebGPU raw-cones resources are missing prev/next lookup storage');
+						}
+						if (rawConesResources?.citiesDictStorage !== undefined) {
+							throw new Error('WebGPU raw-cones resources still expose citiesDictStorage');
+						}
+					} else {
+						if (!rawConesResources?.cityPrevLinkIndexBySampleTexture || !rawConesResources?.cityNextLinkIndexBySampleTexture) {
+							throw new Error('WebGL2 raw-cones resources are missing prev/next lookup textures');
+						}
+						if (rawConesResources?.citiesDictTexture !== undefined) {
+							throw new Error('WebGL2 raw-cones resources still expose citiesDictTexture');
+						}
 					}
-					if (rawConesResources?.citiesDictStorage !== undefined) {
-						throw new Error('WebGPU raw-cones resources still expose citiesDictStorage');
-					}
-				} else {
-					if (!rawConesResources?.cityPrevLinkIndexBySampleTexture || !rawConesResources?.cityNextLinkIndexBySampleTexture) {
-						throw new Error('WebGL2 raw-cones resources are missing prev/next lookup textures');
-					}
-					if (rawConesResources?.citiesDictTexture !== undefined) {
-						throw new Error('WebGL2 raw-cones resources still expose citiesDictTexture');
-					}
-				}
-				const rawRim = await readRawRim(profile, engine, gl);
+					const rawRim = measure ? await readRawRim(profile, engine, gl) : new Float32Array(0);
 
-				const intersectionsStartedAt = performance.now();
-				await engine.dispatchConeIntersections(cityMatrices, undefined, staticTown.overlapCandidates, staticTown.overlapCandidateCounts, compactPairInvariants, { readback: false });
-				const intersectionsMs = Math.round(performance.now() - intersectionsStartedAt);
-				const intersections = await readIntersections(profile, engine, gl);
+					const intersectionsStartedAt = performance.now();
+					await engine.dispatchConeIntersections(cityMatrices, undefined, staticTown.overlapCandidates, staticTown.overlapCandidateCounts, compactPairInvariants, { readback: false });
+					const intersectionsMs = measure ? Math.round(performance.now() - intersectionsStartedAt) : 0;
+					const intersections = measure ? await readIntersections(profile, engine, gl) : { tCones: new Float32Array(0) };
 
-				const finalStartedAt = performance.now();
-				await engine.dispatchCombinedRawFinal(
-					undefined,
-					new Float32Array(cityCount * azimuthSampleCount).fill(Math.PI * EARTH_RADIUS_METERS),
-					intersections.tCones,
-					cityMatrices,
-					{
-						cityCount,
-						azimuthSampleCount,
-						restrictionMode: encodedRestrictionMode,
+					const finalStartedAt = performance.now();
+					await engine.dispatchCombinedRawFinal(
+						undefined,
+						new Float32Array(cityCount * azimuthSampleCount).fill(Math.PI * EARTH_RADIUS_METERS),
+						intersections.tCones,
+						cityMatrices,
+						{
+							cityCount,
+							azimuthSampleCount,
+							restrictionMode: encodedRestrictionMode,
+							coneLengthMeters,
+							userScale: APP_GLOBE_RADIUS / EARTH_RADIUS_METERS,
+							projectionStart: 'none',
+							projectionEnd: 'none',
+							projectionPercent: 0,
+							projectionStartSettings: APP_DEFAULT_PROJECTION_SETTINGS,
+							projectionEndSettings: APP_DEFAULT_PROJECTION_SETTINGS,
+						},
+						{ readback: false },
+					);
+					const finalConesMs = measure ? Math.round(performance.now() - finalStartedAt) : 0;
+					const finalOutput = measure ? await readFinalOutput(profile, engine, gl) : { finalConeGeometry: new Float32Array(0), finalConeUvs: new Float32Array(0) };
+					const totalMs = pipelinePrepareMs + alphaPrecomputeMs + rawConesMs + intersectionsMs + finalConesMs;
+
+					if (!measure) {
+						return null;
+					}
+
+					const run = {
+						year,
 						coneLengthMeters,
-						userScale: APP_GLOBE_RADIUS / EARTH_RADIUS_METERS,
-						projectionStart: 'none',
-						projectionEnd: 'none',
-						projectionPercent: 0,
-						projectionStartSettings: APP_DEFAULT_PROJECTION_SETTINGS,
-						projectionEndSettings: APP_DEFAULT_PROJECTION_SETTINGS,
-					},
-					{ readback: false },
-				);
-				const finalConesMs = Math.round(performance.now() - finalStartedAt);
-				const finalOutput = await readFinalOutput(profile, engine, gl);
-				const totalMs = pipelinePrepareMs + alphaPrecomputeMs + rawConesMs + intersectionsMs + finalConesMs;
+						profile,
+						algorithm,
+						stabilityLimit,
+						stageDurations: { pipelinePrepareMs, alphaPrecomputeMs, rawConesMs, intersectionsMs, finalConesMs, totalMs },
+						rawConeCount: rawRim.length,
+						intersectionCount: intersections.tCones.length,
+						finalGeometryCount: finalOutput.finalConeGeometry.length,
+					};
 
-				const run = {
-					year,
-					coneLengthMeters,
-					profile,
-					algorithm,
-					stabilityLimit,
-					stageDurations: { pipelinePrepareMs, alphaPrecomputeMs, rawConesMs, intersectionsMs, finalConesMs, totalMs },
-					rawConeCount: rawRim.length,
-					intersectionCount: intersections.tCones.length,
-					finalGeometryCount: finalOutput.finalConeGeometry.length,
+					return { run, rawCones: rawRim, intersections, finalOutput };
 				};
 
-				return { run, rawCones: rawRim, intersections, finalOutput };
+				await executePass(false);
+				return await executePass(true);
 			} finally {
 				handle?.dispose();
 				canvas.remove();

@@ -283,6 +283,7 @@ export function renderMarkdownReport(report: BenchmarkReport): string {
 	lines.push(`Restriction mode: ${report.restrictionMode}`);
 	lines.push(`Profiles: ${PROFILE_NAMES.join(', ')}`);
 	lines.push(`Treatments: bidirectional SL32/50/180, exhaustive SL360`, '');
+	lines.push('Note: each measured run is preceded by an unmeasured warmup pass; readbacks are executed for validation only and excluded from the timings.', '');
 
 	lines.push('## Raw Samples', '');
 	lines.push('| Year | Cone length | Profile | Algorithm | SL | Prep | Alpha | Raw cones | Intersections | Final cones | Total |');
