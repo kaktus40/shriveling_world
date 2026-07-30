@@ -19,7 +19,7 @@ It is the upstream counterpart to the final display flow documents.
 | Stage | Input | Output | Reference | WebGL2 | WebGPU | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | Prepared dataset | Scientific prepared dataset summary | Static town input | Runtime input | No kernel | No kernel | Provides canonical city and edge lists after `master` / `toBabylon` enrichment. |
-| Static town precompute | Prepared dataset, sector count, neighbor limit | City invariant buffers | Runtime precompute | GPU-only | GPU-only | Builds stable city matrices, pair invariants, curve P/Q controls, and overlap candidates. |
+| Static town precompute | Prepared dataset, sector count, neighbor limit | GPU-native static-town contract | Runtime precompute | GPU-only | GPU-only | Builds city matrices, nearest-neighbor atlas, and lookup tables; pairwise work stays internal to the build. |
 | City invariant buffers | Static town output | Reusable spatial invariants | Reference precompute | Profile-specific buffers | Profile-specific buffers | Reused by every later yearly replay. |
 | Raw cones precompute | City invariant buffers, yearly dynamic cache | Raw cone buffers | Yes, when accelerated | Yes, via native shader path when available | Yes, via native shader path when available | Consumes the stable invariants without rebuilding them. |
 | Dynamic town precompute | City invariant buffers, selected year | Year-keyed dynamic cache | Runtime precompute | No kernel | No kernel | Stores the yearly road alphas and routing state. |
@@ -33,10 +33,10 @@ It is the upstream counterpart to the final display flow documents.
 ## Scientific Rewrite Notes
 
 - `cityNed2EcefMatrices` stays a single `cityCount * 16` matrix buffer.
-- The city A x city B table must also produce curve midpoint, point P, point Q, and `theta`.
-- WebGPU static-town matrix, pair invariant and curve-control outputs are validated by browser readback.
+- The runtime output keeps only the lookup data needed by downstream shaders; dense pairwise work stays internal to the build.
+- WebGPU static-town outputs are validated by browser readback in parity mode.
 - WebGL2 uses the same production contract through transform feedback.
-- The CPU oracle is test-only; production static-town is GPU-only.
+- The CPU reference is test-only; production static-town is GPU-only.
 - Detailed checklist: [`docs/lots/scientific-dataset-enrichment-todolist.md`](../lots/scientific-dataset-enrichment-todolist.md).
 
 ## Files Involved

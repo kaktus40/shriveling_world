@@ -23,7 +23,6 @@ struct NeighborWalkResult {
 @group(0) @binding(3) var<storage, read> overlap_candidate_counts: array<u32>;
 @group(0) @binding(4) var<storage, read> uniforms: ConeIntersectionUniforms;
 @group(0) @binding(5) var<storage, read_write> t_cones: array<f32>;
-@group(0) @binding(6) var<storage, read> pair_invariants: array<vec2<f32>>;
 @group(0) @binding(7) var<storage, read_write> debug_winning_neighbor: array<u32>;
 @group(0) @binding(8) var<storage, read_write> debug_winning_face: array<u32>;
 @group(0) @binding(9) var<storage, read_write> debug_tested_count: array<u32>;
@@ -31,6 +30,16 @@ struct NeighborWalkResult {
 fn read_city_summit(city_index: u32) -> vec3<f32> {
 	let base = city_index * 4u;
 	return city_matrices[base + 3u].xyz;
+}
+
+fn normalize_safe(value: vec3<f32>) -> vec3<f32> {
+	let len = max(length(value), 0.000001);
+	return value / len;
+}
+
+fn read_city_lat_lon(city_index: u32) -> vec2<f32> {
+	let position = normalize_safe(read_city_summit(city_index));
+	return vec2<f32>(asin(clamp(position.y, -1.0, 1.0)), atan2(position.z, position.x));
 }
 
 fn read_city_rim(city_index: u32, sample_index: u32, azimuth_sample_count: u32) -> vec3<f32> {
@@ -90,6 +99,26 @@ fn positive_angle(a: f32) -> f32 {
 	var r = a % TWO_PI;
 	if (r < 0.0) { r = r + TWO_PI; }
 	return r;
+}
+
+fn read_pair_invariants(origin_city_index: u32, destination_city_index: u32) -> vec2<f32> {
+	let origin = read_city_lat_lon(origin_city_index);
+	let destination = read_city_lat_lon(destination_city_index);
+	let delta_longitude = destination.y - origin.y;
+	let sin_origin_latitude = sin(origin.x);
+	let sin_destination_latitude = sin(destination.x);
+	let cos_origin_latitude = cos(origin.x);
+	let cos_destination_latitude = cos(destination.x);
+	let forward_azimuth_y = sin(delta_longitude) * cos(destination.x);
+	let forward_azimuth_x = cos(origin.x) * sin(destination.x) - sin(origin.x) * cos(destination.x) * cos(delta_longitude);
+	let forward_azimuth_raw = atan2(forward_azimuth_y, forward_azimuth_x);
+	let forward_azimuth = select(forward_azimuth_raw + TWO_PI, forward_azimuth_raw, forward_azimuth_raw >= 0.0);
+	let reverse_delta_longitude = -delta_longitude;
+	let reverse_azimuth_y = sin(reverse_delta_longitude) * cos(origin.x);
+	let reverse_azimuth_x = cos(destination.x) * sin(origin.x) - sin(destination.x) * cos(origin.x) * cos(reverse_delta_longitude);
+	let reverse_azimuth_raw = atan2(reverse_azimuth_y, reverse_azimuth_x);
+	let reverse_azimuth = select(reverse_azimuth_raw + TWO_PI, reverse_azimuth_raw, reverse_azimuth_raw >= 0.0);
+	return vec2<f32>(forward_azimuth, reverse_azimuth);
 }
 
 // ── Bidirectional walk algorithm (mode 0) ──────────────────────────
@@ -174,7 +203,7 @@ fn run_bidirectional(
 		if (neighbor_index == UNUSED_INDEX || neighbor_index >= city_count) { continue; }
 
 		let neighbor_summit = read_city_summit(neighbor_index);
-		let inv = pair_invariants[neighbor_start + ni];
+		let inv = read_pair_invariants(city_index, neighbor_index);
 		let gammaAB = inv.x;
 		let gammaBA = inv.y;
 

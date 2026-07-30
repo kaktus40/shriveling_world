@@ -1,20 +1,5 @@
-import { existsSync } from 'node:fs';
-
 import { defineConfig, devices } from '@playwright/test';
-
-const chromeExecutablePath = [
-	process.env.PLAYWRIGHT_BROWSER_PATH,
-	process.env.PLAYWRIGHT_BROWSER_BINARY,
-	'/usr/bin/brave-beta',
-	'/usr/bin/google-chrome-stable',
-	'/usr/bin/google-chrome',
-	'/usr/bin/chromium',
-	'/usr/bin/chromium-browser',
-].find((path) => existsSync(path));
-
-if (!chromeExecutablePath) {
-	throw new Error('No Chrome executable found for benchmark runs');
-}
+import { buildBrowserLaunchArgs, resolveBrowserExecutablePath } from './playwright.browser';
 
 const port = 4174;
 const baseURL = `http://127.0.0.1:${port}`;
@@ -37,17 +22,8 @@ export default defineConfig({
 				...devices['Desktop Chrome'],
 				headless: false,
 				launchOptions: {
-					executablePath: chromeExecutablePath,
-					args: [
-						'--no-sandbox',
-						'--enable-webgl',
-						'--ignore-gpu-blocklist',
-						'--enable-unsafe-webgpu',
-						'--ozone-platform=x11',
-						'--use-gl=angle',
-						'--use-angle=vulkan',
-						'--enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan',
-					],
+					executablePath: resolveBrowserExecutablePath(['/usr/bin/chromium', '/usr/bin/chromium-browser']),
+					args: buildBrowserLaunchArgs(),
 				},
 			},
 		},

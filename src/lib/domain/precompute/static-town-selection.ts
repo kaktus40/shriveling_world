@@ -37,27 +37,20 @@ export function selectOverlapCandidateIndexes(
 		});
 	}
 
-	sectors.sort((left, right) => left.length - right.length);
-	let remainingSlots = Math.min(neighborLimit, candidateCount);
+	const slotLimit = Math.min(neighborLimit, candidateCount);
 	const selectedIndexes: number[] = [];
-	for (let sectorIndex = 0; sectorIndex < sectors.length && remainingSlots > 0; sectorIndex += 1) {
-		const sector = sectors[sectorIndex];
-		const sectorsRemaining = sectors.length - sectorIndex;
-		const contributionNb = Math.min(sector.length, Math.ceil(remainingSlots / sectorsRemaining));
-		if (contributionNb <= 0) continue;
-		for (let candidateIndex = 0; candidateIndex < contributionNb; candidateIndex += 1) {
-			selectedIndexes.push(sector[candidateIndex]);
+	let depth = 0;
+	while (selectedIndexes.length < slotLimit) {
+		let addedAtDepth = false;
+		for (let sectorIndex = 0; sectorIndex < sectors.length && selectedIndexes.length < slotLimit; sectorIndex += 1) {
+			const candidateIndex = sectors[sectorIndex]?.[depth];
+			if (candidateIndex === undefined) continue;
+			selectedIndexes.push(candidateIndex);
+			addedAtDepth = true;
 		}
-		remainingSlots -= contributionNb;
+		if (!addedAtDepth) break;
+		depth += 1;
 	}
 
-	return selectedIndexes.sort((left, right) => {
-		const leftAzimuth = candidateData.azimuths[left] ?? 0;
-		const rightAzimuth = candidateData.azimuths[right] ?? 0;
-		return (
-			leftAzimuth - rightAzimuth ||
-			(candidateData.distances[left] ?? 0) - (candidateData.distances[right] ?? 0) ||
-			(candidateData.destinationIndexes[left] ?? 0) - (candidateData.destinationIndexes[right] ?? 0)
-		);
-	});
+	return selectedIndexes;
 }

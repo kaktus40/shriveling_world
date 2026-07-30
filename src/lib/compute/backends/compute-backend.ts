@@ -36,9 +36,8 @@ export type FinalCountriesDispatchResult =
  * storage buffers, GL state). Callers see only the three-phase lifecycle:
  *
  * 1. `prepare` — allocate persistent resources once per dataset.
- * 2. `dispatch` — rewrite projection uniforms and run the kernel; returns
- *    either a native `BindableBuffer` (zero-copy, WebGPU) or a readback
- *    `Float32Array` (WebGL2).
+ * 2. `dispatch` — rewrite projection uniforms and run the kernel; returns a
+ *    native `BindableBuffer` or a readback `Float32Array`.
  * 3. `dispose` — release all GPU resources.
  *
  * The context returned by `prepare` is opaque: it carries shared metadata plus

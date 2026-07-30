@@ -4,7 +4,7 @@
 #
 # Ce fichier décrit, pour chaque lot (T1, T2, T3), le pseudo-code attendu
 # avec les INPUTS / OUTPUTS de chaque sous-étape, pour les profils :
-#   - CPU reference (référence de parité)
+#   - référence de parité
 #   - GPU (WebGPU compute shader / WebGL2 transform-feedback)
 #
 # IMPORTANT :
@@ -29,7 +29,7 @@
 ################################################################################
 
 # ─────────────────────────────────────────────────────────────────────────────
-# T1-A : computeTpaysCpu  (CPU reference — référence de parité).
+# T1-A : passe tPays CPU de référence (référence de parité).
 # ─────────────────────────────────────────────────────────────────────────────
 #
 # Fichier réel : src/lib/domain/precompute/cpu/country-ray-cast.ts
@@ -49,7 +49,7 @@
 #
 # PSEUDO-CODE :
 #
-#   function computeTpaysCpu(input):
+#   function passeTpaysCpuDeReference(input):
 #     tPays = new Float32Array[cityCount * azimuthSampleCount]
 #     tPays.fill(Infinity)
 #
@@ -139,7 +139,7 @@
 #   function buildAnnualConeAlphaDictionary(preparedDataset, staticTown):
 #     dict = new Map()
 #     for each year in preparedDataset.yearValues:
-#       dynamicTown = computeDynamicTownPrecomputeForYearCpu(preparedDataset, staticTown, year)
+#       dynamicTown = passeAnnuelleDynamiqueCpuDeReference(preparedDataset, staticTown, year)
 #       dict.set(year, buildAnnualConeAlphaDictionaryEntry(dynamicTown))
 #     return dict
 #
@@ -169,7 +169,7 @@
 ################################################################################
 
 # ─────────────────────────────────────────────────────────────────────────────
-# T2-A : runCpuConeIntersectionStage  (CPU reference — référence de parité)
+# T2-A : passe d'intersection CPU de référence (référence de parité)
 # ─────────────────────────────────────────────────────────────────────────────
 #
 # Fichiers réels :
@@ -195,7 +195,7 @@
 #
 # PSEUDO-CODE :
 #
-#   function runCpuConeIntersectionStage(staticTown, rawConeRimEcef, dynamicTown,
+#   function passeIntersectionCpuDeReference(staticTown, rawConeRimEcef, dynamicTown,
 #                                        stabilityLimit, neighborLimit, coneLengthMeters):
 #     tCones = new Float32Array[cityCount * azimuthSampleCount]
 #     tCones.fill(coneLengthMeters)   // sentinelle = fallback naturel (pas d'intersection)
@@ -325,7 +325,7 @@
 # ── Helper A : computeRimEcef(cityIndex, sampleIndex) ──
 #
 # Formule STRICTEMENT identique à T2 (raw-cone-cpu.ts) + T2-B (dispatchRawCones).
-# Utilisé UNIQUEMENT en T2 (dispatchRawCones / computeRawConePrecomputeCpu).
+# Utilisé UNIQUEMENT en T2 (dispatchRawCones / passe raw-cones de référence CPU).
 # T3 lit rawConeRimEcef depuis le buffer de sortie de T2 — il ne le recalcule PAS.
 # Un helper par profil (CPU, WEBGL2 et WEBGPU). Le shader correspondant est
 # dispatchRawCones de T2-B (cf. kernels/raw-cones/webgl2.vert).
@@ -473,16 +473,16 @@
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# T3-CPU : computeCombinedRawFinalCpu  (reference — référence de parité)
+# T3-CPU : passe combinée raw+finale CPU de référence (référence de parité)
 # ─────────────────────────────────────────────────────────────────────────────
 #
 # Fichier cible : src/lib/compute/cpu/cone.ts
-#                 (nouvelle fonction computeCombinedRawFinalCpu)
+#                 (nouvelle passe combinée raw+finale CPU de référence)
 # OU : src/lib/domain/precompute/cpu/final-cone-cpu.ts (refonte)
 #
 # INPUTS :
 #   staticTown, dynamicTown
-#   rawCones (issu computeRawConePrecomputeCpu) — pour le rim_ecef de référence
+#   rawCones (issu de la passe raw-cones de référence CPU) — pour le rim_ecef de référence
 #   tPays (issu T1-CPU)
 #   tCones (issu T2-CPU)
 #   citySummitsEcef : Float32Array  (extrait de cityNed2EcefMatrices)
@@ -495,7 +495,7 @@
 #
 # PSEUDO-CODE :
 #
-#   function computeCombinedRawFinalCpu(staticTown, dynamicTown, rawCones,
+#   function passeCombineeRawFinaleCpuDeReference(staticTown, dynamicTown, rawCones,
 #                                       tPays, tCones, citySummitsEcef,
 #                                       restrictionMode, projection, userScale):
 #     finalConeGeometry = new Float32Array[cityCount * azimuthSampleCount * 4]

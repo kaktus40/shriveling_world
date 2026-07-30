@@ -7,9 +7,6 @@ struct StaticTownUniforms {
 @group(0) @binding(0) var<storage, read> city_lon_lat: array<vec2<f32>>;
 @group(0) @binding(1) var<storage, read> uniforms: StaticTownUniforms;
 @group(0) @binding(2) var<storage, read_write> city_matrices: array<vec4<f32>>;
-@group(0) @binding(3) var<storage, read_write> pair_invariants: array<vec4<f32>>;
-@group(0) @binding(4) var<storage, read_write> pair_sector_indexes: array<u32>;
-@group(0) @binding(5) var<storage, read_write> pair_curve_controls: array<vec4<f32>>;
 
 fn spherical_to_cartesian(lon: f32, lat: f32, radius: f32) -> vec3<f32> {
 	let cos_lat = cos(lat);
@@ -79,25 +76,4 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 	if (index >= pair_count) {
 		return;
 	}
-
-	let origin_index = index / city_count;
-	let destination_index = index % city_count;
-	let origin = city_lon_lat[origin_index];
-	let destination = city_lon_lat[destination_index];
-	let forward_azimuth = azimuth(origin, destination);
-	let reverse_azimuth = azimuth(destination, origin);
-	let theta = angular_distance(origin, destination);
-	pair_invariants[index] = vec4<f32>(forward_azimuth, reverse_azimuth, theta, 0.0);
-	pair_sector_indexes[index] = min(sector_count - 1u, u32(floor((forward_azimuth * f32(sector_count)) / TWO_PI)));
-
-	let point_a = spherical_to_cartesian(origin.x, origin.y, radius);
-	let point_b = spherical_to_cartesian(destination.x, destination.y, radius);
-	let midpoint = select(midpoint_on_sphere(point_a, point_b, point_a, radius), point_a, origin_index == destination_index);
-	let point_p = select(midpoint_on_sphere(point_a, midpoint, point_a, radius), point_a, origin_index == destination_index);
-	let point_q = select(midpoint_on_sphere(midpoint, point_b, point_b, radius), point_b, origin_index == destination_index);
-	let curve_base = index * 4u;
-	pair_curve_controls[curve_base] = vec4<f32>(point_a, 1.0);
-	pair_curve_controls[curve_base + 1u] = vec4<f32>(point_p, 1.0);
-	pair_curve_controls[curve_base + 2u] = vec4<f32>(point_q, 1.0);
-	pair_curve_controls[curve_base + 3u] = vec4<f32>(point_b, 1.0);
 }

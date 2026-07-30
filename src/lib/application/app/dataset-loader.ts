@@ -7,7 +7,7 @@ import {
 	mergeScientificDatasetFiles,
 	prepareDataset,
 	type ScientificDatasetTimeline,
-	type ScientificYearlySpeeds,
+	type MergedScientificDataset,
 	type PreparedDatasetWithTimeline,
 	type SourceDataset,
 	type SourceCityRecord,
@@ -90,6 +90,7 @@ interface DatasetParseContext {
 
 interface SourceDatasetWithTimeline extends SourceDataset {
 	readonly scientificTimeline: ScientificDatasetTimeline;
+	readonly scientificDataset: MergedScientificDataset;
 }
 
 async function emitPhase(report: AppDatasetLoadProgress | undefined, phaseIndex: number, phaseCount: number): Promise<void> {
@@ -111,33 +112,6 @@ async function emitTiming(
 	durationMs: number,
 ): Promise<void> {
 	await report?.({ kind: 'timing', stage, durationMs });
-}
-
-function buildSyntheticScientificTimeline(source: SourceDataset): ScientificDatasetTimeline {
-	const years = Array.from(
-		new Set(source.cities.flatMap((city) => Object.keys(city.yearlyRoadAlphaDegrees ?? {})).map((yearKey) => Number(yearKey))),
-	).sort((left, right) => left - right);
-	const yearlyData = new Map<number, ScientificYearlySpeeds>();
-	for (const year of years) {
-		const roadAlphaDegrees = source.cities
-			.map((city) => city.yearlyRoadAlphaDegrees?.[year])
-			.find((value) => value !== undefined && Number.isFinite(value) && value > 0) ?? 0;
-		const roadAlpha = (roadAlphaDegrees * Math.PI) / 180;
-		yearlyData.set(year, {
-			year,
-			maxSpeed: 0,
-			modeSpeeds: new Map<number, number>(),
-			modeAlphas: new Map<number, number>(),
-			terrestrialMinAlpha: roadAlpha,
-			roadAlpha,
-		});
-	}
-	return {
-		span: { begin: years[0] ?? 0, end: years[years.length - 1] ?? 0 },
-		years,
-		yearlyData,
-		diagnostics: [],
-	};
 }
 
 function buildCityContourIndexes(
@@ -162,10 +136,6 @@ function buildCityContourIndexes(
 
 async function yieldToBrowser(): Promise<void> {
 	await new Promise<void>((resolve) => {
-		if (typeof requestAnimationFrame === 'function') {
-			requestAnimationFrame(() => resolve());
-			return;
-		}
 		setTimeout(resolve, 0);
 	});
 }
@@ -351,6 +321,7 @@ async function parseSourceDatasetFromBundle(
 		cities,
 		edges,
 		scientificTimeline: timeline,
+		scientificDataset: merged,
 	};
 }
 
@@ -416,9 +387,7 @@ export async function loadAppDataset(
 	await emitTiming(onTiming, 'load-bundled-files', performance.now() - bundledFilesStarted);
 	const sourceStarted = performance.now();
 	const source = await parseSourceDatasetFromBundle({ datasetKey, report: onProgress, timing: onTiming }, bundledFiles);
-	const scientificTimeline = 'scientificTimeline' in source
-		? (source as SourceDatasetWithTimeline).scientificTimeline
-		: buildSyntheticScientificTimeline(source);
+	const scientificTimeline = source.scientificTimeline;
 	await emitTiming(onTiming, 'build-source-dataset', performance.now() - sourceStarted);
 	await emitPhase(onProgress, 1, 6);
 	await yieldToBrowser();
@@ -449,6 +418,7 @@ export async function loadAppDataset(
 	return {
 		...prepared,
 		scientificTimeline,
+		scientificDataset: source.scientificDataset,
 		appDatasetKey: datasetKey,
 		countryGeometries: boundary.countryGeometries,
 		countryCount: boundary.countryGeometries.length,

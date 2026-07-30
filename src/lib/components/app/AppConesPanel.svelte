@@ -19,6 +19,10 @@
 		coneSettings.update((s) => ({ ...s, angularPrecision: value as 1 | 5 | 15 | 30 }));
 	}
 
+	function setSectorCount(value: number): void {
+		coneSettings.update((s) => ({ ...s, sectorCount: Math.max(3, Math.min(36, Math.round(value))) }));
+	}
+
 	function setRestrictionMode(value: string): void {
 		coneSettings.update((s) => ({ ...s, restrictionMode: value as 'raw' | 'cones-only' | 'country-only' | 'country-and-cones' }));
 	}
@@ -98,6 +102,20 @@
 				<option value={mode}>{mode}</option>
 			{/each}
 		</select>
+	</div>
+
+	<div class="field">
+		<span class="label">Sector count: {$coneSettings.sectorCount}</span>
+		<p class="hint">Controls the spiral neighbor topology. Changing it rebuilds static-town neighbors.</p>
+		<input
+			type="range"
+			min="3"
+			max="36"
+			step="1"
+			data-testid="cone-sector-count-slider"
+			value={$coneSettings.sectorCount}
+			oninput={(e) => setSectorCount(Number((e.currentTarget as HTMLInputElement).value))}
+		/>
 	</div>
 
 	<div class="field">

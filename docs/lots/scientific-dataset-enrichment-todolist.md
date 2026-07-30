@@ -4,7 +4,7 @@
 
 Restore the `master` / `toBabylon` scientific dataset enrichment path and remove the current population-derived alpha shortcut.
 
-The migration must preserve the scientific formulas used by the historical branches while keeping the reference path, WebGL2, and WebGPU implementations explicit.
+The migration must preserve the scientific formulas used by the historical branches while keeping the validation path, WebGL2, and WebGPU implementations explicit.
 
 ## S0 — Dataset File Contract
 
@@ -12,6 +12,7 @@ The migration must preserve the scientific formulas used by the historical branc
 - [ ] Detect `transportModeSpeeds` files by required columns: `transportModeCode`, `year`, `speedKPH`.
 - [ ] Detect `transportModes` files by required columns: `code`, `name`, `terrestrial`.
 - [ ] Detect `transportNetwork` files by required columns: `transportModeCode`, `cityCodeDes`, `cityCodeOri`.
+- [ ] Ensure the dataset generator persists `eYearBegin` and `eYearEnd` in the transport network file.
 - [ ] Detect `populations` files by required column: `cityCode`.
 - [ ] Detect additional city enrichment CSV files by required column: `cityCode`.
 - [ ] Preserve additional city files under namespaced city extra properties.
@@ -69,13 +70,13 @@ Expected tests:
 
 ## S3 — Static Town Reference Path
 
-- [x] Implement/keep a complete reference path for static town precompute.
-- [x] Compute `cityNed2EcefMatrices` on the reference path.
-- [x] Compute full city A x city B invariants on the reference path.
+- [x] Implement/keep a complete validation path for static town precompute.
+- [x] Compute `cityNed2EcefMatrices` on the validation path.
+- [x] Compute full city A x city B invariants on the validation path.
 - [x] Compute `azimuthAB`, `azimuthBA`, `theta`, and `halfTheta`.
 - [x] Compute curve midpoint, point P, and point Q for each ordered pair.
 - [x] Produce `cityPairCurveControlsEcef` for curve generation.
-- [x] Select sector-based `neighborLimit` candidates on the reference path.
+- [x] Select sector-based `neighborLimit` candidates on the validation path.
 - [x] Produce `overlapCandidates` and `overlapCandidateCounts`.
 
 Expected tests:
@@ -100,10 +101,10 @@ Expected tests:
 
 Expected tests:
 
-- [x] WebGPU static-town matrices match the reference path within Float32 tolerance.
-- [ ] WebGL2 static-town outputs match the reference path where implemented.
-- [x] GPU pair invariants match the reference path.
-- [x] GPU curve controls match the reference path.
+- [x] WebGPU static-town matrices match the validation path within Float32 tolerance.
+- [ ] WebGL2 static-town outputs match the validation path where implemented.
+- [x] GPU pair invariants match the validation path.
+- [x] GPU curve controls match the validation path.
 - [x] WebGL2 path does not depend on fragile multi-pass GPU top-k selection.
 
 ## S5 — Dynamic Town Scientific Cache
@@ -120,7 +121,7 @@ Expected tests:
 - [x] Report terrestrial speeds below Road as errors and clamp them to Road speed before alpha computation.
 - [x] Sort each city link list by azimuth.
 - [x] Build compact `terrestrialLinks` as interleaved `(azimuth, alpha)` pairs.
-- [x] Build compact `cityLinkOffsets` / `cityLinkCounts` per city, with `count = 0` when empty.
+- [x] Build compact `cityLinkOffsets` / `cityLinkCounts` per city, then pack them into `cityLinkRanges` with `count = 0` when empty.
 
 Expected tests:
 
@@ -129,12 +130,12 @@ Expected tests:
 - [x] Inactive edges do not affect a year.
 - [x] Non-terrestrial modes do not deform cones.
 - [x] Multi-mode same-destination links keep max speed / min alpha.
-- [x] `terrestrialLinks`, `cityLinkOffsets`, and `cityLinkCounts` match compact buffer contracts.
+- [x] `terrestrialLinks` and `cityLinkRanges` match the compact buffer contracts.
 
 ## S6 — Raw Cones Reference/WebGL2/WebGPU
 
 - [x] Keep reference raw-cones as the profile-specific implementation.
-- [x] Feed raw cones with `roadAlpha`, `cityLinkOffsets`, `cityLinkCounts`, and `terrestrialLinks`.
+- [x] Feed raw cones with `roadAlpha`, `cityLinkRanges`, and `terrestrialLinks`.
 - [x] Use circular `mod` interpolation around 0 / 2 PI.
 - [x] Apply attenuation fallback to `roadAlpha`.
 - [x] Generate local NED rim points with historical formula.
@@ -174,7 +175,7 @@ Expected tests:
 - [x] Update benchmarks and e2e coverage for scientific preparation stages.
 - [x] Keep this checklist current as implementation progresses.
 - [x] Add a small historical-format fixture for numeric non-regression.
-- [x] Snapshot `roadCode`, `span`, `maxSpeedPerYear`, `roadAlpha`, `terrestrialLinks`, `cityLinkOffsets`, and `cityLinkCounts`.
+- [x] Snapshot `roadCode`, `span`, `maxSpeedPerYear`, `roadAlpha`, `terrestrialLinks`, `cityLinkOffsets`, `cityLinkCounts`, and `cityLinkRanges`.
 - [x] Run `npm run validate`.
 - [x] Run `npm run test:units`.
 - [x] Run cone benchmark after GPU implementation lots.
@@ -184,7 +185,7 @@ Acceptance criteria:
 - [x] The population-derived alpha path is deleted.
 - [x] The scientific formula is the only source of transport alpha.
 - [x] Reference path works as a complete scientific backend.
-- [x] WebGL2/WebGPU outputs are validated against the reference path.
+- [x] WebGL2/WebGPU outputs are validated against the validation path.
 - [x] Raw cone rendering uses the compact `toBabylon` data model.
 
-**Note T1 :** Le dictionnaire `annualConeAlphaDictionaryByYear` est implémenté (type + builder + tests). `DynamicTownPrecompute` conserve ses champs internes `cityLinkOffsets`/`cityLinkCounts` séparés ; le contrat de sortie du dictionnaire les entrelace en `cityLinkRanges` (Uint32Array stride 2, single GPU binding).
+**Note T1 :** Le dictionnaire `annualConeAlphaDictionaryByYear` est implémenté (type + builder + tests). `DynamicTownPrecompute` conserve ses champs internes `cityLinkOffsets`/`cityLinkCounts` séparés ; le contrat de sortie du dictionnaire les entrelace en `cityLinkRanges` (Uint32Array stride 2, single GPU binding) avec `terrestrialLinks` comme buffer compact global.

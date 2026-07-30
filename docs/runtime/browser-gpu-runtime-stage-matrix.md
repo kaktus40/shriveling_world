@@ -40,7 +40,7 @@ browser GPU capabilities directly in the active profiles:
 - `dispatchTpays(...)` for the boundary ray-cast pass in both profiles.
 - `prepareRawCones(...)` and `dispatchRawCones(...)` for raw-cone emission.
 - `prepareConeIntersections(...)` and `dispatchConeIntersections(...)` for ciseled cone computation.
-- `prepareCombinedRawFinal(...)` and `dispatchCombinedRawFinal(...)` for the final cone projection and UV emission.
+- `prepareFinalCones(...)` and `dispatchFinalCones(...)` for the final cone projection and UV emission.
 - `computeCones(...)` as the application entry point that orchestrates the active GPU path.
 - `createBabylonEngine(...)` as the profile switch that selects the underlying GPU-capable engine.
 
@@ -63,18 +63,18 @@ steps and should remain on the CPU.
 | --- | --- | --- | --- |
 | Ingestion / prepared dataset | `createBabylonEngine(...)` only provides the runtime; no GPU work here | `prepareDataset(...)` if we ever want to offload pure normalization | `prepareDataset(...)`, `loadAppDataset(...)` |
 | Boundary / `tPays` | `dispatchTpays(...)` | `prepareBoundaryPrecompute(...)`, `generateCountryGeometry(...)`, `buildContourBuffers(...)`, `buildDensifiedContourBuffers(...)` | `pointInRing(...)`, `openRing(...)`, `degreesToRadians(...)` |
-| Static town | `computeStaticTownPrecomputeWithWebGpu(...)`, `computeStaticTownPrecomputeWithWebGl2(...)` | none in production; the remaining CPU oracle lives only in tests and benchmark fixtures | `createNedBasis(...)`, `azimuthRadians(...)`, `angularDistanceRadians(...)` |
+| Static town | `computeStaticTownPrecomputeWithWebGpu(...)`, `computeStaticTownPrecomputeWithWebGl2(...)` | none in production; the remaining CPU reference lives only in tests and benchmark fixtures | `createNedBasis(...)`, `azimuthRadians(...)`, `angularDistanceRadians(...)` |
 | Dynamic town | `computeDynamicTownPrecompute(...)` uses the yearly runtime contract | `computeDynamicTownPrecompute(...)` itself, especially link packing and alpha lookup construction | `buildDynamicTownPrecomputeForYear(...)`-style helpers that only package small annual state |
 | Raw cones | `prepareRawCones(...)`, `dispatchRawCones(...)` | none: this stage is already GPU-bound and is the right place to stay | small dispatch orchestration in the backend |
 | Cone intersections | `prepareConeIntersections(...)`, `dispatchConeIntersections(...)` | none: this is already the GPU-heavy stage | backend orchestration and resource lifetime management |
-| Final cones | `prepareCombinedRawFinal(...)`, `dispatchCombinedRawFinal(...)` | none: this stage is already GPU-bound | `buildCombinedRawFinalUniformBlock(...)`, `packCityMatricesColumns(...)` |
+| Final cones | `prepareFinalCones(...)`, `dispatchFinalCones(...)` | none: this stage is already GPU-bound | `buildCombinedRawFinalUniformBlock(...)`, `packCityMatricesColumns(...)` |
 | Final countries | `runWebGl2FinalCountriesPass` / `runWebGpuFinalCountriesPass` | none in the active runtime | `prepareBoundaryPrecompute(...)` feeds it; the layer controller remains CPU |
 | Final curves | `CurveComputeBackend.dispatch(...)` (GPU path) | `buildCompactCurveControls(...)` if curve volume grows enough to amortize upload cost | `buildCurveUniformBlock(...)`, curve controller orchestration |
 
 Summary:
 
 - The only clear remaining GPU migration candidates are boundary precompute, yearly dynamic-town packing, and possibly curve-control packing.
-- Static-town is GPU-only in production; the CPU oracle now exists only in tests and benchmark fixtures.
+- Static-town is GPU-only in production; the CPU reference now exists only in tests and benchmark fixtures.
 
 ## Insertion Legend
 
@@ -175,7 +175,7 @@ minimal replay chain. The following points remain intentionally open and should
 be revisited before we claim full parity with the historical event-driven GPU
 flow:
 
-- `dynamic-town-precompute` is now reused as a yearly cache on the reference path;
+- `dynamic-town-precompute` is now reused as a yearly cache on the validation path;
   the remaining runtime work is to keep that cache as the single source of
   truth when the browser GPU backends inject the selected year into uniforms or
   textures before replaying downstream passes.
@@ -184,9 +184,9 @@ flow:
   as an optimization layer that accelerates `final-cones`, not as a hard
   dependency that blocks rendering.
 - the canonical yearly dynamic entry should keep at least the following fields:
-  `roadAlphaRadians`, `cityLinkOffsets`, `cityLinkCounts`,
-  `cityLinkDestinationIndexes`, `cityLinkAzimuthRadians`,
-  `cityLinkAlphaRadians`, `cityFastestTerrestrialAlphaRadians`.
+  `roadAlphaRadians`, `terrestrialLinks`, `cityLinkRanges`,
+  `cityLinkDestinationIndexes`, `cityFastestTerrestrialAlphaRadians`;
+  `cityLinkOffsets` and `cityLinkCounts` remain internal construction fields.
 - the annual cone-alpha dictionary consumed by GPU profiles should expose a
   compact `terrestrialLinks` vec2 buffer plus `cityLinkRanges` per city
   (Uint32Array stride 2: offset, count — single GPU binding).

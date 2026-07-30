@@ -186,10 +186,10 @@ Boundary de reset = **premier stage GPU** (boundary raycast / static-town).
   `tick()` pour le switch de profil (contournement du verrou du contexte canvas).*
 - **R5** — `WebGl2Backend` : transform-feedback raw sur le contexte GL du moteur
   (gestion rigoureuse de l'état GL : save/restore).
-- **R6 (partiel)** — Tests & parité : webgpu-direct vs chemin de référence (zéro vertex
+- **R6 (partiel)** — Tests & parité : webgpu-direct vs chemin de validation (zéro vertex
   manquant) ; e2e pays profil webgpu ; benchmark préexistant. ✓ *Lots ajoutés :
   proof de parité WebGPU-CPU (maxDelta < 0.001), e2e pays WebGPU (rendu,
-  switch de profil), e2e parité compute shader vs reference path. WebGL2 TF backend
+  switch de profil), e2e parité compute shader vs chemin de validation. WebGL2 TF backend
   (R5) requis avant la parité WebGL2 complète.*
 
 ## 7. Périmètre

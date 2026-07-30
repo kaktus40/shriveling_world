@@ -19,8 +19,8 @@ vec3 readCitySummit(int cityIndex) {
 	return texelFetch(u_cityMatrices, ivec2(base + 3, 0), 0).xyz;
 }
 
-vec2 readCityLink(int linkIndex) {
-    return texelFetch(u_cityLinks, ivec2(linkIndex, 0), 0).xy;
+float readCityLinkAzimuth(int linkIndex) {
+	return texelFetch(u_cityLinks, ivec2(linkIndex * 2, 0), 0).r;
 }
 
 uint readCityPrevLinkIndex(int cityIndex, int sampleIndex) {
@@ -63,27 +63,27 @@ float selectConeAlpha(int cityIndex, int sampleIndex, float azimuthRadians, floa
 		return roadAlpha;
 	}
 
-	vec2 prevLink = readCityLink(int(prevLinkIndex));
-	vec2 nextLink = readCityLink(int(nextLinkIndex));
+float prevLink = readCityLinkAzimuth(int(prevLinkIndex));
+float nextLink = readCityLinkAzimuth(int(nextLinkIndex));
 
 	float infAzimuth = azimuthRadians - TWO_PI;
-	float infAlpha = prevLink.y;
+float infAlpha = roadAlpha;
 	float supAzimuth = azimuthRadians + TWO_PI;
-	float supAlpha = nextLink.y;
+float supAlpha = roadAlpha;
 	float deltaInf = TWO_PI;
 	float deltaSup = TWO_PI;
 
-	float prevDistance = positiveMod(azimuthRadians - prevLink.x, TWO_PI);
+  float prevDistance = positiveMod(azimuthRadians - prevLink, TWO_PI);
 	if (prevDistance < deltaInf) {
 		deltaInf = prevDistance;
 		infAzimuth = azimuthRadians - prevDistance;
-		infAlpha = prevLink.y;
+        infAlpha = roadAlpha;
 	}
-	float nextDistance = positiveMod(nextLink.x - azimuthRadians, TWO_PI);
+  float nextDistance = positiveMod(nextLink - azimuthRadians, TWO_PI);
 	if (nextDistance < deltaSup) {
 		deltaSup = nextDistance;
 		supAzimuth = azimuthRadians + nextDistance;
-		supAlpha = nextLink.y;
+        supAlpha = roadAlpha;
 	}
 
 	if (deltaInf > attenuationRadians) {

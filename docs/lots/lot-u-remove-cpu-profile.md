@@ -2,7 +2,7 @@
 
 Statut : **clos**.
 
-Le runtime applicatif ne référence plus de fallback CPU ni de chemins de référence
+Le runtime applicatif ne référence plus de chemin de secours CPU ni de chemins de référence
 hérités. Les rapports de benchmark phase 2 sont désormais considérés comme
 volatils et ne sont plus suivis par git.
 
@@ -76,19 +76,19 @@ nettoyer les traces documentaires CPU/référence.
 
 Ce lot fusionne l'ancien U2 (benchmarks) et l'ancien U6 (tests e2e de parité).
 
-### U2.1 — cone-benchmark.spec.ts
+### U2.1 — cone-benchmark.spec.ts (historique)
 - [ ] Supprimer `CPU_BODY` (lignes 163-189)
 - [ ] Supprimer `benchmarkCpu()` (lignes 191-193)
 - [ ] Supprimer le profil `'cpu'` de `profileDefs` (ligne 683)
 - [ ] Supprimer `shouldRunProfile('cpu')` (lignes 675-681)
-- [ ] Supprimer les imports CPU-only (`runCpuConeIntersectionStage`,
-      `computeFinalConePrecomputeCpu`)
+- [ ] Supprimer les imports CPU-only (ancienne passe d'intersection CPU,
+      `computeConesGeometry`)
 - [ ] Remplacer `computeCones(input)` (référence CPU) par dispatch GPU exhaustif
       dans les vérifications de parité UV
 - [ ] Nettoyer les références `cpuDesc` → utiliser la sortie GPU comme référence
 - [ ] Supprimer les mentions `'cpu'` dans les couleurs/accent (ligne 720)
 
-### U2.2 — app-profile-benchmark.spec.ts
+### U2.2 — app-profile-benchmark.spec.ts (historique)
 - [ ] Supprimer `benchmarkReferenceProfile()` (lignes 226-353)
 - [ ] Supprimer `results.push(await benchmarkReferenceProfile(page))` (ligne 360)
 - [ ] Supprimer les imports CPU-only
@@ -106,7 +106,7 @@ Ce lot fusionne l'ancien U2 (benchmarks) et l'ancien U6 (tests e2e de parité).
 
 ### U2.5 — cone-intersections-probe.spec.ts
 - [ ] Remplacer la référence héritée par GPU exhaustif
-- [ ] Supprimer les imports `runCpuConeIntersectionStage`
+- [ ] Supprimer les imports de l'ancienne passe d'intersection CPU
 - [ ] Le probe compare maintenant: GPU exhaustif vs GPU bidirectional
 - [ ] Garder la génération de rapport JSON/MD
 
@@ -145,7 +145,7 @@ Ce lot fusionne l'ancien U2 (benchmarks) et l'ancien U6 (tests e2e de parité).
 - [ ] `tests/unit/application/runtime.test.ts` : retirer les tests `warmAppRuntime('cpu')`
 - [ ] `tests/unit/domain/precompute.test.ts` : retirer "computes static town reference"
 
-## U4 — Retirer le fallback CPU du pipeline
+## U4 — Retirer le chemin de secours CPU du pipeline
 
 ### U4.1 — Types (ComputeBackendProfile)
 - [ ] `src/lib/compute/core/types.ts` : `ComputeBackendProfile = 'webgl2' | 'webgpu'`
@@ -160,9 +160,9 @@ Ce lot fusionne l'ancien U2 (benchmarks) et l'ancien U6 (tests e2e de parité).
 
 ### U4.3 — Pipeline cônes
 - [ ] `src/lib/pipeline/cone/types.ts` : `gpuEngine` obligatoire (non nullable)
-- [ ] `src/lib/pipeline/cone/pipeline.ts` : supprimer `computeConesGeometryCpu()`
+- [ ] `src/lib/pipeline/cone/pipeline.ts` : supprimer `computeConesGeometry()`
 - [ ] `src/lib/pipeline/cone/pipeline.ts` : `run()` exige un `gpuEngine`
-- [ ] `src/lib/pipeline/cone/lazy-cache.ts` : remplacer `runCpuConeIntersectionStage`
+- [ ] `src/lib/pipeline/cone/lazy-cache.ts` : remplacer l'ancienne passe d'intersection CPU
       par dispatch GPU exhaustif
 - [ ] `src/lib/application/app/cone-finalization.ts` : `gpuEngine` obligatoire
 
@@ -172,10 +172,10 @@ Ce lot fusionne l'ancien U2 (benchmarks) et l'ancien U6 (tests e2e de parité).
       erreur si GPU indisponible
 
 ### U4.5 — Backends pays (country-ray-cast)
-- [ ] `src/lib/compute/backends/webgl2-country-ray-cast.ts` : retirer le fallback
-      `computeTpaysCpu`
-- [ ] `src/lib/compute/backends/webgpu-country-ray-cast.ts` : retirer le fallback
-      `computeTpaysCpu`
+- [ ] `src/lib/compute/backends/webgl2-cone.ts` : retirer le fallback
+      `dispatchTpays`
+- [ ] `src/lib/compute/backends/webgpu-cone.ts` : retirer le fallback
+      `dispatchTpays`
 
 ## U5 — Migration GPU des fonctions de préparation
 
@@ -183,13 +183,13 @@ Les fonctions CPU suivantes préparent les données pour le GPU mais doivent
 elles-mêmes devenir des compute shaders à terme :
 
 ### U5.1 — static-town GPU
-- [ ] `src/lib/domain/precompute/cpu/static-town-cpu.ts` → migrer vers compute shader
+- [x] `src/lib/domain/precompute/cpu/static-town-cpu.ts` (historique) remplacé par `src/lib/compute/backends/static-town-runtime.ts`
 - [ ] Implémenter `src/lib/compute/kernels/static-town/webgpu.wgsl` (déjà partiellement fait)
 - [ ] Implémenter `src/lib/compute/kernels/static-town/webgl2.vert`
 - [ ] Le test `tests/e2e/static-town-webgpu-parity.spec.ts` devient GPU-only
 
 ### U5.2 — dynamic-town GPU
-- [ ] `src/lib/domain/precompute/cpu/dynamic-town-cpu.ts` → migrer vers compute shader
+- [x] `src/lib/domain/precompute/dynamic-town.ts` est désormais le contrat courant pour le dynamic-town
 - [ ] Implémenter le kernel GPU dynamic-town
 - [ ] Retirer les imports `computeDynamicTownPrecompute` des benchmarks
 
@@ -200,7 +200,7 @@ elles-mêmes devenir des compute shaders à terme :
 
 ### U5.4 — country-ray-cast GPU
 - [ ] `src/lib/domain/precompute/cpu/country-ray-cast.ts` → migrer vers compute shader
-- [ ] Retirer le fallback CPU dans `webgl2-country-ray-cast.ts` et `webgpu-country-ray-cast.ts`
+- [ ] Retirer le chemin de secours CPU dans `webgl2-country-ray-cast.ts` et `webgpu-country-ray-cast.ts`
 - [ ] Supprimer `tests/unit/compute/country-ray-cast.test.ts`
 
 ### U5.5 — final-cone / final-cones / final-curves / final-countries GPU
@@ -262,7 +262,7 @@ elles-mêmes devenir des compute shaders à terme :
 1. **U1** (shaders + backends) — ✅ terminé
 2. **U2** (benchmarks + tests e2e) — supprimer/réécrire tous les tests CPU
 3. **U3** (code mort CPU intersection) — supprimer les fichiers inutiles
-4. **U4** (pipeline) — retirer le fallback CPU
+4. **U4** (pipeline) — retirer le chemin de secours CPU
 5. **U5** (migration GPU des précalculs) — lot le plus volumineux
 6. **U6** (documentation) — mettre à jour
 7. **U7** (scripts/config) — nettoyer

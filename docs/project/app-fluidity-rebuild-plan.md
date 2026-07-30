@@ -11,7 +11,7 @@
 This branch is a clean restart for the operational `app` surface.
 
 The migration branch at `/home/abdou/workspace/shriveling_world_migration` remains
-the reference implementation for:
+the source of truth for:
 
 - kernel contracts;
 - replay rules;
@@ -31,7 +31,7 @@ The app must feel immediate when the user changes:
 - compute profile;
 - display toggles.
 
-The target behavior is the historical `master` model:
+The target behavior is the historical `master` runtime model:
 
 - one persistent runtime per profile;
 - one persistent scene context;
@@ -58,7 +58,7 @@ The next business sequence to follow is fixed as:
 1. cones;
 2. curves.
 
-This order is the reference for the remaining geometry lots and their e2e
+This order is the guide for the remaining geometry lots and their e2e
 checks.
 
 ## Resumption Status
@@ -75,7 +75,7 @@ Already in place:
 - city markers adapter (Babylon);
 - country pipeline end to end: ingestion, preparation, geojson meshing, and a
   real `final-countries` GPU pass for both WebGPU and WebGL2, plus the
-  reference path;
+  validation path;
 - cone adapter and curve adapter are both present in the Babylon viewport and
   consume the persistent replay boundary;
 - cone pipeline T2 has reduced parity coverage in Deno: `raw-cones` WebGPU vs
@@ -90,10 +90,10 @@ Already in place:
 
 Not yet in place (the remaining work):
 
-- finish tightening the replay/topology boundaries now that the runtime path is
+- finish tightening the replay/topology boundaries now that the application runtime is
   wired end to end;
-- close the remaining benchmark/reference cleanup items that still mention the
-  historical CPU path;
+- close the remaining benchmark/validation cleanup items that still mention the
+  historical runtime implementation;
 - finish the remaining parity and characterization checks for the cone and
   curve pipelines where the docs still lag the code;
 - keep the project docs aligned with the current split between replay, topology,
@@ -119,7 +119,7 @@ respected in the rebuild:
   projection pair contract;
 - Babylon receives ready-to-display geometry and must not recreate the full
   scene on each interaction;
-- the reference path remains available for characterization,
+- the validation path remains available for characterization,
   but it is not exposed to the end user in the application shell;
 - country meshes are cleared and regenerated once at the end of stage 2 after
   dataset ingestion and preparation have stabilized;
@@ -149,7 +149,7 @@ The shared surface between profiles is intentionally limited to:
  - the canonical stage names and replay rules (see Reference Rules);
  - the domain-level stage boundary contract: for each stage, its input buffers,
    output buffers, units, and the replay trigger that re-enters at this stage;
- - the reference path, which remains the source of truth for numerical parity;
+- the validation path, which remains the source of truth for numerical parity;
  - the Babylon adapter input contract (one `Float32Array` per object family).
 
 This favors a thinner shared layer and profile-local implementations, because
@@ -192,7 +192,7 @@ Babylon must receive updated geometry within the same frame budget.
 - add bundled-fixture e2e coverage first;
 - validate Babylon mesh generation after dataset load;
 - validate year and projection replay latency;
-- compare the new behavior against the historical `master` reference.
+- compare the new behavior against the historical `master` behavior.
 
 ## Working Rule
 
@@ -237,7 +237,7 @@ This is the practical order to follow while rebuilding the branch.
 - no hidden full reloads.
 
 6. Compare against the historical `master` behavior.
-- keep the old branch as the reference for responsiveness;
+- keep the old branch as the comparison baseline for responsiveness;
 - validate that the new path preserves the same interaction feel;
 - stop adding product extras until the baseline is fluid.
 
@@ -310,23 +310,23 @@ the same dataset, and replay scheduling must keep that fan-out explicit.
 |---|---|---|---|---|---|---|
 | T1 | `preparedDataset.yearlyRoadAlphaRadians`, static town invariants, country contours | `tPays` + annual alpha dictionary (`annualConeAlphaDictionaryByYear`) | none | ✅ Terminé |
 | T2 | `tPays` + annual alpha dictionary | scalar `tCones` cache, `stabilityLimit` + `neighborLimit` user params | T1 | ✅ Terminé |
-| T3 | `tPays` + `tCones` + shared projection helpers | final cone geometry + UVs + display positions | T1, T2 | ⏳ Prochaine étape |
-| T4 | T3 outputs | reference/WebGL2 conformity for final geometry | T1, T2, T3 | ⏳ Bloqué |
-| T5 | T1-T4 outputs and legacy code paths | cleanup of dead shaders and dispatch paths | T1-T4 | ⏳ Bloqué |
+| T3 | `tPays` + `tCones` + shared projection helpers | final cone geometry + UVs + display positions | T1, T2 | ✅ Terminé |
+| T4 | T3 outputs | validation/WebGL2 conformity for final geometry | T1, T2, T3 | ✅ Terminé |
+| T5 | T1-T4 outputs and legacy code paths | cleanup of dead shaders and dispatch paths | T1-T4 | ⏳ En cours |
 
 - [ ] Keep dataset ingestion as the only entry point that can rebuild the full workspace snapshot.
 - [ ] Preserve the prepared dataset as the stable source for city indices, edge indices, and profile selection.
 - [ ] Keep the static-town stage responsible for the persistent spatial invariants reused downstream.
 - [ ] Ensure city matrices and ordered-pair invariants remain stable across yearly replay.
-- [ ] Keep `raw-cones` pinned to the maximum allowed `coneLength`; move the effective `coneLength` control to `final-cones`.
+- [x] Keep `raw-cones` pinned to the maximum allowed `coneLength`; move the effective `coneLength` control to `final-cones`.
 - [ ] Keep auditing which event-stable invariants can stay GPU-resident across year, projection, restriction, and boundary changes.
 - [ ] Keep the annual raw-rim cache in GPU-ready form so replay does not repack CPU buffers before intersections/final-cones.
 - [ ] Keep T1 responsible for `tPays` and the annual alpha dictionary required by `tCones`.
 - [ ] Keep T2 responsible for scalar `tCones` and the `stabilityLimit` replay boundary.
-- [ ] Keep T3 limited to final cone emission and projection mutualization.
-- [ ] In T3, compute `rim_ecef` before selecting the effective restriction, and reuse the same rim formula as Step 2Bis through a shared helper when needed.
-- [ ] T3 should start from the proven scalar `tCones` probe and extend the final geometry path, not re-open T2.
-- [ ] Preserve the reference path, bidirectional GPU walk, and benchmark contracts as comparable profiles.
+- [x] Keep T3 limited to final cone emission and projection mutualization.
+- [x] In T3, compute `rim_ecef` before selecting the effective restriction, and reuse the same rim formula as Step 2Bis through a shared helper when needed.
+- [x] T3 starts from the proven scalar `tCones` probe and extends the final geometry path, not re-opening T2.
+- [ ] Preserve the validation path, bidirectional GPU walk, and benchmark contracts as comparable profiles.
 - [ ] Keep the boundary raycast contract separate from cone intersection heuristics.
 - [ ] Keep the final cone stage limited to render-ready vertex emission.
 - [ ] Preserve the global restriction mode as the canonical runtime parameter for cones.
@@ -366,7 +366,7 @@ the same dataset, and replay scheduling must keep that fan-out explicit.
 ### Lot 6: Compute backend parity
 
 - [ ] Restore the `GPUComputer.calculate()` mental model in the new runtime.
-- [ ] Keep the reference path for characterization.
+- [ ] Keep the validation path for characterization.
 - [ ] Make WebGL2 and WebGPU re-enter at the same logical replay boundaries.
       They keep their own GPU buffer contracts (see Profile Independence And
       Per-Profile Contracts); only the stage boundary contract is shared.
@@ -418,7 +418,7 @@ restent listés pour documenter les étapes d'adaptation ou de suppression.
 |---|---|---|---|
 | `compute/backends/static-town-runtime.ts` | GPU | HAVE | static-town production runtime is GPU-only; keep the test oracle separate |
 | `domain/precompute/cpu/overlap-cpu.ts` | CPU | REUSE | sector-balanced neighbor selection |
-| `domain/precompute/cpu/dynamic-town-cpu.ts` | CPU | ADAPT | fix min-alpha and Road bound |
+| `domain/precompute/dynamic-town.ts` | CPU | ADAPT | fix min-alpha and Road bound |
 | `kernels/city-ned2ecef/webgpu.wgsl` | WGPU | REUSE | |
 | `kernels/city-ned2ecef/webgl2.vert` | WGL2 | ADAPT | body is a skeleton, complete `main` |
 
@@ -438,7 +438,7 @@ restent listés pour documenter les étapes d'adaptation ou de suppression.
 | `domain/precompute/cpu/cone-intersection-support.ts` | CPU | REUSE | Moeller-Trumbore double-sided |
 | `domain/precompute/cpu/cone-intersection-validation.ts` | shared | REUSE | |
 | `domain/precompute/cpu/cone-intersection-traversal.ts` | CPU | REUSE | alpha-aware face ordering |
-| cone-intersection reference path | reference path | REMOVED | deleted in W5 |
+| cone-intersection validation path | validation path | REMOVED | deleted in W5 |
 | `domain/precompute/cpu/cone-intersection-symmetric.ts` | CPU | REUSE | |
 | `domain/precompute/cpu/cone-intersection-alpha-aware.ts` | CPU | REUSE | |
 | `domain/precompute/cpu/cone-intersection-block-pruned.ts` | CPU | REUSE | recommended production strategy |
@@ -462,6 +462,27 @@ restent listés pour documenter les étapes d'adaptation ou de suppression.
 | `domain/precompute/cpu/final-curve-cpu.ts` | CPU | REUSE | sample then project |
 | `kernels/curve-geometry/webgpu.wgsl` | WGPU | ADAPT | align projection call with rebuild |
 | `kernels/curve-geometry/webgl2.vert` | WGL2 | ADAPT | align projection call with rebuild |
+
+Decision log:
+- Preferred path: solution 3, meaning a hybrid inversion for curve controls. Start from the closed-form height law, then refine numerically until the Bézier length matches the scientific target.
+- Fallback path: solution 2, meaning keep the closed-form height law from `master` if the numerical inversion is too slow or unstable.
+- Keep the yearly curve prerequisite cache separate from the final `final-curves` replay. The cache stores the minimal annual scientific payload needed to rebuild the controls, not the final mesh vertices.
+- Dataset changes invalidate all yearly caches and rebuild them from zero.
+- Reduction strategy: keep the annual scanner shared, then run GPU reducers for cones and curves as soon as possible by refactoring the existing raw-cones and curve paths instead of reimplementing them.
+- Cache behavior: if the requested year is missing, prioritize that year, queue the user-visible wait state, build the requested annual cache first, then continue filling the remaining years in the background.
+
+Annual cache contract:
+- Annual cone cache entry: `rawConeRimEcef: Float32Array` only.
+- Annual curve cache entry: `curveControlPointsEcef: Float32Array` only.
+- The year is carried by the `Map<number, ...>` key and is not duplicated in the cache entry.
+- `datasetKey` is not stored in the annual cache entry because a dataset change invalidates the whole cache.
+
+Implementation order:
+1. Shared annual scan returns neutral transport-edge records with origin, destination, terrestrial/air flag, mode speed, and alpha.
+2. GPU cone reducer consumes the shared records, reuses the raw-cones path, and emits `rawConeRimEcef`.
+3. GPU curve reducer consumes the shared records, derives `theta` from the static sparse pairwise geometry, solves the hybrid height inversion, and emits `curveControlPointsEcef`.
+4. The cache manager behaves like `rawConesCache`: missing year is prioritized, the caller waits, and the other years are filled in background.
+5. `final-cones` and `final-curves` only consume the annual GPU-ready buffers; they do not recompute the annual scientific reduction.
 
 ### GPU passes and backends
 
@@ -495,10 +516,10 @@ Read for understanding when a kernel needs clarification.
 
 | Source (original `src/...`) | Use |
 |---|---|
-| `application/cone/mesherEngine.ts` | the four-stage cone sequence reference |
-| `application/cone/shaders/{rawCones,ciseledCones,finalCones,displayedCones}.frag` | GLSL reference for each stage |
-| `application/cone/curveMeshShader.ts` | OM' height derivation reference |
-| `application/common/gpuComputer.ts` | the `calculate()` persistence model reference |
+| `application/cone/mesherEngine.ts` | the four-stage cone sequence contract |
+| `application/cone/shaders/{rawCones,ciseledCones,finalCones,displayedCones}.frag` | GLSL contract for each stage |
+| `application/cone/curveMeshShader.ts` | OM' height derivation note |
+| `application/common/gpuComputer.ts` | the `calculate()` persistence model |
 | `routes/test/{coneTestGenerator,rayRangeHeuristics}.ts` | superseded by migration `testing/ray-range-heuristics.ts` |
 
 ## Cone And Curve Resumption Plan
@@ -538,7 +559,7 @@ persistent: every projection or extrusion replay recompiles the shader,
 reallocates the input and output buffers and textures, rebuilds the static
 vertex payload, and tears everything down after the pass. The measured cost is
  ~3300 ms (WebGL2) and ~3955 ms (WebGPU) per projection change, versus 8 ms for
- the reference path. This is the dominant fluidity blocker on the country path.
+ the validation path. This is the dominant fluidity blocker on the country path.
 
 Apply the `GPUComputer.calculate()` persistence model to the country
 finalization, with one context object per profile. A dataset change resets the
@@ -612,21 +633,21 @@ Sub-lots:
       compute-GPU + meshes + recompute on the target engine; validate country
       materials and `DynamicTexture` under `WebGPUEngine`.
 - [x] **R4** Country path as first client: `final-countries` via `ComputeShader`
-      → `StorageBuffer` bound directly; parity vs reference path; remove the webgpu
+      → `StorageBuffer` bound directly; parity vs validation path; remove the webgpu
       readback.
 - [x] **R5** `WebGl2ComputeBackend`: raw transform-feedback on the engine GL
       context; `final-countries` pass rewritten to use TF instead of
       render-to-texture; native `BindableBuffer` returned (no readback).
-- [x] **R6** Tests and parity: webgpu-direct vs reference path (zero missed
-      vertex); webgl2-direct vs reference path (zero missed vertex); app-level
+- [x] **R6** Tests and parity: webgpu-direct vs validation path (zero missed
+      vertex); webgl2-direct vs validation path (zero missed vertex); app-level
       WebGL2 country e2e; global `countryReplayCount` for native buffer paths.
 
 ### Lot C1: Reference path cône + cache impératif + benchmark
 
-Port the full reference path, add imperative annual intersection cache, and
+ Port the full validation path, add imperative annual intersection cache, and
 benchmark the four intersection algorithms.
 
-- [ ] Port the remaining historical CPU modules from the migration branch:
+- [ ] Port the remaining historical modules from the migration branch:
       raw-cone helpers, cone-intersection helpers, boundary-raycast,
       final-cone, and the old stage dispatcher.
 - [ ] Extend `kernels/shared/math` (WGSL + GLSL) from 40 to 88 lanes.
@@ -718,7 +739,7 @@ at `final-curves` and `curve-geometry`.
 - [ ] Write `tests/characterization/backend-parity.test.ts` (currently a
       placeholder) on the small 30-city fixture and on `World_1M`.
 - [ ] Write `tests/conformance/cpu-gpu/` parity checks: zero missed
-      intersections versus the reference path.
+      intersections versus the validation path.
 - [ ] Use the existing benchmark as a non-regression gate for
       fluidity on year and projection changes.
 
@@ -735,7 +756,7 @@ Lot C3 makes the GPU path live with replay, lazy cache, and profile parity.
 - [ ] Verify year replay without full reload.
 - [ ] Verify projection replay without full reload.
 - [ ] Add backend-specific checks for WebGL2 and WebGPU.
-- [ ] Keep reference fixtures small enough to remain fast and deterministic.
+- [ ] Keep validation fixtures small enough to remain fast and deterministic.
 - [ ] Run tests at the end of every technical lot before moving to the next one.
 - [ ] Introduce Playwright e2e as soon as the first visible `app` shell exists.
 - [ ] Use Playwright to stress year and projection changes early, not only at the end.
@@ -762,9 +783,9 @@ Lot C3 makes the GPU path live with replay, lazy cache, and profile parity.
 - [ ] Reuse the replay matrix and stage boundary rules already documented there.
 - [ ] Reuse the Babylon adapter decisions that proved stable in the migration branch.
 - [ ] Reuse the bundled-fixture e2e approach and fixture strategy from the migration branch.
-- [ ] Reuse the reference behavior and the existing characterization logic.
+- [ ] Reuse the validation behavior and the existing characterization logic.
 - [ ] Reuse only the code that improves fluidity or reduces ambiguity; do not copy over orchestration patterns that made the previous branch heavier.
-- [ ] Keep `/home/abdou/workspace/shriveling_world_migration` as the reference source for these reusable elements.
+- [ ] Keep `/home/abdou/workspace/shriveling_world_migration` as the source of truth for these reusable elements.
 
 #### Reuse order
 

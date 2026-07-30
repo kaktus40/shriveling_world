@@ -12,6 +12,7 @@ import { createUpdatableTube, type PersistentLayerController, type RebuildTier }
 
 export interface CurveLayerBuildDescriptor {
 	readonly preparedDataset: PreparedDatasetWithTimeline;
+	readonly year: number | null;
 	readonly roadAlpha: number;
 	readonly projectionStart: AppProjectionMode;
 	readonly projectionEnd: AppProjectionMode;
@@ -34,6 +35,8 @@ interface CurveMeshState {
 interface CurveLayerRuntime {
 	readonly scene: Scene;
 	readonly kernel: CurveComputeKernel;
+	readonly datasetKey: string;
+	readonly year: number | null;
 	context: CurveComputeContext | null;
 	meshes: CurveMeshState[];
 	material: StandardMaterial;
@@ -56,6 +59,7 @@ function buildMaterial(scene: Scene, curveSettings: CurveSettings): StandardMate
 function replaySignature(descriptor: CurveLayerBuildDescriptor): string {
 	return [
 		descriptor.preparedDataset.datasetKey,
+		descriptor.year ?? 'none',
 		descriptor.roadAlpha,
 		descriptor.projectionStart,
 		descriptor.projectionEnd,
@@ -69,6 +73,7 @@ function replaySignature(descriptor: CurveLayerBuildDescriptor): string {
 function topologySignature(descriptor: CurveLayerBuildDescriptor): string {
 	return [
 		descriptor.preparedDataset.datasetKey,
+		descriptor.year ?? 'none',
 		descriptor.preparedDataset.edges.length,
 		descriptor.curveSettings.pointsPerCurve,
 		descriptor.curveSettings.tubeRadius,
@@ -83,6 +88,7 @@ function updateMaterial(material: StandardMaterial, curveSettings: CurveSettings
 
 function buildDispatchInput(descriptor: CurveLayerBuildDescriptor): Parameters<CurveComputeKernel['dispatch']>[1] {
 	return {
+		year: descriptor.year,
 		roadAlpha: descriptor.roadAlpha,
 		projectionStart: descriptor.projectionStart,
 		projectionEnd: descriptor.projectionEnd,
@@ -191,7 +197,7 @@ export function createCurveLayerController(): CurveLayerController {
 		if (!kernel) {
 			return;
 		}
-		const context = kernel.prepare(descriptor.preparedDataset);
+		const context = kernel.prepare(descriptor.preparedDataset, descriptor.year);
 		if (!context) {
 			return;
 		}
@@ -199,6 +205,8 @@ export function createCurveLayerController(): CurveLayerController {
 		const tempRuntime: CurveLayerRuntime = {
 			scene,
 			kernel,
+			datasetKey: descriptor.preparedDataset.datasetKey,
+			year: descriptor.year,
 			context,
 			meshes: [],
 			material,
@@ -231,7 +239,7 @@ export function createCurveLayerController(): CurveLayerController {
 			await build(descriptor, runtime.scene);
 			return;
 		}
-		if (runtime.kernel !== descriptor.kernel || runtime.context.datasetKey !== descriptor.preparedDataset.datasetKey) {
+		if (runtime.kernel !== descriptor.kernel || runtime.datasetKey !== descriptor.preparedDataset.datasetKey || runtime.year !== descriptor.year) {
 			await build(descriptor, runtime.scene);
 			return;
 		}

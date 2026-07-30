@@ -56,25 +56,21 @@ function createMockEngine() {
 		dispatchRawCones: 0,
 		dispatchTpays: 0,
 		prepareConeIntersections: 0,
-		prepareCombinedRawFinal: 0,
+		prepareFinalCones: 0,
 		dispatchConeIntersections: 0,
-		dispatchCombinedRawFinal: 0,
+		dispatchFinalCones: 0,
 		dispose: 0,
 	};
 	let capturedCombinedRawFinalUniforms: CombinedRawFinalInputUniforms | null = null;
 
 	function buildStaticTownStub(preparedDataset: PreparedDataset, sectorCount: number, neighborLimit: number): StaticTownPrecompute {
 		const cityCount = preparedDataset.cities.length;
-		const pairCount = cityCount * cityCount;
 		return {
 			datasetKey: preparedDataset.datasetKey,
 			cityCount,
 			sectorCount,
 			neighborLimit,
 			cityNed2EcefMatrices: new Float32Array(cityCount * 16),
-			cityPairInvariants: new Float32Array(pairCount * 4),
-			cityPairSectorIndexes: new Uint32Array(pairCount),
-			cityPairCurveControlsEcef: new Float32Array(pairCount * 16),
 			overlapCandidates: new Uint32Array(Math.max(1, cityCount)),
 			overlapCandidateCounts: new Uint32Array(cityCount),
 		};
@@ -95,12 +91,13 @@ function createMockEngine() {
 		async dispatchRawCones() {
 			counts.dispatchRawCones += 1;
 			return {
+				kind: 'native' as const,
 				cityCount: 3,
 				azimuthSampleCount: 24,
 				coneLengthMeters: 400_000,
 				attenuationRadians: 0.25,
 				coneAlphaRadians: new Float32Array(72),
-				rawConeRimEcef: new Float32Array(72 * 4),
+				rawConeRimEcef: { kind: 'native' as const, dataBuffer: {} as any, vertexCount: 72 * 4 },
 			};
 		},
 		async dispatchTpays() {
@@ -112,15 +109,16 @@ function createMockEngine() {
 		},
 		async dispatchConeIntersections() {
 			counts.dispatchConeIntersections += 1;
-			return { tCones: new Float32Array(12), rawConeRimEcef: new Float32Array(12) };
+			return { kind: 'native' as const, tCones: { kind: 'native' as const, dataBuffer: {} as any, vertexCount: 12 }, rawConeRimEcef: undefined };
 		},
-		async prepareCombinedRawFinal() {
-			counts.prepareCombinedRawFinal += 1;
+		async prepareFinalCones() {
+			counts.prepareFinalCones += 1;
 		},
-		async dispatchCombinedRawFinal(_rawRimEcef: Float32Array | undefined, _tPays: Float32Array, _tCones: Float32Array, _cityMatrices: Float32Array, _uniforms: CombinedRawFinalInputUniforms) {
-			counts.dispatchCombinedRawFinal += 1;
+		async dispatchFinalCones(_rawRimEcef: Float32Array | undefined, _tPays: Float32Array, _tCones: Float32Array, _cityMatrices: Float32Array, _uniforms: CombinedRawFinalInputUniforms) {
+			counts.dispatchFinalCones += 1;
 			capturedCombinedRawFinalUniforms = _uniforms;
 			return {
+				kind: 'float32' as const,
 				finalConeGeometry: new Float32Array(12),
 				finalConeUvs: new Float32Array(12),
 			};
@@ -189,13 +187,13 @@ describe('cone pipeline cache lifecycle', () => {
 		await pipeline.run({ ...input, year: 2025 }, gpuEngine);
 
 		expect(counts.prepareConeIntersections).toBe(1);
-		expect(counts.prepareCombinedRawFinal).toBe(1);
+		expect(counts.prepareFinalCones).toBe(1);
 		expect(counts.prepareRawCones).toBe(2);
 		expect(counts.computeStaticTown).toBe(1);
 		expect(counts.dispatchRawCones).toBe(2);
 		expect(counts.dispatchTpays).toBe(2);
 		expect(counts.dispatchConeIntersections).toBe(2);
-		expect(counts.dispatchCombinedRawFinal).toBe(2);
+		expect(counts.dispatchFinalCones).toBe(2);
 		expect(getCapturedCombinedRawFinalUniforms()?.userScale).toBe(1);
 		expect(getCapturedCombinedRawFinalUniforms()?.coneLengthMeters).toBe(400_000);
 
@@ -203,7 +201,7 @@ describe('cone pipeline cache lifecycle', () => {
 
 		expect(counts.prepareRawCones).toBe(2);
 		expect(counts.dispatchRawCones).toBe(2);
-		expect(counts.dispatchCombinedRawFinal).toBe(3);
+		expect(counts.dispatchFinalCones).toBe(3);
 		expect(getCapturedCombinedRawFinalUniforms()?.coneLengthMeters).toBe(700_000);
 
 		await pipeline.run({
@@ -233,7 +231,7 @@ describe('cone pipeline cache lifecycle', () => {
 
 		expect(counts.prepareRawCones).toBe(2);
 		expect(counts.dispatchRawCones).toBe(2);
-		expect(counts.dispatchCombinedRawFinal).toBe(4);
+		expect(counts.dispatchFinalCones).toBe(4);
 		expect(getCapturedCombinedRawFinalUniforms()?.projectionStart).toBe('Mercator');
 		expect(getCapturedCombinedRawFinalUniforms()?.projectionEnd).toBe('Winkel');
 		expect(getCapturedCombinedRawFinalUniforms()?.projectionPercent).toBe(37);
@@ -242,14 +240,43 @@ describe('cone pipeline cache lifecycle', () => {
 		await pipeline.run({ ...input, year: 2025 }, gpuEngine);
 
 		expect(counts.prepareConeIntersections).toBe(2);
-		expect(counts.prepareCombinedRawFinal).toBe(2);
+		expect(counts.prepareFinalCones).toBe(2);
 		expect(counts.prepareRawCones).toBe(2);
 		expect(counts.dispatchTpays).toBe(5);
 		expect(counts.dispatchConeIntersections).toBe(5);
-		expect(counts.dispatchCombinedRawFinal).toBe(5);
+		expect(counts.dispatchFinalCones).toBe(5);
 		expect(counts.dispose).toBe(0);
 
 		pipeline.dispose();
 		expect(counts.dispose).toBe(1);
+	});
+
+	it('rebuilds only neighbor selection when neighborLimit changes, and topology when sectorCount changes', async () => {
+		const pipeline = createConePipeline();
+		const dataset = buildDataset();
+		const { gpuEngine, counts } = createMockEngine();
+		const baseInput = {
+			preparedDataset: dataset,
+			year: 2024,
+			angularPrecisionDeg: 15,
+			neighborLimit: 16,
+			sectorCount: 8,
+			restrictionMode: 'raw' as const,
+			coneLengthMeters: 400_000,
+			userScale: 1,
+			projectionStart: 'none' as const,
+			projectionEnd: 'none' as const,
+			projectionPercent: 100,
+			projectionStartSettings: { globeRadius: 1, referenceLongitudeRadians: 0, referenceLatitudeRadians: 0, referenceHeightMeters: 0, standardParallel1Radians: 0, standardParallel2Radians: 0, zCoefficient: 1 },
+			projectionEndSettings: { globeRadius: 1, referenceLongitudeRadians: 0, referenceLatitudeRadians: 0, referenceHeightMeters: 0, standardParallel1Radians: 0, standardParallel2Radians: 0, zCoefficient: 1 },
+		};
+
+		await pipeline.run(baseInput, gpuEngine);
+		await pipeline.run({ ...baseInput, neighborLimit: 32 }, gpuEngine);
+
+		expect(counts.computeStaticTown).toBe(2);
+
+		await pipeline.run({ ...baseInput, sectorCount: 12 }, gpuEngine);
+		expect(counts.computeStaticTown).toBe(3);
 	});
 });

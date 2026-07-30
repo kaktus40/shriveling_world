@@ -10,9 +10,11 @@ import {
 import {
 	computeDynamicTownPrecompute,
 	computeDynamicTownLinkLookupTables,
+	buildAnnualEdgeSamples,
 	UNUSED_INDEX,
 } from '$lib/domain/precompute';
 import { sphericalToCartesian } from '$lib/compute/shared/geo';
+import { computePairDistanceAndAzimuthFromMatrices } from '$lib/domain/precompute/static-town-pair-metrics';
 import { computeScientificDynamicTownPrecomputeForYearCpu } from '../../helpers/scientific-dynamic-town-fixture';
 import { computeStaticTownPrecomputeOracle } from '../../helpers/static-town-oracle';
 import { selectOverlapCandidates } from '../../helpers/static-town-selection';
@@ -100,9 +102,6 @@ describe('domain precompute', () => {
 		const staticTown = computeStaticTownPrecomputeOracle(prepared, { sectorCount: 8, neighborLimit: 1 });
 
 		expect(staticTown.cityNed2EcefMatrices).toHaveLength(32);
-		expect(staticTown.cityPairInvariants).toHaveLength(16);
-		expect(staticTown.cityPairSectorIndexes).toHaveLength(4);
-		expect(staticTown.cityPairCurveControlsEcef).toHaveLength(64);
 		expect(staticTown.overlapCandidateCounts[0]).toBe(1);
 		expect(staticTown.overlapCandidates[0]).toBe(1);
 	});
@@ -173,27 +172,34 @@ describe('domain precompute', () => {
 		expectWithin(matrices[13], expectedOriginEcef[1], 1);
 		expectWithin(matrices[14], expectedOriginEcef[2], 1);
 
-		const cityCount = staticPrepared.cities.length;
-		const thetaOE = staticTown.cityPairInvariants[(0 * cityCount + 1) * 4 + 2];
-		const thetaEO = staticTown.cityPairInvariants[(1 * cityCount + 0) * 4 + 2];
+		const thetaOE = computePairDistanceAndAzimuthFromMatrices(staticTown.cityNed2EcefMatrices, 0, 1).distanceRadians;
+		const thetaEO = computePairDistanceAndAzimuthFromMatrices(staticTown.cityNed2EcefMatrices, 1, 0).distanceRadians;
 		expect(thetaOE).toBeCloseTo(thetaEO, 6);
-		const azimuthOE = staticTown.cityPairInvariants[(0 * cityCount + 1) * 4];
-		const azimuthEO = staticTown.cityPairInvariants[(1 * cityCount + 0) * 4];
+		const azimuthOE = computePairDistanceAndAzimuthFromMatrices(staticTown.cityNed2EcefMatrices, 0, 1).forwardAzimuthRadians;
+		const azimuthEO = computePairDistanceAndAzimuthFromMatrices(staticTown.cityNed2EcefMatrices, 1, 0).forwardAzimuthRadians;
 		expect(azimuthOE).not.toBeCloseTo(azimuthEO, 6);
-
-		const curveOffset = (0 * cityCount + 1) * 16;
-		for (const pointOffset of [0, 4, 8, 12]) {
-			expectWithin(vectorLength(staticTown.cityPairCurveControlsEcef, curveOffset + pointOffset), 6_371_000, 1);
-		}
-		expectWithin(staticTown.cityPairCurveControlsEcef[curveOffset], matrices[12], 1);
-		expectWithin(staticTown.cityPairCurveControlsEcef[curveOffset + 12], matrices[28], 1);
 
 		const originCandidateStart = 0;
 		const firstNeighbor = staticTown.overlapCandidates[originCandidateStart];
 		const secondNeighbor = staticTown.overlapCandidates[originCandidateStart + 1];
-		const firstAzimuth = staticTown.cityPairInvariants[(firstNeighbor) * 4];
-		const secondAzimuth = staticTown.cityPairInvariants[(secondNeighbor) * 4];
-		expect(firstAzimuth).toBeLessThanOrEqual(secondAzimuth + FLOAT_TOLERANCE);
+		expect([firstNeighbor, secondNeighbor].sort((left, right) => left - right)).toEqual([1, 2]);
+	});
+
+	it('interleaves neighbors by sector in spiral order', () => {
+		const selected = selectOverlapCandidates(
+			[
+				{ destinationIndex: 1, azimuth: 0.1, distance: 1, sectorIndex: 0 },
+				{ destinationIndex: 2, azimuth: 1.7, distance: 1, sectorIndex: 1 },
+				{ destinationIndex: 3, azimuth: 3.2, distance: 1, sectorIndex: 2 },
+				{ destinationIndex: 4, azimuth: 4.8, distance: 1, sectorIndex: 3 },
+				{ destinationIndex: 5, azimuth: 0.2, distance: 2, sectorIndex: 0 },
+				{ destinationIndex: 6, azimuth: 1.8, distance: 2, sectorIndex: 1 },
+			],
+			4,
+			5,
+		);
+
+		expect(selected.map((candidate) => candidate.destinationIndex)).toEqual([1, 2, 3, 4, 5]);
 	});
 
 	it('builds yearly dynamic invariants from the prepared dataset', async () => {
@@ -210,10 +216,11 @@ describe('domain precompute', () => {
 
 		expect(dynamicTown.year).toBe(2024);
 		expect(dynamicTown.roadAlpha).toBeGreaterThan(0);
-		expect(dynamicTown.cityLinkCounts[0]).toBe(1);
-		expect(dynamicTown.cityLinks).toHaveLength(4);
-		expect(Array.from(dynamicTown.cityLinkOffsets)).toEqual([0, 1]);
-		expect(Array.from(dynamicTown.cityLinkCounts)).toEqual([1, 1]);
+		expect(dynamicTown.cityLinkRanges[0]).toBe(0);
+		expect(dynamicTown.cityLinkRanges[1]).toBe(1);
+		expect(dynamicTown.terrestrialLinks).toHaveLength(4);
+		expect(Array.from(dynamicTown.cityLinkOffsets!)).toEqual([0, 1]);
+		expect(Array.from(dynamicTown.cityLinkCounts!)).toEqual([1, 1]);
 	});
 
 	it('builds scientific dynamic-town buffers from active terrestrial transport edges', async () => {
@@ -244,9 +251,10 @@ describe('domain precompute', () => {
 		expect(data2000).toBeDefined();
 		expect(dynamicTown.roadAlpha).toBe(data2000?.roadAlpha);
 
-		expect(Array.from(dynamicTown.cityLinkCounts)).toEqual([1, 1, 0]);
-		expect(Array.from(dynamicTown.cityLinkOffsets)).toEqual([0, 1, 2]);
-		expect(dynamicTown.cityLinks).toHaveLength(4);
+		expect(Array.from(dynamicTown.cityLinkCounts!)).toEqual([1, 1, 0]);
+		expect(Array.from(dynamicTown.cityLinkOffsets!)).toEqual([0, 1, 2]);
+		expect(Array.from(dynamicTown.cityLinkRanges)).toEqual([0, 1, 1, 1, 2, 0]);
+		expect(dynamicTown.terrestrialLinks).toHaveLength(4);
 
 		const cityAIndex = scientificPrepared.cityIndexByCode.get('1') ?? -1;
 		const cityBIndex = scientificPrepared.cityIndexByCode.get('2') ?? -1;
@@ -255,8 +263,8 @@ describe('domain precompute', () => {
 		expect(cityBIndex).toBe(1);
 		expect(cityCIndex).toBe(2);
 
-		const azimuthAB = staticTown.cityPairInvariants[(cityAIndex * scientificPrepared.cities.length + cityBIndex) * 4];
-		const azimuthBA = staticTown.cityPairInvariants[(cityBIndex * scientificPrepared.cities.length + cityAIndex) * 4];
+		const azimuthAB = computePairDistanceAndAzimuthFromMatrices(staticTown.cityNed2EcefMatrices, cityAIndex, cityBIndex).forwardAzimuthRadians;
+		const azimuthBA = computePairDistanceAndAzimuthFromMatrices(staticTown.cityNed2EcefMatrices, cityBIndex, cityAIndex).forwardAzimuthRadians;
 
 		const railAlpha = data2000?.modeAlphas.get(2);
 		const tramAlpha = data2000?.modeAlphas.get(4);
@@ -265,31 +273,65 @@ describe('domain precompute', () => {
 		expect(tramAlpha).toBeDefined();
 		expect(airAlpha).toBeDefined();
 		expect(railAlpha as number).toBeLessThan(tramAlpha as number);
-		expect(dynamicTown.cityLinkAzimuthRadians[0]).toBeCloseTo(azimuthAB, 6);
-		expect(dynamicTown.cityLinkAzimuthRadians[1]).toBeCloseTo(azimuthBA, 6);
-		expect(dynamicTown.cityLinks[0]).toBe(azimuthAB);
-		expect(dynamicTown.cityLinks[2]).toBe(azimuthBA);
+		expect(dynamicTown.terrestrialLinks[0]).toBeCloseTo(azimuthAB, 6);
+		expect(dynamicTown.terrestrialLinks[2]).toBeCloseTo(azimuthBA, 6);
+		expect(dynamicTown.cityLinkRanges[0]).toBe(0);
+		expect(dynamicTown.cityLinkRanges[1]).toBe(1);
+	});
+
+	it('builds shared annual edge samples for curves and cones', async () => {
+		const merged = mergeScientificDatasetFiles('scientific-dynamic-town', scientificDynamicFiles());
+		const timeline = computeScientificTimeline(merged);
+		const scientificPrepared = prepareDataset(
+			ingestDataset({
+				datasetKey: merged.datasetKey,
+				cities: merged.cities.map((city) => ({
+					code: String(city.cityCode),
+					name: city.cityName,
+					latitudeDegrees: city.latitude,
+					longitudeDegrees: city.longitude,
+				})),
+				edges: [],
+			}),
+		);
+		const staticTown = computeStaticTownPrecomputeOracle(scientificPrepared, { sectorCount: 4, neighborLimit: 2 });
+		const annualSamples = buildAnnualEdgeSamples({
+			preparedDataset: scientificPrepared,
+			mergedDataset: merged,
+			staticTown,
+			timeline,
+			year: 2000,
+		});
+
+		expect(annualSamples).toBeDefined();
+		if (!annualSamples) return;
+
+		expect(Array.from(annualSamples.cones.cityEdgeCounts)).toEqual([3, 0, 0]);
+		expect(Array.from(annualSamples.curves.curveEdgePairs.slice(0, 2))).toEqual([0, 2]);
+		expect(Array.from(annualSamples.curves.curveTransportModeCodes)).toEqual([3]);
+		const expectedTheta = computePairDistanceAndAzimuthFromMatrices(staticTown.cityNed2EcefMatrices, 0, 1).distanceRadians;
+		expect(annualSamples.curves.thetaRadians[0]).toBeCloseTo(expectedTheta, 6);
+		expect(annualSamples.curves.speedRatio[0]).toBeCloseTo((timeline.yearlyData.get(2000)?.maxSpeed ?? 0) * expectedTheta / (2 * (timeline.yearlyData.get(2000)?.modeSpeeds.get(3) ?? 1)), 6);
 	});
 
 	it('builds prev/next lookup tables with wrap-around and fallback', () => {
 		const lookupSource = {
-			cityLinkOffsets: new Uint32Array([0, 3, 4]),
-			cityLinkCounts: new Uint32Array([3, 0, 1]),
-			cityLinkAzimuthRadians: new Float32Array([0, Math.PI / 2, Math.PI, Math.PI / 4]),
+			cityLinkRanges: new Uint32Array([0, 3, 3, 0, 3, 1]),
+			terrestrialLinks: new Float32Array([0, 0, Math.PI / 2, 0, Math.PI, 0, Math.PI / 4, 0]),
 		};
 
 		const lookups = computeDynamicTownLinkLookupTables(lookupSource, 4);
 
-		expect(Array.from(lookups.cityPrevLinkIndexBySample)).toEqual([
-			0, 1, 2, 2,
-			UNUSED_INDEX, UNUSED_INDEX, UNUSED_INDEX, UNUSED_INDEX,
-			4, 4, 4, 4,
-		]);
-		expect(Array.from(lookups.cityNextLinkIndexBySample)).toEqual([
-			0, 1, 2, 0,
-			UNUSED_INDEX, UNUSED_INDEX, UNUSED_INDEX, UNUSED_INDEX,
-			4, 4, 4, 4,
-		]);
-	});
+			expect(Array.from(lookups.cityPrevLinkIndexBySample)).toEqual([
+				0, 1, 2, 2,
+				UNUSED_INDEX, UNUSED_INDEX, UNUSED_INDEX, UNUSED_INDEX,
+				3, 3, 3, 3,
+			]);
+			expect(Array.from(lookups.cityNextLinkIndexBySample)).toEqual([
+				0, 1, 2, 0,
+				UNUSED_INDEX, UNUSED_INDEX, UNUSED_INDEX, UNUSED_INDEX,
+				3, 3, 3, 3,
+			]);
+		});
 
 });

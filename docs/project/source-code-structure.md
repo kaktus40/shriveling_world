@@ -6,7 +6,7 @@ Ce document décrit la structure de code source attendue pour la branche de
 reconstruction orientée `app`.
 
 La reference de contrats, de replay et de granularite des kernels reste la
-branche de migration situee dans
+branche de migration historique situee dans
 `/home/abdou/workspace/shriveling_world_migration`.
 
 La presente branche doit rester plus simple et plus lisible:
@@ -231,7 +231,7 @@ pour investiguer les pipelines.
 
 ## `src/lib/compute/`
 
-Le coeur compute regroupe les contrats, l'orchestration, les backends de reference/GPU,
+Le coeur compute regroupe les contrats, l'orchestration, les backends de validation/GPU,
 les kernels et les backends WebGL2/WebGPU. C'est la couche qui fait tourner le
 pipeline event-driven et les passes de finalisation.
 
@@ -264,19 +264,19 @@ dans `src/lib/compute/backends/` et `src/lib/compute/kernels/`:
 - `dispatchTpays(...)`
 - `dispatchRawCones(...)`
 - `dispatchConeIntersections(...)`
-- `dispatchCombinedRawFinal(...)`
+- `dispatchFinalCones(...)`
 - `prepareRawCones(...)`
 - `prepareConeIntersections(...)`
-- `prepareCombinedRawFinal(...)`
+- `prepareFinalCones(...)`
 - `computeStaticTownPrecomputeWithWebGpu(...)`
 - `computeStaticTownPrecomputeWithWebGl2(...)`
 
 | Fichier | Rôle |
 | --- | --- |
-| `backend.ts` | Ancien orchestrateur de reference. |
+| `backend.ts` | Ancien orchestrateur de validation. |
 | `boundary.ts` | Ancien chemin GeoJSON, boundary raycast et finalisation pays. |
-| `cone.ts` | Anciennes strategies d'intersection de cones. |
-| `index.ts` | Ancien reexport de backend de reference. |
+| `cone.ts` | Anciennes stratégies d'intersection de cones. |
+| `index.ts` | Ancien reexport de backend de validation. |
 
 ### `src/lib/compute/gpu/`
 
@@ -640,13 +640,12 @@ reference, WebGL2 et WebGPU.
 | `benchmark.ts` | Decrit les rapports de benchmark inter-profil. |
 | `cone-intersection-constants.ts` | Centralise les constantes des intersections de cones. |
 | `cone-intersection-support.ts` | Fournit les helpers communs des intersections. |
-| `country-ray-cast.ts` | Contient le precompute pays de reference. |
-| `dynamic-town-cpu.ts` | Contient le cache annuel dynamique. |
-| `final-cone-cpu.ts` | Construit la geometrie finale des cones avec le mix de projection et la restriction globale. |
-| `final-countries-cpu.ts` | Construit la geometrie finale des pays avec projection et extrusion. |
-| `final-curves-cpu.ts` | Construit la geometrie finale des courbes et son cache annuel. |
+| `country-ray-cast.ts` | Contient le precompute pays de validation. |
+| `dynamic-town-lookups.ts` | Produit les tables de recherche annuelles pour le dynamic-town. |
+| `dynamic-town.ts` | Construit le cache annuel dynamique. |
 | `index.ts` | Reexporte les precomputes de domaine. |
-| `index.ts` | Reexporte le domaine de precompute. |
+| `static-town-assembly.ts` | Assemble le contrat static-town partage par les backends. |
+| `static-town-selection.ts` | Regroupe les helpers de selection static-town. |
 | `types.ts` | Regroupe les types de precompute. |
 
 ## `src/lib/shared/`
@@ -760,7 +759,7 @@ reellement present dans cette branche.
 | --- | --- |
 | `app-fluidity-rebuild-plan.md` | Fil rouge de la reprise de la branche orientée fluidité. |
 | `browser-gpu-runtime-stage-matrix.md` | Matrice des stages et de leurs replay minimaux. |
-| `browser-gpu-runtime-notes.md` | Notes de reference sur le runtime browser GPU. |
+| `browser-gpu-runtime-notes.md` | Notes de validation sur le runtime browser GPU. |
 | `cones-pipeline-specification.md` | Cartographie cible du pipeline des cones. |
 | `dataflow-boxes.md` | Schémas des boîtes de flux entre couches. |
 | `dataflow-dataset-to-render.md` | Flux complet du dataset jusqu'au rendu Babylon. |

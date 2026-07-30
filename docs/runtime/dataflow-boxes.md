@@ -46,7 +46,7 @@ Box: prepareDataset
   - units: radians (lon/lat), unitless indices
 
 ----
-Stage 2 — Static-town precompute (GPU production, CPU oracle test-only)
+Stage 2 — Static-town precompute (GPU production, test-only CPU reference)
 
 Box: computeStaticTownPrecomputeWithWebGpu / computeStaticTownPrecomputeWithWebGl2
 - Phrase: Calcule invariants par ville (matrices NED→ECEF), listes de voisins candidates et points de contrôle de courbes.
@@ -61,7 +61,7 @@ Box: computeStaticTownPrecomputeWithWebGpu / computeStaticTownPrecomputeWithWebG
   - curveControlPointsEcef: Float32Array (meters)
 - Unités: matrices en mètres, angles en radians
 
-Notes: production static-town is GPU-only; CPU oracles are retained for tests and benchmark fixtures.
+Notes: production static-town is GPU-only; CPU references are retained for tests and benchmark fixtures.
 
 ----
 Stage 3 — Dynamic annual map (CPU)
@@ -72,7 +72,7 @@ Box: computeDynamicTownPrecompute (CPU)
 - Entrées: preparedDataset, staticTown, timeline
 - Sorties:
   - map annuelle indexée par année
-  - `DynamicTownPrecompute` contient `roadAlphaRadians`, `cityLinkOffsets` / `cityLinkCounts`, et `cityLinkAzimuthRadians` / `cityLinkAlphaRadians`
+  - `DynamicTownPrecompute` expose `roadAlphaRadians`, `terrestrialLinks`, et `cityLinkRanges`; les offsets/counts séparés restent internes
 - Usage: downstream raw-cones, annual timeline, and intersection stages
 
 ----
@@ -92,10 +92,10 @@ Box: buildRawConePrecomputeFixture (test fixture) / GPU raw-cone pass
   - runWebGl2RawConeAlphaPass(gl, ...) or runWebGpuRawConeAlphaPass(context, ...) produce GPU-side buffers (transform-feedback / storage buffer). In Phase C they allocate into getOrCreate*DoubleBuffer(...).back
 
 ----
-Stage 5 — Cone intersections (reference path or GPU heuristic)
+Stage 5 — Cone intersections (runtime bidirectional; benchmark-only exhaustive validation)
 
 Box: runCpuConeIntersectionStage (CPU)
-- Phrase: Pour chaque rayon, teste faces voisines et retourne `tCones`, distances et indexes gagnants (reference exhaustive).
+- Phrase: Pour chaque rayon, teste faces voisines et retourne `tCones`, distances et indexes gagnants; le mode exhaustif ne sert qu'au benchmark.
 - Prototype: runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown, strategy, options): ConeIntersectionReferencePrecompute
 - Entrées:
   - staticTown invariants
@@ -111,9 +111,9 @@ Box: runCpuConeIntersectionStage (CPU)
 ----
 Stage 6 — Final geometry (projection & clipping) (CPU or GPU)
 
-Box: computeFinalConePrecomputeCpu (CPU)
+Box: computeConesGeometry (pipeline)
 - Phrase: Reconstructe le rim depuis `tCones`, clippe par boundary raycast, projette en espace d'affichage et produit finalConeGeometryEcef prêt à afficher.
-- Prototype: computeFinalConePrecomputeCpu(coneIntersections, boundaryRaycast, earthRadiusMeters, projection): FinalConePrecompute
+- Prototype: computeConesGeometry(input, preparedDataset, state, azimuthSampleCount, gpuEngine, rawCones): Promise<ConePipelineOutput>
 - Entrées:
   - coneIntersections.tCones: Float32Array (meters)
   - boundaryRaycast: BoundaryRaycastResult (angular flags and ECEF positions)

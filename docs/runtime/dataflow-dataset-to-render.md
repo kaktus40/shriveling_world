@@ -72,21 +72,21 @@ Le lot de reecriture est suivi dans
 - Static town precompute
   - computeStaticTownPrecomputeWithWebGpu(input, options) -> StaticTownPrecompute
   - computeStaticTownPrecomputeWithWebGl2(input, options) -> StaticTownPrecompute
-    - Produces: cityNed2Ecef matrices, overlapCandidate buffers, curve control points (meters / radians)
-    - Consumers: raw cones, cone intersections
-   - WebGPU static-town shader computes the matrix, pair invariant and curve-control buffers and is checked by browser readback parity.
-   - WebGL2 static-town shader contract exists and matches the same production contract.
+    - Produces: cityNed2Ecef matrices, reduced pair/curve atlases, nearest-neighbor atlas, lookup tables
+    - Consumers: raw cones, cone intersections, yearly dynamic and curve prerequisites
+   - WebGPU static-town shader computes the runtime contract; readback parity duplicates the outputs in test mode.
+   - WebGL2 static-town shader contract matches the same production contract.
 
 - Dynamic town (per year)
-  - computeScientificDynamicTownPrecomputeForYearCpu(merged, timeline, preparedDataset, staticTown, year) -> DynamicTownPrecompute
-    - Produces: scalar roadAlpha, compact cityLinkOffsets/cityLinkCounts/terrestrialLinks, destination/azimuth/alpha debug arrays
-    - Provides the annual alpha source later formalized as `annualConeAlphaDictionaryByYear`, including the compact `terrestrialLinks` payload and per-city `cityLinkOffsets` / `cityLinkCounts`
+  - computeDynamicTownPrecompute(merged, timeline, preparedDataset, staticTown, year) -> DynamicTownPrecompute
+    - Produces: scalar roadAlpha, compact cityLinkRanges/terrestrialLinks, destination/azimuth/alpha debug arrays
+    - Provides the annual alpha source later formalized as `annualConeAlphaDictionaryByYear`, including the compact `terrestrialLinks` payload and per-city `cityLinkRanges`
    - computeScientificTimeline emits an error diagnostic and clamps any terrestrial mode slower than Road to Road speed before alpha computation.
 
 - Raw cone generation
   - buildRawConePrecomputeFixture(staticTown, dynamicTown, rawConeOptions) -> RawConePrecompute
      - Produces: coneAlphaRadians (radians), rawConeRimEcef (vec4 per ray in meters)
-    - WebGL2/WebGPU raw-cones consume the same compact scientific buffers (`roadAlpha`, `cityLinkOffsets`, `cityLinkCounts`, `terrestrialLinks`) and are checked by GPU-to-GPU consistency tests.
+    - WebGL2/WebGPU raw-cones consume the same compact scientific buffers (`roadAlpha`, `cityLinkRanges`, `terrestrialLinks`) and are checked by GPU-to-GPU consistency tests.
 
 - Cone intersections
   - GPU cone-intersection passes consume `rawConeRimEcef` directly and produce `tCones` plus debug metadata when enabled.
@@ -94,13 +94,13 @@ Le lot de reecriture est suivi dans
     - WebGPU/WebGL2 passes implement partial / heuristic intersection kernels; outputs may be GPU buffers (double-buffer sets)
 
 - Final cones (projection & country clipping)
-  - computeFinalConePrecomputeCpu(coneIntersections, boundaryRaycast, earthRadiusMeters, projection) -> FinalConePrecompute
+  - computeConesGeometry(coneIntersections, boundaryRaycast, earthRadiusMeters, projection) -> ConePipelineOutput
     - Converts `tCones`, clips by boundary, applies the selected start/end projection pair and emits Babylon-ready cone vertices
     - finalConeGeometryEcef: Float32Array (vec4 per ray) — consumer-ready
   - runWebGl2FinalConePass / runWebGpu final-cones WGSL/GLSL produce buffers (transform feedback or GPU storage buffer). In Phase-C these writes target double-buffer.back and orchestrator swaps to .front after compute.
 
 - Final countries (boundary finalization & projection)
-  - computeFinalCountriesCpu(boundaryPrecompute, projection, extrusionHeightMeters) -> FinalCountries
+  - runWebGl2FinalCountriesPass / runWebGpuFinalCountriesPass(boundaryPrecompute, projection, extrusionHeightMeters) -> FinalCountries
     - Finalizes only the country display vertices after boundary clipping, start/end projection application, and extrusion handling
     - countryGeometries[*].indexes and countryGeometries[*].uvs are already stable after stage 2 and are injected once into Babylon meshes
   - runWebGl2FinalCountriesPass / runWebGpuFinalCountriesPass dispatch the native WebGL2 / WebGPU `final-countries` kernels and follow the same replay rules as final-cones
@@ -111,8 +111,8 @@ Le lot de reecriture est suivi dans
   - the synthetic country texture remains the only Babylon material contract for countries; it is built from the earth map and the boundary overlay before the meshes are bound
 
 - Final curves (similar path) -> CurveVertexBuffer (Float32Array positions)
-  - computeScientificCurvePrecomputeForYearCpu(merged, timeline, preparedDataset, staticTown, year) -> ScientificCurvePrecompute
-    - Reads `cityPairCurveControlsEcef`, preserves `[A,P,Q,B]` and `theta`, computes `modelledSpeedKph`, and emits historical `speedRatio`.
+   - precompute scientifique annuel des courbes (merged, timeline, preparedDataset, staticTown, year) -> ScientificCurvePrecompute
+     - Reads the reduced curve atlas, preserves `[A,P,Q,B]` and `theta`, computes `modelledSpeedKph`, and emits historical `speedRatio`.
   - final curve vertices are emitted in display space and can be copied directly into Babylon curve meshes
   - the curve final stage may reuse a year-keyed cache of curve prerequisites
     so the year change only refreshes the final curve replay instead of
@@ -135,7 +135,7 @@ Le lot de reecriture est suivi dans
     - Uses the final country triangulation and rebinds the filled meshes when the replay state changes
 
 4) Prototypes (extraits)
-- computeFinalConePrecomputeCpu(coneIntersections: ConeIntersectionReferencePrecompute, boundaryRaycast: BoundaryRaycastResult, earthRadiusMeters: number, projection?: ProjectionTransition): FinalConePrecompute
+- computeConesGeometry(input, preparedDataset, state, azimuthSampleCount, gpuEngine, rawCones): Promise<ConePipelineOutput>
 
 - runWebGl2FinalConePass(input: WebGl2FinalConesPassInput): Promise<WebGl2FinalConesPassResult>
   - Input includes WebGL2RenderingContext, computed buffers or GL handles, resources (program cache)

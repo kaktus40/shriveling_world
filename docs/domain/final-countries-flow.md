@@ -44,7 +44,7 @@ WebGL2 implementation note:
 - Projection-parameter change: replay `final-countries`.
 - Country extrusion change: replay `final-countries`.
 - Country opacity change: no replay, only material alpha updates.
-- The reference path is reserved for validation; it is not a user-facing profile in the application shell.
+- The validation path is reserved for validation; it is not a user-facing profile in the application shell.
 
 ## Files Involved
 

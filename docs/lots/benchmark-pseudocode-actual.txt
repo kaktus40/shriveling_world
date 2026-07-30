@@ -22,7 +22,7 @@
 # Commande : npm run benchmark:e2e (ou CONE_BENCHMARK_PROFILE=cpu,webgpu,…)
 #
 # OBJECTIF : Mesurer chaque étape du pipeline cônes sur 3 profils actifs,
-#            et vérifier la parité numérique GPU vs CPU reference.
+#            et vérifier la parité numérique GPU vs référence de test.
 #
 # CONFIGURATION :
 #   datasetKey            = 'World_1M'
@@ -36,7 +36,7 @@
 #   attenuationRadians    = 0.2617993878  (15°)
 #
 # PROFILS ACTIFS (après nettoyage T5) :
-#   cpu                        → CPU reference (tout CPU)
+#   cpu                        → référence de test (tout CPU)
 #   webgl2-fast                → WebGL2 combined raw+final (mode raw seulement, restrictionMode=0)
 #   webgl2-combined-raw-final  → WebGL2 combined raw+final (restrictionMode=3)
 #   webgpu                     → WebGPU combined raw+final (restrictionMode=3)
@@ -60,7 +60,7 @@
 #   writeFileSync(htmlPath, renderGenericHtmlReport(...))
 #
 # ─────────────────────────────────────────────────────────────────────────────
-# BENCH-1A : Profil CPU reference
+# BENCH-1A : Profil de référence
 # ─────────────────────────────────────────────────────────────────────────────
 #
 # INPUTS :
@@ -76,32 +76,32 @@
 #   2. static-precompute
 #      INPUT  : preparedDataset, { sectorCount=4, neighborLimit=64 }
 #      OUTPUT : staticTown (cityNed2EcefMatrices, overlapCandidates, ...)
-#      MESURE : computeStaticTownPrecomputeCpu(dataset, opts)
+#      MESURE : passe statique de référence CPU(dataset, opts)
 #
 #   for each year in testedYears:    (5 années)
 #
 #     3. dynamic-precompute (addStepDuration, cumulé sur les années)
 #        INPUT  : preparedDataset, staticTown, year
 #        OUTPUT : dynamicTown (roadAlpha, cityLinks, citiesDict, ...)
-#        MESURE : computeDynamicTownPrecomputeForYearCpu(dataset, staticTown, year)
+#        MESURE : passe annuelle dynamique de référence CPU(dataset, staticTown, year)
 #
 #     4. raw-cones (addStepDuration)
 #        INPUT  : staticTown, dynamicTown, { shape, azimuthSampleCount=72,
 #                                            coneLengthMeters }
 #        OUTPUT : rawCones.rawConeRimEcef (Float32Array, stride 4)
-#        MESURE : computeRawConePrecomputeCpu(staticTown, dynamicTown, opts)
+#        MESURE : passe raw-cones de référence CPU(staticTown, dynamicTown, opts)
 #
 #     5. intersections (addStepDuration)
 #        INPUT  : staticTown, rawCones, dynamicTown, strategy='reference'
 #        OUTPUT : intersections.tCones (Float32Array scalaire)
-#        MESURE : runCpuConeIntersectionStage(staticTown, rawCones, dynamicTown,
+#        MESURE : passe d'intersection CPU de référence(staticTown, rawCones, dynamicTown,
 #                                              'reference')
 #
 #     6. final-cones (addStepDuration)
 #        INPUT  : intersections, rawCones, citySummitsEcef,
 #                 restrictionMode, projection
 #        OUTPUT : finalConeGeometryEcef, finalConeUvs
-#        MESURE : computeFinalConePrecomputeCpu(...)
+#        MESURE : passe finale cônes de référence CPU(...)
 #
 # OUTPUT FINAL :
 #   { steps, cityCount, azimuthSampleCount, datasetKey, inputs }
@@ -129,7 +129,7 @@
 #      MESURE : engine.prepareCombinedRawFinal(...)
 #
 #   for each year:
-#     yearDynamicTown = computeDynamicTownPrecomputeForYearCpu(...)
+#     yearDynamicTown = passe annuelle dynamique de référence CPU(...)
 #
 #     8. combined-raw-final-dispatch-readback
 #        INPUT  : cityMatrices, roadAlpha, citiesDict, cityLinks,
@@ -225,7 +225,7 @@
 #   2. mergeScientificDatasetFiles → merged
 #   3. computeScientificTimeline → timeline (yearlyData, roadAlpha par année)
 #   4. prepareDataset(ingestDataset(sourceDataset)) → preparedDataset
-#   5. computeStaticTownPrecomputeCpu(preparedDataset, {sectorCount=4, neighborLimit=100})
+#   5. passe statique de référence CPU(preparedDataset, {sectorCount=4, neighborLimit=100})
 #   6. packCityMatricesColumns + compactInvariants
 #   7. Créer WebGl2ConeGpuEngine
 #
@@ -239,14 +239,14 @@
 #         17. alpha-precompute
 #             INPUT  : preparedDataset, staticTown, year
 #             OUTPUT : dynamicTown
-#             MESURE : computeDynamicTownPrecomputeForYearCpu(...)
+#             MESURE : passe annuelle dynamique de référence CPU(...)
 #
 #         18. raw-cones
 #             INPUT  : staticTown, dynamicTown,
 #                      { attenuationRadians, azimuthSampleCount=360,
 #                        coneLengthMeters }
 #             OUTPUT : rawCones.rawConeRimEcef (CPU)
-#             MESURE : computeRawConePrecomputeCpu(...)
+#             MESURE : passe raw-cones de référence CPU(...)
 #
 #         19. intersections
 #             INPUT  : cityMatrices, rawCones.rawConeRimEcef,
@@ -306,7 +306,7 @@
 #   - Ajout du paramètre coneLengthMeters à prepareCombinedRawFinal
 #
 # BENCH-2 (phase2-synthetic-cone-benchmark) :
-#   - Correction de l'étape raw-cones : ajout de computeRawConePrecomputeCpu
+#   - Correction de l'étape raw-cones : ajout de la passe raw-cones de référence CPU
 #   - Correction de l'étape final-vertices : lectures des UVs depuis GPU
 #   - Suppression de l'étape combined-raw-final-prepare (fusionnée dans final-vertices)
 #   - Renommage de l'étape intersections-dispatch-readback → intersections
@@ -316,13 +316,13 @@
 # POINTS D'ATTENTION (issus du TRACKER.md)
 ################################################################################
 #
-# 1. raw-cones (computeRawConePrecomputeCpu) est le goulot dominant en Phase 2
+# 1. raw-cones (passe de référence CPU) est le goulot dominant en Phase 2
 #    (~3.36s sur 5000 villes). Cause : O(rayons × liens) avec trigonométrie.
 #
 # 2. final-vertices coûte ~500ms à cause des readbacks GPU→CPU et de la
 #    reconstruction CPU des UVs en WebGL2 (maintenant corrigé : UVs depuis GPU).
 #
-# 3. computeDynamicTownPrecomputeForYearCpu est appelé par année.
+# 3. la passe annuelle dynamique de référence CPU est appelée par année.
 #    Piste : dictionnaire annualisé en un seul passage.
 #
 # 4. Mode debug : capturer winningNeighborCityIndex, winningFaceIndex,

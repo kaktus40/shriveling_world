@@ -1,17 +1,26 @@
 import type { PreparedDataset, ScientificDatasetTimeline } from '../data';
 import type { AnnualDynamicTownPrecompute, DynamicTownPrecompute, StaticTownPrecompute } from './types';
+import { computePairDistanceAndAzimuthFromMatrices } from './static-town-pair-metrics';
+import { buildCityLinkRanges } from './origin-link-buffers';
 
-function buildDynamicTownPrecomputeForYear(
+function readPairAzimuth(staticTown: StaticTownPrecompute, originCityIndex: number, destinationCityIndex: number): number {
+	return computePairDistanceAndAzimuthFromMatrices(staticTown.cityNed2EcefMatrices, originCityIndex, destinationCityIndex).forwardAzimuthRadians;
+}
+
+interface DynamicTownTopology {
+	readonly cityLinkCounts: Uint32Array;
+	readonly cityLinkOffsets: Uint32Array;
+	readonly cityLinkAzimuthRadians: Float32Array;
+}
+
+function buildDynamicTownTopology(
 	preparedDataset: PreparedDataset,
 	staticTown: StaticTownPrecompute,
-	year: number,
-	roadAlpha: number,
-): DynamicTownPrecompute {
+): DynamicTownTopology {
 	const { cities, edges } = preparedDataset;
 	const cityLinkCounts = new Uint32Array(cities.length);
 	const cityLinkOffsets = new Uint32Array(cities.length);
 	const cityLinkAzimuthRadians = new Float32Array(edges.length);
-	const cityLinks = new Float32Array(edges.length * 2);
 
 	for (const edge of edges) {
 		cityLinkCounts[edge.originCityIndex] += 1;
@@ -26,21 +35,38 @@ function buildDynamicTownPrecomputeForYear(
 	const nextSlot = new Uint32Array(cityLinkOffsets);
 	for (const edge of edges) {
 		const slot = nextSlot[edge.originCityIndex];
-		const pairOffset = (edge.originCityIndex * cities.length + edge.destinationCityIndex) * 4;
-		cityLinkAzimuthRadians[slot] = staticTown.cityPairInvariants[pairOffset + 0] ?? 0;
-		cityLinks[slot * 2] = cityLinkAzimuthRadians[slot];
-		cityLinks[slot * 2 + 1] = roadAlpha;
+		cityLinkAzimuthRadians[slot] = readPairAzimuth(staticTown, edge.originCityIndex, edge.destinationCityIndex);
 		nextSlot[edge.originCityIndex] += 1;
 	}
+
+	return {
+		cityLinkCounts,
+		cityLinkOffsets,
+		cityLinkAzimuthRadians,
+	};
+}
+
+function buildDynamicTownPrecomputeForYear(
+	topology: DynamicTownTopology,
+	preparedDataset: PreparedDataset,
+	year: number,
+	roadAlpha: number,
+): DynamicTownPrecompute {
+	const terrestrialLinks = new Float32Array(topology.cityLinkAzimuthRadians.length * 2);
+	for (let linkIndex = 0; linkIndex < topology.cityLinkAzimuthRadians.length; linkIndex += 1) {
+		terrestrialLinks[linkIndex * 2] = topology.cityLinkAzimuthRadians[linkIndex] ?? 0;
+		terrestrialLinks[linkIndex * 2 + 1] = roadAlpha;
+	}
+	const cityLinkRanges = buildCityLinkRanges(topology.cityLinkOffsets, topology.cityLinkCounts);
 
 	return {
 		datasetKey: preparedDataset.datasetKey,
 		year,
 		roadAlpha,
-		cityLinks,
-		cityLinkOffsets,
-		cityLinkCounts,
-		cityLinkAzimuthRadians,
+		terrestrialLinks,
+		cityLinkRanges,
+		cityLinkOffsets: topology.cityLinkOffsets,
+		cityLinkCounts: topology.cityLinkCounts,
 	};
 }
 
@@ -50,13 +76,14 @@ export function computeDynamicTownPrecompute(
 	staticTown: StaticTownPrecompute,
 	timeline: ScientificDatasetTimeline,
 ): AnnualDynamicTownPrecompute {
+	const topology = buildDynamicTownTopology(preparedDataset, staticTown);
 	const annualDynamicTown: Map<number, DynamicTownPrecompute> = new Map();
 	for (const year of timeline.years) {
 		const yearlyData = timeline.yearlyData.get(year);
 		if (!yearlyData) continue;
 		annualDynamicTown.set(
 			year,
-			buildDynamicTownPrecomputeForYear(preparedDataset, staticTown, year, yearlyData.roadAlpha),
+			buildDynamicTownPrecomputeForYear(topology, preparedDataset, year, yearlyData.roadAlpha),
 		);
 	}
 	return annualDynamicTown;

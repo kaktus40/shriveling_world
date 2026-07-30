@@ -168,4 +168,5 @@ export interface PreparedDataset {
 /** Prepared dataset with the scientific annual timeline attached. */
 export interface PreparedDatasetWithTimeline extends PreparedDataset {
 	readonly scientificTimeline: ScientificDatasetTimeline;
+	readonly scientificDataset?: MergedScientificDataset;
 }

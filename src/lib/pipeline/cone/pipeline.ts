@@ -1,12 +1,13 @@
 import {
 	computeDynamicTownPrecompute,
-	type RawConePrecompute,
+	buildAnnualEdgeSamplesForPreparedDataset,
 	type StaticTownPrecompute,
 	type DynamicTownPrecompute,
+	type AnnualEdgeSamples,
 } from '$lib/domain/precompute';
 import { encodeFinalConeRestrictionMode } from '$lib/compute/shared/final-cone-restriction';
 import { MAX_CONE_LENGTH_METERS } from '$lib/compute/shared/constants';
-import type { ConeGpuEngine } from '$lib/compute/backends/cone-compute-backend';
+import type { ConeGpuConeIntersectionsOutput, ConeGpuEngine, ConeGpuRawConesOutput } from '$lib/compute/backends/cone-compute-backend';
 import type { CombinedRawFinalInputUniforms } from '$lib/compute/shared/final-cone-geometry';
 import { packCityMatricesColumns } from '$lib/compute/shared/final-cone-geometry';
 import type { ConePreparedDataset, ConePipelineInput, ConePipelineOutput, ConePipeline } from './types';
@@ -16,10 +17,11 @@ interface CachedConeState {
 	readonly signature: string;
 	readonly staticTown: StaticTownPrecompute;
 	readonly annualDynamicTown: ReadonlyMap<number, DynamicTownPrecompute>;
+	readonly annualEdgeSamples: ReadonlyMap<number, AnnualEdgeSamples>;
 	readonly cityMatrices: Float32Array;
-	readonly compactPairInvariants: Float32Array;
 	readonly cityCount: number;
 	readonly neighborLimit: number;
+	readonly sectorCount: number;
 }
 
 function buildRawConesCacheSignature(
@@ -41,60 +43,53 @@ function buildRawConesCacheSignature(
 	].join('|');
 }
 
-function buildDatasetSignature(preparedDataset: ConePreparedDataset, neighborLimit: number): string {
+function buildTopologySignature(preparedDataset: ConePreparedDataset, sectorCount: number): string {
 	return [
 		preparedDataset.datasetKey,
 		preparedDataset.cities.length,
 		preparedDataset.edges.length,
 		preparedDataset.yearValues.join(','),
-		neighborLimit,
+		sectorCount,
 	].join('|');
 }
 
-function buildCompactPairInvariants(
-	staticTown: StaticTownPrecompute,
-	cityCount: number,
-	neighborLimit: number,
-): Float32Array {
-	const compact = new Float32Array(cityCount * neighborLimit * 2);
-	for (let cityIndex = 0; cityIndex < cityCount; cityIndex += 1) {
-		const candidateCount = staticTown.overlapCandidateCounts[cityIndex] ?? 0;
-		for (let candidateIndex = 0; candidateIndex < candidateCount; candidateIndex += 1) {
-			const neighborIndex = staticTown.overlapCandidates[cityIndex * neighborLimit + candidateIndex] ?? 0;
-			if (neighborIndex >= cityCount) continue;
-			const sourceOffset = (cityIndex * cityCount + neighborIndex) * 4;
-			const targetOffset = (cityIndex * neighborLimit + candidateIndex) * 2;
-			compact[targetOffset + 0] = staticTown.cityPairInvariants[sourceOffset + 0] ?? 0;
-			compact[targetOffset + 1] = staticTown.cityPairInvariants[sourceOffset + 1] ?? 0;
-		}
-	}
-	return compact;
+function buildDatasetSignature(preparedDataset: ConePreparedDataset, sectorCount: number, neighborLimit: number): string {
+	return [buildTopologySignature(preparedDataset, sectorCount), neighborLimit].join('|');
 }
 
 async function buildConeState(
 	preparedDataset: ConePreparedDataset,
 	neighborLimit: number,
+	sectorCount: number,
 	gpuEngine: ConeGpuEngine,
 ): Promise<CachedConeState> {
-	const staticTown = await gpuEngine.computeStaticTown(preparedDataset, 4, neighborLimit);
+	const staticTown = await gpuEngine.computeStaticTown(preparedDataset, sectorCount, neighborLimit);
 	const annualDynamicTown = computeDynamicTownPrecompute(
 		preparedDataset,
 		staticTown,
 		preparedDataset.scientificTimeline,
 	);
+	const annualEdgeSamples: Map<number, AnnualEdgeSamples> = new Map();
+	for (const year of preparedDataset.scientificTimeline.years) {
+		const yearlySamples = buildAnnualEdgeSamplesForPreparedDataset(preparedDataset, staticTown, year);
+		if (yearlySamples) {
+			annualEdgeSamples.set(year, yearlySamples);
+		}
+	}
 	const cityCount = Math.min(preparedDataset.cities.length, staticTown.cityNed2EcefMatrices.length / 16);
 	return {
-		signature: buildDatasetSignature(preparedDataset, neighborLimit),
+		signature: buildDatasetSignature(preparedDataset, sectorCount, neighborLimit),
 		staticTown,
 		annualDynamicTown,
+		annualEdgeSamples,
 		cityMatrices: packCityMatricesColumns(staticTown, cityCount),
-		compactPairInvariants: buildCompactPairInvariants(staticTown, cityCount, neighborLimit),
 		cityCount,
 		neighborLimit,
+		sectorCount,
 	};
 }
 
-// ── GPU geometry computation (T3: unified combined-raw-final path) ─────────
+// ── GPU geometry computation (T3: unified final-cones path) ───────────────
 
 async function computeConesGeometry(
 	input: ConePipelineInput,
@@ -102,8 +97,8 @@ async function computeConesGeometry(
 	state: CachedConeState,
 	azimuthSampleCount: number,
 	gpuEngine: ConeGpuEngine | null,
-	rawConeRimEcef: Float32Array,
-): Promise<{ finalConeGeometry: Float32Array; finalConeUvs: Float32Array }> {
+	rawCones: ConeGpuRawConesOutput,
+): Promise<ConePipelineOutput> {
 	const { coneLengthMeters, restrictionMode } = input;
 	const attenuationRadians = input.attenuationRadians ?? 0.2617993878;
 	const stabilityLimit = input.stabilityLimit ?? 32;
@@ -113,7 +108,7 @@ async function computeConesGeometry(
 	}
 
 	if (state.cityCount <= 0) {
-		return { finalConeGeometry: new Float32Array(0), finalConeUvs: new Float32Array(0) };
+		return { kind: 'float32', finalConeGeometry: new Float32Array(0), finalConeUvs: new Float32Array(0) };
 	}
 	const tPays = await gpuEngine.dispatchTpays({
 		preparedDataset,
@@ -126,8 +121,6 @@ async function computeConesGeometry(
 	const userScale = input.userScale;
 	const cityMatrices = state.cityMatrices;
 	const restrictionModeIndex = encodeFinalConeRestrictionMode(restrictionMode);
-	const compactPairInvariants = state.compactPairInvariants;
-
 	const uniforms: CombinedRawFinalInputUniforms = {
 		cityCount: state.cityCount,
 		azimuthSampleCount,
@@ -141,23 +134,27 @@ async function computeConesGeometry(
 		projectionEndSettings: input.projectionEndSettings,
 	};
 
-	const coneIntersections = await gpuEngine.dispatchConeIntersections(
+	const coneIntersections: ConeGpuConeIntersectionsOutput = await gpuEngine.dispatchConeIntersections(
 		cityMatrices,
-		rawConeRimEcef,
+		rawCones,
 		state.staticTown.overlapCandidates,
 		state.staticTown.overlapCandidateCounts,
-		compactPairInvariants,
 		{
 			stabilityLimit,
+			mode: 'native',
 		},
 	);
+	if (coneIntersections.kind !== 'native') {
+		throw new Error('Cone pipeline expected native cone-intersections output');
+	}
 
-	return gpuEngine.dispatchCombinedRawFinal(
-		rawConeRimEcef,
+	return gpuEngine.dispatchFinalCones(
+		rawCones,
 		tPays,
-		coneIntersections.tCones,
+		coneIntersections,
 		cityMatrices,
 		uniforms,
+		{ mode: 'native' },
 	);
 }
 
@@ -168,15 +165,15 @@ export function createConePipeline(): ConePipeline {
 	let cachedGpuEngine: ConeGpuEngine | null = null;
 	let cachedIntersectionSignature: string | null = null;
 	let cachedCombinedSignature: string | null = null;
-	let rawConesCache: RawConesCache | null = null;
+	let rawConesCache: RawConesCache<ConeGpuRawConesOutput> | null = null;
 	let rawConesCacheSignature: string | null = null;
 
-	async function ensureStateAsync(preparedDataset: ConePreparedDataset, neighborLimit: number, gpuEngine: ConeGpuEngine): Promise<CachedConeState> {
-		const signature = buildDatasetSignature(preparedDataset, neighborLimit);
+	async function ensureStateAsync(preparedDataset: ConePreparedDataset, neighborLimit: number, sectorCount: number, gpuEngine: ConeGpuEngine): Promise<CachedConeState> {
+		const signature = buildDatasetSignature(preparedDataset, sectorCount, neighborLimit);
 		if (cachedState && cachedState.signature === signature) {
 			return cachedState;
 		}
-		cachedState = await buildConeState(preparedDataset, neighborLimit, gpuEngine);
+		cachedState = await buildConeState(preparedDataset, neighborLimit, sectorCount, gpuEngine);
 		return cachedState;
 	}
 
@@ -204,14 +201,13 @@ export function createConePipeline(): ConePipeline {
 		if (cachedGpuEngine !== gpuEngine || cachedIntersectionSignature !== intersectionSignature) {
 			await gpuEngine.prepareConeIntersections(cityCount, azimuthSampleCount, neighborLimit, {
 				stabilityLimit,
-				algorithmMode: 1,
 			});
 			cachedIntersectionSignature = intersectionSignature;
 		}
 
 		const combinedSignature = [gpuEngine.profile, cityCount, azimuthSampleCount].join('|');
 		if (cachedGpuEngine !== gpuEngine || cachedCombinedSignature !== combinedSignature) {
-			await gpuEngine.prepareCombinedRawFinal(cityCount, azimuthSampleCount);
+			await gpuEngine.prepareFinalCones(cityCount, azimuthSampleCount);
 			cachedCombinedSignature = combinedSignature;
 		}
 
@@ -224,16 +220,17 @@ export function createConePipeline(): ConePipeline {
 	): Promise<ConePipelineOutput> {
 		const { preparedDataset, year, angularPrecisionDeg } = input;
 		const neighborLimit = input.neighborLimit ?? 64;
+		const sectorCount = input.sectorCount ?? 12;
 		const stabilityLimit = input.stabilityLimit ?? 32;
 		const attenuationRadians = input.attenuationRadians ?? 0.2617993878;
 		if (!gpuEngine) {
-			return { finalConeGeometry: new Float32Array(0), finalConeUvs: new Float32Array(0) };
+			return { kind: 'float32', finalConeGeometry: new Float32Array(0), finalConeUvs: new Float32Array(0) };
 		}
 
-		const state = await ensureStateAsync(preparedDataset, neighborLimit, gpuEngine);
-		await gpuEngine.setStaticTownPrecompute(state.staticTown, state.compactPairInvariants);
+		const state = await ensureStateAsync(preparedDataset, neighborLimit, sectorCount, gpuEngine);
+		await gpuEngine.setStaticTownPrecompute(state.staticTown);
 		const cities = preparedDataset.cities;
-		if (cities.length === 0) return { finalConeGeometry: new Float32Array(0), finalConeUvs: new Float32Array(0) };
+		if (cities.length === 0) return { kind: 'float32', finalConeGeometry: new Float32Array(0), finalConeUvs: new Float32Array(0) };
 
 		if (!state.annualDynamicTown.has(year)) {
 			throw new Error(`Cone pipeline has no dynamic-town data for year ${year}.`);
@@ -249,18 +246,24 @@ export function createConePipeline(): ConePipeline {
 		);
 		if (!rawConesCache || rawConesCacheSignature !== rawConesSignature) {
 			rawConesCache?.dispose();
-			rawConesCache = createRawConesCache(async (cacheYear: number): Promise<RawConePrecompute> => {
+			rawConesCache = createRawConesCache<ConeGpuRawConesOutput>(async (cacheYear: number): Promise<ConeGpuRawConesOutput> => {
 				const cachedDynamicTown = state.annualDynamicTown.get(cacheYear);
 				if (!cachedDynamicTown) {
 					throw new Error(`Cone pipeline has no dynamic-town data for year ${cacheYear}.`);
 				}
 				await gpuEngine.prepareRawCones(cityCount, azimuthSampleCount);
-				return gpuEngine.dispatchRawCones(
-					state.staticTown,
-					cachedDynamicTown,
-					MAX_CONE_LENGTH_METERS,
-					attenuationRadians,
-				);
+			const rawCones = await gpuEngine.dispatchRawCones(
+				state.staticTown,
+				cachedDynamicTown,
+				MAX_CONE_LENGTH_METERS,
+				state.annualEdgeSamples.get(cacheYear)?.cones,
+				attenuationRadians,
+				{ mode: 'native' },
+			);
+				if (rawCones.kind !== 'native') {
+					throw new Error('Cone pipeline expected native raw-cones output');
+				}
+				return rawCones;
 			});
 			rawConesCacheSignature = rawConesSignature;
 			rawConesCache.schedule(preparedDataset.yearValues);
@@ -269,7 +272,7 @@ export function createConePipeline(): ConePipeline {
 		if (!rawConesWasCached) {
 			input.onRawConesPendingChange?.(true);
 		}
-		let rawCones: RawConePrecompute;
+		let rawCones: ConeGpuRawConesOutput;
 		try {
 			rawCones = await rawConesCache.get(year);
 		} finally {
@@ -279,7 +282,7 @@ export function createConePipeline(): ConePipeline {
 		}
 
 		if (cityCount <= 0 || azimuthSampleCount <= 0) {
-			return { finalConeGeometry: new Float32Array(0), finalConeUvs: new Float32Array(0) };
+			return { kind: 'float32', finalConeGeometry: new Float32Array(0), finalConeUvs: new Float32Array(0) };
 		}
 
 		if (gpuEngine) {
@@ -291,10 +294,10 @@ export function createConePipeline(): ConePipeline {
 			state,
 			azimuthSampleCount,
 			gpuEngine,
-			rawCones.rawConeRimEcef,
+			rawCones,
 		);
 
-		return { finalConeGeometry: result.finalConeGeometry, finalConeUvs: result.finalConeUvs };
+		return result;
 	}
 
 	function dispose(): void {

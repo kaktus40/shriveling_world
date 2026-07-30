@@ -33,14 +33,14 @@ Le benchmark est structuré en trois phases.
 **Config Fixe** : `{ neighborLimit: 32, year: 2000, coneLengthMeters: 4_000_000, stabilityLimit: 32 }`.
 
 #### Séquence de calcul et contrats de données :
-L'implémentation doit suivre strictement cet ordre. Chaque étape GPU doit être comparée à la sortie de l'autre backend GPU disponible, ou validée par une fixture de test dédiée quand aucun oracle runtime n'existe.
+L'implémentation doit suivre strictement cet ordre. Chaque étape GPU doit être comparée à la sortie du backend runtime bidirectionnel, ou validée par une fixture de test dédiée quand aucun oracle runtime n'existe.
 
 | Étape | Référence | Entrée GPU | Sortie GPU (Buffer) | Attendu |
 | :--- | :--- | :--- | :--- | :--- |
 | **1. Static Town** | `computeStaticTownPrecomputeWithWebGpu` / `computeStaticTownPrecomputeWithWebGl2` | Dataset | `cityNed2EcefMatrices`, `overlapCandidates` | N/A (Input GPU) |
-| **2. Dynamic Town** | `computeDynamicTownPrecompute` | StaticTown + timeline | `citiesDict`, `cityLinks` | N/A (Input GPU) |
+| **2. Dynamic Town** | `computeDynamicTownPrecompute` | StaticTown + timeline | `roadAlpha`, `terrestrialLinks`, `cityLinkRanges` | N/A (Input GPU) |
 | **3. Raw Cones** | Fixture de test | Static + Dynamic | `rawConeRimEcef` (Float32) | Cohérence WebGL2/WebGPU |
-| **4. Intersections** | Backend GPU opposé | Static + RawRim | `tCones` (Float32) | Cohérence WebGL2/WebGPU |
+| **4. Intersections** | Benchmark-only exhaustive reference | Static + RawRim | `tCones` (Float32) | Cohérence WebGL2/WebGPU et comparaison de référence |
 | **5. Final Cones** | Backend GPU opposé | tCones + RawRim + Static | `finalConeGeometry` (Float32) | Cohérence WebGL2/WebGPU |
 
 **Règle de Cohérence** : 
@@ -72,8 +72,8 @@ Le développeur doit reprendre les fonctions suivantes sans les modifier pour ga
 
 ### 📁 Références de précompute
 - **Static Town** : `src/lib/compute/backends/static-town-runtime.ts` $\rightarrow$ `computeStaticTownPrecomputeWithWebGpu()` / `computeStaticTownPrecomputeWithWebGl2()`
-- **Dynamic Town** : `src/lib/domain/precompute/dynamic-town-cpu.ts` $\rightarrow$ `computeDynamicTownPrecompute()`
-- **Final Cones** : `src/lib/domain/precompute/final-cones-cpu.ts` $\rightarrow$ `computeFinalConesPrecomputeCpu()`
+- **Dynamic Town** : `src/lib/domain/precompute/dynamic-town.ts` $\rightarrow$ `computeDynamicTownPrecompute()`
+- **Final Cones** : `src/lib/application/app/cone-finalization.ts` + `src/lib/compute/backends/webgpu-cone.ts` + `src/lib/compute/backends/webgl2-cone.ts` $\rightarrow$ `computeCones()` / `dispatchFinalCones()`
 
 ### 📁 Kernels GPU (L'implémentation à tester)
 - **Raw Cones** : `src/lib/compute/kernels/raw-cones/` (WGSL / GLSL)

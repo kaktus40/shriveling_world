@@ -1,12 +1,12 @@
 import type { RawConePrecompute } from '$lib/domain/precompute';
 
 type TaskScheduler = (task: () => void) => void;
-type RawConeCompute = (year: number) => Promise<RawConePrecompute>;
+type CacheCompute<T> = (year: number) => Promise<T>;
 
-interface PendingEntry {
-  readonly promise: Promise<RawConePrecompute>;
-  resolve(value: RawConePrecompute): void;
-  reject(reason: unknown): void;
+interface PendingEntry<T> {
+	readonly promise: Promise<T>;
+	resolve(value: T): void;
+	reject(reason: unknown): void;
 }
 
 function defaultScheduleTask(task: () => void): void {
@@ -30,20 +30,20 @@ function uniqueYears(years: readonly number[]): number[] {
 	return result;
 }
 
-/** CPU-resident cache for yearly raw-cone precomputes. */
-export interface RawConesCache {
+/** Cache for yearly raw-cone outputs. */
+export interface RawConesCache<T = RawConePrecompute> {
 	schedule(years: readonly number[]): void;
 	has(year: number): boolean;
-	get(year: number): Promise<RawConePrecompute>;
+	get(year: number): Promise<T>;
 	dispose(): void;
 }
 
-export function createRawConesCache(
-	compute: RawConeCompute,
+export function createRawConesCache<T = RawConePrecompute>(
+	compute: CacheCompute<T>,
 	scheduleTask: TaskScheduler = defaultScheduleTask,
-): RawConesCache {
-	const cache = new Map<number, RawConePrecompute>();
-	const pending = new Map<number, PendingEntry>();
+): RawConesCache<T> {
+  const cache = new Map<number, T>();
+  const pending = new Map<number, PendingEntry<T>>();
 	let idleYears: number[] = [];
 	let idleIndex = 0;
 	let priorityYear: number | null = null;
@@ -52,23 +52,23 @@ export function createRawConesCache(
 	let disposed = false;
 	let generation = 0;
 
-	function ensurePending(year: number): PendingEntry {
+	function ensurePending(year: number): PendingEntry<T> {
 		const existing = pending.get(year);
 		if (existing) {
 			return existing;
 		}
-		let resolve!: (value: RawConePrecompute) => void;
+		let resolve!: (value: T) => void;
 		let reject!: (reason: unknown) => void;
-		const promise = new Promise<RawConePrecompute>((res, rej) => {
+		const promise = new Promise<T>((res, rej) => {
 			resolve = res;
 			reject = rej;
 		});
-		const entry: PendingEntry = { promise, resolve, reject };
+		const entry: PendingEntry<T> = { promise, resolve, reject };
 		pending.set(year, entry);
 		return entry;
 	}
 
-	function resolvePending(year: number, value: RawConePrecompute): void {
+	function resolvePending(year: number, value: T): void {
 		const entry = pending.get(year);
 		entry?.resolve(value);
 		pending.delete(year);
@@ -164,7 +164,7 @@ export function createRawConesCache(
 		kick();
 	}
 
-	function get(year: number): Promise<RawConePrecompute> {
+	function get(year: number): Promise<T> {
 		if (disposed) {
 			return Promise.reject(new Error('Raw-cones cache has been disposed'));
 		}
@@ -174,12 +174,12 @@ export function createRawConesCache(
 		}
 		const pendingEntry = pending.get(year);
 		if (pendingEntry) {
-			return pendingEntry.promise;
+			return pendingEntry.promise as Promise<T>;
 		}
 		const createdPendingEntry = ensurePending(year);
 		priorityYear = year;
 		kick();
-		return createdPendingEntry.promise;
+		return createdPendingEntry.promise as Promise<T>;
 	}
 
 	function has(year: number): boolean {

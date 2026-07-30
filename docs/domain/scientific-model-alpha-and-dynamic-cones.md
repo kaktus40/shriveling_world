@@ -71,6 +71,16 @@ La monotonie fondamentale est:
 speedA > speedB  =>  alphaA < alphaB
 ```
 
+## Note De Conformite Article -> Docs -> Runtime
+
+- L'article fixe `alpha = atan(sqrt((maximumSpeed / ambientSpeed)^2 - 1))` comme relation canonique.
+- `Road` est la vitesse terrestre de base et la borne inférieure scientifique du modèle.
+- Tout mode terrestre plus lent que `Road` doit etre signale puis clamped avant calcul.
+- Les liaisons aeriennes courtes utilisent la loi lineaire sous `2000 km`.
+- Les courbes utilisent les points de controle `[A, P, Q, B]` et la variable `theta`.
+- `modelledSpeedKph` est une vitesse intermediaire de calcul; `speedRatio` est une grandeur derivee.
+- Le runtime GPU doit consommer des buffers compacts, pas des atlas pairwise densse exposés brut.
+
 ### MaximumSpeed Et RoadAlpha
 
 `maximumSpeed` est calcule pour chaque annee parmi les modes disponibles. Un
@@ -143,7 +153,7 @@ sources de verite. Il ne doit pas etre reproduit dans la migration.
 
 ### Loi Directionnelle Retenue Pour Le Cone Complexe
 
-La reference CPU reprend l'intention du bloc commente de
+La reference de calcul historique reprend l'intention du bloc commente de
 `toBabylon/src/application/cone/shaders/rawCones.frag`.
 
 Pour chaque couple `(ville, azimut echantillonne)`:
@@ -164,7 +174,7 @@ avec un retour progressif vers Road. Ce comportement historique est maintenant
 caracterise par les tests et reproduit par les profils WebGL2 et WebGPU.
 
 Les comparaisons aux bornes utilisent
-`FLOAT32_ANGULAR_EPSILON_RADIANS = 1e-6` afin que la reference CPU reste
+`FLOAT32_ANGULAR_EPSILON_RADIANS = 1e-6` afin que la reference de calcul reste
 compatible avec la precision attendue des shaders Float32, notamment au
 passage `0/2 PI`.
 
@@ -184,14 +194,14 @@ Le vecteur local est ensuite transforme en ECEF metres par la matrice
 le bord du cone. Le sommet n'est pas duplique puisqu'il est deja disponible
 dans la colonne de translation de la matrice NED vers ECEF.
 
- Les profils WebGL2 et WebGPU consomment le meme contrat compact que la reference CPU:
- `roadAlpha`, `cityLinkOffsets`, `cityLinkCounts` et `terrestrialLinks`. Les preuves e2e comparent les sorties
- raw-cones GPU a la reference CPU, y compris le passage circulaire `0/2 PI` et le cas
+ Les profils WebGL2 et WebGPU consomment le meme contrat compact que la reference de calcul:
+ `roadAlpha`, `terrestrialLinks` et `cityLinkRanges`. Les preuves e2e comparent les sorties
+ raw-cones GPU a la reference de calcul, y compris le passage circulaire `0/2 PI` et le cas
 d'une ville sans lien.
 
 Schéma:
 
-![Reference CPU des cones bruts](diagrams/precompute/09-raw-cone-cpu-reference.png)
+![Reference de calcul des cones bruts](diagrams/precompute/09-raw-cone-cpu-reference.png)
 
 ## Courbes Reliant Deux Villes
 
@@ -224,14 +234,17 @@ La geometrie finale de la courbe depend ensuite:
 Les courbes ne definissent pas directement l'alpha local du cone lorsqu'elles
 representent un mode non terrestre.
 
-Le prerequis scientifique annuel des courbes est produit par
-`computeScientificCurvePrecomputeForYearCpu`:
+Le prerequis scientifique annuel des courbes est produit par la passe
+de precompute annuelle des courbes:
 
-- lit les controles `[A, P, Q, B]` depuis `cityPairCurveControlsEcef`;
+- reconstruit les controles `[A, P, Q, B]` a partir des villes et du dataset prepare;
 - conserve `theta` pour chaque arête active;
 - calcule `modelledSpeedKph` avec la fonction historique `getModelledSpeed`;
 - calcule `speedRatio = (maxSpeedPerYear[year] * theta) / (2 * modelledSpeed)`;
 - respecte `eYearBegin` / `eYearEnd`.
+
+Dans le contrat actuel, les controles `[A, P, Q, B]` sont reconstruits a partir
+des villes et du dataset prepare, sans atlas pairwise dense expose au runtime.
 
 La vitesse modelisee suit le comportement historique:
 
@@ -271,7 +284,7 @@ Pour chaque annee du span historique:
 4. Ignorer les arêtes inactives pendant l'annee.
 5. Ignorer les modes non terrestres pour la deformation des cones.
 6. Emettre les deux directions de l'arête.
-7. Recuperer l'azimut depuis `cityPairInvariants`.
+7. Recuperer l'azimut directement depuis les matrices NED/ECEF des villes.
 8. Regrouper les influences par `(originCityIndex, destinationCityIndex)`.
 9. Conserver le minimum alpha pour chaque destination.
 10. Les vitesses terrestres plus lentes que Road ont deja ete signalees et
@@ -286,18 +299,20 @@ Le format cible reprend la distinction `toBabylon`:
 
 - `roadAlpha` est un scalaire annuel issu du mode `Road`;
 - `terrestrialLinks` est un tableau compact de paires `(azimuthRadians, alphaRadians)`;
-- `cityLinkOffsets` et `cityLinkCounts` décrivent les tranches par ville selon le contrat exposé.
+- `cityLinkRanges` est le contrat GPU final, au format `Uint32Array` stride 2 `(offset, count)`;
+- `cityLinkOffsets` et `cityLinkCounts` restent une représentation interne de construction ou de test.
 
 ```ts
 interface DynamicTownPrecompute {
   year: number;
   roadAlpha: number;
 
-  // Per-city start indices into terrestrialLinks.
-  cityLinkOffsets: Uint32Array;
+  // Per-city compact ranges into terrestrialLinks, stride 2: (offset, count).
+  cityLinkRanges: Uint32Array;
 
-  // Per-city number of consecutive (azimuthRadians, alphaRadians) pairs.
-  cityLinkCounts: Uint32Array;
+  // Construction-only helpers retained for validation and intermediate assembly.
+  cityLinkOffsets?: Uint32Array;
+  cityLinkCounts?: Uint32Array;
 
   // Interleaved (azimuthRadians, alphaRadians) pairs.
   terrestrialLinks: Float32Array;
@@ -309,8 +324,8 @@ interface DynamicTownPrecompute {
 Lecture d'une liste:
 
 ```ts
-const first = cityLinkOffsets[cityIndex];
-const count = cityLinkCounts[cityIndex];
+const first = cityLinkRanges[cityIndex * 2];
+const count = cityLinkRanges[cityIndex * 2 + 1];
 
 if (count > 0) {
   for (let index = first; index < first + count; index += 1) {
@@ -326,13 +341,13 @@ requêtes, interactions et futures evolutions algorithmiques.
 ## Etat De L'Implementation De Reference
 
  Le chemin de reference est implemente dans
- `src/lib/domain/precompute/dynamic-town-cpu.ts`.
+  `src/lib/domain/precompute/dynamic-town.ts`.
 
 - `computeScientificTimeline` produit les vitesses/alphas annuels, signale les
   modes terrestres plus lents que Road et les clamp a la vitesse Road;
-- `computeScientificDynamicTownPrecomputeForYearCpu` produit le paquet annuel
-  scientifique a partir du merge relationnel et de la timeline, puis expose les
-  bornes par ville pour le contrat GPU;
+- `computeDynamicTownPrecompute` produit le paquet annuel scientifique a partir
+  du merge relationnel et de la timeline, puis expose les bornes par ville pour
+  le contrat GPU;
 - les arêtes scientifiques actives sont parcourues une seule fois par annee et
   emettent les deux sens;
 - les modes non terrestres sont exclus des liens de cone;
@@ -347,7 +362,7 @@ et WebGPU.
 
  La passe suivante est maintenant test-only, via la fixture `tests/helpers/raw-cone-fixture.ts`:
 
-- `computeConeAlphaSamplesCpu` selectionne les alphas directionnels;
+- `computeConeAlphaSamples` selectionne les alphas directionnels;
 - les formes `road`, `fastest-terrestrial` et `complex` partagent le meme
   contrat;
 - `RawConeRimView` expose un echantillon sans recopier les buffers;
@@ -363,8 +378,8 @@ Cela cree des lectures hors plage logique et des trous entre villes. Le bug est
 masque dans `toBabylon` car le bloc consommant les liens est commente dans
 `rawCones.frag`.
 
-La migration garde le nommage compact `cityLinkOffsets` / `cityLinkCounts` / `terrestrialLinks`, mais corrige
-explicitement la représentation par ville:
+ La migration garde les noms internes `cityLinkOffsets` / `cityLinkCounts` pour l'assemblage,
+ mais publie explicitement la représentation par ville via `cityLinkRanges` et `terrestrialLinks`:
 
 ```ts
 offset = cursor;

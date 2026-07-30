@@ -487,15 +487,15 @@
 		issueGroups={shellController?.groupLoadingIssues(loadingIssues) ?? []}
 		dataTestId="dataset-loading-modal"
 	/>
-	<AppDatasetSummaryModal
-		open={summaryOpen}
-		summary={datasetSummary}
-		title="Dataset summary"
-		dataTestId="dataset-summary-modal"
-		onClose={() => {
-			summaryOpen = false;
-		}}
-	/>
+		<AppDatasetSummaryModal
+			open={summaryOpen}
+			summary={datasetSummary}
+			title="Dataset summary"
+			dataTestId="dataset-summary-modal"
+			onClose={() => {
+				summaryOpen = false;
+			}}
+		/>
 </main>
 
 <style>

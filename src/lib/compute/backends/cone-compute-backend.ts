@@ -1,7 +1,8 @@
 import type { CombinedRawFinalInputUniforms } from '../shared/final-cone-geometry';
-import type { RawConePrecompute } from '$lib/domain/precompute';
+import type { RawConePrecompute, AnnualEdgeConeSamples } from '$lib/domain/precompute';
 import type { DynamicTownPrecompute, StaticTownPrecompute } from '$lib/domain/precompute';
 import type { PreparedDataset } from '$lib/domain/data';
+import type { BindableBuffer } from './types';
 
 export interface TpaysDispatchInput {
 	readonly preparedDataset: PreparedDataset;
@@ -12,12 +13,37 @@ export interface TpaysDispatchInput {
 	readonly azimuthSampleCount: number;
 }
 
-export interface ConeGpuOutput {
+export interface ConeGpuFloat32Output {
+	readonly kind: 'float32';
 	readonly finalConeGeometry: Float32Array;
 	readonly finalConeUvs: Float32Array;
 }
 
-export interface ConeGpuConeIntersectionsOutput {
+export interface ConeGpuNativeOutput {
+	readonly kind: 'native';
+	readonly finalConeGeometry: Extract<BindableBuffer, { readonly kind: 'native' }>;
+	readonly finalConeUvs: Extract<BindableBuffer, { readonly kind: 'native' }>;
+}
+
+export type ConeGpuOutput = ConeGpuFloat32Output | ConeGpuNativeOutput;
+
+export type NativeConeRimHandle = Extract<BindableBuffer, { readonly kind: 'native' }> | WebGLTexture;
+
+export type NativeConeTConesHandle = Extract<BindableBuffer, { readonly kind: 'native' }>;
+
+export interface ConeGpuRawConesReadbackOutput extends RawConePrecompute {
+	readonly kind: 'readback';
+}
+
+export interface ConeGpuRawConesNativeOutput extends Omit<RawConePrecompute, 'rawConeRimEcef'> {
+	readonly kind: 'native';
+	readonly rawConeRimEcef: NativeConeRimHandle;
+}
+
+export type ConeGpuRawConesOutput = ConeGpuRawConesReadbackOutput | ConeGpuRawConesNativeOutput;
+
+export interface ConeGpuConeIntersectionsReadbackOutput {
+	readonly kind: 'readback';
 	readonly tCones: Float32Array;
 	readonly rawConeRimEcef: Float32Array;
 	winningNeighborCityIndexes?: Uint32Array;
@@ -25,18 +51,32 @@ export interface ConeGpuConeIntersectionsOutput {
 	testedFaceCounts?: Uint32Array;
 }
 
+export interface ConeGpuConeIntersectionsNativeOutput {
+	readonly kind: 'native';
+	readonly tCones: NativeConeTConesHandle;
+	readonly rawConeRimEcef?: NativeConeRimHandle;
+	winningNeighborCityIndexes?: Uint32Array;
+	winningFaceIndexes?: Uint32Array;
+	testedFaceCounts?: Uint32Array;
+}
+
+export type ConeGpuConeIntersectionsOutput = ConeGpuConeIntersectionsReadbackOutput | ConeGpuConeIntersectionsNativeOutput;
+
 export type ConeIntersectionAlgorithmMode = 0 | 1;
 
 export interface ConeIntersectionDispatchOptions {
     readonly includeDebugMetadata?: boolean;
     readonly stabilityLimit?: number;
     readonly algorithmMode?: ConeIntersectionAlgorithmMode;
+    readonly mode?: ComputeOutputMode;
 }
 
-export interface ConeGpuEngine {
-	readonly profile: 'webgpu' | 'webgl2';
-	setStaticTownPrecompute(staticTown: StaticTownPrecompute, compactPairInvariants?: Float32Array): Promise<void>;
-	// algorithmMode: 0 = bidirectional (default), 1 = exhaustive
+export type ComputeOutputMode = 'native' | 'readback';
+
+	export interface ConeGpuEngine {
+		readonly profile: 'webgpu' | 'webgl2';
+		setStaticTownPrecompute(staticTown: StaticTownPrecompute): Promise<void>;
+	// algorithmMode: 0 = bidirectional (runtime default), 1 = exhaustive (benchmark-only)
 
 	// ── Raw cones (GPU resident buffer shared by later stages) ────────────────
 	computeStaticTown(
@@ -54,25 +94,26 @@ export interface ConeGpuEngine {
 		staticTown: StaticTownPrecompute,
 		dynamicTown: DynamicTownPrecompute,
 		coneLengthMeters: number,
+		annualConeSamples?: AnnualEdgeConeSamples,
 		attenuationRadians?: number,
-		options?: { readonly readback?: boolean },
-	): Promise<RawConePrecompute>;
+		options?: { readonly mode?: ComputeOutputMode },
+	): Promise<ConeGpuRawConesOutput>;
 
 	dispatchTpays(input: TpaysDispatchInput): Promise<Float32Array>;
 
 	// ── Combined raw+final (T3: restriction + projection + UVs in one dispatch) ──
-	prepareCombinedRawFinal(
+	prepareFinalCones(
 		cityCount: number,
 		azimuthSampleCount: number,
 	): Promise<void>;
 
-	dispatchCombinedRawFinal(
-		rawRimEcef: Float32Array | undefined,
+	dispatchFinalCones(
+		rawRimEcef: Float32Array | ConeGpuRawConesOutput | undefined,
 		tPays: Float32Array,
-		tCones: Float32Array,
+		tCones: Float32Array | ConeGpuConeIntersectionsOutput,
 		cityMatrices: Float32Array,
 		uniforms: CombinedRawFinalInputUniforms,
-		options?: { readonly readback?: boolean },
+		options?: { readonly mode?: ComputeOutputMode },
 	): Promise<ConeGpuOutput>;
 
 	// ── Cone intersections ───────────────────────────────────────
@@ -83,14 +124,13 @@ export interface ConeGpuEngine {
 		options?: ConeIntersectionDispatchOptions,
 	): Promise<void>;
 
-	dispatchConeIntersections(
-		cityMatrices: Float32Array,
-		rawRimEcef: Float32Array | undefined,
-		overlapCandidates: Uint32Array,
-		overlapCandidateCounts: Uint32Array,
-		cityPairInvariants: Float32Array,
-		options?: ConeIntersectionDispatchOptions & { readonly readback?: boolean },
-	): Promise<ConeGpuConeIntersectionsOutput>;
+		dispatchConeIntersections(
+			cityMatrices: Float32Array,
+			rawRimEcef: Float32Array | ConeGpuRawConesOutput | undefined,
+			overlapCandidates: Uint32Array,
+			overlapCandidateCounts: Uint32Array,
+			options?: ConeIntersectionDispatchOptions,
+		): Promise<ConeGpuConeIntersectionsOutput>;
 
 	dispose(): void;
 }

@@ -3,6 +3,7 @@ import type {
 	FinalConeRestrictionMode,
 } from '$lib/domain/precompute';
 import type { ConeGpuEngine } from '$lib/compute/backends/cone-compute-backend';
+import type { ConeGpuOutput } from '$lib/compute/backends/cone-compute-backend';
 import type { AppProjectionMode, ProjectionSettings } from '$lib/application/app/projection';
 
 /** Input contract for the cone pipeline orchestrator. */
@@ -11,6 +12,7 @@ export interface ConePipelineInput {
 	readonly year: number;
 	readonly angularPrecisionDeg: number;
 	readonly neighborLimit?: number;
+	readonly sectorCount?: number;
 	readonly restrictionMode: FinalConeRestrictionMode;
 	readonly coneLengthMeters: number;
 	readonly userScale: number;
@@ -24,11 +26,8 @@ export interface ConePipelineInput {
 	readonly onRawConesPendingChange?: (pending: boolean) => void;
 }
 
-/** Raw Float32Array output from the cone pipeline (pre-descriptor). */
-export interface ConePipelineOutput {
-	readonly finalConeGeometry: Float32Array;
-	readonly finalConeUvs: Float32Array;
-}
+/** Raw output from the cone pipeline before descriptor conversion. */
+export type ConePipelineOutput = ConeGpuOutput;
 
 /** Public API of the cone pipeline orchestrator. */
 export interface ConePipeline {

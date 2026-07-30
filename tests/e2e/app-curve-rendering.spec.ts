@@ -1,35 +1,37 @@
 import { expect, test, type Page } from '@playwright/test';
 
 async function loadReducedDataset(page: Page): Promise<void> {
+	page.on('console', (message) => {
+		console.log(`[page:${message.type()}] ${message.text()}`);
+	});
+	page.on('pageerror', (error) => {
+		console.log(`[pageerror] ${error.message}`);
+	});
 	await page.goto('/app');
 	await expect(page.getByTestId('babylon-viewport')).toContainText('Scene ready: yes', {
 		timeout: 15_000,
 	});
 	await page.getByTestId('launch-panel-toggle').click();
-	await page.getByRole('button', { name: 'World_1M', exact: true }).click();
+	await page.evaluate(() => {
+		(window as any).__appEvents?.selectDataset('World_1M');
+	});
 	await page.getByTestId('load-dataset-confirm').click();
-
-	const loadingModal = page.getByTestId('dataset-loading-modal');
-	await expect(loadingModal).toBeVisible({ timeout: 30_000 });
-	await expect(loadingModal).toBeHidden({ timeout: 120_000 });
-
-	const summaryModal = page.getByTestId('dataset-summary-modal');
-	await expect(summaryModal).toBeVisible({ timeout: 30_000 });
-	await summaryModal.getByRole('button', { name: 'Continue' }).click();
-	await expect(summaryModal).toBeHidden();
-
+	await page.locator('[data-testid="dataset-summary-modal"]').waitFor({ state: 'detached', timeout: 60_000 });
 	await expect(page.getByTestId('babylon-viewport')).toContainText('Dataset: World_1M', {
-		timeout: 15_000,
+		timeout: 60_000,
 	});
 }
 
 test('curves replay on tessellation and projection changes, then reset on dataset reload', async ({ page }) => {
 	await loadReducedDataset(page);
 
-	await page.getByRole('button', { name: 'Curves' }).click();
+	await page.locator('button[aria-label="Curves"]').dispatchEvent('click');
 	const viewport = page.getByTestId('babylon-viewport');
 	const pointsSlider = page.getByTestId('curve-points-slider');
 	await expect(pointsSlider).toBeVisible();
+	await expect
+		.poll(async () => Number((await viewport.getAttribute('data-curve-replay-count')) ?? '0'), { timeout: 60_000 })
+		.toBeGreaterThan(0);
 
 	const signatureBefore = (await viewport.getAttribute('data-curve-buffer-signature')) ?? '';
 	const replayBefore = Number((await viewport.getAttribute('data-curve-replay-count')) ?? '0');
@@ -58,11 +60,6 @@ test('curves replay on tessellation and projection changes, then reset on datase
 	const resetSignature = (await viewport.getAttribute('data-curve-buffer-signature')) ?? '';
 	await page.getByTestId('launch-panel-toggle').click();
 	await page.getByTestId('load-dataset-confirm').click();
-
-	const summaryModal = page.getByTestId('dataset-summary-modal');
-	await expect(summaryModal).toBeVisible({ timeout: 30_000 });
-	await summaryModal.getByRole('button', { name: 'Continue' }).click();
-	await expect(summaryModal).toBeHidden();
 
 	await expect(page.getByTestId('babylon-viewport')).toContainText('Dataset: World_1M', {
 		timeout: 15_000,

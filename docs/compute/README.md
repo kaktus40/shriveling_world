@@ -2,14 +2,14 @@
 
 ## TL;DR
 - `compute-framework.md` is the canonical compute architecture overview.
-- It covers the shared contracts and the thin-backend approach.
+- `docs/project/source-code-structure.md` is the navigation companion for code layout.
 
 This directory groups the documentation related to compute stack simplification and mutualization.
 
 Recommended reading order:
 
-1. [Source Code Structure](../project/source-code-structure.md)
-2. [Compute Framework](compute-framework.md)
+1. [Compute Framework](compute-framework.md)
+2. [Source Code Structure](../project/source-code-structure.md)
 
 Related runtime documents:
 

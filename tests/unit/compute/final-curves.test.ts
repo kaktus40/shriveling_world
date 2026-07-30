@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import finalCurvesWebGl2Source from '$lib/compute/kernels/final-curves/webgl2.vert?raw';
 import finalCurvesWebGpuSource from '$lib/compute/kernels/final-curves/webgpu.wgsl?raw';
 import { buildCurveUniformBlock } from '$lib/compute/shared/final-curve-geometry';
+import { WebGpuCurveComputeBackend } from '$lib/compute/backends/curve-compute-backend';
+import { ingestDataset, prepareDataset } from '$lib/domain/data';
 import {
 	clampPointsPerCurve,
 	computeCurveOutputByteLength,
@@ -49,5 +51,23 @@ describe('final-curves kernels', () => {
 		expect(finalCurvesWebGl2Source).toContain('cubicBezier');
 		expect(finalCurvesWebGl2Source).toContain('ecef_to_geographic');
 		expect(finalCurvesWebGl2Source).toContain('project_display');
+	});
+
+	it('keeps curve precompute storage compact at four control points per edge', () => {
+		const prepared = prepareDataset(
+			ingestDataset({
+				datasetKey: 'final-curves-compactness-test',
+				cities: [
+					{ code: 'AAA', name: 'A', latitudeDegrees: 0, longitudeDegrees: 0, yearlyRoadAlphaDegrees: { 2024: 1 } },
+					{ code: 'BBB', name: 'B', latitudeDegrees: 1, longitudeDegrees: 1, yearlyRoadAlphaDegrees: { 2024: 1 } },
+				],
+				edges: [{ originCode: 'AAA', destinationCode: 'BBB' }],
+			}),
+		);
+		const backend = new WebGpuCurveComputeBackend({} as any);
+		const context = backend.prepare({ ...prepared, scientificTimeline: { span: { begin: 2024, end: 2024 }, years: [2024], yearlyData: new Map(), diagnostics: [] } } as never, 2024);
+
+		expect(context?.curveCount).toBe(1);
+		expect(context?.curveControls).toHaveLength(16);
 	});
 });

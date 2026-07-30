@@ -1,6 +1,8 @@
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
+import type { DataBuffer } from '@babylonjs/core/Buffers/dataBuffer';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
@@ -26,6 +28,10 @@ export interface ConeMeshDescriptor {
 	readonly uvs: Float32Array;
 	readonly color: readonly [number, number, number];
 	readonly opacity: number;
+	readonly nativeGeometryBuffer?: DataBuffer;
+	readonly nativeGeometryByteOffset?: number;
+	readonly nativeUvBuffer?: DataBuffer;
+	readonly nativeUvByteOffset?: number;
 }
 
 export interface ConeMeshController {
@@ -68,6 +74,19 @@ function buildConePositions(
 	return positions;
 }
 
+function applyNativeAttributeBuffer(
+	engine: import('@babylonjs/core/Engines/abstractEngine').AbstractEngine,
+	mesh: Mesh,
+	dataBuffer: DataBuffer,
+	kind: string,
+	byteOffset: number,
+	stride: number,
+	size: number,
+): void {
+	const vertexBuffer = new VertexBuffer(engine, dataBuffer, kind, false, undefined, stride, false, byteOffset, size, undefined, false, true);
+	mesh.setVerticesBuffer(vertexBuffer);
+}
+
 interface ConeMeshState {
 	readonly mesh: Mesh;
 	readonly material: StandardMaterial;
@@ -89,7 +108,7 @@ export function createConeMeshController(scene: Scene): ConeMeshController {
 		const { name, azimuthSampleCount, apex, rimPoints, uvs, color, opacity } = descriptor;
 		if (azimuthSampleCount < 3 || rimPoints.length < 3) return;
 		const expectedUvLength = (azimuthSampleCount + 1) * 2;
-		const safeUvs = uvs.length === expectedUvLength ? uvs : new Float32Array(expectedUvLength);
+		const safeUvs = descriptor.nativeUvBuffer ? new Float32Array(expectedUvLength) : (uvs.length === expectedUvLength ? uvs : new Float32Array(expectedUvLength));
 
 		const existing = meshes.get(name);
 		const indices = createConeIndices(azimuthSampleCount);
@@ -101,6 +120,12 @@ export function createConeMeshController(scene: Scene): ConeMeshController {
 			vertexData.indices = Array.from(indices);
 			vertexData.uvs = Array.from(safeUvs);
 			vertexData.applyToMesh(existing.mesh, true);
+			if (descriptor.nativeGeometryBuffer) {
+				applyNativeAttributeBuffer(scene.getEngine(), existing.mesh, descriptor.nativeGeometryBuffer, VertexBuffer.PositionKind, descriptor.nativeGeometryByteOffset ?? 0, 16, 3);
+			}
+			if (descriptor.nativeUvBuffer) {
+				applyNativeAttributeBuffer(scene.getEngine(), existing.mesh, descriptor.nativeUvBuffer, VertexBuffer.UVKind, descriptor.nativeUvByteOffset ?? 0, 8, 2);
+			}
 			existing.mesh.visibility = opacity;
 			existing.mesh.refreshBoundingInfo();
 			return;
@@ -124,6 +149,12 @@ export function createConeMeshController(scene: Scene): ConeMeshController {
 		vertexData.indices = Array.from(indices);
 		vertexData.uvs = Array.from(safeUvs);
 		vertexData.applyToMesh(mesh, false);
+		if (descriptor.nativeGeometryBuffer) {
+			applyNativeAttributeBuffer(scene.getEngine(), mesh, descriptor.nativeGeometryBuffer, VertexBuffer.PositionKind, descriptor.nativeGeometryByteOffset ?? 0, 16, 3);
+		}
+		if (descriptor.nativeUvBuffer) {
+			applyNativeAttributeBuffer(scene.getEngine(), mesh, descriptor.nativeUvBuffer, VertexBuffer.UVKind, descriptor.nativeUvByteOffset ?? 0, 8, 2);
+		}
 
 		const material = new StandardMaterial(`ConeMaterial-${name}`, scene);
 		applyConeMaterial(material, color, opacity);
@@ -167,6 +198,7 @@ export interface ConeLayerBuildDescriptor {
 	readonly preparedDataset: PreparedDatasetWithTimeline;
 	readonly year: number | null;
 	readonly angularPrecisionDeg: number;
+	readonly sectorCount: number;
 	readonly neighborLimit: number;
 	readonly stabilityLimit: number;
 	readonly restrictionMode: FinalConeRestrictionMode;
@@ -313,6 +345,7 @@ export function createConeLayerController(scene: Scene): ConeLayerController {
 				preparedDataset: descriptor.preparedDataset,
 				year: descriptor.year,
 				angularPrecisionDeg: descriptor.angularPrecisionDeg,
+				sectorCount: descriptor.sectorCount,
 				neighborLimit: descriptor.neighborLimit,
 				restrictionMode: descriptor.restrictionMode,
 				coneLengthMeters: descriptor.coneLengthMeters,

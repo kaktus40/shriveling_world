@@ -48,6 +48,7 @@ function midpointOnSphere(
 }
 
 export interface CurveComputeDispatchInput {
+	readonly year: number | null;
 	readonly roadAlpha: number;
 	readonly projectionStart: AppProjectionMode;
 	readonly projectionEnd: AppProjectionMode;
@@ -59,7 +60,6 @@ export interface CurveComputeDispatchInput {
 }
 
 export interface CurveComputeContext {
-	readonly datasetKey: string;
 	readonly curveCount: number;
 	readonly curveControls: Float32Array;
 }
@@ -68,32 +68,66 @@ export type CurveComputeDispatchResult = Float32Array;
 
 export interface CurveComputeKernel {
 	readonly profile: 'webgl2' | 'webgpu';
-	prepare(preparedDataset: PreparedDatasetWithTimeline): CurveComputeContext | null;
+	prepare(preparedDataset: PreparedDatasetWithTimeline, year: number | null): CurveComputeContext | null;
 	dispatch(context: CurveComputeContext, input: CurveComputeDispatchInput): Promise<CurveComputeDispatchResult>;
 	dispose(context: CurveComputeContext): void;
 	disposeResources?(): void;
 }
 
-function buildCompactCurveControls(preparedDataset: PreparedDatasetWithTimeline): Float32Array {
-	const curveControls = new Float32Array(preparedDataset.edges.length * 16);
+function edgeIsActive(edge: { readonly eYearBegin?: number; readonly eYearEnd?: number }, year: number | null): boolean {
+	if (year === null) return true;
+	if (edge.eYearBegin !== undefined && year < edge.eYearBegin) return false;
+	if (edge.eYearEnd !== undefined && year > edge.eYearEnd) return false;
+	return true;
+}
+
+type CurveEdge = {
+	readonly originCityIndex: number;
+	readonly destinationCityIndex: number;
+};
+
+function buildActiveCurveEdges(preparedDataset: PreparedDatasetWithTimeline, year: number | null): CurveEdge[] {
+	if (preparedDataset.scientificDataset) {
+		const terrestrialModeCodes = new Set(
+			preparedDataset.scientificDataset.transportModes.filter((mode) => mode.terrestrial).map((mode) => mode.code),
+		);
+		return preparedDataset.scientificDataset.transportNetwork
+			.filter((edge) => edgeIsActive(edge, year))
+			.filter((edge) => !terrestrialModeCodes.has(edge.transportModeCode))
+			.map((edge) => ({
+				originCityIndex: preparedDataset.cityIndexByCode.get(String(edge.cityCodeOri)) ?? -1,
+				destinationCityIndex: preparedDataset.cityIndexByCode.get(String(edge.cityCodeDes)) ?? -1,
+			}))
+			.filter((edge) => edge.originCityIndex >= 0 && edge.destinationCityIndex >= 0);
+	}
+	return preparedDataset.edges.map((edge) => ({
+		originCityIndex: edge.originCityIndex,
+		destinationCityIndex: edge.destinationCityIndex,
+	}));
+}
+
+function buildCompactCurveControls(preparedDataset: PreparedDatasetWithTimeline, activeEdges: readonly CurveEdge[]): Float32Array {
+	const curveControls = new Float32Array(activeEdges.length * 16);
 	const cityRadius = EARTH_RADIUS_METERS;
-	for (let edgeIndex = 0; edgeIndex < preparedDataset.edges.length; edgeIndex += 1) {
-		const edge = preparedDataset.edges[edgeIndex];
+	for (let edgeIndex = 0; edgeIndex < activeEdges.length; edgeIndex += 1) {
+		const edge = activeEdges[edgeIndex];
 		const controlOffset = edgeIndex * 16;
-		const origin = preparedDataset.cities[edge.originCityIndex];
-		const destination = preparedDataset.cities[edge.destinationCityIndex];
+		const originCityIndex = edge.originCityIndex;
+		const destinationCityIndex = edge.destinationCityIndex;
+		const origin = preparedDataset.cities[originCityIndex];
+		const destination = preparedDataset.cities[destinationCityIndex];
 		if (!origin || !destination) {
 			continue;
 		}
 		const originPosition = sphericalToCartesian(origin.longitudeRadians, origin.latitudeRadians, cityRadius);
 		const destinationPosition = sphericalToCartesian(destination.longitudeRadians, destination.latitudeRadians, cityRadius);
-		const midpoint = edge.originCityIndex === edge.destinationCityIndex
+		const midpoint = originCityIndex === destinationCityIndex
 			? originPosition
 			: midpointOnSphere(originPosition, destinationPosition, originPosition);
-		const pointP = edge.originCityIndex === edge.destinationCityIndex
+		const pointP = originCityIndex === destinationCityIndex
 			? originPosition
 			: midpointOnSphere(originPosition, midpoint, originPosition);
-		const pointQ = edge.originCityIndex === edge.destinationCityIndex
+		const pointQ = originCityIndex === destinationCityIndex
 			? destinationPosition
 			: midpointOnSphere(midpoint, destinationPosition, destinationPosition);
 		curveControls.set([...originPosition, 1, ...pointP, 1, ...pointQ, 1, ...destinationPosition, 1], controlOffset);
@@ -119,14 +153,14 @@ export class WebGpuCurveComputeBackend implements CurveComputeKernel {
 		this.pipelineCache.clear();
 	}
 
-	prepare(preparedDataset: PreparedDatasetWithTimeline): CurveComputeContext | null {
+	prepare(preparedDataset: PreparedDatasetWithTimeline, year: number | null): CurveComputeContext | null {
 		if (preparedDataset.edges.length === 0) {
 			return null;
 		}
-		const curveControls = buildCompactCurveControls(preparedDataset);
+		const activeEdges = buildActiveCurveEdges(preparedDataset, year);
+		const curveControls = buildCompactCurveControls(preparedDataset, activeEdges);
 		return {
-			datasetKey: preparedDataset.datasetKey,
-			curveCount: preparedDataset.edges.length,
+			curveCount: activeEdges.length,
 			curveControls,
 		};
 	}
@@ -202,9 +236,9 @@ export class WebGpuCurveComputeBackend implements CurveComputeKernel {
 				const poll = () => {
 					if (settled) return;
 					if (computeShader.isReady()) { done(); return; }
-					requestAnimationFrame(poll);
+					setTimeout(poll, 0);
 				};
-				requestAnimationFrame(poll);
+				setTimeout(poll, 0);
 			});
 
 		return dispatchPromise
@@ -241,14 +275,14 @@ export class WebGl2CurveComputeBackend implements CurveComputeKernel {
 
 	constructor(private readonly engine: AbstractEngine, private readonly gl: WebGL2RenderingContext) {}
 
-	prepare(preparedDataset: PreparedDatasetWithTimeline): CurveComputeContext | null {
+	prepare(preparedDataset: PreparedDatasetWithTimeline, year: number | null): CurveComputeContext | null {
 		if (preparedDataset.edges.length === 0) {
 			return null;
 		}
+		const activeEdges = buildActiveCurveEdges(preparedDataset, year);
 		return {
-			datasetKey: preparedDataset.datasetKey,
-			curveCount: preparedDataset.edges.length,
-			curveControls: buildCompactCurveControls(preparedDataset),
+			curveCount: activeEdges.length,
+			curveControls: buildCompactCurveControls(preparedDataset, activeEdges),
 		};
 	}
 

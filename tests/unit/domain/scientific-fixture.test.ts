@@ -58,15 +58,16 @@ describe('scientific historical fixture', () => {
 			timeline.years.map((year) => [year, timeline.yearlyData.get(year)?.roadAlpha ?? null]),
 		);
 
-		expect({
-			roadCode: merged.roadCode,
-			span: timeline.span,
-			maxSpeedPerYear,
-			roadAlpha,
-			cityLinks: roundArray(dynamicTown.cityLinks),
-			cityLinkOffsets: Array.from(dynamicTown.cityLinkOffsets),
-			cityLinkCounts: Array.from(dynamicTown.cityLinkCounts),
-		}).toMatchInlineSnapshot(`
+				expect({
+					roadCode: merged.roadCode,
+					span: timeline.span,
+					maxSpeedPerYear,
+					roadAlpha,
+					cityLinkRanges: Array.from(dynamicTown.cityLinkRanges),
+					cityLinkOffsets: Array.from(dynamicTown.cityLinkOffsets ?? []),
+					cityLinkCounts: Array.from(dynamicTown.cityLinkCounts ?? []),
+					terrestrialLinks: roundArray(dynamicTown.terrestrialLinks),
+				}).toMatchInlineSnapshot(`
 			{
 			  "cityLinkCounts": [
 			    2,
@@ -78,15 +79,13 @@ describe('scientific historical fixture', () => {
 			    2,
 			    3,
 			  ],
-			  "cityLinks": [
+			  "cityLinkRanges": [
 			    0,
-			    1.328431,
-			    1.570796,
-			    1.328431,
-			    4.712389,
-			    1.328431,
-			    3.141593,
-			    1.328431,
+			    2,
+			    2,
+			    1,
+			    3,
+			    1,
 			  ],
 			  "maxSpeedPerYear": {
 			    "2000": 500,
@@ -101,6 +100,16 @@ describe('scientific historical fixture', () => {
 			    "begin": 2000,
 			    "end": 2001,
 			  },
+			  "terrestrialLinks": [
+			    0,
+			    1.328431,
+			    1.570796,
+			    1.328431,
+			    4.712389,
+			    1.328431,
+			    3.141593,
+			    1.328431,
+			  ],
 			}
 		`);
 	});
@@ -130,13 +139,17 @@ describe('scientific historical fixture', () => {
 			2000,
 		);
 
-		const { cityLinkOffsets, cityLinkCounts, cityLinks } = dynamicTown;
+		const cityLinkOffsets = dynamicTown.cityLinkOffsets ?? new Uint32Array(0);
+		const cityLinkCounts = dynamicTown.cityLinkCounts ?? new Uint32Array(0);
+		const { cityLinkRanges, terrestrialLinks } = dynamicTown;
 		const totalDeclared = cityLinkCounts.reduce((sum, count) => sum + count, 0);
 
 		// Each link offset points to start of a valid range
 		for (let ci = 0; ci < cityLinkOffsets.length; ci++) {
-			expect(cityLinkOffsets[ci]).toBeLessThanOrEqual(cityLinks.length / 2);
-			expect(cityLinkOffsets[ci] + cityLinkCounts[ci]).toBeLessThanOrEqual(cityLinks.length / 2);
+			expect(cityLinkOffsets[ci]).toBeLessThanOrEqual(terrestrialLinks.length / 2);
+			expect(cityLinkOffsets[ci] + cityLinkCounts[ci]).toBeLessThanOrEqual(terrestrialLinks.length / 2);
+			expect(cityLinkRanges[ci * 2]).toBe(cityLinkOffsets[ci]);
+			expect(cityLinkRanges[ci * 2 + 1]).toBe(cityLinkCounts[ci]);
 		}
 
 		// Total link count consistency

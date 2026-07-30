@@ -1,6 +1,7 @@
-import type { PreparedDataset } from '$lib/domain/data';
-import type { StaticTownPrecompute, StaticTownPrecomputeOptions } from '$lib/domain/precompute';
-import { assembleStaticTownPrecompute } from '$lib/domain/precompute/static-town-assembly';
+import type { PreparedDataset } from '../../src/lib/domain/data/index';
+import { selectOverlapCandidateIndexes } from '../../src/lib/domain/precompute/static-town-selection';
+import { buildNeighborCandidateDataFromMatrices } from '../../src/lib/domain/precompute/static-town-pair-metrics';
+import type { StaticTownPrecompute, StaticTownPrecomputeOptions } from '../../src/lib/domain/precompute/types';
 
 const TWO_PI = Math.PI * 2;
 const EARTH_RADIUS_METERS = 6_371_000;
@@ -24,33 +25,8 @@ function createNedBasis(
 		north: [-sinLatitude * cosLongitude, -sinLatitude * sinLongitude, cosLatitude],
 		east: [-sinLongitude, cosLongitude, 0],
 		down: [-cosLatitude * cosLongitude, -cosLatitude * sinLongitude, -sinLatitude],
-		position: [
-			radius * cosLatitude * cosLongitude,
-			radius * sinLatitude,
-			radius * cosLatitude * sinLongitude,
-		],
+		position: [radius * cosLatitude * cosLongitude, radius * sinLatitude, radius * cosLatitude * sinLongitude],
 	};
-}
-
-function createVector(x: number, y: number, z: number): [number, number, number] {
-	return [x, y, z];
-}
-
-function normalize(vector: [number, number, number]): [number, number, number] {
-	const length = Math.hypot(vector[0], vector[1], vector[2]) || 1;
-	return [vector[0] / length, vector[1] / length, vector[2] / length];
-}
-
-function midpointOnSphere(
-	left: [number, number, number],
-	right: [number, number, number],
-	fallback: [number, number, number],
-): [number, number, number] {
-	const sum = createVector(left[0] + right[0], left[1] + right[1], left[2] + right[2]);
-	const length = Math.hypot(sum[0], sum[1], sum[2]);
-	if (length === 0) return fallback;
-	const unit = normalize(sum);
-	return [unit[0] * EARTH_RADIUS_METERS, unit[1] * EARTH_RADIUS_METERS, unit[2] * EARTH_RADIUS_METERS];
 }
 
 function toNedBasis(longitudeRadians: number, latitudeRadians: number): {
@@ -61,46 +37,13 @@ function toNedBasis(longitudeRadians: number, latitudeRadians: number): {
 } {
 	const basis = createNedBasis(longitudeRadians, latitudeRadians, EARTH_RADIUS_METERS);
 	return {
-		north: normalize(createVector(...basis.north)),
-		east: normalize(createVector(...basis.east)),
-		down: normalize(createVector(...basis.down)),
+		north: basis.north,
+		east: basis.east,
+		down: basis.down,
 		position: basis.position,
 	};
 }
 
-function angularDistanceRadians(
-	originLatitudeRadians: number,
-	originLongitudeRadians: number,
-	destinationLatitudeRadians: number,
-	destinationLongitudeRadians: number,
-): number {
-	const deltaLongitude = destinationLongitudeRadians - originLongitudeRadians;
-	const sinOriginLatitude = Math.sin(originLatitudeRadians);
-	const sinDestinationLatitude = Math.sin(destinationLatitudeRadians);
-	const cosOriginLatitude = Math.cos(originLatitudeRadians);
-	const cosDestinationLatitude = Math.cos(destinationLatitudeRadians);
-	const centralAngle =
-		sinOriginLatitude * sinDestinationLatitude +
-		cosOriginLatitude * cosDestinationLatitude * Math.cos(deltaLongitude);
-	return Math.acos(Math.min(1, Math.max(-1, centralAngle)));
-}
-
-function azimuthRadians(
-	originLatitudeRadians: number,
-	originLongitudeRadians: number,
-	destinationLatitudeRadians: number,
-	destinationLongitudeRadians: number,
-): number {
-	const deltaLongitude = destinationLongitudeRadians - originLongitudeRadians;
-	const y = Math.sin(deltaLongitude) * Math.cos(destinationLatitudeRadians);
-	const x =
-		Math.cos(originLatitudeRadians) * Math.sin(destinationLatitudeRadians) -
-		Math.sin(originLatitudeRadians) * Math.cos(destinationLatitudeRadians) * Math.cos(deltaLongitude);
-	const angle = Math.atan2(y, x);
-	return angle >= 0 ? angle : angle + TWO_PI;
-}
-
-/** Test-only CPU oracle for static-town invariants. */
 export function computeStaticTownPrecomputeOracle(
 	preparedDataset: PreparedDataset,
 	options: StaticTownPrecomputeOptions,
@@ -108,9 +51,6 @@ export function computeStaticTownPrecomputeOracle(
 	const { cities } = preparedDataset;
 	const cityCount = cities.length;
 	const cityNed2EcefMatrices = new Float32Array(cityCount * 16);
-	const cityPairInvariants = new Float32Array(cityCount * cityCount * 4);
-	const cityPairSectorIndexes = new Uint32Array(cityCount * cityCount);
-	const cityPairCurveControlsEcef = new Float32Array(cityCount * cityCount * 16);
 
 	for (const city of cities) {
 		const basis = toNedBasis(city.longitudeRadians, city.latitudeRadians);
@@ -133,80 +73,49 @@ export function computeStaticTownPrecomputeOracle(
 		cityNed2EcefMatrices[offset + 15] = 1;
 	}
 
-	for (const originCity of cities) {
-		for (const destinationCity of cities) {
-			const pairIndex = originCity.cityIndex * cityCount + destinationCity.cityIndex;
-			const distance = angularDistanceRadians(
-				originCity.latitudeRadians,
-				originCity.longitudeRadians,
-				destinationCity.latitudeRadians,
-				destinationCity.longitudeRadians,
-			);
-			const forwardAzimuth = azimuthRadians(
-				originCity.latitudeRadians,
-				originCity.longitudeRadians,
-				destinationCity.latitudeRadians,
-				destinationCity.longitudeRadians,
-			);
-			const reverseAzimuth = azimuthRadians(
-				destinationCity.latitudeRadians,
-				destinationCity.longitudeRadians,
-				originCity.latitudeRadians,
-				originCity.longitudeRadians,
-			);
-			const pairOffset = pairIndex * 4;
-			cityPairInvariants[pairOffset + 0] = forwardAzimuth;
-			cityPairInvariants[pairOffset + 1] = reverseAzimuth;
-			cityPairInvariants[pairOffset + 2] = distance;
-			cityPairInvariants[pairOffset + 3] = 0;
-			const sectorIndex = Math.min(options.sectorCount - 1, Math.floor((forwardAzimuth * options.sectorCount) / TWO_PI));
-			cityPairSectorIndexes[pairIndex] = sectorIndex;
-
-			const originOffset = originCity.cityIndex * 16;
-			const destinationOffset = destinationCity.cityIndex * 16;
-			const originPosition = createVector(
-				cityNed2EcefMatrices[originOffset + 12],
-				cityNed2EcefMatrices[originOffset + 13],
-				cityNed2EcefMatrices[originOffset + 14],
-			);
-			const destinationPosition = createVector(
-				cityNed2EcefMatrices[destinationOffset + 12],
-				cityNed2EcefMatrices[destinationOffset + 13],
-				cityNed2EcefMatrices[destinationOffset + 14],
-			);
-			const midpoint = originCity.cityIndex === destinationCity.cityIndex
-				? originPosition
-				: midpointOnSphere(originPosition, destinationPosition, originPosition);
-			const pointP = originCity.cityIndex === destinationCity.cityIndex
-				? originPosition
-				: midpointOnSphere(originPosition, midpoint, originPosition);
-			const pointQ = originCity.cityIndex === destinationCity.cityIndex
-				? destinationPosition
-				: midpointOnSphere(midpoint, destinationPosition, destinationPosition);
-			const curveOffset = pairIndex * 16;
-			writeCurveControlPoint(cityPairCurveControlsEcef, curveOffset, 0, originPosition);
-			writeCurveControlPoint(cityPairCurveControlsEcef, curveOffset, 4, pointP);
-			writeCurveControlPoint(cityPairCurveControlsEcef, curveOffset, 8, pointQ);
-			writeCurveControlPoint(cityPairCurveControlsEcef, curveOffset, 12, destinationPosition);
+	const overlapCandidates = new Uint32Array(cityCount * options.neighborLimit);
+	const overlapCandidateCounts = new Uint32Array(cityCount);
+	for (let originCityIndex = 0; originCityIndex < cityCount; originCityIndex += 1) {
+		const candidateData = buildNeighborCandidateDataFromMatrices(cityNed2EcefMatrices, originCityIndex, cityCount, options.sectorCount);
+		const selectedCandidateIndexes = selectOverlapCandidateIndexes(candidateData, options.sectorCount, options.neighborLimit);
+		overlapCandidateCounts[originCityIndex] = selectedCandidateIndexes.length;
+		for (let candidateIndex = 0; candidateIndex < selectedCandidateIndexes.length; candidateIndex += 1) {
+			overlapCandidates[originCityIndex * options.neighborLimit + candidateIndex] = candidateData.destinationIndexes[selectedCandidateIndexes[candidateIndex]] ?? 0;
 		}
 	}
 
-	return assembleStaticTownPrecompute(preparedDataset.datasetKey, cityCount, options.sectorCount, options.neighborLimit, {
+	return {
+		datasetKey: preparedDataset.datasetKey,
+		cityCount,
+		sectorCount: options.sectorCount,
+		neighborLimit: options.neighborLimit,
 		cityNed2EcefMatrices,
-		cityPairInvariants,
-		cityPairSectorIndexes,
-		cityPairCurveControlsEcef,
-	});
+		overlapCandidates,
+		overlapCandidateCounts,
+	};
 }
 
-function writeCurveControlPoint(
-	buffer: Float32Array,
-	offset: number,
-	pointOffset: number,
-	point: [number, number, number],
-): void {
-	buffer[offset + pointOffset] = point[0];
-	buffer[offset + pointOffset + 1] = point[1];
-	buffer[offset + pointOffset + 2] = point[2];
-	buffer[offset + pointOffset + 3] = 1;
+export function rebuildStaticTownNeighborSelection(
+	staticTown: StaticTownPrecompute,
+	neighborLimit: number,
+): StaticTownPrecompute {
+	const { cityCount, sectorCount, cityNed2EcefMatrices } = staticTown;
+	const overlapCandidates = new Uint32Array(cityCount * neighborLimit);
+	const overlapCandidateCounts = new Uint32Array(cityCount);
+
+	for (let originCityIndex = 0; originCityIndex < cityCount; originCityIndex += 1) {
+		const candidateData = buildNeighborCandidateDataFromMatrices(cityNed2EcefMatrices, originCityIndex, cityCount, sectorCount);
+		const selectedCandidateIndexes = selectOverlapCandidateIndexes(candidateData, sectorCount, neighborLimit);
+		overlapCandidateCounts[originCityIndex] = selectedCandidateIndexes.length;
+		for (let candidateIndex = 0; candidateIndex < selectedCandidateIndexes.length; candidateIndex += 1) {
+			overlapCandidates[originCityIndex * neighborLimit + candidateIndex] = candidateData.destinationIndexes[selectedCandidateIndexes[candidateIndex]] ?? 0;
+		}
+	}
+
+	return {
+		...staticTown,
+		neighborLimit,
+		overlapCandidates,
+		overlapCandidateCounts,
+	};
 }

@@ -15,7 +15,7 @@ Référence de planification: [`docs/lots/lot-t-cone-pipeline-rewrite.md`](../lo
 | 2.2 tPays | `buildConeStep2CountryTPays()` → `annualTPaysByYear` | Shaders GPU, backends, tests | ✅ |
 | 2.3 Dictionnaire alpha | `buildConeStep2AnnualAlphaDictionary()` → `annualConeAlphaDictionaryByYear` | `buildAnnualConeAlphaDictionary()`, `AnnualConeAlphaDictionaryEntry` | ✅ |
 | 2Bis tCones | `buildConeStep2BisAnnualTCones()` → map annuelle des tCones | GPU exhaustif, shaders bidirectionnels GPU | ✅ T2 terminé |
-| 3 Finale | `buildConeStep3FinalConeGeometry()` → `finalConeGeometry` | Shaders combinés partiels | ⏳ Prochaine étape |
+| 3 Finale | `buildConeStep3FinalConeGeometry()` → `finalConeGeometry` | Shader final unique livré | ✅ |
 
 **T1 est terminé ✅.** tPays GPU-only, `annualConeAlphaDictionaryByYear` (type + builder + tests) et static-town GPU-only sont implémentés.
 
@@ -23,7 +23,7 @@ Référence de planification: [`docs/lots/lot-t-cone-pipeline-rewrite.md`](../lo
 
 Validation complémentaire: le fixture Deno de parité confirme la conformité WebGPU/WebGL2 sur `raw-cones`, `cone-intersections` et la chaîne complète `raw-cones -> cone-intersections` sur un cas synthétique réduit. Le backend WebGPU a aussi été durci pour les petits buffers storage avec layout explicite et plancher de 32 bytes, afin d'éviter les faux échecs de validation WebGPU.
 
-**T3 est la suite logique ✅ à démarrer**: shader combiné `combined-raw-final`, projection mutualisée, `userScale` et sortie finale render-ready.
+**T3 est livré ✅**: shader final unique `final-cones`, projection mutualisée, `userScale` et sortie finale render-ready.
 
 ## Contrats Cibles
 
@@ -71,9 +71,9 @@ Traitement attendu:
 Sorties nommées:
 
 - `staticTown.cityNed2EcefMatrices`
-- `staticTown.cityPairInvariants`
-- `staticTown.cityPairSectorIndexes`
-- `staticTown.cityPairCurveControlsEcef`
+- `staticTown.reducedPairAtlas` / lookup des paires utiles du dataset
+- `staticTown.neighborAtlas` (`overlapCandidates`, `overlapCandidateCounts`)
+- `staticTown.reducedCurveAtlas` / points de contrôle `[A,P,Q,B]` pour les edges du dataset
 - `staticTown.overlapCandidates`
 - `staticTown.overlapCandidateCounts`
 
@@ -131,7 +131,7 @@ Traitement attendu:
 
 - calculer `roadAlpha` pour chaque année de la timeline;
 - calculer la liste ordonnée des couples `(azimutRadians, alphaRadians)` pour les edges de transport terrestre entre deux villes dans un buffer compact vec2;
-- calculer, pour chaque ville, `cityLinkOffsets` et `cityLinkCounts` afin de retrouver ses alphas terrestres sans taille prédéfinie;
+- calculer, pour chaque ville, `cityLinkRanges` au format compact `Uint32Array` stride 2 `(offset, count)` afin de retrouver ses alphas terrestres sans taille prédéfinie;
 - produire une map indexée par année;
 - préparer l'étape 2Bis sans faire le calcul des `tCones`.
 
@@ -143,21 +143,21 @@ Note de cadrage:
 Sorties nommées:
 
 - `dynamicTownByYear.get(year)?.roadAlpha` → `number`
-- `dynamicTownByYear.get(year)?.cityLinks` → `Float32Array` (couples `(azimutRadians, alphaRadians)` entrelacés)
-- `dynamicTownByYear.get(year)?.cityLinkOffsets` / `cityLinkCounts` → `Uint32Array`
+- `dynamicTownByYear.get(year)?.terrestrialLinks` → `Float32Array` (couples `(azimuthRadians, alphaRadians)` entrelacés)
+- `dynamicTownByYear.get(year)?.cityLinkRanges` → `Uint32Array` (stride 2: offset, count)
 
 Note de structure:
 
-- `cityLinks` est le buffer compact global des couples `(azimutRadians, alphaRadians)`;
-- `cityLinkOffsets` et `cityLinkCounts` restent séparés dans `DynamicTownPrecompute`;
-- le pipeline de finalisation entrelace ces champs quand il doit exposer un buffer compact au GPU.
+- `terrestrialLinks` est le buffer compact global des couples `(azimuthRadians, alphaRadians)`;
+- `cityLinkRanges` est le contrat GPU final;
+- les offsets/counts séparés restent une représentation de construction ou de test uniquement.
 
-**Données brutes disponibles** — `DynamicTownPrecompute` (produit par `computeDynamicTownPrecompute()` dans `dynamic-town-cpu.ts`) conserve en interne `cityLinkOffsets` + `cityLinkCounts` séparés.
+**Données brutes disponibles** — `DynamicTownPrecompute` (produit par `computeDynamicTownPrecompute()` dans `dynamic-town.ts`) conserve en interne `cityLinkOffsets` + `cityLinkCounts` séparés, puis les compacte en `cityLinkRanges` pour le contrat GPU.
 
 | Champ interne | Type | Dans `DynamicTownPrecompute` |
 |---|---|---|
 | `roadAlpha` | `number` | ✅ |
-| `cityLinks` | `Float32Array` (vec2) | ✅ |
+| `terrestrialLinks` | `Float32Array` (vec2) | ✅ |
 | `cityLinkOffsets` | `Uint32Array` | ✅ |
 | `cityLinkCounts` | `Uint32Array` | ✅ |
 
@@ -175,7 +175,6 @@ scalaire `tCones`.
 Entrées nommées:
 
 - `staticTown.cityNed2EcefMatrices`
-- `staticTown.cityPairInvariants`
 - `staticTown.overlapCandidates`
 - `staticTown.overlapCandidateCounts`
 - `annualConeAlphaDictionaryByYear[year]`
@@ -197,7 +196,7 @@ Traitement attendu:
 Règle d'algorithme:
 
 - profils GPU: algorithme bidirectionnel uniquement (marche des voisins avec cache rim entre faces adjacentes, -50% lectures `raw_rim_ecef`);
-- référence de parité: GPU exhaustif complet.
+- référence de parité: GPU exhaustif complet, benchmark-only.
 
 Paramètres utilisateur:
 
@@ -210,7 +209,7 @@ Sorties nommées:
 
 Correspondance code actuelle:
 
-- GPU exhaustif: `dispatchConeIntersections(..., { algorithmMode: 1 })`
+- GPU exhaustif (benchmark-only): `dispatchConeIntersections(..., { algorithmMode: 1 })`
 - WebGL2: `dispatchConeIntersections(...)`
 - WebGPU: `dispatchConeIntersections(...)`
 
@@ -270,15 +269,14 @@ Sorties nommées:
 
 Correspondance code actuelle:
 
-- CPU: `computeConesGeometryCpu(...)`
-- GPU: `computeConesGeometryGpu(...)`
+- Pipeline: `computeConesGeometry(...)`
+- Backend: `dispatchFinalCones(...)`
 
-Écarts code actuels:
+État réel:
 
-- `tPays` n'est pas encore branché comme entrée réelle du pipeline cônes GPU.
-- `rim_ecef` doit être mutualisé si la formule diffère entre T2Bis et T3.
-- la projection finale n'est pas encore mutualisée dans un shader unique commun
-  aux trois pipelines.
+- `tPays` est branché comme entrée réelle du pipeline cônes GPU.
+- `rim_ecef` est calculé à partir d'un contrat partagé entre T2Bis et T3.
+- la projection finale est mutualisée via `shared/projection/` et consommée par les pipelines cônes, pays et courbes.
 
 ## Schéma Synthétique
 
@@ -301,21 +299,20 @@ flowchart TD
 
 ## Points De Conformite A Verifier
 
-- `tPays` doit etre disponible a la sortie de l'etape 2.
-- `2Bis` doit produire le cache annualise des `tCones`.
+- `tPays` est disponible à la sortie de l'étape 2.
+- `2Bis` produit le cache annualisé des `tCones`.
 - le chemin exhaustif reste la référence de conformité.
 - les profils GPU utilisent l'algorithme bidirectionnel.
-- la projection finale doit etre mutualisee entre pays, cones et courbes.
-- les chemins historiques multiples doivent converger vers cette cartographie.
+- la projection finale est mutualisée entre pays, cônes et courbes.
+- les chemins historiques multiples ont convergé vers cette cartographie.
 
 ## Validation Et Benchmarks (T0)
 
 T0 définit la fondation de non-régression.
 
-- [x] Test e2e `country-ray-cast-parity.spec.ts` (reference path vs WebGL2/WebGPU) — ✅ existe
+- [x] Test e2e `country-ray-cast-parity.spec.ts` (validation path vs WebGL2/WebGPU) — ✅ existe
 - [ ] Test e2e `app-cone-pipeline` sur dataset réduit avec visibilité des cônes par défaut
-- [x] Benchmark `cone-benchmark.spec.ts` — ✅ existe
-- [x] Benchmark `cone-intersection-benchmark.spec.ts` — ✅ existe
-- [ ] Vérifier `npm run test:e2e` passe (nécessite l'intégration complète du pipeline)
-- [ ] Vérifier `npm run benchmark:e2e` passe
-- [ ] Vérifier `npm test` passe
+- [x] Benchmark réduit scindé en `phase2-synthetic-cone-parity.spec.ts` et `phase2-synthetic-cone-performance.spec.ts` — ✅ existe
+- [ ] Vérifier `RUN_PHASE2_SYNTHETIC_BENCHMARK=1 npm run benchmark:phase2` sur toute la matrice
+- [x] Vérifier `npm run validate` passe
+- [x] Vérifier le benchmark partiel `DEBUG_PHASE2_MAX_RUNS=1`

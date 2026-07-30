@@ -204,10 +204,8 @@ Entrees GPU:
 
 - sommets ECEF des villes;
 - matrices NED/ECEF;
-- `cityLinkOffsets`;
-- `cityLinkCounts`;
-- `cityLinkAzimuthRadians`;
-- `cityLinkAlphaRadians`;
+- `terrestrialLinks`;
+- `cityLinkRanges`;
 - `roadAlphaRadians`;
 - longueur maximale des cones;
 - attenuation angulaire.
@@ -275,6 +273,10 @@ Entrees dynamiques:
 Sortie:
 
 - `CurveVertexBuffer`.
+
+Note: le runtime public des courbes consomme l'atlas réduit des invariants et
+les buffers de rendu; les structures de construction séparées restent internes
+au précompute et aux tests.
 
 ### 11. Affichage Babylon.js
 

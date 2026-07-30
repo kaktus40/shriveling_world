@@ -152,6 +152,7 @@ export function createAppShellController(state: AppShellControllerState): AppShe
 		state.setLoadedDataset(null);
 		state.setLoadingIssues([]);
 		setLoadingSteps(0);
+		let loadedDataset: PreparedAppDataset | null = null;
 
 		try {
 			const pendingLoadingIssues: AppDatasetLoadEventIssue[] = [];
@@ -161,11 +162,10 @@ export function createAppShellController(state: AppShellControllerState): AppShe
 				}
 				state.appendLoadingIssues(pendingLoadingIssues);
 				pendingLoadingIssues.length = 0;
-				await tick();
 			};
 
 			const { loadAppDataset } = await import('./dataset-loader');
-			const loadedDataset = await loadAppDataset(state.getSelectedDatasetKey(), async (event: number | AppDatasetLoadEventPhase | AppDatasetLoadEventIssue) => {
+			loadedDataset = await loadAppDataset(state.getSelectedDatasetKey(), async (event: number | AppDatasetLoadEventPhase | AppDatasetLoadEventIssue) => {
 				if (typeof event === 'number') {
 					setLoadingSteps(event);
 					return;
@@ -178,16 +178,6 @@ export function createAppShellController(state: AppShellControllerState): AppShe
 				pendingLoadingIssues.push(event);
 			});
 			await flushLoadingIssues();
-			state.setLoadedDataset(loadedDataset);
-			state.setSelectedYear(loadedDataset.yearValues[0] ?? null);
-			state.setProjectionStart('none');
-			state.setProjectionEnd('none');
-			state.setProjectionPercent(100);
-			state.setProjectionStartSettings(APP_DEFAULT_PROJECTION_SETTINGS);
-			state.setProjectionEndSettings(APP_DEFAULT_PROJECTION_SETTINGS);
-			if (state.getSelectedProfile() !== 'webgpu' && state.getSelectedProfile() !== 'webgl2') {
-				state.setSelectedProfile('webgl2');
-			}
 			state.setDatasetSummary({
 				datasetKey: loadedDataset.appDatasetKey,
 				cityCount: loadedDataset.cities.length,
@@ -198,8 +188,6 @@ export function createAppShellController(state: AppShellControllerState): AppShe
 				warmingReady: state.getRuntimeReady(),
 			});
 			setLoadingSteps(5);
-			await tick();
-			await Promise.resolve(state.requestReplay({ datasetChanged: true }));
 		} catch (error) {
 			state.setDatasetSummary({
 				datasetKey: state.getSelectedDatasetKey(),
@@ -212,8 +200,21 @@ export function createAppShellController(state: AppShellControllerState): AppShe
 			});
 			console.error('Dataset loading failed', error);
 		} finally {
+			state.setLoadedDataset(loadedDataset);
+			state.setSelectedYear(loadedDataset?.yearValues[0] ?? null);
+			state.setProjectionStart('none');
+			state.setProjectionEnd('none');
+			state.setProjectionPercent(100);
+			state.setProjectionStartSettings(APP_DEFAULT_PROJECTION_SETTINGS);
+			state.setProjectionEndSettings(APP_DEFAULT_PROJECTION_SETTINGS);
+			if (state.getSelectedProfile() !== 'webgpu' && state.getSelectedProfile() !== 'webgl2') {
+				state.setSelectedProfile('webgl2');
+			}
 			state.setLoading(false);
 			state.setSummaryOpen(true);
+			setTimeout(() => {
+				state.setSummaryOpen(false);
+			}, 1000);
 		}
 	}
 

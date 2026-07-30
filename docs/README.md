@@ -2,6 +2,17 @@
 
 This folder is organized by documentation domain.
 
+## Canonical Indices
+
+- [Project](project/app-fluidity-rebuild-plan.md)
+- [Runtime](runtime/README.md)
+- [Domain](domain/README.md)
+- [Compute](compute/README.md)
+- [Lots](lots/README.md)
+- [Reports](reports/README.md)
+- [Query](query/README.md)
+- [Process](process/README.md)
+
 ## Folders
 
 - `project/`: application rebuild plan, UI notes, renderer decisions, project-level architecture.
@@ -17,26 +28,12 @@ This folder is organized by documentation domain.
 
 ## Current Priority
 
-The active planning item is the cone pipeline rewrite. The canonical project overview is:
+The active planning item is the cone pipeline rewrite.
 
 - [App Fluidity Rebuild Plan](project/app-fluidity-rebuild-plan.md)
-
-The active delivery references are:
-
 - [Lot T — Cone Pipeline Rewrite](lots/lot-t-cone-pipeline-rewrite.md)
 - [Lot U — Suppression du mode de référence](lots/lot-u-remove-cpu-profile.md)
 - [Dataset To Render Flow](runtime/dataflow-dataset-to-render.md)
-
-Canonical folder indices:
-
-- [Project](project/app-fluidity-rebuild-plan.md)
-- [Runtime](runtime/README.md)
-- [Domain](domain/README.md)
-- [Compute](compute/README.md)
-- [Lots](lots/README.md)
-- [Reports](reports/README.md)
-- [Query](query/README.md)
-- [Process](process/README.md)
 
 ## Completed
 

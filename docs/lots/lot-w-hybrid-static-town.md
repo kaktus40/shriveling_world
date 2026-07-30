@@ -12,9 +12,8 @@ qui doit être déplacé en référence/test, et ce qui doit être supprimé.
 - Le chemin `raw-cone` CPU n'a plus de place dans l'application.
 - Le dossier `src/lib/compute/cpu` n'a plus de place dans le runtime applicatif; il ne
   peut subsister qu'en zone de référence ou disparaître complètement.
-- `computeStaticTownPrecomputeCpu` est une exception contrôlée: il reste comme point
-  d'entrée hybride, car la sélection des voisins par secteur peut rester partiellement
-  CPU.
+- La precompute static-town reste le point de transition controle: la sélection des
+  voisins par secteur peut rester partiellement CPU selon le backend.
 - Les autres helpers CPU de `src/lib/domain/precompute` ne doivent plus vivre comme
   API applicative.
 
@@ -24,7 +23,7 @@ La colonne `Ma decision` du tableau d'audit doit aboutir à trois catégories:
 
 - `supprimer` : hors runtime, hors référence utile.
 - `déplacer` : utile mais hors du runtime applicatif.
-- `réserver` : `computeStaticTownPrecomputeCpu`, à refactorer en hybride.
+- `réserver` : la precompute static-town, à refactorer en hybride.
 
 ## Lot W1 — Cadrage d'interface et tri d'audit
 
@@ -32,7 +31,7 @@ Objectif: rendre l’audit exécutable sans ambiguïté.
 
 - [x] Relire `docs/lots/precompute-audit-table.txt` et figer les
       colonnes `Decision` / `Ma decision` / `Appelants`.
-- [x] Classer `computeStaticTownPrecomputeCpu` en **réserve hybride**.
+- [x] Classer la precompute static-town en **réserve hybride**.
 - [x] Classer le précompute raw-cone CPU en **supprimer**.
 - [x] Classer tous les fichiers CPU de référence en **déplacer** ou **supprimer**.
 - [x] Identifier les fonctions qui doivent rester visibles dans `src/lib/domain/precompute`
@@ -57,7 +56,7 @@ But: figer la logique métier avant de déplacer ou supprimer les helpers.
 Implication: les helpers internes (`setFastestLink`, `readPairAzimuth`) ne seront
 tranchés qu'après validation de ce pseudo-code.
 
-## Lot W2 — Refactor hybride de `computeStaticTownPrecomputeCpu`
+## Lot W2 — Refactor hybride de la precompute static-town
 
 Objectif: conserver l’API, mais extraire le maximum de travail vers GPU.
 
@@ -85,7 +84,7 @@ Objectif: supprimer définitivement le precompute raw-cone CPU du code applicati
 
 - [x] Retirer tous les imports applicatifs du precompute raw-cone CPU.
 - [x] Garder `rawConeRimEcef` produit uniquement par le GPU.
-- [x] Vérifier que `dispatchConeIntersections` et `dispatchCombinedRawFinal` consomment
+- [x] Vérifier que `dispatchConeIntersections` et `dispatchFinalCones` consomment
       le buffer GPU partagé.
 - [x] Supprimer le reste du chemin `raw-cone` CPU du runtime.
 
@@ -123,11 +122,11 @@ benchmarks, et les helpers de référence associés ont été supprimés.
 
 Objectif: réaligner la mesure sur le GPU réel.
 
-- [x] Corriger `tests/e2e/benchmarks/phase2-synthetic-cone-benchmark.spec.ts`
+- [x] Corriger `tests/e2e/benchmarks/phase2-synthetic-cone-parity.spec.ts` et `tests/e2e/benchmarks/phase2-synthetic-cone-performance.spec.ts`
       pour mesurer le stage GPU raw-cones.
 - [x] Fixer `neighborLimit = 100` dans le benchmark concerné.
 - [x] Réécrire/supprimer les benchmarks et probes qui lisaient encore le CPU raw-cone.
-- [x] Relancer le benchmark ciblé `phase2-synthetic-cone-benchmark` sur le chemin GPU.
+- [x] Relancer les benchmarks ciblés `phase2-synthetic-cone-parity` et `phase2-synthetic-cone-performance` sur le chemin GPU.
 - [x] Valider avec `tsc` et `svelte-check`.
 
 ## Lot W7 — Dynamic Town raw-cones lookup + dette CPU liée
@@ -163,7 +162,8 @@ Public runtime output:
 
 Internal preparation only:
 - `citiesDict`
-- `cityLinks`
+- `terrestrialLinks`
+- `cityLinkRanges`
 - `cityLinkOffsets`
 - `cityLinkCounts`
 - `cityLinkDestinationIndexes`
@@ -194,7 +194,7 @@ résidente directement consommable par `raw-cones`.
    encore utiles.
 
 - [ ] Définir des variantes par profil de `DynamicTownPrecompute` (`webgpu`, `webgl2`).
-- [ ] Retirer `citiesDict` et `cityLinks` du contrat public.
+- [ ] Retirer `citiesDict` et les buffers de construction du contrat public; exposer les lookup tables GPU-résidentes nécessaires, dont `cityLinkRanges`.
 - [ ] Garder seulement les lookup tables publiques nécessaires au runtime GPU et les
       rendre GPU-résidents.
 - [ ] Faire de `DynamicTownPrecompute` un producteur de buffers pour `raw-cones`, pas un
@@ -253,11 +253,11 @@ par le helper commun et uploadées dans les backends `webgpu` et `webgl2`.
 
 Validation finale: `tests/unit/compute/raw-cones-lookup.test.ts`,
 `tests/unit/domain/precompute.test.ts` et
-`tests/e2e/benchmarks/phase2-synthetic-cone-benchmark.spec.ts` passent.
+`tests/e2e/benchmarks/phase2-synthetic-cone-parity.spec.ts` et `tests/e2e/benchmarks/phase2-synthetic-cone-performance.spec.ts` passent.
 
 ### W7.4 — Dette CPU liée
 
-- [x] Analyser `computeScientificDynamicTownPrecomputeForYearCpu` et ses helpers.
+- [x] Analyser `computeDynamicTownPrecompute` et ses helpers.
 - [x] Analyser aussi `projectAppGeographicPoint` et ses consommateurs pour confirmer
       si elle reste utile dans le chemin replay / fallback.
 - [x] Supprimer les buffers intermédiaires qui ne servent plus au runtime.
@@ -269,7 +269,7 @@ Objectif: faire correspondre la doc à la nouvelle architecture une fois W7 stab
 
 - [x] Mettre à jour `docs/lots/README.md` et les lots liés si la hiérarchie change.
 - [x] Retirer les mentions d’un profil CPU applicatif dans la documentation.
-- [x] Refléter la réserve hybride de `computeStaticTownPrecomputeCpu` dans les docs.
+- [x] Refléter la réserve hybride de la precompute static-town dans les docs.
 - [x] Finaliser les renvois doc après stabilisation du contrat `DynamicTownPrecompute`.
 
 Clôture W8: l'index des lots reflète désormais Lot W comme lot historique clos, et la documentation de replay/topologie pointe vers le contrat annuel `DynamicTownPrecompute` stabilisé.
@@ -288,7 +288,7 @@ Clôture W8: l'index des lots reflète désormais Lot W comme lot historique clo
 ## Todo
 
 - [ ] Valider le tableau d’audit final.
-- [ ] Découper `computeStaticTownPrecomputeCpu` en étapes GPU/CPU.
+- [ ] Découper la precompute static-town en étapes GPU/CPU.
 - [x] Supprimer le precompute raw-cone CPU du runtime.
 - [ ] Supprimer `src/lib/compute/cpu` du projet applicatif.
 - [ ] Déplacer/supprimer les helpers CPU de référence.

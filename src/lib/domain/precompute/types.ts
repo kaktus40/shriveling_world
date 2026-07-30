@@ -11,9 +11,6 @@ export interface StaticTownPrecompute {
 	readonly sectorCount: number;
 	readonly neighborLimit: number;
 	readonly cityNed2EcefMatrices: Float32Array;
-	readonly cityPairInvariants: Float32Array;
-	readonly cityPairSectorIndexes: Uint32Array;
-	readonly cityPairCurveControlsEcef: Float32Array;
 	readonly overlapCandidates: Uint32Array;
 	readonly overlapCandidateCounts: Uint32Array;
 }
@@ -21,21 +18,63 @@ export interface StaticTownPrecompute {
 /** Annual dynamic-town dictionary keyed by year. */
 export type AnnualDynamicTownPrecompute = ReadonlyMap<number, DynamicTownPrecompute>;
 
+/** Annual cone cache entry ready for GPU upload. */
+export interface AnnualConeCacheEntry {
+	readonly rawConeRimEcef: Float32Array;
+}
+
+/** Annual cone cache keyed by year. */
+export type AnnualConeCache = ReadonlyMap<number, AnnualConeCacheEntry>;
+
+/** Annual curve cache entry ready for GPU upload. */
+export interface AnnualCurveCacheEntry {
+	readonly curveControlPointsEcef: Float32Array;
+}
+
+/** Annual curve cache keyed by year. */
+export type AnnualCurveCache = ReadonlyMap<number, AnnualCurveCacheEntry>;
+
 /** Dynamic town values reused by year-based replay. */
 export interface DynamicTownPrecompute {
 	readonly datasetKey: string;
 	readonly year: number;
 	readonly roadAlpha: number;
-	readonly cityLinks: Float32Array;
-	readonly cityLinkOffsets: Uint32Array;
-	readonly cityLinkCounts: Uint32Array;
-	readonly cityLinkAzimuthRadians: Float32Array;
+	readonly terrestrialLinks: Float32Array;
+	readonly cityLinkRanges: Uint32Array;
+	readonly cityLinkOffsets?: Uint32Array;
+	readonly cityLinkCounts?: Uint32Array;
 }
 
 /** Per-city/per-sample lookup tables for raw-cones link selection. */
 export interface DynamicTownLinkLookupTables {
 	readonly cityPrevLinkIndexBySample: Uint32Array;
 	readonly cityNextLinkIndexBySample: Uint32Array;
+}
+
+/** Shared annual edge samples reused by curve and cone stages. */
+export interface AnnualEdgeCurveSamples {
+	readonly curveEdgePairs: Uint32Array;
+	readonly curveTransportModeCodes: Uint32Array;
+	readonly curveControlPointsEcef: Float32Array;
+	readonly thetaRadians: Float32Array;
+	readonly modelledSpeedKph: Float32Array;
+	readonly speedRatio: Float32Array;
+}
+
+/** Shared annual edge samples compacted by origin city. */
+export interface AnnualEdgeConeSamples {
+	readonly cityEdgeOffsets: Uint32Array;
+	readonly cityEdgeCounts: Uint32Array;
+	readonly edgeDestinationCityIndexes: Uint32Array;
+	readonly edgeTransportModeCodes: Uint32Array;
+	readonly edgeAzimuthRadians: Float32Array;
+	readonly edgeAlphaRadians: Float32Array;
+}
+
+/** Shared annual edge samples for curves and cones. */
+export interface AnnualEdgeSamples {
+	readonly curves: AnnualEdgeCurveSamples;
+	readonly cones: AnnualEdgeConeSamples;
 }
 
 /** Projection pair used by final display stages. */
@@ -141,13 +180,6 @@ export interface CityInvariantBuffers {
 	readonly cityNed2EcefMatrices: Float32Array;
 }
 
-export interface CityPairInvariantBuffers {
-	readonly cityCount: number;
-	readonly sectorCount: number;
-	readonly cityPairInvariants: Float32Array;
-	readonly cityPairSectorIndexes: Uint32Array;
-}
-
 export interface OverlapCandidateBuffers {
 	readonly neighborLimit: number;
 	readonly overlapCandidates: Uint32Array;
@@ -155,10 +187,6 @@ export interface OverlapCandidateBuffers {
 }
 
 export interface ConeIntersectionStaticInput extends CityInvariantBuffers, OverlapCandidateBuffers {}
-
-export interface SymmetricConeIntersectionStaticInput
-	extends ConeIntersectionStaticInput,
-		CityPairInvariantBuffers {}
 
 export interface ConeIntersectionReferencePrecompute {
 	readonly cityCount: number;

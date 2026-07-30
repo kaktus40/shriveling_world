@@ -155,13 +155,13 @@ export class WebGpuComputeBackend implements CountryComputeKernel {
 							if (!settled) { settled = true; reject(new Error(errors ?? 'Compute shader compilation failed')); }
 						};
 						// Fallback polling in case onCompiled is never fired
-						const poll = () => {
-							if (settled) return;
-							if (computeShader.isReady()) { done(); return; }
-							requestAnimationFrame(poll);
-						};
-						requestAnimationFrame(poll);
-					});
+					const poll = () => {
+						if (settled) return;
+						if (computeShader.isReady()) { done(); return; }
+						setTimeout(poll, 0);
+					};
+					setTimeout(poll, 0);
+				});
 
 		const resources: WebGpuCountryResources = { computeShader, inputStorage, uniformStorage, outputStorage, shaderReadyPromise };
 

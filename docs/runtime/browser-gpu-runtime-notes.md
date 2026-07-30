@@ -132,14 +132,14 @@ instead of rebuilding the backend for every year or projection change.
 - the replay matrix also documents the country-boundary final-stage decision and
   the curve final-stage dependency on year / projection state.
 - current migration gap:
-  - the yearly dynamic alpha cache is now reused on the reference path, but the
-    browser runtime still needs to keep that year-keyed cache as the canonical
-    source when injecting uniforms / textures before replaying downstream
-    passes;
   - the desired yearly dynamic cache contract is a year-keyed map that keeps
-    `roadAlphaRadians`, `cityLinkOffsets`, `cityLinkCounts`,
-    `cityLinkDestinationIndexes`, `cityLinkAzimuthRadians`,
-    `cityLinkAlphaRadians` and `cityFastestTerrestrialAlphaRadians`;
+    `roadAlphaRadians`, `terrestrialLinks`, `cityLinkRanges`,
+    `cityLinkDestinationIndexes` and `cityFastestTerrestrialAlphaRadians`,
+    while `cityLinkOffsets` and `cityLinkCounts` stay internal;
+  - the yearly dynamic alpha cache is already reused on the validation path,
+    but the browser runtime still needs to keep that year-keyed cache as the
+    canonical source when injecting uniforms / textures before replaying
+    downstream passes;
   - the curve final stage is now explicit, but the browser runtime still needs
     the same event-driven cache injection path as the historical app so that
     year and projection changes can refresh uniforms / textures without

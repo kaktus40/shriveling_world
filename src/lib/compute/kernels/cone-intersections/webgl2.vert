@@ -9,7 +9,6 @@ uniform sampler2D u_cityMatrices;
 uniform sampler2D u_rawRimEcef;
 uniform usampler2D u_overlapCandidates;
 uniform usampler2D u_overlapCandidateCounts;
-uniform sampler2D u_pairInvariants;
 uniform vec4 u_uniforms;
 uniform float u_stabilityLimit;
 uniform float u_algorithmMode;
@@ -30,6 +29,11 @@ const float RAY_ORIGIN_EPSILON_METERS = 1e-5;
 vec3 readCitySummit(int cityIndex) {
 	int base = cityIndex * 4;
 	return vec3(texelFetch(u_cityMatrices, ivec2(base + 3, 0), 0).xyz);
+}
+
+vec2 readCityLatLon(int cityIndex) {
+	vec3 position = normalize(readCitySummit(cityIndex));
+	return vec2(asin(clamp(position.y, -1.0, 1.0)), atan(position.z, position.x));
 }
 
 vec3 readCityRim(int rimIndex) {
@@ -76,6 +80,22 @@ int safeMod(int value, int modulus) {
 	int r = value % modulus;
 	if (r < 0) r += modulus;
 	return r;
+}
+
+vec2 readPairInvariants(int originCityIndex, int destinationCityIndex) {
+	vec2 origin = readCityLatLon(originCityIndex);
+	vec2 destination = readCityLatLon(destinationCityIndex);
+	float deltaLongitude = destination.y - origin.y;
+	float forwardAzimuthY = sin(deltaLongitude) * cos(destination.x);
+	float forwardAzimuthX = cos(origin.x) * sin(destination.x) - sin(origin.x) * cos(destination.x) * cos(deltaLongitude);
+	float forwardAzimuthRaw = atan(forwardAzimuthY, forwardAzimuthX);
+	float forwardAzimuth = (forwardAzimuthRaw >= 0.0) ? forwardAzimuthRaw : forwardAzimuthRaw + TWO_PI;
+	float reverseDeltaLongitude = -deltaLongitude;
+	float reverseAzimuthY = sin(reverseDeltaLongitude) * cos(origin.x);
+	float reverseAzimuthX = cos(destination.x) * sin(origin.x) - sin(destination.x) * cos(origin.x) * cos(reverseDeltaLongitude);
+	float reverseAzimuthRaw = atan(reverseAzimuthY, reverseAzimuthX);
+	float reverseAzimuth = (reverseAzimuthRaw >= 0.0) ? reverseAzimuthRaw : reverseAzimuthRaw + TWO_PI;
+	return vec2(forwardAzimuth, reverseAzimuth);
 }
 
 // ── Bidirectional walk algorithm (mode 0) ──────────────────────────
@@ -146,7 +166,7 @@ void runBidirectional(
 
 		vec3 neighborSummit = readCitySummit(int(neighborIndex));
 
-		vec2 inv = texelFetch(u_pairInvariants, ivec2(neighborStart + ni, 0), 0).rg;
+		vec2 inv = readPairInvariants(cityIndex, int(neighborIndex));
 		float gammaAB = inv.r;
 		float gammaBA = inv.g;
 

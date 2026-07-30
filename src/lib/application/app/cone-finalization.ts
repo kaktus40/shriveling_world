@@ -1,6 +1,7 @@
 import type { PreparedDatasetWithTimeline } from '$lib/domain/data';
 import type { FinalConeRestrictionMode } from '$lib/domain/precompute';
 import type { ConeGpuEngine } from '$lib/compute/backends/cone-compute-backend';
+import type { BindableBuffer } from '$lib/compute/backends/types';
 import type { AppProjectionMode, ProjectionSettings } from './projection';
 import { projectAppGeographicPoint } from './projection';
 import { APP_GLOBE_RADIUS } from './geometry';
@@ -91,6 +92,59 @@ function buildConeMeshDescriptors(
 	return descriptors;
 }
 
+function buildNativeConeMeshDescriptors(
+	geometryBuffer: Extract<BindableBuffer, { readonly kind: 'native' }>,
+	uvBuffer: Extract<BindableBuffer, { readonly kind: 'native' }>,
+	azimuthSampleCount: number,
+	cityCount: number,
+	cities: ReadonlyArray<{
+		readonly code: string;
+		readonly name: string;
+		readonly cityIndex: number;
+		readonly longitudeRadians: number;
+		readonly latitudeRadians: number;
+	}>,
+	constants: {
+		projectionStart: AppProjectionMode;
+		projectionEnd: AppProjectionMode;
+		projectionPercent: number;
+		projectionStartSettings: ProjectionSettings;
+		projectionEndSettings: ProjectionSettings;
+	},
+): ConeMeshDescriptor[] {
+	const descriptors: ConeMeshDescriptor[] = [];
+	for (let cityIndex = 0; cityIndex < cityCount; cityIndex += 1) {
+		const city = cities[cityIndex];
+		if (!city) continue;
+		const apex = projectAppGeographicPoint(
+			city.longitudeRadians,
+			city.latitudeRadians,
+			0,
+			constants.projectionStart,
+			constants.projectionEnd,
+			constants.projectionPercent,
+			constants.projectionStartSettings,
+			constants.projectionEndSettings,
+		);
+		descriptors.push({
+			name: `final-cone-${city.code}`,
+			cityIndex: city.cityIndex,
+			cityName: city.name,
+			azimuthSampleCount,
+			apex,
+			rimPoints: Array.from({ length: azimuthSampleCount }, () => apex as readonly [number, number, number]),
+			uvs: new Float32Array((azimuthSampleCount + 1) * 2),
+			color: [0.9, 0.7, 0.32],
+			opacity: 0.68,
+			nativeGeometryBuffer: geometryBuffer.dataBuffer,
+			nativeGeometryByteOffset: cityIndex * azimuthSampleCount * 4 * Float32Array.BYTES_PER_ELEMENT,
+			nativeUvBuffer: uvBuffer.dataBuffer,
+			nativeUvByteOffset: cityIndex * (azimuthSampleCount + 1) * 2 * Float32Array.BYTES_PER_ELEMENT,
+		});
+	}
+	return descriptors;
+}
+
 // ── Public entry point ──────────────────────────────────────────────────────
 
 export interface ConeFinalizationInput {
@@ -98,6 +152,7 @@ export interface ConeFinalizationInput {
 	readonly year: number;
 	readonly angularPrecisionDeg: number;
 	readonly neighborLimit?: number;
+	readonly sectorCount?: number;
 	readonly restrictionMode: FinalConeRestrictionMode;
 	readonly coneLengthMeters: number;
 	readonly userScale?: number;
@@ -122,19 +177,31 @@ export async function computeCones(
 	const pipelineInput: ConePipelineInput = {
 		...input,
 		userScale: input.userScale ?? APP_GLOBE_RADIUS / EARTH_RADIUS_METERS,
+		sectorCount: input.sectorCount,
 	};
 
 	const output = await getPipeline().run(pipelineInput, gpuEngine);
-	if (output.finalConeGeometry.length === 0) return [];
+	if (output.kind === 'float32' && output.finalConeGeometry.length === 0) return [];
 
 	const azimuthSampleCount = Math.max(3, Math.round(360 / angularPrecisionDeg));
-	const cityCount = Math.min(cities.length, output.finalConeGeometry.length / (azimuthSampleCount * 4));
+	const cityCount = cities.length;
+
+	if (output.kind === 'native') {
+		return buildNativeConeMeshDescriptors(
+			output.finalConeGeometry,
+			output.finalConeUvs,
+			azimuthSampleCount,
+			cityCount,
+			cities,
+			input,
+		);
+	}
 
 	return buildConeMeshDescriptors(
 		output.finalConeGeometry,
 		output.finalConeUvs,
 		azimuthSampleCount,
-		cityCount,
+		Math.min(cities.length, output.finalConeGeometry.length / (azimuthSampleCount * 4)),
 		cities,
 		input,
 	);

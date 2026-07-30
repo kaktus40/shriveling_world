@@ -1,11 +1,18 @@
-import type { StaticTownPrecompute } from '$lib/domain/precompute';
-
 export const PROFILE_NAMES = ['webgl2', 'webgpu'] as const;
 export const ALGORITHM_NAMES = ['bidirectional', 'exhaustive'] as const;
+export const RESTRICTION_MODES = ['raw', 'country-only', 'cones-only', 'country-and-cones'] as const;
 
 export type ProfileName = typeof PROFILE_NAMES[number];
 export type AlgorithmName = typeof ALGORITHM_NAMES[number];
+export type RestrictionMode = typeof RESTRICTION_MODES[number];
 export type StageName = 'pipeline-prepare' | 'alpha-precompute' | 'raw-cones' | 'intersections' | 'final-cones' | 'total';
+
+export interface MemorySample {
+	readonly startBytes: number;
+	readonly peakBytes: number;
+	readonly endBytes: number;
+	readonly deltaBytes: number;
+}
 
 export interface StageDurations {
 	readonly pipelinePrepareMs: number;
@@ -19,6 +26,7 @@ export interface StageDurations {
 export interface RunSample {
 	readonly year: number;
 	readonly coneLengthMeters: number;
+	readonly restrictionMode: RestrictionMode;
 	readonly profile: ProfileName;
 	readonly algorithm: AlgorithmName;
 	readonly stabilityLimit: number;
@@ -26,6 +34,8 @@ export interface RunSample {
 	readonly rawConeCount: number;
 	readonly intersectionCount: number;
 	readonly finalGeometryCount: number;
+	readonly testedFaceCountMean: number;
+	readonly memory: MemorySample;
 }
 
 export interface DiffStats {
@@ -42,6 +52,7 @@ export interface ComparisonSample {
 	readonly stage: 'raw-cones' | 'intersections' | 'intersections-debug-neighbor' | 'intersections-debug-face' | 'intersections-debug-tested' | 'final-cones';
 	readonly year: number;
 	readonly coneLengthMeters: number;
+	readonly restrictionMode: RestrictionMode;
 	readonly profile: ProfileName;
 	readonly otherProfile: ProfileName;
 	readonly algorithm: AlgorithmName;
@@ -52,6 +63,7 @@ export interface ComparisonSample {
 }
 
 export interface AggregateDurationRow {
+	readonly restrictionMode: RestrictionMode;
 	readonly profile: ProfileName;
 	readonly algorithm: AlgorithmName;
 	readonly stabilityLimit: number;
@@ -67,6 +79,7 @@ export interface AggregateDurationRow {
 export interface DurationMeasurement {
 	readonly year: number;
 	readonly coneLengthMeters: number;
+	readonly restrictionMode: RestrictionMode;
 	readonly profile: ProfileName;
 	readonly algorithm: AlgorithmName;
 	readonly stabilityLimit: number;
@@ -77,6 +90,7 @@ export interface DurationMeasurement {
 export interface AggregateComparisonRow {
 	readonly kind: 'profile' | 'algorithm';
 	readonly stage: 'raw-cones' | 'intersections' | 'intersections-debug-neighbor' | 'intersections-debug-face' | 'intersections-debug-tested' | 'final-cones';
+	readonly restrictionMode: RestrictionMode;
 	readonly profile: ProfileName;
 	readonly otherProfile: ProfileName;
 	readonly algorithm: AlgorithmName;
@@ -91,6 +105,19 @@ export interface AggregateComparisonRow {
 	readonly sampleCount: number;
 }
 
+export interface ProfileDurationDeltaRow {
+	readonly restrictionMode: RestrictionMode;
+	readonly algorithm: AlgorithmName;
+	readonly stabilityLimit: number;
+	readonly stage: StageName;
+	readonly coneLengthMeters: number;
+	readonly webgl2MeanMs: number;
+	readonly webgpuMeanMs: number;
+	readonly deltaMeanMs: number;
+	readonly deltaStdDevMs: number;
+	readonly sampleCount: number;
+}
+
 export interface BenchmarkReport {
 	readonly cityCount: number;
 	readonly edgeCount: number;
@@ -101,18 +128,35 @@ export interface BenchmarkReport {
 	readonly neighborLimit: number;
 	readonly coneLengths: readonly number[];
 	readonly attenuationRadians: number;
-	readonly restrictionMode: string;
+	readonly restrictionModes: readonly RestrictionMode[];
 	readonly generatedAtIso: string;
 	readonly runs: readonly RunSample[];
+	readonly skippedErrors: readonly string[];
 	readonly durationMeasurements: readonly DurationMeasurement[];
 	readonly comparisons: readonly ComparisonSample[];
 	readonly durationSummary: readonly AggregateDurationRow[];
 	readonly comparisonSummary: readonly AggregateComparisonRow[];
+	readonly profileDeltaSummary: readonly ProfileDurationDeltaRow[];
 }
 
 function average(values: readonly number[]): number {
 	if (values.length === 0) return 0;
 	return values.reduce((sum, value) => sum + value, 0) / values.length;
+}
+
+export function formatBytes(value: number): string {
+	if (!Number.isFinite(value)) return 'n/a';
+	if (value === 0) return '0 B';
+	const abs = Math.abs(value);
+	const units = ['B', 'KiB', 'MiB', 'GiB'];
+	let unitIndex = 0;
+	let scaled = abs;
+	while (scaled >= 1024 && unitIndex < units.length - 1) {
+		scaled /= 1024;
+		unitIndex += 1;
+	}
+	const prefix = value < 0 ? '-' : '';
+	return `${prefix}${scaled.toFixed(2)} ${units[unitIndex]}`;
 }
 
 function stdDev(values: readonly number[]): number {
@@ -130,7 +174,17 @@ export function formatNumber(value: number): string {
 	return value.toLocaleString('en-US');
 }
 
-export function compareNumericArrays(left: ArrayLike<number>, right: ArrayLike<number>, tolerance = 1e-5): DiffStats {
+export function compareNumericArrays(left: ArrayLike<number> | undefined | null, right: ArrayLike<number> | undefined | null, tolerance = 1e-5): DiffStats {
+	if (!left || !right) {
+		return {
+			sampleCount: 0,
+			mismatchCount: 0,
+			maxAbs: 0,
+			meanAbs: 0,
+			stdDevAbs: 0,
+			firstMismatchIndex: null,
+		};
+	}
 	if (left.length !== right.length) {
 		throw new Error(`comparison length mismatch: ${left.length} !== ${right.length}`);
 	}
@@ -156,32 +210,17 @@ export function compareNumericArrays(left: ArrayLike<number>, right: ArrayLike<n
 		firstMismatchIndex,
 	};
 }
-
-export function buildCompactPairInvariants(staticTown: StaticTownPrecompute, cityCount: number, neighborLimit: number): Float32Array {
-	const compact = new Float32Array(cityCount * neighborLimit * 2);
-	for (let cityA = 0; cityA < cityCount; cityA += 1) {
-		const start = cityA * neighborLimit;
-		for (let neighborIndex = 0; neighborIndex < neighborLimit; neighborIndex += 1) {
-			const cityB = staticTown.overlapCandidates[start + neighborIndex];
-			if (cityB === 0xffffffff) continue;
-			const sourceOffset = (cityA * cityCount + cityB) * 4;
-			compact[(start + neighborIndex) * 2] = staticTown.cityPairInvariants[sourceOffset] ?? 0;
-			compact[(start + neighborIndex) * 2 + 1] = staticTown.cityPairInvariants[sourceOffset + 1] ?? 0;
-		}
-	}
-	return compact;
-}
-
 export function groupDurations(runs: readonly RunSample[]): AggregateDurationRow[] {
 	const buckets = new Map<string, number[]>();
 	const meta = new Map<string, Omit<AggregateDurationRow, 'minMs' | 'maxMs' | 'meanMs' | 'stdDevMs' | 'sampleCount'>>();
 	for (const run of runs) {
 		for (const [stage, value] of Object.entries(run.stageDurations) as Array<[StageName, number]>) {
-			const key = `${run.profile}|${run.algorithm}|${run.stabilityLimit}|${stage}|${run.coneLengthMeters}`;
+			const key = `${run.restrictionMode}|${run.profile}|${run.algorithm}|${run.stabilityLimit}|${stage}|${run.coneLengthMeters}`;
 			const list = buckets.get(key) ?? [];
 			list.push(value);
 			buckets.set(key, list);
 			meta.set(key, {
+				restrictionMode: run.restrictionMode,
 				profile: run.profile,
 				algorithm: run.algorithm,
 				stabilityLimit: run.stabilityLimit,
@@ -207,10 +246,11 @@ export function flattenDurations(runs: readonly RunSample[]): DurationMeasuremen
 	const measurements: DurationMeasurement[] = [];
 	for (const run of runs) {
 		for (const [stage, durationMs] of Object.entries(run.stageDurations) as Array<[StageName, number]>) {
-			measurements.push({
-				year: run.year,
-				coneLengthMeters: run.coneLengthMeters,
-				profile: run.profile,
+		measurements.push({
+			year: run.year,
+			coneLengthMeters: run.coneLengthMeters,
+			restrictionMode: run.restrictionMode,
+			profile: run.profile,
 				algorithm: run.algorithm,
 				stabilityLimit: run.stabilityLimit,
 				stage,
@@ -226,6 +266,7 @@ export function groupComparisons(comparisons: readonly ComparisonSample[]): Aggr
 	const meta = new Map<string, Omit<AggregateComparisonRow, 'minAbs' | 'maxAbs' | 'meanAbs' | 'stdDevAbs' | 'sampleCount'>>();
 	for (const comparison of comparisons) {
 		const key = [
+			comparison.restrictionMode,
 			comparison.kind,
 			comparison.stage,
 			comparison.profile,
@@ -240,6 +281,7 @@ export function groupComparisons(comparisons: readonly ComparisonSample[]): Aggr
 		list.push(comparison.stats.maxAbs);
 		buckets.set(key, list);
 		meta.set(key, {
+			restrictionMode: comparison.restrictionMode,
 			kind: comparison.kind,
 			stage: comparison.stage,
 			profile: comparison.profile,
@@ -264,6 +306,39 @@ export function groupComparisons(comparisons: readonly ComparisonSample[]): Aggr
 	});
 }
 
+export function groupProfileDurationDeltas(runs: readonly RunSample[]): ProfileDurationDeltaRow[] {
+	const buckets = new Map<string, { webgl2: number[]; webgpu: number[] }>();
+	const meta = new Map<string, Omit<ProfileDurationDeltaRow, 'webgl2MeanMs' | 'webgpuMeanMs' | 'deltaMeanMs' | 'deltaStdDevMs' | 'sampleCount'>>();
+	for (const run of runs) {
+		for (const [stage, durationMs] of Object.entries(run.stageDurations) as Array<[StageName, number]>) {
+			const key = `${run.restrictionMode}|${run.algorithm}|${run.stabilityLimit}|${stage}|${run.coneLengthMeters}`;
+			const entry = buckets.get(key) ?? { webgl2: [], webgpu: [] };
+			entry[run.profile].push(durationMs);
+			buckets.set(key, entry);
+			meta.set(key, {
+				restrictionMode: run.restrictionMode,
+				algorithm: run.algorithm,
+				stabilityLimit: run.stabilityLimit,
+				stage,
+				coneLengthMeters: run.coneLengthMeters,
+			});
+		}
+	}
+	return [...buckets.entries()]
+		.filter(([, entry]) => entry.webgl2.length > 0 && entry.webgpu.length > 0)
+		.map(([key, entry]) => {
+			const info = meta.get(key)!;
+			return {
+				...info,
+				webgl2MeanMs: average(entry.webgl2),
+				webgpuMeanMs: average(entry.webgpu),
+				deltaMeanMs: average(entry.webgpu) - average(entry.webgl2),
+				deltaStdDevMs: stdDev(entry.webgpu.map((value, index) => value - (entry.webgl2[index] ?? 0))),
+				sampleCount: Math.min(entry.webgl2.length, entry.webgpu.length),
+			};
+		});
+}
+
 export function escapeHtml(value: string): string {
 	return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 }
@@ -280,30 +355,44 @@ export function renderMarkdownReport(report: BenchmarkReport): string {
 	lines.push(`Neighbor limit: ${report.neighborLimit}`);
 	lines.push(`Cone lengths: ${report.coneLengths.join(', ')}`);
 	lines.push(`Attenuation radians: ${report.attenuationRadians}`);
-	lines.push(`Restriction mode: ${report.restrictionMode}`);
+	lines.push(`Restriction modes: ${report.restrictionModes.join(', ')}`);
 	lines.push(`Profiles: ${PROFILE_NAMES.join(', ')}`);
 	lines.push(`Treatments: bidirectional SL32/50/180, exhaustive SL360`, '');
 	lines.push('Note: each measured run is preceded by an unmeasured warmup pass; readbacks are executed for validation only and excluded from the timings.', '');
+	if (report.skippedErrors.length > 0) {
+		lines.push('## Skipped Runs', '');
+		for (const error of report.skippedErrors.slice(0, 20)) {
+			lines.push(`- ${error}`);
+		}
+		lines.push('');
+	}
 
 	lines.push('## Raw Samples', '');
-	lines.push('| Year | Cone length | Profile | Algorithm | SL | Prep | Alpha | Raw cones | Intersections | Final cones | Total |');
-	lines.push('| ---: | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |');
+	lines.push('| Year | Cone length | Restriction | Profile | Algorithm | SL | Prep | Alpha | Raw cones | Intersections | Final cones | Tested faces/ray | Mem start | Mem peak | Mem end | Mem delta | Total |');
+	lines.push('| ---: | ---: | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |');
 	for (const run of report.runs) {
-		lines.push(`| ${run.year} | ${formatNumber(run.coneLengthMeters)} | ${run.profile} | ${run.algorithm} | ${run.stabilityLimit} | ${formatMs(run.stageDurations.pipelinePrepareMs)} | ${formatMs(run.stageDurations.alphaPrecomputeMs)} | ${formatMs(run.stageDurations.rawConesMs)} | ${formatMs(run.stageDurations.intersectionsMs)} | ${formatMs(run.stageDurations.finalConesMs)} | ${formatMs(run.stageDurations.totalMs)} |`);
+		lines.push(`| ${run.year} | ${formatNumber(run.coneLengthMeters)} | ${run.restrictionMode} | ${run.profile} | ${run.algorithm} | ${run.stabilityLimit} | ${formatMs(run.stageDurations.pipelinePrepareMs)} | ${formatMs(run.stageDurations.alphaPrecomputeMs)} | ${formatMs(run.stageDurations.rawConesMs)} | ${formatMs(run.stageDurations.intersectionsMs)} | ${formatMs(run.stageDurations.finalConesMs)} | ${run.testedFaceCountMean.toFixed(1)} | ${formatBytes(run.memory.startBytes)} | ${formatBytes(run.memory.peakBytes)} | ${formatBytes(run.memory.endBytes)} | ${formatBytes(run.memory.deltaBytes)} | ${formatMs(run.stageDurations.totalMs)} |`);
 	}
 
 	lines.push('', '## Duration Summary', '');
-	lines.push('| Profile | Algorithm | SL | Stage | Cone length | Min | Max | Mean | Std dev | Samples |');
-	lines.push('| --- | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |');
+	lines.push('| Restriction | Profile | Algorithm | SL | Stage | Cone length | Min | Max | Mean | Std dev | Samples |');
+	lines.push('| --- | --- | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |');
 	for (const row of report.durationSummary) {
-		lines.push(`| ${row.profile} | ${row.algorithm} | ${row.stabilityLimit} | ${row.stage} | ${formatNumber(row.coneLengthMeters)} | ${formatMs(row.minMs)} | ${formatMs(row.maxMs)} | ${formatMs(row.meanMs)} | ${formatMs(row.stdDevMs)} | ${row.sampleCount} |`);
+		lines.push(`| ${row.restrictionMode} | ${row.profile} | ${row.algorithm} | ${row.stabilityLimit} | ${row.stage} | ${formatNumber(row.coneLengthMeters)} | ${formatMs(row.minMs)} | ${formatMs(row.maxMs)} | ${formatMs(row.meanMs)} | ${formatMs(row.stdDevMs)} | ${row.sampleCount} |`);
+	}
+
+	lines.push('', '## Profile Deltas', '');
+	lines.push('| Restriction | Algorithm | SL | Stage | Cone length | WebGL2 mean | WebGPU mean | Delta mean | Delta std dev | Samples |');
+	lines.push('| --- | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |');
+	for (const row of report.profileDeltaSummary) {
+		lines.push(`| ${row.restrictionMode} | ${row.algorithm} | ${row.stabilityLimit} | ${row.stage} | ${formatNumber(row.coneLengthMeters)} | ${formatMs(row.webgl2MeanMs)} | ${formatMs(row.webgpuMeanMs)} | ${formatMs(row.deltaMeanMs)} | ${formatMs(row.deltaStdDevMs)} | ${row.sampleCount} |`);
 	}
 
 	lines.push('', '## Incoherence Summary', '');
-	lines.push('| Kind | Stage | Profile | Other profile | Algorithm | Other algorithm | SL | Other SL | Cone length | Min abs | Max abs | Mean abs | Std dev | Samples |');
-	lines.push('| --- | --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |');
+	lines.push('| Restriction | Kind | Stage | Profile | Other profile | Algorithm | Other algorithm | SL | Other SL | Cone length | Min abs | Max abs | Mean abs | Std dev | Samples |');
+	lines.push('| --- | --- | --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |');
 	for (const row of report.comparisonSummary) {
-		lines.push(`| ${row.kind} | ${row.stage} | ${row.profile} | ${row.otherProfile} | ${row.algorithm} | ${row.otherAlgorithm} | ${row.stabilityLimit} | ${row.otherStabilityLimit} | ${formatNumber(row.coneLengthMeters)} | ${row.minAbs.toExponential(3)} | ${row.maxAbs.toExponential(3)} | ${row.meanAbs.toExponential(3)} | ${row.stdDevAbs.toExponential(3)} | ${row.sampleCount} |`);
+		lines.push(`| ${row.restrictionMode} | ${row.kind} | ${row.stage} | ${row.profile} | ${row.otherProfile} | ${row.algorithm} | ${row.otherAlgorithm} | ${row.stabilityLimit} | ${row.otherStabilityLimit} | ${formatNumber(row.coneLengthMeters)} | ${row.minAbs.toExponential(3)} | ${row.maxAbs.toExponential(3)} | ${row.meanAbs.toExponential(3)} | ${row.stdDevAbs.toExponential(3)} | ${row.sampleCount} |`);
 	}
 
 	lines.push('', '## Worst Comparisons', '');

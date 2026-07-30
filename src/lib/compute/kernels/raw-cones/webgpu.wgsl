@@ -7,7 +7,7 @@ struct RawConeUniforms {
 
 @group(0) @binding(0) var<storage, read> uniforms: RawConeUniforms;
 @group(0) @binding(1) var<storage, read> city_matrices: array<vec4<f32>>;
-@group(0) @binding(2) var<storage, read> city_links: array<vec2<f32>>;
+@group(0) @binding(2) var<storage, read> city_links: array<f32>;
 @group(0) @binding(3) var<storage, read> city_prev_link_index_by_sample: array<u32>;
 @group(0) @binding(4) var<storage, read> city_next_link_index_by_sample: array<u32>;
 @group(0) @binding(5) var<storage, read_write> raw_rim_ecef: array<vec4<f32>>;
@@ -61,30 +61,30 @@ fn select_cone_alpha(city_index: u32, sample_index: u32, azimuth_radians: f32, r
         return road_alpha;
     }
 
-    let prev_link = city_links[prev_link_index];
-    let next_link = city_links[next_link_index];
+    let prev_link = city_links[prev_link_index * 2u];
+    let next_link = city_links[next_link_index * 2u];
 
     var inf_azimuth = azimuth_radians - TWO_PI;
-    var inf_alpha = prev_link.y;
+    var inf_alpha = road_alpha;
     var sup_azimuth = azimuth_radians + TWO_PI;
-    var sup_alpha = next_link.y;
+    var sup_alpha = road_alpha;
     var delta_inf = TWO_PI;
     var delta_sup = TWO_PI;
 
-    let prev_azimuth = prev_link.x;
+    let prev_azimuth = prev_link;
     let prev_distance = positive_mod(azimuth_radians - prev_azimuth, TWO_PI);
     if (prev_distance < delta_inf) {
         delta_inf = prev_distance;
         inf_azimuth = azimuth_radians - prev_distance;
-        inf_alpha = prev_link.y;
+        inf_alpha = road_alpha;
     }
 
-    let next_azimuth = next_link.x;
+    let next_azimuth = next_link;
     let next_distance = positive_mod(next_azimuth - azimuth_radians, TWO_PI);
     if (next_distance < delta_sup) {
         delta_sup = next_distance;
         sup_azimuth = azimuth_radians + next_distance;
-        sup_alpha = next_link.y;
+        sup_alpha = road_alpha;
     }
 
 	if (delta_inf > attenuation_radians) {

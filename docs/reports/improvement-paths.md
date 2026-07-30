@@ -24,7 +24,7 @@ Projected for production: **5000 cities, 360 rays/city (1° precision), neighbor
 Scaling estimate for intersections on target:
 - **Reference path**: ~6.6 min/year → ~33 min/5 years (×100 workload)
 - **WebGL2 combined**: ~2–3s/year → ~10–15s/5 years (near-linear scaling)
-- **Production GPU**: le shader combined-raw-inter WebGL2/WebGPU est ~100× plus rapide que la reference et produit un resultat bit-identique.
+- **Production GPU**: le pipeline `final-cones` WebGL2/WebGPU est ~100× plus rapide que la reference sur le jeu de benchmark cible.
 
 ## Improvement Tracks
 
@@ -32,7 +32,7 @@ Scaling estimate for intersections on target:
 
 **Observation**: WebGPU `raw-dispatch-readback` = 171ms vs WebGL2 = 36ms (×4.7 slower). WebGPU reads back 4 output buffers individually (rim, normal, face flags, edge flags).
 
-**Proposal**: Fuse raw-cone + intersections into a single WebGPU compute pass (like WebGL2 `combined-raw-inter`). Eliminates the intermediate readback entirely.
+**Proposal**: Keep reducing raw-cone readback stalls where possible. The current code already has separate raw-cones and intersections passes; any future fusion would be an optimisation, not the baseline.
 
 **Expected**: raw + intersections readback drops from 171+52 = 223ms to ~50ms (combined dispatch + single readback). **Net gain: ~170ms per year**.
 
@@ -88,7 +88,29 @@ le reste du pipeline.
 
 **Resultat actuel** (498 cities, 72 samples, neighborLimit 64) : reference ~10s/yr.
 
-### 6. GPU timestamp queries for accurate dispatch timing
+### 6. Shared annual edge sampling for curves and cones
+
+Le modèle scientifique annuel doit construire, pour une année donnée, les couples `(azimut, alpha)` à partir des arêtes actives de cette année. Ce builder doit être partagé par les courbes et les cônes.
+
+**Status**: les invariants de courbe statiques et le module partagé de sampling annuel ont été posés côté domaine; les consommateurs runtime et le benchmark annuel courbes sont branchés.
+
+**Contrainte scientifique**
+- Les arêtes évoluent dans le temps; il n'existe pas de topologie annuelle figée.
+- `alphaRoad` reste l'alpha par défaut, mais chaque edge actif peut porter un alpha de transport distinct.
+- Une arête nouvelle ou inactive doit apparaître/disparaître dans l'échantillonnage annuel.
+
+**Sous-tâches**
+- Introduire une fonction commune de construction des échantillons annuels `(azimuth, alpha)` par ville.
+- Faire produire à cette fonction un buffer compact consommable par les courbes et les cônes.
+- Reprendre les invariants statiques pour identifier d'abord tous les couples de villes réellement employés par le dataset étudié, plutôt que supposer un sous-ensemble fixe à l'avance.
+- Garder les matrices villes GPU-resident et ne pas déplacer leur calcul sur CPU.
+- Benchmarker les replays annuels des courbes via `npm run benchmark:curve-year-replay`.
+
+**Note de cadrage**
+- Cette optimisation doit être prise en compte avant toute nouvelle tentative de cache structurel des raw-cones ou de mutualisation courbes/cônes.
+- Le cache raw-cones reste CPU-side; le GPU calcule, le CPU conserve le résultat readback par année.
+
+### 7. GPU timestamp queries for accurate dispatch timing
 
 **Observation**: Current WebGPU readback timing includes both GPU dispatch and buffer readback overhead. WebGL2 TF timing similarly includes download. Cannot distinguish pure compute time from transfer.
 

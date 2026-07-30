@@ -245,10 +245,10 @@ gérés indépendamment par `createCityArtifacts` / `updateCityArtifactPositions
 
 - [x] **CountryComputeKernel** : `prepare()` est appelé au dataset load seulement.
       Le `PreparedCountryContext` est réutilisé entre dispatches.
-- [x] **ConeGpuEngine** : `prepareConeIntersections()` et `prepareCombinedRawFinal()`
+- [x] **ConeGpuEngine** : `prepareConeIntersections()` et `prepareFinalCones()`
       sont idempotents pour une même taille/options, sans teardown/rebuild inutile.
-- [x] **pipeline.ts** : cache réel pour `staticTown`, `cityMatrices`,
-      `compactPairInvariants` et invalidation explicite du cache d'intersection.
+- [x] **pipeline.ts** : cache réel pour `staticTown`, `annualDynamicTown`,
+      `cityMatrices` et invalidation explicite du cache d'intersection.
 - [x] **pipeline.ts** : imports morts retirés.
 - [x] **cone-finalization.ts** : `disposeConeFinalizationRuntime()` libère le singleton
       pipeline et ses caches.
@@ -271,7 +271,7 @@ dataset. La stabilité n'est garantie que pendant un même dataset.
 |---|---|---|---|
 | `curve-layer-controller` runtime | JS + GPU/Babylon | Persiste les tubes, le material et le contexte courbes | Reset complet seulement au changement de dataset |
 | `cone-layer-controller` runtime | JS + GPU/Babylon | Persiste cônes, material et artefacts villes | Reset complet seulement au changement de dataset |
-| `cone pipeline.cachedState` | JS/CPU | Caches `staticTown`, `annualDynamicTown`, `cityMatrices`, `compactPairInvariants` | Rebuild complet seulement au changement de dataset ou de portée de cache explicite |
+| `cone pipeline.cachedState` | JS/CPU | Caches `staticTown`, `annualDynamicTown`, `cityMatrices` | Rebuild complet seulement au changement de dataset ou de portée de cache explicite |
 | `cone pipeline.cachedGpuEngine` + signatures | JS + GPU | Évite les préparations GPU répétées pour la même taille | Réutilisé tant que le dataset actif ne change pas |
 
 #### Ce qu’on retire

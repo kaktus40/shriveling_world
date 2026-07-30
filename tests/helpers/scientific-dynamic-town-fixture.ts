@@ -1,5 +1,7 @@
 import type { PreparedDataset, ScientificDatasetTimeline, MergedScientificDataset } from '$lib/domain/data';
 import type { DynamicTownPrecompute, StaticTownPrecompute } from '$lib/domain/precompute';
+import { collectAnnualTransportEdgeSamples } from '$lib/domain/precompute';
+import { computePairDistanceAndAzimuthFromMatrices } from '$lib/domain/precompute/static-town-pair-metrics';
 
 interface ScientificLinkCandidate {
 	readonly destinationIndex: number;
@@ -14,66 +16,53 @@ export function computeScientificDynamicTownPrecomputeForYearCpu(
 	staticTown: StaticTownPrecompute,
 	year: number,
 ): DynamicTownPrecompute {
-	const cityCount = preparedDataset.cities.length;
 	const yearlyData = timeline.yearlyData.get(year);
 	if (!yearlyData) {
 		throw new Error(`Scientific timeline has no data for year ${year}.`);
 	}
-	if (staticTown.cityCount !== cityCount) {
+	if (staticTown.cityCount !== preparedDataset.cities.length) {
 		throw new RangeError('static-town and prepared dataset city counts must match');
 	}
 
 	const roadAlpha = yearlyData.roadAlpha;
-	const cityIndexByScientificCode = new Map<number, number>();
-	for (const city of merged.cities) {
-		const cityIndex = preparedDataset.cityIndexByCode.get(String(city.cityCode));
-		if (cityIndex !== undefined) {
-			cityIndexByScientificCode.set(city.cityCode, cityIndex);
-		}
-	}
 	const terrestrialModeCodes = new Set(
 		merged.transportModes.filter((mode) => mode.terrestrial).map((mode) => mode.code),
 	);
+	const cityCount = preparedDataset.cities.length;
 	const linksByOrigin = Array.from({ length: cityCount }, () => new Map<number, ScientificLinkCandidate>());
 
-	for (const edge of merged.transportNetwork) {
-		if (!terrestrialModeCodes.has(edge.transportModeCode)) continue;
-		if (edge.eYearBegin !== undefined && year < edge.eYearBegin) continue;
-		if (edge.eYearEnd !== undefined && year > edge.eYearEnd) continue;
+	for (const sample of collectAnnualTransportEdgeSamples(merged, preparedDataset, timeline, year)) {
+		if (!terrestrialModeCodes.has(sample.transportModeCode)) continue;
+		if (sample.originCityIndex === sample.destinationCityIndex) continue;
 
-		const alpha = yearlyData.modeAlphas.get(edge.transportModeCode);
-		if (alpha === undefined || !Number.isFinite(alpha)) continue;
-		const originIndex = cityIndexByScientificCode.get(edge.cityCodeOri);
-		const destinationIndex = cityIndexByScientificCode.get(edge.cityCodeDes);
-		if (originIndex === undefined || destinationIndex === undefined || originIndex === destinationIndex) continue;
-
-		setFastestLink(linksByOrigin[originIndex], destinationIndex, alpha);
-		setFastestLink(linksByOrigin[destinationIndex], originIndex, alpha);
+		setFastestLink(linksByOrigin[sample.originCityIndex], sample.destinationCityIndex, sample.alphaRadians);
+		setFastestLink(linksByOrigin[sample.destinationCityIndex], sample.originCityIndex, sample.alphaRadians);
 	}
 
 	const sortedLinksByOrigin = linksByOrigin.map((links, originIndex) =>
 		[...links.values()].sort((left, right) => {
-			const leftAzimuth = readPairAzimuth(staticTown, cityCount, originIndex, left.destinationIndex);
-			const rightAzimuth = readPairAzimuth(staticTown, cityCount, originIndex, right.destinationIndex);
+			const leftAzimuth = readPairAzimuth(staticTown, originIndex, left.destinationIndex);
+			const rightAzimuth = readPairAzimuth(staticTown, originIndex, right.destinationIndex);
 			return leftAzimuth - rightAzimuth || left.destinationIndex - right.destinationIndex;
 		}),
 	);
 	const totalLinkCount = sortedLinksByOrigin.reduce((sum, links) => sum + links.length, 0);
-	const cityLinks = new Float32Array(totalLinkCount * 2);
+	const terrestrialLinks = new Float32Array(totalLinkCount * 2);
 	const cityLinkOffsets = new Uint32Array(cityCount);
 	const cityLinkCounts = new Uint32Array(cityCount);
-	const cityLinkAzimuthRadians = new Float32Array(totalLinkCount);
+	const cityLinkRanges = new Uint32Array(cityCount * 2);
 
 	let cursor = 0;
 	for (let cityIndex = 0; cityIndex < cityCount; cityIndex += 1) {
 		const links = sortedLinksByOrigin[cityIndex];
 		cityLinkOffsets[cityIndex] = cursor;
 		cityLinkCounts[cityIndex] = links.length;
+		cityLinkRanges[cityIndex * 2] = cursor;
+		cityLinkRanges[cityIndex * 2 + 1] = links.length;
 		for (const link of links) {
-			const azimuth = readPairAzimuth(staticTown, cityCount, cityIndex, link.destinationIndex);
-			cityLinkAzimuthRadians[cursor] = azimuth;
-			cityLinks[cursor * 2] = azimuth;
-			cityLinks[cursor * 2 + 1] = link.alpha;
+			const azimuth = readPairAzimuth(staticTown, cityIndex, link.destinationIndex);
+			terrestrialLinks[cursor * 2] = azimuth;
+			terrestrialLinks[cursor * 2 + 1] = link.alpha;
 			cursor += 1;
 		}
 	}
@@ -82,10 +71,10 @@ export function computeScientificDynamicTownPrecomputeForYearCpu(
 		datasetKey: merged.datasetKey,
 		year,
 		roadAlpha,
-		cityLinks,
+		terrestrialLinks,
+		cityLinkRanges,
 		cityLinkOffsets,
 		cityLinkCounts,
-		cityLinkAzimuthRadians,
 	};
 }
 
@@ -98,9 +87,8 @@ function setFastestLink(links: Map<number, ScientificLinkCandidate>, destination
 
 function readPairAzimuth(
 	staticTown: StaticTownPrecompute,
-	cityCount: number,
 	originIndex: number,
 	destinationIndex: number,
 ): number {
-	return staticTown.cityPairInvariants[(originIndex * cityCount + destinationIndex) * 4] ?? 0;
+	return computePairDistanceAndAzimuthFromMatrices(staticTown.cityNed2EcefMatrices, originIndex, destinationIndex).forwardAzimuthRadians;
 }

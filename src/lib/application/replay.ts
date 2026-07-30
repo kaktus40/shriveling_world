@@ -74,9 +74,5 @@ export function createReplayScheduler(
 }
 
 function defaultScheduleReplayTask(task: () => void): void {
-	if (typeof requestAnimationFrame === 'function') {
-		requestAnimationFrame(() => task());
-		return;
-	}
-	queueMicrotask(task);
+	setTimeout(task, 0);
 }

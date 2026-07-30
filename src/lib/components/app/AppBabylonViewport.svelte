@@ -112,6 +112,7 @@
 	let status = 'Babylon viewport warming up...';
 	let webgl2Available = false;
 	let webgl1Available = false;
+	let webgpuAvailable = false;
 	let webgl2Context: WebGL2RenderingContext | null = null;
 	let countryLayerReady = false;
 	let renderedDatasetRef: PreparedDatasetWithTimeline | null = null;
@@ -158,6 +159,7 @@
 			projectionStartSettings.referenceLongitudeRadians,
 			projectionEndSettings.referenceLongitudeRadians,
 			$coneSettings.angularPrecision,
+			$coneSettings.sectorCount,
 			$coneSettings.stabilityLimit,
 			$coneSettings.neighborLimit,
 			$coneSettings.restrictionMode,
@@ -258,10 +260,23 @@
 	}
 
 	function resolveFinalCountryProfile(): AppProfile {
-		if (activeProfile === 'webgpu' || activeProfile === 'webgl2') {
-			return activeProfile;
+		if (activeProfile === 'webgpu') {
+			return 'webgpu';
+		}
+		if (activeProfile === 'webgl2' && webgl2Available) {
+			return 'webgl2';
+		}
+		if (webgl2Available) {
+			return 'webgl2';
+		}
+		if (webgpuAvailable) {
+			return 'webgpu';
 		}
 		return 'webgl2';
+	}
+
+	function detectWebGpuSupport(): boolean {
+		return typeof navigator !== 'undefined' && 'gpu' in navigator;
 	}
 
 	function warmSecondaryProfile(primaryProfile: AppProfile): void {
@@ -541,6 +556,7 @@
 			preparedDataset: dataset,
 			year: activeYear,
 			angularPrecisionDeg: $coneSettings.angularPrecision,
+			sectorCount: $coneSettings.sectorCount,
 			neighborLimit: $coneSettings.neighborLimit,
 			stabilityLimit: $coneSettings.stabilityLimit,
 			restrictionMode: $coneSettings.restrictionMode,
@@ -604,6 +620,7 @@
 		const roadAlpha = activeYear === null ? 0 : dataset.scientificTimeline.yearlyData.get(activeYear)?.roadAlpha ?? 0;
 		const descriptor = {
 			preparedDataset: dataset,
+			year: activeYear,
 			roadAlpha,
 			projectionStart,
 			projectionEnd,
@@ -733,8 +750,8 @@
 		applyCountryMaterialOpacity();
 	}
 
-	$: if (activeProfile && activeProfile !== currentProfile && engine && babylon && currentProfile !== null) {
-		void switchProfile(activeProfile);
+	$: if (babylon && currentProfile !== null && resolveFinalCountryProfile() !== currentProfile) {
+		void switchProfile(resolveFinalCountryProfile());
 	}
 
 	$: if (babylon && sceneReady && scene) {
@@ -757,6 +774,11 @@
 	$: if (babylon && sceneReady && scene && replayBoundary) {
 		replayNonce;
 		void applyReplayBoundary(replayBoundary);
+	}
+
+	$: if (babylon && sceneReady && scene) {
+		dataset;
+		void syncViewport(dataset);
 	}
 
 	onMount(() => {
@@ -785,9 +807,10 @@
 
 			try {
 				const support = detectWebGlSupport();
+				webgpuAvailable = detectWebGpuSupport();
 				webgl2Available = support.webgl2;
 				webgl1Available = support.webgl1;
-				if (!support.webgl2 && !support.webgl1) {
+				if (!support.webgl2 && !support.webgl1 && !webgpuAvailable) {
 					status = 'Babylon viewport initialization failed: no WebGL context could be created in this browser.';
 					return;
 				}
@@ -840,7 +863,9 @@
 					Vector3: vectorModule.Vector3,
 				};
 
-			const initialProfile = resolveFinalCountryProfile();
+			const initialProfile = activeProfile === 'webgpu' || (!support.webgl2 && webgpuAvailable)
+				? 'webgpu'
+				: resolveFinalCountryProfile();
 			const initialCanvas = getCanvasForProfile(initialProfile);
 			if (!initialCanvas || !(await activateProfile(initialProfile))) {
 				return;
@@ -883,7 +908,7 @@
 						? 'Babylon scene ready on WebGL2.'
 						: 'Babylon scene ready on WebGL1.';
 				if (!dataset) {
-					syncViewport(dataset);
+					void syncViewport(dataset);
 				}
 
 			resizeObserver = new ResizeObserver(() => {
