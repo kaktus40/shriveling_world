@@ -1,5 +1,7 @@
 # TODO List : Mise en conformite du code avec la Cartographie des Donnees (Audit V3)
 
+> **Note** : Ce document est un rapport d'audit. Les tickets actionnables sont dans [`docs/project/app-fluidity-rebuild-plan.md`](../project/app-fluidity-rebuild-plan.md#next-tickets). Les items ci-dessous sont conservés comme historique de convergence.
+
 Cette liste detaille les actions techniques restantes pour finaliser la branche de migration.
 
 The cone, curve, and country pipelines are fed by the same dataset and must

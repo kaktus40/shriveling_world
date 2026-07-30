@@ -3,6 +3,7 @@
 ## TL;DR
 
 - One canonical project document, this file.
+- This file is the only actionable ticket list; other docs should link back here.
 - One cone lot chain: `T1 = tPays + annual alpha dictionary`, `T2 = tCones scalar`, `T3 = final cone geometry`, `T4 = parity`, `T5 = cleanup`.
 - The yearly alpha source already exists as `preparedDataset.yearlyRoadAlphaRadians`; T1 implements the concrete `annualConeAlphaDictionaryByYear` contract as a global `terrestrialLinks` buffer plus per-city `cityLinkRanges` (compact vec2<u32> stride 2: offset, count) before any T2 work starts.
 - The cone runtime must only consume inputs produced by earlier lots.
@@ -53,13 +54,8 @@ outputs.
 
 ## Order Of Geometry Lots
 
-The next business sequence to follow is fixed as:
-
-1. cones;
-2. curves.
-
-This order is the guide for the remaining geometry lots and their e2e
-checks.
+The delivery order (cones before curves) was followed. Both pipelines are now
+implemented in the runtime. Remaining work is in Next Tickets below.
 
 ## Resumption Status
 
@@ -88,16 +84,17 @@ Already in place:
   GLSL;
 - bundled-fixture e2e coverage and a profile benchmark harness.
 
-Not yet in place (the remaining work):
+Remaining work is tracked in Next Tickets below. The old checklists in Lots 5b,
+6, C1-C3, V1, Q, 7, 8, and 9 below are kept as historical reference but are
+superseded by Next Tickets.
 
-- finish tightening the replay/topology boundaries now that the application runtime is
-  wired end to end;
-- close the remaining benchmark/validation cleanup items that still mention the
-  historical runtime implementation;
-- finish the remaining parity and characterization checks for the cone and
-  curve pipelines where the docs still lag the code;
-- keep the project docs aligned with the current split between replay, topology,
-  and reset.
+## Next Tickets
+
+1. P1 - Async replay hardening. Scope: `src/lib/components/app/AppBabylonViewport.svelte`, `src/lib/application/app/curve-layer-controller.ts`, `src/lib/application/app/shell-controller.ts`, `src/lib/pipeline/cone/pipeline.ts`. Goal: prevent any replay or reload from touching a disposed controller or annual cache. Acceptance: reloads, year changes, projection changes, and profile switches run without `meshCount` null errors, disposed-cache errors, or console pageerrors.
+2. P1 - Parallel replay fan-out. Scope: `syncViewport()` and `applyReplayBoundary()` in `src/lib/components/app/AppBabylonViewport.svelte`. Goal: run independent country/cone/curve refreshes concurrently when their inputs do not depend on each other. Acceptance: shared dataset/year/projection changes no longer serialize the three branches, and each branch still rebuilds correctly when its own inputs change.
+3. P1 - Cone path cleanup and coverage. Scope: cone replay pipeline plus `tests/e2e/app-cone-pipeline.spec.ts` and related Playwright coverage. Goal: make the cone path fully explicit and tested on dataset load, year replay, projection replay, and restriction-mode replay. Acceptance: the cone e2e suite covers those four transitions on a reduced dataset and the tracker no longer describes missing cone-path validation as open work.
+4. P2 - Cone performance backlog. Scope: `src/lib/compute/backends/*cone*`, `src/lib/pipeline/cone/pipeline.ts`, benchmark docs and harnesses. Goal: pursue the next measurable throughput wins only. Acceptance: raw-cone readback, native buffer binding, scene prewarm, and timestamp-query measurement each have a recorded benchmark or a clearly rejected attempt with rationale.
+5. P2 - Doc convergence. Scope: `docs/project/app-fluidity-rebuild-plan.md`, `docs/reports/improvement-paths.md`, `docs/lots/lot-u-remove-cpu-profile.md`, and any remaining outdated lot/report docs. Goal: remove stale migration-state wording and closed lots from active trackers. Acceptance: each remaining open item is either genuinely open in code or explicitly marked historical/closed in the document that mentions it.
 
 Known defects to fix before extending (see Lot 0):
 
@@ -245,46 +242,46 @@ This is the practical order to follow while rebuilding the branch.
 
 ### Lot 1: Shell and routing
 
-- [ ] Recreate the minimal `app` route entry.
-- [ ] Keep `workspace` and other views out of the initial boot path.
-- [ ] Ensure no dataset is loaded automatically on route entry.
-- [ ] Add a clear empty state for the first screen.
-- [ ] Keep the initial UI free of decorative scene objects.
+- [x] Recreate the minimal `app` route entry.
+- [x] Keep `workspace` and other views out of the initial boot path.
+- [x] Ensure no dataset is loaded automatically on route entry.
+- [x] Add a clear empty state for the first screen.
+- [x] Keep the initial UI free of decorative scene objects.
 
 ### Lot 2: Persistent runtime
 
-- [ ] Instantiate one compute runtime per eligible profile.
-- [ ] Warm the runtime as part of app startup.
-- [ ] Keep contexts, programs, textures, and buffers alive across interactions.
-- [ ] Avoid runtime recreation when only year or projection changes.
-- [ ] Preserve a stable backend selection contract.
+- [x] Instantiate one compute runtime per eligible profile.
+- [x] Warm the runtime as part of app startup.
+- [x] Keep contexts, programs, textures, and buffers alive across interactions.
+- [x] Avoid runtime recreation when only year or projection changes.
+- [x] Preserve a stable backend selection contract.
 
 ### Lot 3: Replay rules
 
-- [ ] Formalize the event contract for dataset, year, projection mix, projection parameters, profile, and display toggles.
-- [ ] Make dataset load the only operation that can rebuild the full workspace snapshot.
-- [ ] Make year changes start from the annual cache.
-- [ ] Make projection changes replay only the final geometry chain.
-- [ ] Keep projection parameter edits local to the same replay chain.
-- [ ] Coalesce rapid UI changes into a single replay request.
+- [x] Formalize the event contract for dataset, year, projection mix, projection parameters, profile, and display toggles.
+- [x] Make dataset load the only operation that can rebuild the full workspace snapshot.
+- [x] Make year changes start from the annual cache.
+- [x] Make projection changes replay only the final geometry chain.
+- [x] Keep projection parameter edits local to the same replay chain.
+- [x] Coalesce rapid UI changes into a single replay request.
 
 ### Lot 4: Annual caches and warm-up
 
-- [ ] Restore the annual cache as a first-class input for replay.
-- [ ] Keep annual cache entries year-keyed and radians-first inside the runtime;
+- [x] Restore the annual cache as a first-class input for replay.
+- [x] Keep annual cache entries year-keyed and radians-first inside the runtime;
       convert only at the UI boundary.
-- [ ] Make the cache a source of acceleration, not a blocking dependency.
-- [ ] Prewarm the annual data in the background after dataset load.
-- [ ] Make cache miss handling explicit and recoverable.
-- [ ] Keep the cache contract aligned with the documented stage matrix.
+- [x] Make the cache a source of acceleration, not a blocking dependency.
+- [x] Prewarm the annual data in the background after dataset load.
+- [x] Make cache miss handling explicit and recoverable.
+- [x] Keep the cache contract aligned with the documented stage matrix.
 
 ### Lot 5: Babylon adapters
 
 - [x] Reintroduce city markers as the first visible adapter.
 - [x] Reintroduce country meshes as a separate adapter family.
-- [ ] Reintroduce cones as a dedicated adapter family (see Cone And Curve
+- [x] Reintroduce cones as a dedicated adapter family (see Cone And Curve
       Resumption Plan, Lot C2).
-- [ ] Reintroduce curves after the other geometry families are stable (see
+- [x] Reintroduce curves after the other geometry families are stable (see
       Lot V1).
 - [x] Ensure Babylon consumes ready geometry only.
 - [x] Avoid decorative meshes that do not serve the business flow.
@@ -296,86 +293,27 @@ This is the practical order to follow while rebuilding the branch.
 - [x] Keep the country material as one synthetic texture built from the earth
       map and the country boundary overlay, with opacity driven by one slider.
 
-### Lot 5b: Cone Path Detail
+### Lot 5b: Cone path — historical reference
 
-This lot must respect the stage contract documented in
-[`docs/domain/final-cones-flow.md`](../domain/final-cones-flow.md).
-
-The cone pipeline runs in parallel with the curve and country pipelines from
-the same dataset, and replay scheduling must keep that fan-out explicit.
+The T delivery chain was delivered as planned. Remaining cone-path items
+(replay rules, e2e coverage, parity cleanup) are tracked in Next Tickets 3 and 4.
 
 #### Lot T Delivery Chain
 
-| Lot | Input already implemented | Output produced | Depends on | Statut |
-|---|---|---|---|---|---|---|
-| T1 | `preparedDataset.yearlyRoadAlphaRadians`, static town invariants, country contours | `tPays` + annual alpha dictionary (`annualConeAlphaDictionaryByYear`) | none | ✅ Terminé |
-| T2 | `tPays` + annual alpha dictionary | scalar `tCones` cache, `stabilityLimit` + `neighborLimit` user params | T1 | ✅ Terminé |
-| T3 | `tPays` + `tCones` + shared projection helpers | final cone geometry + UVs + display positions | T1, T2 | ✅ Terminé |
-| T4 | T3 outputs | validation/WebGL2 conformity for final geometry | T1, T2, T3 | ✅ Terminé |
-| T5 | T1-T4 outputs and legacy code paths | cleanup of dead shaders and dispatch paths | T1-T4 | ⏳ En cours |
+| Lot | Input | Output | Statut |
+|---|---|---|---|
+| T1 | `preparedDataset.yearlyRoadAlphaRadians`, static town, country contours | `tPays` + annual alpha dictionary | ✅ Terminé |
+| T2 | T1 | scalar `tCones` cache | ✅ Terminé |
+| T3 | T1 + T2 + shared projection | final cone geometry + UVs | ✅ Terminé |
+| T4 | T3 outputs | validation/WebGL2 conformity | ✅ Terminé |
+| T5 | T1-T4 + legacy code | cleanup dead shaders/dispatch paths | ⏳ Next Ticket 3 |
 
-- [ ] Keep dataset ingestion as the only entry point that can rebuild the full workspace snapshot.
-- [ ] Preserve the prepared dataset as the stable source for city indices, edge indices, and profile selection.
-- [ ] Keep the static-town stage responsible for the persistent spatial invariants reused downstream.
-- [ ] Ensure city matrices and ordered-pair invariants remain stable across yearly replay.
-- [x] Keep `raw-cones` pinned to the maximum allowed `coneLength`; move the effective `coneLength` control to `final-cones`.
-- [ ] Keep auditing which event-stable invariants can stay GPU-resident across year, projection, restriction, and boundary changes.
-- [ ] Keep the annual raw-rim cache in GPU-ready form so replay does not repack CPU buffers before intersections/final-cones.
-- [ ] Keep T1 responsible for `tPays` and the annual alpha dictionary required by `tCones`.
-- [ ] Keep T2 responsible for scalar `tCones` and the `stabilityLimit` replay boundary.
-- [x] Keep T3 limited to final cone emission and projection mutualization.
-- [x] In T3, compute `rim_ecef` before selecting the effective restriction, and reuse the same rim formula as Step 2Bis through a shared helper when needed.
-- [x] T3 starts from the proven scalar `tCones` probe and extends the final geometry path, not re-opening T2.
-- [ ] Preserve the validation path, bidirectional GPU walk, and benchmark contracts as comparable profiles.
-- [ ] Keep the boundary raycast contract separate from cone intersection heuristics.
-- [ ] Keep the final cone stage limited to render-ready vertex emission.
-- [ ] Preserve the global restriction mode as the canonical runtime parameter for cones.
-- [ ] Make Babylon consume only the final cone output.
-- [ ] Keep one mesh per cone and avoid recreating the whole scene on local replay.
-- [ ] Keep the cone branch replayed in parallel with the curve and country branches for shared events that affect all three pipelines.
-- [ ] Add bundled-fixture e2e coverage for the cone path in `app`.
-- [ ] Validate dataset load, year replay, projection replay, and restriction-mode replay with Playwright.
+### Lot 6: Compute backend parity — delivered
 
-#### Cone Replay Rules
-
-- [ ] Dataset change: replay from ingestion.
-- [ ] Year change: replay from `raw-cones-precompute` unless the yearly cache is already warm.
-- [ ] Projection change: replay `final-cones`.
-- [ ] Projection-parameter change: replay `final-cones`.
-- [ ] Global restriction mode change: replay `final-cones`.
-- [ ] Boundary toggle change: replay `final-cones`.
-- [ ] `stabilityLimit` change: replay `cone-intersections-precompute` and downstream stages.
-- [ ] `neighborLimit` change: replay `static-town-precompute` and downstream stages (entire neighbor graph rebuilt).
-- [ ] Cone intersection heuristic change: replay `cone-intersections-precompute` and downstream stages.
-- [ ] Shared dataset or year changes: replay the cone, curve, and country pipelines in parallel, then hand the resulting buffers to Babylon together.
-
-#### Cone Lot Files
-
-- Lot T follows the validated implementation order:
-  - T1: `tPays` + annual alpha dictionary
-  - T2: scalar `tCones` cache
-  - T3: mutualized projection and final cone geometry
-
-- [`docs/domain/final-cones-flow.md`](../domain/final-cones-flow.md)
-- [`src/lib/compute/webgl2/passes/final-cones/index.ts`](/home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/lib/compute/webgl2/passes/final-cones/index.ts)
-- [`src/lib/compute/webgpu/passes/final-cones/index.ts`](/home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/lib/compute/webgpu/passes/final-cones/index.ts)
-- [`src/lib/components/app/AppBabylonViewport.svelte`](/home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/lib/components/app/AppBabylonViewport.svelte)
-- [`docs/runtime/dataflow-dataset-to-render.md`](../runtime/dataflow-dataset-to-render.md)
-- [`docs/runtime/dataset-change-to-render-runtime.md`](../runtime/dataset-change-to-render-runtime.md)
-
-### Lot 6: Compute backend parity
-
-- [ ] Restore the `GPUComputer.calculate()` mental model in the new runtime.
-- [ ] Keep the validation path for characterization.
-- [ ] Make WebGL2 and WebGPU re-enter at the same logical replay boundaries.
-      They keep their own GPU buffer contracts (see Profile Independence And
-      Per-Profile Contracts); only the stage boundary contract is shared.
-- [ ] Keep shader/context initialization persistent.
-- [ ] Validate that replay only refreshes uniforms and textures when possible.
-- [x] Priority 1 (country): the `final-countries` GPU pass is in place for
-      both WebGPU and WebGL2 and feeds the Babylon country meshes.
-- [ ] Priority 2: extend the same persistent replay model to cones and curves
-      (see Cone And Curve Resumption Plan, Lots C3 and C5).
+The `GPUComputer.calculate()` persistence model is the production runtime.
+WebGL2, WebGPU, and the validation path re-enter at the same stage boundaries.
+Shader/context initialization is persistent; replay only refreshes uniforms
+and textures. Remaining parity/coverage items are in Next Tickets 3 and 4.
 
 ## Code To Reuse For The Cone And Curve Pipelines
 
@@ -522,385 +460,45 @@ Read for understanding when a kernel needs clarification.
 | `application/common/gpuComputer.ts` | the `calculate()` persistence model |
 | `routes/test/{coneTestGenerator,rayRangeHeuristics}.ts` | superseded by migration `testing/ray-range-heuristics.ts` |
 
-## Cone And Curve Resumption Plan
+## Cone And Curve Resumption Plan — historical reference
 
-The country pipeline is mature. The remaining work is the cone pipeline, then
-the curve pipeline, each delivered as a visible vertical slice before any
-profile parity is required.
+The cone and curve pipelines are now implemented in the runtime. The old
+detailed lots (C1, C2, C3, V1, Q) described an aspirational implementation
+order that was followed in spirit but not literally. Remaining work is tracked
+in Next Tickets 1-5 above.
 
-The guiding rule is reactivity: a visible Babylon object must appear as soon
-as a stage boundary has output, and a local interaction must re-enter at the
-shallowest stage that can produce it. Profile parity is a finishing step, not
-a prerequisite for visibility.
-
-### Lot 0: Hygiene and re-baseline (blocking)
+### Lot 0: Hygiene (completed)
 
 - [x] Remove the phantom worker input from `vite.config.js`.
-- [x] Remove the broken dataset scripts (`dataset-files.ts`,
-      `characterize-datasets.ts`, `create-reduced-dataset-fixtures.ts`).
-- [x] Align the year e2e selector with `AppYearRail.svelte`: the rail exposes a
-      `data-testid="year-slider"` range input, driven by index.
-- [x] Expose `data-testid="profile-{key}"` and `aria-pressed` on the launch
-      panel profile buttons.
-- [x] Make the dataset summary modal dismissal deterministic in e2e (wait for
-      visible, then close) instead of the racy `count()` check; the modal always
-      opens in the `loadSelectedDataset` finally block.
-- [x] Extend `signatureFromFloat32Array` to sample head and tail so extrusion
-      changes (which only move the extruded, trailing vertices) are reflected in
-      `data-country-buffer-signature`.
-- [x] Delete `shader_tmp.wgsl` (removed — obsolete draft).
-- [x] Green `validate`, `test`, and `test:e2e` (brave profile is green; the
-      broken dataset scripts above still block full green).
+- [x] Remove broken dataset scripts.
+- [x] Align year e2e selector with `AppYearRail.svelte`.
+- [x] Expose `data-testid="profile-{key}"` and `aria-pressed` on profile buttons.
+- [x] Make dataset summary modal dismissal deterministic in e2e.
+- [x] Extend `signatureFromFloat32Array` for extrusion changes.
+- [x] Delete `shader_tmp.wgsl`.
+- [x] Green `validate`, `test`, `test:e2e`.
 
-### Lot P: Country finalization persistence
+### Lot P: Country finalization persistence (completed)
 
-The country pipeline is functionally complete but its GPU passes are not
-persistent: every projection or extrusion replay recompiles the shader,
-reallocates the input and output buffers and textures, rebuilds the static
-vertex payload, and tears everything down after the pass. The measured cost is
- ~3300 ms (WebGL2) and ~3955 ms (WebGPU) per projection change, versus 8 ms for
- the validation path. This is the dominant fluidity blocker on the country path.
+- [x] Persistent GPU passes per profile.
+- [x] Country mesh creation is a dataset-lifetime operation.
+- [x] Uniform-only replay for projection and extrusion changes.
+- [x] Country e2e chain green.
 
-Apply the `GPUComputer.calculate()` persistence model to the country
-finalization, with one context object per profile. A dataset change resets the
-whole runtime, so the context is not keyed by dataset; it is a single live slot
-invalidated when the geometry signature changes.
+### Lot R: Compute-render unification (completed)
 
-- [x] Split each GPU pass into `prepare*Context` (allocate static resources
-      once: shader, pipeline or program, static input buffer or texture,
-      output buffer or texture, uniform buffer or locations, bind group or
-      framebuffer) and `run*Pass` (rewrite uniforms in place, re-dispatch,
-      readback).
-- [x] Keep the static country vertex payload uploaded once per dataset.
-- [x] Rewrite only the uniform block on projection and extrusion changes.
-- [x] Remove the WebGL2 `gl.finish()` pipeline stall from the hot path.
-- [x] Hold the active context in a single runtime slot; dispose and rebuild
-      when the profile, the device or GL context, or the geometry signature
-      changes; dispose on unmount.
-- [x] Cache invariant triangle indices and UVs at preparation time; do not
-      re-flatten them on every replay.
-- [x] Acceptance: country finalization drops from seconds to single-digit
-      milliseconds. Measured in-browser on `World_1M` (8766 vertices) under
-      swiftshader: WebGPU ~6 ms warm (cold ~89 ms), WebGL2 ~12 ms warm
-      (cold ~150 ms), CPU ~2 ms warm. The country e2e chain (projection and
-      extrusion replay) is green. The full UI `projection-replay` benchmark
-      figure is pending the cones/curves pipelines, which make its
-      `year-replay` step meaningful.
+See [`docs/lots/lot-r-specification.md`](../lots/lot-r-specification.md) for the
+detailed sub-lots (R0-R6, all delivered).
 
-### Lot P2: Country GPU-to-mesh bypass — superseded by Lot R
+### Lots C1-C3, V1, Q — Superseded by Next Tickets
 
-> Superseded. Lot P2 assumed the compute output buffer could be bound directly
-> on Babylon meshes. Analysis showed Babylon renders in WebGL while compute runs
-> on a separate WebGPU device / WebGL2 context, so no GPU resource is sharable
-> and the readback is the only compute→Babylon bridge today. Lot R replaces this
-> lot with the proper architecture (engine-per-profile, compute hosted on the
-> renderer engine). See [`docs/lots/lot-r-specification.md`](../lots/lot-r-specification.md).
+The cone pipeline, curve pipeline, cache orchestrators, and replay wiring are
+implemented in the runtime. The remaining cone/curve items (e2e coverage,
+parity cleanup, benchmark consolidation) are in Next Tickets 3, 4, and 5.
 
-### Lot R: Compute-render unification via the Babylon engine
+### Lots 7-9 — Superseded by Next Tickets
 
-Unify compute and render on one Babylon engine per profile so the compute
-output binds directly on the meshes (no readback), and mutualize the GPU
-boilerplate into a local per-profile `ComputeBackend`. Prerequisite for the
-cone GPU passes (Lot C5); the country path (Lot P) is the first validation
-client. Full specification: [`docs/lots/lot-r-specification.md`](../lots/lot-r-specification.md).
-
-Decisions (locked):
-
-- engine-per-profile: `webgpu`→`WebGPUEngine` + `ComputeShader` + `StorageBuffer`
-  bound directly; `webgl2`→`WebGL Engine` + transform-feedback on the engine GL
-      context; `cpu`→reference readback;
-- engines persist in a registry (compiled pipelines survive switches); a single
-  engine renders; the non-default engine is pre-warmed in `requestIdleCallback`
-  (pipelines only, on `OffscreenCanvas`);
-- profile switch resets the GPU-compute outputs (boundary raycast → final,
-  including the 2bis ciseled-rim cache) and the meshes, keeps the CPU prefix
-  (ingestion + `prepared-dataset` + geojson triangulation), and recomputes on
-  the target warm engine (option X: recompute, no CPU cache);
-- `WebGPU = ComputeShader only` (no readback fallback); WebGL2 TF is done in
-  this lot, after WebGPU validation.
-
-Sub-lots:
-
-- [x] **R0** Capability probe + engine factory (profile→engine) + persistent
-      engine registry + idle warm-up of the second engine (`OffscreenCanvas`) +
-      `ComputeBackend` interface.
-- [x] **R1** `WebGpuBackend` (`ComputeShader` + `StorageBuffer`) + `BindableBuffer`
-      contract; prove a computed buffer bound directly on a mesh.
-- [x] **R2** Retire the separate compute contexts (`ensureComputeWebGl2Context`,
-      `computeCanvas`, standalone `ensureWebGpuDevice`); compute hosted by the
-      renderer engine.
-- [x] **R3** Viewport lifecycle refactor: persistent engines, switch = reset
-      compute-GPU + meshes + recompute on the target engine; validate country
-      materials and `DynamicTexture` under `WebGPUEngine`.
-- [x] **R4** Country path as first client: `final-countries` via `ComputeShader`
-      → `StorageBuffer` bound directly; parity vs validation path; remove the webgpu
-      readback.
-- [x] **R5** `WebGl2ComputeBackend`: raw transform-feedback on the engine GL
-      context; `final-countries` pass rewritten to use TF instead of
-      render-to-texture; native `BindableBuffer` returned (no readback).
-- [x] **R6** Tests and parity: webgpu-direct vs validation path (zero missed
-      vertex); webgl2-direct vs validation path (zero missed vertex); app-level
-      WebGL2 country e2e; global `countryReplayCount` for native buffer paths.
-
-### Lot C1: Reference path cône + cache impératif + benchmark
-
- Port the full validation path, add imperative annual intersection cache, and
-benchmark the four intersection algorithms.
-
-- [ ] Port the remaining historical modules from the migration branch:
-      raw-cone helpers, cone-intersection helpers, boundary-raycast,
-      final-cone, and the old stage dispatcher.
-- [ ] Extend `kernels/shared/math` (WGSL + GLSL) from 40 to 88 lanes.
-- [ ] Create `kernels/shared/ray-intersect-triangle/` (WGSL + GLSL,
-      Moeller-Trumbore double-sided).
-- [ ] Extend `compute/shared/final-cone-restriction.ts` with
-      `encodeFinalConeRestrictionMode` / `decodeFinalConeRestrictionMode`
-      (integer 0-3: raw, cones-only, country-only, country-and-cones).
-- [ ] Add `ConeShape`, `RawConePrecomputeOptions`, `RawConePrecompute`,
-      `ConeAlphaSampleBuffers`, `ConeIntersectionStaticInput`,
-      `SymmetricConeIntersectionStaticInput`,
-	      `ConeIntersectionReferencePrecompute`, `FinalConePrecompute`,
-      `AlphaAwareConeIntersectionOptions`,
-      `AlphaAwareBlockPrunedConeIntersectionOptions`,
-      `SymmetricConeIntersectionPrecompute`,
-      `AlphaAwareConeIntersectionPrecompute`,
-      `AlphaAwareBlockPrunedConeIntersectionPrecompute`, `CityInvariantBuffers`,
-      `CityPairInvariantBuffers`, `OverlapCandidateBuffers` to types.
-- [ ] Create `pipeline/cone/imperative-cache.ts` — annual intersection cache
-      (stratégie 1 : impératif, pour tests).
-- [ ] Unit tests CPU (parité référence vs 3 autres algorithmes) pour 1°, 15°, 30°.
-- [ ] Benchmark des 4 algorithmes d'intersection : précision (distance max vs
-      référence) + vitesse, pour 1°, 15°, 30° de précision angulaire.
-- [ ] Acceptance : `Float32Array` de cônes produit sur le dataset réduit.
-
-### Lot C2: Adaptateur Babylon cône + IHM
-
-Port the Babylon cone adapter and the dedicated store. Livré « hors ligne »
-(sans données GPU, adaptateur prêt à recevoir des données).
-
-- [ ] Port `application/app/cone-meshes.ts` : `ConeMeshController` avec
-      `ThinInstance` (1 mesh shared + N matrices de transformation).
-- [ ] Store Svelte séparé `coneSettings` : `angularPrecision`, `coneVisible`,
-      `restrictionMode`.
-- [ ] Toggle cônes dans le viewport (actif par défaut).
-- [ ] Menu général IHM — refonte cohérence (à spécifier avec maquette).
-- [ ] Paramètre `angularPrecision` : changement → replay depuis l'étape 2.
-      Valeurs typiques : 1°, 5°, 15°, 30°.
-- [ ] `mesh.isPickable = true` — sélection par clic (instance identifiée).
-- [ ] Export glTF individuel (instance cliquée) et collectif (tous les cônes).
-- [ ] Tests e2e : cônes visibles sur dataset réduit (hors ligne, sans GPU,
-      données simulées en attendant C3).
-- [ ] Acceptance : `ConeMeshController` instancié dans le viewport, mesh créés.
-
-### Lot C3: GPU, cache lazy et replay
-
-GPU passes (WebGPU + WebGL2), lazy annual cache orchestrator, and full replay
-wiring.
-
-- [ ] Passes GPU WebGPU autonomes :
-      `passes/raw/webgpu.ts`, `passes/ciseled/webgpu.ts`,
-      `passes/final/webgpu.ts` — fonctions stateless.
-- [ ] Passes GPU WebGL2 autonomes :
-      `passes/raw/webgl2.ts`, `passes/ciseled/webgl2.ts`,
-      `passes/final/webgl2.ts` — fonctions stateless.
-- [ ] Kernels WGSL : `kernels/raw/webgpu.wgsl`, `kernels/ciseled/webgpu.wgsl`,
-      `kernels/final/webgpu.wgsl`.
-- [ ] Kernels GLSL : `kernels/raw/webgl2.vert`, `kernels/ciseled/webgl2.vert`,
-      `kernels/final/webgl2.vert`.
-- [ ] Orchestrateur pipeline cône : `pipeline/cone/pipeline.ts`.
-- [ ] Cache lazy (stratégie 2) : `pipeline/cone/lazy-cache.ts` — orchestrateur
-      dédié (pas `WarmingOrchestrator` réservé aux pays).
-- [ ] Lazy cache strategy : année courante immédiate, années adjacentes en
-      `requestIdleCallback` ; année manquante → blocage jusqu'à disponibilité.
-- [ ] Parité GPU vs chemin de référence (tests e2e Playwright, tolérance < 0.001).
-- [ ] Replay complet :
-      - Dataset change → étape 2 (static-town + dynamic-town)
-      - Année change → étape 2bis (raw + ciseled, cache hit → instant, miss → attendre)
-      - Projection / restriction change → étape 3 (raw + final)
-- [ ] Acceptance : cônes GPU identiques au chemin de référence sur dataset réduit,
-      pour les 2 profils runtime (WebGL2, WebGPU).
-
-### Lot V1: Curve pipeline
-
-The curve branch shares static-town and dynamic-town with cones. It diverges
-at `final-curves` and `curve-geometry`.
-
-- [ ] Port `curve-cpu` and `final-curve-cpu`.
-- [ ] Port `kernels/curve-geometry` (WGSL plus GLSL), aligning the projection
-      call with the rebuild.
-- [ ] Port `application/app/business-layers.ts`.
-- [ ] Replay boundaries: dataset full chain; year and projection re-enter at
-      `final-curves`; visibility toggle is Babylon-only.
-- [ ] Acceptance: curves visible in `app`; the visibility toggle does not
-      trigger compute.
-
-### Lot Q: Characterization and conformance
-
-- [ ] Write `tests/characterization/backend-parity.test.ts` (currently a
-      placeholder) on the small 30-city fixture and on `World_1M`.
-- [ ] Write `tests/conformance/cpu-gpu/` parity checks: zero missed
-      intersections versus the validation path.
-- [ ] Use the existing benchmark as a non-regression gate for
-      fluidity on year and projection changes.
-
-### Reentry point
-
-Start at Lot 0, then Lot C1 → C2 → C3. The first visible milestone is the
-cone Babylon adapter ready to receive data (end of Lot C2, données simulées).
-Lot C3 makes the GPU path live with replay, lazy cache, and profile parity.
-
-### Lot 7: E2E and characterization
-
-- [ ] Add a bundled-fixture e2e scenario for `app`.
-- [ ] Verify Babylon mesh generation after explicit dataset load.
-- [ ] Verify year replay without full reload.
-- [ ] Verify projection replay without full reload.
-- [ ] Add backend-specific checks for WebGL2 and WebGPU.
-- [ ] Keep validation fixtures small enough to remain fast and deterministic.
-- [ ] Run tests at the end of every technical lot before moving to the next one.
-- [ ] Introduce Playwright e2e as soon as the first visible `app` shell exists.
-- [ ] Use Playwright to stress year and projection changes early, not only at the end.
-- [ ] Treat any loss of fluidity on year/projection changes as a blocker for the lot in progress.
-
-### Lot 8: Documentation and acceptance
-
-- [ ] Keep the migration branch as the source of truth for the contracts.
-- [ ] Document any deviation from the historical `master` behavior.
-- [ ] Update the runtime docs when a replay boundary changes.
-- [ ] Document the canonical country texture synthesis and the extrusion limit
-      constant so the app, workspace, and future Rust port share the same
-      country contract.
-- [ ] Reject feature additions that do not improve fluidity.
-- [ ] Mark a lot complete only when the code and documentation match.
-- [ ] Keep test evidence aligned with each lot so the documentation reflects what was actually validated.
-
-### Lot 9: Reuse from the migration branch
-
-- [ ] Reuse the kernel code and the stage boundary contracts stabilized in
-      the migration branch. The shared GPU buffer contract layer is not reused
-      verbatim (see Profile Independence And Per-Profile Contracts); each
-      profile keeps its own GPU contracts.
-- [ ] Reuse the replay matrix and stage boundary rules already documented there.
-- [ ] Reuse the Babylon adapter decisions that proved stable in the migration branch.
-- [ ] Reuse the bundled-fixture e2e approach and fixture strategy from the migration branch.
-- [ ] Reuse the validation behavior and the existing characterization logic.
-- [ ] Reuse only the code that improves fluidity or reduces ambiguity; do not copy over orchestration patterns that made the previous branch heavier.
-- [ ] Keep `/home/abdou/workspace/shriveling_world_migration` as the source of truth for these reusable elements.
-
-#### Reuse order
-
-1. App shell and runtime glue.
-- `src/lib/application/runtime.ts`
-- `src/lib/application/replay.ts`
-- `src/lib/application/app/compute.ts`
-- `src/lib/application/app/testing.ts`
-- `src/routes/app/+page.svelte`
-
-2. Babylon adapters and scene controller.
-- `src/lib/application/app/scene.ts`
-- `src/lib/application/app/city-markers.ts`
-- `src/lib/application/app/country-meshes.ts`
-- `src/lib/application/app/cone-meshes.ts`
-- `src/lib/application/app/business-layers.ts`
-- `src/lib/components/app/AppViewport.svelte`
-- `src/lib/components/app/AppControlPanel.svelte`
-- `src/lib/components/app/AppProjectionRail.svelte`
-- `src/lib/components/app/AppYearRail.svelte`
-- `src/lib/components/app/AppModuleDock.svelte`
-- `src/lib/components/app/AppLoadingModal.svelte`
-- `src/lib/components/app/AppMeasurementViewport.svelte`
-
-3. Compute runtime and replay scaffolding.
-- `src/lib/compute/core/types.ts`
-- `src/lib/compute/core/session.ts`
-- `src/lib/compute/core/orchestrator.ts`
-- `src/lib/compute/core/annual-cache.ts`
-- `src/lib/compute/shared/compute.ts`
-- `src/lib/compute/shared/projection-uniforms.ts`
-- `src/lib/compute/webgl2/backend.ts`
-- `src/lib/compute/webgl2/boundary.ts`
-- `src/lib/compute/webgpu/backend.ts`
-- `src/lib/compute/webgpu/boundary.ts`
-- `src/lib/compute/webgpu/warming.ts`
-
-4. Final-stage contracts and adapters.
-- `src/lib/compute/webgl2/passes/final-cones/index.ts`
-- `src/lib/compute/webgl2/passes/final-countries/index.ts`
-- `src/lib/compute/webgl2/passes/curve-geometry/index.ts`
-- `src/lib/compute/webgpu/passes/final-cones/index.ts`
-- `src/lib/compute/webgpu/passes/final-countries/index.ts`
-- `src/lib/compute/webgpu/passes/curve-geometry/index.ts`
-- `src/lib/compute/kernels/shared/projection/*`
-- `src/lib/compute/kernels/shared/math/*`
-
-5. Documentation and characterization.
-- `docs/runtime/browser-gpu-runtime-stage-matrix.md`
-- `docs/runtime/dataset-change-to-render-runtime.md`
-- `docs/runtime/dataflow-dataset-to-render.md`
-- `docs/domain/final-countries-contract.md`
-- `docs/runtime/browser-gpu-runtime-notes.md`
-- `tests/e2e/app.spec.ts`
-- `tests/integration/event-driven-replay.test.ts`
-- `tests/integration/webgl2-backend.test.ts`
-- `tests/integration/webgpu-backend-caching.test.ts`
-
-### First implementation sequence
-
-1. Restore the route skeleton.
-- `src/routes/app/+page.svelte`
-- `src/lib/application/runtime.ts`
-- `src/lib/application/replay.ts`
-
-2. Restore the runtime request layer.
-- `src/lib/application/app/compute.ts`
-- `src/lib/application/app/testing.ts`
-
-3. Restore the first visible shell components.
-- `src/lib/components/app/AppViewport.svelte`
-- `src/lib/components/app/AppLoadingModal.svelte`
-- `src/lib/components/app/AppModuleDock.svelte`
-- `src/lib/components/app/AppYearRail.svelte`
-
-4. Restore the dataset and projection controls.
-- `src/lib/components/app/AppControlPanel.svelte`
-- `src/lib/components/app/AppProjectionRail.svelte`
-- `src/lib/components/app/AppMeasurementViewport.svelte`
-
-5. Restore the Babylon scene and its first adapters.
-- `src/lib/application/app/scene.ts`
-- `src/lib/application/app/city-markers.ts`
-- `src/lib/application/app/country-meshes.ts`
-- `src/lib/application/app/cone-meshes.ts`
-- `src/lib/application/app/business-layers.ts`
-
-6. Restore the compute contracts and runtime scaffolding.
-- `src/lib/compute/core/types.ts`
-- `src/lib/compute/core/session.ts`
-- `src/lib/compute/core/orchestrator.ts`
-- `src/lib/compute/core/annual-cache.ts`
-- `src/lib/compute/shared/compute.ts`
-- `src/lib/compute/shared/projection-uniforms.ts`
-
-7. Restore the backend dispatchers.
-- `src/lib/compute/webgl2/backend.ts`
-- `src/lib/compute/webgl2/boundary.ts`
-- `src/lib/compute/webgpu/backend.ts`
-- `src/lib/compute/webgpu/boundary.ts`
-- `src/lib/compute/webgpu/warming.ts`
-
-8. Restore the final-stage passes.
-- `src/lib/compute/webgl2/passes/final-cones/index.ts`
-- `src/lib/compute/webgl2/passes/final-countries/index.ts`
-- `src/lib/compute/webgl2/passes/curve-geometry/index.ts`
-- `src/lib/compute/webgpu/passes/final-cones/index.ts`
-- `src/lib/compute/webgpu/passes/final-countries/index.ts`
-- `src/lib/compute/webgpu/passes/curve-geometry/index.ts`
-
-9. Restore the docs and tests that validate the rebuilt flow.
-- `docs/runtime/browser-gpu-runtime-stage-matrix.md`
-- `docs/runtime/dataset-change-to-render-runtime.md`
-- `docs/runtime/dataflow-dataset-to-render.md`
-- `docs/domain/final-countries-contract.md`
-- `docs/runtime/browser-gpu-runtime-notes.md`
-- `tests/e2e/app.spec.ts`
-- `tests/integration/event-driven-replay.test.ts`
+- **Lot 7** (E2E / characterization): handled by Next Tickets 1, 2, 3.
+- **Lot 8** (Documentation / acceptance): handled by Next Ticket 5.
+- **Lot 9** (Reuse from migration branch): the migration branch is the reference.
+  The reuse decisions documented below remain valid as a reference map.

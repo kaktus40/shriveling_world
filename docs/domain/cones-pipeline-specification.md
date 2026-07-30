@@ -1,5 +1,7 @@
 # Cartographie Cible Du Pipeline Cônes
 
+> **Note** : Ce document est une spécification de référence. Les tickets actionnables sont dans [`docs/project/app-fluidity-rebuild-plan.md`](../project/app-fluidity-rebuild-plan.md#next-tickets).
+
 Ce document formalise la cartographie cible du pipeline cônes. Il définit les
 étapes métier, les fonctions attendues, les contrats d'entrée/sortie et le
 schéma de replay commun aux profils WebGL2 et WebGPU. Les anciens chemins CPU

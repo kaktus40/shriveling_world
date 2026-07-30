@@ -1,5 +1,7 @@
 # Lot S — Scientific Dataset Enrichment Rewrite Checklist
 
+> **Note** : Ce document est la checklist historique du lot S. Les tickets actionnables sont dans [`docs/project/app-fluidity-rebuild-plan.md`](../project/app-fluidity-rebuild-plan.md#next-tickets). Les items ci-dessous non cochés appartiennent au périmètre du lot S et sont soit en cours, soit à réévaluer dans le plan.
+
 ## Goal
 
 Restore the `master` / `toBabylon` scientific dataset enrichment path and remove the current population-derived alpha shortcut.

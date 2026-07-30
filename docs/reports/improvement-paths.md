@@ -2,8 +2,9 @@
 
 ## TL;DR
 - Canonical reports index: [`docs/reports/README.md`](README.md)
-- Current focus: cone pipeline throughput, readback stalls, and app-level benchmark splits.
-- Keep this file as a living backlog, not as a second source of truth for the lot order.
+- This file is a contextual report (benchmark data, observations, technical notes).
+- Actionable tickets are in [`docs/project/app-fluidity-rebuild-plan.md`](../project/app-fluidity-rebuild-plan.md) (Next Tickets).
+- Do not add new action items here; keep them in the plan.
 
 ## Current State
 
@@ -64,51 +65,28 @@ Scaling estimate for intersections on target:
 
 **Expected**: Reduce dataset-load from ~4s to ~1s (only data parsing, no compilation overhead).
 
-### 5. Static-town post-pairwise optimization
+### 5. Static-town post-pairwise observation
 
-Le cœur pairwise GPU doit rester rapide. Le travail d'optimisation cible les
-étapes qui suivent la génération des candidats pairwise et des invariants
-pairwise: sélection finale, compactage et préparation des buffers consommés par
-le reste du pipeline.
+Le cœur pairwise GPU doit rester rapide. Les étapes post-pairwise (sélection finale, compactage, préparation des buffers) sont aujourd'hui le goulot CPU mesuré.
 
-**Sous-tâches**
-- Mesurer séparément le temps pairwise GPU, le readback et la sélection finale
-  des voisins pour isoler le vrai coût du post-pairwise.
-- Réduire les allocations et copies sur la phase de compactage `overlapCandidates`
-  / `overlapCandidateCounts`, en gardant la garantie
-  `min(neighborLimit, cityCount - 1)`.
-- Évaluer si la sélection `remainingSlots` doit rester CPU, devenir incrémentale,
-  ou être déplacée sur GPU selon le coût observé sur 5000 villes.
+**Current perf** (498 cities, 72 samples, neighborLimit 64): reference ~10s/yr.
 
-**Status**: the assembly path now uses reused flat arrays instead of per-candidate objects.
+**Status**: the assembly path now uses reused flat arrays instead of per-candidate objects. `raw-cones` stays fixed to `MAX_CONE_LENGTH_METERS`; `final-cones` owns the effective `coneLength` uniform. `cityMatrices` and pair invariants remain GPU-resident for the dataset lifetime.
 
-**Tracker note**: `raw-cones` stays fixed to the maximum allowed `coneLength`; `final-cones` owns the effective `coneLength` uniform. `cityMatrices` and pair invariants remain GPU-resident for the dataset lifetime. Audit and keep additional event-stable invariants on GPU when they can survive year/projection/restriction changes.
+→ Further optimisation work is tracked in the plan's cone performance backlog (Ticket 4).
 
-**Next candidates**: keep the annual raw-rim cache GPU-ready, avoid CPU repacking on replay, and maintain any invariant buffers that remain valid across year/restriction/projection changes.
+### 6. Shared annual edge sampling for curves and cones (closed — Lot Z)
 
-**Resultat actuel** (498 cities, 72 samples, neighborLimit 64) : reference ~10s/yr.
+Le modèle scientifique annuel construit, pour une année donnée, les couples `(azimut, alpha)` à partir des arêtes actives. Ce builder est maintenant partagé par les courbes et les cônes.
 
-### 6. Shared annual edge sampling for curves and cones
-
-Le modèle scientifique annuel doit construire, pour une année donnée, les couples `(azimut, alpha)` à partir des arêtes actives de cette année. Ce builder doit être partagé par les courbes et les cônes.
-
-**Status**: les invariants de courbe statiques et le module partagé de sampling annuel ont été posés côté domaine; les consommateurs runtime et le benchmark annuel courbes sont branchés.
+**Status**: closed. Les invariants de courbe statiques et le module partagé de sampling annuel sont posés côté domaine; les consommateurs runtime et le smoke e2e du warmup annuel sont branchés.
 
 **Contrainte scientifique**
 - Les arêtes évoluent dans le temps; il n'existe pas de topologie annuelle figée.
 - `alphaRoad` reste l'alpha par défaut, mais chaque edge actif peut porter un alpha de transport distinct.
 - Une arête nouvelle ou inactive doit apparaître/disparaître dans l'échantillonnage annuel.
 
-**Sous-tâches**
-- Introduire une fonction commune de construction des échantillons annuels `(azimuth, alpha)` par ville.
-- Faire produire à cette fonction un buffer compact consommable par les courbes et les cônes.
-- Reprendre les invariants statiques pour identifier d'abord tous les couples de villes réellement employés par le dataset étudié, plutôt que supposer un sous-ensemble fixe à l'avance.
-- Garder les matrices villes GPU-resident et ne pas déplacer leur calcul sur CPU.
-- Benchmarker les replays annuels des courbes via `npm run benchmark:curve-year-replay`.
-
-**Note de cadrage**
-- Cette optimisation doit être prise en compte avant toute nouvelle tentative de cache structurel des raw-cones ou de mutualisation courbes/cônes.
-- Le cache raw-cones reste CPU-side; le GPU calcule, le CPU conserve le résultat readback par année.
+→ Voir `docs/lots/lot-z-topology-atlas-neighbors-et-courbes.md` pour le détail du livrable.
 
 ### 7. GPU timestamp queries for accurate dispatch timing
 
