@@ -26,7 +26,7 @@
 		<div class="summary">
 			<span>{selectedLabel}</span>
 			{#if warmingYear !== null}
-				<span class="warming" aria-live="polite">Warming {warmingYear}</span>
+				<span class="warming" data-testid="year-warming" aria-live="polite">Warming {warmingYear}</span>
 			{/if}
 		</div>
 	</div>

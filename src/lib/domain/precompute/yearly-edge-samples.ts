@@ -3,7 +3,12 @@ import { sphericalToCartesian } from '$lib/compute/shared/geo';
 import { computePairDistanceAndAzimuthFromMatrices } from './static-town-pair-metrics';
 import { collectAnnualTransportEdgeSamples, type AnnualTransportEdgeSample } from './annual-transport-edge-scan';
 import { buildAnnualEdgeConeSamples } from './origin-link-buffers';
-import type { AnnualEdgeSamples, StaticTownPrecompute } from './types';
+import type { AnnualCurveCacheEntry, AnnualEdgeSamples, StaticTownPrecompute } from './types';
+
+type CurveEdge = {
+	readonly originCityIndex: number;
+	readonly destinationCityIndex: number;
+};
 
 function createVector(x: number, y: number, z: number): [number, number, number] {
 	return [x, y, z];
@@ -24,6 +29,70 @@ function midpointOnSphere(
 	if (length === 0) return fallback;
 	const unit = normalize(sum);
 	return [unit[0] * 6_371_000, unit[1] * 6_371_000, unit[2] * 6_371_000];
+}
+
+function edgeIsActive(edge: { readonly eYearBegin?: number; readonly eYearEnd?: number }, year: number): boolean {
+	if (edge.eYearBegin !== undefined && year < edge.eYearBegin) return false;
+	if (edge.eYearEnd !== undefined && year > edge.eYearEnd) return false;
+	return true;
+}
+
+function buildAnnualCurveEdges(preparedDataset: PreparedDatasetWithTimeline, year: number): CurveEdge[] {
+	if (preparedDataset.scientificDataset) {
+		const terrestrialModeCodes = new Set(
+			preparedDataset.scientificDataset.transportModes.filter((mode) => mode.terrestrial).map((mode) => mode.code),
+		);
+		return preparedDataset.scientificDataset.transportNetwork
+			.filter((edge) => edgeIsActive(edge, year))
+			.filter((edge) => !terrestrialModeCodes.has(edge.transportModeCode))
+			.map((edge) => ({
+				originCityIndex: preparedDataset.cityIndexByCode.get(String(edge.cityCodeOri)) ?? -1,
+				destinationCityIndex: preparedDataset.cityIndexByCode.get(String(edge.cityCodeDes)) ?? -1,
+			}))
+			.filter((edge) => edge.originCityIndex >= 0 && edge.destinationCityIndex >= 0);
+	}
+	return preparedDataset.edges.map((edge) => ({
+		originCityIndex: edge.originCityIndex,
+		destinationCityIndex: edge.destinationCityIndex,
+	}));
+}
+
+function buildAnnualCurveControlPoints(preparedDataset: PreparedDatasetWithTimeline, activeEdges: readonly CurveEdge[]): Float32Array {
+	const curveControls = new Float32Array(activeEdges.length * 16);
+	const cityRadius = 6_371_000;
+	for (let edgeIndex = 0; edgeIndex < activeEdges.length; edgeIndex += 1) {
+		const edge = activeEdges[edgeIndex];
+		const controlOffset = edgeIndex * 16;
+		const origin = preparedDataset.cities[edge.originCityIndex];
+		const destination = preparedDataset.cities[edge.destinationCityIndex];
+		if (!origin || !destination) {
+			continue;
+		}
+		const originPosition = sphericalToCartesian(origin.longitudeRadians, origin.latitudeRadians, cityRadius);
+		const destinationPosition = sphericalToCartesian(destination.longitudeRadians, destination.latitudeRadians, cityRadius);
+		const midpoint = edge.originCityIndex === edge.destinationCityIndex
+			? originPosition
+			: midpointOnSphere(originPosition, destinationPosition, originPosition);
+		const pointP = edge.originCityIndex === edge.destinationCityIndex
+			? originPosition
+			: midpointOnSphere(originPosition, midpoint, originPosition);
+		const pointQ = edge.originCityIndex === edge.destinationCityIndex
+			? destinationPosition
+			: midpointOnSphere(midpoint, destinationPosition, destinationPosition);
+		curveControls.set([...originPosition, 1, ...pointP, 1, ...pointQ, 1, ...destinationPosition, 1], controlOffset);
+	}
+	return curveControls;
+}
+
+/** Builds the annual curve-control cache entry for a prepared dataset and year. */
+export function buildAnnualCurveCacheEntryForPreparedDataset(
+	preparedDataset: PreparedDatasetWithTimeline,
+	year: number,
+): AnnualCurveCacheEntry {
+	const activeEdges = buildAnnualCurveEdges(preparedDataset, year);
+	return {
+		curveControlPointsEcef: buildAnnualCurveControlPoints(preparedDataset, activeEdges),
+	};
 }
 
 function buildCurveSamples(

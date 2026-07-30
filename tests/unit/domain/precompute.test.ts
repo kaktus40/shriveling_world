@@ -11,6 +11,7 @@ import {
 	computeDynamicTownPrecompute,
 	computeDynamicTownLinkLookupTables,
 	buildAnnualEdgeSamples,
+	buildAnnualCurveCacheEntryForPreparedDataset,
 	UNUSED_INDEX,
 } from '$lib/domain/precompute';
 import { sphericalToCartesian } from '$lib/compute/shared/geo';
@@ -312,6 +313,16 @@ describe('domain precompute', () => {
 		const expectedTheta = computePairDistanceAndAzimuthFromMatrices(staticTown.cityNed2EcefMatrices, 0, 1).distanceRadians;
 		expect(annualSamples.curves.thetaRadians[0]).toBeCloseTo(expectedTheta, 6);
 		expect(annualSamples.curves.speedRatio[0]).toBeCloseTo((timeline.yearlyData.get(2000)?.maxSpeed ?? 0) * expectedTheta / (2 * (timeline.yearlyData.get(2000)?.modeSpeeds.get(3) ?? 1)), 6);
+	});
+
+	it('builds annual curve cache entries from prepared edges', () => {
+		const preparedWithTimeline = {
+			...prepared,
+			scientificTimeline: buildRoadAlphaTimeline(2024, 8 * Math.PI / 180),
+		};
+		const entry = buildAnnualCurveCacheEntryForPreparedDataset(preparedWithTimeline, 2024);
+
+		expect(entry.curveControlPointsEcef).toHaveLength(32);
 	});
 
 	it('builds prev/next lookup tables with wrap-around and fallback', () => {

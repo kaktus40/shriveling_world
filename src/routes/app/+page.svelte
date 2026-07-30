@@ -5,6 +5,7 @@
 		createAppEventController,
 		createAppShellController,
 		createAppReplayCoordinator,
+		createWarmingYearTracker,
 		loadDatasetCatalog,
 		type AppDatasetKey,
 		type AppShellRuntime,
@@ -65,6 +66,7 @@
 	let loadingSteps = $state<LoadingStep[]>([]);
 	let loadingIssues = $state<LoadingIssue[]>([]);
 	let selectedYear = $state<number | null>(null);
+	let warmingYear = $state<number | null>(null);
 	let projectionStart = $state<AppProjectionMode>('none');
 	let projectionEnd = $state<AppProjectionMode>('none');
 	let projectionPercent = $state(100);
@@ -82,6 +84,20 @@
 	let rawConesPending = $state(false);
 	let appEvents: AppEventController | null = null;
 	let shellController = $state<AppShellController | null>(null);
+	const warmingYearTracker = createWarmingYearTracker((year) => {
+		warmingYear = year;
+	});
+	const appTestHooks = {
+		setLoadedDataset(dataset: PreparedAppDataset | null): void {
+			loadedDataset = dataset;
+			selectedDatasetKey = dataset?.appDatasetKey ?? '';
+			selectedYear = dataset?.yearValues[0] ?? null;
+		},
+		setWarmingYear(year: number | null): void {
+			warmingYear = year;
+		},
+	};
+	const exposeTestHooks = import.meta.env.DEV || import.meta.env.MODE === 'test';
 
 	function setRawConesPending(pending: boolean): void {
 		rawConesPending = pending;
@@ -89,6 +105,22 @@
 
 	function togglePanel(panel: NonNullable<typeof activePanel>): void {
 		activePanel = activePanel === panel ? null : panel;
+	}
+
+	function requestReplay(input: Parameters<AppReplayCoordinator['request']>[0]): void | Promise<void> {
+		const request = replayCoordinator?.request(input);
+		if (input.yearChanged) {
+			const nextYear = selectedYear;
+			if (nextYear !== null) {
+				const requestId = warmingYearTracker.begin(nextYear);
+				void Promise.resolve(request).finally(() => {
+					warmingYearTracker.settle(requestId);
+				});
+			} else {
+				warmingYearTracker.begin(null);
+			}
+		}
+		return request;
 	}
 
 	onMount(() => {
@@ -135,7 +167,7 @@
 					...settings,
 					interiorPointSpacingDegrees: degrees,
 				}));
-				replayCoordinator?.request({ countryDensityChanged: true });
+				requestReplay({ countryDensityChanged: true });
 			},
 			setConeAngularPrecision: (precision) => {
 				const valid = (ANGULAR_PRECISION_OPTIONS as readonly number[]).includes(precision)
@@ -155,11 +187,12 @@
 			setConeVisible: (visible) => {
 				coneSettings.update((s) => ({ ...s, visible }));
 			},
-			requestReplay: (input) => {
-				return replayCoordinator?.request(input);
-			},
+			requestReplay,
 		});
 		(window as any).__appEvents = appEvents;
+		if (exposeTestHooks) {
+			(window as any).__appTestHooks = appTestHooks;
+		}
 		shellController = createAppShellController({
 			getSelectedDatasetKey: () => selectedDatasetKey,
 			setSelectedDatasetKey: (datasetKey) => {
@@ -227,9 +260,7 @@
 			setDatasetSummary: (summary) => {
 				datasetSummary = summary;
 			},
-			requestReplay: (input) => {
-				return replayCoordinator?.request(input);
-			},
+			requestReplay,
 		});
 		void loadDatasetCatalog(fetch)
 			.then((catalog) => {
@@ -258,6 +289,9 @@
 		});
 		return () => {
 			mounted = false;
+			if (exposeTestHooks) {
+				delete (window as any).__appTestHooks;
+			}
 			replayCoordinator?.dispose();
 			replayCoordinator = null;
 			appEvents = null;
@@ -302,15 +336,15 @@
 			onRawConesPendingChange={setRawConesPending}
 		/>
 
-	<AppYearRail
-		yearOptions={loadedDataset?.yearValues ?? []}
-		selectedYear={selectedYear}
-		loading={loading}
-		warmingYear={null}
-			onYearChange={(year) => {
-				appEvents?.setYear(year);
-			}}
-	/>
+		<AppYearRail
+			yearOptions={loadedDataset?.yearValues ?? []}
+			selectedYear={selectedYear}
+			loading={loading}
+			warmingYear={warmingYear}
+				onYearChange={(year) => {
+					appEvents?.setYear(year);
+				}}
+		/>
 
 	<nav class="dock dock-left dock-secondary" aria-label="App commands">
 		<button
@@ -434,7 +468,7 @@
 				onShowDetails={() => {
 					summaryOpen = true;
 				}}
-			onReload={() => shellController?.loadSelectedDataset()}
+				onReload={() => shellController?.loadSelectedDataset()}
 			/>
 		</section>
 	{/if}

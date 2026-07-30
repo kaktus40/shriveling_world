@@ -5,6 +5,7 @@ import type { WebGPUEngine } from '@babylonjs/core/Engines/webgpuEngine';
 import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
 import type { ComputeBindingMapping } from '@babylonjs/core/Engines/Extensions/engine.computeShader.pure';
 import type { PreparedDatasetWithTimeline } from '$lib/domain/data';
+import type { AnnualCurveCacheEntry } from '$lib/domain/precompute';
 import { buildCurveUniformBlock } from '$lib/compute/shared/final-curve-geometry';
 import type { AppProjectionMode, ProjectionSettings } from '$lib/application/app/projection';
 import type { CurveSettings } from '$lib/application/app/curve-settings';
@@ -68,7 +69,7 @@ export type CurveComputeDispatchResult = Float32Array;
 
 export interface CurveComputeKernel {
 	readonly profile: 'webgl2' | 'webgpu';
-	prepare(preparedDataset: PreparedDatasetWithTimeline, year: number | null): CurveComputeContext | null;
+	prepare(preparedDataset: PreparedDatasetWithTimeline, year: number | null, annualCacheEntry?: AnnualCurveCacheEntry | null): CurveComputeContext | null;
 	dispatch(context: CurveComputeContext, input: CurveComputeDispatchInput): Promise<CurveComputeDispatchResult>;
 	dispose(context: CurveComputeContext): void;
 	disposeResources?(): void;
@@ -135,6 +136,13 @@ function buildCompactCurveControls(preparedDataset: PreparedDatasetWithTimeline,
 	return curveControls;
 }
 
+function buildCurveContextFromAnnualCache(annualCacheEntry: AnnualCurveCacheEntry): CurveComputeContext {
+	return {
+		curveCount: annualCacheEntry.curveControlPointsEcef.length / 16,
+		curveControls: annualCacheEntry.curveControlPointsEcef,
+	};
+}
+
 function buildCurveTexturePayload(curveControls: Float32Array): Float32Array {
 	return curveControls;
 }
@@ -153,9 +161,12 @@ export class WebGpuCurveComputeBackend implements CurveComputeKernel {
 		this.pipelineCache.clear();
 	}
 
-	prepare(preparedDataset: PreparedDatasetWithTimeline, year: number | null): CurveComputeContext | null {
+	prepare(preparedDataset: PreparedDatasetWithTimeline, year: number | null, annualCacheEntry?: AnnualCurveCacheEntry | null): CurveComputeContext | null {
 		if (preparedDataset.edges.length === 0) {
 			return null;
+		}
+		if (annualCacheEntry) {
+			return buildCurveContextFromAnnualCache(annualCacheEntry);
 		}
 		const activeEdges = buildActiveCurveEdges(preparedDataset, year);
 		const curveControls = buildCompactCurveControls(preparedDataset, activeEdges);
@@ -275,9 +286,12 @@ export class WebGl2CurveComputeBackend implements CurveComputeKernel {
 
 	constructor(private readonly engine: AbstractEngine, private readonly gl: WebGL2RenderingContext) {}
 
-	prepare(preparedDataset: PreparedDatasetWithTimeline, year: number | null): CurveComputeContext | null {
+	prepare(preparedDataset: PreparedDatasetWithTimeline, year: number | null, annualCacheEntry?: AnnualCurveCacheEntry | null): CurveComputeContext | null {
 		if (preparedDataset.edges.length === 0) {
 			return null;
+		}
+		if (annualCacheEntry) {
+			return buildCurveContextFromAnnualCache(annualCacheEntry);
 		}
 		const activeEdges = buildActiveCurveEdges(preparedDataset, year);
 		return {

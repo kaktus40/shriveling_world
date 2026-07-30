@@ -7,13 +7,14 @@ function readPairAzimuth(staticTown: StaticTownPrecompute, originCityIndex: numb
 	return computePairDistanceAndAzimuthFromMatrices(staticTown.cityNed2EcefMatrices, originCityIndex, destinationCityIndex).forwardAzimuthRadians;
 }
 
-interface DynamicTownTopology {
+
+export interface DynamicTownTopology {
 	readonly cityLinkCounts: Uint32Array;
 	readonly cityLinkOffsets: Uint32Array;
 	readonly cityLinkAzimuthRadians: Float32Array;
 }
 
-function buildDynamicTownTopology(
+export function buildDynamicTownTopology(
 	preparedDataset: PreparedDataset,
 	staticTown: StaticTownPrecompute,
 ): DynamicTownTopology {
@@ -46,7 +47,7 @@ function buildDynamicTownTopology(
 	};
 }
 
-function buildDynamicTownPrecomputeForYear(
+export function buildDynamicTownPrecomputeForYear(
 	topology: DynamicTownTopology,
 	preparedDataset: PreparedDataset,
 	year: number,

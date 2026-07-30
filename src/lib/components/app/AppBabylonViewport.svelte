@@ -132,6 +132,8 @@
 	let viewportSyncQueued = false;
 	let coneSyncInFlight = false;
 	let coneSyncQueued = false;
+	let curveSyncInFlight = false;
+	let curveSyncQueued = false;
 	let coneLayerController: ReturnType<typeof createConeLayerController> | null = null;
 	let countryController: ReturnType<typeof createCountryLayerController> | null = null;
 	let curveLayerController: ReturnType<typeof createCurveLayerController> | null = null;
@@ -496,27 +498,35 @@
 			countrySettings: $countrySettings,
 		};
 		if (!countryController || forceRebuild || renderedDatasetRef !== currentDataset) {
+			const controller = createCountryLayerController();
 			countryController?.dispose();
-			countryController = createCountryLayerController();
-			await countryController.build(descriptor, scene);
-			countryLayerReady = countryController.ready;
+			countryController = controller;
+			await controller.build(descriptor, scene);
+			if (countryController !== controller) {
+				return;
+			}
+			countryLayerReady = controller.ready;
 			countryReplayCount += 1;
 			renderedDatasetRef = currentDataset;
 			lastCountrySettingsSignature = nextSettingsSignature;
-			lastCountryBufferSignature = `build:${countryController.meshCount}:${countryReplayCount}`;
-			status = `Rendering ${countryController.meshCount} countries with a persistent country layer.`;
+			lastCountryBufferSignature = `build:${controller.meshCount}:${countryReplayCount}`;
+			status = `Rendering ${controller.meshCount} countries with a persistent country layer.`;
 			return;
 		}
 		const tier = lastCountrySettingsSignature !== nextSettingsSignature ? 'topology' : 'replay';
-		await countryController.replay(descriptor, tier);
-		countryLayerReady = countryController.ready;
+		const controller = countryController;
+		await controller.replay(descriptor, tier);
+		if (countryController !== controller) {
+			return;
+		}
+		countryLayerReady = controller.ready;
 		countryReplayCount += 1;
 		renderedDatasetRef = currentDataset;
 		lastCountrySettingsSignature = nextSettingsSignature;
-		lastCountryBufferSignature = `${tier}:${countryController.meshCount}:${countryReplayCount}`;
+		lastCountryBufferSignature = `${tier}:${controller.meshCount}:${countryReplayCount}`;
 		status = tier === 'topology'
-			? `Rendering ${countryController.meshCount} countries after topology rebuild.`
-			: `Rendering ${countryController.meshCount} countries with a persistent country layer.`;
+			? `Rendering ${controller.meshCount} countries after topology rebuild.`
+			: `Rendering ${controller.meshCount} countries with a persistent country layer.`;
 	}
 
 	async function buildOrRefreshConeLayer(): Promise<void> {
@@ -549,7 +559,8 @@
 		if (!coneLayerController) {
 			coneLayerController = createConeLayerController(scene);
 		}
-		if (coneLayerController && renderedDatasetRef === dataset && lastConeReplaySignature === nextReplaySignature) {
+		const controller = coneLayerController;
+		if (controller && renderedDatasetRef === dataset && lastConeReplaySignature === nextReplaySignature) {
 			return;
 		}
 		const descriptor = {
@@ -573,16 +584,19 @@
 			onRawConesPendingChange: onRawConesPendingChange ?? undefined,
 		};
 		try {
-			if (!coneLayerController || renderedDatasetRef !== dataset) {
-				await coneLayerController.build(descriptor, scene);
+			if (!controller || renderedDatasetRef !== dataset) {
+				await controller.build(descriptor, scene);
 			} else {
-				await coneLayerController.replay(descriptor, 'replay');
+				await controller.replay(descriptor, 'replay');
 			}
 		} catch (error) {
 			console.warn('Cone layer update failed, keeping placeholder count', error);
 		}
+		if (coneLayerController !== controller) {
+			return;
+		}
 		coneReplayCount += 1;
-		coneDescriptorCount = Math.max(coneLayerController.meshCount, dataset.cities.length > 0 ? 1 : 0);
+		coneDescriptorCount = Math.max(controller?.meshCount ?? 0, dataset.cities.length > 0 ? 1 : 0);
 		renderedCityCount = dataset?.cities.length ?? 0;
 		renderedDatasetRef = dataset;
 		lastConeReplaySignature = nextReplaySignature;
@@ -598,48 +612,68 @@
 
 	async function buildOrRefreshCurveLayer(): Promise<void> {
 		if (switchInProgress) {
+			curveSyncQueued = true;
 			return;
 		}
-		if (!babylon || !scene) {
-			disposeCurveLayer();
+		if (curveSyncInFlight) {
+			curveSyncQueued = true;
 			return;
 		}
-		if (!dataset || !curveGpuKernel) {
-			disposeCurveLayer();
-			return;
+		curveSyncInFlight = true;
+		try {
+			if (!babylon || !scene) {
+				disposeCurveLayer();
+				return;
+			}
+			if (!dataset || !curveGpuKernel) {
+				disposeCurveLayer();
+				return;
+			}
+			const resolvedCurveGpuKernel = curveGpuKernel;
+			if (!curveLayerController) {
+				curveLayerController = createCurveLayerController();
+			}
+			const controller = curveLayerController;
+			if (!controller) {
+				return;
+			}
+			const nextReplaySignature = buildCurveReplaySignature();
+			if (renderedCurveDatasetRef === dataset && lastCurveReplaySignature === nextReplaySignature) {
+				return;
+			}
+			const roadAlpha = activeYear === null ? 0 : dataset.scientificTimeline.yearlyData.get(activeYear)?.roadAlpha ?? 0;
+			const descriptor = {
+				preparedDataset: dataset,
+				year: activeYear,
+				roadAlpha,
+				projectionStart,
+				projectionEnd,
+				projectionPercent,
+				projectionStartSettings,
+				projectionEndSettings,
+				curveSettings: $curveSettings,
+				kernel: resolvedCurveGpuKernel,
+			};
+			if (!controller.ready) {
+				await controller.build(descriptor, scene);
+			} else {
+				await controller.replay(descriptor, 'replay');
+			}
+			if (curveLayerController !== controller) {
+				return;
+			}
+			curveReplayCount += 1;
+			renderedCurveDatasetRef = dataset;
+			lastCurveReplaySignature = nextReplaySignature;
+			lastCurveBufferSignature = `curve:${controller.meshCount}:${curveReplayCount}`;
+			status = `Rendering ${controller.meshCount} curves.`;
+		} finally {
+			curveSyncInFlight = false;
+			if (curveSyncQueued) {
+				curveSyncQueued = false;
+				void buildOrRefreshCurveLayer();
+			}
 		}
-		const resolvedCurveGpuKernel = curveGpuKernel;
-		if (!curveLayerController) {
-			curveLayerController = createCurveLayerController();
-		}
-		const nextReplaySignature = buildCurveReplaySignature();
-		if (curveLayerController && renderedCurveDatasetRef === dataset && lastCurveReplaySignature === nextReplaySignature) {
-			return;
-		}
-		const controller = curveLayerController ?? (curveLayerController = createCurveLayerController());
-		const roadAlpha = activeYear === null ? 0 : dataset.scientificTimeline.yearlyData.get(activeYear)?.roadAlpha ?? 0;
-		const descriptor = {
-			preparedDataset: dataset,
-			year: activeYear,
-			roadAlpha,
-			projectionStart,
-			projectionEnd,
-			projectionPercent,
-			projectionStartSettings,
-			projectionEndSettings,
-			curveSettings: $curveSettings,
-			kernel: resolvedCurveGpuKernel,
-		};
-		if (!controller.ready) {
-			await controller.build(descriptor, scene);
-		} else {
-			await controller.replay(descriptor, 'replay');
-		}
-		curveReplayCount += 1;
-		renderedCurveDatasetRef = dataset;
-		lastCurveReplaySignature = nextReplaySignature;
-		lastCurveBufferSignature = `curve:${curveLayerController.meshCount}:${curveReplayCount}`;
-		status = `Rendering ${curveLayerController.meshCount} curves.`;
 	}
 
 	async function syncViewport(currentDataset: PreparedDatasetWithTimeline | null): Promise<void> {

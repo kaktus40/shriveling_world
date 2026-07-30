@@ -202,6 +202,9 @@ export function createAppShellController(state: AppShellControllerState): AppShe
 		} finally {
 			state.setLoadedDataset(loadedDataset);
 			state.setSelectedYear(loadedDataset?.yearValues[0] ?? null);
+			if (loadedDataset?.yearValues[0] !== undefined) {
+				state.requestReplay({ yearChanged: true });
+			}
 			state.setProjectionStart('none');
 			state.setProjectionEnd('none');
 			state.setProjectionPercent(100);

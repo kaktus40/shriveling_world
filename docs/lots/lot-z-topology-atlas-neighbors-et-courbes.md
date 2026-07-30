@@ -2,7 +2,7 @@
 
 Note de lecture: ce lot contient le cadrage et les décisions de transition; les contrats runtime courants ont ensuite été réduits et alignés sur les buffers compacts.
 
-Statut : **en cours**. Le voisinage spiralé et la compaction des courbes sont implémentés et vérifiés; le builder annuel partagé est en cours de mise en place.
+Statut : **terminé**. Le voisinage spiralé, la compaction des courbes, le builder annuel partagé et le warmup UI sont implémentés et vérifiés.
 
 ## But
 
@@ -117,6 +117,7 @@ Pour chaque ville A et un `sectorCount = N`:
 - [x] N'utiliser un atlas dense de courbes que comme artefact de construction si aucune forme compacte ne suffit.
 - [x] Ajouter un test de taille mémoire/contrat pour confirmer l'absence de buffer pairwise durable.
 - [x] Valider le replay annuel des courbes via benchmark Playwright.
+- [x] Ajouter un smoke e2e du warmup d'année dans l'UI.
 
 ### Z4 - Parité CPU / Benchmark
 
@@ -159,3 +160,7 @@ Voir: [`docs/domain/gpu-runtime-target-contract.md`](gpu-runtime-target-contract
 - Lot Y pour la gestion atlas pairwise adaptative.
 - Lot T pour le contrat de pipeline cône.
 - Lot V pour la réutilisation des courbes et leur cycle de vie rendu.
+
+## Clôture
+
+- Le lot Z est clos côté code et côté vérifications.

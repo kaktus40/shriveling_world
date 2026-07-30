@@ -1,5 +1,6 @@
 import {
-	computeDynamicTownPrecompute,
+	buildDynamicTownTopology,
+	buildDynamicTownPrecomputeForYear,
 	buildAnnualEdgeSamplesForPreparedDataset,
 	type StaticTownPrecompute,
 	type DynamicTownPrecompute,
@@ -11,17 +12,19 @@ import type { ConeGpuConeIntersectionsOutput, ConeGpuEngine, ConeGpuRawConesOutp
 import type { CombinedRawFinalInputUniforms } from '$lib/compute/shared/final-cone-geometry';
 import { packCityMatricesColumns } from '$lib/compute/shared/final-cone-geometry';
 import type { ConePreparedDataset, ConePipelineInput, ConePipelineOutput, ConePipeline } from './types';
+import { createAnnualCache, type AnnualCache } from '$lib/application/app/annual-cache';
 import { createRawConesCache, type RawConesCache } from '$lib/application/app/raw-cones-cache';
 
 interface CachedConeState {
 	readonly signature: string;
 	readonly staticTown: StaticTownPrecompute;
-	readonly annualDynamicTown: ReadonlyMap<number, DynamicTownPrecompute>;
-	readonly annualEdgeSamples: ReadonlyMap<number, AnnualEdgeSamples>;
+	readonly annualDynamicTown: AnnualCache<DynamicTownPrecompute>;
+	readonly annualEdgeSamples: AnnualCache<AnnualEdgeSamples>;
 	readonly cityMatrices: Float32Array;
 	readonly cityCount: number;
 	readonly neighborLimit: number;
 	readonly sectorCount: number;
+	annualPriorityYear: number | null;
 }
 
 function buildRawConesCacheSignature(
@@ -57,25 +60,54 @@ function buildDatasetSignature(preparedDataset: ConePreparedDataset, sectorCount
 	return [buildTopologySignature(preparedDataset, sectorCount), neighborLimit].join('|');
 }
 
+function buildEmptyAnnualEdgeSamples(): AnnualEdgeSamples {
+	return {
+		curves: {
+			curveEdgePairs: new Uint32Array(0),
+			curveTransportModeCodes: new Uint32Array(0),
+			curveControlPointsEcef: new Float32Array(0),
+			thetaRadians: new Float32Array(0),
+			modelledSpeedKph: new Float32Array(0),
+			speedRatio: new Float32Array(0),
+		},
+		cones: {
+			cityEdgeOffsets: new Uint32Array(0),
+			cityEdgeCounts: new Uint32Array(0),
+			edgeDestinationCityIndexes: new Uint32Array(0),
+			edgeTransportModeCodes: new Uint32Array(0),
+			edgeAzimuthRadians: new Float32Array(0),
+			edgeAlphaRadians: new Float32Array(0),
+		},
+	};
+}
+
+function disposeConeState(state: CachedConeState | null): void {
+	state?.annualDynamicTown.dispose();
+	state?.annualEdgeSamples.dispose();
+}
+
 async function buildConeState(
 	preparedDataset: ConePreparedDataset,
 	neighborLimit: number,
 	sectorCount: number,
 	gpuEngine: ConeGpuEngine,
+	priorityYear: number | null,
 ): Promise<CachedConeState> {
 	const staticTown = await gpuEngine.computeStaticTown(preparedDataset, sectorCount, neighborLimit);
-	const annualDynamicTown = computeDynamicTownPrecompute(
-		preparedDataset,
-		staticTown,
-		preparedDataset.scientificTimeline,
-	);
-	const annualEdgeSamples: Map<number, AnnualEdgeSamples> = new Map();
-	for (const year of preparedDataset.scientificTimeline.years) {
-		const yearlySamples = buildAnnualEdgeSamplesForPreparedDataset(preparedDataset, staticTown, year);
-		if (yearlySamples) {
-			annualEdgeSamples.set(year, yearlySamples);
+	const dynamicTownTopology = buildDynamicTownTopology(preparedDataset, staticTown);
+	const annualDynamicTown = createAnnualCache<DynamicTownPrecompute>(async (year: number) => {
+		const yearlyData = preparedDataset.scientificTimeline.yearlyData.get(year);
+		if (!yearlyData) {
+			throw new Error(`Cone pipeline has no dynamic-town data for year ${year}.`);
 		}
-	}
+		return buildDynamicTownPrecomputeForYear(dynamicTownTopology, preparedDataset, year, yearlyData.roadAlpha);
+	});
+	annualDynamicTown.schedule(preparedDataset.scientificTimeline.years, priorityYear);
+	const annualEdgeSamples = createAnnualCache<AnnualEdgeSamples>(async (year: number) => {
+		const yearlySamples = buildAnnualEdgeSamplesForPreparedDataset(preparedDataset, staticTown, year);
+		return yearlySamples ?? buildEmptyAnnualEdgeSamples();
+	});
+	annualEdgeSamples.schedule(preparedDataset.scientificTimeline.years, priorityYear);
 	const cityCount = Math.min(preparedDataset.cities.length, staticTown.cityNed2EcefMatrices.length / 16);
 	return {
 		signature: buildDatasetSignature(preparedDataset, sectorCount, neighborLimit),
@@ -86,6 +118,7 @@ async function buildConeState(
 		cityCount,
 		neighborLimit,
 		sectorCount,
+		annualPriorityYear: priorityYear,
 	};
 }
 
@@ -168,12 +201,24 @@ export function createConePipeline(): ConePipeline {
 	let rawConesCache: RawConesCache<ConeGpuRawConesOutput> | null = null;
 	let rawConesCacheSignature: string | null = null;
 
-	async function ensureStateAsync(preparedDataset: ConePreparedDataset, neighborLimit: number, sectorCount: number, gpuEngine: ConeGpuEngine): Promise<CachedConeState> {
+	async function ensureStateAsync(
+		preparedDataset: ConePreparedDataset,
+		neighborLimit: number,
+		sectorCount: number,
+		gpuEngine: ConeGpuEngine,
+		priorityYear: number,
+	): Promise<CachedConeState> {
 		const signature = buildDatasetSignature(preparedDataset, sectorCount, neighborLimit);
 		if (cachedState && cachedState.signature === signature) {
+			if (cachedState.annualPriorityYear !== priorityYear) {
+				cachedState.annualDynamicTown.schedule(preparedDataset.scientificTimeline.years, priorityYear);
+				cachedState.annualEdgeSamples.schedule(preparedDataset.scientificTimeline.years, priorityYear);
+				cachedState.annualPriorityYear = priorityYear;
+			}
 			return cachedState;
 		}
-		cachedState = await buildConeState(preparedDataset, neighborLimit, sectorCount, gpuEngine);
+		disposeConeState(cachedState);
+		cachedState = await buildConeState(preparedDataset, neighborLimit, sectorCount, gpuEngine, priorityYear);
 		return cachedState;
 	}
 
@@ -227,14 +272,14 @@ export function createConePipeline(): ConePipeline {
 			return { kind: 'float32', finalConeGeometry: new Float32Array(0), finalConeUvs: new Float32Array(0) };
 		}
 
-		const state = await ensureStateAsync(preparedDataset, neighborLimit, sectorCount, gpuEngine);
+		const state = await ensureStateAsync(preparedDataset, neighborLimit, sectorCount, gpuEngine, year);
 		await gpuEngine.setStaticTownPrecompute(state.staticTown);
 		const cities = preparedDataset.cities;
 		if (cities.length === 0) return { kind: 'float32', finalConeGeometry: new Float32Array(0), finalConeUvs: new Float32Array(0) };
-
-		if (!state.annualDynamicTown.has(year)) {
-			throw new Error(`Cone pipeline has no dynamic-town data for year ${year}.`);
-		}
+		await Promise.all([
+			state.annualDynamicTown.get(year),
+			state.annualEdgeSamples.get(year),
+		]);
 		const azimuthSampleCount = Math.max(3, Math.round(360 / angularPrecisionDeg));
 		const cityCount = state.cityCount;
 		const rawConesSignature = buildRawConesCacheSignature(
@@ -247,19 +292,20 @@ export function createConePipeline(): ConePipeline {
 		if (!rawConesCache || rawConesCacheSignature !== rawConesSignature) {
 			rawConesCache?.dispose();
 			rawConesCache = createRawConesCache<ConeGpuRawConesOutput>(async (cacheYear: number): Promise<ConeGpuRawConesOutput> => {
-				const cachedDynamicTown = state.annualDynamicTown.get(cacheYear);
+				const cachedDynamicTown = await state.annualDynamicTown.get(cacheYear);
 				if (!cachedDynamicTown) {
 					throw new Error(`Cone pipeline has no dynamic-town data for year ${cacheYear}.`);
 				}
 				await gpuEngine.prepareRawCones(cityCount, azimuthSampleCount);
-			const rawCones = await gpuEngine.dispatchRawCones(
-				state.staticTown,
-				cachedDynamicTown,
-				MAX_CONE_LENGTH_METERS,
-				state.annualEdgeSamples.get(cacheYear)?.cones,
-				attenuationRadians,
-				{ mode: 'native' },
-			);
+				const cachedAnnualEdgeSamples = await state.annualEdgeSamples.get(cacheYear);
+				const rawCones = await gpuEngine.dispatchRawCones(
+					state.staticTown,
+					cachedDynamicTown,
+					MAX_CONE_LENGTH_METERS,
+					cachedAnnualEdgeSamples.cones,
+					attenuationRadians,
+					{ mode: 'native' },
+				);
 				if (rawCones.kind !== 'native') {
 					throw new Error('Cone pipeline expected native raw-cones output');
 				}
@@ -305,6 +351,7 @@ export function createConePipeline(): ConePipeline {
 		cachedGpuEngine = null;
 		cachedIntersectionSignature = null;
 		cachedCombinedSignature = null;
+		disposeConeState(cachedState);
 		cachedState = null;
 		rawConesCache?.dispose();
 		rawConesCache = null;

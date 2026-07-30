@@ -16,4 +16,6 @@ export * from './cone-finalization';
 export * from './curve-settings';
 export * from './curve-finalization';
 export * from './curve-layer-controller';
+export * from './annual-cache';
+export * from './warming-year';
 export * from './raw-cones-cache';

@@ -4,10 +4,12 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import type { PreparedDatasetWithTimeline } from '$lib/domain/data';
+import { buildAnnualCurveCacheEntryForPreparedDataset, type AnnualCurveCacheEntry } from '$lib/domain/precompute';
 import type { AppProjectionMode, ProjectionSettings } from './projection';
 import type { CurveSettings } from './curve-settings';
 import type { CurveMeshDescriptor } from './curve-finalization';
 import type { CurveComputeKernel, CurveComputeContext } from '$lib/compute/backends/curve-compute-backend';
+import { createAnnualCache, type AnnualCache } from './annual-cache';
 import { createUpdatableTube, type PersistentLayerController, type RebuildTier } from './persistent-layers';
 
 export interface CurveLayerBuildDescriptor {
@@ -38,6 +40,7 @@ interface CurveLayerRuntime {
 	readonly datasetKey: string;
 	readonly year: number | null;
 	context: CurveComputeContext | null;
+	annualCurveCache: AnnualCache<AnnualCurveCacheEntry> | null;
 	meshes: CurveMeshState[];
 	material: StandardMaterial;
 	ready: boolean;
@@ -181,6 +184,8 @@ function disposeRuntime(runtime: CurveLayerRuntime | null): void {
 	}
 	runtime.meshes = [];
 	runtime.material.dispose();
+	runtime.annualCurveCache?.dispose();
+	runtime.annualCurveCache = null;
 	runtime.context = null;
 	runtime.ready = false;
 	runtime.curveCount = 0;
@@ -197,8 +202,14 @@ export function createCurveLayerController(): CurveLayerController {
 		if (!kernel) {
 			return;
 		}
-		const context = kernel.prepare(descriptor.preparedDataset, descriptor.year);
+		const annualCurveCache = createAnnualCache<AnnualCurveCacheEntry>(async (year: number) =>
+			buildAnnualCurveCacheEntryForPreparedDataset(descriptor.preparedDataset, year),
+		);
+		annualCurveCache.schedule(descriptor.preparedDataset.yearValues, descriptor.year);
+		const annualCurveCacheEntry = descriptor.year === null ? null : await annualCurveCache.get(descriptor.year);
+		const context = kernel.prepare(descriptor.preparedDataset, descriptor.year, annualCurveCacheEntry);
 		if (!context) {
+			annualCurveCache.dispose();
 			return;
 		}
 		const material = buildMaterial(scene, descriptor.curveSettings);
@@ -208,6 +219,7 @@ export function createCurveLayerController(): CurveLayerController {
 			datasetKey: descriptor.preparedDataset.datasetKey,
 			year: descriptor.year,
 			context,
+			annualCurveCache,
 			meshes: [],
 			material,
 			ready: false,
@@ -242,6 +254,9 @@ export function createCurveLayerController(): CurveLayerController {
 		if (runtime.kernel !== descriptor.kernel || runtime.datasetKey !== descriptor.preparedDataset.datasetKey || runtime.year !== descriptor.year) {
 			await build(descriptor, runtime.scene);
 			return;
+		}
+		if (runtime.annualCurveCache) {
+			runtime.annualCurveCache.schedule(descriptor.preparedDataset.yearValues, descriptor.year);
 		}
 
 		const nextReplaySignature = replaySignature(descriptor);
