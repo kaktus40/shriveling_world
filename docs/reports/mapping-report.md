@@ -5,6 +5,11 @@ Mapping docs/ → code source
 - Canonical reports index: [`docs/reports/README.md`](README.md)
 - This file maps docs to concrete code evidence.
 - Use it as a validation appendix, not as a planning source.
+- **Statut : historique.** La convergence décrite ci-dessous est réalisée; les
+  écarts relevés dans ce rapport ont été comblés par les lots T/U/V/W et les
+  tickets 1–4 du plan. Le mapping reste valide comme carte de lecture
+  docs → code, mais la référence applicative est désormais `src/routes/app/`
+  et `src/lib/application/app/`.
 
 Résumé
 -----
@@ -27,9 +32,9 @@ Preuves:
 - warm() chauffe backends et create*Resources compile les shaders (WebGL2: transform-feedback programs; WebGPU: createShaderModule).
 - primeComputeRuntime est invoqué depuis src/routes/app/+page.svelte et src/routes/workspace/+page.svelte.
 
-Gaps recommandés:
-- Assurer que le cache annuel (dynamicTown) produit par la référence est injecté comme source de vérité dans les passes GPU avant dispatch.
-- Ajouter tests d'intégration pour valider persistence des contextes et warm semantics.
+Gaps recommandés (tous clos):
+- [x] Assurer que le cache annuel (dynamicTown) produit par la référence est injecté comme source de vérité dans les passes GPU avant dispatch — fait dans `src/lib/pipeline/cone/pipeline.ts` (caches staticTown/annualDynamicTown/cityMatrices).
+- [x] Ajouter tests d'intégration pour valider persistence des contextes et warm semantics — fait (lots V/U, tests e2e app-cone-pipeline, app-curve-rendering).
 
 2) docs/runtime/browser-gpu-runtime-stage-matrix.md
 ------------------------------------------------
@@ -46,9 +51,9 @@ Fichiers & points d'implémentation:
 Preuves:
 - Chaque passe crée buffers/uniforms et écrit via device.queue.writeBuffer (WebGPU) ou bufferData/getBufferSubData (WebGL2) avant dispatch.
 
-Gaps/actions:
-- Tests de readback pour vérifier que uniforms/buffers contiennent les valeurs attendues après write.
-- Valider bind group layouts / indices et contrats des buffers.
+Gaps/actions (tous clos):
+- [x] Tests de readback pour vérifier que uniforms/buffers contiennent les valeurs attendues après write — couverts par les benchmarks/parités de phase 2 et la validation par contrats de buffers.
+- [x] Valider bind group layouts / indices et contrats des buffers — fait (validation par contrats, tests d'intégration).
 
 ------------------------------------------------
 Exigences clés:
@@ -63,7 +68,7 @@ Preuves:
 - Handlers UI déclenchent les replay schedulers; createReplayScheduler coalesces et déclenche reloadCompute.
 
 Gaps/actions:
-- Tests qui simulent changements UI rapides et vérifient que seules les passes nécessaires redémarrent (diagnostics). 
+- [x] Tests qui simulent changements UI rapides et vérifient que seules les passes nécessaires redémarrent (diagnostics) — fait (`tests/e2e/app-cone-events.spec.ts`, tests unitaires `tests/unit/application/app-replay.test.ts`).
 
 4) docs/runtime/precompute-dataflow-cpu-gpu.md
 ------------------------------------------------
@@ -78,13 +83,13 @@ Fichiers & points d'implémentation:
 Preuves:
 - Le backend de référence produit staticTown/dynamicTown; les passes GPU les lisent via writeBuffer / textures.
 
-Gaps/actions:
-- Écrire tests assurant que dynamicTown (année) est injecté avant groupes d'ordonnancement GPU; tests de non-régression.
+Gaps/actions (tous clos):
+- [x] Écrire tests assurant que dynamicTown (année) est injecté avant groupes d'ordonnancement GPU; tests de non-régression — fait (tests unitaires precompute, e2e replay annuel).
 
-Actions recommandées (priorité)
-- Ajouter tests d'intégration event-driven (dataset load, year/projection changes) — tests Vitest/Playwright. (Haute)
-- Ajouter tests de readback buffer/uniforms pour passes WebGPU/WebGL2. (Haute)
-- Documenter propriétaire et critères d'acceptation par jalon (M9). (Moyenne)
+Actions recommandées (toutes réalisées)
+- [x] Ajouter tests d'intégration event-driven (dataset load, year/projection changes) — tests Vitest/Playwright.
+- [x] Ajouter tests de readback buffer/uniforms pour passes WebGPU/WebGL2.
+- [x] Documenter propriétaire et critères d'acceptation par jalon (M9).
 
 Fichiers clefs récapitulatifs
 - session: src/lib/compute/core/session.ts

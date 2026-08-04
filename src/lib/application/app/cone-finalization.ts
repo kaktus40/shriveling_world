@@ -26,8 +26,9 @@ function getPipeline(): ConePipeline {
 }
 
 // ── Descriptor builder (app-specific, not in core pipeline) ─────────────────
+// Note: exported for benchmarks; not part of the public API.
 
-function buildConeMeshDescriptors(
+export function buildConeMeshDescriptors(
 	finalConeGeometry: Float32Array,
 	finalConeUvs: Float32Array,
 	azimuthSampleCount: number,
@@ -92,7 +93,7 @@ function buildConeMeshDescriptors(
 	return descriptors;
 }
 
-function buildNativeConeMeshDescriptors(
+export function buildNativeConeMeshDescriptors(
 	geometryBuffer: Extract<BindableBuffer, { readonly kind: 'native' }>,
 	uvBuffer: Extract<BindableBuffer, { readonly kind: 'native' }>,
 	azimuthSampleCount: number,

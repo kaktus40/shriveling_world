@@ -8,7 +8,7 @@ remarques générales qui s'appliquent à tous les shaders (vert ou wgsl): il fa
    d) limitation par intersection des cônes et frontières des pays : la distance (ville-rim_ecef) doit être restreinte par le minimum de tPays et tCones;
  4 les coordonnées sommetRayon exprimées dans le repère ECEF doivent être exprimées dans les coordonnées géodésiques pour en déduire les coordonnées UVs (voir le code pour les pays) qui forment la première sortie de ce pseudo code; 
  5 On prend en compte la configuration de projection (comme pour les pays) pour en déduire les coordonnées à afficher qui forment la deuxième sortie de ce pseudo-code; Il faudra certainement mutualisé cette fonctionnalité qui est commune aux pipeline de pays, de cônes et de courbes!
-Il faudra certainement mettre en conformité le profil Webgl2 et le profil CPU pour respecter ce pseudo code.
+Le pseudo code ci-dessus est la référence de parité (GPU exhaustive vs GPU bidirectionnel) depuis le Lot U; le profil CPU de référence a été supprimé du runtime.
 
 
 précision: l'étape 1 avec Country ray-cast nécessite que le pipeline des pays soit suffisamment avancé pour avoir les frontières de chaque pays. Dans le code historique, j'identifiais à quel pays appartenait la ville (information d'enrichissement des villes) puis dans une seule passe de webGL2, en donnant en entrée les frontières des pays et les villes, je récupérais un tableau Villes X azimuts tPays;
@@ -27,7 +27,7 @@ La gestion du différé n'est pas la bonne quelque soit le profil choisi le trai
 L'évenement de changement d'année impose la récupération de données mise en cache pour les courbes et les cônes pour rejouer l'étape 3.
 
 
-Pour tPays on calcule sur GPU pour les profils GPU, sur CPU pour le profil CPU. Je rappelle que le profile CPU est présent à but de test et de reference.
+tPays est désormais calculé sur GPU uniquement pour les deux profils (WebGL2 et WebGPU), sans cache par année (voir tests/e2e/tpays-gpu.spec.ts).
 Les courbes utiliseront aussi project_display comme dans le code historique.
 ECEF_TO_APP_SCALE supprimé et définir un facteur d'échelle qui sera à la main de l'utilisateur. Celà signifie que c'est un nouvel événement à gérer qui impose le replay de l'étape 3!
 L'ordre d'implémentation doit suivre l'ordre des étapes: Implémenter tPays dans Étape 2 puis Modifier Étape 2Bis (intersections → tCones scalaire) puis Créer le WGSL combined-raw-final (Étape 3) avec projection mutualisée puis Mettre en conformité CPU et WebGL2 puis refactoriser et nettoyer le code mort. À chaque étape, il faut mettre à jour les tests, les enrichir éventuellement, mettre à jour la documentation et commiter.

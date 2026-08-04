@@ -7,7 +7,7 @@ Quatre étapes principales sont définies entre l'ingestion des données et l'af
  4 - affichage du modèle 
  Il faut rajouter une étape intermédiaire entre 2 et 3 (2bis) qui consiste à mettre en cache des éléments nécessaires pour l'étape 3.
  L'application définit 3 profils qui désignent les moyens employés pour passer les 4 étapes :
-	- profil CPU qui emploie que le CPU pour toutes les étapes. Ce profil n'est employé que dans le cadre des tests de l'application comme reference de tests sur des datasets réduits (moins de 30 villes)
+	- profil CPU : supprimé du runtime au Lot U; la validation CPU ne subsiste que dans les tests/benchmarks de parité (voir docs/lots/lot-u-remove-cpu-profile.md)
  	- profil webGL2: dans ce profil on emploie au maximum les capacités du GPU via webGL2 pour faire les calculs intensifs
  	- profils Webgpu: dans ce profil on emploie au maximum les capacités du GPU via webGPU pour faire les calculs intensifs
 Il est à noté que les profils sont indépendants et donc chaque profil doit être écrit indépendamment des autres pour optimiser les capacités de chaque profils( usage de computer shader en WEBGPU avec entrées et sorties différentes de l'usage de fragment shader en WEBGL2)

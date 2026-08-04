@@ -38,7 +38,7 @@ test('Tpays runs on both GPU profiles', async ({ page }) => {
 				edges: [{ originCode: 'AAA', destinationCode: 'BBB' }],
 			};
 			const preparedDataset = prepareDataset(ingestDataset(dataset));
-			const boundary = prepareBoundaryPrecompute({
+			const boundary = await prepareBoundaryPrecompute({
 				type: 'FeatureCollection',
 				features: [{
 					type: 'Feature',

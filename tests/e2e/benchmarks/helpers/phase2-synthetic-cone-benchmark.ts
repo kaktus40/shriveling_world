@@ -79,6 +79,7 @@ export async function runPhase2SyntheticConeBenchmark(page: Page, benchmarkMode:
 		const { APP_GLOBE_RADIUS } = await im('/src/lib/application/app/geometry.ts');
 		const { EARTH_RADIUS_METERS } = await im('/src/lib/compute/shared/constants.ts');
 		const { buildAnnualEdgeSamples, computeDynamicTownPrecompute } = await im('/src/lib/domain/precompute/index.ts');
+		const { buildConeMeshDescriptors: buildConeMeshDescriptorsFloat32, buildNativeConeMeshDescriptors } = await im('/src/lib/application/app/cone-finalization.ts');
 
 		const merged = mergeScientificDatasetFiles('synthetic-5000', args.syntheticFiles as { name: string; text: string }[]);
 		const timeline = computeScientificTimeline(merged);
@@ -157,6 +158,28 @@ export async function runPhase2SyntheticConeBenchmark(page: Page, benchmarkMode:
 				const cityMatrices = packCityMatricesColumns(staticTown, cityCount);
 
 				const timings = { pipelinePrepareMs: 0, alphaPrecomputeMs: 0, rawConesMs: 0, intersectionsMs: 0, finalConesMs: 0, totalMs: 0 };
+				const gpuTimings = { rawConesGpuMs: -1, intersectionsGpuMs: -1, finalConesGpuMs: -1 };
+				const timerExt = gl?.getExtension('EXT_disjoint_timer_query') ?? null;
+				const measureGpuTime = async <T>(fn: () => Promise<T>): Promise<{ result: T; gpuMs: number }> => {
+					if (!timerExt) {
+						const result = await fn();
+						return { result, gpuMs: -1 };
+					}
+					const query = timerExt.createQueryEXT();
+					timerExt.beginQueryEXT(timerExt.TIME_ELAPSED_EXT, query);
+					const result = await fn();
+					timerExt.endQueryEXT(timerExt.TIME_ELAPSED_EXT);
+					let gpuNs = 0;
+					for (let i = 0; i < 100; i++) {
+						if (timerExt.getQueryObjectEXT(query, timerExt.QUERY_RESULT_AVAILABLE)) {
+							gpuNs = timerExt.getQueryObjectEXT(query, timerExt.QUERY_RESULT_EXT);
+							break;
+						}
+						await new Promise((r) => setTimeout(r, 0));
+					}
+					timerExt.deleteQueryEXT(query);
+					return { result, gpuMs: gpuNs / 1e6 };
+				};
 				const memory = measureMemory();
 
 				const pipelinePrepareStartedAt = performance.now();
@@ -176,9 +199,16 @@ export async function runPhase2SyntheticConeBenchmark(page: Page, benchmarkMode:
 				timings.rawConesMs = Math.round(performance.now() - rawStartedAt);
 				const rawRim = await readRawRim(profile, engine, gl);
 
+				const { gpuMs: rawConesGpuMs } = await measureGpuTime(() =>
+					engine.dispatchRawCones(staticTown, dynamicTown, coneLengthMeters, annualSamples?.cones, args.attenuationRadians, { mode: 'readback' }));
+				gpuTimings.rawConesGpuMs = Math.round(rawConesGpuMs);
+
 				const intersectionsStartedAt = performance.now();
 				const intersectionOutput = await engine.dispatchConeIntersections(cityMatrices, undefined, staticTown.overlapCandidates, staticTown.overlapCandidateCounts, { includeDebugMetadata: true, mode: 'readback' });
 				timings.intersectionsMs = Math.round(performance.now() - intersectionsStartedAt);
+				const { gpuMs: intersectionsGpuMs } = await measureGpuTime(() =>
+					engine.dispatchConeIntersections(cityMatrices, undefined, staticTown.overlapCandidates, staticTown.overlapCandidateCounts, { includeDebugMetadata: true, mode: 'readback' }));
+				gpuTimings.intersectionsGpuMs = Math.round(intersectionsGpuMs);
 
 				const finalStartedAt = performance.now();
 				const finalOutput = await engine.dispatchFinalCones(undefined, new Float32Array(cityCount * args.azimuthSampleCount).fill(Math.PI * EARTH_RADIUS_METERS), intersectionOutput.tCones, cityMatrices, {
@@ -194,6 +224,70 @@ export async function runPhase2SyntheticConeBenchmark(page: Page, benchmarkMode:
 					projectionEndSettings: APP_DEFAULT_PROJECTION_SETTINGS,
 				}, { mode: 'readback' });
 				timings.finalConesMs = Math.round(performance.now() - finalStartedAt);
+				const { gpuMs: finalConesGpuMs } = await measureGpuTime(() =>
+					engine.dispatchFinalCones(undefined, new Float32Array(cityCount * args.azimuthSampleCount).fill(Math.PI * EARTH_RADIUS_METERS), intersectionOutput.tCones, cityMatrices, {
+						cityCount,
+						azimuthSampleCount: args.azimuthSampleCount,
+						restrictionMode: encodedRestrictionMode,
+						coneLengthMeters,
+						userScale: APP_GLOBE_RADIUS / EARTH_RADIUS_METERS,
+						projectionStart: 'none',
+						projectionEnd: 'none',
+						projectionPercent: 0,
+						projectionStartSettings: APP_DEFAULT_PROJECTION_SETTINGS,
+						projectionEndSettings: APP_DEFAULT_PROJECTION_SETTINGS,
+					}, { mode: 'readback' }));
+				gpuTimings.finalConesGpuMs = Math.round(finalConesGpuMs);
+
+				const finalNativeStartedAt = performance.now();
+				await engine.dispatchFinalCones(undefined, new Float32Array(cityCount * args.azimuthSampleCount).fill(Math.PI * EARTH_RADIUS_METERS), intersectionOutput.tCones, cityMatrices, {
+					cityCount,
+					azimuthSampleCount: args.azimuthSampleCount,
+					restrictionMode: encodedRestrictionMode,
+					coneLengthMeters,
+					userScale: APP_GLOBE_RADIUS / EARTH_RADIUS_METERS,
+					projectionStart: 'none',
+					projectionEnd: 'none',
+					projectionPercent: 0,
+					projectionStartSettings: APP_DEFAULT_PROJECTION_SETTINGS,
+					projectionEndSettings: APP_DEFAULT_PROJECTION_SETTINGS,
+				}, { mode: 'native' });
+				const finalConesNativeMs = Math.round(performance.now() - finalNativeStartedAt);
+
+				let descriptorBuildFloat32Ms = -1;
+				let descriptorBuildNativeMs = -1;
+				if (finalOutput.kind === 'float32') {
+					const projectionConstants = {
+						projectionStart: 'none' as const,
+						projectionEnd: 'none' as const,
+						projectionPercent: 0,
+						projectionStartSettings: APP_DEFAULT_PROJECTION_SETTINGS,
+						projectionEndSettings: APP_DEFAULT_PROJECTION_SETTINGS,
+					};
+					const startFloat32 = performance.now();
+					buildConeMeshDescriptorsFloat32(
+						finalOutput.finalConeGeometry,
+						finalOutput.finalConeUvs,
+						args.azimuthSampleCount,
+						cityCount,
+						preparedDataset.cities,
+						projectionConstants,
+					);
+					descriptorBuildFloat32Ms = Math.round(performance.now() - startFloat32);
+
+					const mockNativeBuffer = { kind: 'native' as const, dataBuffer: {} as any, vertexCount: cityCount * args.azimuthSampleCount };
+					const startNative = performance.now();
+					buildNativeConeMeshDescriptors(
+						mockNativeBuffer,
+						mockNativeBuffer,
+						args.azimuthSampleCount,
+						cityCount,
+						preparedDataset.cities,
+						projectionConstants,
+					);
+					descriptorBuildNativeMs = Math.round(performance.now() - startNative);
+				}
+
 				timings.totalMs = timings.pipelinePrepareMs + timings.alphaPrecomputeMs + timings.rawConesMs + timings.intersectionsMs + timings.finalConesMs;
 
 				memory.peakBytes = Math.max(memory.startBytes, memoryNow());
@@ -213,6 +307,10 @@ export async function runPhase2SyntheticConeBenchmark(page: Page, benchmarkMode:
 						intersectionCount: intersectionOutput.tCones.length,
 						finalGeometryCount: finalOutput.kind === 'float32' ? finalOutput.finalConeGeometry.length : finalOutput.finalConeGeometry.vertexCount,
 						testedFaceCountMean: mean(intersectionOutput.testedFaceCounts),
+						descriptorBuildFloat32Ms,
+						descriptorBuildNativeMs,
+						finalConesNativeMs,
+						gpuTimings,
 						memory,
 					},
 					rawCones: rawRim,

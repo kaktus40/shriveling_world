@@ -216,15 +216,25 @@ function buildDensifiedContourBuffers(
 	);
 }
 
+async function yieldToBrowser(): Promise<void> {
+	await new Promise<void>((resolve) => {
+		setTimeout(resolve, 0);
+	});
+}
+
 /** Prepares GeoJSON country meshes and contour buffers. */
-export function prepareBoundaryPrecompute(
+export async function prepareBoundaryPrecompute(
 	geojson: GeoJSON.FeatureCollection,
 	options: Partial<BoundaryPrecomputeOptions> = {},
-): BoundaryPrecompute {
+): Promise<BoundaryPrecompute> {
 	const normalizedOptions = normalizeOptions(options);
 	const diagnostics: BoundaryDiagnostic[] = [];
 	const contours = extractCountryContours(geojson, diagnostics);
-	const countryGeometries = contours.map((contour) => generateCountryGeometry(contour, normalizedOptions, diagnostics));
+	const countryGeometries: CountryRenderPreGeometry[] = [];
+	for (const contour of contours) {
+		countryGeometries.push(generateCountryGeometry(contour, normalizedOptions, diagnostics));
+		await yieldToBrowser();
+	}
 	const {
 		buffer: countryContourBuffer,
 		nVectorBuffer: countryContourNVectorBuffer,

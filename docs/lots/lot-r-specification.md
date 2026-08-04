@@ -1,8 +1,7 @@
 # Lot R — Spécification : unification compute ↔ rendu via le moteur Babylon
 
-Statut : **terminé** (R0–R6 terminés). À réaliser
-avant le Lot C5 (cones), dont il est le bénéficiaire principal. Les pays (Lot P)
-en sont le premier client de validation.
+Statut : **terminé** (R0–R6 terminés). Ce lot a été livré comme prérequis des
+lots P (pays), C5 (cones) et V (courbes), qui en ont été les bénéficiaires.
 
 ## 1. Contexte et justification
 
@@ -185,12 +184,16 @@ Boundary de reset = **premier stage GPU** (boundary raycast / static-town).
   du `WebGpuComputeBackend` par cycle de vie d'engine ; canvas remplacé par `{#key}` +
   `tick()` pour le switch de profil (contournement du verrou du contexte canvas).*
 - **R5** — `WebGl2Backend` : transform-feedback raw sur le contexte GL du moteur
-  (gestion rigoureuse de l'état GL : save/restore).
+  (gestion rigoureuse de l'état GL : save/restore). ✓ *Terminé :
+  `src/lib/compute/backends/webgl2-backend.ts` + `webgl2-cone.ts` ; la chaîne
+  raw-cones/intersections/final-cones est native WebGL2 TF en production
+  (`{ mode: 'native' }` dans `src/lib/pipeline/cone/pipeline.ts`).*
 - **R6 (partiel)** — Tests & parité : webgpu-direct vs chemin de validation (zéro vertex
   manquant) ; e2e pays profil webgpu ; benchmark préexistant. ✓ *Lots ajoutés :
   proof de parité WebGPU-CPU (maxDelta < 0.001), e2e pays WebGPU (rendu,
   switch de profil), e2e parité compute shader vs chemin de validation. WebGL2 TF backend
-  (R5) requis avant la parité WebGL2 complète.*
+  (R5) requis avant la parité WebGL2 complète — désormais couverte par les
+  benchmarks de parité phase 2 (parity + performance).*
 
 ## 7. Périmètre
 

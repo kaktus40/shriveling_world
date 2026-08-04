@@ -1,5 +1,9 @@
 # Lot X — Cache CPU des raw-cones + warmup idle + priorité utilisateur
 
+Statut : **clos**. Le cache par année, le warmup idle, la priorité utilisateur
+et la purge dataset sont livrés et testés (`tests/unit/application/raw-cones-cache.test.ts`,
+`tests/unit/application/annual-cache.test.ts`).
+
 ## Goal
 
 Mettre en place un cache CPU des `raw-cones` du dataset courant, par année, afin de :
@@ -94,12 +98,12 @@ Le cache `raw-cones` entraîne une révision de la chaîne suivante :
 
 ### X5 — Tests
 
-- Test d’initialisation sur l’année courante.
-- Test d’ordre strict de la file idle fournie à `schedule(...)`.
-- Test de purge au changement de dataset.
-- Test de priorité sur année non cachée.
-- Test de warmup idle sans blocage UI.
-- Test de cohérence pipeline `raw-cones -> intersections -> final`.
+- [x] Test d’initialisation sur l’année courante.
+- [x] Test d’ordre strict de la file idle fournie à `schedule(...)`.
+- [x] Test de purge au changement de dataset.
+- [x] Test de priorité sur année non cachée.
+- [x] Test de warmup idle sans blocage UI.
+- [x] Test de cohérence pipeline `raw-cones -> intersections -> final`.
 
 ### X6 — Documentation
 

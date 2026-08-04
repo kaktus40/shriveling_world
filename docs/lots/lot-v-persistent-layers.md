@@ -87,44 +87,44 @@ l'épaisseur aux courbes, ce que `LINE_STRIP` ne permet pas nativement en WebGL.
 
 ### V0 — Validation transverse
 
-- [ ] `npm run test:units` passe.
-- [ ] `npm run test:e2e` passe (profil chrome WebGL2).
-- [ ] `npm run typecheck` passe.
-- [ ] `npm run lint` passe.
+- [x] `npm run test:units` passe.
+- [x] `npm run test:e2e` passe (profil chrome WebGL2).
+- [x] `npm run validate` passe (svelte-check; équivalent de l'ancien `npm run typecheck`).
+- [x] `npm run lint` passe.
 
 ### V1 — Framework core
 
 **Fichiers** : `src/lib/application/app/layer-runtime.ts` (nouveau),
 `src/lib/application/app/country-settings.ts` (nouveau),
-`tests/unit/app/layer-runtime.test.ts` (nouveau).
+`tests/unit/application/layer-runtime.test.ts` (nouveau).
 
-- [ ] Définir le type `RebuildTier = 'replay' | 'topology' | 'reset'`.
-- [ ] Définir le type `PersistentLayerAttributeMask { readonly positions: boolean; readonly indices: boolean; readonly uvs: boolean }`.
-- [ ] Définir l'interface générique `PersistentLayerController<Descriptor, ReplayInput>` :
-  - `build(descriptor: Descriptor, scene: Scene, engine: AbstractEngine): Promise<void>`
-  - `replay(input: ReplayInput, tier: RebuildTier): Promise<void>`
-  - `dispose(): void`
-  - `readonly meshCount: number`
-  - `readonly ready: boolean`
-- [ ] Helper `createUpdatablePositionBuffer(engine, positions)` : crée un `VertexBuffer`
+- [x] Définir le type `RebuildTier = 'replay' | 'topology' | 'reset'`.
+- [x] Définir le type `PersistentLayerAttributeMask { readonly positions: boolean; readonly indices: boolean; readonly uvs: boolean }`.
+- [x] Définir l'interface générique `PersistentLayerController<Descriptor, ReplayInput>` :
+  - [x] `build(descriptor: Descriptor, scene: Scene, engine: AbstractEngine): Promise<void>`
+  - [x] `replay(input: ReplayInput, tier: RebuildTier): Promise<void>`
+  - [x] `dispose(): void`
+  - [x] `readonly meshCount: number`
+  - [x] `readonly ready: boolean`
+- [x] Helper `createUpdatablePositionBuffer(engine, positions)` : crée un `VertexBuffer`
       Babylon avec `updatable: true` et expose `update(newPositions)` qui appelle
       `mesh.updateVerticesData(VertexBuffer.PositionKind, newPositions, false)`.
-- [ ] Helper `createUpdatableTube(scene, path, options)` : wrap
+- [x] Helper `createUpdatableTube(scene, path, options)` : wrap
       `MeshBuilder.CreateTube({ updatable: true, radius, tessellation: 6 })` et expose
       `updatePath(newPath)`.
-- [ ] Helper `rebuildMeshTopology(mesh, vertexData)` : recréer les VertexBuffers d'un
+- [x] Helper `rebuildMeshTopology(mesh, vertexData)` : recréer les VertexBuffers d'un
       mesh existant avec une nouvelle topologie (taille différente) via
       `vertexData.applyToMesh(mesh, true)`, sans recréer le Mesh ni le Material.
       Utilisé par le tier topology pour les pays (Fibonacci) et les cônes
       (angularPrecision).
-- [ ] Créer `country-settings.ts` : store svelte writable :
-      - `interiorPointSpacingDegrees: number` (default 3, clamp [0.5, 10]) — densité du
+- [x] Créer `country-settings.ts` : store svelte writable :
+      - [x] `interiorPointSpacingDegrees: number` (default 3, clamp [0.5, 10]) — densité du
         lattice Fibonacci des pays.
-      - `contourMaxSegmentDegrees: number` (default 5, clamp [1, 20]) — densité du
+      - [x] `contourMaxSegmentDegrees: number` (default 5, clamp [1, 20]) — densité du
         contour.
-- [ ] Test unitaire : un replay n'invoque pas `engine.createBuffer` (spy sur le compteur
+- [x] Test unitaire : un replay n'invoque pas `engine.createBuffer` (spy sur le compteur
       d'allocations GPU).
-- [ ] Exporter depuis `src/lib/application/app/index.ts`.
+- [x] Exporter depuis `src/lib/application/app/index.ts`.
 
 ### V2 — Refactor pays vers contrôleur persistant
 
@@ -134,46 +134,46 @@ l'épaisseur aux courbes, ce que `LINE_STRIP` ne permet pas nativement en WebGL.
 `src/lib/domain/geojson/precompute.ts`,
 `src/lib/application/app/dataset-loader.ts`.
 
-- [ ] Créer `CountryLayerController` implémentant `PersistentLayerController`.
-- [ ] `build()` : crée Mesh + StandardMaterial + DynamicTexture une seule fois au
+- [x] Créer `CountryLayerController` implémentant `PersistentLayerController`.
+- [x] `build()` : crée Mesh + StandardMaterial + DynamicTexture une seule fois au
       chargement du dataset. Lit les indices/UVs depuis
       `cachedCountryTriangleIndices` / `cachedCountryUvCoordinates` du
       `PreparedCountryContext` (pas depuis `source.indexes` / `source.uvs`).
-- [ ] `replay()` (tier replay) : appelle `kernel.dispatch()` pour obtenir les nouvelles
+- [x] `replay()` (tier replay) : appelle `kernel.dispatch()` pour obtenir les nouvelles
       positions, puis `mesh.updateVerticesData(PositionKind, positions, false)`.
       Aucun `new Mesh()`, aucun `new Material()`.
-- [ ] `replay()` (tier topology) : la densité Fibonacci a changé
+- [x] `replay()` (tier topology) : la densité Fibonacci a changé
       (`interiorPointSpacingDegrees` ou `contourMaxSegmentDegrees` modifié dans
       `$countrySettings`). Enchaîne :
-      1. Re-trianguler les géométries pays via `prepareBoundaryPrecompute(countryGeojson,
+      1. [x] Re-trianguler les géométries pays via `prepareBoundaryPrecompute(countryGeojson,
          { interiorPointSpacingRadians, contourMaxSegmentRadians })` avec les nouveaux
          paramètres (`precompute.ts:90-166`).
-      2. Appeler `kernel.prepare()` avec les nouvelles géométries (nouveau
+      2. [x] Appeler `kernel.prepare()` avec les nouvelles géométries (nouveau
          `PreparedCountryContext` — l'ancien est disposé via `kernel.dispose()`).
-      3. Recréer les VertexBuffers de chaque mesh via `rebuildMeshTopology(mesh,
+      3. [x] Recréer les VertexBuffers de chaque mesh via `rebuildMeshTopology(mesh,
          vertexData)` — le Mesh et le Material persistent, seuls les buffers de
          positions/indices/UVs sont recréés avec la nouvelle taille.
-- [ ] `dispose()` : appelle `kernel.dispose(context)` pour libérer les ressources GPU
+- [x] `dispose()` : appelle `kernel.dispose(context)` pour libérer les ressources GPU
       du backend, puis dispose tous les Mesh/Material/Texture.
-- [ ] **Fix fuite GPU pays** : `kernel.prepare()` appelé une seule fois dans `build()`,
+- [x] **Fix fuite GPU pays** : `kernel.prepare()` appelé une seule fois dans `build()`,
       pas à chaque `projectFinalCountries()`. Le `PreparedCountryContext` est caché sur
       le contrôleur. Seul le tier topology re-prépare (avec `dispose` de l'ancien
       context).
-- [ ] **Fix fuite GPU pays** : `disposeCountryFinalizationRuntime()` ne plus être un
+- [x] **Fix fuite GPU pays** : `disposeCountryFinalizationRuntime()` ne plus être un
       no-op — elle appelle `kernel.dispose(context)` si un context est actif.
-- [ ] `AppBabylonViewport.svelte` : remplacer `setupCountryLayer` / `disposeCountryLayer`
+- [x] `AppBabylonViewport.svelte` : remplacer `setupCountryLayer` / `disposeCountryLayer`
       / `buildOrRefreshCountryLayer` par des délégations vers `countryLayerController`.
-- [ ] `syncViewport` : appeler `replay()` (tier replay) au lieu de rebuild.
-- [ ] Retirer le `buildSignature` gate — le contrôleur gère son propre cache interne.
-- [ ] **Wire `$countrySettings`** : un changement de `interiorPointSpacingDegrees` ou
+- [x] `syncViewport` : appeler `replay()` (tier replay) au lieu de rebuild.
+- [x] Retirer le `buildSignature` gate — le contrôleur gère son propre cache interne.
+- [x] **Wire `$countrySettings`** : un changement de `interiorPointSpacingDegrees` ou
       `contourMaxSegmentDegrees` déclenche `countryLayerController.replay(input,
       'topology')`. Ajouter le bouton/invaldation dans `AppProjectionRail` ou un panneau
       dédié.
-- [ ] `dataset-loader.ts:434-436` : lire `interiorPointSpacingRadians` et
+- [x] `dataset-loader.ts:434-436` : lire `interiorPointSpacingRadians` et
       `contourMaxSegmentRadians` depuis `$countrySettings` au lieu du hardcoded default.
-- [ ] Test e2e : un changement de projection n'invoque pas `Mesh.dispose()` (vérifier
+- [x] Test e2e : un changement de projection n'invoque pas `Mesh.dispose()` (vérifier
       via `data-country-replay-count` qui augmente sans que `meshCount` redescende).
-- [ ] Test e2e : un changement de densité Fibonacci déclenche un tier topology (le
+- [x] Test e2e : un changement de densité Fibonacci déclenche un tier topology (le
       `meshCount` reste constant, mais `data-country-buffer-signature` change de
       préfixe).
 
@@ -185,19 +185,19 @@ l'épaisseur aux courbes, ce que `LINE_STRIP` ne permet pas nativement en WebGL.
 
 #### Cônes
 
-- [ ] Créer `ConeLayerController` implémentant `PersistentLayerController`. Migre la
+- [x] Créer `ConeLayerController` implémentant `PersistentLayerController`. Migre la
       logique de `cone-meshes.ts` (Map<string, ConeMeshState>) vers le framework.
-- [ ] Cacher `indices` par `azimuthSampleCount` sur `ConeMeshState`.
+- [x] Cacher `indices` par `azimuthSampleCount` sur `ConeMeshState`.
       `createConeIndices()` est appelé au build et au tier topology seulement, pas à
       chaque replay.
-- [ ] **Replay sélectif UV** : détecter si la projection seule a changé (UVs ECEF
+- [x] **Replay sélectif UV** : détecter si la projection seule a changé (UVs ECEF
       stables → `PersistentLayerAttributeMask.uvs = false`) vs year/restriction/extrusion (UVs à
       updater → `PersistentLayerAttributeMask.uvs = true`).
-- [ ] `replay()` (tier replay, positions seules) : `mesh.updateVerticesData(PositionKind,
+- [x] `replay()` (tier replay, positions seules) : `mesh.updateVerticesData(PositionKind,
       positions, false)`. UVs skippées si projection-only.
-- [ ] `replay()` (tier replay, positions + UVs) : update positions + UVs via
+- [x] `replay()` (tier replay, positions + UVs) : update positions + UVs via
       `updateVerticesData`.
-- [ ] `replay()` (tier topology) : angularPrecision changé → recréer les VertexBuffers
+- [x] `replay()` (tier topology) : angularPrecision changé → recréer les VertexBuffers
       (positions, indices, UVs) pour chaque mesh dont `azimuthSampleCount` diffère,
       mais garder l'objet Mesh + Material vivants via `vertexData.applyToMesh(mesh,
       true)`.
@@ -209,29 +209,29 @@ la position projetée de la ville. Les marqueurs et labels de villes sont aujour
 gérés indépendamment par `createCityArtifacts` / `updateCityArtifactPositions`
 (`AppBabylonViewport.svelte:526-595`). V3 les déplace dans le `ConeLayerController`.
 
-- [ ] Le `ConeMeshDescriptor` doit porter le **nom de la ville** (pas seulement
+- [x] Le `ConeMeshDescriptor` doit porter le **nom de la ville** (pas seulement
       `cityIndex` et `city.code`). Ajouter `cityName: string` au descriptor, peuplé
       depuis `PreparedDataset.cities[cityIndex].name`.
-- [ ] `ConeLayerController` gère les artefacts villes en plus des cônes :
-      - Pour chaque cône, un marqueur (sphère) et un label (billboard plane) sont créés
+- [x] `ConeLayerController` gère les artefacts villes en plus des cônes :
+      - [x] Pour chaque cône, un marqueur (sphère) et un label (billboard plane) sont créés
         à la position de l'`apex`.
-      - Au tier replay : les marqueurs et labels sont repositionnés depuis le nouvel
+      - [x] Au tier replay : les marqueurs et labels sont repositionnés depuis le nouvel
         `apex` (un seul `mesh.position` update, pas de recréation).
-      - Au tier topology : les artefacts villes sont recréés si le nombre de villes
+      - [x] Au tier topology : les artefacts villes sont recréés si le nombre de villes
         change (dataset) mais pas si seul `angularPrecision` change (le nombre de villes
         = nombre de cônes, invariant à angularPrecision constant).
-- [ ] **Fallback cônes cachés** : quand `$coneSettings.visible = false`, les cônes sont
+- [x] **Fallback cônes cachés** : quand `$coneSettings.visible = false`, les cônes sont
       disposés mais les marqueurs/labels villes persistent. Le contrôleur projette
       directement depuis `city.longitudeRadians / latitudeRadians` via
       `projectAppGeographicPoint` (même calcul que `cone-finalization.ts:51-60` pour
       l'apex).
-- [ ] `AppBabylonViewport.svelte` : supprimer `createCityArtifacts`,
+- [x] `AppBabylonViewport.svelte` : supprimer `createCityArtifacts`,
       `updateCityArtifactPositions`, `disposeCityArtifacts`, `createLabelPlane`.
       Toute cette logique migre vers `ConeLayerController`.
-- [ ] `syncViewport` : ne plus appeler `createCityArtifacts` ou
+- [x] `syncViewport` : ne plus appeler `createCityArtifacts` ou
       `updateCityArtifactPositions`. Les villes suivent les cônes.
-- [ ] Supprimer `cone-meshes.ts` après migration complète.
-- [ ] `ConeLayerController` expose `cityMeshCount` (pour le diagnostic UI).
+- [x] Supprimer `cone-meshes.ts` après migration complète.
+- [x] `ConeLayerController` expose `cityMeshCount` (pour le diagnostic UI).
 
 ### V4 — GPU backend lifecycle (pays + cônes)
 

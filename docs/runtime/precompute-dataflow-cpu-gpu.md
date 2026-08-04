@@ -19,11 +19,13 @@ Le detail des contrats runtime, des caches et des regles de replay est traite da
 
 ## Vue D'Ensemble
 
-Les profils `CPU`, `WebGL2` et `WebGPU` partagent le meme contrat logique:
+Les profils `WebGL2` et `WebGPU` partagent le meme contrat logique:
 
-- `CPU` reste la reference fonctionnelle de precompute;
 - `WebGL2` fournit le fallback accelere;
 - `WebGPU` vise l'execution de production.
+
+(Le profil `CPU` de reference a ete supprime du runtime — Lot U ; la voie CPU
+ne subsiste que dans les tests et benchmarks de parite.)
 
 Les donnees restent en metres et en radians a l'interieur du pipeline. Les surfaces visuelles ne convertissent les unites qu'a la frontiere utilisateur.
 

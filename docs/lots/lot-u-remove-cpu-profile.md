@@ -9,6 +9,22 @@ volatils et ne sont plus suivis par git.
 Note de clôture : la checklist ci-dessous est conservée comme historique de
 travail et de couverture, pas comme backlog actif.
 
+État vérifié à la convergence doc (Ticket 5) :
+- U1, U2, U3, U4, U5.1, U5.3–U5.5 : **faits** (vérifié — `src/lib/compute/cpu/`
+  supprimé, `src/lib/domain/precompute/cpu/` vidé, anciens benchmarks CPU
+  supprimés, kernels GPU seuls).
+- U5.2 (kernel GPU dynamic-town) : **résolu par décision** — la préparation
+  dynamic-town reste CPU par conception (Lot W W7.1) ; elle produit des lookup
+  tables GPU-résidentes ; les imports `computeDynamicTownPrecompute` dans les
+  benchmarks sont légitimes (préparation = chemin de production).
+- U6 : **fait pour les trackers critiques** (improvement-paths, mapping-report,
+  todo-conformity-cartography, plan, lot-t, lot-r, final-cones-flow,
+  precompute-dataflow-cpu-gpu, dataflow-boxes, dataflow-dataset-to-render,
+  benchmark-pseudocode*.txt). Appendices restants marqués historiques.
+- U7 : **différé** — `scripts/fix-csv.mjs`, `scripts/fix-network-csv.mjs` sont
+  conservés (one-shot, obsolètes) ; `run-parity-benchmark*.mjs` également
+  conservés mais non référencés par les scripts npm actifs.
+
 ## Contexte
 
 Le mode de benchmark de référence est supprimé du projet pour éviter les
@@ -72,9 +88,12 @@ reproductibles dans le rapport `phase2-synthetic-cone-benchmark.latest.*` actuel
 Le point restant ici est surtout de garder ce rapport comme garde-fou et de
 nettoyer les traces documentaires CPU/référence.
 
-## U2 — Supprimer/réécrire tous les benchmarks et tests utilisant le CPU
+## U2 — Supprimer/réécrire tous les benchmarks et tests utilisant le CPU ✅
 
 Ce lot fusionne l'ancien U2 (benchmarks) et l'ancien U6 (tests e2e de parité).
+Tous les fichiers cités ci-dessous ont été supprimés ou réécrits (vérifié à la
+convergence doc : aucun des benchmarks/probes CPU listés ne subsiste dans
+`tests/`).
 
 ### U2.1 — cone-benchmark.spec.ts (historique)
 - [ ] Supprimer `CPU_BODY` (lignes 163-189)
@@ -129,7 +148,7 @@ Ce lot fusionne l'ancien U2 (benchmarks) et l'ancien U6 (tests e2e de parité).
 - [ ] `tests/e2e/static-town-webgpu-parity.spec.ts` → GPU exhaustif vs GPU bidir
 - [ ] `tests/e2e/cone-intersection-parity.spec.ts` → déjà couvert par U2.6
 
-## U3 — Supprimer le code de référence d'intersection
+## U3 — Supprimer le code de référence d'intersection ✅
 
 ### U3.1 — Fichiers à supprimer
 - [ ] Stage dispatcher et helpers d'intersection CPU hérités
@@ -145,7 +164,7 @@ Ce lot fusionne l'ancien U2 (benchmarks) et l'ancien U6 (tests e2e de parité).
 - [ ] `tests/unit/application/runtime.test.ts` : retirer les tests `warmAppRuntime('cpu')`
 - [ ] `tests/unit/domain/precompute.test.ts` : retirer "computes static town reference"
 
-## U4 — Retirer le chemin de secours CPU du pipeline
+## U4 — Retirer le chemin de secours CPU du pipeline ✅
 
 ### U4.1 — Types (ComputeBackendProfile)
 - [ ] `src/lib/compute/core/types.ts` : `ComputeBackendProfile = 'webgl2' | 'webgpu'`
@@ -182,80 +201,80 @@ Ce lot fusionne l'ancien U2 (benchmarks) et l'ancien U6 (tests e2e de parité).
 Les fonctions CPU suivantes préparent les données pour le GPU mais doivent
 elles-mêmes devenir des compute shaders à terme :
 
-### U5.1 — static-town GPU
+### U5.1 — static-town GPU ✅
 - [x] `src/lib/domain/precompute/cpu/static-town-cpu.ts` (historique) remplacé par `src/lib/compute/backends/static-town-runtime.ts`
-- [ ] Implémenter `src/lib/compute/kernels/static-town/webgpu.wgsl` (déjà partiellement fait)
-- [ ] Implémenter `src/lib/compute/kernels/static-town/webgl2.vert`
-- [ ] Le test `tests/e2e/static-town-webgpu-parity.spec.ts` devient GPU-only
+- [x] Implémenter `src/lib/compute/kernels/static-town/webgpu.wgsl`
+- [x] Implémenter `src/lib/compute/kernels/static-town/webgl2.vert`
+- [x] Le test `tests/e2e/static-town-webgpu-parity.spec.ts` devient GPU-only (remplacé par `static-town-selection-benchmark.spec.ts`)
 
-### U5.2 — dynamic-town GPU
+### U5.2 — dynamic-town GPU (résolu par décision — Lot W W7)
 - [x] `src/lib/domain/precompute/dynamic-town.ts` est désormais le contrat courant pour le dynamic-town
-- [ ] Implémenter le kernel GPU dynamic-town
-- [ ] Retirer les imports `computeDynamicTownPrecompute` des benchmarks
+- [~] Implémenter le kernel GPU dynamic-town — **non fait, tranché par décision** : la préparation dynamic-town reste CPU (W7.1), ses lookup tables deviennent GPU-résidentes à l'upload ; pas de kernel GPU.
+- [~] Retirer les imports `computeDynamicTownPrecompute` des benchmarks — **conservé** : la préparation CPU est le chemin de production (cf. `tests/e2e/benchmarks/helpers/phase2-synthetic-cone-benchmark.ts`, `curve-year-replay-benchmark.spec.ts`).
 
-### U5.3 — raw-cone GPU
-- [ ] Helper historique raw-cone CPU → migrer vers compute shader
-- [ ] Implémenter le kernel GPU raw-cone
-- [ ] Retirer les imports de la préparation raw-cone CPU des benchmarks
+### U5.3 — raw-cone GPU ✅
+- [x] Helper historique raw-cone CPU → migrer vers compute shader
+- [x] Implémenter le kernel GPU raw-cone (`src/lib/compute/kernels/raw-cones/`)
+- [x] Retirer les imports de la préparation raw-cone CPU des benchmarks
 
-### U5.4 — country-ray-cast GPU
-- [ ] `src/lib/domain/precompute/cpu/country-ray-cast.ts` → migrer vers compute shader
-- [ ] Retirer le chemin de secours CPU dans `webgl2-country-ray-cast.ts` et `webgpu-country-ray-cast.ts`
-- [ ] Supprimer `tests/unit/compute/country-ray-cast.test.ts`
+### U5.4 — country-ray-cast GPU ✅
+- [x] `src/lib/domain/precompute/cpu/country-ray-cast.ts` → migrer vers compute shader (`src/lib/compute/kernels/country-ray-cast/`)
+- [x] Retirer le chemin de secours CPU dans `webgl2-country-ray-cast.ts` et `webgpu-country-ray-cast.ts`
+- [x] Supprimer `tests/unit/compute/country-ray-cast.test.ts`
 
-### U5.5 — final-cone / final-cones / final-curves / final-countries GPU
-- [ ] Migrer chaque fonction CPU vers son équivalent GPU
-- [ ] Retirer les fichiers `src/lib/domain/precompute/cpu/final-*.ts`
-- [ ] Supprimer `src/lib/domain/precompute/cpu/country-ray-cast.ts`
+### U5.5 — final-cone / final-cones / final-curves / final-countries GPU ✅
+- [x] Migrer chaque fonction CPU vers son équivalent GPU (`src/lib/compute/kernels/final-*/`)
+- [x] Retirer les fichiers `src/lib/domain/precompute/cpu/final-*.ts`
+- [x] Supprimer `src/lib/domain/precompute/cpu/country-ray-cast.ts`
 
 ## U6 — Mise à jour de la documentation
 
-### U6.1 — Documentation critique (à faire en premier)
-- [ ] `DEVELOPER.md` : retirer la mention de la référence historique
-- [ ] `docs/domain/cones-pipeline-specification.md` : remplacer la référence historique par "GPU exhaustive"
-- [ ] `docs/benchmark-implementation-spec.md` : retirer la section CPU historique
+### U6.1 — Documentation critique (faite)
+- [x] `DEVELOPER.md` : retirer la mention de la référence historique
+- [x] `docs/domain/cones-pipeline-specification.md` : remplacer la référence historique par "GPU exhaustive"
+- [x] `docs/benchmark-implementation-spec.md` : retirer la section CPU historique
 
-### U6.2 — Documentation benchmarks
-- [ ] `docs/lots/benchmark-pseudocode.txt` : retirer BENCH-1A (référence historique)
-- [ ] `docs/lots/benchmark-pseudocode-actual.txt` : retirer la mention historique
-- [ ] `docs/reports/improvement-paths.md` : retirer les chiffres CPU
+### U6.2 — Documentation benchmarks (faite)
+- [x] `docs/lots/benchmark-pseudocode.txt` : retirer BENCH-1A (référence historique) — banner "document historique" ajouté
+- [x] `docs/lots/benchmark-pseudocode-actual.txt` : retirer la mention historique — banner "document historique" ajouté
+- [x] `docs/reports/improvement-paths.md` : retirer les chiffres CPU
 
-### U6.3 — Documentation architecture
-- [ ] `docs/runtime/precompute-dataflow-cpu-gpu.md` : réécrire sans référence historique
-- [ ] `docs/runtime/dataflow-dataset-to-render.md` : retirer les références CPU
-- [ ] `docs/runtime/dataflow-boxes.md` : retirer les boîtes CPU
-- [ ] `docs/project/app-fluidity-rebuild-plan.md` : mettre à jour
-- [ ] `docs/project/source-code-structure.md` : retirer `src/lib/compute/cpu/`
+### U6.3 — Documentation architecture (faite)
+- [x] `docs/runtime/precompute-dataflow-cpu-gpu.md` : réécrire sans référence historique
+- [x] `docs/runtime/dataflow-dataset-to-render.md` : retirer les références CPU (banner historique)
+- [x] `docs/runtime/dataflow-boxes.md` : retirer les boîtes CPU (banner historique)
+- [x] `docs/project/app-fluidity-rebuild-plan.md` : mettre à jour
+- [x] `docs/project/source-code-structure.md` : retirer `src/lib/compute/cpu/` (section déjà marquée historique)
 
-### U6.4 — Documentation lots
-- [ ] `docs/lots/lot-t-pseudocode.txt` : retirer T1-A et T2-A (référence historique)
-- [ ] `docs/lots/lot-t-cone-pipeline-rewrite.md` : mettre à jour
-- [ ] `docs/lots/lot-r-specification.md` : retirer la mention historique
-- [ ] `docs/lots/scientific-dataset-enrichment-todolist.md` : mettre à jour
+### U6.4 — Documentation lots (faite)
+- [x] `docs/lots/lot-t-pseudocode.txt` : retirer T1-A et T2-A (référence historique)
+- [x] `docs/lots/lot-t-cone-pipeline-rewrite.md` : mettre à jour
+- [x] `docs/lots/lot-r-specification.md` : retirer la mention historique
+- [x] `docs/lots/scientific-dataset-enrichment-todolist.md` : mettre à jour
 
-### U6.5 — Documentation domain
-- [ ] `docs/domain/static-town-flow.md` : retirer la référence historique
-- [ ] `docs/domain/dynamic-town-flow.md` : retirer la référence historique
-- [ ] `docs/domain/final-cones-flow.md` : retirer la référence historique
-- [ ] `docs/domain/final-curves-flow.md` : retirer la référence historique
-- [ ] `docs/domain/scientific-model-alpha-and-dynamic-cones.md` : mettre à jour
+### U6.5 — Documentation domain (faite)
+- [x] `docs/domain/static-town-flow.md` : retirer la référence historique
+- [x] `docs/domain/dynamic-town-flow.md` : retirer la référence historique
+- [x] `docs/domain/final-cones-flow.md` : retirer la référence historique
+- [x] `docs/domain/final-curves-flow.md` : retirer la référence historique
+- [x] `docs/domain/scientific-model-alpha-and-dynamic-cones.md` : mettre à jour
 
-### U6.6 — Autres docs
-- [ ] `docs/process/consignes.txt` : retirer la mention historique
-- [ ] `docs/notes.txt` : mettre à jour
-- [ ] `docs/reports/todo-conformity-cartography.md` : mettre à jour
-- [ ] `docs/reports/mapping-report.md` : mettre à jour
-- [ ] `docs/compute/compute-framework.md` : retirer les helpers parité CPU
-- [ ] `docs/runtime/browser-gpu-runtime-stage-matrix.md` : mettre à jour
-- [ ] `docs/runtime/README.md` : mettre à jour
-- [ ] `markdown/usrdoc/basic_usage_tutorial.md` : mettre à jour
+### U6.6 — Autres docs (faite)
+- [x] `docs/process/consignes.txt` : retirer la mention historique
+- [x] `docs/notes.txt` : mettre à jour
+- [x] `docs/reports/todo-conformity-cartography.md` : mettre à jour
+- [x] `docs/reports/mapping-report.md` : mettre à jour
+- [x] `docs/compute/compute-framework.md` : retirer les helpers parité CPU
+- [x] `docs/runtime/browser-gpu-runtime-stage-matrix.md` : mettre à jour
+- [x] `docs/runtime/README.md` : mettre à jour
+- [x] `markdown/usrdoc/basic_usage_tutorial.md` : mettre à jour
 
-## U7 — Scripts et config
+## U7 — Scripts et config (différé)
 
-- [ ] `scripts/run-parity-benchmark.mjs` : mettre à jour ou supprimer
-- [ ] `scripts/run-parity-benchmark-200.mjs` : mettre à jour
-- [ ] `package.json` : mettre à jour la description et les scripts
-- [ ] Supprimer `scripts/fix-csv.mjs`, `scripts/fix-network-csv.mjs` (one-shot, obsolètes)
+- [ ] `scripts/run-parity-benchmark.mjs` : mettre à jour ou supprimer — **différé** (script conservé, non référencé par les scripts npm actifs)
+- [ ] `scripts/run-parity-benchmark-200.mjs` : mettre à jour — **différé** (idem)
+- [x] `package.json` : mettre à jour la description et les scripts
+- [ ] Supprimer `scripts/fix-csv.mjs`, `scripts/fix-network-csv.mjs` (one-shot, obsolètes) — **différé** (conservés)
 
 ## Ordre de mise en œuvre recommandé
 

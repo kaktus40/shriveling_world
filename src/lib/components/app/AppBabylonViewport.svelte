@@ -115,7 +115,8 @@
 	let webgpuAvailable = false;
 	let webgl2Context: WebGL2RenderingContext | null = null;
 	let countryLayerReady = false;
-	let renderedDatasetRef: PreparedDatasetWithTimeline | null = null;
+	let renderedCountryDatasetRef: PreparedDatasetWithTimeline | null = null;
+	let renderedConeDatasetRef: PreparedDatasetWithTimeline | null = null;
 	let renderedCurveDatasetRef: PreparedDatasetWithTimeline | null = null;
 	let renderedCityCount = 0;
 	let resizeObserver: ResizeObserver | null = null;
@@ -189,6 +190,18 @@
 		].join('|');
 	}
 
+	async function prewarmConeGpuEngine(gpuEngine: ConeGpuEngine): Promise<void> {
+		try {
+			const pc = 500;
+			const pa = 60;
+			await gpuEngine.prepareRawCones(pc, pa);
+			await gpuEngine.prepareConeIntersections(pc, pa, 64, { stabilityLimit: 32 });
+			await gpuEngine.prepareFinalCones(pc, pa);
+		} catch {
+			// prewarm is optional
+		}
+	}
+
 	function ensureConeGpuEngine(profile: AppProfile): ConeGpuEngine | null {
 		const runtime = getProfileRuntime(profile);
 		if (runtime.coneGpuEngine) {
@@ -199,10 +212,12 @@
 		}
 		if (profile === 'webgpu') {
 			runtime.coneGpuEngine = new WebGpuConeGpuEngine(runtime.engine as import('@babylonjs/core/Engines/webgpuEngine').WebGPUEngine);
+			void prewarmConeGpuEngine(runtime.coneGpuEngine);
 			return runtime.coneGpuEngine;
 		}
 		if (runtime.webgl2Context) {
 			runtime.coneGpuEngine = new WebGl2ConeGpuEngine(runtime.engine, runtime.webgl2Context);
+			void prewarmConeGpuEngine(runtime.coneGpuEngine);
 			return runtime.coneGpuEngine;
 		}
 		return null;
@@ -352,6 +367,7 @@
 			}
 			if (!runtime.coneGpuEngine) {
 				runtime.coneGpuEngine = new WebGpuConeGpuEngine(handle.engine as import('@babylonjs/core/Engines/webgpuEngine').WebGPUEngine);
+				void prewarmConeGpuEngine(runtime.coneGpuEngine);
 			}
 			if (!runtime.curveGpuKernel) {
 				runtime.curveGpuKernel = new WebGpuCurveComputeBackend(handle.engine as import('@babylonjs/core/Engines/webgpuEngine').WebGPUEngine);
@@ -378,6 +394,7 @@
 			}
 			if (!runtime.coneGpuEngine && runtime.webgl2Context) {
 				runtime.coneGpuEngine = new WebGl2ConeGpuEngine(handle.engine, runtime.webgl2Context);
+				void prewarmConeGpuEngine(runtime.coneGpuEngine);
 			}
 			if (!runtime.curveGpuKernel && runtime.webgl2Context) {
 				runtime.curveGpuKernel = new WebGl2CurveComputeBackend(handle.engine, runtime.webgl2Context);
@@ -473,7 +490,7 @@
 	}
 
 	async function buildOrRefreshCountryLayer(currentDataset: PreparedDatasetWithTimeline | null, forceRebuild = false): Promise<void> {
-		if (switchInProgress) {
+		if (cancelled || switchInProgress) {
 			return;
 		}
 		if (!babylon || !scene || !countryGeometries || countryGeometries.length === 0) {
@@ -497,7 +514,7 @@
 			countryMaterialOpacity,
 			countrySettings: $countrySettings,
 		};
-		if (!countryController || forceRebuild || renderedDatasetRef !== currentDataset) {
+		if (!countryController || forceRebuild || renderedCountryDatasetRef !== currentDataset) {
 			const controller = createCountryLayerController();
 			countryController?.dispose();
 			countryController = controller;
@@ -507,7 +524,7 @@
 			}
 			countryLayerReady = controller.ready;
 			countryReplayCount += 1;
-			renderedDatasetRef = currentDataset;
+			renderedCountryDatasetRef = currentDataset;
 			lastCountrySettingsSignature = nextSettingsSignature;
 			lastCountryBufferSignature = `build:${controller.meshCount}:${countryReplayCount}`;
 			status = `Rendering ${controller.meshCount} countries with a persistent country layer.`;
@@ -521,7 +538,7 @@
 		}
 		countryLayerReady = controller.ready;
 		countryReplayCount += 1;
-		renderedDatasetRef = currentDataset;
+		renderedCountryDatasetRef = currentDataset;
 		lastCountrySettingsSignature = nextSettingsSignature;
 		lastCountryBufferSignature = `${tier}:${controller.meshCount}:${countryReplayCount}`;
 		status = tier === 'topology'
@@ -530,6 +547,9 @@
 	}
 
 	async function buildOrRefreshConeLayer(): Promise<void> {
+		if (cancelled) {
+			return;
+		}
 		if (switchInProgress) {
 			coneSyncQueued = true;
 			return;
@@ -560,7 +580,7 @@
 			coneLayerController = createConeLayerController(scene);
 		}
 		const controller = coneLayerController;
-		if (controller && renderedDatasetRef === dataset && lastConeReplaySignature === nextReplaySignature) {
+		if (controller && renderedConeDatasetRef === dataset && lastConeReplaySignature === nextReplaySignature) {
 			return;
 		}
 		const descriptor = {
@@ -584,7 +604,7 @@
 			onRawConesPendingChange: onRawConesPendingChange ?? undefined,
 		};
 		try {
-			if (!controller || renderedDatasetRef !== dataset) {
+			if (!controller || renderedConeDatasetRef !== dataset) {
 				await controller.build(descriptor, scene);
 			} else {
 				await controller.replay(descriptor, 'replay');
@@ -598,7 +618,7 @@
 		coneReplayCount += 1;
 		coneDescriptorCount = Math.max(controller?.meshCount ?? 0, dataset.cities.length > 0 ? 1 : 0);
 		renderedCityCount = dataset?.cities.length ?? 0;
-		renderedDatasetRef = dataset;
+		renderedConeDatasetRef = dataset;
 		lastConeReplaySignature = nextReplaySignature;
 		status = `Rendering ${coneDescriptorCount} cones and ${renderedCityCount} cities.`;
 		} finally {
@@ -611,6 +631,9 @@
 	}
 
 	async function buildOrRefreshCurveLayer(): Promise<void> {
+		if (cancelled) {
+			return;
+		}
 		if (switchInProgress) {
 			curveSyncQueued = true;
 			return;
@@ -677,7 +700,7 @@
 	}
 
 	async function syncViewport(currentDataset: PreparedDatasetWithTimeline | null): Promise<void> {
-		if (switchInProgress) {
+		if (cancelled || switchInProgress) {
 			return;
 		}
 		if (viewportSyncInFlight) {
@@ -692,23 +715,31 @@
 
 		try {
 			if (!currentDataset) {
-				renderedDatasetRef = null;
+				renderedCountryDatasetRef = null;
+				renderedConeDatasetRef = null;
+				renderedCurveDatasetRef = null;
 				resetDatasetScopedLayers();
-			status = 'Load a dataset to display the Babylon city viewport.';
+				status = 'Load a dataset to display the Babylon city viewport.';
 			return;
 			}
 
-			const forceRebuild = currentDataset !== renderedDatasetRef || (!countryLayerReady && Boolean(activeKernel));
+			const forceRebuild = currentDataset !== renderedCountryDatasetRef || (!countryLayerReady && Boolean(activeKernel));
 			if (forceRebuild) {
 				resetDatasetScopedLayers();
 			}
 			if (activeKernel) {
-				await buildOrRefreshCountryLayer(currentDataset, forceRebuild);
+				await Promise.all([
+					buildOrRefreshCountryLayer(currentDataset, forceRebuild),
+					buildOrRefreshConeLayer(),
+					buildOrRefreshCurveLayer(),
+				]);
 			} else {
-				renderedDatasetRef = currentDataset;
+				renderedCountryDatasetRef = currentDataset;
+				await Promise.all([
+					buildOrRefreshConeLayer(),
+					buildOrRefreshCurveLayer(),
+				]);
 			}
-			await buildOrRefreshConeLayer();
-			await buildOrRefreshCurveLayer();
 		} finally {
 			viewportSyncInFlight = false;
 			if (viewportSyncQueued) {
@@ -719,7 +750,7 @@
 	}
 
 	async function applyReplayBoundary(boundary: ComputeReplayBoundary | null): Promise<void> {
-		if (switchInProgress) {
+		if (cancelled || switchInProgress) {
 			return;
 		}
 		if (!babylon || !sceneReady || !scene || !dataset) {
@@ -733,9 +764,11 @@
 		}
 
 		if (boundary.reason === 'projection') {
-			await buildOrRefreshCountryLayer(dataset, false);
-			await buildOrRefreshConeLayer();
-			await buildOrRefreshCurveLayer();
+			await Promise.all([
+				buildOrRefreshCountryLayer(dataset, false),
+				buildOrRefreshConeLayer(),
+				buildOrRefreshCurveLayer(),
+			]);
 			onReplaySettled?.();
 			return;
 		}
@@ -753,8 +786,10 @@
 		}
 
 		if (boundary.reason === 'year') {
-			await buildOrRefreshConeLayer();
-			await buildOrRefreshCurveLayer();
+			await Promise.all([
+				buildOrRefreshConeLayer(),
+				buildOrRefreshCurveLayer(),
+			]);
 			onReplaySettled?.();
 			return;
 		}
@@ -830,7 +865,9 @@
 			scene = null;
 			engine = null;
 			babylon = null;
-			renderedDatasetRef = null;
+			renderedCountryDatasetRef = null;
+			renderedConeDatasetRef = null;
+			renderedCurveDatasetRef = null;
 		};
 
 		void (async () => {

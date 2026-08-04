@@ -81,12 +81,14 @@ Pour chaque ville A et un `sectorCount = N`:
 - Le buffer final des courbes reste en `O(edges)` si la chaîne de rendu le permet.
 - Les atlas pairwise ne persistent pas au-delà de la phase de construction.
 
-## Questions ouvertes
+## Questions ouvertes (toutes tranchées)
 
-- Faut-il faire la spirale en CPU ou sur GPU par défaut ?
-- Les courbes peuvent-elles être consommées comme buffer paramétrique final sans tessellation dense durable ?
-- Faut-il conserver un atlas dense de courbes ou seulement un atlas d'indirection vers les edges ?
-- Faut-il mutualiser le builder annuel `(azimut, alpha)` entre courbes et cônes ?
+- [x] Faut-il faire la spirale en CPU ou sur GPU par défaut ? — **Décision** : CPU
+  opérationnel (mesures Z4: CPU ~0.33–1.83ms vs GPU ~9.07–9.97ms sur 50–200
+  villes); le GPU reste réservé aux tests de parité.
+- [x] Les courbes peuvent-elles être consommées comme buffer paramétrique final sans tessellation dense durable ? — **Décision** : oui, buffer final `O(edges)` via invariants + points de contrôle séparés.
+- [x] Faut-il conserver un atlas dense de courbes ou seulement un atlas d'indirection vers les edges ? — **Décision** : atlas dense supprimé; seule l'indirection `curveEdgePairs` persiste.
+- [x] Faut-il mutualiser le builder annuel `(azimut, alpha)` entre courbes et cônes ? — **Décision** : oui, builder annuel partagé côté domaine (consommé par les deux pipelines).
 
 ## Plan d'implémentation
 

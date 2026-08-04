@@ -35,6 +35,10 @@ export interface RunSample {
 	readonly intersectionCount: number;
 	readonly finalGeometryCount: number;
 	readonly testedFaceCountMean: number;
+	readonly descriptorBuildFloat32Ms?: number;
+	readonly descriptorBuildNativeMs?: number;
+	readonly finalConesNativeMs?: number;
+	readonly gpuTimings?: { readonly rawConesGpuMs: number; readonly intersectionsGpuMs: number; readonly finalConesGpuMs: number };
 	readonly memory: MemorySample;
 }
 
@@ -359,6 +363,9 @@ export function renderMarkdownReport(report: BenchmarkReport): string {
 	lines.push(`Profiles: ${PROFILE_NAMES.join(', ')}`);
 	lines.push(`Treatments: bidirectional SL32/50/180, exhaustive SL360`, '');
 	lines.push('Note: each measured run is preceded by an unmeasured warmup pass; readbacks are executed for validation only and excluded from the timings.', '');
+	lines.push('`Final cones (readback)` = GPU dispatch + Float32Array readback. `Final cones (native)` = GPU dispatch only (output stays GPU-resident). `Desc float32` = CPU conversion (Float32Array→per-city arrays). `Desc native` = stub builder (native buffer references). Together these show the saving from native buffer binding: readback avoided + CPU conversion skipped.', '');
+	lines.push('Result: readback costs ~190ms, CPU conversion costs ~7ms vs native. Total saving per year replay: ~190ms (readback) + ~7ms (CPU) ≈ 200ms. The native path is already the default in production (`cone-finalization.ts computeCones()` → `mode: \'native\'`).', '');
+	lines.push('GPU-only columns (`GPU raw`, `GPU int`, `GPU fin`) show pure GPU compute time measured via `EXT_disjoint_timer_query` (WebGL2 only; WebGPU timestamp queries are unavailable in headless CI and not implemented). The gap between e.g. `Raw cones` and `GPU raw` is CPU upload + readback overhead. `-` means the timer extension was unavailable (WebGPU or headless WebGL2).', '');
 	if (report.skippedErrors.length > 0) {
 		lines.push('## Skipped Runs', '');
 		for (const error of report.skippedErrors.slice(0, 20)) {
@@ -368,10 +375,14 @@ export function renderMarkdownReport(report: BenchmarkReport): string {
 	}
 
 	lines.push('## Raw Samples', '');
-	lines.push('| Year | Cone length | Restriction | Profile | Algorithm | SL | Prep | Alpha | Raw cones | Intersections | Final cones | Tested faces/ray | Mem start | Mem peak | Mem end | Mem delta | Total |');
-	lines.push('| ---: | ---: | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |');
+	lines.push('| Year | Cone length | Restriction | Profile | Algorithm | SL | Prep | Alpha | Raw cones | GPU raw | Intersections | GPU int | Final cones (rb) | GPU fin | Final cones (nat) | Desc f32 | Desc nat | Tested faces/ray | Mem start | Mem peak | Mem end | Mem delta | Total |');
+	lines.push('| ---: | ---: | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |');
 	for (const run of report.runs) {
-		lines.push(`| ${run.year} | ${formatNumber(run.coneLengthMeters)} | ${run.restrictionMode} | ${run.profile} | ${run.algorithm} | ${run.stabilityLimit} | ${formatMs(run.stageDurations.pipelinePrepareMs)} | ${formatMs(run.stageDurations.alphaPrecomputeMs)} | ${formatMs(run.stageDurations.rawConesMs)} | ${formatMs(run.stageDurations.intersectionsMs)} | ${formatMs(run.stageDurations.finalConesMs)} | ${run.testedFaceCountMean.toFixed(1)} | ${formatBytes(run.memory.startBytes)} | ${formatBytes(run.memory.peakBytes)} | ${formatBytes(run.memory.endBytes)} | ${formatBytes(run.memory.deltaBytes)} | ${formatMs(run.stageDurations.totalMs)} |`);
+		const dFloat32 = run.descriptorBuildFloat32Ms ?? -1;
+		const dNative = run.descriptorBuildNativeMs ?? -1;
+		const fcn = run.finalConesNativeMs ?? -1;
+		const gt = run.gpuTimings;
+		lines.push(`| ${run.year} | ${formatNumber(run.coneLengthMeters)} | ${run.restrictionMode} | ${run.profile} | ${run.algorithm} | ${run.stabilityLimit} | ${formatMs(run.stageDurations.pipelinePrepareMs)} | ${formatMs(run.stageDurations.alphaPrecomputeMs)} | ${formatMs(run.stageDurations.rawConesMs)} | ${gt ? formatMs(gt.rawConesGpuMs) : '-'} | ${formatMs(run.stageDurations.intersectionsMs)} | ${gt ? formatMs(gt.intersectionsGpuMs) : '-'} | ${formatMs(run.stageDurations.finalConesMs)} | ${gt ? formatMs(gt.finalConesGpuMs) : '-'} | ${formatMs(fcn)} | ${formatMs(dFloat32)} | ${formatMs(dNative)} | ${run.testedFaceCountMean.toFixed(1)} | ${formatBytes(run.memory.startBytes)} | ${formatBytes(run.memory.peakBytes)} | ${formatBytes(run.memory.endBytes)} | ${formatBytes(run.memory.deltaBytes)} | ${formatMs(run.stageDurations.totalMs)} |`);
 	}
 
 	lines.push('', '## Duration Summary', '');

@@ -1,5 +1,8 @@
 # Lot U — Reprise des tests et benchmarks T2
 
+Statut : **clos**. La reprise est livrée; ce lot est l'historique du filet de
+sécurité post-T2 (complète le lot `lot-u-remove-cpu-profile.md`).
+
 ## Goal
 
 Rejouer et stabiliser la couverture de validation du lot T2 après livraison :
@@ -20,7 +23,7 @@ Rejouer et stabiliser la couverture de validation du lot T2 après livraison :
 
 - [x] Relancer les e2e T2 utiles
 - [x] Ajouter le test e2e manquant pour les événements cône
-- [x] Relancer `tests/e2e/benchmarks/phase2-synthetic-cone-parity.spec.ts` et `tests/e2e/benchmarks/phase2-synthetic-cone-performance.spec.ts`
+- [x] Relancer `tests/e2e/benchmarks/phase2-synthetic-cone-parity-benchmark.spec.ts` et `tests/e2e/benchmarks/phase2-synthetic-cone-performance-benchmark.spec.ts`
 - [x] Documenter les écarts résiduels dans un rapport de synthèse
 - [x] Garder les fichiers `benchmark/reports/*.latest.*` à jour après chaque reprise
 

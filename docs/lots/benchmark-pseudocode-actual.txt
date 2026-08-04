@@ -1,4 +1,11 @@
 ################################################################################
+# DOCUMENT HISTORIQUE — les benchmarks décrits (BENCH-1 cone-benchmark,
+# app-profile, scaling, probes CPU) ont ete supprimes ou reecrits au Lot U.
+# Les benchmarks actifs sont listes dans docs/reports/improvement-paths.md
+# (Validation Gates) et gated par RUN_PHASE2_SYNTHETIC_BENCHMARK / RUN_CURVE_YEAR_BENCHMARK.
+################################################################################
+
+################################################################################
 # BENCHMARKS — PSEUDO-CODE ACTUEL (après T3+T4+T5)
 ################################################################################
 #

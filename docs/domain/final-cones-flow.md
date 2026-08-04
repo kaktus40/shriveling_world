@@ -48,12 +48,14 @@ runtime matrix, replay rules, e2e coverage, and benchmark gates should follow.
 
 ## Validation And Benchmarks
 
-- Reduced e2e must prove cone visibility and replay behavior on at least WebGL2.
-- Deno parity tests must cover the reduced cone kernels directly: `raw-cones` WebGPU vs WebGL2, `cone-intersections` WebGPU vs WebGL2, and the chained `raw-cones -> cone-intersections` path.
+- The cone e2e suite covers dataset load, year replay, projection replay, and all 4 restriction-mode transitions on WebGL2.
+- `app-cone-pipeline.spec.ts` verifies year replay (slider change), projection replay (start/end/percent), angular precision, stability limit, neighbor limit, and cached-year fast path.
+- `app-cone-events.spec.ts` verifies all 4 restriction modes (`raw`, `cones-only`, `country-only`, `country-and-cones`) via `__appEvents.setConeRestrictionMode`.
+- `app-cone-city-artifacts.spec.ts` verifies city markers persist when cone visibility is toggled off.
+- `app-dataset-switch-reset.spec.ts` verifies cone and curve runtimes survive a dataset switch.
 - Parity e2e should compare the benchmark validation reference, WebGL2, and WebGPU on the bundled test dataset when available.
 - `benchmark/e2e` should keep the active phase-2 synthetic benchmark explicit.
 - Current phase-2 benchmark coverage is tracked in `tests/e2e/benchmarks/phase2-synthetic-cone-parity.spec.ts` and `tests/e2e/benchmarks/phase2-synthetic-cone-performance.spec.ts`.
-- The phase-2 synthetic benchmark should keep the profile split explicit and surface cross-profile comparisons.
 - Partial benchmark mode with `DEBUG_PHASE2_MAX_RUNS=1` is the current fast validation gate.
 
 ## Files Involved

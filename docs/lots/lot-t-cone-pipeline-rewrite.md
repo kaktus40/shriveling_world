@@ -33,7 +33,7 @@ Refondre le pipeline de rendu des cones pour :
 ### T0 - Validation transverse (e2e + benchmarks)
 
 - [ ] Definir le test e2e reduit de parite `country-ray-cast` (chemin de reference vs WebGL2/WebGPU).
-- [ ] Definir le test e2e `app-cone-pipeline` sur dataset reduit avec visibilite des cones par defaut.
+- [x] Definir le test e2e `app-cone-pipeline` sur dataset reduit avec visibilite des cones par defaut.
 - [ ] Les benchmarks actifs sont `tests/e2e/benchmarks/phase2-synthetic-cone-parity.spec.ts` et `tests/e2e/benchmarks/phase2-synthetic-cone-performance.spec.ts`.
 - [x] Verifier: `npm run validate` passe.
 - [x] Verifier: `RUN_PHASE2_SYNTHETIC_BENCHMARK=1 DEBUG_PHASE2_MAX_RUNS=1 npm run benchmark:phase2` passe.

@@ -5,6 +5,11 @@ Audit: Flux de données — Dataset → Affichage
 - This file is the end-to-end trace from dataset ingestion to Babylon meshes.
 - Cone-specific step coupling is now GPU `tPays` + annual alpha dictionary + `tCones` + final geometry.
 
+> **STATUT : historique.** Le profil CPU de référence et la workerization
+> décrites ci-dessous ne font plus partie du runtime (Lot U). Les chemins GPU
+> natifs (zero-copy `{ mode: 'native' }`) sont la production; le readback n'est
+> conservé que dans les benchmarks de validation.
+
 But: ce document trace la donnée depuis l'import dataset jusqu'aux meshes affichés.
 Il qualifie les formats (type, unité, sens), décrit les étapes (fonctions / kernels), prototypes, sorties attendues et points d'attention (double-buffer, workers).
 

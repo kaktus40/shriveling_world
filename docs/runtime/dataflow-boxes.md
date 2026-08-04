@@ -1,5 +1,15 @@
 Dataflow (détaillé) — Boîtes fonctionnelles: Dataset → Affichage
 
+> **STATUT : DOCUMENT HISTORIQUE.** Ce détail "boîtes" décrit une architecture
+> intermédiaire (profil CPU de référence, workerization) depuis remplacée par
+> le runtime persistant GPU (`src/lib/application/app/`, backends/kernels
+> WebGL2/WebGPU). Les chemins CPU cités (`runCpuConeIntersectionStage`, etc.)
+> ont été supprimés au Lot U. La source de vérité courante est le stage matrix
+> [`docs/runtime/browser-gpu-runtime-stage-matrix.md`](browser-gpu-runtime-stage-matrix.md)
+> et les flux finaux [`docs/domain/final-cones-flow.md`](../domain/final-cones-flow.md),
+> [`docs/domain/final-countries-flow.md`](../domain/final-countries-flow.md),
+> [`docs/domain/final-curves-flow.md`](../domain/final-curves-flow.md).
+
 But: chaque boîte représente une fonction/étape. Pour chaque boîte:
 - Emplacement (stage horizontal)
 - Type d'exécution: CPU / GPU (ordonnée)

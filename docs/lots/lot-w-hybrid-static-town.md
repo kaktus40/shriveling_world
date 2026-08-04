@@ -122,7 +122,7 @@ benchmarks, et les helpers de référence associés ont été supprimés.
 
 Objectif: réaligner la mesure sur le GPU réel.
 
-- [x] Corriger `tests/e2e/benchmarks/phase2-synthetic-cone-parity.spec.ts` et `tests/e2e/benchmarks/phase2-synthetic-cone-performance.spec.ts`
+- [x] Corriger `tests/e2e/benchmarks/phase2-synthetic-cone-parity-benchmark.spec.ts` et `tests/e2e/benchmarks/phase2-synthetic-cone-performance-benchmark.spec.ts`
       pour mesurer le stage GPU raw-cones.
 - [x] Fixer `neighborLimit = 100` dans le benchmark concerné.
 - [x] Réécrire/supprimer les benchmarks et probes qui lisaient encore le CPU raw-cone.
@@ -193,33 +193,33 @@ résidente directement consommable par `raw-cones`.
 6. Laisser les structures de préparation détaillées dans le scope interne si elles sont
    encore utiles.
 
-- [ ] Définir des variantes par profil de `DynamicTownPrecompute` (`webgpu`, `webgl2`).
-- [ ] Retirer `citiesDict` et les buffers de construction du contrat public; exposer les lookup tables GPU-résidentes nécessaires, dont `cityLinkRanges`.
-- [ ] Garder seulement les lookup tables publiques nécessaires au runtime GPU et les
+- [x] Définir des variantes par profil de `DynamicTownPrecompute` (`webgpu`, `webgl2`).
+- [x] Retirer `citiesDict` et les buffers de construction du contrat public; exposer les lookup tables GPU-résidentes nécessaires, dont `cityLinkRanges`.
+- [x] Garder seulement les lookup tables publiques nécessaires au runtime GPU et les
       rendre GPU-résidents.
-- [ ] Faire de `DynamicTownPrecompute` un producteur de buffers pour `raw-cones`, pas un
+- [x] Faire de `DynamicTownPrecompute` un producteur de buffers pour `raw-cones`, pas un
       simple retour TypeScript orienté CPU.
-- [ ] Stabiliser un contrat de sortie compatible avec `raw-cones` sans regrouper les
+- [x] Stabiliser un contrat de sortie compatible avec `raw-cones` sans regrouper les
       buffers intermédiaires dans une structure CPU unique.
-- [ ] Définir explicitement que `webgpu` et `webgl2` peuvent diverger en interne tant que
+- [x] Définir explicitement que `webgpu` et `webgl2` peuvent diverger en interne tant que
       le contrat public de sortie de lookup reste identique pour le runtime.
-- [ ] Valider ce contrat avec des tests de type, des tests unitaires, un e2e et un
+- [x] Valider ce contrat avec des tests de type, des tests unitaires, un e2e et un
       benchmark de replay annuel sur le chemin GPU.
-- [ ] Considérer W7.1 terminé uniquement quand le contrat est typé, les tests unitaires
+- [x] Considérer W7.1 terminé uniquement quand le contrat est typé, les tests unitaires
       ciblés passent, et le runtime consomme la nouvelle sortie GPU sans readback dans le
       chrono.
-- [ ] Pour `webgpu`, produire des tables `prev/next` par ville et par sample en azimut
+- [x] Pour `webgpu`, produire des tables `prev/next` par ville et par sample en azimut
       NED local, avec wrap-around angulaire.
-- [ ] Pour `webgl2`, produire le même comportement fonctionnel que `webgpu` avec des
+- [x] Pour `webgl2`, produire le même comportement fonctionnel que `webgpu` avec des
       tables `prev/next`, tout en gardant une implémentation adaptée au backend.
-- [ ] Prévoir `roadAlpha` comme fallback pour les villes sans lien actif.
-- [ ] Retirer explicitement `cityLinkDestinationIndexes` et
+- [x] Prévoir `roadAlpha` comme fallback pour les villes sans lien actif.
+- [x] Retirer explicitement `cityLinkDestinationIndexes` et
       `cityFastestTerrestrialAlphaRadians` du contrat public si le runtime n’en a plus
       besoin.
-- [ ] Définir clairement que les tables triées internes ne sont pas exposées comme API
+- [x] Définir clairement que les tables triées internes ne sont pas exposées comme API
       runtime tant qu’elles ne sont nécessaires qu’à la préparation.
-- [ ] Documenter l’ordre de calcul: données annuelles → lookup tables → `raw-cones`.
-- [ ] Marquer W7.1 terminé uniquement quand les deux contrats par profil existent et
+- [x] Documenter l’ordre de calcul: données annuelles → lookup tables → `raw-cones`.
+- [x] Marquer W7.1 terminé uniquement quand les deux contrats par profil existent et
       que le runtime consomme les lookup tables sans readback dans le chrono.
 
 ### W7.2 — Lookup tables GPU
@@ -253,7 +253,7 @@ par le helper commun et uploadées dans les backends `webgpu` et `webgl2`.
 
 Validation finale: `tests/unit/compute/raw-cones-lookup.test.ts`,
 `tests/unit/domain/precompute.test.ts` et
-`tests/e2e/benchmarks/phase2-synthetic-cone-parity.spec.ts` et `tests/e2e/benchmarks/phase2-synthetic-cone-performance.spec.ts` passent.
+`tests/e2e/benchmarks/phase2-synthetic-cone-parity-benchmark.spec.ts` et `tests/e2e/benchmarks/phase2-synthetic-cone-performance-benchmark.spec.ts` passent.
 
 ### W7.4 — Dette CPU liée
 
@@ -287,12 +287,12 @@ Clôture W8: l'index des lots reflète désormais Lot W comme lot historique clo
 
 ## Todo
 
-- [ ] Valider le tableau d’audit final.
-- [ ] Découper la precompute static-town en étapes GPU/CPU.
+- [x] Valider le tableau d’audit final.
+- [x] Découper la precompute static-town en étapes GPU/CPU.
 - [x] Supprimer le precompute raw-cone CPU du runtime.
-- [ ] Supprimer `src/lib/compute/cpu` du projet applicatif.
-- [ ] Déplacer/supprimer les helpers CPU de référence.
-- [ ] Refaire les benchmarks sur le chemin GPU.
+- [x] Supprimer `src/lib/compute/cpu` du projet applicatif.
+- [x] Déplacer/supprimer les helpers CPU de référence.
+- [x] Refaire les benchmarks sur le chemin GPU.
 - [x] Synchroniser la documentation.
 
 ## Référence

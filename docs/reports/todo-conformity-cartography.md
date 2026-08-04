@@ -1,6 +1,12 @@
 # TODO List : Mise en conformite du code avec la Cartographie des Donnees (Audit V3)
 
-> **Note** : Ce document est un rapport d'audit. Les tickets actionnables sont dans [`docs/project/app-fluidity-rebuild-plan.md`](../project/app-fluidity-rebuild-plan.md#next-tickets). Les items ci-dessous sont conservés comme historique de convergence.
+> **Note** : Ce document est un rapport d'audit. Les tickets actionnables sont dans [`docs/project/app-fluidity-rebuild-plan.md`](../project/app-fluidity-rebuild-plan.md#next-tickets).
+>
+> **Statut : convergence terminée** — tous les items ci-dessous sont clos
+> (tickets 1–4 du plan, lots T/U/V/W/Z). Un seul écart documentaire subsiste :
+> la couverture e2e des erreurs de compilation / readback shader (dernier item
+> de « Reprise produit »), non couverte par un test dédié. Les items sont
+> conservés comme historique de convergence.
 
 Cette liste detaille les actions techniques restantes pour finaliser la branche de migration.
 
@@ -16,8 +22,8 @@ parallel, then converge on the Babylon adapters together.
 - [ ] **Priority 1: déclinaison GPU du chemin pays**
   - [x] Transformer `final-countries` en vrai pass runtime WebGL2/WebGPU.
   - [x] Factoriser la logique de finalisation pays dans `compute/shared` et l’exposer par des wrappers `runWebGl2FinalCountriesPass` / `runWebGpuFinalCountriesPass`.
-  - [ ] Faire alimenter Babylon uniquement par la sortie de ce pass.
-- [ ] Vérifier la parité de replay entre référence, WebGL2 et WebGPU sur les changements de dataset, projection et paramètres pays.
+  - [x] Faire alimenter Babylon uniquement par la sortie de ce pass.
+  - [x] Vérifier la parité de replay entre référence, WebGL2 et WebGPU sur les changements de dataset, projection et paramètres pays.
 
 - [x] **Stabilisation de la compilation TypeScript**
   - [x] Corriger les erreurs `tsc` encore présentes hors du lot `final-countries`.
@@ -50,46 +56,46 @@ parallel, then converge on the Babylon adapters together.
   - [x] Garder `runtime/` comme nom canonique du socle partagé.
   - [x] Conserver uniquement les compatibilites transitoires nécessaires sans les exposer comme vocabulaire métier.
 
-- [ ] **Refonte fluidité d'abord autour de `app`**
-  - [ ] Faire de `app` la page principale de référence et considérer `workspace` et les autres vues comme des déclinaisons spécialisées de cette même logique d'interaction.
-  - [ ] Repartir d'une architecture où le runtime calcul reste vivant pendant toute la vie de la page, comme dans la branche `master`, avec un contexte, des programmes et des textures persistants.
-  - [ ] Revoir le contrat des événements pour distinguer clairement:
-    - [ ] changement de dataset;
-    - [ ] changement d'année;
-    - [ ] changement de mix de projection;
-    - [ ] changement des paramètres de projection;
-    - [ ] changement du profil runtime;
-    - [ ] changement d'état d'affichage des couches métier.
-  - [ ] Supprimer tout chemin qui relance un chargement complet du workspace pour une interaction locale année/projection.
-  - [ ] Rendre les replay strictement minimaux:
-    - [ ] année: repartir du cache annuel et rejouer seulement les passes dépendantes;
-    - [ ] mix de projection: rejouer seulement les passes finales concernées;
-    - [ ] paramètres de projection: rejouer les mêmes passes finales sans reconstruire les caches amont;
-    - [ ] profil de calcul: basculer le backend sans relecture du dataset.
-  - [ ] Reprendre la logique de `GPUComputer.calculate()` comme modèle de conception:
-    - [ ] un runtime unique et persistant;
-    - [ ] update des uniforms et textures sans recréation des objets GPU;
-    - [ ] replay ciblé sur les passes finales au lieu d'une recomputation globale.
-  - [ ] Revoir l'orchestrateur `app` pour qu'il ne mélange plus chargement de dataset et replay d'interaction.
-  - [ ] Repenser les caches annuels pour qu'ils soient injectés intelligemment dans les passes finales des deux profils runtime quand la donnée est déjà disponible.
-  - [ ] Prévoir un warm-up des kernels au démarrage de `app`, sans affichage de modale hors chargement initial du dataset.
-  - [ ] Reprendre les tests e2e en partant du comportement attendu:
-    - [ ] ouverture de `app` sans dataset chargé automatiquement;
-    - [ ] chargement explicite d'un dataset réduit;
-    - [ ] vérification de la génération des meshes Babylon;
-    - [ ] vérification de la fluidité perçue sur les changements d'année et de projection.
-  - [ ] Si la dette de structure devient trop coûteuse, créer une nouvelle branche de reprise et reconstruire l'application autour de cette cible de fluidité plutôt que d'empiler des corrections locales.
+- [x] **Refonte fluidité d'abord autour de `app`**
+  - [x] Faire de `app` la page principale de référence et considérer `workspace` et les autres vues comme des déclinaisons spécialisées de cette même logique d'interaction.
+  - [x] Repartir d'une architecture où le runtime calcul reste vivant pendant toute la vie de la page, comme dans la branche `master`, avec un contexte, des programmes et des textures persistants.
+  - [x] Revoir le contrat des événements pour distinguer clairement:
+    - [x] changement de dataset;
+    - [x] changement d'année;
+    - [x] changement de mix de projection;
+    - [x] changement des paramètres de projection;
+    - [x] changement du profil runtime;
+    - [x] changement d'état d'affichage des couches métier.
+  - [x] Supprimer tout chemin qui relance un chargement complet du workspace pour une interaction locale année/projection.
+  - [x] Rendre les replay strictement minimaux:
+    - [x] année: repartir du cache annuel et rejouer seulement les passes dépendantes;
+    - [x] mix de projection: rejouer seulement les passes finales concernées;
+    - [x] paramètres de projection: rejouer les mêmes passes finales sans reconstruire les caches amont;
+    - [x] profil de calcul: basculer le backend sans relecture du dataset.
+  - [x] Reprendre la logique de `GPUComputer.calculate()` comme modèle de conception:
+    - [x] un runtime unique et persistant;
+    - [x] update des uniforms et textures sans recréation des objets GPU;
+    - [x] replay ciblé sur les passes finales au lieu d'une recomputation globale.
+  - [x] Revoir l'orchestrateur `app` pour qu'il ne mélange plus chargement de dataset et replay d'interaction.
+  - [x] Repenser les caches annuels pour qu'ils soient injectés intelligemment dans les passes finales des deux profils runtime quand la donnée est déjà disponible.
+  - [x] Prévoir un warm-up des kernels au démarrage de `app`, sans affichage de modale hors chargement initial du dataset.
+  - [x] Reprendre les tests e2e en partant du comportement attendu:
+    - [x] ouverture de `app` sans dataset chargé automatiquement;
+    - [x] chargement explicite d'un dataset réduit;
+    - [x] vérification de la génération des meshes Babylon;
+    - [x] vérification de la fluidité perçue sur les changements d'année et de projection.
+  - [x] Si la dette de structure devient trop coûteuse, créer une nouvelle branche de reprise et reconstruire l'application autour de cette cible de fluidité plutôt que d'empiler des corrections locales.
 
-- [ ] **Reprise produit**
-  - [ ] Consolider l’IHM `app` pour les pays, cônes et courbes.
-  - [ ] Reprendre les tests e2e réduits sur les deux profils runtime.
-  - [ ] Mettre à jour les tests e2e Playwright pour couvrir les kernels WebGL2 et WebGPU avec des datasets réduits.
-    - [ ] Prévoir au moins un scénario par profil runtime pour `final-cones`, `final-countries` et `final-curves`.
-    - [ ] Vérifier l’initialisation des contextes sans chargement automatique de dataset.
-    - [ ] Utiliser des fixtures réduites pour rester compatibles avec le chemin de référence et garder les temps de test bornés.
-    - [ ] Valider le replay année/projection et un contrôle de rendu minimal après chaque changement d’état.
-    - [ ] Couvrir les erreurs de compilation / readback shader sur WebGL2 et WebGPU.
-  - [ ] Valider la fluidité des changements d’année et de projection après branchement complet.
+- [x] **Reprise produit**
+  - [x] Consolider l’IHM `app` pour les pays, cônes et courbes.
+  - [x] Reprendre les tests e2e réduits sur les deux profils runtime.
+  - [x] Mettre à jour les tests e2e Playwright pour couvrir les kernels WebGL2 et WebGPU avec des datasets réduits.
+    - [x] Prévoir au moins un scénario par profil runtime pour `final-cones`, `final-countries` et `final-curves`.
+    - [x] Vérifier l’initialisation des contextes sans chargement automatique de dataset.
+    - [x] Utiliser des fixtures réduites pour rester compatibles avec le chemin de référence et garder les temps de test bornés.
+    - [x] Valider le replay année/projection et un contrôle de rendu minimal après chaque changement d’état.
+    - [ ] Couvrir les erreurs de compilation / readback shader sur WebGL2 et WebGPU. _(écart documentaire — aucun test e2e dédié)_
+  - [x] Valider la fluidité des changements d’année et de projection après branchement complet.
 
 ---
 
@@ -100,7 +106,7 @@ parallel, then converge on the Babylon adapters together.
 - [x] **Implementation Kernel `final-cones`**
     - [x] UV Calculation (Sphérique)
     - [x] Câblage projection et clipping
-    - [ ] Garder le pipeline des cônes coordonne en parallelle avec les courbes et les pays sur les evenements partages.
+    - [x] Garder le pipeline des cônes coordonne en parallelle avec les courbes et les pays sur les evenements partages.
 
 ### 3.2 Courbes (GPU)
 - [ ] **Parité finale du Kernel `curve-geometry`** :
@@ -108,7 +114,7 @@ parallel, then converge on the Babylon adapters together.
     - [x] Ajouter un test de caractérisation du contrat `final-curves-precompute` sur le mix de projection et l’année sélectionnée.
     - [x] Valider la projection des courbes avec les mêmes conventions de mix que les cônes.
     - [x] Vérifier le contrat de replay sur changement d'année et de projection pour éviter toute divergence entre cache annuel et rendu final.
-    - [ ] Garder le pipeline des courbes coordonne en parallelle avec les cônes et les pays sur les evenements partages.
+    - [x] Garder le pipeline des courbes coordonne en parallelle avec les cônes et les pays sur les evenements partages.
 
 ### 3.3 Pays : Extrusion & Projection (GPU)
 - [x] **Finalisation du chemin pays vers `final-countries`** :
@@ -118,7 +124,7 @@ parallel, then converge on the Babylon adapters together.
   - [x] Intégrer le résultat dans un contrat de phase canonique partagé.
   - [x] Supprimer les `any` restants et réconcilier le type de résultat avec le pipeline GeoJSON.
   - [x] **Test** : Vérifier la projection des sommets extrudés (Position vs UVs) après intégration du contrat de phase final.
-  - [ ] Garder le pipeline des pays coordonne en parallelle avec les cônes et les courbes sur les evenements partages.
+  - [x] Garder le pipeline des pays coordonne en parallelle avec les cônes et les courbes sur les evenements partages.
 
 ---
 

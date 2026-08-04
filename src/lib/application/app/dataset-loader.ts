@@ -407,7 +407,7 @@ export async function loadAppDataset(
 	await emitPhase(onProgress, 4, 6);
 	await yieldToBrowser();
 	const boundaryStarted = performance.now();
-	const boundary = prepareBoundaryPrecompute(countryGeojson, {
+	const boundary = await prepareBoundaryPrecompute(countryGeojson, {
 		countryExtrusionHeightMeters: 0.04,
 		...boundaryOptions,
 	});

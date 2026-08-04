@@ -132,13 +132,12 @@ async function computeConesGeometry(
 	gpuEngine: ConeGpuEngine | null,
 	rawCones: ConeGpuRawConesOutput,
 ): Promise<ConePipelineOutput> {
-	const { coneLengthMeters, restrictionMode } = input;
-	const attenuationRadians = input.attenuationRadians ?? 0.2617993878;
-	const stabilityLimit = input.stabilityLimit ?? 32;
-
 	if (!gpuEngine) {
 		throw new Error('Cone pipeline requires a GPU engine');
 	}
+	const { coneLengthMeters, restrictionMode } = input;
+	const attenuationRadians = input.attenuationRadians ?? 0.2617993878;
+	const stabilityLimit = input.stabilityLimit ?? 32;
 
 	if (state.cityCount <= 0) {
 		return { kind: 'float32', finalConeGeometry: new Float32Array(0), finalConeUvs: new Float32Array(0) };
@@ -194,6 +193,7 @@ async function computeConesGeometry(
 // ── Pipeline factory ───────────────────────────────────────────────────────
 
 export function createConePipeline(): ConePipeline {
+	let disposed = false;
 	let cachedState: CachedConeState | null = null;
 	let cachedGpuEngine: ConeGpuEngine | null = null;
 	let cachedIntersectionSignature: string | null = null;
@@ -218,7 +218,12 @@ export function createConePipeline(): ConePipeline {
 			return cachedState;
 		}
 		disposeConeState(cachedState);
-		cachedState = await buildConeState(preparedDataset, neighborLimit, sectorCount, gpuEngine, priorityYear);
+		const nextState = await buildConeState(preparedDataset, neighborLimit, sectorCount, gpuEngine, priorityYear);
+		if (disposed) {
+			disposeConeState(nextState);
+			return nextState;
+		}
+		cachedState = nextState;
 		return cachedState;
 	}
 
@@ -263,6 +268,9 @@ export function createConePipeline(): ConePipeline {
 		input: ConePipelineInput,
 		gpuEngine?: ConeGpuEngine | null,
 	): Promise<ConePipelineOutput> {
+		if (disposed) {
+			return { kind: 'float32', finalConeGeometry: new Float32Array(0), finalConeUvs: new Float32Array(0) };
+		}
 		const { preparedDataset, year, angularPrecisionDeg } = input;
 		const neighborLimit = input.neighborLimit ?? 64;
 		const sectorCount = input.sectorCount ?? 12;
@@ -273,6 +281,9 @@ export function createConePipeline(): ConePipeline {
 		}
 
 		const state = await ensureStateAsync(preparedDataset, neighborLimit, sectorCount, gpuEngine, year);
+		if (disposed) {
+			return { kind: 'float32', finalConeGeometry: new Float32Array(0), finalConeUvs: new Float32Array(0) };
+		}
 		await gpuEngine.setStaticTownPrecompute(state.staticTown);
 		const cities = preparedDataset.cities;
 		if (cities.length === 0) return { kind: 'float32', finalConeGeometry: new Float32Array(0), finalConeUvs: new Float32Array(0) };
@@ -280,6 +291,9 @@ export function createConePipeline(): ConePipeline {
 			state.annualDynamicTown.get(year),
 			state.annualEdgeSamples.get(year),
 		]);
+		if (disposed) {
+			return { kind: 'float32', finalConeGeometry: new Float32Array(0), finalConeUvs: new Float32Array(0) };
+		}
 		const azimuthSampleCount = Math.max(3, Math.round(360 / angularPrecisionDeg));
 		const cityCount = state.cityCount;
 		const rawConesSignature = buildRawConesCacheSignature(
@@ -326,6 +340,9 @@ export function createConePipeline(): ConePipeline {
 				input.onRawConesPendingChange?.(false);
 			}
 		}
+		if (disposed) {
+			return { kind: 'float32', finalConeGeometry: new Float32Array(0), finalConeUvs: new Float32Array(0) };
+		}
 
 		if (cityCount <= 0 || azimuthSampleCount <= 0) {
 			return { kind: 'float32', finalConeGeometry: new Float32Array(0), finalConeUvs: new Float32Array(0) };
@@ -333,6 +350,9 @@ export function createConePipeline(): ConePipeline {
 
 		if (gpuEngine) {
 			await ensureGpuPreparation(gpuEngine, cityCount, azimuthSampleCount, state.neighborLimit, stabilityLimit);
+		}
+		if (disposed) {
+			return { kind: 'float32', finalConeGeometry: new Float32Array(0), finalConeUvs: new Float32Array(0) };
 		}
 		const result = await computeConesGeometry(
 			input,
@@ -347,6 +367,7 @@ export function createConePipeline(): ConePipeline {
 	}
 
 	function dispose(): void {
+		disposed = true;
 		cachedGpuEngine?.dispose();
 		cachedGpuEngine = null;
 		cachedIntersectionSignature = null;

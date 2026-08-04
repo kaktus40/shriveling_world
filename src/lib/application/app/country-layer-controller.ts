@@ -234,7 +234,7 @@ async function rebuildTopology(
 	if (!runtime.descriptor.countryGeojson) {
 		return;
 	}
-	const boundary = prepareBoundaryPrecompute(runtime.descriptor.countryGeojson, {
+	const boundary = await prepareBoundaryPrecompute(runtime.descriptor.countryGeojson, {
 		countryExtrusionHeightMeters: 0.04,
 		contourMaxSegmentRadians: degreesToRadians(input.countrySettings.contourMaxSegmentDegrees),
 		interiorPointSpacingRadians: degreesToRadians(input.countrySettings.interiorPointSpacingDegrees),

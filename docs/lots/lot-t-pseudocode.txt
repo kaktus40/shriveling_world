@@ -1,4 +1,12 @@
 ################################################################################
+# DOCUMENT HISTORIQUE — pseudo-code T (pipeline cône), conservé comme trace de
+# conception. Les chemins de fichiers cités (src/lib/compute/cpu/cone.ts,
+# src/lib/domain/precompute/cpu/country-ray-cast.ts) ont été supprimés au Lot U;
+# le pipeline de production est GPU-only (voir docs/domain/final-cones-flow.md
+# et docs/lots/lot-t-cone-pipeline-rewrite.md).
+################################################################################
+
+################################################################################
 # LOT T — PIPELINE CÔNES — PSEUDO-CODE DÉTAILLÉ (T1 + T2 + T3)
 ################################################################################
 #

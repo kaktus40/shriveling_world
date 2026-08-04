@@ -63,14 +63,13 @@ test('cone app exposes replay controls through __appEvents', async ({ page }) =>
 	await page.getByRole('button', { name: 'Cones' }).click();
 	await expect(page.locator('section[aria-label="Cone settings"]')).toBeVisible();
 
-	const replayBeforeRestriction = await coneReplayCount(page);
-	const restrictionSelect = page.getByTestId('cone-restriction-mode');
-	const currentRestrictionMode = await restrictionSelect.inputValue();
-	const nextRestrictionMode = currentRestrictionMode === 'country-and-cones' ? 'cones-only' : 'country-and-cones';
-	await restrictionSelect.selectOption(nextRestrictionMode);
-	await expect
-		.poll(async () => coneReplayCount(page), { timeout: 15_000 })
-		.toBeGreaterThan(replayBeforeRestriction);
+	for (const mode of ['raw', 'cones-only', 'country-only', 'country-and-cones'] as const) {
+		const replayBeforeRestriction = await coneReplayCount(page);
+		await page.evaluate((m) => (window as any).__appEvents?.setConeRestrictionMode(m), mode);
+		await expect
+			.poll(async () => coneReplayCount(page), { timeout: 15_000 })
+			.toBeGreaterThan(replayBeforeRestriction);
+	}
 
 	await expect
 		.poll(async () => Number((await viewport.getAttribute('data-cone-descriptor-count')) ?? '0'), { timeout: 15_000 })

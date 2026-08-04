@@ -510,12 +510,12 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 		const debugTestedCountStorage = this.createAndUploadStorage('intersections-debug-tested', new Uint32Array(rayCount));
 
 		const bindingsMapping: ComputeBindingMapping = {
-			uniforms: { group: 0, binding: 0 },
-			city_matrices: { group: 0, binding: 1 },
-			raw_rim_ecef: { group: 0, binding: 2 },
-			t_cones: { group: 0, binding: 3 },
-			overlap_candidates: { group: 0, binding: 4 },
-			overlap_candidate_counts: { group: 0, binding: 5 },
+			city_matrices: { group: 0, binding: 0 },
+			raw_rim_ecef: { group: 0, binding: 1 },
+			overlap_candidates: { group: 0, binding: 2 },
+			overlap_candidate_counts: { group: 0, binding: 3 },
+			uniforms: { group: 0, binding: 4 },
+			t_cones: { group: 0, binding: 5 },
 			debug_winning_neighbor: { group: 0, binding: 7 },
 			debug_winning_face: { group: 0, binding: 8 },
 			debug_tested_count: { group: 0, binding: 9 },
@@ -590,12 +590,12 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 			buildConeIntersectionUniformBlock(r.cityCount, r.azimuthSampleCount, r.neighborLimit, r.stabilityLimit, r.algorithmMode),
 		);
 
-		cs.setStorageBuffer('uniforms', r.uniformStorage);
 		cs.setStorageBuffer('city_matrices', r.matricesStorage);
 		cs.setStorageBuffer('raw_rim_ecef', rawRimDispatchStorage);
-		cs.setStorageBuffer('t_cones', r.outputTConesStorage);
 		cs.setStorageBuffer('overlap_candidates', r.candidatesStorage);
 		cs.setStorageBuffer('overlap_candidate_counts', r.candidateCountsStorage);
+		cs.setStorageBuffer('uniforms', r.uniformStorage);
+		cs.setStorageBuffer('t_cones', r.outputTConesStorage);
 		cs.setStorageBuffer('debug_winning_neighbor', r.debugWinningNeighborStorage);
 		cs.setStorageBuffer('debug_winning_face', r.debugWinningFaceStorage);
 		cs.setStorageBuffer('debug_tested_count', r.debugTestedCountStorage);

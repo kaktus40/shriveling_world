@@ -240,30 +240,37 @@ export function createCurveLayerController(): CurveLayerController {
 	}
 
 	async function replay(descriptor: CurveLayerBuildDescriptor, tier: RebuildTier): Promise<void> {
-		if (!runtime) {
+		const currentRuntime = runtime;
+		if (!currentRuntime) {
 			return;
 		}
 		if (tier === 'reset') {
-			await build(descriptor, runtime.scene);
+			await build(descriptor, currentRuntime.scene);
 			return;
 		}
-		if (!runtime.ready || !runtime.kernel || !runtime.context) {
-			await build(descriptor, runtime.scene);
+		if (!currentRuntime.ready || !currentRuntime.kernel || !currentRuntime.context) {
+			await build(descriptor, currentRuntime.scene);
 			return;
 		}
-		if (runtime.kernel !== descriptor.kernel || runtime.datasetKey !== descriptor.preparedDataset.datasetKey || runtime.year !== descriptor.year) {
-			await build(descriptor, runtime.scene);
+		if (currentRuntime.kernel !== descriptor.kernel || currentRuntime.datasetKey !== descriptor.preparedDataset.datasetKey || currentRuntime.year !== descriptor.year) {
+			await build(descriptor, currentRuntime.scene);
 			return;
 		}
-		if (runtime.annualCurveCache) {
-			runtime.annualCurveCache.schedule(descriptor.preparedDataset.yearValues, descriptor.year);
+		if (runtime !== currentRuntime) {
+			return;
+		}
+		if (currentRuntime.annualCurveCache) {
+			currentRuntime.annualCurveCache.schedule(descriptor.preparedDataset.yearValues, descriptor.year);
 		}
 
 		const nextReplaySignature = replaySignature(descriptor);
 		const nextTopologySignature = topologySignature(descriptor);
 		const pointsPerCurve = Math.max(5, Math.min(360, Math.round(descriptor.curveSettings.pointsPerCurve)));
-		const output = await runtime.kernel.dispatch(runtime.context, buildDispatchInput(descriptor));
-		const paths = buildPathsFromOutput(output, runtime.context.curveCount, pointsPerCurve);
+		const output = await currentRuntime.kernel.dispatch(currentRuntime.context, buildDispatchInput(descriptor));
+		if (runtime !== currentRuntime) {
+			return;
+		}
+		const paths = buildPathsFromOutput(output, currentRuntime.context.curveCount, pointsPerCurve);
 
 		if (tier === 'topology' || nextTopologySignature !== runtime.lastTopologySignature) {
 			rebuildCurveMeshes(runtime, descriptor, paths);

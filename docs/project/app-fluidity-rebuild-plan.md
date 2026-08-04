@@ -91,10 +91,15 @@ superseded by Next Tickets.
 ## Next Tickets
 
 1. P1 - Async replay hardening. Scope: `src/lib/components/app/AppBabylonViewport.svelte`, `src/lib/application/app/curve-layer-controller.ts`, `src/lib/application/app/shell-controller.ts`, `src/lib/pipeline/cone/pipeline.ts`. Goal: prevent any replay or reload from touching a disposed controller or annual cache. Acceptance: reloads, year changes, projection changes, and profile switches run without `meshCount` null errors, disposed-cache errors, or console pageerrors.
-2. P1 - Parallel replay fan-out. Scope: `syncViewport()` and `applyReplayBoundary()` in `src/lib/components/app/AppBabylonViewport.svelte`. Goal: run independent country/cone/curve refreshes concurrently when their inputs do not depend on each other. Acceptance: shared dataset/year/projection changes no longer serialize the three branches, and each branch still rebuilds correctly when its own inputs change.
-3. P1 - Cone path cleanup and coverage. Scope: cone replay pipeline plus `tests/e2e/app-cone-pipeline.spec.ts` and related Playwright coverage. Goal: make the cone path fully explicit and tested on dataset load, year replay, projection replay, and restriction-mode replay. Acceptance: the cone e2e suite covers those four transitions on a reduced dataset and the tracker no longer describes missing cone-path validation as open work.
+2. P1 - Parallel replay fan-out. Scope: `src/lib/components/app/AppBabylonViewport.svelte` — `syncViewport()`, `applyReplayBoundary()`. Prerequisite: split `renderedDatasetRef` into per-pipeline refs (`renderedCountryDatasetRef`, `renderedConeDatasetRef`, `renderedCurveDatasetRef` already exists). Goal: run independent country/cone/curve refreshes concurrently via `Promise.all` when their inputs do not depend on each other. Acceptance: dataset and projection changes launch the three branches in parallel without races on dataset refs; year change launches cone+curve in parallel; mono-pipeline cases (extrusion, display, neighbor-limit) remain sequential.
+3. P1 - Cone path cleanup and coverage. ✅ Done — `app-cone-pipeline.spec.ts` couvre dataset load, year replay, projection replay, angular precision, stability/neighbor limits, cached-year fast path; `app-cone-events.spec.ts` couvre les 4 modes de restriction via `__appEvents`; `final-cones-flow.md`, `cones-pipeline-specification.md` et `lot-t-cone-pipeline-rewrite.md` mis à jour.
 4. P2 - Cone performance backlog. Scope: `src/lib/compute/backends/*cone*`, `src/lib/pipeline/cone/pipeline.ts`, benchmark docs and harnesses. Goal: pursue the next measurable throughput wins only. Acceptance: raw-cone readback, native buffer binding, scene prewarm, and timestamp-query measurement each have a recorded benchmark or a clearly rejected attempt with rationale.
-5. P2 - Doc convergence. Scope: `docs/project/app-fluidity-rebuild-plan.md`, `docs/reports/improvement-paths.md`, `docs/lots/lot-u-remove-cpu-profile.md`, and any remaining outdated lot/report docs. Goal: remove stale migration-state wording and closed lots from active trackers. Acceptance: each remaining open item is either genuinely open in code or explicitly marked historical/closed in the document that mentions it.
+   - ✅ **Native buffer binding** — benchmark intégré.
+   - ✅ **Raw-cone readback** — production tout-natif.
+   - ✅ **Scene prewarm** — compilations mises en cache.
+   - ✅ **Timestamp-query measurement** — intégré (WebGL2).
+   - ✅ **Correctif Bindings GPU** — mapping WGSL corrigé (correction de la régression d'intersection).
+5. P2 - Doc convergence. ✅ Done — audit complet de `docs/` ; `improvement-paths.md` réécrit en rapport historique (tracks 1–7 livrés, références CPU purgées, validation gates alignées sur les benchmarks actuels) ; `todo-conformity-cartography.md` convergé (un seul écart documentaire : couverture e2e des erreurs de compilation/readback shader) ; `mapping-report.md` marqué historique avec gaps clos ; `lots/README.md` et `reports/README.md` alignés ; statuts/checklists des lots R, U, V, W, X, Z corrigés (tous clos).
 
 Known defects to fix before extending (see Lot 0):
 
@@ -306,7 +311,7 @@ The T delivery chain was delivered as planned. Remaining cone-path items
 | T2 | T1 | scalar `tCones` cache | ✅ Terminé |
 | T3 | T1 + T2 + shared projection | final cone geometry + UVs | ✅ Terminé |
 | T4 | T3 outputs | validation/WebGL2 conformity | ✅ Terminé |
-| T5 | T1-T4 + legacy code | cleanup dead shaders/dispatch paths | ⏳ Next Ticket 3 |
+| T5 | T1-T4 + legacy code | cleanup dead shaders/dispatch paths | ✅ Terminé (Next Ticket 3) |
 
 ### Lot 6: Compute backend parity — delivered
 
