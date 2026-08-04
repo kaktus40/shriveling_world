@@ -551,14 +551,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		this.disposeConeIntersections();
 		const gl = this.gl;
 
-		const debugDefine = includeDebugMetadata ? '#define DEBUG_INTERSECTION_METADATA\n' : '';
-		const vertexSource = composeWebGl2ShaderSourceWithVersion(
-			debugDefine,
-			stripWebGl2VersionDirective(coneIntersectionsVertexWebGl2),
-		);
-		const varyings = includeDebugMetadata
-			? ['outTCones', 'outWinningNeighborCityIndex', 'outWinningFaceIndex', 'outTestedFaceCount']
-			: ['outTCones'];
+		const varyings = ['outTCones'];
 
 		const program = createWebGl2Program(
 			gl,
@@ -570,9 +563,6 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		const rayCount = cityCount * azimuthSampleCount;
 
 		const outputTConesBuffer = this.createBuffer(rayCount * Float32Array.BYTES_PER_ELEMENT);
-		const outputWinningNeighborCityIndexesBuffer = includeDebugMetadata ? this.createBuffer(rayCount * Float32Array.BYTES_PER_ELEMENT) : null;
-		const outputWinningFaceIndexesBuffer = includeDebugMetadata ? this.createBuffer(rayCount * Float32Array.BYTES_PER_ELEMENT) : null;
-		const outputTestedFaceCountsBuffer = includeDebugMetadata ? this.createBuffer(rayCount * Float32Array.BYTES_PER_ELEMENT) : null;
 
 		const transformFeedback = gl.createTransformFeedback();
 		if (!transformFeedback) throw new Error('WebGL2: failed to create TF object');
@@ -616,9 +606,6 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 			transformFeedback,
 			vertexArray,
 			outputTConesBuffer,
-			outputWinningNeighborCityIndexesBuffer,
-			outputWinningFaceIndexesBuffer,
-			outputTestedFaceCountsBuffer,
 			uniformLocations,
 			cityMatricesTexture,
 			rawRimTexture,
@@ -687,11 +674,6 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 
 		gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, r.transformFeedback);
 		gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, r.outputTConesBuffer);
-		if (r.outputWinningNeighborCityIndexesBuffer && r.outputWinningFaceIndexesBuffer && r.outputTestedFaceCountsBuffer) {
-			gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 1, r.outputWinningNeighborCityIndexesBuffer);
-			gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 2, r.outputWinningFaceIndexesBuffer);
-			gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 3, r.outputTestedFaceCountsBuffer);
-		}
 
 		gl.bindVertexArray(r.vertexArray);
 		gl.useProgram(r.program);
@@ -729,11 +711,6 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 
 		// Restore state
 		gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null);
-		if (r.outputWinningNeighborCityIndexesBuffer && r.outputWinningFaceIndexesBuffer && r.outputTestedFaceCountsBuffer) {
-			gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 1, null);
-			gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 2, null);
-			gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 3, null);
-		}
 		gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, savedTransformFeedback);
 		gl.useProgram(savedProgram as WebGLProgram | null);
 		gl.bindVertexArray(savedVertexArray as WebGLVertexArrayObject | null);
@@ -751,24 +728,10 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 			};
 		}
 
-		const winningDebug = r.outputWinningNeighborCityIndexesBuffer && r.outputWinningFaceIndexesBuffer && r.outputTestedFaceCountsBuffer
-			? {
-				winningNeighborCityIndexes: Uint32Array.from(
-					readBackWebGl2Float32Buffer(gl, gl.ARRAY_BUFFER, r.outputWinningNeighborCityIndexesBuffer, rayCount),
-				),
-				winningFaceIndexes: Uint32Array.from(
-					readBackWebGl2Float32Buffer(gl, gl.ARRAY_BUFFER, r.outputWinningFaceIndexesBuffer, rayCount),
-				),
-				testedFaceCounts: Uint32Array.from(
-					readBackWebGl2Float32Buffer(gl, gl.ARRAY_BUFFER, r.outputTestedFaceCountsBuffer, rayCount),
-				),
-			}
-			: {};
 		return {
 			kind: 'readback',
 			tCones: readBackWebGl2Float32Buffer(gl, gl.ARRAY_BUFFER, r.outputTConesBuffer, rayCount),
 			rawConeRimEcef: (typeof rawRimEcef === 'object' ? new Float32Array(0) : rawRimEcef) ?? new Float32Array(0),
-			...winningDebug,
 		};
 	}
 

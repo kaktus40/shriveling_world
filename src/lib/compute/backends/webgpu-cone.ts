@@ -516,9 +516,6 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 			overlap_candidate_counts: { group: 0, binding: 3 },
 			uniforms: { group: 0, binding: 4 },
 			t_cones: { group: 0, binding: 5 },
-			debug_winning_neighbor: { group: 0, binding: 7 },
-			debug_winning_face: { group: 0, binding: 8 },
-			debug_tested_count: { group: 0, binding: 9 },
 		};
 
 		const computeShader = this.createComputeShader({
@@ -596,9 +593,7 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 		cs.setStorageBuffer('overlap_candidate_counts', r.candidateCountsStorage);
 		cs.setStorageBuffer('uniforms', r.uniformStorage);
 		cs.setStorageBuffer('t_cones', r.outputTConesStorage);
-		cs.setStorageBuffer('debug_winning_neighbor', r.debugWinningNeighborStorage);
-		cs.setStorageBuffer('debug_winning_face', r.debugWinningFaceStorage);
-		cs.setStorageBuffer('debug_tested_count', r.debugTestedCountStorage);
+
 
 		this.logIntersectionPhase('dispatch:start');
 		await r.shaderReadyPromise;

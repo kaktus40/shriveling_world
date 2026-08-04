@@ -23,9 +23,6 @@ struct NeighborWalkResult {
 @group(0) @binding(3) var<storage, read> overlap_candidate_counts: array<u32>;
 @group(0) @binding(4) var<storage, read> uniforms: ConeIntersectionUniforms;
 @group(0) @binding(5) var<storage, read_write> t_cones: array<f32>;
-@group(0) @binding(7) var<storage, read_write> debug_winning_neighbor: array<u32>;
-@group(0) @binding(8) var<storage, read_write> debug_winning_face: array<u32>;
-@group(0) @binding(9) var<storage, read_write> debug_tested_count: array<u32>;
 
 fn read_city_summit(city_index: u32) -> vec3<f32> {
 	let base = city_index * 4u;
@@ -337,7 +334,4 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 	}
 
 	t_cones[global_id.x] = result.best_distance;
-	debug_winning_neighbor[global_id.x] = winning_neighbor;
-	debug_winning_face[global_id.x] = result.best_face;
-	debug_tested_count[global_id.x] = result.tested_count;
 }
