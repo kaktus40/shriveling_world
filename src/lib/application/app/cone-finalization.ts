@@ -7,12 +7,12 @@ import { projectAppGeographicPoint } from './projection';
 import { APP_GLOBE_RADIUS } from './geometry';
 import type { ConeMeshDescriptor } from './cone-layer-controller';
 import { EARTH_RADIUS_METERS } from '$lib/compute/shared/constants';
-import {
-	createConePipeline,
+import { createConePipeline,
 	type ConePreparedDataset,
 	type ConePipelineInput,
 	type ConePipeline,
 } from '$lib/pipeline/cone';
+import { prepareDatasetContext, type DatasetComputeContext } from '$lib/domain/pipeline';
 
 // ── Singleton pipeline instance ─────────────────────────────────────────────
 
@@ -168,6 +168,7 @@ export interface ConeFinalizationInput {
 export async function computeCones(
 	input: ConeFinalizationInput,
 	gpuEngine?: ConeGpuEngine | null,
+	ctx?: DatasetComputeContext,
 ): Promise<readonly ConeMeshDescriptor[]> {
 	const { preparedDataset, angularPrecisionDeg } = input;
 
@@ -180,7 +181,7 @@ export async function computeCones(
 		sectorCount: input.sectorCount,
 	};
 
-	const output = await getPipeline().run(pipelineInput, gpuEngine);
+	const output = await getPipeline().run(pipelineInput, gpuEngine, ctx);
 	if (output.kind === 'float32' && output.finalConeGeometry.length === 0) return [];
 
 	const azimuthSampleCount = Math.max(3, Math.round(360 / angularPrecisionDeg));

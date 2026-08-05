@@ -17,6 +17,7 @@ import { projectAppGeographicPoint } from './projection';
 import type { PersistentLayerController, RebuildTier } from './persistent-layers';
 import type { CitySettings } from './city-settings';
 import { computeCones } from './cone-finalization';
+import { prepareDatasetContext, type DatasetComputeContext } from '$lib/domain/pipeline';
 
 export interface ConeMeshDescriptor {
 	readonly name: string;
@@ -211,6 +212,7 @@ export interface ConeLayerBuildDescriptor {
 	readonly projectionEndSettings: ProjectionSettings;
 	readonly citySettings: CitySettings;
 	readonly coneGpuEngine: ConeGpuEngine | null;
+	readonly ctx?: DatasetComputeContext;
 }
 
 export type ConeLayerReplayInput = ConeLayerBuildDescriptor;
@@ -353,7 +355,7 @@ export function createConeLayerController(scene: Scene): ConeLayerController {
 				projectionPercent: descriptor.projectionPercent,
 				projectionStartSettings: descriptor.projectionStartSettings,
 				projectionEndSettings: descriptor.projectionEndSettings,
-			}, descriptor.coneGpuEngine);
+			}, descriptor.coneGpuEngine, (descriptor as any).ctx);
 		} catch (error) {
 			console.warn(`Cone compute failed during ${phase}, using fallback descriptors`, error);
 		}

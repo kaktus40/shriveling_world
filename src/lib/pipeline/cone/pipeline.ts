@@ -118,19 +118,19 @@ export function createConePipeline(eventBus?: PipelineEventBus): ConePipeline {
 		gpuEngine?: ConeGpuEngine | null,
 		ctx?: DatasetComputeContext,
 	): Promise<ConePipelineOutput> {
-		if (!ctx) {
-			throw new Error('Cone pipeline requires a DatasetComputeContext');
-		}
 		return coordinator.request({ input, gpuEngine: gpuEngine ?? null, ctx });
 	}
 
 	async function executeRun(
 		input: ConePipelineInput,
 		gpuEngine: ConeGpuEngine | null,
-		ctx: DatasetComputeContext,
+		ctx: DatasetComputeContext | undefined,
 	): Promise<ConePipelineOutput> {
 		if (disposed) {
 			return { kind: 'float32', finalConeGeometry: new Float32Array(0), finalConeUvs: new Float32Array(0) };
+		}
+		if (!ctx) {
+			throw new Error('Cone pipeline requires a DatasetComputeContext');
 		}
 		const { preparedDataset, year, angularPrecisionDeg } = input;
 		const neighborLimit = input.neighborLimit ?? 64;

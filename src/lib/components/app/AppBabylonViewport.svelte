@@ -28,6 +28,7 @@
 	import { WebGpuCurveComputeBackend, WebGl2CurveComputeBackend } from '$lib/compute/backends/curve-compute-backend';
 	import type { ComputeReplayBoundary } from '$lib/compute/core';
 	import { coneSettings } from '$lib/application/app/cone-settings';
+	import { prepareDatasetContext, type DatasetComputeContext } from '$lib/domain/pipeline';
 	import { citySettings } from '$lib/application/app/city-settings';
 	import { countrySettings } from '$lib/application/app/country-settings';
 	import { curveSettings } from '$lib/application/app/curve-settings';
@@ -141,6 +142,7 @@
 	let coneGpuEngine: ConeGpuEngine | null = null;
 	let lastConeReplaySignature: string | null = null;
 	let lastCurveReplaySignature: string | null = null;
+	let datasetComputeContext: DatasetComputeContext | null = null;
 
 	function getCanvasForProfile(profile: AppProfile): HTMLCanvasElement | null {
 		return profile === 'webgpu' ? webgpuCanvas : webgl2Canvas;
@@ -727,7 +729,18 @@
 			if (activeKernel) {
 				// Phase 1: Charger les contours pays en buffer GPU (nécessaire pour tPays)
 				await buildOrRefreshCountryLayer(currentDataset, forceRebuild);
-				// Phase 2: Lancer cônes et courbes en parallèle (tPays peut maintenant s'exécuter)
+				// Phase 1b: Préparer le contexte de données (inclut tPays)
+				const resolvedConeGpuEngine = coneGpuEngine ?? (currentProfile ? ensureConeGpuEngine(currentProfile as AppProfile) : null);
+				if (resolvedConeGpuEngine) {
+					datasetComputeContext = await prepareDatasetContext(
+						currentDataset as any,
+						$coneSettings.sectorCount ?? 12,
+						$coneSettings.neighborLimit ?? 64,
+						resolvedConeGpuEngine,
+						Math.max(3, Math.round(360 / ($coneSettings.angularPrecision ?? 1))),
+					);
+				}
+				// Phase 2: Lancer cônes et courbes en parallèle (tPays disponible)
 				await Promise.all([
 					buildOrRefreshConeLayer(),
 					buildOrRefreshCurveLayer(),
