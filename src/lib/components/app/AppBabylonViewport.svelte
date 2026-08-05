@@ -28,8 +28,10 @@
 	import { WebGpuCurveComputeBackend, WebGl2CurveComputeBackend } from '$lib/compute/backends/curve-compute-backend';
 	import type { ComputeReplayBoundary } from '$lib/compute/core';
 	import { coneSettings } from '$lib/application/app/cone-settings';
-	import { prepareDatasetContext, type DatasetComputeContext } from '$lib/domain/pipeline';
-	import { citySettings } from '$lib/application/app/city-settings';
+import { prepareDatasetContext, type DatasetComputeContext } from '$lib/domain/pipeline';
+import { citySettings } from '$lib/application/app/city-settings';
+import { createPipelineEventStore } from '$lib/application/app/pipeline-event-store';
+import { setPipelineEventBus } from '$lib/application/app/cone-finalization';
 	import { countrySettings } from '$lib/application/app/country-settings';
 	import { curveSettings } from '$lib/application/app/curve-settings';
 	import type { PreparedDatasetWithTimeline } from '$lib/domain/data';
@@ -143,6 +145,15 @@
 	let lastConeReplaySignature: string | null = null;
 	let lastCurveReplaySignature: string | null = null;
 	let datasetComputeContext: DatasetComputeContext | null = null;
+const { bus: pipelineEventBus } = createPipelineEventStore();
+let rawConesPending = false;
+
+// Subscribe to pipeline events for UI reactivity
+pipelineEventBus.on((event) => {
+	if (event.type === 'raw-cones-pending') {
+		rawConesPending = event.pending;
+	}
+});
 
 	function getCanvasForProfile(profile: AppProfile): HTMLCanvasElement | null {
 		return profile === 'webgpu' ? webgpuCanvas : webgl2Canvas;
@@ -953,6 +964,8 @@
 			if (!initialCanvas || !(await activateProfile(initialProfile))) {
 				return;
 			}
+			// Connect the pipeline event bus after profile activation
+			setPipelineEventBus(pipelineEventBus);
 
 			const runtimeEngine = engine;
 			if (!runtimeEngine) {

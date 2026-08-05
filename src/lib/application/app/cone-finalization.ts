@@ -13,16 +13,25 @@ import { createConePipeline,
 	type ConePipeline,
 } from '$lib/pipeline/cone';
 import { prepareDatasetContext, type DatasetComputeContext } from '$lib/domain/pipeline';
+import { PipelineEventBus } from './pipeline-event-bus';
 
 // ── Singleton pipeline instance ─────────────────────────────────────────────
 
 let pipeline: ConePipeline | null = null;
+let pipelineEventBus: PipelineEventBus | null = null;
 
 function getPipeline(): ConePipeline {
 	if (!pipeline) {
-		pipeline = createConePipeline();
+		pipeline = createConePipeline(pipelineEventBus ?? undefined);
 	}
 	return pipeline;
+}
+
+export function setPipelineEventBus(bus: PipelineEventBus): void {
+	pipelineEventBus = bus;
+	if (pipeline) {
+		pipeline = createConePipeline(bus);
+	}
 }
 
 // ── Descriptor builder (app-specific, not in core pipeline) ─────────────────
