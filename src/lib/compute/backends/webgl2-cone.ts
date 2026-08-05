@@ -550,6 +550,9 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		}
 		this.disposeConeIntersections();
 		const gl = this.gl;
+		const vertexSource = composeWebGl2ShaderSourceWithVersion(
+			stripWebGl2VersionDirective(coneIntersectionsVertexWebGl2),
+		);
 
 		const varyings = ['outTCones'];
 

@@ -16,6 +16,7 @@ import type {
 	TpaysDispatchInput,
 } from './cone-compute-backend';
 import type { CombinedRawFinalInputUniforms } from '../shared/final-cone-geometry';
+import { WGPU_CONTRACTS } from '../gpu/manifests';
 import {
 	buildConeRawUniformBlock,
 	computeCiseledConeBufferByteLength,
@@ -322,12 +323,12 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 			name: 'raw-cones',
 			wgsl: rawConesShaderSource,
 			bindingsMapping: {
-				uniforms: { group: 0, binding: 0 },
-				city_matrices: { group: 0, binding: 1 },
-				city_links: { group: 0, binding: 2 },
-				city_prev_link_index_by_sample: { group: 0, binding: 3 },
-				city_next_link_index_by_sample: { group: 0, binding: 4 },
-				raw_rim_ecef: { group: 0, binding: 5 },
+				uniforms: { group: 0, binding: WGPU_CONTRACTS.RAW_CONES.uniforms },
+				city_matrices: { group: 0, binding: WGPU_CONTRACTS.RAW_CONES.city_matrices },
+				city_links: { group: 0, binding: WGPU_CONTRACTS.RAW_CONES.city_links },
+				city_prev_link_index_by_sample: { group: 0, binding: WGPU_CONTRACTS.RAW_CONES.city_prev_link_index },
+				city_next_link_index_by_sample: { group: 0, binding: WGPU_CONTRACTS.RAW_CONES.city_next_link_index },
+				raw_rim_ecef: { group: 0, binding: WGPU_CONTRACTS.RAW_CONES.raw_rim_ecef },
 			},
 		});
 
@@ -510,12 +511,12 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 		const debugTestedCountStorage = this.createAndUploadStorage('intersections-debug-tested', new Uint32Array(rayCount));
 
 		const bindingsMapping: ComputeBindingMapping = {
-			city_matrices: { group: 0, binding: 0 },
-			raw_rim_ecef: { group: 0, binding: 1 },
-			overlap_candidates: { group: 0, binding: 2 },
-			overlap_candidate_counts: { group: 0, binding: 3 },
-			uniforms: { group: 0, binding: 4 },
-			t_cones: { group: 0, binding: 5 },
+			city_matrices: { group: 0, binding: WGPU_CONTRACTS.CONE_INTERSECTIONS.city_matrices },
+			raw_rim_ecef: { group: 0, binding: WGPU_CONTRACTS.CONE_INTERSECTIONS.raw_rim_ecef },
+			overlap_candidates: { group: 0, binding: WGPU_CONTRACTS.CONE_INTERSECTIONS.overlap_candidates },
+			overlap_candidate_counts: { group: 0, binding: WGPU_CONTRACTS.CONE_INTERSECTIONS.overlap_candidate_counts },
+			uniforms: { group: 0, binding: WGPU_CONTRACTS.CONE_INTERSECTIONS.uniforms },
+			t_cones: { group: 0, binding: WGPU_CONTRACTS.CONE_INTERSECTIONS.t_cones },
 		};
 
 		const computeShader = this.createComputeShader({
@@ -781,13 +782,12 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 			name: 'final-cones',
 			wgsl,
 			bindingsMapping: {
-				uniforms: { group: 0, binding: 0 },
-				city_matrices: { group: 0, binding: 1 },
-				raw_rim_ecef: { group: 0, binding: 2 },
-				t_pays: { group: 0, binding: 3 },
-				t_cones: { group: 0, binding: 4 },
-				output_geometry: { group: 0, binding: 5 },
-				output_uvs: { group: 0, binding: 6 },
+				uniforms: { group: 0, binding: WGPU_CONTRACTS.FINAL_CONES.uniforms },
+				raw_rim_ecef: { group: 0, binding: WGPU_CONTRACTS.FINAL_CONES.raw_rim_ecef },
+				t_pays: { group: 0, binding: WGPU_CONTRACTS.FINAL_CONES.t_pays },
+				t_cones: { group: 0, binding: WGPU_CONTRACTS.FINAL_CONES.t_cones },
+				output_geometry: { group: 0, binding: WGPU_CONTRACTS.FINAL_CONES.output_geometry },
+				output_uvs: { group: 0, binding: WGPU_CONTRACTS.FINAL_CONES.output_uvs },
 			},
 		});
 

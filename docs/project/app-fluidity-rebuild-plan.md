@@ -98,7 +98,8 @@ superseded by Next Tickets.
    - ✅ **Raw-cone readback** — production tout-natif.
    - ✅ **Scene prewarm** — compilations mises en cache.
    - ✅ **Timestamp-query measurement** — intégré (WebGL2).
-   - ✅ **Correctif Bindings GPU** — mapping WGSL corrigé (correction de la régression d'intersection).
+   - ✅ **Correctif Bindings GPU** — mapping WGSL corrigé.
+   - ✅ **Centralisation Manifestes GPU** — migration des bindings vers `src/lib/compute/gpu/manifests/`.
 5. P2 - Doc convergence. ✅ Done — audit complet de `docs/` ; `improvement-paths.md` réécrit en rapport historique (tracks 1–7 livrés, références CPU purgées, validation gates alignées sur les benchmarks actuels) ; `todo-conformity-cartography.md` convergé (un seul écart documentaire : couverture e2e des erreurs de compilation/readback shader) ; `mapping-report.md` marqué historique avec gaps clos ; `lots/README.md` et `reports/README.md` alignés ; statuts/checklists des lots R, U, V, W, X, Z corrigés (tous clos).
 
 Known defects to fix before extending (see Lot 0):
