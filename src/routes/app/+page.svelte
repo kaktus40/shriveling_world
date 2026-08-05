@@ -333,7 +333,6 @@
 			projectionPercent={projectionPercent}
 			projectionStartSettings={projectionStartSettings}
 			projectionEndSettings={projectionEndSettings}
-			onRawConesPendingChange={setRawConesPending}
 		/>
 
 		<AppYearRail

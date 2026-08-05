@@ -51,7 +51,6 @@
 	export let replayBoundary: ComputeReplayBoundary | null = null;
 	export let replayNonce = 0;
 	export let onReplaySettled: (() => void) | null = null;
-	export let onRawConesPendingChange: ((pending: boolean) => void) | null = null;
 
 	type BabylonModule = {
 		Scene: typeof import('@babylonjs/core/scene').Scene;
@@ -601,7 +600,6 @@
 			projectionEndSettings,
 			citySettings: $citySettings,
 			coneGpuEngine: resolvedConeGpuEngine,
-			onRawConesPendingChange: onRawConesPendingChange ?? undefined,
 		};
 		try {
 			if (!controller || renderedConeDatasetRef !== dataset) {

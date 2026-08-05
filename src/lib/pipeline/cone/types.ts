@@ -24,7 +24,6 @@ export interface ConePipelineInput {
 	readonly projectionStartSettings: ProjectionSettings;
 	readonly projectionEndSettings: ProjectionSettings;
 	readonly attenuationRadians?: number;
-	readonly onRawConesPendingChange?: (pending: boolean) => void;
 }
 
 /** Raw output from the cone pipeline before descriptor conversion. */

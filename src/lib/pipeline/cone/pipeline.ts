@@ -171,7 +171,6 @@ export function createConePipeline(eventBus?: PipelineEventBus): ConePipeline {
 
 		const rawConesWasCached = rawConesCache.has(year);
 		if (!rawConesWasCached) {
-			input.onRawConesPendingChange?.(true);
 			eventBus?.emit({ type: 'raw-cones-pending', pending: true });
 		}
 		let rawCones: ConeGpuRawConesOutput;
@@ -179,7 +178,6 @@ export function createConePipeline(eventBus?: PipelineEventBus): ConePipeline {
 			rawCones = await rawConesCache.get(year);
 		} finally {
 			if (!rawConesWasCached) {
-				input.onRawConesPendingChange?.(false);
 				eventBus?.emit({ type: 'raw-cones-pending', pending: false });
 			}
 		}

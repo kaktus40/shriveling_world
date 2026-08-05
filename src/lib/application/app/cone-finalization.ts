@@ -163,7 +163,6 @@ export interface ConeFinalizationInput {
 	readonly projectionPercent: number;
 	readonly projectionStartSettings: ProjectionSettings;
 	readonly projectionEndSettings: ProjectionSettings;
-	readonly onRawConesPendingChange?: (pending: boolean) => void;
 }
 
 export async function computeCones(
