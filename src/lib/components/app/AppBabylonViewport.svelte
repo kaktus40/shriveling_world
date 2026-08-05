@@ -50,7 +50,6 @@
 	export let countryExtrusionPercent = 100;
 	export let replayBoundary: ComputeReplayBoundary | null = null;
 	export let replayNonce = 0;
-	export let onReplaySettled: (() => void) | null = null;
 
 	type BabylonModule = {
 		Scene: typeof import('@babylonjs/core/scene').Scene;
@@ -757,7 +756,7 @@
 
 		if (!boundary || boundary.reason === 'dataset' || boundary.reason === 'profile' || boundary.stage === 'ingestion' || boundary.stage === 'prepare') {
 			await syncViewport(dataset);
-			onReplaySettled?.();
+			
 			return;
 		}
 
@@ -767,19 +766,19 @@
 				buildOrRefreshConeLayer(),
 				buildOrRefreshCurveLayer(),
 			]);
-			onReplaySettled?.();
+			
 			return;
 		}
 
 		if (boundary.reason === 'country-extrusion') {
 			await buildOrRefreshCountryLayer(dataset, false);
-			onReplaySettled?.();
+			
 			return;
 		}
 
 		if (boundary.reason === 'display' && boundary.stage === 'final-countries') {
 			await buildOrRefreshCountryLayer(dataset, false);
-			onReplaySettled?.();
+			
 			return;
 		}
 
@@ -788,7 +787,7 @@
 				buildOrRefreshConeLayer(),
 				buildOrRefreshCurveLayer(),
 			]);
-			onReplaySettled?.();
+			
 			return;
 		}
 
@@ -799,13 +798,13 @@
 			boundary.stage === 'final-cones-precompute'
 		) {
 			await buildOrRefreshConeLayer();
-			onReplaySettled?.();
+			
 			return;
 		}
 
 		if (boundary.stage === 'final-curves-precompute') {
 			await buildOrRefreshCurveLayer();
-			onReplaySettled?.();
+			
 			return;
 		}
 
