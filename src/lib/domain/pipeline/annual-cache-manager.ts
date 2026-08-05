@@ -7,6 +7,7 @@ import type { ConePreparedDataset } from '$lib/pipeline/cone/types';
 import { MAX_CONE_LENGTH_METERS } from '$lib/compute/shared/constants';
 import { buildDynamicTownPrecomputeForYear, buildDynamicTownTopology } from '$lib/domain/precompute';
 import type { StaticTownPrecompute } from '$lib/domain/precompute';
+import { buildAnnualCurveCacheEntryForPreparedDataset } from '$lib/domain/precompute';
 
 export class AnnualCacheManager {
     private rawConesCache: RawConesCache<ConeGpuRawConesOutput> | null = null;
@@ -24,6 +25,29 @@ export class AnnualCacheManager {
 
     getEdgeSamplesCache(): AnnualCache<AnnualEdgeSamples> | null {
         return this.annualEdgeSamples;
+    }
+
+    getCurveCache(): AnnualCache<AnnualCurveCacheEntry> | null {
+        return this.annualCurveCache;
+    }
+
+    setupCurveCache(
+        preparedDataset: ConePreparedDataset,
+        priorityYear: number | null,
+    ): AnnualCache<AnnualCurveCacheEntry> {
+        if (this.annualCurveCache) {
+            this.annualCurveCache.schedule(preparedDataset.yearValues, priorityYear);
+            return this.annualCurveCache;
+        }
+        this.annualCurveCache = createAnnualCache<AnnualCurveCacheEntry>(async (year: number) => {
+            const entry = buildAnnualCurveCacheEntryForPreparedDataset(preparedDataset, year);
+            if (!entry) {
+                throw new Error(`No curve data for year ${year}`);
+            }
+            return entry;
+        });
+        this.annualCurveCache.schedule(preparedDataset.yearValues, priorityYear);
+        return this.annualCurveCache;
     }
 
     setupDynamicTownCache(
