@@ -5,6 +5,7 @@ import type {
 import type { ConeGpuEngine } from '$lib/compute/backends/cone-compute-backend';
 import type { ConeGpuOutput } from '$lib/compute/backends/cone-compute-backend';
 import type { AppProjectionMode, ProjectionSettings } from '$lib/application/app/projection';
+import type { DatasetComputeContext } from '$lib/domain/pipeline';
 
 /** Input contract for the cone pipeline orchestrator. */
 export interface ConePipelineInput {
@@ -31,7 +32,7 @@ export type ConePipelineOutput = ConeGpuOutput;
 
 /** Public API of the cone pipeline orchestrator. */
 export interface ConePipeline {
-	run(input: ConePipelineInput, gpuEngine?: ConeGpuEngine | null): Promise<ConePipelineOutput>;
+	run(input: ConePipelineInput, gpuEngine?: ConeGpuEngine | null, ctx?: DatasetComputeContext): Promise<ConePipelineOutput>;
 	dispose(): void;
 	invalidateIntersectionCache(): void;
 }

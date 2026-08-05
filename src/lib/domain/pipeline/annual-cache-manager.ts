@@ -5,6 +5,8 @@ import type { AnnualCurveCacheEntry, DynamicTownPrecompute, AnnualEdgeSamples } 
 import type { ConeGpuEngine } from '$lib/compute/backends/cone-compute-backend';
 import type { ConePreparedDataset } from '$lib/pipeline/cone/types';
 import { MAX_CONE_LENGTH_METERS } from '$lib/compute/shared/constants';
+import { buildDynamicTownPrecomputeForYear, buildDynamicTownTopology } from '$lib/domain/precompute';
+import type { StaticTownPrecompute } from '$lib/domain/precompute';
 
 export class AnnualCacheManager {
     private rawConesCache: RawConesCache<ConeGpuRawConesOutput> | null = null;
@@ -15,6 +17,54 @@ export class AnnualCacheManager {
     private disposed = false;
 
     constructor() {}
+
+    getDynamicTownCache(): AnnualCache<DynamicTownPrecompute> | null {
+        return this.annualDynamicTown;
+    }
+
+    getEdgeSamplesCache(): AnnualCache<AnnualEdgeSamples> | null {
+        return this.annualEdgeSamples;
+    }
+
+    setupDynamicTownCache(
+        preparedDataset: ConePreparedDataset,
+        staticTown: StaticTownPrecompute,
+        priorityYear: number | null,
+    ): AnnualCache<DynamicTownPrecompute> {
+        if (this.annualDynamicTown) {
+            this.annualDynamicTown.schedule(preparedDataset.yearValues, priorityYear);
+            return this.annualDynamicTown;
+        }
+        const dynamicTownTopology = buildDynamicTownTopology(preparedDataset, staticTown);
+        this.annualDynamicTown = createAnnualCache<DynamicTownPrecompute>(async (year: number) => {
+            const yearlyData = preparedDataset.scientificTimeline.yearlyData.get(year);
+            if (!yearlyData) {
+                throw new Error(`Cone pipeline has no dynamic-town data for year ${year}.`);
+            }
+            return buildDynamicTownPrecomputeForYear(dynamicTownTopology, preparedDataset, year, yearlyData.roadAlpha);
+        });
+        this.annualDynamicTown.schedule(preparedDataset.yearValues, priorityYear);
+        return this.annualDynamicTown;
+    }
+
+    setupEdgeSamplesCache(
+        preparedDataset: ConePreparedDataset,
+        staticTown: StaticTownPrecompute,
+        priorityYear: number | null,
+    ): AnnualCache<AnnualEdgeSamples> {
+        if (this.annualEdgeSamples) {
+            this.annualEdgeSamples.schedule(preparedDataset.yearValues, priorityYear);
+            return this.annualEdgeSamples;
+        }
+        this.annualEdgeSamples = createAnnualCache<AnnualEdgeSamples>(async (year: number) => {
+            const yearlySamples = await import('$lib/domain/precompute').then(m =>
+                m.buildAnnualEdgeSamplesForPreparedDataset(preparedDataset, staticTown, year)
+            );
+            return yearlySamples ?? { curves: { curveEdgePairs: new Uint32Array(0), curveTransportModeCodes: new Uint32Array(0), curveControlPointsEcef: new Float32Array(0), thetaRadians: new Float32Array(0), modelledSpeedKph: new Float32Array(0), speedRatio: new Float32Array(0) }, cones: { cityEdgeOffsets: new Uint32Array(0), cityEdgeCounts: new Uint32Array(0), edgeDestinationCityIndexes: new Uint32Array(0), edgeTransportModeCodes: new Uint32Array(0), edgeAzimuthRadians: new Float32Array(0), edgeAlphaRadians: new Float32Array(0) } };
+        });
+        this.annualEdgeSamples.schedule(preparedDataset.yearValues, priorityYear);
+        return this.annualEdgeSamples;
+    }
 
     buildRawConesCacheSignature(
         preparedDataset: ConePreparedDataset,
