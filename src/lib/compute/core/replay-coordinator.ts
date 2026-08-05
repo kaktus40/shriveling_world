@@ -1,7 +1,7 @@
 export interface ReplayTicket {
     readonly id: number;
     readonly timestamp: number;
-    readonly input: any; // Generic input
+    readonly input: any;
     readonly resolve: (value: any) => void;
     readonly reject: (reason: any) => void;
 }
@@ -11,20 +11,24 @@ export class ReplayCoordinator {
     private activeTicket: ReplayTicket | null = null;
     private nextId = 0;
     private isDisposed = false;
+    private readonly timeoutMs: number;
 
-    constructor(private readonly execute: (input: any) => Promise<any>) {}
+    constructor(
+        private readonly execute: (input: any) => Promise<any>,
+        timeoutMs = 30_000,
+    ) {
+        this.timeoutMs = timeoutMs;
+    }
 
     async request(input: any): Promise<any> {
         if (this.isDisposed) throw new Error('Coordinator disposed');
-        
+
         const id = this.nextId++;
         return new Promise((resolve, reject) => {
-            // Coalescence: si on a déjà une requête en attente, on écrase l'input
-            // pour ne garder que la plus récente (LIFO)
             if (this.queue.length > 0) {
                 this.queue = [];
             }
-            
+
             this.queue.push({ id, timestamp: Date.now(), input, resolve, reject });
             this.process();
         });
@@ -34,14 +38,22 @@ export class ReplayCoordinator {
         if (this.activeTicket || this.queue.length === 0 || this.isDisposed) return;
 
         this.activeTicket = this.queue.shift()!;
+        const ticket = this.activeTicket;
+
+        const timeout = setTimeout(() => {
+            ticket.reject(new Error(`ReplayCoordinator timeout: ${this.timeoutMs}ms elapsed`));
+        }, this.timeoutMs);
+
         try {
-            const result = await this.execute(this.activeTicket.input);
-            this.activeTicket.resolve(result);
+            const result = await this.execute(ticket.input);
+            clearTimeout(timeout);
+            ticket.resolve(result);
         } catch (e) {
-            this.activeTicket.reject(e);
+            clearTimeout(timeout);
+            ticket.reject(e);
         } finally {
             this.activeTicket = null;
-            this.process(); // Process next in queue
+            this.process();
         }
     }
 

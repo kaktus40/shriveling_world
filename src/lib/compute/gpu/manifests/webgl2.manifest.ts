@@ -20,7 +20,8 @@ export const WGL2_CONTRACTS = {
     overlap_counts_unit: 3,
   },
   FINAL_CONES: {
-    raw_rim_unit: 0,
+    city_matrices_unit: 0,
+    raw_rim_unit: 1,
   },
   FINAL_CURVES: {
     curve_controls_unit: 0,

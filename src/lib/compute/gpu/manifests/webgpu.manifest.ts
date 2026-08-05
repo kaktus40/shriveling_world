@@ -29,11 +29,12 @@ export const WGPU_CONTRACTS = {
   },
   FINAL_CONES: {
     uniforms: 0,
-    raw_rim_ecef: 1,
-    t_pays: 2,
-    t_cones: 3,
-    output_geometry: 4,
-    output_uvs: 5,
+    city_matrices: 1,
+    raw_rim_ecef: 2,
+    t_pays: 3,
+    t_cones: 4,
+    output_geometry: 5,
+    output_uvs: 6,
   },
   FINAL_CURVES: {
     curve_controls: 0,

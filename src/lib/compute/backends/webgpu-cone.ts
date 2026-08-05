@@ -783,6 +783,7 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 			wgsl,
 			bindingsMapping: {
 				uniforms: { group: 0, binding: WGPU_CONTRACTS.FINAL_CONES.uniforms },
+				city_matrices: { group: 0, binding: WGPU_CONTRACTS.FINAL_CONES.city_matrices },
 				raw_rim_ecef: { group: 0, binding: WGPU_CONTRACTS.FINAL_CONES.raw_rim_ecef },
 				t_pays: { group: 0, binding: WGPU_CONTRACTS.FINAL_CONES.t_pays },
 				t_cones: { group: 0, binding: WGPU_CONTRACTS.FINAL_CONES.t_cones },
