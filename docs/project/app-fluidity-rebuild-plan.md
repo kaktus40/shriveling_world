@@ -100,6 +100,7 @@ superseded by Next Tickets.
    - ✅ **Timestamp-query measurement** — intégré (WebGL2).
    - ✅ **Correctif Bindings GPU** — mapping WGSL corrigé.
    - ✅ **Centralisation Manifestes GPU** — migration des bindings vers `src/lib/compute/gpu/manifests/`.
+   - ✅ **Replay Hardening (Lot 1)** — Implémentation du `ReplayCoordinator` et sérialisation des dispatchs pour garantir l'intégrité des buffers GPU.
 5. P2 - Doc convergence. ✅ Done — audit complet de `docs/` ; `improvement-paths.md` réécrit en rapport historique (tracks 1–7 livrés, références CPU purgées, validation gates alignées sur les benchmarks actuels) ; `todo-conformity-cartography.md` convergé (un seul écart documentaire : couverture e2e des erreurs de compilation/readback shader) ; `mapping-report.md` marqué historique avec gaps clos ; `lots/README.md` et `reports/README.md` alignés ; statuts/checklists des lots R, U, V, W, X, Z corrigés (tous clos).
 
 Known defects to fix before extending (see Lot 0):
