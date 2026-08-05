@@ -1,3 +1,4 @@
+import { ReplayCoordinator } from '$lib/compute/core/replay-coordinator';
 import {
 	buildDynamicTownTopology,
 	buildDynamicTownPrecomputeForYear,
@@ -194,6 +195,9 @@ async function computeConesGeometry(
 
 export function createConePipeline(): ConePipeline {
 	let disposed = false;
+	const coordinator = new ReplayCoordinator(async (data: { input: ConePipelineInput, gpuEngine: ConeGpuEngine | null }) => {
+		return executeRun(data.input, data.gpuEngine);
+	});
 	let cachedState: CachedConeState | null = null;
 	let cachedGpuEngine: ConeGpuEngine | null = null;
 	let cachedIntersectionSignature: string | null = null;
@@ -267,6 +271,13 @@ export function createConePipeline(): ConePipeline {
 	async function run(
 		input: ConePipelineInput,
 		gpuEngine?: ConeGpuEngine | null,
+	): Promise<ConePipelineOutput> {
+		return coordinator.request({ input, gpuEngine: gpuEngine ?? null });
+	}
+
+	async function executeRun(
+		input: ConePipelineInput,
+		gpuEngine: ConeGpuEngine | null,
 	): Promise<ConePipelineOutput> {
 		if (disposed) {
 			return { kind: 'float32', finalConeGeometry: new Float32Array(0), finalConeUvs: new Float32Array(0) };

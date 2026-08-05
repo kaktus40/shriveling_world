@@ -1,0 +1,8 @@
+		// Context owns no persistent GPU resources; dispatch allocates per replay.
+	}
+
+	async dispatch(context: CurveComputeContext, input: CurveComputeDispatchInput): Promise<Float32Array> {
+		return this.coordinator.request({ context, input });
+	}
+
+	private async executeDispatch(context: CurveComputeContext, input: CurveComputeDispatchInput): Promise<Float32Array> {

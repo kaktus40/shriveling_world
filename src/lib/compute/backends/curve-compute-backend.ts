@@ -4,6 +4,8 @@ import { Constants } from '@babylonjs/core/Engines/constants';
 import type { WebGPUEngine } from '@babylonjs/core/Engines/webgpuEngine';
 import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
 import type { ComputeBindingMapping } from '@babylonjs/core/Engines/Extensions/engine.computeShader.pure';
+import { ReplayCoordinator } from '$lib/compute/core/replay-coordinator';
+import { WGPU_CONTRACTS } from '../gpu/manifests';
 import type { PreparedDatasetWithTimeline } from '$lib/domain/data';
 import type { AnnualCurveCacheEntry } from '$lib/domain/precompute';
 import { buildCurveUniformBlock } from '$lib/compute/shared/final-curve-geometry';
@@ -218,9 +220,9 @@ export class WebGpuCurveComputeBackend implements CurveComputeKernel {
 			name: 'final-curves',
 			wgsl: [sharedProjectionWebGpuShaderSource, curveFinalWebGpuShaderSource].join('\n'),
 			bindingsMapping: {
-				curve_controls: { group: 0, binding: 0 },
-				uniforms: { group: 0, binding: 1 },
-				output_positions: { group: 0, binding: 2 },
+				curve_controls: { group: 0, binding: WGPU_CONTRACTS.FINAL_CURVES.curve_controls },
+				uniforms: { group: 0, binding: WGPU_CONTRACTS.FINAL_CURVES.uniforms },
+				output_positions: { group: 0, binding: WGPU_CONTRACTS.FINAL_CURVES.output_positions },
 			},
 		});
 
@@ -305,6 +307,10 @@ export class WebGl2CurveComputeBackend implements CurveComputeKernel {
 	}
 
 	async dispatch(context: CurveComputeContext, input: CurveComputeDispatchInput): Promise<Float32Array> {
+		return this.coordinator.request({ context, input });
+	}
+
+	private async executeDispatch(context: CurveComputeContext, input: CurveComputeDispatchInput): Promise<Float32Array> {
 		const gl = this.gl;
 		const pointsPerCurve = Math.max(5, Math.min(360, Math.round(input.pointsPerCurve)));
 		const totalSamples = context.curveCount * pointsPerCurve;
