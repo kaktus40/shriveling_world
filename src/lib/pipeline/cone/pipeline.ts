@@ -4,6 +4,7 @@ import type { ConeGpuConeIntersectionsOutput, ConeGpuEngine, ConeGpuRawConesOutp
 import type { CombinedRawFinalInputUniforms } from '$lib/compute/shared/final-cone-geometry';
 import type { ConePipelineInput, ConePipelineOutput, ConePipeline } from './types';
 import { AnnualCacheManager, type DatasetComputeContext } from '$lib/domain/pipeline';
+import { PipelineEventBus } from '$lib/application/app/pipeline-event-bus';
 
 // ── GPU geometry computation (T3: unified final-cones path) ───────────────
 
@@ -65,7 +66,7 @@ async function computeConesGeometry(
 
 // ── Pipeline factory ───────────────────────────────────────────────────────
 
-export function createConePipeline(): ConePipeline {
+export function createConePipeline(eventBus?: PipelineEventBus): ConePipeline {
 	let disposed = false;
 	const coordinator = new ReplayCoordinator(async (data: { input: ConePipelineInput, gpuEngine: ConeGpuEngine | null, ctx: DatasetComputeContext }) => {
 		return executeRun(data.input, data.gpuEngine, data.ctx);
@@ -171,6 +172,7 @@ export function createConePipeline(): ConePipeline {
 		const rawConesWasCached = rawConesCache.has(year);
 		if (!rawConesWasCached) {
 			input.onRawConesPendingChange?.(true);
+			eventBus?.emit({ type: 'raw-cones-pending', pending: true });
 		}
 		let rawCones: ConeGpuRawConesOutput;
 		try {
@@ -178,6 +180,7 @@ export function createConePipeline(): ConePipeline {
 		} finally {
 			if (!rawConesWasCached) {
 				input.onRawConesPendingChange?.(false);
+				eventBus?.emit({ type: 'raw-cones-pending', pending: false });
 			}
 		}
 		if (disposed) {
@@ -202,6 +205,7 @@ export function createConePipeline(): ConePipeline {
 			rawCones,
 		);
 
+		eventBus?.emit({ type: 'replay-settled' });
 		return result;
 	}
 
