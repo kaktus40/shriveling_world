@@ -725,17 +725,17 @@
 				resetDatasetScopedLayers();
 			}
 			if (activeKernel) {
+				// Phase 1: Charger les contours pays en buffer GPU (nécessaire pour tPays)
+				await buildOrRefreshCountryLayer(currentDataset, forceRebuild);
+				// Phase 2: Lancer cônes et courbes en parallèle (tPays peut maintenant s'exécuter)
 				await Promise.all([
-					buildOrRefreshCountryLayer(currentDataset, forceRebuild),
 					buildOrRefreshConeLayer(),
 					buildOrRefreshCurveLayer(),
 				]);
 			} else {
 				renderedCountryDatasetRef = currentDataset;
-				await Promise.all([
-					buildOrRefreshConeLayer(),
-					buildOrRefreshCurveLayer(),
-				]);
+				await buildOrRefreshConeLayer();
+				await buildOrRefreshCurveLayer();
 			}
 		} finally {
 			viewportSyncInFlight = false;
@@ -761,8 +761,10 @@
 		}
 
 		if (boundary.reason === 'projection') {
+			// Phase 1: Les contours pays sont déjà en buffer GPU, pas besoin de rebuild
+			await buildOrRefreshCountryLayer(dataset, false);
+			// Phase 2: Cônes et courbes en parallèle
 			await Promise.all([
-				buildOrRefreshCountryLayer(dataset, false),
 				buildOrRefreshConeLayer(),
 				buildOrRefreshCurveLayer(),
 			]);
