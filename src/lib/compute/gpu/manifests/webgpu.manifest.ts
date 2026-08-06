@@ -15,8 +15,8 @@ export const WGPU_CONTRACTS = {
     uniforms: 0,
     city_matrices: 1,
     city_links: 2,
-    city_prev_link_index: 3,
-    city_next_link_index: 4,
+    city_prev_link_index_by_sample: 3,
+    city_next_link_index_by_sample: 4,
     raw_rim_ecef: 5,
   },
   CONE_INTERSECTIONS: {
@@ -42,9 +42,8 @@ export const WGPU_CONTRACTS = {
     output_positions: 2,
   },
   FINAL_COUNTRIES: {
-    city_matrices: 0,
-    projection_settings: 1,
-    terrain_map: 2,
-    output_geometry: 3,
+    input_vertices: 0,
+    uniforms: 1,
+    output_vertices: 2,
   }
 } as const;
