@@ -5,14 +5,11 @@ import { fileURLToPath } from 'node:url';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, '..');
 const KERNELS_DIR = resolve(ROOT, 'src', 'lib', 'compute', 'kernels');
+const BACKENDS_DIR = resolve(ROOT, 'src', 'lib', 'compute', 'backends');
 const MANIFESTS_DIR = resolve(ROOT, 'src', 'lib', 'compute', 'gpu', 'manifests');
 
 // ─── Résolution des concaténations de shaders ───────────────────────────────
 
-/** 
- * Résout un nom de fichier WGSL en tenant compte des concaténations.
- * Ex: "final-cones" = "shared/projection/webgpu.wgsl" + "final-cones/webgpu.wgsl"
- */
 const WGSL_CONCAT_MAP: Record<string, string[]> = {
   'final-cones': ['shared/projection/webgpu.wgsl', 'final-cones/webgpu.wgsl'],
   'final-countries': ['shared/projection/webgpu.wgsl', 'final-countries/webgpu.wgsl'],
@@ -29,6 +26,16 @@ const PIPELINE_TO_KERNEL_MAP: Record<string, string> = {
   final_countries: 'final-countries',
 };
 
+const BACKEND_FILE_MAP: Record<string, string> = {
+  tpays_ray_cast: 'webgpu-cone.ts',
+  static_town: 'webgpu-cone.ts',
+  raw_cones: 'webgl2-cone.ts',
+  cone_intersections: 'webgl2-cone.ts',
+  final_cones: 'webgl2-cone.ts',
+  final_curves: 'curve-compute-backend.ts',
+  final_countries: 'webgl2-backend.ts',
+};
+
 function resolveWgslSource(pipelineName: string): string {
   const kernelDir = PIPELINE_TO_KERNEL_MAP[pipelineName] ?? pipelineName;
   const parts = WGSL_CONCAT_MAP[pipelineName] ?? [`${kernelDir}/webgpu.wgsl`];
@@ -38,6 +45,14 @@ function resolveWgslSource(pipelineName: string): string {
 function resolveGlslSource(pipelineName: string): string {
   const kernelDir = PIPELINE_TO_KERNEL_MAP[pipelineName] ?? pipelineName;
   const path = resolve(KERNELS_DIR, kernelDir, 'webgl2.vert');
+  if (!existsSync(path)) return '';
+  return readFileSync(path, 'utf-8');
+}
+
+function resolveBackendSource(pipelineName: string): string {
+  const fileName = BACKEND_FILE_MAP[pipelineName];
+  if (!fileName) return '';
+  const path = resolve(BACKENDS_DIR, fileName);
   if (!existsSync(path)) return '';
   return readFileSync(path, 'utf-8');
 }
@@ -54,18 +69,29 @@ function parseWgslBindings(source: string): Map<string, number> {
   return bindings;
 }
 
-// ─── Parsing WebGL2 (GLSL) ─────────────────────────────────────────────────
+// ─── Parsing WebGL2 (TypeScript) ───────────────────────────────────────────
 
-function parseGlslTextureUnits(source: string): Map<string, number> {
-  const regex = /uniform\s+(?:highp\s+)?(?:sampler2D|usampler2D)\s+(\w+);/g;
-  const textures = new Map<string, number>();
-  // Les unités de texture en WebGL2 sont assignées via gl.uniform1i, pas dans le shader.
-  // On ne peut pas les extraire du GLSL, on les extrait du code TS.
+/**
+ * Extrait les assignations d'unités de texture dans le code TypeScript des backends WebGL2.
+ * Pattern: gl.uniform1i(loc.u_XXX, N) après un gl.activeTexture(gl.TEXTUREN)
+ */
+function parseWebGl2TextureUnits(source: string): Map<string, number> {
+  const units = new Map<string, number>();
+
+  // Pattern 1: gl.uniform1i(loc.u_XXX, N);
+  const pattern1 = /gl\.uniform1i\(loc\.(\w+),\s*(\d+)\);/g;
   let match;
-  while ((match = regex.exec(source)) !== null) {
-    textures.set(match[1], -1); // Marqueur "inconnu", sera résolu par le manifeste
+  while ((match = pattern1.exec(source)) !== null) {
+    units.set(match[1], parseInt(match[2]));
   }
-  return textures;
+
+  // Pattern 2: gl.uniform1i(gl.getUniformLocation(program, 'u_XXX'), N);
+  const pattern2 = /gl\.uniform1i\(gl\.getUniformLocation\(program,\s*'(\w+)'\),\s*(\d+)\);/g;
+  while ((match = pattern2.exec(source)) !== null) {
+    units.set(match[1], parseInt(match[2]));
+  }
+
+  return units;
 }
 
 // ─── Parsing du manifeste (TS) ──────────────────────────────────────────────
@@ -74,7 +100,6 @@ function parseManifestFile(filePath: string): Record<string, Record<string, numb
   const source = readFileSync(filePath, 'utf-8');
   const result: Record<string, Record<string, number>> = {};
   
-  // Extraire les blocs du manifeste
   const blockRegex = /(\w+):\s*\{([^}]+)\}/g;
   let blockMatch;
   while ((blockMatch = blockRegex.exec(source)) !== null) {
@@ -103,9 +128,10 @@ interface ValidationError {
 
 function validate(): boolean {
   const wgpuManifest = parseManifestFile(resolve(MANIFESTS_DIR, 'webgpu.manifest.ts'));
+  const wgl2Manifest = parseManifestFile(resolve(MANIFESTS_DIR, 'webgl2.manifest.ts'));
   const errors: ValidationError[] = [];
 
-  // Validation WebGPU uniquement (les bindings WebGL2 sont assignés dans le code TS, pas dans le GLSL)
+  // Validation WebGPU
   for (const [pipelineName, expectedBindings] of Object.entries(wgpuManifest)) {
     const pipelineKey = pipelineName.toLowerCase();
     const wgslSource = resolveWgslSource(pipelineKey);
@@ -117,6 +143,27 @@ function validate(): boolean {
         errors.push({ pipeline: pipelineName, bindingName: name, expected, actual: null, backend: 'webgpu' });
       } else if (actual !== expected) {
         errors.push({ pipeline: pipelineName, bindingName: name, expected, actual, backend: 'webgpu' });
+      }
+    }
+  }
+
+// Validation WebGL2
+  for (const [pipelineName, expectedBindings] of Object.entries(wgl2Manifest)) {
+    if (pipelineName === 'STATIC_TOWN' || pipelineName === 'TPAYS_RAY_CAST' || pipelineName === 'FINAL_COUNTRIES') continue;
+    const pipelineKey = pipelineName.toLowerCase();
+    const backendSource = resolveBackendSource(pipelineKey);
+    if (!backendSource) continue;
+    const actualUnits = parseWebGl2TextureUnits(backendSource);
+
+    for (const [name, expected] of Object.entries(expectedBindings)) {
+      const parts = name.replace('_unit', '').split('_');
+      const camelName = parts[0] + parts.slice(1).map(p => p[0].toUpperCase() + p.slice(1)).join('');
+      const glslName = 'u_' + camelName;
+      const actual = actualUnits.get(glslName);
+      if (actual === undefined) {
+        errors.push({ pipeline: pipelineName, bindingName: name, expected, actual: null, backend: 'webgl2' });
+      } else if (actual !== expected) {
+        errors.push({ pipeline: pipelineName, bindingName: name, expected, actual, backend: 'webgl2' });
       }
     }
   }
