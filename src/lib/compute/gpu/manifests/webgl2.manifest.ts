@@ -27,7 +27,6 @@ export const WGL2_CONTRACTS = {
     curve_controls_unit: 0,
   },
   FINAL_COUNTRIES: {
-    city_matrices_unit: 0,
-    terrain_map_unit: 1,
+    input_vertices_unit: 0,
   }
 } as const;

@@ -36,6 +36,14 @@ const BACKEND_FILE_MAP: Record<string, string> = {
   final_countries: 'webgl2-backend.ts',
 };
 
+/** 
+ * Certains backends WebGL2 n'utilisent pas le préfixe "u_" pour les noms d'uniforms.
+ * On définit ici un mapping de préfixe par fichier backend.
+ */
+const BACKEND_UNIFORM_PREFIX: Record<string, string> = {
+  'webgl2-backend.ts': '',
+};
+
 function resolveWgslSource(pipelineName: string): string {
   const kernelDir = PIPELINE_TO_KERNEL_MAP[pipelineName] ?? pipelineName;
   const parts = WGSL_CONCAT_MAP[pipelineName] ?? [`${kernelDir}/webgpu.wgsl`];
@@ -149,7 +157,7 @@ function validate(): boolean {
 
 // Validation WebGL2
   for (const [pipelineName, expectedBindings] of Object.entries(wgl2Manifest)) {
-    if (pipelineName === 'STATIC_TOWN' || pipelineName === 'TPAYS_RAY_CAST' || pipelineName === 'FINAL_COUNTRIES') continue;
+    if (pipelineName === 'STATIC_TOWN' || pipelineName === 'TPAYS_RAY_CAST') continue;
     const pipelineKey = pipelineName.toLowerCase();
     const backendSource = resolveBackendSource(pipelineKey);
     if (!backendSource) continue;
@@ -158,7 +166,8 @@ function validate(): boolean {
     for (const [name, expected] of Object.entries(expectedBindings)) {
       const parts = name.replace('_unit', '').split('_');
       const camelName = parts[0] + parts.slice(1).map(p => p[0].toUpperCase() + p.slice(1)).join('');
-      const glslName = 'u_' + camelName;
+      const prefix = BACKEND_UNIFORM_PREFIX[BACKEND_FILE_MAP[pipelineKey] ?? ''] ?? 'u_';
+      const glslName = prefix + camelName;
       const actual = actualUnits.get(glslName);
       if (actual === undefined) {
         errors.push({ pipeline: pipelineName, bindingName: name, expected, actual: null, backend: 'webgl2' });
