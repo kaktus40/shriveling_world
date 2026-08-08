@@ -1,0 +1,18 @@
+{
+  "compilerOptions": {
+    "lib": ["dom", "dom.iterable", "esnext"],
+    "target": "ES2024",
+    "module": "ES2024",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "strict": true,
+    "jsx": "react-jsx",
+    "skipLibCheck": true,
+    "types": ["@types/deno"]
+  },
+  "imports": {
+    "$lib/": "./src/lib/"
+  },
+  "unstable": ["webgpu"],
+  "tasks": {}
+}
