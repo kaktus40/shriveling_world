@@ -20,11 +20,10 @@ struct CombinedRawFinalUniforms {
 
 @group(0) @binding(0) var<storage, read> uniforms: CombinedRawFinalUniforms;
 @group(0) @binding(1) var<storage, read> city_matrices: array<vec4<f32>>;
-@group(0) @binding(2) var<storage, read> raw_rim_ecef: array<vec4<f32>>;
+@group(0) @binding(2) var<storage, read> fused_cones: array<vec4<f32>>;
 @group(0) @binding(3) var<storage, read> t_pays: array<f32>;
-@group(0) @binding(4) var<storage, read> t_cones: array<f32>;
-@group(0) @binding(5) var<storage, read_write> output_geometry: array<vec4<f32>>;
-@group(0) @binding(6) var<storage, read_write> output_uvs: array<f32>;
+@group(0) @binding(4) var<storage, read_write> output_geometry: array<vec4<f32>>;
+@group(0) @binding(5) var<storage, read_write> output_uvs: array<f32>;
 
 fn ecef_to_uv(x: f32, y: f32, z: f32) -> vec2<f32> {
 	let radius = sqrt(x * x + y * y + z * z);
@@ -63,14 +62,15 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 	let user_scale = uniforms.cone_params.y;
 	let earth_radius = uniforms.cone_params.z;
 
-	// (a) Read raw rim and compute direction from the max-length raw cone
-	let raw_rim = raw_rim_ecef[global_id.x].xyz;
+	// (a) Read fused rim and compute direction from the max-length raw cone
+	let fused_ray = fused_cones[global_id.x];
+	let raw_rim = fused_ray.xyz;
 	let summit = read_city_summit(city_index);
 	let direction = normalize(raw_rim - summit);
 
 	// (b) Restriction effective — sentinelles écartées par min()
 	let t_pays_ray = t_pays[global_id.x];
-	let t_cones_ray = t_cones[global_id.x];
+	let t_cones_ray = fused_ray.w;
 
 	var t_effectif = cone_length_meters;
 	if (restriction_mode == 1u) {

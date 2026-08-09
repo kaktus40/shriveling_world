@@ -14,5 +14,7 @@
     "$lib/": "./src/lib/"
   },
   "unstable": ["webgpu"],
-  "tasks": {}
+  "tasks": {
+    "benchmark:cones": "deno run --allow-all tests/e2e/benchmarks/phase2-synthetic-cone-deno-bench.ts"
+  }
 }

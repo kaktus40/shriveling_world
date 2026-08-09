@@ -23,6 +23,8 @@
 		"benchmark:gpu": "xvfb-run -a playwright test --config ./playwright.gpu.config.ts",
 		"benchmark:phase2:parity": "RUN_PHASE2_SYNTHETIC_BENCHMARK=1 xvfb-run -a playwright test --config ./playwright.benchmark.config.ts tests/e2e/benchmarks/phase2-synthetic-cone-parity-benchmark.spec.ts",
 		"benchmark:phase2:performance": "RUN_PHASE2_SYNTHETIC_BENCHMARK=1 xvfb-run -a playwright test --config ./playwright.benchmark.config.ts tests/e2e/benchmarks/phase2-synthetic-cone-performance-benchmark.spec.ts",
+		"benchmark:phase2:performance:gpu": "VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/nvidia_icd.json RUN_PHASE2_SYNTHETIC_BENCHMARK=1 PLAYWRIGHT_GPU_BENCHMARK=1 prime-run playwright test --config ./playwright.benchmark.config.ts tests/e2e/benchmarks/phase2-synthetic-cone-performance-benchmark.spec.ts",
+		"benchmark:phase2:parity:gpu": "VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/nvidia_icd.json RUN_PHASE2_SYNTHETIC_BENCHMARK=1 PLAYWRIGHT_GPU_BENCHMARK=1 prime-run playwright test --config ./playwright.benchmark.config.ts tests/e2e/benchmarks/phase2-synthetic-cone-parity-benchmark.spec.ts",
 		"benchmark:phase2:all": "npm run benchmark:phase2:parity && npm run benchmark:phase2:performance",
 		"benchmark:curve-year-replay": "RUN_CURVE_YEAR_BENCHMARK=1 xvfb-run -a playwright test --config ./playwright.benchmark.config.ts tests/e2e/benchmarks/curve-year-replay-benchmark.spec.ts",
 		"benchmark:static-town-selection": "RUN_STATIC_TOWN_SELECTION_BENCHMARK=1 xvfb-run -a playwright test --config ./playwright.benchmark.config.ts tests/e2e/benchmarks/static-town-selection-benchmark.spec.ts",

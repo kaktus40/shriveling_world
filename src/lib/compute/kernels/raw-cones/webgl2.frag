@@ -7,8 +7,7 @@ precision highp usampler2D;
 
 uniform sampler2D u_cityMatrices;
 uniform sampler2D u_cityLinks;
-uniform usampler2D u_cityPrevLinkIndexBySample;
-uniform usampler2D u_cityNextLinkIndexBySample;
+uniform usampler2D u_cityLinkRanges;
 uniform vec4 u_uniforms;
 uniform vec4 u_coneParams;
 
@@ -20,15 +19,15 @@ vec3 readCitySummit(int cityIndex) {
 }
 
 float readCityLinkAzimuth(int linkIndex) {
-	return texelFetch(u_cityLinks, ivec2(linkIndex * 2, 0), 0).r;
+	return texelFetch(u_cityLinks, ivec2(linkIndex, 0), 0).r;
 }
 
-uint readCityPrevLinkIndex(int cityIndex, int sampleIndex) {
-	return texelFetch(u_cityPrevLinkIndexBySample, ivec2(sampleIndex, cityIndex), 0).r;
+float readCityLinkAlpha(int linkIndex) {
+	return texelFetch(u_cityLinks, ivec2(linkIndex, 0), 0).g;
 }
 
-uint readCityNextLinkIndex(int cityIndex, int sampleIndex) {
-	return texelFetch(u_cityNextLinkIndexBySample, ivec2(sampleIndex, cityIndex), 0).r;
+uvec2 readCityLinkRange(int cityIndex) {
+	return texelFetch(u_cityLinkRanges, ivec2(cityIndex, 0), 0).rg;
 }
 
 float positiveMod(float value, float modulus) {
@@ -57,33 +56,60 @@ vec3 buildRawConeLocalNedDirection(float azimuthRadians, float alphaRadians, flo
 }
 
 float selectConeAlpha(int cityIndex, int sampleIndex, float azimuthRadians, float roadAlpha, float attenuationRadians) {
-	uint prevLinkIndex = readCityPrevLinkIndex(cityIndex, sampleIndex);
-	uint nextLinkIndex = readCityNextLinkIndex(cityIndex, sampleIndex);
-	if (prevLinkIndex == 0xffffffffu || nextLinkIndex == 0xffffffffu) {
+	uvec2 range = readCityLinkRange(cityIndex);
+	uint linkOffset = range.x;
+	uint linkCount = range.y;
+	if (linkCount == 0u) {
 		return roadAlpha;
 	}
 
-float prevLink = readCityLinkAzimuth(int(prevLinkIndex));
-float nextLink = readCityLinkAzimuth(int(nextLinkIndex));
+	uint endIndex = linkOffset + linkCount;
+	uint lowerIndex = linkOffset;
+	uint upperIndex = endIndex;
+	while (lowerIndex < upperIndex) {
+		uint middleIndex = (lowerIndex + upperIndex) / 2u;
+		if (readCityLinkAzimuth(int(middleIndex)) < azimuthRadians) {
+			lowerIndex = middleIndex + 1u;
+		} else {
+			upperIndex = middleIndex;
+		}
+	}
+
+	uint nextLinkIndex = lowerIndex < endIndex ? lowerIndex : linkOffset;
+	uint prevLinkIndex = lowerIndex > linkOffset ? lowerIndex - 1u : endIndex - 1u;
+	if (readCityLinkAzimuth(int(nextLinkIndex)) == azimuthRadians) {
+		prevLinkIndex = nextLinkIndex;
+	} else {
+		while (prevLinkIndex > linkOffset
+			&& readCityLinkAzimuth(int(prevLinkIndex)) == readCityLinkAzimuth(int(prevLinkIndex - 1u))) {
+			prevLinkIndex -= 1u;
+		}
+	}
+
+	float prevAzimuth = readCityLinkAzimuth(int(prevLinkIndex));
+	float prevAlpha = readCityLinkAlpha(int(prevLinkIndex));
+	float nextAzimuth = readCityLinkAzimuth(int(nextLinkIndex));
+	float nextAlpha = readCityLinkAlpha(int(nextLinkIndex));
 
 	float infAzimuth = azimuthRadians - TWO_PI;
-float infAlpha = roadAlpha;
+	float infAlpha = prevAlpha;
 	float supAzimuth = azimuthRadians + TWO_PI;
-float supAlpha = roadAlpha;
+	float supAlpha = nextAlpha;
 	float deltaInf = TWO_PI;
 	float deltaSup = TWO_PI;
 
-  float prevDistance = positiveMod(azimuthRadians - prevLink, TWO_PI);
+	float prevDistance = positiveMod(azimuthRadians - prevAzimuth, TWO_PI);
 	if (prevDistance < deltaInf) {
 		deltaInf = prevDistance;
 		infAzimuth = azimuthRadians - prevDistance;
-        infAlpha = roadAlpha;
+		infAlpha = prevAlpha;
 	}
-  float nextDistance = positiveMod(nextLink - azimuthRadians, TWO_PI);
+
+	float nextDistance = positiveMod(nextAzimuth - azimuthRadians, TWO_PI);
 	if (nextDistance < deltaSup) {
 		deltaSup = nextDistance;
 		supAzimuth = azimuthRadians + nextDistance;
-        supAlpha = roadAlpha;
+		supAlpha = nextAlpha;
 	}
 
 	if (deltaInf > attenuationRadians) {

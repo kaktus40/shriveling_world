@@ -1,94 +1,174 @@
-import { UNUSED_INDEX, type AnnualEdgeConeSamples, type DynamicTownLinkLookupTables, type DynamicTownPrecompute } from './types';
+import type { AnnualEdgeConeSamples } from './types';
+import { buildCityLinkRanges } from './origin-link-buffers';
 
 const TWO_PI = Math.PI * 2;
+const TWO_PI_F32 = Math.fround(TWO_PI);
+const EPSILON_F32 = Math.fround(1e-6);
 
-function positiveMod(value: number, modulus: number): number {
-	const remainder = value % modulus;
-	return remainder < 0 ? remainder + modulus : remainder;
+/** Per-city link buffers sorted by azimuth, matching the raw-cones GPU contract. */
+export interface SortedCityLinks {
+	readonly terrestrialLinks: Float32Array;
+	readonly cityLinkRanges: Uint32Array;
 }
 
-function computeLinkLookupTables(
-	cityLinkRanges: Uint32Array,
-	terrestrialLinks: Float32Array,
-	azimuthSampleCount: number,
-): DynamicTownLinkLookupTables {
-	if (!Number.isSafeInteger(azimuthSampleCount) || azimuthSampleCount < 3) {
-		throw new RangeError('azimuthSampleCount must be a safe integer greater than or equal to 3');
+function positiveModF32(value: number, modulus: number): number {
+	let r = Math.fround(value % modulus);
+	if (r < 0) {
+		r = Math.fround(r + modulus);
 	}
+	return r;
+}
 
+function smoothstep01F32(value: number): number {
+	return Math.fround(Math.fround(Math.fround(value * value) * Math.fround(3.0 - 2.0 * value)));
+}
+
+function sampleAzimuthRadiansF32(sampleIndex: number, azimuthSampleCount: number): number {
+	return Math.fround(Math.fround(Math.fround(sampleIndex) * TWO_PI_F32) / Math.fround(azimuthSampleCount));
+}
+
+/** Sorts each city's link slice by azimuth (stable) in a fresh copy. */
+export function sortCityLinksByAzimuth(
+	terrestrialLinks: Float32Array,
+	cityLinkRanges: Uint32Array,
+): SortedCityLinks {
 	const cityCount = Math.floor(cityLinkRanges.length / 2);
-	const cityPrevLinkIndexBySample = new Uint32Array(cityCount * azimuthSampleCount).fill(UNUSED_INDEX);
-	const cityNextLinkIndexBySample = new Uint32Array(cityCount * azimuthSampleCount).fill(UNUSED_INDEX);
+	const sortedLinks = new Float32Array(terrestrialLinks);
+	const sortedRanges = new Uint32Array(cityLinkRanges.length);
 
 	for (let cityIndex = 0; cityIndex < cityCount; cityIndex += 1) {
-		const linkOffset = cityLinkRanges[cityIndex * 2] ?? 0;
-		const linkCount = cityLinkRanges[cityIndex * 2 + 1] ?? 0;
-		if (linkCount === 0) continue;
-		for (let sampleIndex = 0; sampleIndex < azimuthSampleCount; sampleIndex += 1) {
-			const azimuthRadians = Math.fround((sampleIndex * TWO_PI) / azimuthSampleCount);
-			let previousLinkIndex = UNUSED_INDEX;
-			let nextLinkIndex = UNUSED_INDEX;
-			let previousDistance = TWO_PI;
-			let nextDistance = TWO_PI;
+		const offset = cityLinkRanges[cityIndex * 2] ?? 0;
+		const count = cityLinkRanges[cityIndex * 2 + 1] ?? 0;
+		sortedRanges[cityIndex * 2] = offset;
+		sortedRanges[cityIndex * 2 + 1] = count;
+		if (count <= 1) continue;
 
-			for (let localLinkIndex = 0; localLinkIndex < linkCount; localLinkIndex += 1) {
-				const absoluteLinkIndex = linkOffset + localLinkIndex;
-				const linkAzimuthRadians = terrestrialLinks[absoluteLinkIndex * 2] ?? 0;
-				const backwardDistance = positiveMod(azimuthRadians - linkAzimuthRadians, TWO_PI);
-				if (backwardDistance < previousDistance) {
-					previousDistance = backwardDistance;
-					previousLinkIndex = absoluteLinkIndex;
-				}
+		const localIndexes = new Uint32Array(count);
+		for (let local = 0; local < count; local += 1) {
+			localIndexes[local] = local;
+		}
+		localIndexes.sort((left, right) => {
+			const leftAzimuth = sortedLinks[(offset + left) * 2] ?? 0;
+			const rightAzimuth = sortedLinks[(offset + right) * 2] ?? 0;
+			return leftAzimuth - rightAzimuth;
+		});
 
-				const forwardDistance = positiveMod(linkAzimuthRadians - azimuthRadians, TWO_PI);
-				if (forwardDistance < nextDistance) {
-					nextDistance = forwardDistance;
-					nextLinkIndex = absoluteLinkIndex;
-				}
-			}
-
-			const sampleOffset = cityIndex * azimuthSampleCount + sampleIndex;
-			cityPrevLinkIndexBySample[sampleOffset] = previousLinkIndex;
-			cityNextLinkIndexBySample[sampleOffset] = nextLinkIndex;
+		const orderedAzimuths = new Float32Array(count);
+		const orderedAlphas = new Float32Array(count);
+		for (let position = 0; position < count; position += 1) {
+			const local = localIndexes[position] ?? 0;
+			orderedAzimuths[position] = sortedLinks[(offset + local) * 2] ?? 0;
+			orderedAlphas[position] = sortedLinks[(offset + local) * 2 + 1] ?? 0;
+		}
+		for (let position = 0; position < count; position += 1) {
+			sortedLinks[(offset + position) * 2] = orderedAzimuths[position] ?? 0;
+			sortedLinks[(offset + position) * 2 + 1] = orderedAlphas[position] ?? 0;
 		}
 	}
 
-	return {
-		cityPrevLinkIndexBySample,
-		cityNextLinkIndexBySample,
-	};
+	return { terrestrialLinks: sortedLinks, cityLinkRanges: sortedRanges };
 }
 
-/** Builds per-sample prev/next link indices for a city's link ring. */
-export function computeDynamicTownLinkLookupTables(
-	dynamicTown: Pick<DynamicTownPrecompute, 'cityLinkRanges' | 'terrestrialLinks'>,
-	azimuthSampleCount: number,
-): DynamicTownLinkLookupTables {
-	return computeLinkLookupTables(
-		dynamicTown.cityLinkRanges,
-		dynamicTown.terrestrialLinks,
-		azimuthSampleCount,
-	);
-}
-
-/** Builds per-sample prev/next link indices from annual cone edge samples. */
-export function computeAnnualEdgeConeLookupTables(
+/** Packs annual cone edge samples into per-city sorted link buffers. */
+export function buildAnnualSortedConeLinks(
 	annualConeSamples: AnnualEdgeConeSamples,
-	azimuthSampleCount: number,
-): DynamicTownLinkLookupTables {
-	const cityLinkRanges = new Uint32Array(annualConeSamples.cityEdgeOffsets.length * 2);
-	for (let cityIndex = 0; cityIndex < annualConeSamples.cityEdgeOffsets.length; cityIndex += 1) {
-		cityLinkRanges[cityIndex * 2] = annualConeSamples.cityEdgeOffsets[cityIndex] ?? 0;
-		cityLinkRanges[cityIndex * 2 + 1] = annualConeSamples.cityEdgeCounts[cityIndex] ?? 0;
-	}
-	const terrestrialLinks = new Float32Array(annualConeSamples.edgeAzimuthRadians.length * 2);
-	for (let linkIndex = 0; linkIndex < annualConeSamples.edgeAzimuthRadians.length; linkIndex += 1) {
+	fallbackAlpha: number,
+): SortedCityLinks {
+	const linkCount = annualConeSamples.edgeAzimuthRadians.length;
+	const terrestrialLinks = new Float32Array(linkCount * 2);
+	for (let linkIndex = 0; linkIndex < linkCount; linkIndex += 1) {
 		terrestrialLinks[linkIndex * 2] = annualConeSamples.edgeAzimuthRadians[linkIndex] ?? 0;
-		terrestrialLinks[linkIndex * 2 + 1] = annualConeSamples.edgeAlphaRadians[linkIndex] ?? 0;
+		terrestrialLinks[linkIndex * 2 + 1] = annualConeSamples.edgeAlphaRadians[linkIndex] ?? fallbackAlpha;
 	}
-	return computeLinkLookupTables(
-		cityLinkRanges,
-		terrestrialLinks,
-		azimuthSampleCount,
-	);
+	const cityLinkRanges = buildCityLinkRanges(annualConeSamples.cityEdgeOffsets, annualConeSamples.cityEdgeCounts);
+	return sortCityLinksByAzimuth(terrestrialLinks, cityLinkRanges);
+}
+
+export interface SelectConeAlphaRadiansOptions {
+	readonly sortedLinks: Float32Array;
+	readonly cityLinkRanges: Uint32Array;
+	readonly cityIndex: number;
+	readonly sampleIndex: number;
+	readonly azimuthSampleCount: number;
+	readonly roadAlpha: number;
+	readonly attenuationRadians: number;
+}
+
+/**
+ * Pure-f32 CPU mirror of the raw-cones `select_cone_alpha` kernel:
+ * binary search over each city's sorted link slice then smoothstep interpolation
+ * between the previous and next link alphas (see kernels/raw-cones/*).
+ */
+export function selectConeAlphaRadians(options: SelectConeAlphaRadiansOptions): number {
+	const { sortedLinks, cityLinkRanges, cityIndex, sampleIndex, azimuthSampleCount, roadAlpha, attenuationRadians } = options;
+	const rangeBase = cityIndex * 2;
+	const linkOffset = cityLinkRanges[rangeBase] ?? 0;
+	const linkCount = cityLinkRanges[rangeBase + 1] ?? 0;
+	if (linkCount === 0) {
+		return roadAlpha;
+	}
+
+	const azimuthRadians = sampleAzimuthRadiansF32(sampleIndex, azimuthSampleCount);
+	const endIndex = linkOffset + linkCount;
+	let lowerIndex = linkOffset;
+	let upperIndex = endIndex;
+	while (lowerIndex < upperIndex) {
+		const middleIndex = (lowerIndex + upperIndex) >>> 1;
+		if ((sortedLinks[middleIndex * 2] ?? 0) < azimuthRadians) {
+			lowerIndex = middleIndex + 1;
+		} else {
+			upperIndex = middleIndex;
+		}
+	}
+
+	let nextLinkIndex = lowerIndex < endIndex ? lowerIndex : linkOffset;
+	let prevLinkIndex = lowerIndex > linkOffset ? lowerIndex - 1 : endIndex - 1;
+	if ((sortedLinks[nextLinkIndex * 2] ?? 0) === azimuthRadians) {
+		prevLinkIndex = nextLinkIndex;
+	} else {
+		while (
+			prevLinkIndex > linkOffset
+			&& (sortedLinks[prevLinkIndex * 2] ?? 0) === (sortedLinks[(prevLinkIndex - 1) * 2] ?? 0)
+		) {
+			prevLinkIndex -= 1;
+		}
+	}
+
+	const prevAzimuth = sortedLinks[prevLinkIndex * 2] ?? 0;
+	const prevAlpha = sortedLinks[prevLinkIndex * 2 + 1] ?? 0;
+	const nextAzimuth = sortedLinks[nextLinkIndex * 2] ?? 0;
+	const nextAlpha = sortedLinks[nextLinkIndex * 2 + 1] ?? 0;
+
+	let infAzimuth = Math.fround(azimuthRadians - TWO_PI_F32);
+	let infAlpha = prevAlpha;
+	let supAzimuth = Math.fround(azimuthRadians + TWO_PI_F32);
+	let supAlpha = nextAlpha;
+	let deltaInf = TWO_PI_F32;
+	let deltaSup = TWO_PI_F32;
+
+	const prevDistance = positiveModF32(azimuthRadians - prevAzimuth, TWO_PI_F32);
+	if (prevDistance < deltaInf) {
+		deltaInf = prevDistance;
+		infAzimuth = Math.fround(azimuthRadians - prevDistance);
+		infAlpha = prevAlpha;
+	}
+	const nextDistance = positiveModF32(nextAzimuth - azimuthRadians, TWO_PI_F32);
+	if (nextDistance < deltaSup) {
+		deltaSup = nextDistance;
+		supAzimuth = Math.fround(azimuthRadians + nextDistance);
+		supAlpha = nextAlpha;
+	}
+	if (deltaInf > attenuationRadians) {
+		infAzimuth = Math.fround(azimuthRadians - attenuationRadians);
+		infAlpha = roadAlpha;
+	}
+	if (deltaSup > attenuationRadians) {
+		supAzimuth = Math.fround(azimuthRadians + attenuationRadians);
+		supAlpha = roadAlpha;
+	}
+
+	const denominator = Math.max(Math.fround(supAzimuth - infAzimuth), EPSILON_F32);
+	const tau = Math.fround(Math.fround(azimuthRadians - infAzimuth) / denominator);
+	const clamped = Math.min(Math.max(tau, 0), 1);
+	return Math.fround(infAlpha + Math.fround(smoothstep01F32(clamped) * Math.fround(supAlpha - infAlpha)));
 }

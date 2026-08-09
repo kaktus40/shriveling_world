@@ -10,6 +10,7 @@ This folder contains implementation lots, delivery plans, and acceptance checkli
 ## Active Lots
 
 - [Lot T — Cone Pipeline Rewrite](lot-t-cone-pipeline-rewrite.md)
+- [Lot AA — Timers GPU honnêtes + performance backend WebGPU](lot-aa-gpu-timing-and-webgpu-backend-perf.md)
 
 ## Historical / Completed Lots
 

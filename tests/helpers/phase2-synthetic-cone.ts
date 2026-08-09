@@ -5,7 +5,7 @@ export const RESTRICTION_MODES = ['raw', 'country-only', 'cones-only', 'country-
 export type ProfileName = typeof PROFILE_NAMES[number];
 export type AlgorithmName = typeof ALGORITHM_NAMES[number];
 export type RestrictionMode = typeof RESTRICTION_MODES[number];
-export type StageName = 'pipeline-prepare' | 'alpha-precompute' | 'raw-cones' | 'intersections' | 'final-cones' | 'total';
+export type StageName = 'pipeline-prepare' | 'alpha-precompute' | 'fused-cones' | 'final-cones' | 'total';
 
 export interface MemorySample {
 	readonly startBytes: number;
@@ -17,8 +17,7 @@ export interface MemorySample {
 export interface StageDurations {
 	readonly pipelinePrepareMs: number;
 	readonly alphaPrecomputeMs: number;
-	readonly rawConesMs: number;
-	readonly intersectionsMs: number;
+	readonly fusedConesMs: number;
 	readonly finalConesMs: number;
 	readonly totalMs: number;
 }
@@ -31,14 +30,12 @@ export interface RunSample {
 	readonly algorithm: AlgorithmName;
 	readonly stabilityLimit: number;
 	readonly stageDurations: StageDurations;
-	readonly rawConeCount: number;
-	readonly intersectionCount: number;
+	readonly fusedConesCount: number;
 	readonly finalGeometryCount: number;
-	readonly testedFaceCountMean: number;
 	readonly descriptorBuildFloat32Ms?: number;
 	readonly descriptorBuildNativeMs?: number;
 	readonly finalConesNativeMs?: number;
-	readonly gpuTimings?: { readonly rawConesGpuMs: number; readonly intersectionsGpuMs: number; readonly finalConesGpuMs: number };
+	readonly gpuTimings?: { readonly fusedConesGpuMs: number; readonly finalConesGpuMs: number };
 	readonly memory: MemorySample;
 }
 
@@ -53,7 +50,7 @@ export interface DiffStats {
 
 export interface ComparisonSample {
 	readonly kind: 'profile' | 'algorithm';
-	readonly stage: 'raw-cones' | 'intersections' | 'intersections-debug-neighbor' | 'intersections-debug-face' | 'intersections-debug-tested' | 'final-cones';
+	readonly stage: 'fused-cones' | 'intersections-debug-neighbor' | 'intersections-debug-face' | 'intersections-debug-tested' | 'final-cones';
 	readonly year: number;
 	readonly coneLengthMeters: number;
 	readonly restrictionMode: RestrictionMode;
@@ -93,7 +90,7 @@ export interface DurationMeasurement {
 
 export interface AggregateComparisonRow {
 	readonly kind: 'profile' | 'algorithm';
-	readonly stage: 'raw-cones' | 'intersections' | 'intersections-debug-neighbor' | 'intersections-debug-face' | 'intersections-debug-tested' | 'final-cones';
+	readonly stage: 'fused-cones' | 'intersections-debug-neighbor' | 'intersections-debug-face' | 'intersections-debug-tested' | 'final-cones';
 	readonly restrictionMode: RestrictionMode;
 	readonly profile: ProfileName;
 	readonly otherProfile: ProfileName;
@@ -375,14 +372,14 @@ export function renderMarkdownReport(report: BenchmarkReport): string {
 	}
 
 	lines.push('## Raw Samples', '');
-	lines.push('| Year | Cone length | Restriction | Profile | Algorithm | SL | Prep | Alpha | Raw cones | GPU raw | Intersections | GPU int | Final cones (rb) | GPU fin | Final cones (nat) | Desc f32 | Desc nat | Tested faces/ray | Mem start | Mem peak | Mem end | Mem delta | Total |');
-	lines.push('| ---: | ---: | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |');
+	lines.push('| Year | Cone length | Restriction | Profile | Algorithm | SL | Prep | Alpha | Fused cones | GPU fused | Final cones (rb) | GPU fin | Final cones (nat) | Desc f32 | Desc nat | Mem start | Mem peak | Mem end | Mem delta | Total |');
+	lines.push('| ---: | ---: | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |');
 	for (const run of report.runs) {
 		const dFloat32 = run.descriptorBuildFloat32Ms ?? -1;
 		const dNative = run.descriptorBuildNativeMs ?? -1;
 		const fcn = run.finalConesNativeMs ?? -1;
 		const gt = run.gpuTimings;
-		lines.push(`| ${run.year} | ${formatNumber(run.coneLengthMeters)} | ${run.restrictionMode} | ${run.profile} | ${run.algorithm} | ${run.stabilityLimit} | ${formatMs(run.stageDurations.pipelinePrepareMs)} | ${formatMs(run.stageDurations.alphaPrecomputeMs)} | ${formatMs(run.stageDurations.rawConesMs)} | ${gt ? formatMs(gt.rawConesGpuMs) : '-'} | ${formatMs(run.stageDurations.intersectionsMs)} | ${gt ? formatMs(gt.intersectionsGpuMs) : '-'} | ${formatMs(run.stageDurations.finalConesMs)} | ${gt ? formatMs(gt.finalConesGpuMs) : '-'} | ${formatMs(fcn)} | ${formatMs(dFloat32)} | ${formatMs(dNative)} | ${run.testedFaceCountMean.toFixed(1)} | ${formatBytes(run.memory.startBytes)} | ${formatBytes(run.memory.peakBytes)} | ${formatBytes(run.memory.endBytes)} | ${formatBytes(run.memory.deltaBytes)} | ${formatMs(run.stageDurations.totalMs)} |`);
+		lines.push(`| ${run.year} | ${formatNumber(run.coneLengthMeters)} | ${run.restrictionMode} | ${run.profile} | ${run.algorithm} | ${run.stabilityLimit} | ${formatMs(run.stageDurations.pipelinePrepareMs)} | ${formatMs(run.stageDurations.alphaPrecomputeMs)} | ${formatMs(run.stageDurations.fusedConesMs)} | ${gt ? formatMs(gt.fusedConesGpuMs) : '-'} | ${formatMs(run.stageDurations.finalConesMs)} | ${gt ? formatMs(gt.finalConesGpuMs) : '-'} | ${formatMs(fcn)} | ${formatMs(dFloat32)} | ${formatMs(dNative)} | ${formatBytes(run.memory.startBytes)} | ${formatBytes(run.memory.peakBytes)} | ${formatBytes(run.memory.endBytes)} | ${formatBytes(run.memory.deltaBytes)} | ${formatMs(run.stageDurations.totalMs)} |`);
 	}
 
 	lines.push('', '## Duration Summary', '');

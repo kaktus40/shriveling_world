@@ -18,11 +18,11 @@ struct NeighborWalkResult {
 
 
 @group(0) @binding(0) var<storage, read> city_matrices: array<vec4<f32>>;
-@group(0) @binding(1) var<storage, read> raw_rim_ecef: array<vec4<f32>>;
+@group(0) @binding(1) var<storage, read> fused_cones: array<vec4<f32>>;
 @group(0) @binding(2) var<storage, read> overlap_candidates: array<u32>;
 @group(0) @binding(3) var<storage, read> overlap_candidate_counts: array<u32>;
 @group(0) @binding(4) var<storage, read> uniforms: ConeIntersectionUniforms;
-@group(0) @binding(5) var<storage, read_write> t_cones: array<f32>;
+@group(0) @binding(5) var<storage, read_write> fused_cones_output: array<vec4<f32>>;
 
 fn read_city_summit(city_index: u32) -> vec3<f32> {
 	let base = city_index * 4u;
@@ -41,7 +41,7 @@ fn read_city_lat_lon(city_index: u32) -> vec2<f32> {
 
 fn read_city_rim(city_index: u32, sample_index: u32, azimuth_sample_count: u32) -> vec3<f32> {
 	let rim_index = city_index * azimuth_sample_count + sample_index;
-	return raw_rim_ecef[rim_index].xyz;
+	return fused_cones[rim_index].xyz;
 }
 
 fn intersect_ray_triangle_double_sided(
@@ -286,7 +286,7 @@ fn run_exhaustive(
 	return NeighborWalkResult(best_distance, best_face, tested_count);
 }
 
-@compute @workgroup_size(64, 1, 1)
+@compute @workgroup_size(128, 1, 1)
 fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 	let total_rays = u32(uniforms.values.x);
 	if (global_id.x >= total_rays) { return; }
@@ -333,5 +333,5 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 		}
 	}
 
-	t_cones[global_id.x] = result.best_distance;
+	fused_cones_output[global_id.x] = vec4<f32>(fused_cones[global_id.x].xyz, result.best_distance);
 }

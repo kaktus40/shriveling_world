@@ -1,6 +1,6 @@
 import { ReplayCoordinator } from '$lib/compute/core/replay-coordinator';
 import { encodeFinalConeRestrictionMode } from '$lib/compute/shared/final-cone-restriction';
-import type { ConeGpuConeIntersectionsOutput, ConeGpuEngine, ConeGpuRawConesOutput } from '$lib/compute/backends/cone-compute-backend';
+import type { ConeGpuEngine, ConeGpuFusedConesOutput } from '$lib/compute/backends/cone-compute-backend';
 import type { CombinedRawFinalInputUniforms } from '$lib/compute/shared/final-cone-geometry';
 import type { ConePipelineInput, ConePipelineOutput, ConePipeline } from './types';
 import { AnnualCacheManager, type DatasetComputeContext } from '$lib/domain/pipeline';
@@ -13,13 +13,12 @@ async function computeConesGeometry(
 	ctx: DatasetComputeContext,
 	azimuthSampleCount: number,
 	gpuEngine: ConeGpuEngine | null,
-	rawCones: ConeGpuRawConesOutput,
+	fusedCones: ConeGpuFusedConesOutput,
 ): Promise<ConePipelineOutput> {
 	if (!gpuEngine) {
 		throw new Error('Cone pipeline requires a GPU engine');
 	}
 	const { coneLengthMeters, restrictionMode } = input;
-	const stabilityLimit = input.stabilityLimit ?? 32;
 
 	if (ctx.cityCount <= 0) {
 		return { kind: 'float32', finalConeGeometry: new Float32Array(0), finalConeUvs: new Float32Array(0) };
@@ -40,24 +39,9 @@ async function computeConesGeometry(
 		projectionEndSettings: input.projectionEndSettings,
 	};
 
-	const coneIntersections: ConeGpuConeIntersectionsOutput = await gpuEngine.dispatchConeIntersections(
-		cityMatrices,
-		rawCones,
-		ctx.staticTown.overlapCandidates,
-		ctx.staticTown.overlapCandidateCounts,
-		{
-			stabilityLimit,
-			mode: 'native',
-		},
-	);
-	if (coneIntersections.kind !== 'native') {
-		throw new Error('Cone pipeline expected native cone-intersections output');
-	}
-
 	return gpuEngine.dispatchFinalCones(
-		rawCones,
+		fusedCones,
 		ctx.tPays,
-		coneIntersections,
 		cityMatrices,
 		uniforms,
 		{ mode: 'native' },
@@ -72,7 +56,7 @@ export function createConePipeline(eventBus?: PipelineEventBus): ConePipeline {
 		return executeRun(data.input, data.gpuEngine, data.ctx);
 	});
 	let cachedGpuEngine: ConeGpuEngine | null = null;
-	let cachedIntersectionSignature: string | null = null;
+	let cachedFusedSignature: string | null = null;
 	let cachedCombinedSignature: string | null = null;
 	const cacheManager = new AnnualCacheManager();
 
@@ -81,27 +65,23 @@ export function createConePipeline(eventBus?: PipelineEventBus): ConePipeline {
 		cityCount: number,
 		azimuthSampleCount: number,
 		neighborLimit: number,
-		stabilityLimit: number,
 	): Promise<void> {
 		if (cachedGpuEngine && cachedGpuEngine !== gpuEngine) {
 			cachedGpuEngine.dispose();
 			cachedGpuEngine = null;
-			cachedIntersectionSignature = null;
+			cachedFusedSignature = null;
 			cachedCombinedSignature = null;
 		}
 
-		const intersectionSignature = [
+		const fusedSignature = [
 			gpuEngine.profile,
 			cityCount,
 			azimuthSampleCount,
 			neighborLimit,
-			stabilityLimit,
 		].join('|');
-		if (cachedGpuEngine !== gpuEngine || cachedIntersectionSignature !== intersectionSignature) {
-			await gpuEngine.prepareConeIntersections(cityCount, azimuthSampleCount, neighborLimit, {
-				stabilityLimit,
-			});
-			cachedIntersectionSignature = intersectionSignature;
+		if (cachedGpuEngine !== gpuEngine || cachedFusedSignature !== fusedSignature) {
+			await gpuEngine.prepareFusedCones(cityCount, azimuthSampleCount, neighborLimit);
+			cachedFusedSignature = fusedSignature;
 		}
 
 		const combinedSignature = [gpuEngine.profile, cityCount, azimuthSampleCount].join('|');
@@ -134,7 +114,6 @@ export function createConePipeline(eventBus?: PipelineEventBus): ConePipeline {
 		}
 		const { preparedDataset, year, angularPrecisionDeg } = input;
 		const neighborLimit = input.neighborLimit ?? 64;
-		const stabilityLimit = input.stabilityLimit ?? 32;
 		const attenuationRadians = input.attenuationRadians ?? 0.2617993878;
 		if (!gpuEngine) {
 			return { kind: 'float32', finalConeGeometry: new Float32Array(0), finalConeUvs: new Float32Array(0) };
@@ -157,7 +136,7 @@ export function createConePipeline(eventBus?: PipelineEventBus): ConePipeline {
 		const azimuthSampleCount = Math.max(3, Math.round(360 / angularPrecisionDeg));
 		const cityCount = ctx.cityCount;
 
-		const rawConesCache = cacheManager.setupRawConesCache(
+		const fusedConesCache = cacheManager.setupFusedConesCache(
 			preparedDataset,
 			gpuEngine,
 			ctx.staticTown,
@@ -169,15 +148,15 @@ export function createConePipeline(eventBus?: PipelineEventBus): ConePipeline {
 			edgeSamples,
 		);
 
-		const rawConesWasCached = rawConesCache.has(year);
-		if (!rawConesWasCached) {
+		const fusedConesWasCached = fusedConesCache.has(year);
+		if (!fusedConesWasCached) {
 			eventBus?.emit({ type: 'raw-cones-pending', pending: true });
 		}
-		let rawCones: ConeGpuRawConesOutput;
+		let fusedCones: ConeGpuFusedConesOutput;
 		try {
-			rawCones = await rawConesCache.get(year);
+			fusedCones = await fusedConesCache.get(year);
 		} finally {
-			if (!rawConesWasCached) {
+			if (!fusedConesWasCached) {
 				eventBus?.emit({ type: 'raw-cones-pending', pending: false });
 			}
 		}
@@ -190,7 +169,7 @@ export function createConePipeline(eventBus?: PipelineEventBus): ConePipeline {
 		}
 
 		if (gpuEngine) {
-			await ensureGpuPreparation(gpuEngine, cityCount, azimuthSampleCount, neighborLimit, stabilityLimit);
+			await ensureGpuPreparation(gpuEngine, cityCount, azimuthSampleCount, neighborLimit);
 		}
 		if (disposed) {
 			return { kind: 'float32', finalConeGeometry: new Float32Array(0), finalConeUvs: new Float32Array(0) };
@@ -200,7 +179,7 @@ export function createConePipeline(eventBus?: PipelineEventBus): ConePipeline {
 			ctx,
 			azimuthSampleCount,
 			gpuEngine,
-			rawCones,
+			fusedCones,
 		);
 
 		eventBus?.emit({ type: 'replay-settled' });
@@ -211,13 +190,13 @@ export function createConePipeline(eventBus?: PipelineEventBus): ConePipeline {
 		disposed = true;
 		cachedGpuEngine?.dispose();
 		cachedGpuEngine = null;
-		cachedIntersectionSignature = null;
+		cachedFusedSignature = null;
 		cachedCombinedSignature = null;
 		cacheManager.dispose();
 	}
 
 	function invalidateIntersectionCache(): void {
-		cachedIntersectionSignature = null;
+		cachedFusedSignature = null;
 		cachedCombinedSignature = null;
 	}
 

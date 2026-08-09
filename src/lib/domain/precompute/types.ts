@@ -45,12 +45,6 @@ export interface DynamicTownPrecompute {
 	readonly cityLinkCounts?: Uint32Array;
 }
 
-/** Per-city/per-sample lookup tables for raw-cones link selection. */
-export interface DynamicTownLinkLookupTables {
-	readonly cityPrevLinkIndexBySample: Uint32Array;
-	readonly cityNextLinkIndexBySample: Uint32Array;
-}
-
 /** Shared annual edge samples reused by curve and cone stages. */
 export interface AnnualEdgeCurveSamples {
 	readonly curveEdgePairs: Uint32Array;
@@ -155,7 +149,6 @@ export interface ConeGeometryInput {
 
 export const CITY_NED2ECEF_MATRIX_STRIDE = 16;
 export const CITY_PAIR_INVARIANT_STRIDE = 4;
-export const UNUSED_INDEX = 0xffffffff;
 
 export interface RawConePrecomputeOptions {
 	readonly azimuthSampleCount: number;

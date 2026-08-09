@@ -9,10 +9,9 @@ import {
 } from '$lib/domain/data';
 import {
 	computeDynamicTownPrecompute,
-	computeDynamicTownLinkLookupTables,
+	sortCityLinksByAzimuth,
 	buildAnnualEdgeSamples,
 	buildAnnualCurveCacheEntryForPreparedDataset,
-	UNUSED_INDEX,
 } from '$lib/domain/precompute';
 import { sphericalToCartesian } from '$lib/compute/shared/geo';
 import { computePairDistanceAndAzimuthFromMatrices } from '$lib/domain/precompute/static-town-pair-metrics';
@@ -325,24 +324,48 @@ describe('domain precompute', () => {
 		expect(entry.curveControlPointsEcef).toHaveLength(32);
 	});
 
-	it('builds prev/next lookup tables with wrap-around and fallback', () => {
-		const lookupSource = {
+	it('sorts each city link slice by azimuth while keeping alpha attached', () => {
+		const source = {
 			cityLinkRanges: new Uint32Array([0, 3, 3, 0, 3, 1]),
-			terrestrialLinks: new Float32Array([0, 0, Math.PI / 2, 0, Math.PI, 0, Math.PI / 4, 0]),
+			terrestrialLinks: new Float32Array([
+				0, 10, Math.PI / 2, 20, Math.PI, 30,
+				Math.PI / 4, 40,
+			]),
 		};
 
-		const lookups = computeDynamicTownLinkLookupTables(lookupSource, 4);
+		const sorted = sortCityLinksByAzimuth(source.terrestrialLinks, source.cityLinkRanges);
 
-			expect(Array.from(lookups.cityPrevLinkIndexBySample)).toEqual([
-				0, 1, 2, 2,
-				UNUSED_INDEX, UNUSED_INDEX, UNUSED_INDEX, UNUSED_INDEX,
-				3, 3, 3, 3,
-			]);
-			expect(Array.from(lookups.cityNextLinkIndexBySample)).toEqual([
-				0, 1, 2, 0,
-				UNUSED_INDEX, UNUSED_INDEX, UNUSED_INDEX, UNUSED_INDEX,
-				3, 3, 3, 3,
-			]);
-		});
+		expect(Array.from(sorted.cityLinkRanges)).toEqual([0, 3, 3, 0, 3, 1]);
+		expect(Array.from(sorted.terrestrialLinks)).toEqual([
+			0, 10, Math.fround(Math.PI / 2), 20, Math.fround(Math.PI), 30,
+			Math.fround(Math.PI / 4), 40,
+		]);
+	});
+
+	it('sorts each city slice independently and never mixes cities', () => {
+		const terrestrialLinks = new Float32Array([
+			5.0, 1, 1.0, 2, 3.0, 3,
+			0.5, 10, -0.25, 11,
+		]);
+		const sorted = sortCityLinksByAzimuth(terrestrialLinks, new Uint32Array([0, 3, 3, 2]));
+
+		expect(Array.from(sorted.terrestrialLinks)).toEqual([
+			1.0, 2, 3.0, 3, 5.0, 1,
+			-0.25, 11, 0.5, 10,
+		]);
+		expect(Array.from(sorted.cityLinkRanges)).toEqual([0, 3, 3, 2]);
+	});
+
+	it('does not mutate the source buffers', () => {
+		const terrestrialLinks = new Float32Array([Math.PI, 1, 0, 2]);
+		const cityLinkRanges = new Uint32Array([0, 2]);
+		const copyLinks = new Float32Array(terrestrialLinks);
+		const copyRanges = new Uint32Array(cityLinkRanges);
+
+		sortCityLinksByAzimuth(terrestrialLinks, cityLinkRanges);
+
+		expect(Array.from(terrestrialLinks)).toEqual(Array.from(copyLinks));
+		expect(Array.from(cityLinkRanges)).toEqual(Array.from(copyRanges));
+	});
 
 });

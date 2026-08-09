@@ -131,7 +131,7 @@ export function buildCombinedRawFinalUniformBlock(
 }
 
 const RAW_CONE_RIM_BYTES_PER_RAY = 4 * Float32Array.BYTES_PER_ELEMENT;
-const T_CONES_BYTES_PER_RAY = 1 * Float32Array.BYTES_PER_ELEMENT;
+const FUSED_CONES_BYTES_PER_RAY = 4 * Float32Array.BYTES_PER_ELEMENT;
 
 export function computeRawConeBufferByteLength(
 	cityCount: number,
@@ -144,7 +144,7 @@ export function computeCiseledConeBufferByteLength(
 	cityCount: number,
 	azimuthSampleCount: number,
 ): number {
-	return cityCount * azimuthSampleCount * T_CONES_BYTES_PER_RAY;
+	return cityCount * azimuthSampleCount * FUSED_CONES_BYTES_PER_RAY;
 }
 
 export function computeFinalConeGeometryByteLength(

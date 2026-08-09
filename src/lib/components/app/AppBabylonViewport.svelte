@@ -205,8 +205,7 @@ pipelineEventBus.on((event) => {
 		try {
 			const pc = 500;
 			const pa = 60;
-			await gpuEngine.prepareRawCones(pc, pa);
-			await gpuEngine.prepareConeIntersections(pc, pa, 64, { stabilityLimit: 32 });
+			await gpuEngine.prepareFusedCones(pc, pa, 64);
 			await gpuEngine.prepareFinalCones(pc, pa);
 		} catch {
 			// prewarm is optional
@@ -612,6 +611,7 @@ pipelineEventBus.on((event) => {
 			projectionEndSettings,
 			citySettings: $citySettings,
 			coneGpuEngine: resolvedConeGpuEngine,
+			ctx: datasetComputeContext ?? undefined,
 		};
 		try {
 			if (!controller || renderedConeDatasetRef !== dataset) {

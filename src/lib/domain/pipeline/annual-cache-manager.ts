@@ -1,6 +1,6 @@
 import { createAnnualCache, type AnnualCache } from '$lib/application/app/annual-cache';
 import { createRawConesCache, type RawConesCache } from '$lib/application/app/raw-cones-cache';
-import type { ConeGpuRawConesOutput } from '$lib/compute/backends/cone-compute-backend';
+import type { ConeGpuRawConesOutput, ConeGpuFusedConesOutput } from '$lib/compute/backends/cone-compute-backend';
 import type { AnnualCurveCacheEntry, DynamicTownPrecompute, AnnualEdgeSamples } from '$lib/domain/precompute';
 import type { ConeGpuEngine } from '$lib/compute/backends/cone-compute-backend';
 import type { ConePreparedDataset } from '$lib/pipeline/cone/types';
@@ -12,6 +12,8 @@ import { buildAnnualCurveCacheEntryForPreparedDataset } from '$lib/domain/precom
 export class AnnualCacheManager {
     private rawConesCache: RawConesCache<ConeGpuRawConesOutput> | null = null;
     private rawConesCacheSignature: string | null = null;
+    private fusedConesCache: RawConesCache<ConeGpuFusedConesOutput> | null = null;
+    private fusedConesCacheSignature: string | null = null;
     private annualCurveCache: AnnualCache<AnnualCurveCacheEntry> | null = null;
     private annualDynamicTown: AnnualCache<DynamicTownPrecompute> | null = null;
     private annualEdgeSamples: AnnualCache<AnnualEdgeSamples> | null = null;
@@ -158,6 +160,51 @@ export class AnnualCacheManager {
         return this.rawConesCache;
     }
 
+    setupFusedConesCache(
+        preparedDataset: ConePreparedDataset,
+        gpuEngine: ConeGpuEngine,
+        staticTown: any,
+        cityCount: number,
+        azimuthSampleCount: number,
+        neighborLimit: number,
+        attenuationRadians: number,
+        dynamicTown: AnnualCache<DynamicTownPrecompute>,
+        edgeSamples: AnnualCache<AnnualEdgeSamples>,
+    ): RawConesCache<ConeGpuFusedConesOutput> {
+        const signature = this.buildRawConesCacheSignature(
+            preparedDataset,
+            gpuEngine.profile,
+            neighborLimit,
+            azimuthSampleCount,
+            attenuationRadians,
+        );
+
+        if (this.fusedConesCache && this.fusedConesCacheSignature === signature) {
+            return this.fusedConesCache;
+        }
+
+        this.fusedConesCache?.dispose();
+        this.fusedConesCache = createRawConesCache<ConeGpuFusedConesOutput>(async (cacheYear: number) => {
+            const cachedDynamicTown = await dynamicTown.get(cacheYear);
+            if (!cachedDynamicTown) {
+                throw new Error(`Cone pipeline has no dynamic-town data for year ${cacheYear}.`);
+            }
+            const cachedAnnualEdgeSamples = await edgeSamples.get(cacheYear);
+            const fusedCones = await gpuEngine.dispatchFusedCones(
+                staticTown,
+                cachedDynamicTown,
+                MAX_CONE_LENGTH_METERS,
+                cachedAnnualEdgeSamples?.cones,
+                attenuationRadians,
+                { mode: 'native' },
+            );
+            return fusedCones;
+        });
+        this.fusedConesCacheSignature = signature;
+        this.fusedConesCache.schedule(preparedDataset.yearValues);
+        return this.fusedConesCache;
+    }
+
     setupAnnualCache<T>(
         compute: (year: number) => Promise<T>,
         years: readonly number[],
@@ -172,6 +219,9 @@ export class AnnualCacheManager {
         this.rawConesCache?.dispose();
         this.rawConesCache = null;
         this.rawConesCacheSignature = null;
+        this.fusedConesCache?.dispose();
+        this.fusedConesCache = null;
+        this.fusedConesCacheSignature = null;
         this.annualCurveCache?.dispose();
         this.annualCurveCache = null;
         this.annualDynamicTown?.dispose();

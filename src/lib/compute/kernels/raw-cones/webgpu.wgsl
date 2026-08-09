@@ -8,9 +8,8 @@ struct RawConeUniforms {
 @group(0) @binding(0) var<storage, read> uniforms: RawConeUniforms;
 @group(0) @binding(1) var<storage, read> city_matrices: array<vec4<f32>>;
 @group(0) @binding(2) var<storage, read> city_links: array<f32>;
-@group(0) @binding(3) var<storage, read> city_prev_link_index_by_sample: array<u32>;
-@group(0) @binding(4) var<storage, read> city_next_link_index_by_sample: array<u32>;
-@group(0) @binding(5) var<storage, read_write> raw_rim_ecef: array<vec4<f32>>;
+@group(0) @binding(3) var<storage, read> city_link_ranges: array<u32>;
+@group(0) @binding(4) var<storage, read_write> fused_cones: array<vec4<f32>>;
 
 fn read_city_summit(city_index: u32) -> vec3<f32> {
 	let base = city_index * 4u;
@@ -54,37 +53,70 @@ fn build_raw_cone_local_ned_direction(
 }
 
 fn select_cone_alpha(city_index: u32, sample_index: u32, azimuth_radians: f32, road_alpha: f32, attenuation_radians: f32) -> f32 {
-    let lookup_index = city_index * u32(uniforms.values.z) + sample_index;
-    let prev_link_index = city_prev_link_index_by_sample[lookup_index];
-    let next_link_index = city_next_link_index_by_sample[lookup_index];
-    if (prev_link_index == 0xffffffffu || next_link_index == 0xffffffffu) {
+    let range_base = city_index * 2u;
+    let link_offset = city_link_ranges[range_base];
+    let link_count = city_link_ranges[range_base + 1u];
+    if (link_count == 0u) {
         return road_alpha;
     }
 
-    let prev_link = city_links[prev_link_index * 2u];
-    let next_link = city_links[next_link_index * 2u];
+    let end_index = link_offset + link_count;
+    var lower_index = link_offset;
+    var upper_index = end_index;
+    while (lower_index < upper_index) {
+        let middle_index = (lower_index + upper_index) / 2u;
+        if (city_links[middle_index * 2u] < azimuth_radians) {
+            lower_index = middle_index + 1u;
+        } else {
+            upper_index = middle_index;
+        }
+    }
+
+    var next_link_index: u32;
+    if (lower_index < end_index) {
+        next_link_index = lower_index;
+    } else {
+        next_link_index = link_offset;
+    }
+    var prev_link_index: u32;
+    if (lower_index > link_offset) {
+        prev_link_index = lower_index - 1u;
+    } else {
+        prev_link_index = end_index - 1u;
+    }
+    if (city_links[next_link_index * 2u] == azimuth_radians) {
+        prev_link_index = next_link_index;
+    } else {
+        while (prev_link_index > link_offset
+            && city_links[prev_link_index * 2u] == city_links[(prev_link_index - 1u) * 2u]) {
+            prev_link_index -= 1u;
+        }
+    }
+
+    let prev_azimuth = city_links[prev_link_index * 2u];
+    let prev_alpha = city_links[prev_link_index * 2u + 1u];
+    let next_azimuth = city_links[next_link_index * 2u];
+    let next_alpha = city_links[next_link_index * 2u + 1u];
 
     var inf_azimuth = azimuth_radians - TWO_PI;
-    var inf_alpha = road_alpha;
+    var inf_alpha = prev_alpha;
     var sup_azimuth = azimuth_radians + TWO_PI;
-    var sup_alpha = road_alpha;
+    var sup_alpha = next_alpha;
     var delta_inf = TWO_PI;
     var delta_sup = TWO_PI;
 
-    let prev_azimuth = prev_link;
     let prev_distance = positive_mod(azimuth_radians - prev_azimuth, TWO_PI);
     if (prev_distance < delta_inf) {
         delta_inf = prev_distance;
         inf_azimuth = azimuth_radians - prev_distance;
-        inf_alpha = road_alpha;
+        inf_alpha = prev_alpha;
     }
 
-    let next_azimuth = next_link;
     let next_distance = positive_mod(next_azimuth - azimuth_radians, TWO_PI);
     if (next_distance < delta_sup) {
         delta_sup = next_distance;
         sup_azimuth = azimuth_radians + next_distance;
-        sup_alpha = road_alpha;
+        sup_alpha = next_alpha;
     }
 
 	if (delta_inf > attenuation_radians) {
@@ -130,5 +162,5 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 	let city_summit = city_matrices[matrix_base + 3u].xyz;
 
 	let raw_rim = city_matrix_north * local.x + city_matrix_east * local.y + city_matrix_down * local.z + city_summit;
-	raw_rim_ecef[global_id.x] = vec4<f32>(raw_rim, 1.0);
+	fused_cones[global_id.x] = vec4<f32>(raw_rim, 1.0);
 }

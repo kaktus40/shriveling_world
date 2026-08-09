@@ -307,7 +307,7 @@ export class WebGl2CurveComputeBackend implements CurveComputeKernel {
 	}
 
 	async dispatch(context: CurveComputeContext, input: CurveComputeDispatchInput): Promise<Float32Array> {
-		return this.coordinator.request({ context, input });
+		return this.executeDispatch(context, input);
 	}
 
 	private async executeDispatch(context: CurveComputeContext, input: CurveComputeDispatchInput): Promise<Float32Array> {

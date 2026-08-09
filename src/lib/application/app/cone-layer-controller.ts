@@ -355,7 +355,7 @@ export function createConeLayerController(scene: Scene): ConeLayerController {
 				projectionPercent: descriptor.projectionPercent,
 				projectionStartSettings: descriptor.projectionStartSettings,
 				projectionEndSettings: descriptor.projectionEndSettings,
-			}, descriptor.coneGpuEngine, (descriptor as any).ctx);
+			}, descriptor.coneGpuEngine, descriptor.ctx);
 		} catch (error) {
 			console.warn(`Cone compute failed during ${phase}, using fallback descriptors`, error);
 		}

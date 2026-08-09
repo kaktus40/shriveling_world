@@ -1,5 +1,9 @@
+#ifndef PI
 #define PI 3.1415926535897932384626433832795
+#endif
+#ifndef TWO_PI
 #define TWO_PI 6.283185307179586476925286766559
+#endif
 #define ANGULAR_EPSILON 1e-6
 
 float positive_angle(float angleRadians) {

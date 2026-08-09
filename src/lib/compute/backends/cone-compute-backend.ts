@@ -62,6 +62,28 @@ export interface ConeGpuConeIntersectionsNativeOutput {
 
 export type ConeGpuConeIntersectionsOutput = ConeGpuConeIntersectionsReadbackOutput | ConeGpuConeIntersectionsNativeOutput;
 
+export interface ConeGpuFusedConesReadbackOutput {
+	readonly kind: 'readback';
+	readonly cityCount: number;
+	readonly azimuthSampleCount: number;
+	readonly coneLengthMeters: number;
+	readonly attenuationRadians: number;
+	/** vec4 per ray: xyz = raw rim ECEF, w = tCone (restriction distance). */
+	readonly fusedCones: Float32Array;
+}
+
+export interface ConeGpuFusedConesNativeOutput {
+	readonly kind: 'native';
+	readonly cityCount: number;
+	readonly azimuthSampleCount: number;
+	readonly coneLengthMeters: number;
+	readonly attenuationRadians: number;
+	/** GPU-resident vec4 per ray: xyz = raw rim ECEF, w = tCone. */
+	readonly fusedCones: NativeConeRimHandle;
+}
+
+export type ConeGpuFusedConesOutput = ConeGpuFusedConesReadbackOutput | ConeGpuFusedConesNativeOutput;
+
 export type ConeIntersectionAlgorithmMode = 0 | 1;
 
 export interface ConeIntersectionDispatchOptions {
@@ -108,9 +130,8 @@ export type ComputeOutputMode = 'native' | 'readback';
 	): Promise<void>;
 
 	dispatchFinalCones(
-		rawRimEcef: Float32Array | ConeGpuRawConesOutput | undefined,
+		fusedCones: Float32Array | ConeGpuFusedConesOutput | undefined,
 		tPays: Float32Array,
-		tCones: Float32Array | ConeGpuConeIntersectionsOutput,
 		cityMatrices: Float32Array,
 		uniforms: CombinedRawFinalInputUniforms,
 		options?: { readonly mode?: ComputeOutputMode },
@@ -131,6 +152,31 @@ export type ComputeOutputMode = 'native' | 'readback';
 			overlapCandidateCounts: Uint32Array,
 			options?: ConeIntersectionDispatchOptions,
 		): Promise<ConeGpuConeIntersectionsOutput>;
+
+	// ── Fused cones (alpha + raw rim + intersections in one annualized output) ──
+	prepareFusedCones(
+		cityCount: number,
+		azimuthSampleCount: number,
+		neighborLimit: number,
+		options?: ConeIntersectionDispatchOptions,
+	): Promise<void>;
+
+	/**
+	 * Computes pass A (alpha + raw rim) and pass B (cone intersections) into a
+	 * fused vec4 per ray (xyz = rim ECEF, w = tCone). Each call allocates a
+	 * fresh GPU object (native mode) so annualized caches can hold one per year.
+	 */
+	dispatchFusedCones(
+		staticTown: StaticTownPrecompute,
+		dynamicTown: DynamicTownPrecompute,
+		coneLengthMeters: number,
+		annualConeSamples?: AnnualEdgeConeSamples,
+		attenuationRadians?: number,
+		options?: { readonly mode?: ComputeOutputMode },
+	): Promise<ConeGpuFusedConesOutput>;
+
+	/** Releases a GPU object previously returned in native mode by dispatchFusedCones. */
+	releaseFusedCones(fusedCones: NativeConeRimHandle): void;
 
 	dispose(): void;
 }
