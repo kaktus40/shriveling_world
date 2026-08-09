@@ -56,6 +56,7 @@ export async function runPhase2SyntheticConeBenchmark(page: Page, benchmarkMode:
 	const debugWebgpuOnly = process.env.DEBUG_PHASE2_WEBGPU_ONLY === '1' && benchmarkMode !== 'parity';
 	const debugCityLimit = Number(process.env.DEBUG_PHASE2_CITY_LIMIT ?? 0) || scenario.debugCityLimit;
 	const debugMaxRuns = Number(process.env.DEBUG_PHASE2_MAX_RUNS ?? 0) || 0;
+	const debugWebgpuTiming = process.env.DEBUG_PHASE2_WEBGPU_TIMING === '1';
 
 	await ensureSynthetic5000Dataset(SYNTHETIC_DATASET_DIR, scenario.cityCountPerCountry, MIN_EDGES_PER_CITY, MAX_EDGES_PER_CITY, AIR_EDGE_RATIO, DATASET_SEED);
 	const syntheticFiles = readSyntheticDatasetFiles(SYNTHETIC_DATASET_DIR);
@@ -139,6 +140,9 @@ export async function runPhase2SyntheticConeBenchmark(page: Page, benchmarkMode:
 			let engine: any = null;
 			try {
 				handle = await createBabylonEngine(profile, canvas);
+				if (profile === 'webgpu') {
+					(handle.engine as any).enableGPUTimingMeasurements = args.debugWebgpuTiming;
+				}
 				const gl = profile === 'webgl2' ? canvas.getContext('webgl2', { antialias: false, alpha: false, desynchronized: true }) : null;
 				if (profile === 'webgl2' && !gl) throw new Error('WebGL2 context unavailable');
 			const engine = profile === 'webgl2' ? new WebGl2ConeGpuEngine(handle.engine, gl!) : new WebGpuConeGpuEngine(handle.engine as any);
@@ -148,25 +152,40 @@ export async function runPhase2SyntheticConeBenchmark(page: Page, benchmarkMode:
 
 				const timings = { pipelinePrepareMs: 0, alphaPrecomputeMs: 0, fusedConesMs: 0, finalConesMs: 0, totalMs: 0 };
 				const gpuTimings = { fusedConesGpuMs: -1, finalConesGpuMs: -1 };
-				const timerExt = gl?.getExtension('EXT_disjoint_timer_query') ?? null;
+				const gl2TimerExt = gl?.getExtension('EXT_disjoint_timer_query_webgl2') ?? null;
+				const gl1TimerExt = gl2TimerExt ? null : (gl?.getExtension('EXT_disjoint_timer_query') ?? null);
+				const timerApi = gl2TimerExt ?? gl1TimerExt;
 				const measureGpuTime = async <T>(fn: () => Promise<T>): Promise<{ result: T; gpuMs: number }> => {
-					if (!timerExt) {
+					if (!timerApi || !gl) {
 						const result = await fn();
 						return { result, gpuMs: -1 };
 					}
-					const query = timerExt.createQueryEXT();
-					timerExt.beginQueryEXT(timerExt.TIME_ELAPSED_EXT, query);
+					const timeElapsedTarget = (gl2TimerExt ?? gl1TimerExt!).TIME_ELAPSED_EXT;
+					const createTimerQuery = () => (gl2TimerExt ? gl.createQuery() : gl1TimerExt!.createQueryEXT());
+					const beginTimer = (query: WebGLQuery) => {
+						if (gl2TimerExt) gl.beginQuery(timeElapsedTarget, query);
+						else gl1TimerExt!.beginQueryEXT(timeElapsedTarget, query);
+					};
+					const endTimer = () => {
+						if (gl2TimerExt) gl.endQuery(timeElapsedTarget);
+						else gl1TimerExt!.endQueryEXT(timeElapsedTarget);
+					};
+					const queryResultAvailable = (query: WebGLQuery) => (gl2TimerExt ? gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE) : gl1TimerExt!.getQueryObjectEXT(query, gl1TimerExt.QUERY_RESULT_AVAILABLE_EXT));
+					const queryResultNs = (query: WebGLQuery) => (gl2TimerExt ? gl.getQueryParameter(query, gl.QUERY_RESULT) : gl1TimerExt!.getQueryObjectEXT(query, gl1TimerExt.QUERY_RESULT_EXT));
+					const deleteTimerQuery = (query: WebGLQuery) => (gl2TimerExt ? gl.deleteQuery(query) : gl1TimerExt!.deleteQueryEXT(query));
+					const query = createTimerQuery();
+					beginTimer(query);
 					const result = await fn();
-					timerExt.endQueryEXT(timerExt.TIME_ELAPSED_EXT);
+					endTimer();
 					let gpuNs = 0;
 					for (let i = 0; i < 100; i++) {
-						if (timerExt.getQueryObjectEXT(query, timerExt.QUERY_RESULT_AVAILABLE)) {
-							gpuNs = timerExt.getQueryObjectEXT(query, timerExt.QUERY_RESULT_EXT);
+						if (queryResultAvailable(query)) {
+							gpuNs = queryResultNs(query);
 							break;
 						}
 						await new Promise((r) => setTimeout(r, 0));
 					}
-					timerExt.deleteQueryEXT(query);
+					deleteTimerQuery(query);
 					return { result, gpuMs: gpuNs / 1e6 };
 				};
 				const memory = measureMemory();
@@ -186,9 +205,13 @@ export async function runPhase2SyntheticConeBenchmark(page: Page, benchmarkMode:
 				const fusedOutput = await engine.dispatchFusedCones(staticTown, dynamicTown, coneLengthMeters, annualSamples?.cones, args.attenuationRadians, { mode: 'readback' });
 				timings.fusedConesMs = Math.round(performance.now() - fusedStartedAt);
 
-				const { gpuMs: fusedConesGpuMs } = await measureGpuTime(() =>
-					engine.dispatchFusedCones(staticTown, dynamicTown, coneLengthMeters, annualSamples?.cones, args.attenuationRadians, { mode: 'readback' }));
-				gpuTimings.fusedConesGpuMs = Math.round(fusedConesGpuMs);
+				if (profile === 'webgpu') {
+					gpuTimings.fusedConesGpuMs = Math.round(fusedOutput.gpuTimingsMs ?? -1);
+				} else {
+					const { gpuMs: fusedConesGpuMs } = await measureGpuTime(() =>
+						engine.dispatchFusedCones(staticTown, dynamicTown, coneLengthMeters, annualSamples?.cones, args.attenuationRadians, { mode: 'readback' }));
+					gpuTimings.fusedConesGpuMs = Math.round(fusedConesGpuMs);
+				}
 
 				const fusedConesData = fusedOutput.kind === 'readback' ? fusedOutput.fusedCones : undefined;
 
@@ -212,26 +235,30 @@ export async function runPhase2SyntheticConeBenchmark(page: Page, benchmarkMode:
 					{ mode: 'readback' },
 				);
 				timings.finalConesMs = Math.round(performance.now() - finalStartedAt);
-				const { gpuMs: finalConesGpuMs } = await measureGpuTime(() =>
-					engine.dispatchFinalCones(
-						fusedOutput.kind === 'native' ? fusedOutput : (fusedConesData ? new Float32Array(fusedConesData) : undefined),
-						new Float32Array(cityCount * args.azimuthSampleCount).fill(Math.PI * EARTH_RADIUS_METERS),
-						cityMatrices,
-						{
-							cityCount,
-							azimuthSampleCount: args.azimuthSampleCount,
-							restrictionMode: encodedRestrictionMode,
-							coneLengthMeters,
-							userScale: APP_GLOBE_RADIUS / EARTH_RADIUS_METERS,
-							projectionStart: 'none',
-							projectionEnd: 'none',
-							projectionPercent: 0,
-							projectionStartSettings: APP_DEFAULT_PROJECTION_SETTINGS,
-							projectionEndSettings: APP_DEFAULT_PROJECTION_SETTINGS,
-						},
-						{ mode: 'readback' },
-					));
-				gpuTimings.finalConesGpuMs = Math.round(finalConesGpuMs);
+				if (profile === 'webgpu') {
+					gpuTimings.finalConesGpuMs = Math.round(finalOutput.gpuTimingsMs ?? -1);
+				} else {
+					const { gpuMs: finalConesGpuMs } = await measureGpuTime(() =>
+						engine.dispatchFinalCones(
+							fusedOutput.kind === 'native' ? fusedOutput : (fusedConesData ? new Float32Array(fusedConesData) : undefined),
+							new Float32Array(cityCount * args.azimuthSampleCount).fill(Math.PI * EARTH_RADIUS_METERS),
+							cityMatrices,
+							{
+								cityCount,
+								azimuthSampleCount: args.azimuthSampleCount,
+								restrictionMode: encodedRestrictionMode,
+								coneLengthMeters,
+								userScale: APP_GLOBE_RADIUS / EARTH_RADIUS_METERS,
+								projectionStart: 'none',
+								projectionEnd: 'none',
+								projectionPercent: 0,
+								projectionStartSettings: APP_DEFAULT_PROJECTION_SETTINGS,
+								projectionEndSettings: APP_DEFAULT_PROJECTION_SETTINGS,
+							},
+							{ mode: 'readback' },
+						));
+					gpuTimings.finalConesGpuMs = Math.round(finalConesGpuMs);
+				}
 
 				const finalNativeStartedAt = performance.now();
 				await engine.dispatchFinalCones(
@@ -414,6 +441,7 @@ export async function runPhase2SyntheticConeBenchmark(page: Page, benchmarkMode:
 		debugWebgpuOnly,
 		debugCityLimit,
 		debugMaxRuns,
+		debugWebgpuTiming,
 		benchmarkMode,
 		algorithmNames: [...scenario.algorithmNames],
 		stabilityLimits: [...scenario.stabilityLimits],

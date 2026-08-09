@@ -121,7 +121,7 @@ async function main(): Promise<void> {
 		console.error('No WebGPU adapter found. Is GPU passthrough enabled?');
 		Deno.exit(1);
 	}
-	const device = await adapter.requestDevice();
+	const device = await adapter.requestDevice({ requiredFeatures: ['timestamp-query'] });
 	console.log('GPU adapter obtained');
 	console.log('maxComputeWorkgroupsPerDimension:', adapter.limits!.maxComputeWorkgroupsPerDimension);
 
@@ -291,7 +291,10 @@ async function main(): Promise<void> {
 							descriptorBuildFloat32Ms: -1,
 							descriptorBuildNativeMs: -1,
 							finalConesNativeMs: -1,
-							gpuTimings: { fusedConesGpuMs: -1, finalConesGpuMs: -1 },
+							gpuTimings: {
+								fusedConesGpuMs: fusedOutput.gpuTimingsMs ?? -1,
+								finalConesGpuMs: finalOutput.gpuTimingsMs ?? -1,
+							},
 							memory: {
 								startBytes: memoryNow(),
 								peakBytes: memoryNow(),

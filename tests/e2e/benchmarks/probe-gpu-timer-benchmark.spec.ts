@@ -6,8 +6,10 @@ test('probe WebGL2 EXT_disjoint_timer_query and WebGPU timestamp-query', async (
 		const canvas = document.createElement('canvas');
 		const gl = canvas.getContext('webgl2', { antialias: false });
 		const ext = gl ? gl.getExtension('EXT_disjoint_timer_query') : null;
+		const ext2 = gl ? gl.getExtension('EXT_disjoint_timer_query_webgl2') : null;
 		const debugRenderer = gl?.getParameter(gl.RENDERER);
 		const debugVendor = gl?.getParameter(gl.VENDOR);
+		const allExts = gl?.getSupportedExtensions() ?? [];
 
 		let webgpuTimestamp = 'unsupported';
 		try {
@@ -21,8 +23,10 @@ test('probe WebGL2 EXT_disjoint_timer_query and WebGPU timestamp-query', async (
 		return {
 			webgl2: !!gl,
 			timerExt: !!ext,
+			timerExt2: !!ext2,
 			renderer: debugRenderer ?? null,
 			vendor: debugVendor ?? null,
+			hasTimerExtensions: allExts.filter((e) => e.includes('timer')),
 			webgpuAdapter: !!((await navigator.gpu?.requestAdapter?.())),
 			webgpuTimestamp,
 		};

@@ -47,6 +47,7 @@ const GPU_USAGE_STORAGE = 0x80;       // GPUBufferUsage.STORAGE = 128
 const GPU_USAGE_READ = 0x1;           // GPUBufferUsage.MAP_READ = 1
 const GPU_USAGE_COPY_SRC = 0x4;       // GPUBufferUsage.COPY_SRC = 4
 const GPU_USAGE_COPY_DST = 0x8;       // GPUBufferUsage.COPY_DST = 8
+const GPU_USAGE_QUERY_RESOLVE = 0x10; // GPUBufferUsage.QUERY_RESOLVE = 16
 const GPU_MAP_MODE_READ = 1;          // GPUMapMode.READ = 1
 
 const STATIC_TOWN_EARTH_RADIUS_METERS = 6_371_000;
@@ -392,6 +393,39 @@ export class WebGpuRawConeEngine implements ConeGpuEngine {
 
 	private async waitForGpuQueue(): Promise<void> {
 		await this.device.waitForGpuQueue();
+	}
+
+	private async readTimestampBuffer(buffer: GPUBuffer, queryCount = 2): Promise<number | undefined> {
+		await buffer.mapAsync(GPU_MAP_MODE_READ);
+		const array = new BigUint64Array(buffer.getMappedRange());
+		const beginTicks = Number(array[0]);
+		const endTicks = Number(array[queryCount - 1]);
+		buffer.unmap();
+		const deltaTicks = endTicks - beginTicks;
+		if (deltaTicks <= 0) return undefined;
+		const resolution = this.device.device.limits.timestampPeriod ?? 1;
+		return deltaTicks * resolution / 1e6;
+	}
+
+	private async resolveAndReadTimestamps(encoder: GPUCommandEncoder, querySet: GPUQuerySet, queryCount: number): Promise<number | undefined> {
+		const byteLength = queryCount * 8;
+		const resolveBuffer = this.device.device.createBuffer({
+			size: byteLength,
+			usage: GPU_USAGE_QUERY_RESOLVE | GPU_USAGE_COPY_SRC,
+		});
+		const readBuffer = this.device.device.createBuffer({
+			size: byteLength,
+			usage: GPU_USAGE_COPY_DST | GPU_USAGE_READ,
+		});
+		encoder.resolveQuerySet(querySet, 0, queryCount, resolveBuffer, 0);
+		encoder.copyBufferToBuffer(resolveBuffer, 0, readBuffer, 0, byteLength);
+		this.device.device.queue.submit([encoder.finish()]);
+		await this.waitForGpuQueue();
+		const ms = await this.readTimestampBuffer(readBuffer, queryCount);
+		resolveBuffer.destroy();
+		readBuffer.destroy();
+		querySet.destroy();
+		return ms;
 	}
 
 	private makeBindGroup(pipeline: { pipeline: GPUComputePipeline; bindGroupLayout: GPUBindGroupLayout }, entries: { binding: number; buffer: GPUBuffer }[]): GPUBindGroup {
@@ -809,7 +843,15 @@ export class WebGpuRawConeEngine implements ConeGpuEngine {
 		]);
 
 		const encoder = this.device.device.createCommandEncoder();
-		const passA = encoder.beginComputePass({ label: 'fused-raw-cones' });
+		const useGpuTiming = this.device.device.features.has('timestamp-query');
+		const timestampQuerySet = useGpuTiming
+			? this.device.device.createQuerySet({ type: 'timestamp', count: 2 })
+			: undefined;
+		const passA = encoder.beginComputePass(
+			timestampQuerySet
+				? { label: 'fused-raw-cones', timestampWrites: { querySet: timestampQuerySet, beginningOfPassWriteIndex: 0 } }
+				: { label: 'fused-raw-cones' },
+		);
 		passA.setPipeline(raw.pipeline.pipeline);
 		passA.setBindGroup(0, rawBindGroup);
 		passA.dispatchWorkgroups(dispatchX64(rayCount), 1, 1);
@@ -840,13 +882,23 @@ export class WebGpuRawConeEngine implements ConeGpuEngine {
 			{ binding: WGPU_CONTRACTS.CONE_INTERSECTIONS.fused_cones_output, buffer: outputStorage.buffer },
 		]);
 
-		const passB = encoder.beginComputePass({ label: 'fused-intersections' });
+		const passB = encoder.beginComputePass(
+			timestampQuerySet
+				? { label: 'fused-intersections', timestampWrites: { querySet: timestampQuerySet, endOfPassWriteIndex: 1 } }
+				: { label: 'fused-intersections' },
+		);
 		passB.setPipeline(inter.pipeline.pipeline);
 		passB.setBindGroup(0, interBindGroup);
 		passB.dispatchWorkgroups(dispatchX128(rayCount), 1, 1);
 		passB.end();
-		this.device.device.queue.submit([encoder.finish()]);
-		await this.waitForGpuQueue();
+
+		let gpuTimingsMs: number | undefined;
+		if (useGpuTiming && timestampQuerySet) {
+			gpuTimingsMs = await this.resolveAndReadTimestamps(encoder, timestampQuerySet, 2);
+		} else {
+			this.device.device.queue.submit([encoder.finish()]);
+			await this.waitForGpuQueue();
+		}
 
 		if (isNativeMode) {
 			const annual: AnnualResources = { outputFusedCones: outputStorage };
@@ -864,6 +916,7 @@ export class WebGpuRawConeEngine implements ConeGpuEngine {
 				coneLengthMeters,
 				attenuationRadians: attenuationRadians ?? 0.2617993878,
 				fusedCones: handle,
+				gpuTimingsMs,
 			};
 		}
 
@@ -877,6 +930,7 @@ export class WebGpuRawConeEngine implements ConeGpuEngine {
 			coneLengthMeters,
 			attenuationRadians: attenuationRadians ?? 0.2617993878,
 			fusedCones: new Float32Array(fusedData, 0, rayCount * 4),
+			gpuTimingsMs,
 		};
 	}
 
@@ -1029,13 +1083,27 @@ export class WebGpuRawConeEngine implements ConeGpuEngine {
 		]);
 
 		const encoder = this.device.device.createCommandEncoder();
-		const pass = encoder.beginComputePass({ label: 'final-cones' });
+		const useGpuTiming = this.device.device.features.has('timestamp-query');
+		const timestampQuerySet = useGpuTiming
+			? this.device.device.createQuerySet({ type: 'timestamp', count: 2 })
+			: undefined;
+		const pass = encoder.beginComputePass(
+			timestampQuerySet
+				? { label: 'final-cones', timestampWrites: { querySet: timestampQuerySet, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 } }
+				: { label: 'final-cones' },
+		);
 		pass.setPipeline(r.pipeline.pipeline);
 		pass.setBindGroup(0, bindGroup);
 		pass.dispatchWorkgroups(dispatchX64(rayCount), 1, 1);
 		pass.end();
-		this.device.device.queue.submit([encoder.finish()]);
-		await this.waitForGpuQueue();
+
+		let gpuTimingsMs: number | undefined;
+		if (useGpuTiming && timestampQuerySet) {
+			gpuTimingsMs = await this.resolveAndReadTimestamps(encoder, timestampQuerySet, 2);
+		} else {
+			this.device.device.queue.submit([encoder.finish()]);
+			await this.waitForGpuQueue();
+		}
 
 		if (options?.mode !== 'readback') {
 			if (!r.usesSharedFusedStorage && !fusedNative) {
@@ -1053,6 +1121,7 @@ export class WebGpuRawConeEngine implements ConeGpuEngine {
 					dataBuffer: r.outputUvs.getBuffer() as any,
 					vertexCount: r.cityCount * (r.azimuthSampleCount + 1) * 2,
 				},
+				gpuTimingsMs,
 			};
 		}
 
@@ -1065,6 +1134,7 @@ export class WebGpuRawConeEngine implements ConeGpuEngine {
 			kind: 'float32',
 			finalConeGeometry: new Float32Array(geometryData, 0, rayCount * 4),
 			finalConeUvs: new Float32Array(uvsData, 0, r.cityCount * (r.azimuthSampleCount + 1) * 2),
+			gpuTimingsMs,
 		};
 	}
 

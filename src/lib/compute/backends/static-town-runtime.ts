@@ -1,3 +1,5 @@
+// Browser-only: requires Vite ?raw imports for WGSL/GLSL shader sources.
+// Deno contexts should use WebGpuRawConeEngine.computeStaticTown() instead.
 import staticTownWebGpuShaderSource from '$lib/compute/kernels/static-town/webgpu.wgsl?raw';
 import staticTownWebGl2VertexSource from '$lib/compute/kernels/static-town/webgl2.vert?raw';
 import { assembleStaticTownPrecompute } from '$lib/domain/precompute/static-town-assembly';

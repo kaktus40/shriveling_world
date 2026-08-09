@@ -17,12 +17,16 @@ export interface ConeGpuFloat32Output {
 	readonly kind: 'float32';
 	readonly finalConeGeometry: Float32Array;
 	readonly finalConeUvs: Float32Array;
+	/** GPU dispatch time in milliseconds (when timestamp-query is supported). */
+	readonly gpuTimingsMs?: number;
 }
 
 export interface ConeGpuNativeOutput {
 	readonly kind: 'native';
 	readonly finalConeGeometry: Extract<BindableBuffer, { readonly kind: 'native' }>;
 	readonly finalConeUvs: Extract<BindableBuffer, { readonly kind: 'native' }>;
+	/** GPU dispatch time in milliseconds (when timestamp-query is supported). */
+	readonly gpuTimingsMs?: number;
 }
 
 export type ConeGpuOutput = ConeGpuFloat32Output | ConeGpuNativeOutput;
@@ -70,6 +74,8 @@ export interface ConeGpuFusedConesReadbackOutput {
 	readonly attenuationRadians: number;
 	/** vec4 per ray: xyz = raw rim ECEF, w = tCone (restriction distance). */
 	readonly fusedCones: Float32Array;
+	/** GPU dispatch time in milliseconds (when timestamp-query is supported). */
+	readonly gpuTimingsMs?: number;
 }
 
 export interface ConeGpuFusedConesNativeOutput {
@@ -80,6 +86,8 @@ export interface ConeGpuFusedConesNativeOutput {
 	readonly attenuationRadians: number;
 	/** GPU-resident vec4 per ray: xyz = raw rim ECEF, w = tCone. */
 	readonly fusedCones: NativeConeRimHandle;
+	/** GPU dispatch time in milliseconds (when timestamp-query is supported). */
+	readonly gpuTimingsMs?: number;
 }
 
 export type ConeGpuFusedConesOutput = ConeGpuFusedConesReadbackOutput | ConeGpuFusedConesNativeOutput;

@@ -90,17 +90,21 @@ superseded by Next Tickets.
 
 ## Next Tickets
 
-1. P1 - Async replay hardening. Scope: `src/lib/components/app/AppBabylonViewport.svelte`, `src/lib/application/app/curve-layer-controller.ts`, `src/lib/application/app/shell-controller.ts`, `src/lib/pipeline/cone/pipeline.ts`. Goal: prevent any replay or reload from touching a disposed controller or annual cache. Acceptance: reloads, year changes, projection changes, and profile switches run without `meshCount` null errors, disposed-cache errors, or console pageerrors.
-2. P1 - Parallel replay fan-out. Scope: `src/lib/components/app/AppBabylonViewport.svelte` — `syncViewport()`, `applyReplayBoundary()`. Prerequisite: split `renderedDatasetRef` into per-pipeline refs (`renderedCountryDatasetRef`, `renderedConeDatasetRef`, `renderedCurveDatasetRef` already exists). Goal: run independent country/cone/curve refreshes concurrently via `Promise.all` when their inputs do not depend on each other. Acceptance: dataset and projection changes launch the three branches in parallel without races on dataset refs; year change launches cone+curve in parallel; mono-pipeline cases (extrusion, display, neighbor-limit) remain sequential.
+1. P1 - Async replay hardening. ✅ Done — `ReplayCoordinator` intégré (`src/lib/compute/core/replay-coordinator.ts`), sérialisation des dispatchs, guards disposed/année dans `AppBabylonViewport.svelte`, `shell-controller.ts`, `curve-layer-controller.ts`, `pipeline.ts`. Reloads, changements d'année/projection et switches de profil sans erreurs `meshCount`/cache disposé ni pageerrors.
+2. P1 - Parallel replay fan-out. ✅ Done — `syncViewport()`/`applyReplayBoundary()` dans `AppBabylonViewport.svelte` : refs par pipeline (`renderedCountryDatasetRef`, `renderedConeDatasetRef`, `renderedCurveDatasetRef`), fan-out `Promise.all` des branches indépendantes, `prepareDatasetContext` intégré à `syncViewport` pour un ordonnancement maîtrisé (pays séquentiel puis cônes+courbes parallèles). Cas mono-pipeline (extrusion, display, neighbor-limit) séquentiels.
 3. P1 - Cone path cleanup and coverage. ✅ Done — `app-cone-pipeline.spec.ts` couvre dataset load, year replay, projection replay, angular precision, stability/neighbor limits, cached-year fast path; `app-cone-events.spec.ts` couvre les 4 modes de restriction via `__appEvents`; `final-cones-flow.md`, `cones-pipeline-specification.md` et `lot-t-cone-pipeline-rewrite.md` mis à jour.
 4. P2 - Cone performance backlog. Scope: `src/lib/compute/backends/*cone*`, `src/lib/pipeline/cone/pipeline.ts`, benchmark docs and harnesses. Goal: pursue the next measurable throughput wins only. Acceptance: raw-cone readback, native buffer binding, scene prewarm, and timestamp-query measurement each have a recorded benchmark or a clearly rejected attempt with rationale.
    - ✅ **Native buffer binding** — benchmark intégré.
    - ✅ **Raw-cone readback** — production tout-natif.
    - ✅ **Scene prewarm** — compilations mises en cache.
-   - ✅ **Timestamp-query measurement** — intégré (WebGL2).
+   - ⚠️ **Timestamp-query measurement** — partiel : `WebGpuRawConeEngine` instrumenté (A1, bench Deno) ; harness Chromium (WebGL2) dépend de `EXT_disjoint_timer_query` (indisponible → `-1`) ; moteur Babylon WebGPU non instrumenté. Suite dans Lot AA (A1/A2).
    - ✅ **Correctif Bindings GPU** — mapping WGSL corrigé.
    - ✅ **Centralisation Manifestes GPU** — migration des bindings vers `src/lib/compute/gpu/manifests/`.
    - ✅ **Replay Hardening (Lot 1)** — Implémentation du `ReplayCoordinator` et sérialisation des dispatchs pour garantir l'intégrité des buffers GPU.
+   - ✅ **Cache fusionné (B4)** — dispatch alpha+raw+intersections en un cache annualisé `vec4<f32>` (rim + tCone) sur WebGPU et WebGL2 ; alpha par liens triés + binary search.
+   - ⏳ **A2 (WebGL2 fenceSync)** — fallback `SYNC_GPU_COMMANDS_COMPLETE` dans le harness (Lot AA).
+   - ⏳ **B3 (cache bind groups WebGPU)** — ne rebinder que ce qui change (Lot AA).
+   - ⏳ **Purge legacy** — `setupRawConesCache`/`dispatchRawCones`/`dispatchConeIntersections` si non utilisés après B4 (Lot AA).
 5. P2 - Doc convergence. ✅ Done — audit complet de `docs/` ; `improvement-paths.md` réécrit en rapport historique (tracks 1–7 livrés, références CPU purgées, validation gates alignées sur les benchmarks actuels) ; `todo-conformity-cartography.md` convergé (un seul écart documentaire : couverture e2e des erreurs de compilation/readback shader) ; `mapping-report.md` marqué historique avec gaps clos ; `lots/README.md` et `reports/README.md` alignés ; statuts/checklists des lots R, U, V, W, X, Z corrigés (tous clos).
 
 Known defects to fix before extending (see Lot 0):

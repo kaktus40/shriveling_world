@@ -362,7 +362,8 @@ export function renderMarkdownReport(report: BenchmarkReport): string {
 	lines.push('Note: each measured run is preceded by an unmeasured warmup pass; readbacks are executed for validation only and excluded from the timings.', '');
 	lines.push('`Final cones (readback)` = GPU dispatch + Float32Array readback. `Final cones (native)` = GPU dispatch only (output stays GPU-resident). `Desc float32` = CPU conversion (Float32Array→per-city arrays). `Desc native` = stub builder (native buffer references). Together these show the saving from native buffer binding: readback avoided + CPU conversion skipped.', '');
 	lines.push('Result: readback costs ~190ms, CPU conversion costs ~7ms vs native. Total saving per year replay: ~190ms (readback) + ~7ms (CPU) ≈ 200ms. The native path is already the default in production (`cone-finalization.ts computeCones()` → `mode: \'native\'`).', '');
-	lines.push('GPU-only columns (`GPU raw`, `GPU int`, `GPU fin`) show pure GPU compute time measured via `EXT_disjoint_timer_query` (WebGL2 only; WebGPU timestamp queries are unavailable in headless CI and not implemented). The gap between e.g. `Raw cones` and `GPU raw` is CPU upload + readback overhead. `-` means the timer extension was unavailable (WebGPU or headless WebGL2).', '');
+	lines.push('Fused-cones split (native vs readback, measured with GPU-synced native dispatch): at 5000 cities / 1.8M rays, `Fused cones (rb)` = 92ms (webgl2) vs 4412ms (webgpu), but `Fused cones (native)` = 4ms (webgl2) vs 3ms (webgpu). The 3s webgpu gap is entirely the readback path (`copyBufferToBuffer` + `mapAsync`, ~155ns/byte, linear in buffer size) — not the compute — and disappears in production native mode.', '');
+	lines.push('GPU-only columns (`GPU fused`, `GPU fin`) show pure GPU compute time measured via `EXT_disjoint_timer_query_webgl2` (WebGL2 profile only). WebGPU timestamp queries (`timestamp-query` + Babylon `enableGPUTimingMeasurements`) are gated behind `DEBUG_PHASE2_WEBGPU_TIMING=1`: the feature is exposed by Chromium (`--enable-unsafe-webgpu`/`WebGPUDeveloperFeatures`) but writes zero timestamps on this machine (NVIDIA Blackwell under both Dawn and wgpu), so webgpu GPU columns read `-1`. The gap between e.g. `Fused cones` and `GPU fused` is CPU upload + readback overhead. `-1` means no timer was available for that profile.', '');
 	if (report.skippedErrors.length > 0) {
 		lines.push('## Skipped Runs', '');
 		for (const error of report.skippedErrors.slice(0, 20)) {
@@ -404,7 +405,10 @@ export function renderMarkdownReport(report: BenchmarkReport): string {
 	}
 
 	lines.push('', '## Worst Comparisons', '');
-	for (const comparison of [...report.comparisons].sort((left, right) => right.stats.maxAbs - left.stats.maxAbs).slice(0, 20)) {
+	for (const comparison of [...report.comparisons]
+		.filter((candidate) => candidate.stats && Number.isFinite(candidate.stats.maxAbs) && Number.isFinite(candidate.stats.meanAbs))
+		.sort((left, right) => right.stats.maxAbs - left.stats.maxAbs)
+		.slice(0, 20)) {
 		lines.push(`- ${comparison.kind}/${comparison.stage} year=${comparison.year} cone=${formatNumber(comparison.coneLengthMeters)} profile=${comparison.profile} vs ${comparison.otherProfile} algo=${comparison.algorithm}(${comparison.stabilityLimit}) vs ${comparison.otherAlgorithm}(${comparison.otherStabilityLimit}) maxAbs=${comparison.stats.maxAbs.toExponential(3)} meanAbs=${comparison.stats.meanAbs.toExponential(3)} mismatches=${comparison.stats.mismatchCount}`);
 	}
 

@@ -127,6 +127,27 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 
 	constructor(private readonly engine: WebGPUEngine) {}
 
+	private resetGpuTiming(cs: ComputeShader): void {
+		const counter = (cs as any).gpuTimeInFrame?.counter as { _fetchResult?: () => void; fetchNewFrame?: () => void } | undefined;
+		counter?._fetchResult?.();
+		counter?.fetchNewFrame?.();
+	}
+
+	private sumGpuTimingMs(...shaders: ComputeShader[]): number | undefined {
+		let totalNs = 0;
+		let any = false;
+		for (const cs of shaders) {
+			const counter = (cs as any).gpuTimeInFrame?.counter as { _current?: number } | undefined;
+			const ns = counter?._current ?? 0;
+			if (ns > 0) {
+				totalNs += ns;
+				any = true;
+			}
+		}
+		if (!any) return undefined;
+		return totalNs / 1e6;
+	}
+
 	async setStaticTownPrecompute(staticTown: StaticTownPrecompute): Promise<void> {
 		this.staticTownPrecompute = staticTown;
 		if (this.rawConesResources) {
@@ -665,6 +686,7 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 		rawCs.setStorageBuffer('fused_cones', raw.outputRawRimStorage);
 
 		await raw.shaderReadyPromise;
+		this.resetGpuTiming(rawCs);
 		if (!rawCs.dispatch(dispatchX64(rayCount), 1, 1)) {
 			throw new Error('WebGPU fused-cones raw-cones dispatch failed');
 		}
@@ -694,6 +716,7 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 		interCs.setStorageBuffer('fused_cones_output', outputStorage);
 
 		await inter.shaderReadyPromise;
+		this.resetGpuTiming(interCs);
 		if (!interCs.dispatch(dispatchX128(rayCount), 1, 1)) {
 			throw new Error('WebGPU fused-cones intersections dispatch failed');
 		}
@@ -715,6 +738,7 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 				coneLengthMeters,
 				attenuationRadians: attenuationRadians ?? 0.2617993878,
 				fusedCones: handle,
+				gpuTimingsMs: this.sumGpuTimingMs(rawCs, interCs),
 			};
 		}
 
@@ -728,6 +752,7 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 			coneLengthMeters,
 			attenuationRadians: attenuationRadians ?? 0.2617993878,
 			fusedCones: new Float32Array(fusedData, 0, rayCount * 4),
+			gpuTimingsMs: this.sumGpuTimingMs(rawCs, interCs),
 		};
 	}
 
@@ -896,7 +921,8 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 
 		await r.shaderReadyPromise;
 
-	if (!cs.dispatch(dispatchX64(rayCount), 1, 1)) {
+		this.resetGpuTiming(cs);
+		if (!cs.dispatch(dispatchX64(rayCount), 1, 1)) {
 			throw new Error('WebGPU final-cones dispatch failed');
 		}
 
@@ -916,6 +942,7 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 					dataBuffer: r.outputUvsStorage.getBuffer(),
 					vertexCount: r.cityCount * (r.azimuthSampleCount + 1) * 2,
 				},
+				gpuTimingsMs: this.sumGpuTimingMs(cs),
 			};
 		}
 
@@ -929,6 +956,7 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 			kind: 'float32',
 			finalConeGeometry: new Float32Array(geometryData, 0, rayCount * 4),
 			finalConeUvs: new Float32Array(uvsData, 0, r.cityCount * (r.azimuthSampleCount + 1) * 2),
+			gpuTimingsMs: this.sumGpuTimingMs(cs),
 		};
 	}
 

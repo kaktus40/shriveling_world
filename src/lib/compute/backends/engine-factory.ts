@@ -32,6 +32,7 @@ async function createWebGpuEngineFromCanvas(canvas: HTMLCanvasElement | Offscree
 	const { WebGPUEngine } = await import('@babylonjs/core/Engines/webgpuEngine');
 	const engine = new WebGPUEngine(canvas, {
 		antialias: true,
+		enableAllFeatures: true,
 	});
 	await engine.initAsync();
 	return engine;
