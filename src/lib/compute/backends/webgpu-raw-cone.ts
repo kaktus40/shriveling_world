@@ -47,7 +47,6 @@ const GPU_USAGE_STORAGE = 0x80;       // GPUBufferUsage.STORAGE = 128
 const GPU_USAGE_READ = 0x1;           // GPUBufferUsage.MAP_READ = 1
 const GPU_USAGE_COPY_SRC = 0x4;       // GPUBufferUsage.COPY_SRC = 4
 const GPU_USAGE_COPY_DST = 0x8;       // GPUBufferUsage.COPY_DST = 8
-const GPU_USAGE_VERTEX = 0x20;        // GPUBufferUsage.VERTEX = 32
 const GPU_MAP_MODE_READ = 1;          // GPUMapMode.READ = 1
 
 const STATIC_TOWN_EARTH_RADIUS_METERS = 6_371_000;
