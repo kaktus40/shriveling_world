@@ -16,6 +16,7 @@ This document records the engineering tasks, investigations, and improvements pe
   - 5000 cities / 1.8M rays: **webgpu fused native = 3 ms, webgl2 = 4 ms** → compute is equal, webgpu slightly faster.
   - Readback: webgpu **4 412 ms** vs webgl2 **92 ms** — strictly **linear ~155 ns/byte** (55 ms @ 288 KB, 138 ms @ 864 KB, 4 412 ms @ 28.8 MB), ~48× slower than `readPixels`.
 - **Conclusion**: the gap is entirely the WebGPU readback path (`copyBufferToBuffer` + `mapAsync`, Babylon `webgpuEngine.pure.js:3222`), **not the compute** — it disappears in production (`mode: 'native'`, no readback). Readback is a bench-only artifact (validation/parity). Documented in `docs/lots/lot-aa-gpu-timing-and-webgpu-backend-perf.md` and the report note (`tests/helpers/phase2-synthetic-cone.ts`).
+- **B3 (bind group cache) rejected with rationale**: Babylon already caches bind groups per ComputeShader (`WebGPUComputeContext._bindGroups` rebuilt only when `_bindGroups.length === 0`, `webgpuComputeContext.js:8`; `setStorageBuffer` marks dirty only when the bound object identity changes, `computeShader.pure.js:194`). Our backend binds stable, pre-allocated buffer instances (created once at prepare, updated in place; fused `outputFusedConesStorage` shared across years, `webgpu-cone.ts:490`) → **0 `createBindGroup` per frame (final-cones per render) and 0 per year change in production**. Only `mode: 'readback'` allocates a fresh StorageBuffer per dispatch → microseconds, negligible vs the 4.4s readback. No measurable production gain; nothing to implement. Corrected the inaccurate lot-aa note ("bind group recréé à chaque setStorageBuffer").
 
 ## 3. TypeScript & Quality Assurance
 - **Type Checking (`svelte-check`)**: 0 errors, 0 warnings.
@@ -24,7 +25,7 @@ This document records the engineering tasks, investigations, and improvements pe
 ## 4. Session State (2026-08-09)
 - `npm run validate`: 0 errors, 0 warnings.
 - `npm run test:units`: 102 passed / 29 files.
-- Committed: `99cd44b5` `feat(benchmark): real WebGL2 GPU timers + WebGPU timestamp-query instrumentation` (12 files, A1/A2 + verdict docs). Working tree clean except `agents.md` (untracked).
+- Committed: `99cd44b5` `feat(benchmark): real WebGL2 GPU timers + WebGPU timestamp-query instrumentation` (12 files, A1/A2 + verdict docs); `f8446ffd` `docs: update agents session summary with GPU timing work and verdict`. Working tree clean except pending B3-rejection doc commit.
 - Branch: `app-fluidity-rebuild`.
 
 ## 5. Remaining Tasks
@@ -34,7 +35,7 @@ This document records the engineering tasks, investigations, and improvements pe
 - [ ] **A1 (partial)** — instrumentation implemented (Deno engine + Babylon engine + harness gate) but timestamps write zero on this machine (Dawn AND wgpu). Still to do:
   - re-test on a machine where timestamp queries work (`DEBUG_PHASE2_WEBGPU_TIMING=1`), then check A1;
   - or check a wgpu-core/Deno upgrade if a fix is available.
-- [ ] **B3** — WebGPU bind group cache (Babylon recreates a bind group per `setStorageBuffer`).
+- [x] **B3** — rejected with rationale (bind groups already cached natively by Babylon; stable instances in production → no gain).
 - [ ] Purge legacy raw-cones/intersections paths (`ConeGpuEngine` interface, `setupRawConesCache`, `dispatchRawCones`, `dispatchConeIntersections`) if unused after B4.
 - [ ] Final validation: `validate-shaders`, build, unit, parity re-run (fused output CPU/WebGL2/WebGPU bit-à-bit) + performance on DISPLAY=:0.
 - [ ] B4/B2 checklist items already implemented in code (fused `vec4` cache + binary-search alpha; textures limited to 4).

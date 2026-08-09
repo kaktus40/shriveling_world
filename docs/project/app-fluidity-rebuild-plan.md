@@ -103,7 +103,7 @@ superseded by Next Tickets.
    - ✅ **Replay Hardening (Lot 1)** — Implémentation du `ReplayCoordinator` et sérialisation des dispatchs pour garantir l'intégrité des buffers GPU.
    - ✅ **Cache fusionné (B4)** — dispatch alpha+raw+intersections en un cache annualisé `vec4<f32>` (rim + tCone) sur WebGPU et WebGL2 ; alpha par liens triés + binary search.
    - ⏳ **A2 (WebGL2 fenceSync)** — fallback `SYNC_GPU_COMMANDS_COMPLETE` dans le harness (Lot AA).
-   - ⏳ **B3 (cache bind groups WebGPU)** — ne rebinder que ce qui change (Lot AA).
+   - ⛔ **B3 (cache bind groups WebGPU)** — **rejeté avec rationale** : le cache est déjà natif dans Babylon (`WebGPUComputeContext._bindGroups` reconstruits seulement si l'instance des objets liés change) ; notre backend rebinde des instances stables → 0 `createBindGroup` par frame et par année en production (Lot AA).
    - ⏳ **Purge legacy** — `setupRawConesCache`/`dispatchRawCones`/`dispatchConeIntersections` si non utilisés après B4 (Lot AA).
 5. P2 - Doc convergence. ✅ Done — audit complet de `docs/` ; `improvement-paths.md` réécrit en rapport historique (tracks 1–7 livrés, références CPU purgées, validation gates alignées sur les benchmarks actuels) ; `todo-conformity-cartography.md` convergé (un seul écart documentaire : couverture e2e des erreurs de compilation/readback shader) ; `mapping-report.md` marqué historique avec gaps clos ; `lots/README.md` et `reports/README.md` alignés ; statuts/checklists des lots R, U, V, W, X, Z corrigés (tous clos).
 
