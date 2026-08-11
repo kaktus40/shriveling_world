@@ -402,6 +402,7 @@ export async function runPhase2SyntheticConeBenchmark(page: Page, benchmarkMode:
 				if (stopEarly) break;
 				for (const coneLengthMeters of args.coneLengths as number[]) {
 					if (stopEarly) break;
+					console.log(`Running parity benchmark: restriction=${restrictionMode}, year=${year}, coneLength=${coneLengthMeters}`);
 					const recordsByProfile: any = { webgl2: [], webgpu: [] };
 					for (const profile of ['webgl2', 'webgpu'] as const) {
 						if (args.debugWebgpuOnly && profile === 'webgl2') continue;
