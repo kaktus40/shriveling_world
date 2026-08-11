@@ -8,3 +8,6 @@ build/
 static
 package-lock.json~upstream_master
 benchmark/
+
+# agents session log (not versioned)
+agents.md
