@@ -4,102 +4,56 @@
 	import { runPhase2Engine } from '$lib/benchmarks/phase2-engine';
 	
 	let status = 'Initializing...';
-	let progress = 0;
-
-	// Récupérer le mode ('parity' ou 'performance') depuis l'URL
+	let report: any = null;
 	$: mode = $page.params.mode;
 
 	async function loadDatasetFiles() {
-		const files = [
-			'cities.csv',
-			'transport_network.csv',
-			'population.csv',
-			'countries.geojson',
-			'transport_modes.csv',
-			'transport_mode_speed.csv'
-		];
-		
-		// Dataset spécifique au mode pour éviter les conflits
+		const files = ['cities.csv', 'transport_network.csv', 'population.csv', 'countries.geojson', 'transport_modes.csv', 'transport_mode_speed.csv'];
 		const modePrefix = mode === 'performance' ? 'perf-' : '';
-		
-		return Promise.all(
-			files.map(async (name) => {
-				const response = await fetch(`/benchmark/synthetic-dataset/${modePrefix}${name}`);
-				if (!response.ok) {
-					throw new Error(`Failed to load ${name}: ${response.status} ${response.statusText}`);
-				}
-				return { name, text: await response.text() };
-			})
-		);
+		return Promise.all(files.map(async (name) => {
+			const response = await fetch(`/benchmark/synthetic-dataset/${modePrefix}${name}`);
+			return { name, text: await response.text() };
+		}));
 	}
 
 	onMount(async () => {
 		try {
-			if (mode !== 'parity' && mode !== 'performance') {
-				throw new Error(`Invalid benchmark mode: ${mode}`);
-			}
-
 			status = 'Loading dataset...';
 			const syntheticFiles = await loadDatasetFiles();
-			
 			status = `Running Benchmark [${mode.toUpperCase()}]...`;
 			
-			// Configuration par défaut (Parity)
-			let args = {
-				benchmarkMode: mode,
-				syntheticFiles,
-				years: [2000, 2004],
+			const args = {
+				benchmarkMode: mode, syntheticFiles,
+				years: mode === 'performance' ? [2000, 2004, 2008] : [2000, 2004],
 				coneLengths: [2_000_000, 4_000_000, 7_000_000],
-				restrictionModes: ['raw', 'country-only', 'cones-only', 'country-and-cones'],
-				algorithmNames: ['bidirectional', 'exhaustive'],
-				stabilityLimits: [32, 50, 180],
-				azimuthSampleCount: 360,
-				sectorCount: 36,
-				neighborLimit: 100,
-				attenuationRadians: Math.PI / 12,
-				generatedAtIso: new Date().toISOString(),
-				debugCityLimit: 20,
-				debugMaxRuns: 0,
-				debugWebgpuFailures: false,
-				debugWebgpuOnly: false,
-				debugWebgpuTiming: false,
+				restrictionModes: mode === 'performance' ? ['country-and-cones'] : ['raw', 'country-only', 'cones-only', 'country-and-cones'],
+				algorithmNames: mode === 'performance' ? ['bidirectional'] : ['bidirectional', 'exhaustive'],
+				stabilityLimits: mode === 'performance' ? [180] : [32, 50, 180],
+				azimuthSampleCount: 360, sectorCount: 36, neighborLimit: 100, attenuationRadians: Math.PI / 12,
+				generatedAtIso: new Date().toISOString(), debugCityLimit: mode === 'performance' ? 0 : 20,
+				debugMaxRuns: 0, debugWebgpuFailures: false, debugWebgpuOnly: false, debugWebgpuTiming: false,
 			};
-
-			// Surcharges si mode Performance
-			if (mode === 'performance') {
-				args.years = [2000, 2004, 2008];
-				args.restrictionModes = ['country-and-cones'];
-				args.algorithmNames = ['bidirectional'];
-				args.stabilityLimits = [180];
-				args.debugCityLimit = 0; // Pas de limite debug en performance
-			}
 			
-			const report = await runPhase2Engine(args);
+			report = await runPhase2Engine(args);
+			status = 'Benchmark Complete.';
 			
-			status = `Benchmark [${mode.toUpperCase()}] Complete.`;
-			progress = 100;
-			
-			// Auto-download report as JSON
-			const json = JSON.stringify(report, null, 2);
-			const blob = new Blob([json], { type: 'application/json' });
-			const url = URL.createObjectURL(blob);
-			const a = document.createElement('a');
-			a.href = url;
-			a.download = `benchmark-${mode}-${Date.now()}.json`;
-			document.body.appendChild(a);
-			a.click();
-			document.body.removeChild(a);
-			URL.revokeObjectURL(url);
+			await fetch('/api/benchmark/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(report) });
 		} catch (e) {
 			console.error(e);
 			status = `Error: ${e}`;
-			(window as any).__benchmarkReport = { status: 'error', error: String(e) };
 		}
 	});
 </script>
 
-<main>
-	<h1>Benchmark Progress - {mode?.toUpperCase()}</h1>
+<main style="padding: 20px; font-family: monospace;">
+	<h1>Benchmark: {mode?.toUpperCase()}</h1>
 	<p>Status: {status}</p>
-	<progress value={progress} max="100"></progress>
+	{#if report}
+		<h2>Résultats</h2>
+		<pre>{JSON.stringify(report.durationSummary, null, 2)}</pre>
+        {#if report.comparisons}
+            <h2>Comparaisons vs Oracle</h2>
+            <pre>{JSON.stringify(report.comparisonSummary.filter((c:any) => c.kind === 'cpu'), null, 2)}</pre>
+        {/if}
+	{/if}
 </main>

@@ -31,8 +31,8 @@
 		"validate": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"benchmark:dev": "vite dev --port 5173",
 		"benchmark:generate": "node scripts/generate-benchmark-dataset.mjs",
-		"benchmark:parity": "node scripts/run-benchmark.mjs parity",
-		"benchmark:performance": "node scripts/run-benchmark.mjs performance",
+		"benchmark:parity": "RUN_PHASE2_SYNTHETIC_BENCHMARK=1 playwright test --config ./playwright.benchmark.config.ts tests/e2e/benchmarks/phase2-synthetic-cone-parity-benchmark.spec.ts",
+		"benchmark:performance": "RUN_PHASE2_SYNTHETIC_BENCHMARK=1 playwright test --config ./playwright.benchmark.config.ts tests/e2e/benchmarks/phase2-synthetic-cone-performance-benchmark.spec.ts",
 		"benchmark:all": "npm run benchmark:parity && npm run benchmark:performance"
     },
     "dependencies": {

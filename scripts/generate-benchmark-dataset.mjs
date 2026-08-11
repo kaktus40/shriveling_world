@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 
+import { existsSync, readdirSync, renameSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { readdirSync, renameSync } from 'node:fs';
 
 const mode = process.argv[2];
 
@@ -58,5 +58,5 @@ for (const file of files) {
 	renameSync(join(SYNTHETIC_DATASET_DIR, file), join(SYNTHETIC_DATASET_DIR, `${prefix}${file}`));
 }
 
-const totalCities = cityCountPerCountry * 4; // 4 countries
+const totalCities = cityCountPerCountry * 4;
 console.log(`\nDataset generated: ${totalCities} cities, ${dataset.edges.length} edges → ${SYNTHETIC_DATASET_DIR}/`);
