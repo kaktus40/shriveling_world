@@ -5,13 +5,9 @@ const BASE_CHROME_ARGS = [
 	'--enable-webgl',
 	'--ignore-gpu-blocklist',
 	'--enable-unsafe-webgpu',
-	'--use-gl=angle',
-	'--use-angle=vulkan',
-	'--ozone-platform=x11',
+	'--use-gl=swiftshader',
+	'--ozone-platform=headless',
 	'--enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan',
-	// Déporter la fenêtre hors écran pour ne pas perturber le travail
-	'--window-position=-10000,-10000',
-	'--window-size=800,600',
 	// Désactiver les notifications et popups
 	'--disable-notifications',
 	'--no-first-run',

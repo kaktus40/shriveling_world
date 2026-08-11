@@ -19,9 +19,15 @@
 			'transport_mode_speed.csv'
 		];
 		
+		// Dataset spécifique au mode pour éviter les conflits
+		const modePrefix = mode === 'performance' ? 'perf-' : '';
+		
 		return Promise.all(
 			files.map(async (name) => {
-				const response = await fetch(`/benchmark/synthetic-dataset/${name}`);
+				const response = await fetch(`/benchmark/synthetic-dataset/${modePrefix}${name}`);
+				if (!response.ok) {
+					throw new Error(`Failed to load ${name}: ${response.status} ${response.statusText}`);
+				}
 				return { name, text: await response.text() };
 			})
 		);
@@ -70,8 +76,20 @@
 			
 			const report = await runPhase2Engine(args);
 			
-			(window as any).__benchmarkReport = report;
-			status = `Benchmark [${mode.toUpperCase()}] Complete. Report exposed to window.__benchmarkReport`;
+			status = `Benchmark [${mode.toUpperCase()}] Complete.`;
+			progress = 100;
+			
+			// Auto-download report as JSON
+			const json = JSON.stringify(report, null, 2);
+			const blob = new Blob([json], { type: 'application/json' });
+			const url = URL.createObjectURL(blob);
+			const a = document.createElement('a');
+			a.href = url;
+			a.download = `benchmark-${mode}-${Date.now()}.json`;
+			document.body.appendChild(a);
+			a.click();
+			document.body.removeChild(a);
+			URL.revokeObjectURL(url);
 		} catch (e) {
 			console.error(e);
 			status = `Error: ${e}`;

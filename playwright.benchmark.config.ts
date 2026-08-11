@@ -20,7 +20,7 @@ export default defineConfig({
 			name: 'chrome-benchmark',
 			use: {
 				...devices['Desktop Chrome'],
-				headless: false,
+				headless: true,
 				launchOptions: {
 					executablePath: resolveBrowserExecutablePath(['/usr/bin/chromium', '/usr/bin/chromium-browser']),
 					args: buildBrowserLaunchArgs(),

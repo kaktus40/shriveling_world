@@ -11,3 +11,6 @@ benchmark/
 
 # agents session log (not versioned)
 agents.md
+
+# Generated benchmark datasets
+benchmark/synthetic-dataset/
