@@ -4,7 +4,6 @@ import { createConePipeline, type ConePreparedDataset } from '$lib/pipeline/cone
 import { prepareDatasetContext, type DatasetComputeContext } from '$lib/domain/pipeline';
 import type { ConeGpuEngine, ConeGpuFusedConesOutput } from '$lib/compute/backends/cone-compute-backend';
 import type { CombinedRawFinalInputUniforms } from '$lib/compute/shared/final-cone-geometry';
-import type { ConeIntersectionDispatchOptions } from '$lib/compute/backends/cone-compute-backend';
 import type { StaticTownPrecompute } from '$lib/domain/precompute';
 
 function buildTimeline(years: readonly number[]): ScientificDatasetTimeline {
@@ -84,27 +83,15 @@ function createMockEngine() {
 			counts.computeStaticTown += 1;
 			return buildStaticTownStub(preparedDataset, sectorCount, neighborLimit);
 		},
-		async prepareRawCones(_cityCount: number, _azimuthSampleCount: number) {
-		},
-		async dispatchRawCones() {
-			return {
-				kind: 'native' as const,
-				cityCount: 3,
-				azimuthSampleCount: 24,
-				coneLengthMeters: 400_000,
-				attenuationRadians: 0.25,
-				coneAlphaRadians: new Float32Array(72),
-				rawConeRimEcef: { kind: 'native' as const, dataBuffer: {} as any, vertexCount: 72 * 4 },
-			};
-		},
 		async dispatchTpays() {
 			counts.dispatchTpays += 1;
 			return new Float32Array(12);
 		},
-		async prepareConeIntersections(_cityCount: number, _azimuthSampleCount: number, _neighborLimit: number, _options?: ConeIntersectionDispatchOptions) {
+		async prepareRawCones() {
+			return;
 		},
-		async dispatchConeIntersections() {
-			return { kind: 'native' as const, tCones: { kind: 'native' as const, dataBuffer: {} as any, vertexCount: 12 }, rawConeRimEcef: undefined };
+		async prepareConeIntersections() {
+			return;
 		},
 		async prepareFusedCones() {
 			counts.prepareFusedCones += 1;

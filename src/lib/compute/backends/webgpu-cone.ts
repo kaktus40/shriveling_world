@@ -8,15 +8,12 @@ import type { DataBuffer } from '@babylonjs/core/Buffers/dataBuffer';
 import type {
 	ConeGpuEngine,
 	ConeGpuOutput,
-	ConeGpuRawConesOutput,
-	ConeGpuConeIntersectionsOutput,
 	ConeGpuFusedConesOutput,
 	ConeGpuFusedConesNativeOutput,
 	ConeGpuFusedConesReadbackOutput,
 	ConeIntersectionDispatchOptions,
 	ComputeOutputMode,
 	NativeConeRimHandle,
-	NativeConeTConesHandle,
 	TpaysDispatchInput,
 } from './cone-compute-backend';
 import type { CombinedRawFinalInputUniforms } from '../shared/final-cone-geometry';
@@ -185,11 +182,6 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 			(shader as { dispose?: () => void }).dispose?.();
 		}
 		this.pipelineCache.clear();
-	}
-
-	private logIntersectionPhase(phase: string): void {
-		const debug = (globalThis as { __coneDebugIntersectionPhases?: boolean }).__coneDebugIntersectionPhases === true;
-		if (debug) console.log(`cone-intersections:${phase}`);
 	}
 
 	private createComputeShader(descriptor: {
@@ -382,126 +374,6 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 		};
 	}
 
-	async dispatchRawCones(
-		staticTown: StaticTownPrecompute,
-		dynamicTown: DynamicTownPrecompute,
-		coneLengthMeters: number,
-		annualConeSamples: AnnualEdgeConeSamples | undefined,
-		attenuationRadians?: number,
-		options?: { readonly mode?: ComputeOutputMode; readonly tracePhaseA?: boolean },
-	): Promise<ConeGpuRawConesOutput> {
-		const r = this.rawConesResources;
-		if (!r) throw new Error('Raw-cones GPU engine not prepared');
-		const cs = r.computeShader;
-
-		const cityCount = Math.min(staticTown.cityNed2EcefMatrices.length / 16, Math.floor(dynamicTown.cityLinkRanges.length / 2));
-		const rayCount = cityCount * r.azimuthSampleCount;
-		const sortedLinks = annualConeSamples
-			? buildAnnualSortedConeLinks(annualConeSamples, dynamicTown.roadAlpha)
-			: sortCityLinksByAzimuth(dynamicTown.terrestrialLinks, dynamicTown.cityLinkRanges);
-		const rawRimTextureDimensions = computeRawRimTextureDimensions(cityCount, r.azimuthSampleCount, Number.MAX_SAFE_INTEGER);
-		this.ensureStorageCapacity(r.cityLinksStorage, sortedLinks.terrestrialLinks.byteLength);
-		this.ensureStorageCapacity(r.cityLinkRangesStorage, sortedLinks.cityLinkRanges.byteLength);
-		r.cityLinksStorage.update(sortedLinks.terrestrialLinks);
-		r.cityLinkRangesStorage.update(sortedLinks.cityLinkRanges);
-		
-		// Re-create uniform buffer to ensure freshness
-		r.uniformStorage.dispose();
-		const uniformStorage = new StorageBuffer(
-			this.engine,
-			CONE_RAW_UNIFORM_FLOAT_COUNT * Float32Array.BYTES_PER_ELEMENT,
-			Constants.BUFFER_CREATIONFLAG_STORAGE | Constants.BUFFER_CREATIONFLAG_WRITE,
-			'raw-cones-uniforms',
-		);
-		uniformStorage.update(
-			buildConeRawUniformBlock(
-				cityCount,
-				r.azimuthSampleCount,
-				coneLengthMeters,
-				dynamicTown.roadAlpha,
-				attenuationRadians ?? 0.2617993878,
-				rawRimTextureDimensions.width,
-				rawRimTextureDimensions.height,
-			),
-		);
-		// CRITICAL: Wait for GPU queue to process the update before binding
-		// Without this, the buffer data may not be uploaded yet when dispatch runs
-		await this.waitForGpuQueue();
-		
-		// Update reference for cleanup
-		(r as any).uniformStorage = uniformStorage;
-
-		cs.setStorageBuffer('uniforms', uniformStorage);
-		cs.setStorageBuffer('city_matrices', r.cityMatricesStorage);
-		cs.setStorageBuffer('city_links', r.cityLinksStorage);
-		cs.setStorageBuffer('city_link_ranges', r.cityLinkRangesStorage);
-		cs.setStorageBuffer('fused_cones', r.outputRawRimStorage);
-
-		// Tracing: Capture uniforms before dispatch
-		let traceUniformsBefore: Float32Array | null = null;
-		if (options?.tracePhaseA) {
-			const uniformsRaw = await this.readStorageBuffer(uniformStorage, CONE_RAW_UNIFORM_FLOAT_COUNT * Float32Array.BYTES_PER_ELEMENT);
-			traceUniformsBefore = new Float32Array(uniformsRaw);
-			console.log(`[TRACE Phase A] Uniforms BEFORE dispatch:`, {
-				totalRays: traceUniformsBefore[0],
-				cityCount: traceUniformsBefore[1],
-				azimuthSampleCount: traceUniformsBefore[2],
-				roadAlpha: traceUniformsBefore[3],
-				coneLengthMeters: traceUniformsBefore[4],
-				attenuationRadians: traceUniformsBefore[5],
-			});
-		}
-
-		await r.shaderReadyPromise;
-		this.resetGpuTiming(cs);
-		if (!cs.dispatch(dispatchX64(rayCount), 1, 1)) {
-			throw new Error('WebGPU raw-cones dispatch failed');
-		}
-		if (options?.mode === 'native') {
-			const rawConeRimEcef: NativeConeRimHandle = {
-				kind: 'native',
-				dataBuffer: r.outputRawRimStorage.getBuffer(),
-				vertexCount: rayCount * 4,
-			};
-			return {
-				kind: 'native',
-				cityCount,
-				azimuthSampleCount: r.azimuthSampleCount,
-				coneLengthMeters,
-				attenuationRadians,
-				rawConeRimEcef,
-				coneAlphaRadians: new Float32Array(rayCount).fill(dynamicTown.roadAlpha),
-			};
-		}
-
-		const rawRimByteLength = rayCount * 4 * Float32Array.BYTES_PER_ELEMENT;
-		const data = await this.readStorageBuffer(r.outputRawRimStorage, rawRimByteLength);
-		const rawConeRimOutput = new Float32Array(data, 0, rayCount * 4);
-		
-		// Tracing: Analyze output
-		if (options?.tracePhaseA) {
-			// Check for all-zeros
-			const isAllZeros = Array.from(rawConeRimOutput).every(v => v === 0);
-			console.log(`[TRACE Phase A] Output buffer status:`, {
-				length: rawConeRimOutput.length,
-				allZeros: isAllZeros,
-				firstRay: rawConeRimOutput.slice(0, 4),
-				firstCity: rawConeRimOutput.slice(0, Math.min(360*4, rayCount*4)).slice(0, 4),
-				nonZeroCount: Array.from(rawConeRimOutput).filter(v => v !== 0).length,
-			});
-		}
-		
-		return {
-			kind: 'readback',
-			cityCount,
-			azimuthSampleCount: r.azimuthSampleCount,
-			coneLengthMeters,
-			attenuationRadians,
-			rawConeRimEcef: rawConeRimOutput,
-			coneAlphaRadians: new Float32Array(rayCount).fill(dynamicTown.roadAlpha),
-		};
-	}
-
 	// ═════════════════════════════════════════════════════════════════════════
 	//  Cone intersections
 	// ═════════════════════════════════════════════════════════════════════════
@@ -592,103 +464,6 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 			azimuthSampleCount,
 			neighborLimit,
 		};
-	}
-
-	async dispatchConeIntersections(
-		cityMatrices: Float32Array,
-		rawRimEcef: Float32Array | ConeGpuRawConesOutput | undefined,
-		overlapCandidates: Uint32Array,
-		overlapCandidateCounts: Uint32Array,
-		options?: ConeIntersectionDispatchOptions,
-	): Promise<ConeGpuConeIntersectionsOutput> {
-		const r = this.intersectionsResources;
-		if (!r) throw new Error('Cone-intersections GPU engine not prepared');
-		const rayCount = r.cityCount * r.azimuthSampleCount;
-		const cs = r.computeShader;
-
-		const rawNative = !!rawRimEcef && typeof rawRimEcef === 'object' && 'kind' in rawRimEcef && rawRimEcef.kind === 'native';
-		const sharedRawCones = (!rawNative && !rawRimEcef) && this.rawConesResources
-			&& this.rawConesResources.cityCount === r.cityCount
-			&& this.rawConesResources.azimuthSampleCount === r.azimuthSampleCount
-			? this.rawConesResources
-			: null;
-		const rawRimStorage = sharedRawCones?.outputRawRimStorage;
-		const rawRimDispatchStorage = rawNative
-			? (sharedRawCones?.outputRawRimStorage ?? (() => { throw new Error('Cone-intersections GPU engine needs shared raw-cones storage for native mode'); })())
-			: rawRimStorage ?? (() => {
-				if (!rawRimEcef || typeof rawRimEcef === 'object') {
-					throw new Error('Cone-intersections GPU engine needs raw rim data or a prepared raw-cones stage');
-				}
-				const rawRimData = rawRimEcef as Float32Array;
-				const storage = new StorageBuffer(
-				this.engine,
-				Math.max(32, Math.ceil(rawRimData.byteLength / 4) * 4),
-				Constants.BUFFER_CREATIONFLAG_STORAGE | Constants.BUFFER_CREATIONFLAG_READ | Constants.BUFFER_CREATIONFLAG_WRITE,
-				'intersection-rawrim-dispatch',
-				);
-				storage.update(rawRimData);
-				return storage;
-			})();
-
-		r.matricesStorage.update(cityMatrices);
-		r.candidatesStorage.update(overlapCandidates);
-		r.candidateCountsStorage.update(overlapCandidateCounts);
-		r.uniformStorage.update(
-			buildConeIntersectionUniformBlock(r.cityCount, r.azimuthSampleCount, r.neighborLimit, r.stabilityLimit, r.algorithmMode),
-		);
-
-		cs.setStorageBuffer('city_matrices', r.matricesStorage);
-		cs.setStorageBuffer('fused_cones', rawRimDispatchStorage);
-		cs.setStorageBuffer('overlap_candidates', r.candidatesStorage);
-		cs.setStorageBuffer('overlap_candidate_counts', r.candidateCountsStorage);
-		cs.setStorageBuffer('uniforms', r.uniformStorage);
-		cs.setStorageBuffer('fused_cones_output', r.outputFusedConesStorage);
-
-		this.logIntersectionPhase('dispatch:start');
-		await r.shaderReadyPromise;
-		if (!cs.dispatch(dispatchX128(rayCount), 1, 1)) {
-			throw new Error('WebGPU cone-intersections dispatch failed');
-		}
-		this.logIntersectionPhase('dispatch:done');
-
-		if (!rawRimStorage) {
-			rawRimDispatchStorage.dispose();
-		}
-
-		if (options?.mode === 'native') {
-			const tCones: NativeConeTConesHandle = {
-				kind: 'native',
-				dataBuffer: r.outputFusedConesStorage.getBuffer(),
-				vertexCount: rayCount,
-			};
-			return {
-				kind: 'native',
-				tCones,
-				rawConeRimEcef: rawRimStorage
-					? {
-						kind: 'native',
-						dataBuffer: rawRimStorage.getBuffer(),
-						vertexCount: rayCount * 4,
-					}
-					: undefined,
-			};
-		}
-
-		this.logIntersectionPhase('readback:start');
-		const fusedData = await this.readStorageBuffer(r.outputFusedConesStorage, computeCiseledConeBufferByteLength(r.cityCount, r.azimuthSampleCount));
-		this.logIntersectionPhase('readback:done');
-
-		const fusedArray = new Float32Array(fusedData, 0, rayCount * 4);
-		const tCones = new Float32Array(rayCount);
-		const rawConeRimEcef = new Float32Array(rayCount * 4);
-		for (let i = 0; i < rayCount; i++) {
-			tCones[i] = fusedArray[i * 4 + 3] ?? 0;
-			rawConeRimEcef[i * 4] = fusedArray[i * 4] ?? 0;
-			rawConeRimEcef[i * 4 + 1] = fusedArray[i * 4 + 1] ?? 0;
-			rawConeRimEcef[i * 4 + 2] = fusedArray[i * 4 + 2] ?? 0;
-			rawConeRimEcef[i * 4 + 3] = fusedArray[i * 4 + 3] ?? 0;
-		}
-		return { kind: 'readback', tCones, rawConeRimEcef };
 	}
 
 	// ═════════════════════════════════════════════════════════════════════════
