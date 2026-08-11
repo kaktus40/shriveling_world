@@ -565,7 +565,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.uniform1i(loc.u_overlapCandidateCounts, 3);
 
 		gl.uniform4fv(loc.u_uniforms,
-			buildConeIntersectionUniformBlock(r.cityCount, r.azimuthSampleCount, r.neighborLimit, r.stabilityLimit, r.algorithmMode));
+			buildConeIntersectionUniformBlock(r.cityCount, r.azimuthSampleCount, r.neighborLimit, r.stabilityLimit, r.algorithmMode).subarray(0, 4));
 		gl.uniform2f(loc.u_rawRimTextureSize, inputDims.width, inputDims.height);
 		gl.uniform1f(loc.u_stabilityLimit, r.stabilityLimit);
 		gl.uniform1f(loc.u_algorithmMode, r.algorithmMode);
@@ -782,10 +782,6 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		}
 		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
-		const savedFbo = gl.getParameter(gl.FRAMEBUFFER_BINDING);
-		gl.bindFramebuffer(gl.FRAMEBUFFER, fusedFramebuffer);
-		gl.viewport(0, 0, inter.fusedTextureWidth, inter.fusedTextureHeight);
-
 		const iloc = inter.uniformLocations;
 		gl.useProgram(inter.program);
 		gl.activeTexture(gl.TEXTURE0);
@@ -801,10 +797,12 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.bindTexture(gl.TEXTURE_2D, inter.overlapCandidateCountsTexture);
 		gl.uniform1i(iloc.u_overlapCandidateCounts, 3);
 		gl.uniform4fv(iloc.u_uniforms,
-			buildConeIntersectionUniformBlock(inter.cityCount, inter.azimuthSampleCount, inter.neighborLimit, inter.stabilityLimit, inter.algorithmMode));
+			buildConeIntersectionUniformBlock(inter.cityCount, inter.azimuthSampleCount, inter.neighborLimit, inter.stabilityLimit, inter.algorithmMode).subarray(0, 4));
 		gl.uniform2f(iloc.u_rawRimTextureSize, inter.fusedTextureWidth, inter.fusedTextureHeight);
 		gl.uniform1f(iloc.u_stabilityLimit, inter.stabilityLimit);
 		gl.uniform1f(iloc.u_algorithmMode, inter.algorithmMode);
+		gl.bindFramebuffer(gl.FRAMEBUFFER, fusedFramebuffer);
+		gl.viewport(0, 0, inter.fusedTextureWidth, inter.fusedTextureHeight);
 		gl.bindVertexArray(inter.vertexArray);
 		gl.drawArrays(gl.TRIANGLES, 0, 3);
 		gl.bindVertexArray(null);
@@ -827,6 +825,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 
 		const fusedData = readBackWebGl2Float32Texture(gl, fusedFramebuffer, 0, inter.fusedTextureWidth, inter.fusedTextureHeight);
 		const sliced = rayCount * 4 <= fusedData.length ? fusedData.slice(0, rayCount * 4) : fusedData;
+
 		return {
 			kind: 'readback',
 			cityCount,

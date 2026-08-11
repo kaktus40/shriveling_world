@@ -62,7 +62,7 @@ function loadShaders(): WebGpuRawConeEngineShaders {
 	const read = (rel: string): string => readFileSync(resolve(BASE, rel), 'utf-8');
 	return {
 		rawCones: read('src/lib/compute/kernels/raw-cones/webgpu.wgsl'),
-		tPays: read('src/lib/compute/kernels/country-ray-cast/webgpu.wgsl'),
+		tpays: read('src/lib/compute/kernels/country-ray-cast/webgpu.wgsl'),
 		coneIntersections: read('src/lib/compute/kernels/cone-intersections/webgpu.wgsl'),
 		finalCones: read('src/lib/compute/kernels/final-cones/webgpu.wgsl'),
 		projection: read('src/lib/compute/kernels/shared/projection/webgpu.wgsl'),

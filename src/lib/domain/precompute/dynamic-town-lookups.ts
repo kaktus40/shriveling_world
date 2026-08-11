@@ -2,8 +2,8 @@ import type { AnnualEdgeConeSamples } from './types';
 import { buildCityLinkRanges } from './origin-link-buffers';
 
 const TWO_PI = Math.PI * 2;
-const TWO_PI_F32 = Math.fround(TWO_PI);
-const EPSILON_F32 = Math.fround(1e-6);
+export const TWO_PI_F32 = Math.fround(TWO_PI);
+export const EPSILON_F32 = Math.fround(1e-6);
 
 /** Per-city link buffers sorted by azimuth, matching the raw-cones GPU contract. */
 export interface SortedCityLinks {
@@ -11,7 +11,7 @@ export interface SortedCityLinks {
 	readonly cityLinkRanges: Uint32Array;
 }
 
-function positiveModF32(value: number, modulus: number): number {
+export function positiveModF32(value: number, modulus: number): number {
 	let r = Math.fround(value % modulus);
 	if (r < 0) {
 		r = Math.fround(r + modulus);
@@ -19,11 +19,11 @@ function positiveModF32(value: number, modulus: number): number {
 	return r;
 }
 
-function smoothstep01F32(value: number): number {
+export function smoothstep01F32(value: number): number {
 	return Math.fround(Math.fround(Math.fround(value * value) * Math.fround(3.0 - 2.0 * value)));
 }
 
-function sampleAzimuthRadiansF32(sampleIndex: number, azimuthSampleCount: number): number {
+export function sampleAzimuthRadiansF32(sampleIndex: number, azimuthSampleCount: number): number {
 	return Math.fround(Math.fround(Math.fround(sampleIndex) * TWO_PI_F32) / Math.fround(azimuthSampleCount));
 }
 

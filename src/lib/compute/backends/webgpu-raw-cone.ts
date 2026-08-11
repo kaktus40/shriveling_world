@@ -84,7 +84,7 @@ function createEmptyBuffer(device: GPUDevice, label: string, byteLength: number)
 	return device.createBuffer({
 		label,
 		size: Math.max(4, byteLength),
-		usage: GPU_USAGE_STORAGE | GPU_USAGE_COPY_SRC | GPU_USAGE_COPY_DST | GPU_USAGE_READ,
+		usage: GPU_USAGE_STORAGE | GPU_USAGE_COPY_SRC | GPU_USAGE_COPY_DST,
 	});
 }
 
@@ -149,14 +149,14 @@ export class RawGpuDevice {
 
 /** Raw GPUBuffer wrapper that mimics Babylon's StorageBuffer interface. */
 export class RawStorageBuffer {
-	readonly buffer: GPUBuffer;
-	readonly byteLength: number;
+	buffer: GPUBuffer;
+	byteLength: number;
 
 	constructor(
 		private device: GPUDevice,
 		byteLength: number,
-		usage: number,
-		label: string,
+		private usage: number,
+		private label: string,
 	) {
 		const padded = Math.max(32, Math.ceil(byteLength / 4) * 4);
 		this.byteLength = padded;
@@ -173,6 +173,13 @@ export class RawStorageBuffer {
 			: data instanceof Float32Array ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
 			: new Uint8Array((data as ArrayBufferView).buffer, (data as ArrayBufferView).byteOffset, (data as ArrayBufferView).byteLength);
 		if (view.byteLength === 0) return;
+		if (view.byteLength > this.byteLength) {
+			const padded = Math.max(32, Math.ceil(view.byteLength / 4) * 4);
+			const previous = this.buffer;
+			this.buffer = this.device.createBuffer({ label: this.label, size: padded, usage: this.usage });
+			this.byteLength = padded;
+			previous.destroy();
+		}
 		this.device.queue.writeBuffer(this.buffer, 0, view);
 	}
 
@@ -202,17 +209,17 @@ export class RawStorageBuffer {
  	}
  }
 
- function createRawResource(device: GPUDevice, label: string, byteLength: number, readable: boolean): RawStorageBuffer {
+ function createRawResource(device: GPUDevice, label: string, byteLength: number): RawStorageBuffer {
 	return new RawStorageBuffer(
 		device,
 		byteLength,
-		GPU_USAGE_STORAGE | GPU_USAGE_COPY_DST | GPU_USAGE_COPY_SRC | (readable ? GPU_USAGE_READ : 0),
+		GPU_USAGE_STORAGE | GPU_USAGE_COPY_DST | GPU_USAGE_COPY_SRC,
 		label,
 	);
 }
 
 function createAndUploadRaw(device: GPUDevice, label: string, data: Float32Array | Uint32Array): RawStorageBuffer {
-	const storage = createRawResource(device, label, data.byteLength, true);
+	const storage = createRawResource(device, label, data.byteLength);
 	storage.update(data);
 	return storage;
 }
@@ -480,7 +487,7 @@ export class WebGpuRawConeEngine implements ConeGpuEngine {
 		const contourMetaStorage = createAndUploadRaw(this.device.device, 'tpays-contour-meta', contourMeta);
 		const contourNVectorStorage = createAndUploadRaw(this.device.device, 'tpays-contour-nvectors', input.countryContourNVectorBuffer);
 		const uniformStorage = createAndUploadRaw(this.device.device, 'tpays-uniforms', new Float32Array([azimuthSampleCount, cityCount, contourCount, 0]));
-		const outputStorage = createRawResource(this.device.device, 'tpays-output', rayCount * Float32Array.BYTES_PER_ELEMENT, true);
+		const outputStorage = createRawResource(this.device.device, 'tpays-output', rayCount * Float32Array.BYTES_PER_ELEMENT);
 
 		const bindGroup = this.makeBindGroup(pipeline, [
 			{ binding: WGPU_CONTRACTS.TPAYS_RAY_CAST.city_data, buffer: cityDataStorage.buffer },
@@ -526,7 +533,7 @@ export class WebGpuRawConeEngine implements ConeGpuEngine {
 		const outputRawRim = new RawStorageBuffer(
 			this.device.device,
 			outputByteLength,
-			GPU_USAGE_STORAGE | GPU_USAGE_COPY_SRC | GPU_USAGE_COPY_DST | GPU_USAGE_READ,
+			GPU_USAGE_STORAGE | GPU_USAGE_COPY_SRC | GPU_USAGE_COPY_DST,
 			'raw-cones-output',
 		);
 
@@ -534,7 +541,7 @@ export class WebGpuRawConeEngine implements ConeGpuEngine {
 			this.staticTownPrecompute?.cityNed2EcefMatrices.subarray(0, cityCount * 16) ?? new Float32Array(cityCount * 16),
 		);
 		const cityLinks = createAndUploadRaw(this.device.device, 'raw-cones-city-links', new Float32Array(0));
-		const cityLinkRanges = createRawResource(this.device.device, 'raw-cones-city-link-ranges', cityCount * 2 * Uint32Array.BYTES_PER_ELEMENT, true);
+		const cityLinkRanges = createRawResource(this.device.device, 'raw-cones-city-link-ranges', cityCount * 2 * Uint32Array.BYTES_PER_ELEMENT);
 		const uniforms = new RawStorageBuffer(
 			this.device.device,
 			CONE_RAW_UNIFORM_FLOAT_COUNT * 4,
@@ -671,7 +678,7 @@ export class WebGpuRawConeEngine implements ConeGpuEngine {
 		const outputFusedCones = new RawStorageBuffer(
 			this.device.device,
 			outputFusedConesByteLength,
-			GPU_USAGE_STORAGE | GPU_USAGE_COPY_SRC | GPU_USAGE_COPY_DST | GPU_USAGE_READ,
+			GPU_USAGE_STORAGE | GPU_USAGE_COPY_SRC | GPU_USAGE_COPY_DST,
 			'intersections-fused-cones',
 		);
 
@@ -869,7 +876,7 @@ export class WebGpuRawConeEngine implements ConeGpuEngine {
 			: new RawStorageBuffer(
 				this.device.device,
 				ceilPadded(computeCiseledConeBufferByteLength(cityCount, raw.azimuthSampleCount)),
-				GPU_USAGE_STORAGE | GPU_USAGE_COPY_DST | GPU_USAGE_COPY_SRC | GPU_USAGE_READ,
+				GPU_USAGE_STORAGE | GPU_USAGE_COPY_DST | GPU_USAGE_COPY_SRC,
 				'fused-cones-tmp',
 			);
 
@@ -977,19 +984,19 @@ export class WebGpuRawConeEngine implements ConeGpuEngine {
 				: new RawStorageBuffer(
 				this.device.device,
 				ceilPadded(rayCount * 4 * Float32Array.BYTES_PER_ELEMENT),
-				GPU_USAGE_STORAGE | GPU_USAGE_COPY_DST | GPU_USAGE_COPY_SRC | GPU_USAGE_READ,
+				GPU_USAGE_STORAGE | GPU_USAGE_COPY_DST | GPU_USAGE_COPY_SRC,
 				'combined-fused',
 			);
 		const tPaysStorage = new RawStorageBuffer(
 			this.device.device,
 			ceilPadded(rayCount * Float32Array.BYTES_PER_ELEMENT),
-			GPU_USAGE_STORAGE | GPU_USAGE_COPY_DST | GPU_USAGE_COPY_SRC | GPU_USAGE_READ,
+			GPU_USAGE_STORAGE | GPU_USAGE_COPY_DST | GPU_USAGE_COPY_SRC,
 			'combined-tpays',
 		);
 		const cityMatricesStorage = new RawStorageBuffer(
 			this.device.device,
 			ceilPadded(cityCount * 16 * 4),
-			GPU_USAGE_STORAGE | GPU_USAGE_COPY_DST | GPU_USAGE_COPY_SRC | GPU_USAGE_READ,
+			GPU_USAGE_STORAGE | GPU_USAGE_COPY_DST | GPU_USAGE_COPY_SRC,
 			'combined-city-matrices',
 		);
 		if (this.staticTownPrecompute) {
@@ -1006,13 +1013,13 @@ export class WebGpuRawConeEngine implements ConeGpuEngine {
 		const outputGeometry = new RawStorageBuffer(
 			this.device.device,
 			ceilPadded(geometryByteLength),
-			GPU_USAGE_STORAGE | GPU_USAGE_COPY_DST | GPU_USAGE_COPY_SRC | GPU_USAGE_READ,
+			GPU_USAGE_STORAGE | GPU_USAGE_COPY_DST | GPU_USAGE_COPY_SRC,
 			'combined-output-geometry',
 		);
 		const outputUvs = new RawStorageBuffer(
 			this.device.device,
 			ceilPadded(uvsByteLength),
-			GPU_USAGE_STORAGE | GPU_USAGE_COPY_DST | GPU_USAGE_COPY_SRC | GPU_USAGE_READ,
+			GPU_USAGE_STORAGE | GPU_USAGE_COPY_DST | GPU_USAGE_COPY_SRC,
 			'combined-output-uvs',
 		);
 

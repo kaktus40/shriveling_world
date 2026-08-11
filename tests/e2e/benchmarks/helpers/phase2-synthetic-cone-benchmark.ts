@@ -27,14 +27,14 @@ const BENCHMARK_SCENARIOS: Record<BenchmarkMode, {
 	readonly stabilityLimits: readonly number[];
 	readonly debugCityLimit: number;
 }> = {
-	parity: {
+parity: {
 		cityCountPerCountry: 50,
 		years: [2000, 2004],
 		coneLengths: [2_000_000, 4_000_000, 7_000_000],
 		restrictionModes: ['raw', 'country-only', 'cones-only', 'country-and-cones'],
 		algorithmNames: ['bidirectional', 'exhaustive'],
 		stabilityLimits: [32, 50, 180],
-		debugCityLimit: 200,
+		debugCityLimit: 20,  // Debug mode: 20 villes pour itération rapide
 	},
 	performance: {
 		cityCountPerCountry: 1250,
@@ -54,7 +54,7 @@ export async function runPhase2SyntheticConeBenchmark(page: Page, benchmarkMode:
 	const scenario = BENCHMARK_SCENARIOS[benchmarkMode];
 	const debugWebgpuFailures = process.env.DEBUG_PHASE2_WEBGPU === '1';
 	const debugWebgpuOnly = process.env.DEBUG_PHASE2_WEBGPU_ONLY === '1' && benchmarkMode !== 'parity';
-	const debugCityLimit = Number(process.env.DEBUG_PHASE2_CITY_LIMIT ?? 0) || scenario.debugCityLimit;
+	const debugCityLimit = Number(process.env.DEBUG_PHASE2_CITY_LIMIT ?? 0) || 0;
 	const debugMaxRuns = Number(process.env.DEBUG_PHASE2_MAX_RUNS ?? 0) || 0;
 	const debugWebgpuTiming = process.env.DEBUG_PHASE2_WEBGPU_TIMING === '1';
 
@@ -72,14 +72,15 @@ export async function runPhase2SyntheticConeBenchmark(page: Page, benchmarkMode:
 		const { mergeScientificDatasetFiles, computeScientificTimeline, ingestDataset, prepareDataset } = await im('/src/lib/domain/data/index.ts');
 		const { APP_DEFAULT_PROJECTION_SETTINGS } = await im('/src/lib/application/app/projection.ts');
 		const { createBabylonEngine } = await im('/src/lib/compute/backends/engine-factory.ts');
+		const { createRawWebGpuConeEngine } = await im('/src/lib/compute/backends/raw-cone-factory.ts');
 		const { WebGl2ConeGpuEngine } = await im('/src/lib/compute/backends/webgl2-cone.ts');
-		const { WebGpuConeGpuEngine } = await im('/src/lib/compute/backends/webgpu-cone.ts');
 		const { packCityMatricesColumns } = await im('/src/lib/compute/shared/final-cone-geometry.ts');
 		const { encodeFinalConeRestrictionMode } = await im('/src/lib/compute/shared/final-cone-restriction.ts');
 		const { APP_GLOBE_RADIUS } = await im('/src/lib/application/app/geometry.ts');
 		const { EARTH_RADIUS_METERS } = await im('/src/lib/compute/shared/constants.ts');
 		const { buildAnnualEdgeSamples, computeDynamicTownPrecompute } = await im('/src/lib/domain/precompute/index.ts');
 		const { buildConeMeshDescriptors: buildConeMeshDescriptorsFloat32, buildNativeConeMeshDescriptors } = await im('/src/lib/application/app/cone-finalization.ts');
+		const { computeFusedConesReference, buildNeighborsByCity } = await im('/src/lib/compute/reference/fused-cones-reference.ts');
 
 		const merged = mergeScientificDatasetFiles('synthetic-5000', args.syntheticFiles as { name: string; text: string }[]);
 		const timeline = computeScientificTimeline(merged);
@@ -110,14 +111,28 @@ export async function runPhase2SyntheticConeBenchmark(page: Page, benchmarkMode:
 		const runs = [] as any[];
 		const comparisons = [] as any[];
 		const skippedErrors: string[] = [];
+		const cpuOracleCache = new Map<string, Float32Array>();
+		const CPU_ORACLE_ABSOLUTE_TOLERANCE_METERS = 1;
+		const terrestrialModeCodes = new Set((merged as any).transportModes.filter((mode: any) => mode.terrestrial).map((mode: any) => mode.code));
+		const annualEdges = (merged as any).transportNetwork
+			.map((edge: any) => ({
+				originCityIndex: preparedDataset.cityIndexByCode.get(String(edge.cityCodeOri)) ?? -1,
+				destinationCityIndex: preparedDataset.cityIndexByCode.get(String(edge.cityCodeDes)) ?? -1,
+				transportModeCode: edge.transportModeCode,
+				eYearBegin: edge.eYearBegin,
+				eYearEnd: edge.eYearEnd,
+			}))
+			.filter((edge: any) => edge.originCityIndex >= 0 && edge.destinationCityIndex >= 0);
 		let stopEarly = false;
 
-		const compareSharedPrefix = (left: ArrayLike<number> | undefined | null, right: ArrayLike<number> | undefined | null) => {
+		const compareSharedPrefix = (left: ArrayLike<number> | undefined | null, right: ArrayLike<number> | undefined | null, tolerance = 1e-5, relativeTolerance = 0) => {
 			if (!left || !right) return { sampleCount: 0, mismatchCount: 0, maxAbs: 0, meanAbs: 0, stdDevAbs: 0, firstMismatchIndex: null };
 			const sharedLength = Math.min(left.length, right.length);
 			return helpers.compareNumericArrays(
 				left instanceof Float32Array ? left.subarray(0, sharedLength) : new Float32Array(left as ArrayLike<number>).subarray(0, sharedLength),
 				right instanceof Float32Array ? right.subarray(0, sharedLength) : new Float32Array(right as ArrayLike<number>).subarray(0, sharedLength),
+				tolerance,
+				{ relativeTolerance },
 			);
 		};
 
@@ -139,14 +154,17 @@ export async function runPhase2SyntheticConeBenchmark(page: Page, benchmarkMode:
 			let handle: { dispose: () => void; engine: any } | null = null;
 			let engine: any = null;
 			try {
-				handle = await createBabylonEngine(profile, canvas);
-				if (profile === 'webgpu') {
-					(handle.engine as any).enableGPUTimingMeasurements = args.debugWebgpuTiming;
-				}
 				const gl = profile === 'webgl2' ? canvas.getContext('webgl2', { antialias: false, alpha: false, desynchronized: true }) : null;
 				if (profile === 'webgl2' && !gl) throw new Error('WebGL2 context unavailable');
-			const engine = profile === 'webgl2' ? new WebGl2ConeGpuEngine(handle.engine, gl!) : new WebGpuConeGpuEngine(handle.engine as any);
-			const staticTown = await engine.computeStaticTown(preparedDataset, args.sectorCount, args.neighborLimit);
+				if (profile === 'webgpu') {
+					const rawHandle = await createRawWebGpuConeEngine();
+					handle = { dispose: () => rawHandle.dispose(), engine: rawHandle.engine };
+					engine = rawHandle.engine;
+				} else {
+					handle = await createBabylonEngine(profile, canvas);
+					engine = new WebGl2ConeGpuEngine(handle.engine, gl!);
+				}
+				const staticTown = await engine.computeStaticTown(preparedDataset, args.sectorCount, args.neighborLimit);
 				await engine.setStaticTownPrecompute(staticTown);
 				const cityMatrices = packCityMatricesColumns(staticTown, cityCount);
 
@@ -214,6 +232,33 @@ export async function runPhase2SyntheticConeBenchmark(page: Page, benchmarkMode:
 				}
 
 				const fusedConesData = fusedOutput.kind === 'readback' ? fusedOutput.fusedCones : undefined;
+
+				let cpuFusedCones: Float32Array | undefined;
+				let cpuOracleMs = -1;
+				let neighborsByCity: ReadonlyMap<number, readonly number[]> | undefined;
+				if (args.benchmarkMode === 'parity') {
+					const cpuKey = `${year}|${coneLengthMeters}`;
+					cpuFusedCones = cpuOracleCache.get(cpuKey);
+					neighborsByCity = buildNeighborsByCity(staticTown.overlapCandidates, staticTown.overlapCandidateCounts, args.neighborLimit);
+					if (!cpuFusedCones) {
+						const cpuOracleStartedAt = performance.now();
+						const yearlySpeeds = timeline.yearlyData.get(year);
+						if (!yearlySpeeds) throw new Error(`Missing yearly speeds for year ${year}`);
+						cpuFusedCones = computeFusedConesReference({
+							cityMatrices: staticTown.cityNed2EcefMatrices,
+							neighborsByCity,
+							annualEdges,
+							terrestrialModeCodes,
+							year,
+							yearlySpeeds: { maxSpeed: yearlySpeeds.maxSpeed, modeSpeeds: yearlySpeeds.modeSpeeds, roadAlpha: yearlySpeeds.roadAlpha },
+							coneLengthMeters,
+							attenuationRadians: args.attenuationRadians,
+							azimuthSampleCount: args.azimuthSampleCount,
+						});
+						cpuOracleCache.set(cpuKey, cpuFusedCones);
+						cpuOracleMs = Math.round(performance.now() - cpuOracleStartedAt);
+					}
+				}
 
 				const finalStartedAt = performance.now();
 				const finalOutput = await engine.dispatchFinalCones(
@@ -330,16 +375,19 @@ export async function runPhase2SyntheticConeBenchmark(page: Page, benchmarkMode:
 						algorithm,
 						stabilityLimit,
 						stageDurations: timings,
-						fusedConesCount: fusedConesData ? fusedConesData.length : 0,
-						finalGeometryCount: finalOutput.kind === 'float32' ? finalOutput.finalConeGeometry.length : finalOutput.finalConeGeometry.vertexCount,
-						descriptorBuildFloat32Ms,
-						descriptorBuildNativeMs,
-						finalConesNativeMs,
-						gpuTimings,
-						memory,
-					},
+					fusedConesCount: fusedConesData ? fusedConesData.length : 0,
+					finalGeometryCount: finalOutput.kind === 'float32' ? finalOutput.finalConeGeometry.length : finalOutput.finalConeGeometry.vertexCount,
+					descriptorBuildFloat32Ms,
+					descriptorBuildNativeMs,
+					finalConesNativeMs,
+					cpuOracleMs,
+					gpuTimings,
+					memory,
+				},
 					fusedCones: fusedConesData,
 					finalOutput,
+					cpuFusedCones,
+					cpuTraceInputs: args.benchmarkMode === 'parity' ? { cityMatrices: staticTown.cityNed2EcefMatrices, neighborsByCity } : undefined,
 				};
 			} finally {
 				engine?.disposeResources?.();
@@ -361,11 +409,11 @@ export async function runPhase2SyntheticConeBenchmark(page: Page, benchmarkMode:
 							if (stopEarly) break;
 							for (const stabilityLimit of (algorithm === 'bidirectional' ? args.stabilityLimits : [360]) as readonly number[]) {
 								try {
-									const { run, fusedCones, finalOutput } = await runProfile(profile, year, coneLengthMeters, restrictionMode, algorithm, stabilityLimit);
-									runs.push(run);
-									recordsByProfile[profile].push({ algorithm, stabilityLimit, restrictionMode, fusedCones, finalOutput });
-									if (args.debugMaxRuns > 0 && runs.length >= args.debugMaxRuns) stopEarly = true;
-								} catch (error) {
+								const { run, fusedCones, finalOutput, cpuFusedCones, cpuTraceInputs } = await runProfile(profile, year, coneLengthMeters, restrictionMode, algorithm, stabilityLimit);
+								runs.push(run);
+								recordsByProfile[profile].push({ algorithm, stabilityLimit, restrictionMode, fusedCones, finalOutput, cpuFusedCones, cpuTraceInputs });
+								if (args.debugMaxRuns > 0 && runs.length >= args.debugMaxRuns) stopEarly = true;
+							} catch (error) {
 									const message = error instanceof Error ? (error.stack ?? error.message) : String(error);
 									skippedErrors.push(`${profile}/${algorithm}/SL${stabilityLimit} @ ${year}: ${message}`);
 									if (args.debugWebgpuFailures && profile === 'webgpu') throw error;
@@ -383,6 +431,69 @@ export async function runPhase2SyntheticConeBenchmark(page: Page, benchmarkMode:
 							for (const bidirectional of recordsByProfile[profile].filter((record: any) => record.algorithm === 'bidirectional')) {
 								comparisons.push({ kind: 'algorithm', stage: 'fused-cones', year, coneLengthMeters, restrictionMode, profile, otherProfile: profile, algorithm: 'bidirectional', otherAlgorithm: 'exhaustive', stabilityLimit: bidirectional.stabilityLimit, otherStabilityLimit: exhaustive.stabilityLimit, stats: helpers.compareNumericArrays(bidirectional.fusedCones, exhaustive.fusedCones) });
 								comparisons.push({ kind: 'algorithm', stage: 'final-cones', year, coneLengthMeters, restrictionMode, profile, otherProfile: profile, algorithm: 'bidirectional', otherAlgorithm: 'exhaustive', stabilityLimit: bidirectional.stabilityLimit, otherStabilityLimit: exhaustive.stabilityLimit, stats: helpers.compareNumericArrays(bidirectional.finalOutput?.finalConeGeometry, exhaustive.finalOutput?.finalConeGeometry) });
+							}
+						}
+
+						for (const profile of ['webgl2', 'webgpu'] as const) {
+							for (const record of recordsByProfile[profile]) {
+								if (!record.cpuFusedCones) continue;
+								const stats = compareSharedPrefix(record.cpuFusedCones, record.fusedCones, CPU_ORACLE_ABSOLUTE_TOLERANCE_METERS, 1e-6);
+								const debugParitySample = { stats, rimStats: null as any, tConeStats: null as any, firstMismatch: null as any };
+								if (record.cpuFusedCones && record.fusedCones) {
+									const sharedLength = Math.min(record.cpuFusedCones.length, record.fusedCones.length);
+									const rimLeft = new Float32Array(sharedLength / 4 * 3);
+									const rimRight = new Float32Array(sharedLength / 4 * 3);
+									const tcLeft = new Float32Array(sharedLength / 4);
+									const tcRight = new Float32Array(sharedLength / 4);
+									for (let i = 0; i < sharedLength / 4; i += 1) {
+										rimLeft.set(record.cpuFusedCones.slice(i * 4, i * 4 + 3), i * 3);
+										rimRight.set(record.fusedCones.slice(i * 4, i * 4 + 3), i * 3);
+										tcLeft[i] = record.cpuFusedCones[i * 4 + 3];
+										tcRight[i] = record.fusedCones[i * 4 + 3];
+									}
+									debugParitySample.rimStats = helpers.compareNumericArrays(rimLeft, rimRight, CPU_ORACLE_ABSOLUTE_TOLERANCE_METERS, 1e-6);
+									debugParitySample.tConeStats = helpers.compareNumericArrays(tcLeft, tcRight, CPU_ORACLE_ABSOLUTE_TOLERANCE_METERS, 1e-6);
+									for (let i = 0; i < sharedLength; i += 1) {
+										if (Math.abs((record.cpuFusedCones[i] ?? 0) - (record.fusedCones[i] ?? 0)) > CPU_ORACLE_ABSOLUTE_TOLERANCE_METERS) {
+											const city = Math.floor(Math.floor(i / 4) / args.azimuthSampleCount);
+											const sample = Math.floor(i / 4) % args.azimuthSampleCount;
+											const channel = i % 4;
+											debugParitySample.firstMismatch = { index: i, city, sample, channel, cpu: record.cpuFusedCones[i], gpu: record.fusedCones[i] };
+											break;
+										}
+									}
+									if (profile === 'webgl2' && record.algorithm === 'exhaustive' && debugParitySample.tConeStats?.mismatchCount && !(globalThis as any).__coneTraceDumped) {
+										(globalThis as any).__coneTraceDumped = true;
+										const targetRay = debugParitySample.tConeStats.firstMismatchIndex;
+										const yearlySpeeds = timeline.yearlyData.get(year);
+										const trace: any[] = [];
+										const cpuTraced = computeFusedConesReference({
+											cityMatrices: record.cpuTraceInputs.cityMatrices,
+											neighborsByCity: record.cpuTraceInputs.neighborsByCity,
+											annualEdges,
+											terrestrialModeCodes,
+											year,
+											yearlySpeeds: { maxSpeed: yearlySpeeds!.maxSpeed, modeSpeeds: yearlySpeeds!.modeSpeeds, roadAlpha: yearlySpeeds!.roadAlpha },
+											coneLengthMeters,
+											attenuationRadians: args.attenuationRadians,
+											azimuthSampleCount: args.azimuthSampleCount,
+											debugCandidateTrace: (rayIndex: number, candidate: any) => {
+												if (rayIndex === targetRay) trace.push({ ...candidate });
+											},
+										} as any);
+										(globalThis as any).__coneTrace = {
+											targetRay,
+											city: Math.floor(targetRay / args.azimuthSampleCount),
+											sample: targetRay % args.azimuthSampleCount,
+											cpuTCone: cpuTraced[targetRay * 4 + 3],
+											gpuTCone: record.fusedCones[targetRay * 4 + 3],
+											traceCount: trace.length,
+											hits: trace.filter((t: any) => t.distance > 0).slice(0, 8),
+											bestHits: trace.filter((t: any) => t.accepted).slice(-3),
+										};
+									}
+								}
+								comparisons.push({ kind: 'cpu', stage: 'fused-cones', year, coneLengthMeters, restrictionMode, profile: 'cpu', otherProfile: profile, algorithm: record.algorithm, otherAlgorithm: record.algorithm, stabilityLimit: record.stabilityLimit, otherStabilityLimit: record.stabilityLimit, stats, debugParitySample, candidateTrace: (globalThis as any).__coneTrace ?? undefined });
 							}
 						}
 					}
