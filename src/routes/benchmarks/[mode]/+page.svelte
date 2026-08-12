@@ -54,6 +54,8 @@
 	}
 
 	onMount(async () => {
+		let heartbeatInterval: ReturnType<typeof setInterval> | null = null;
+		let supervisorWs: WebSocket | null = null;
 		try {
 			if (mode !== 'parity' && mode !== 'performance') throw new Error(`Invalid benchmark mode: ${mode}`);
 			status = 'Loading dataset...';
@@ -72,20 +74,46 @@
 				debugMaxRuns: 0, debugWebgpuFailures: false, debugWebgpuOnly: false, debugWebgpuTiming: false,
 			};
 			
+			const wsPort = $page.url.searchParams.get('wsPort');
+			if (wsPort) {
+				try {
+					supervisorWs = new WebSocket(`ws://${location.hostname}:${wsPort}/benchmark?mode=${mode}`);
+				} catch (e) {
+					console.warn('Canal de supervision WebSocket indisponible:', e);
+				}
+			}
+			
 			let runsCompleted = 0;
-			const onProgress = (run: any) => {
-				runsCompleted += 1;
+			let lastProfile: string | null = null;
+			let lastAlgorithm: string | null = null;
+			const sendHeartbeat = () => {
 				fetch('/api/benchmark/heartbeat', {
 					method: 'POST',
 					headers: { 'Content-Type': 'application/json' },
 					body: JSON.stringify({
 						benchmarkMode: mode,
 						runsCompleted,
-						profile: run.profile,
-						algorithm: run.algorithm
+						profile: lastProfile,
+						algorithm: lastAlgorithm
 					})
 				}).catch(() => {});
+				if (supervisorWs && supervisorWs.readyState === WebSocket.OPEN) {
+					supervisorWs.send(JSON.stringify({
+						benchmarkMode: mode,
+						runsCompleted,
+						profile: lastProfile,
+						algorithm: lastAlgorithm
+					}));
+				}
 			};
+			const onProgress = (run: any) => {
+				runsCompleted += 1;
+				lastProfile = run.profile;
+				lastAlgorithm = run.algorithm;
+				document.title = `Benchmark [${mode.toUpperCase()}] — ${runsCompleted} runs`;
+				sendHeartbeat();
+			};
+			heartbeatInterval = setInterval(sendHeartbeat, 15000);
 
 			report = await runPhase2Engine(args, onProgress);
 			processReport(report);
@@ -108,6 +136,9 @@
 		} catch (e) {
 			console.error(e);
 			status = `Error: ${e}`;
+		} finally {
+			if (heartbeatInterval) clearInterval(heartbeatInterval);
+			if (supervisorWs && supervisorWs.readyState === WebSocket.OPEN) supervisorWs.close();
 		}
 	});
 </script>
