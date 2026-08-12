@@ -346,17 +346,26 @@ function runStaticTownSelectionWebGl2(
 		if (!uPrev || !uPrevWidth || !uPrevHeight || !uAxis || !uSrcChannel || !uDerive) {
 			throw new Error('WebGL2: missing static-town selection reduce uniforms');
 		}
+
+		const pingTexture = createWebGl2Texture2D(gl, gl.RGBA32F, depthListWidth, depthListHeight, gl.RGBA, gl.FLOAT, null as unknown as Float32Array);
+		const pongTexture = createWebGl2Texture2D(gl, gl.RGBA32F, depthListWidth, depthListHeight, gl.RGBA, gl.FLOAT, null as unknown as Float32Array);
+		const pingFramebuffer = createWebGl2FramebufferForTexture(gl, pingTexture);
+		const pongFramebuffer = createWebGl2FramebufferForTexture(gl, pongTexture);
+
 		let srcTexture = depthListTexture;
 		let srcChannel = 0;
 		let w = depthListWidth;
 		let h = depthListHeight;
+		let step = 0;
+
 		do {
 			const axis = w > 1 ? 0 : 1;
 			const nextW = axis === 0 ? Math.ceil(w / 2) : w;
 			const nextH = axis === 0 ? h : Math.ceil(h / 2);
 			const isLast = nextW === 1 && nextH === 1;
-			const outTexture = createWebGl2Texture2D(gl, gl.RGBA32F, nextW, nextH, gl.RGBA, gl.FLOAT, null as unknown as Float32Array);
-			const outFramebuffer = createWebGl2FramebufferForTexture(gl, outTexture);
+			const outFramebuffer = (step % 2 === 0) ? pongFramebuffer : pingFramebuffer;
+			const outTexture = (step % 2 === 0) ? pongTexture : pingTexture;
+
 			gl.useProgram(reduceProgram);
 			gl.activeTexture(gl.TEXTURE0);
 			gl.bindTexture(gl.TEXTURE_2D, srcTexture);
@@ -372,13 +381,13 @@ function runStaticTownSelectionWebGl2(
 			gl.drawArrays(gl.TRIANGLES, 0, 6);
 			gl.bindVertexArray(null);
 			gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-			gl.deleteFramebuffer(outFramebuffer);
-			if (srcTexture !== depthListTexture) gl.deleteTexture(srcTexture);
+
 			srcTexture = outTexture;
 			srcChannel = 1;
 			w = nextW;
 			h = nextH;
 			finalTexture = outTexture;
+			step++;
 		} while (w > 1 || h > 1);
 		coneFramebuffer = createWebGl2FramebufferForTexture(gl, finalTexture!);
 		const coneLengthData = readBackWebGl2Float32Texture(gl, coneFramebuffer, 0, 1, 1);
@@ -432,9 +441,12 @@ function runStaticTownSelectionWebGl2(
 	} finally {
 		gl.deleteFramebuffer(depthListFramebuffer);
 		gl.deleteFramebuffer(coneFramebuffer);
+		gl.deleteFramebuffer(pingFramebuffer);
+		gl.deleteFramebuffer(pongFramebuffer);
 		gl.deleteTexture(depthListTexture);
 		gl.deleteTexture(matricesTexture);
-		if (finalTexture && finalTexture !== depthListTexture) gl.deleteTexture(finalTexture);
+		gl.deleteTexture(pingTexture);
+		gl.deleteTexture(pongTexture);
 		gl.deleteBuffer(quadBuffer);
 		gl.deleteBuffer(selectionBuffer);
 		gl.deleteVertexArray(quadVertexArray);
