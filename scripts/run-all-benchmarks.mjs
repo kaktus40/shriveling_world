@@ -64,7 +64,12 @@ async function waitForReport(mode) {
             const mtime = statSync(heartbeatPath).mtimeMs;
             if (mtime !== lastHeartbeatMs) {
                 lastHeartbeatMs = mtime;
-                console.log(`💓 Heartbeat [${mode.toUpperCase()}]: ${((Date.now() - startTime)/1000).toFixed(0)}s écoulées`);
+                let progress = '';
+                try {
+                    const hb = JSON.parse(readFileSync(heartbeatPath, 'utf8'));
+                    if (Number.isFinite(hb.runsCompleted)) progress = ` — ${hb.runsCompleted}/${hb.totalRuns ?? '?'} passes (${hb.percent ?? 0}%)`;
+                } catch { /* heartbeat partiellement écrit : on ignore */ }
+                console.log(`💓 Heartbeat [${mode.toUpperCase()}]: ${((Date.now() - startTime)/1000).toFixed(0)}s écoulées${progress}`);
             }
             if (Date.now() - mtime > heartbeatTimeout) {
                 console.log(`💤 Heartbeat silencieux depuis ${heartbeatTimeout/1000}s — vérification que le client est toujours actif...`);

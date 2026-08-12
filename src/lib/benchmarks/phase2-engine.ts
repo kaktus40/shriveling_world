@@ -13,7 +13,7 @@ import { mergeScientificDatasetFiles, computeScientificTimeline, ingestDataset, 
 import * as helpers from '../../../tests/benchmarks/helpers/phase2-synthetic-cone';
 import { APP_DEFAULT_PROJECTION_SETTINGS } from '$lib/application/app/projection';
 
-export async function runPhase2Engine(args: any, onProgress?: (run: any) => void): Promise<any> {
+export async function runPhase2Engine(args: any, onProgress?: (run: any, progress?: { completedRuns: number; totalRuns: number }) => void): Promise<any> {
     const memoryNow = () => Number((performance as any).memory?.usedJSHeapSize ?? 0);
     const merged = mergeScientificDatasetFiles('synthetic-5000', args.syntheticFiles);
     const timeline = computeScientificTimeline(merged);
@@ -24,7 +24,7 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any) => void
     const selectedTransportNetwork = merged.transportNetwork.filter((edge) => selectedCityCodes.has(String(edge.cityCodeOri)) && selectedCityCodes.has(String(edge.cityCodeDes)));
     const yearlyRoadAlphaDegrees = Object.fromEntries(timeline.years.map((year) => [year, ((timeline.yearlyData.get(year)?.roadAlpha ?? 0) * 180) / Math.PI]));
     const sourceDataset = {
-        datasetKey: args.debugWebgpuOnly ? 'synthetic-150-debug' : 'synthetic-5000',
+        datasetKey: args.debugWebgpuOnly ? 'synthetic-150-debug' : 'synthetic-4000',
         cities: selectedCities.map((city) => ({
             code: String(city.cityCode),
             name: city.cityName,
@@ -44,6 +44,24 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any) => void
     const runs = [] as any[];
     const comparisons = [] as any[];
     const skippedErrors: string[] = [];
+    const totalRuns = (() => {
+        let total = 0;
+        for (const _r of args.restrictionModes as string[]) {
+            for (const _y of selectedYears) {
+                for (const _c of args.coneLengths as number[]) {
+                    for (const profile of ['webgl2', 'webgpu'] as const) {
+                        if (args.debugWebgpuOnly && profile === 'webgl2') continue;
+                        for (const algorithm of args.algorithmNames as readonly ('bidirectional' | 'exhaustive')[]) {
+                            total += algorithm === 'bidirectional' ? args.stabilityLimits.length : 1;
+                        }
+                    }
+                    if (isParityBenchmark) total += 1; // run CPU profile (oracle)
+                }
+            }
+        }
+        return total;
+    })();
+    const emitProgress = () => { if (onProgress && runs.length > 0) onProgress(runs[runs.length - 1], { completedRuns: runs.length, totalRuns }); };
     const cpuOracleCache = new Map<string, Float32Array>();
     let cachedStaticTown: any = null;
     const CPU_ORACLE_ABSOLUTE_TOLERANCE_METERS = 1;
@@ -58,6 +76,42 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any) => void
         }))
         .filter((edge: any) => edge.originCityIndex >= 0 && edge.destinationCityIndex >= 0);
     let stopEarly = false;
+
+    const enginePool: Partial<Record<'webgl2' | 'webgpu', { handle: any; engine: any; gl: WebGL2RenderingContext | null; canvas: HTMLCanvasElement }>> = {};
+    const getEngine = async (profile: 'webgl2' | 'webgpu') => {
+        const existing = enginePool[profile];
+        if (existing) return existing;
+        const canvas = document.createElement('canvas');
+        canvas.width = 64;
+        canvas.height = 64;
+        document.body.appendChild(canvas);
+        const gl = profile === 'webgl2' ? canvas.getContext('webgl2', { antialias: false, alpha: false, desynchronized: true }) : null;
+        if (profile === 'webgl2' && !gl) throw new Error('WebGL2 context unavailable');
+        let handle: any;
+        let engine: any;
+        if (profile === 'webgpu') {
+            const rawHandle = await createRawWebGpuConeEngine();
+            handle = { dispose: () => rawHandle.dispose() };
+            engine = rawHandle.engine;
+        } else {
+            handle = await createBabylonEngine(profile, canvas);
+            engine = new WebGl2ConeGpuEngine(handle.engine, gl!);
+        }
+        const staticTown = cachedStaticTown ?? (await engine.computeStaticTown(preparedDataset, args.sectorCount, args.neighborLimit));
+        if (!cachedStaticTown) cachedStaticTown = staticTown;
+        await engine.setStaticTownPrecompute(staticTown);
+        const entry = { handle, engine, gl, canvas };
+        enginePool[profile] = entry;
+        return entry;
+    };
+    const disposeEngines = () => {
+        for (const entry of Object.values(enginePool)) {
+            if (!entry) continue;
+            try { entry.engine?.disposeResources?.(); } catch { /* ignore */ }
+            try { entry.handle?.dispose?.(); } catch { /* ignore */ }
+            try { entry.canvas.remove(); } catch { /* ignore */ }
+        }
+    };
 
     const compareSharedPrefix = (left: ArrayLike<number> | undefined | null, right: ArrayLike<number> | undefined | null, tolerance = 1e-5, relativeTolerance = 0) => {
         if (!left || !right) return { sampleCount: 0, mismatchCount: 0, maxAbs: 0, meanAbs: 0, stdDevAbs: 0, firstMismatchIndex: null };
@@ -74,26 +128,10 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any) => void
 
     const runProfile = async (profile: 'webgl2' | 'webgpu', year: number, coneLengthMeters: number, restrictionMode: string, algorithm: 'bidirectional' | 'exhaustive', stabilityLimit: number) => {
         const encodedRestrictionMode = encodeFinalConeRestrictionMode(restrictionMode as any);
-        const canvas = document.createElement('canvas');
-        canvas.width = 64;
-        canvas.height = 64;
-        document.body.appendChild(canvas);
-        let handle: { dispose: () => void; engine: any } | null = null;
-        let engine: any = null;
+        const { engine, gl } = await getEngine(profile);
         try {
-            const gl = profile === 'webgl2' ? canvas.getContext('webgl2', { antialias: false, alpha: false, desynchronized: true }) : null;
-            if (profile === 'webgl2' && !gl) throw new Error('WebGL2 context unavailable');
-            if (profile === 'webgpu') {
-                const rawHandle = await createRawWebGpuConeEngine();
-                handle = { dispose: () => rawHandle.dispose(), engine: rawHandle.engine };
-                engine = rawHandle.engine;
-            } else {
-                handle = await createBabylonEngine(profile, canvas);
-                engine = new WebGl2ConeGpuEngine(handle.engine, gl!);
-            }
-            const staticTown = await engine.computeStaticTown(preparedDataset, args.sectorCount, args.neighborLimit);
-            if (!cachedStaticTown) cachedStaticTown = staticTown;
-            await engine.setStaticTownPrecompute(staticTown);
+            const staticTown = cachedStaticTown;
+            if (!staticTown) throw new Error(`No static town available for ${profile}`);
             const cityMatrices = packCityMatricesColumns(staticTown, cityCount);
 
             const timings = { pipelinePrepareMs: 0, alphaPrecomputeMs: 0, fusedConesMs: 0, finalConesMs: 0, totalMs: 0 };
@@ -318,9 +356,7 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any) => void
                 cpuTraceInputs: args.benchmarkMode === 'parity' ? { cityMatrices: staticTown.cityNed2EcefMatrices, neighborsByCity } : undefined,
             };
         } finally {
-            engine?.disposeResources?.();
-            handle?.dispose();
-            canvas.remove();
+            // Moteur persistant : resources libérées par disposeEngines() à la fin du benchmark.
         }
     };
 
@@ -392,7 +428,7 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any) => void
                             try {
                                 const { run, fusedCones, finalOutput, cpuFusedCones, cpuTraceInputs } = await runProfile(profile, year, coneLengthMeters, restrictionMode, algorithm, stabilityLimit);
                                 runs.push(run);
-                                if (onProgress) onProgress(run); // <--- Heartbeat
+                                emitProgress(); // <--- Heartbeat
                                 recordsByProfile[profile].push({ algorithm, stabilityLimit, restrictionMode, fusedCones, finalOutput, cpuFusedCones, cpuTraceInputs });
                                 if (args.debugMaxRuns > 0 && runs.length >= args.debugMaxRuns) stopEarly = true;
                             } catch (error) {
@@ -410,7 +446,7 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any) => void
                     try {
                         const { run, fusedCones } = await runCpuProfile(year, coneLengthMeters, restrictionMode, 'bidirectional', 180);
                         runs.push(run);
-                        if (onProgress) onProgress(run); // <--- Heartbeat
+                        emitProgress(); // <--- Heartbeat
                         recordsByProfile.cpu.push({ algorithm: 'bidirectional', stabilityLimit: 180, restrictionMode, fusedCones, finalOutput: undefined, cpuFusedCones: fusedCones, cpuTraceInputs: undefined });
                     } catch (error) {
                         const message = error instanceof Error ? (error.stack ?? error.message) : String(error);
@@ -506,7 +542,10 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any) => void
         }
     }
 
+    disposeEngines();
+
     const report = {
+        benchmarkMode: args.benchmarkMode,
         cityCount,
         edgeCount,
         yearCount: preparedDataset.yearValues.length,

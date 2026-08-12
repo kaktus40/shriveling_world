@@ -28,10 +28,10 @@ if (mode === 'parity') {
 	airRatio = 0.4;
 	seed = 42;
 } else {
-	cityCountPerCountry = 1250;
-	minEdges = 20;
-	maxEdges = 50;
-	airRatio = 0.4;
+	cityCountPerCountry = 1000; // 1000 × 4 = 4000 villes
+	minEdges = 40; // exactement 20 terrestres + 20 aériens
+	maxEdges = 40;
+	airRatio = 0.5;
 	seed = 42;
 }
 

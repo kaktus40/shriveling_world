@@ -127,9 +127,12 @@ export function generateSyntheticDataset(citiesPerCountry, minEdgesPerCity, maxE
     otherCountryAir.sort((a, b) => b.distance - a.distance);
 
     const landPick = Math.min(landCount, sameCountryLand.length);
-    for (let i = 0; i < landPick; i += 1) {
-      const target = sameCountryLand[i];
-      edgeSet.add(edgeKey(originIdx, target.cityIndex));
+    let landAdded = 0;
+    for (const target of sameCountryLand) {
+      if (landAdded >= landPick) break;
+      const key = edgeKey(originIdx, target.cityIndex);
+      if (edgeSet.has(key)) continue;
+      edgeSet.add(key);
       const distKm = target.distance / 1000;
       let modeCode;
       if (distKm < 500) {
@@ -148,13 +151,17 @@ export function generateSyntheticDataset(citiesPerCountry, minEdgesPerCity, maxE
         yearBegin: yb,
         yearEnd: Math.max(yb, ye),
       });
+      landAdded += 1;
     }
 
-    const remainingEdgeCount = edgeCount - landPick;
+    const remainingEdgeCount = edgeCount - landAdded;
     const airPick = Math.min(remainingEdgeCount, otherCountryAir.length);
-    for (let i = 0; i < airPick; i += 1) {
-      const target = otherCountryAir[i];
-      edgeSet.add(edgeKey(originIdx, target.cityIndex));
+    let airAdded = 0;
+    for (const target of otherCountryAir) {
+      if (airAdded >= airPick) break;
+      const key = edgeKey(originIdx, target.cityIndex);
+      if (edgeSet.has(key)) continue;
+      edgeSet.add(key);
       const distKm = target.distance / 1000;
       const modeCode = distKm > 4000 && rng() < 0.2 ? 11 : 1;
       const yb = YEAR_BEGIN + Math.floor(rng() * 3);
@@ -166,6 +173,7 @@ export function generateSyntheticDataset(citiesPerCountry, minEdgesPerCity, maxE
         yearBegin: yb,
         yearEnd: Math.max(yb, ye),
       });
+      airAdded += 1;
     }
   }
 

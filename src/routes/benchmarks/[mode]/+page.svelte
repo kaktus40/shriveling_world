@@ -7,6 +7,8 @@
 	let report: any = null;
 	let durationTable: any = { rows: [], profiles: [] };
 	let parityTable: any = { rows: [] };
+	let progress = { completed: 0, total: 0, percent: 0 };
+	let currentRun: any = null;
 
 	$: mode = $page.params.mode;
 
@@ -39,7 +41,7 @@
 					profile: c.otherProfile.toUpperCase(),
 					stage: c.stage,
 					maxAbs: c.maxAbs.toExponential(2),
-					mismatches: c.sampleCount > 0 ? ((c.mismatchCount / c.sampleCount) * 100).toFixed(2) + '%' : '0%'
+					mismatches: c.comparedSamples > 0 ? ((c.mismatchCount / c.comparedSamples) * 100).toFixed(2) + '%' : '0%'
 				}))
 		};
 	}
@@ -65,7 +67,7 @@
 			let args = {
 				benchmarkMode: mode, syntheticFiles,
 				years: mode === 'performance' ? [2000, 2004, 2008] : [2000, 2004],
-				coneLengths: mode === 'performance' ? [2_000_000, 4_000_000, 7_000_000] : [2_000_000, 7_000_000],
+				coneLengths: mode === 'performance' ? [7_000_000] : [2_000_000, 7_000_000],
 				restrictionModes: mode === 'performance' ? ['country-and-cones'] : ['raw', 'country-only', 'cones-only', 'country-and-cones'],
 				algorithmNames: mode === 'performance' ? ['bidirectional'] : ['bidirectional', 'exhaustive'],
 				stabilityLimits: mode === 'performance' ? [180] : [32, 180],
@@ -87,30 +89,32 @@
 			let lastProfile: string | null = null;
 			let lastAlgorithm: string | null = null;
 			const sendHeartbeat = () => {
+				const payload = {
+					benchmarkMode: mode,
+					runsCompleted,
+					totalRuns: progress.total,
+					percent: progress.percent,
+					profile: lastProfile,
+					algorithm: lastAlgorithm
+				};
 				fetch('/api/benchmark/heartbeat', {
 					method: 'POST',
 					headers: { 'Content-Type': 'application/json' },
-					body: JSON.stringify({
-						benchmarkMode: mode,
-						runsCompleted,
-						profile: lastProfile,
-						algorithm: lastAlgorithm
-					})
+					body: JSON.stringify(payload)
 				}).catch(() => {});
 				if (supervisorWs && supervisorWs.readyState === WebSocket.OPEN) {
-					supervisorWs.send(JSON.stringify({
-						benchmarkMode: mode,
-						runsCompleted,
-						profile: lastProfile,
-						algorithm: lastAlgorithm
-					}));
+					supervisorWs.send(JSON.stringify(payload));
 				}
 			};
-			const onProgress = (run: any) => {
+			const onProgress = (run: any, p: { completedRuns: number; totalRuns: number } | undefined) => {
 				runsCompleted += 1;
 				lastProfile = run.profile;
 				lastAlgorithm = run.algorithm;
-				document.title = `Benchmark [${mode.toUpperCase()}] — ${runsCompleted} runs`;
+				currentRun = run;
+				if (p) {
+					progress = { completed: p.completedRuns, total: p.totalRuns, percent: Math.round((p.completedRuns / Math.max(1, p.totalRuns)) * 100) };
+				}
+				document.title = `Benchmark [${mode.toUpperCase()}] — ${runsCompleted}/${progress.total} runs`;
 				sendHeartbeat();
 			};
 			heartbeatInterval = setInterval(sendHeartbeat, 15000);
@@ -146,6 +150,23 @@
 <main style="padding: 20px; font-family: sans-serif;">
 	<h1>Benchmark: {mode?.toUpperCase()}</h1>
 	<p>Status: {status}</p>
+
+	{#if !report && progress.total > 0}
+		<div style="margin: 16px 0; max-width: 600px;">
+			<div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+				<span>Progression : {progress.completed} / {progress.total} passes ({progress.percent}%)</span>
+				<span>{progress.percent}%</span>
+			</div>
+			<div style="background: #e0e0e0; border-radius: 4px; height: 18px; overflow: hidden;">
+				<div style="background: #2f6f4f; height: 100%; width: {progress.percent}%; transition: width 0.3s;"></div>
+			</div>
+			{#if currentRun}
+				<p style="font-size: 0.85em; color: #555; margin-top: 6px;">
+					Pass en cours : profil <b>{currentRun.profile.toUpperCase()}</b> · algorithme <b>{currentRun.algorithm}</b> · restriction <b>{currentRun.restrictionMode}</b> · année <b>{currentRun.year}</b> · cône <b>{(currentRun.coneLengthMeters / 1e6).toFixed(0)}M</b>
+				</p>
+			{/if}
+		</div>
+	{/if}
 	
 	{#if report}
 		<h2>Synthèse des Durées (Mean Ms)</h2>

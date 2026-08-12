@@ -107,6 +107,8 @@ export interface AggregateComparisonRow {
 	readonly meanAbs: number;
 	readonly stdDevAbs: number;
 	readonly sampleCount: number;
+	readonly comparedSamples: number;
+	readonly mismatchCount: number;
 }
 
 export interface ProfileDurationDeltaRow {
@@ -281,7 +283,9 @@ export function flattenDurations(runs: readonly RunSample[]): DurationMeasuremen
 
 export function groupComparisons(comparisons: readonly ComparisonSample[]): AggregateComparisonRow[] {
 	const buckets = new Map<string, number[]>();
-	const meta = new Map<string, Omit<AggregateComparisonRow, 'minAbs' | 'maxAbs' | 'meanAbs' | 'stdDevAbs' | 'sampleCount'>>();
+	const mismatchBuckets = new Map<string, number>();
+	const comparedBuckets = new Map<string, number>();
+	const meta = new Map<string, Omit<AggregateComparisonRow, 'minAbs' | 'maxAbs' | 'meanAbs' | 'stdDevAbs' | 'sampleCount' | 'comparedSamples' | 'mismatchCount'>>();
 	for (const comparison of comparisons) {
 		const key = [
 			comparison.restrictionMode,
@@ -298,6 +302,8 @@ export function groupComparisons(comparisons: readonly ComparisonSample[]): Aggr
 		const list = buckets.get(key) ?? [];
 		list.push(comparison.stats.maxAbs);
 		buckets.set(key, list);
+		mismatchBuckets.set(key, (mismatchBuckets.get(key) ?? 0) + comparison.stats.mismatchCount);
+		comparedBuckets.set(key, (comparedBuckets.get(key) ?? 0) + comparison.stats.sampleCount);
 		meta.set(key, {
 			restrictionMode: comparison.restrictionMode,
 			kind: comparison.kind,
@@ -320,6 +326,8 @@ export function groupComparisons(comparisons: readonly ComparisonSample[]): Aggr
 			meanAbs: average(values),
 			stdDevAbs: stdDev(values),
 			sampleCount: values.length,
+			comparedSamples: comparedBuckets.get(key) ?? 0,
+			mismatchCount: mismatchBuckets.get(key) ?? 0,
 		};
 	});
 }
@@ -328,6 +336,7 @@ export function groupProfileDurationDeltas(runs: readonly RunSample[]): ProfileD
 	const buckets = new Map<string, { webgl2: number[]; webgpu: number[] }>();
 	const meta = new Map<string, Omit<ProfileDurationDeltaRow, 'webgl2MeanMs' | 'webgpuMeanMs' | 'deltaMeanMs' | 'deltaStdDevMs' | 'sampleCount'>>();
 	for (const run of runs) {
+		if (run.profile !== 'webgl2' && run.profile !== 'webgpu') continue;
 		for (const [stage, durationMs] of Object.entries(run.stageDurations) as Array<[StageName, number]>) {
 			const key = `${run.restrictionMode}|${run.algorithm}|${run.stabilityLimit}|${stage}|${run.coneLengthMeters}`;
 			const entry = buckets.get(key) ?? { webgl2: [], webgpu: [] };
