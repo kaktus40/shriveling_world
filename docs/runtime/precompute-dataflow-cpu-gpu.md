@@ -21,11 +21,10 @@ Le detail des contrats runtime, des caches et des regles de replay est traite da
 
 Les profils `WebGL2` et `WebGPU` partagent le meme contrat logique:
 
-- `WebGL2` fournit le fallback accelere;
-- `WebGPU` vise l'execution de production.
+- `WebGL2` fournit le fallback accelere (avec sélection GPU);
+- `WebGPU` vise l'execution de production (avec sélection GPU).
 
-(Le profil `CPU` de reference a ete supprime du runtime — Lot U ; la voie CPU
-ne subsiste que dans les tests et benchmarks de parite.)
+(La selection `static-town` est desormais GPU-native sur les deux backends. Le profil `CPU` de reference a ete supprime du runtime — Lot U ; la voie CPU ne subsiste que dans les tests unitaires et les benchmarks de parite.)
 
 Les donnees restent en metres et en radians a l'interieur du pipeline. Les surfaces visuelles ne convertissent les unites qu'a la frontiere utilisateur.
 

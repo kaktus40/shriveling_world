@@ -7,6 +7,8 @@ The __shriveling world__ project aims at producing images of _geographical time-
 - A [users forum](https://github.com/theworldisnotflat/shriveling_world/discussions)
 - A generated API reference in `docs/typedoc/` for the documented source tree of the migration worktree
 
+The compute pipeline has been migrated to use GPU-accelerated precompute (`WebGPU` and `WebGL2`) for `static-town` spatial invariants and cone generation, significantly improving performance and fluidity.
+
 For citation please refer to [L’Hostis, A.; Abdou, F. _What is the Shape of Geographical Time-Space? A Three Dimensional Model made of Curves and Cones_. Int. J. Geo-Inf. 2021, 10(5), 340](https://doi.org/10.3390/ijgi10050340).
 
 <img alt="Chinese geographical time space in 2014" src="https://neocarto.hypotheses.org/files/2021/04/f_Chine_v06.png" width="800">

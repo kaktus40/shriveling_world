@@ -3,11 +3,12 @@
 This guide provides technical entry points for understanding the project architecture and navigating the documentation following the migration to WebGPU/WebGL2.
 
 ## 1. Architectural Rationale
-The migration objective was to move from CPU-bound computation to GPU-accelerated pipelines while keeping a clear reference path for validation.
+The migration objective was to move from CPU-bound computation to GPU-accelerated pipelines for static-town and cone generation, while keeping a clear reference path for validation.
 
 - **Dual-Backend Strategy**:
-    - `webgpu`: High-performance, asynchronous pipeline using storage buffers (Production).
+    - `webgpu`: High-performance, asynchronous pipeline using compute kernels (Production).
     - `webgl2`: Fallback pipeline using `Transform Feedback` to mimic shader-based compute (Production).
+- **GPU Selection**: Static-town nearest-neighbor selection is now fully computed on-GPU (WebGPU and WebGL2), adhering to the *dataset-fixed* principle where cone lengths are derived during precompute and not recomputed.
 - **Double-Buffering Discipline**: Essential for preventing read/write hazards on the GPU. Every compute pass writes to a `.back` buffer, and the renderer binds the `.front` buffer for stable display, swapped only when the compute pass completes.
 
 ## 2. Key Compute Components

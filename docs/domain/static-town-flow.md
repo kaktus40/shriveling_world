@@ -16,13 +16,7 @@ It is the upstream counterpart to the final display flow documents.
 
 ## Stage Table
 
-| Stage | Input | Output | Reference | WebGL2 | WebGPU | Notes |
-| --- | --- | --- | --- | --- | --- | --- |
-| Prepared dataset | Scientific prepared dataset summary | Static town input | Runtime input | No kernel | No kernel | Provides canonical city and edge lists after `master` / `toBabylon` enrichment. |
-| Static town precompute | Prepared dataset, sector count, neighbor limit | GPU-native static-town contract | Runtime precompute | GPU-only | GPU-only | Builds city matrices, nearest-neighbor atlas, and lookup tables; pairwise work stays internal to the build. |
-| City invariant buffers | Static town output | Reusable spatial invariants | Reference precompute | Profile-specific buffers | Profile-specific buffers | Reused by every later yearly replay. |
-| Raw cones precompute | City invariant buffers, yearly dynamic cache | Raw cone buffers | Yes, when accelerated | Yes, via native shader path when available | Yes, via native shader path when available | Consumes the stable invariants without rebuilding them. |
-| Dynamic town precompute | City invariant buffers, selected year | Year-keyed dynamic cache | Runtime precompute | No kernel | No kernel | Stores the yearly road alphas and routing state. |
+| Static town precompute | Prepared dataset, sector count, neighbor limit | GPU-native static-town contract | Runtime precompute | GPU (RTT+TF) | GPU (Compute) | Builds city matrices, nearest-neighbor atlas, and coneLengthMeters on GPU; CPU oracle used for parity/tests. |
 
 ## Replay Rules
 
@@ -41,6 +35,6 @@ It is the upstream counterpart to the final display flow documents.
 
 ## Files Involved
 
-- [`src/lib/compute/backends/static-town-runtime.ts`](/home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/lib/compute/backends/static-town-runtime.ts)
-- [`src/lib/domain/precompute/dynamic-town.ts`](/home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/lib/domain/precompute/dynamic-town.ts)
+- WebGPU and WebGL2 static-town outputs are validated by browser readback in parity mode against CPU oracle.
+- The CPU reference is test-only; production static-town is GPU-only for both profiles.
 - [`docs/runtime/browser-gpu-runtime-stage-matrix.md`](../runtime/browser-gpu-runtime-stage-matrix.md)
