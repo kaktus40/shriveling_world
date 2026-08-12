@@ -7,9 +7,9 @@ const TWO_PI = Math.PI * 2;
 const EARTH_RADIUS_METERS = 6_378_137;
 
 const CITIES_PER_COUNTRY = 1250;
-const MIN_EDGES_PER_CITY = 20;
-const MAX_EDGES_PER_CITY = 50;
-const AIR_EDGE_RATIO = 0.4;
+const MIN_EDGES_PER_CITY = 60;
+const MAX_EDGES_PER_CITY = 60;
+const AIR_EDGE_RATIO = 0.5;
 const DATASET_SEED = 42;
 
 const YEAR_BEGIN = 2000;

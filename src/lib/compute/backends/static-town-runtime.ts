@@ -2,7 +2,6 @@
 // Deno contexts should use WebGpuRawConeEngine.computeStaticTown() instead.
 import staticTownWebGpuShaderSource from '$lib/compute/kernels/static-town/webgpu.wgsl?raw';
 import staticTownWebGl2VertexSource from '$lib/compute/kernels/static-town/webgl2.vert?raw';
-import { assembleStaticTownPrecompute } from '$lib/domain/precompute/static-town-assembly';
 import type { PreparedDataset } from '$lib/domain/data';
 import type { StaticTownPrecompute } from '$lib/domain/precompute';
 import {
@@ -15,6 +14,8 @@ import {
 	stripWebGl2VersionDirective,
 } from '$lib/compute/webgl2/pass-utils';
 import { getStaticTownMatrixFloatCount, STATIC_TOWN_WEBGPU_WORKGROUP_SIZE } from '$lib/compute/shared';
+import { createStaticTownSelectionGpuRunner } from './static-town-selection-gpu';
+import { createStaticTownSelectionWebGl2Runner } from './static-town-selection-webgl2';
 import type { WebGPUEngine } from '@babylonjs/core/Engines/webgpuEngine';
 
 const GPU_BUFFER_USAGE = {
@@ -105,9 +106,22 @@ export async function computeStaticTownPrecomputeWithWebGpu(
 		buffer.destroy();
 	}
 
-	return assembleStaticTownPrecompute(preparedDataset.datasetKey, cityCount, sectorCount, neighborLimit, {
-		cityNed2EcefMatrices: gpuMatrices,
-	});
+	const selectionRunner = await createStaticTownSelectionGpuRunner(device);
+	try {
+		const selection = await selectionRunner.run({ cityCount, sectorCount, cityNed2EcefMatrices: gpuMatrices }, neighborLimit);
+		return {
+			datasetKey: preparedDataset.datasetKey,
+			cityCount,
+			sectorCount,
+			neighborLimit,
+			cityNed2EcefMatrices: gpuMatrices,
+			overlapCandidates: selection.overlapCandidates,
+			overlapCandidateCounts: selection.overlapCandidateCounts,
+			coneLengthMeters: selection.coneLengthMeters,
+		};
+	} finally {
+		selectionRunner.dispose();
+	}
 }
 
 export function computeStaticTownPrecomputeWithWebGl2(
@@ -158,7 +172,20 @@ export function computeStaticTownPrecomputeWithWebGl2(
 	gl.deleteVertexArray(vertexArray);
 	gl.deleteProgram(program);
 
-	return assembleStaticTownPrecompute(preparedDataset.datasetKey, cityCount, sectorCount, neighborLimit, {
-		cityNed2EcefMatrices: gpuMatrices,
-	});
+	const selectionRunner = createStaticTownSelectionWebGl2Runner(gl);
+	try {
+		const selection = selectionRunner.run({ cityCount, sectorCount, cityNed2EcefMatrices: gpuMatrices }, neighborLimit);
+		return {
+			datasetKey: preparedDataset.datasetKey,
+			cityCount,
+			sectorCount,
+			neighborLimit,
+			cityNed2EcefMatrices: gpuMatrices,
+			overlapCandidates: selection.overlapCandidates,
+			overlapCandidateCounts: selection.overlapCandidateCounts,
+			coneLengthMeters: selection.coneLengthMeters,
+		};
+	} finally {
+		selectionRunner.dispose();
+	}
 }

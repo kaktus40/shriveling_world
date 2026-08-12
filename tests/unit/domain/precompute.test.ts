@@ -14,6 +14,7 @@ import {
 	buildAnnualCurveCacheEntryForPreparedDataset,
 } from '$lib/domain/precompute';
 import { sphericalToCartesian } from '$lib/compute/shared/geo';
+import { EARTH_RADIUS_METERS } from '$lib/compute/shared/constants';
 import { computePairDistanceAndAzimuthFromMatrices } from '$lib/domain/precompute/static-town-pair-metrics';
 import { computeScientificDynamicTownPrecomputeForYearCpu } from '../../helpers/scientific-dynamic-town-fixture';
 import { computeStaticTownPrecomputeOracle } from '../../helpers/static-town-oracle';
@@ -106,6 +107,50 @@ describe('domain precompute', () => {
 		expect(staticTown.overlapCandidates[0]).toBe(1);
 	});
 
+	it('derives the dataset-fixed cone length from the max pair distance', () => {
+		const quadPrepared = prepareDataset(
+			ingestDataset({
+				datasetKey: 'quad',
+				cities: [
+					{ code: 'A', name: 'A', latitudeDegrees: 0, longitudeDegrees: 0 },
+					{ code: 'B', name: 'B', latitudeDegrees: 0, longitudeDegrees: 10 },
+					{ code: 'C', name: 'C', latitudeDegrees: 10, longitudeDegrees: 0 },
+					{ code: 'D', name: 'D', latitudeDegrees: 10, longitudeDegrees: 10 },
+				],
+				edges: [],
+			}),
+		);
+		const staticTown = computeStaticTownPrecomputeOracle(quadPrepared, { sectorCount: 8, neighborLimit: 100 });
+
+		let expectedMaxDistanceRadians = 0;
+		for (let a = 0; a < quadPrepared.cities.length; a += 1) {
+			for (let b = a + 1; b < quadPrepared.cities.length; b += 1) {
+				const pair = computePairDistanceAndAzimuthFromMatrices(staticTown.cityNed2EcefMatrices, a, b);
+				expectedMaxDistanceRadians = Math.max(expectedMaxDistanceRadians, pair.distanceRadians);
+			}
+		}
+
+		const expectedConeLengthMeters = EARTH_RADIUS_METERS * Math.min(0.99, 2 * expectedMaxDistanceRadians);
+		expect(staticTown.coneLengthMeters).toBeGreaterThan(0);
+		expect(staticTown.coneLengthMeters).toBeCloseTo(expectedConeLengthMeters, 3);
+	});
+
+	it('caps the derived cone length at 0.99 of the earth radius', () => {
+		const widePrepared = prepareDataset(
+			ingestDataset({
+				datasetKey: 'wide',
+				cities: [
+					{ code: 'A', name: 'A', latitudeDegrees: 0, longitudeDegrees: 0 },
+					{ code: 'B', name: 'B', latitudeDegrees: 0, longitudeDegrees: 120 },
+				],
+				edges: [],
+			}),
+		);
+		const staticTown = computeStaticTownPrecomputeOracle(widePrepared, { sectorCount: 4, neighborLimit: 1 });
+
+		expect(staticTown.coneLengthMeters).toBeCloseTo(0.99 * EARTH_RADIUS_METERS, 1);
+	});
+
 	it('guarantees min(neighborLimit, cityCount - 1) neighbors when enough candidates exist', async () => {
 		const quadPrepared = prepareDataset(
 			ingestDataset({
@@ -139,6 +184,46 @@ describe('domain precompute', () => {
 
 		expect(selected).toHaveLength(3);
 		expect(selected.map((candidate) => candidate.destinationIndex)).toEqual([1, 2, 3]);
+	});
+
+	it('lays out overlap candidates with a stride of neighborLimit, zero-padded beyond each count', async () => {
+		const quadPrepared = prepareDataset(
+			ingestDataset({
+				datasetKey: 'stride-contract',
+				cities: [
+					{ code: 'A', name: 'A', latitudeDegrees: 0, longitudeDegrees: 0 },
+					{ code: 'B', name: 'B', latitudeDegrees: 0, longitudeDegrees: 10 },
+					{ code: 'C', name: 'C', latitudeDegrees: 10, longitudeDegrees: 0 },
+					{ code: 'D', name: 'D', latitudeDegrees: 10, longitudeDegrees: 10 },
+				],
+				edges: [],
+			}),
+		);
+		const neighborLimit = 3;
+		const staticTown = computeStaticTownPrecomputeOracle(quadPrepared, { sectorCount: 8, neighborLimit });
+
+		expect(staticTown.overlapCandidates).toHaveLength(quadPrepared.cities.length * neighborLimit);
+		expect(staticTown.overlapCandidateCounts).toHaveLength(quadPrepared.cities.length);
+
+		for (let originIndex = 0; originIndex < quadPrepared.cities.length; originIndex += 1) {
+			const count = staticTown.overlapCandidateCounts[originIndex];
+			expect(count).toBeGreaterThanOrEqual(0);
+			expect(count).toBeLessThanOrEqual(neighborLimit);
+
+			const seen = new Set<number>();
+			for (let slot = 0; slot < neighborLimit; slot += 1) {
+				const candidate = staticTown.overlapCandidates[originIndex * neighborLimit + slot];
+				if (slot < count) {
+					expect(candidate).not.toBe(originIndex);
+					expect(candidate).toBeGreaterThanOrEqual(0);
+					expect(candidate).toBeLessThan(quadPrepared.cities.length);
+					expect(seen.has(candidate)).toBe(false);
+					seen.add(candidate);
+				} else {
+					expect(candidate).toBe(0);
+				}
+			}
+		}
 	});
 
 	it('computes static town reference geometry', async () => {

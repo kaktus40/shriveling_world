@@ -7,6 +7,7 @@
 	let report: any = null;
 	let durationTable: any = { rows: [], profiles: [] };
 	let parityTable: any = { rows: [] };
+	let staticTownParity: any[] = [];
 	let progress = { completed: 0, total: 0, percent: 0 };
 	let currentRun: any = null;
 
@@ -44,6 +45,8 @@
 					mismatches: c.comparedSamples > 0 ? ((c.mismatchCount / c.comparedSamples) * 100).toFixed(2) + '%' : '0%'
 				}))
 		};
+
+		staticTownParity = r.staticTownParity ?? [];
 	}
 
 	async function loadDatasetFiles() {
@@ -67,7 +70,7 @@
 			let args = {
 				benchmarkMode: mode, syntheticFiles,
 				years: mode === 'performance' ? [2000, 2004, 2008] : [2000, 2004],
-				coneLengths: mode === 'performance' ? [7_000_000] : [2_000_000, 7_000_000],
+				coneLengths: [3_000_000],
 				restrictionModes: mode === 'performance' ? ['country-and-cones'] : ['raw', 'country-only', 'cones-only', 'country-and-cones'],
 				algorithmNames: mode === 'performance' ? ['bidirectional'] : ['bidirectional', 'exhaustive'],
 				stabilityLimits: mode === 'performance' ? [180] : [32, 180],
@@ -194,6 +197,38 @@
                     {/each}
                 </tbody>
             </table>
+
+            {#if staticTownParity.length > 0}
+                <h2>Parité Static-Town (Sélection GPU WebGPU vs Oracle CPU)</h2>
+                <table border="1" style="border-collapse: collapse; width: 80%; text-align: right;">
+                    <thead>
+                        <tr>
+                            <th>Profil</th>
+                            <th>coneLength GPU (m)</th>
+                            <th>coneLength CPU (m)</th>
+                            <th>Δ coneLength (m)</th>
+                            <th>Counts mismatch %</th>
+                            <th>Counts maxAbs</th>
+                            <th>Candidats mismatch %</th>
+                            <th>Slots comparés</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {#each staticTownParity as p}
+                            <tr>
+                                <td style="padding: 4px;">{p.profile}</td>
+                                <td style="padding: 4px;">{p.coneLengthGpuMeters?.toFixed(1)}</td>
+                                <td style="padding: 4px;">{p.coneLengthCpuMeters?.toFixed(1)}</td>
+                                <td style="padding: 4px;">{p.coneLengthDeltaMeters?.toFixed(3)}</td>
+                                <td style="padding: 4px;">{p.counts.mismatchPercent?.toFixed(2)}%</td>
+                                <td style="padding: 4px;">{p.counts.maxAbs}</td>
+                                <td style="padding: 4px;">{p.candidates.mismatchPercent?.toFixed(2)}%</td>
+                                <td style="padding: 4px;">{p.candidates.comparedSlots}</td>
+                            </tr>
+                        {/each}
+                    </tbody>
+                </table>
+            {/if}
         {/if}
 	{/if}
 </main>

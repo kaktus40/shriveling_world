@@ -7,11 +7,54 @@ import { encodeFinalConeRestrictionMode } from '$lib/compute/shared/final-cone-r
 import { APP_GLOBE_RADIUS } from '$lib/application/app/geometry';
 import { EARTH_RADIUS_METERS } from '$lib/compute/shared/constants';
 import { buildAnnualEdgeSamples, computeDynamicTownPrecompute } from '$lib/domain/precompute';
+import { assembleStaticTownPrecompute } from '$lib/domain/precompute/static-town-assembly';
 import { buildConeMeshDescriptors as buildConeMeshDescriptorsFloat32, buildNativeConeMeshDescriptors } from '$lib/application/app/cone-finalization';
 import { computeFusedConesReference, buildNeighborsByCity } from '$lib/compute/reference/fused-cones-reference';
 import { mergeScientificDatasetFiles, computeScientificTimeline, ingestDataset, prepareDataset } from '$lib/domain/data';
 import * as helpers from '../../../tests/benchmarks/helpers/phase2-synthetic-cone';
 import { APP_DEFAULT_PROJECTION_SETTINGS } from '$lib/application/app/projection';
+
+function buildStaticTownParityComparison(profile: string, gpu: any, cpu: any) {
+    const origins = Math.min(gpu.overlapCandidateCounts.length, cpu.overlapCandidateCounts.length);
+    const gpuStride = origins > 0 ? Math.floor(gpu.overlapCandidates.length / origins) : 0;
+    const cpuStride = origins > 0 ? Math.floor(cpu.overlapCandidates.length / origins) : 0;
+    let mismatchedOrigins = 0;
+    let countsMaxAbs = 0;
+    let comparedSlots = 0;
+    let mismatchedSlots = 0;
+    for (let i = 0; i < origins; i += 1) {
+        const gpuCount = gpu.overlapCandidateCounts[i] ?? 0;
+        const cpuCount = cpu.overlapCandidateCounts[i] ?? 0;
+        const countDiff = Math.abs(gpuCount - cpuCount);
+        if (countDiff > 0) mismatchedOrigins += 1;
+        countsMaxAbs = Math.max(countsMaxAbs, countDiff);
+        const sharedCount = Math.min(gpuCount, cpuCount);
+        for (let k = 0; k < sharedCount; k += 1) {
+            comparedSlots += 1;
+            if ((gpu.overlapCandidates[i * gpuStride + k] ?? -1) !== (cpu.overlapCandidates[i * cpuStride + k] ?? -2)) {
+                mismatchedSlots += 1;
+            }
+        }
+    }
+    return {
+        profile,
+        cityCount: origins,
+        coneLengthGpuMeters: gpu.coneLengthMeters,
+        coneLengthCpuMeters: cpu.coneLengthMeters,
+        coneLengthDeltaMeters: Math.abs((gpu.coneLengthMeters ?? 0) - (cpu.coneLengthMeters ?? 0)),
+        counts: {
+            comparedOrigins: origins,
+            mismatchedOrigins,
+            maxAbs: countsMaxAbs,
+            mismatchPercent: origins > 0 ? (mismatchedOrigins / origins) * 100 : 0,
+        },
+        candidates: {
+            comparedSlots,
+            mismatchedSlots,
+            mismatchPercent: comparedSlots > 0 ? (mismatchedSlots / comparedSlots) * 100 : 0,
+        },
+    };
+}
 
 export async function runPhase2Engine(args: any, onProgress?: (run: any, progress?: { completedRuns: number; totalRuns: number }) => void): Promise<any> {
     const memoryNow = () => Number((performance as any).memory?.usedJSHeapSize ?? 0);
@@ -43,25 +86,8 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
     const selectedYears = args.years.filter((year: number) => preparedDataset.yearValues.includes(year));
     const runs = [] as any[];
     const comparisons = [] as any[];
+    const staticTownParity = [] as any[];
     const skippedErrors: string[] = [];
-    const totalRuns = (() => {
-        let total = 0;
-        for (const _r of args.restrictionModes as string[]) {
-            for (const _y of selectedYears) {
-                for (const _c of args.coneLengths as number[]) {
-                    for (const profile of ['webgl2', 'webgpu'] as const) {
-                        if (args.debugWebgpuOnly && profile === 'webgl2') continue;
-                        for (const algorithm of args.algorithmNames as readonly ('bidirectional' | 'exhaustive')[]) {
-                            total += algorithm === 'bidirectional' ? args.stabilityLimits.length : 1;
-                        }
-                    }
-                    if (isParityBenchmark) total += 1; // run CPU profile (oracle)
-                }
-            }
-        }
-        return total;
-    })();
-    const emitProgress = () => { if (onProgress && runs.length > 0) onProgress(runs[runs.length - 1], { completedRuns: runs.length, totalRuns }); };
     const cpuOracleCache = new Map<string, Float32Array>();
     let cachedStaticTown: any = null;
     const CPU_ORACLE_ABSOLUTE_TOLERANCE_METERS = 1;
@@ -97,8 +123,18 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
             handle = await createBabylonEngine(profile, canvas);
             engine = new WebGl2ConeGpuEngine(handle.engine, gl!);
         }
+        const engineProvidedStaticTown = !cachedStaticTown;
         const staticTown = cachedStaticTown ?? (await engine.computeStaticTown(preparedDataset, args.sectorCount, args.neighborLimit));
         if (!cachedStaticTown) cachedStaticTown = staticTown;
+        if (args.benchmarkMode === 'parity') {
+            // Compare each GPU engine's static-town selection to the CPU oracle:
+            // parité candidats + counts + coneLength dérivé (principe dataset-fixed).
+            const compared = engineProvidedStaticTown
+                ? staticTown
+                : (await engine.computeStaticTown(preparedDataset, args.sectorCount, args.neighborLimit));
+            const cpuOracle = assembleStaticTownPrecompute(compared.datasetKey, compared.cityCount, args.sectorCount, args.neighborLimit, { cityNed2EcefMatrices: compared.cityNed2EcefMatrices });
+            staticTownParity.push(buildStaticTownParityComparison(profile, compared, cpuOracle));
+        }
         await engine.setStaticTownPrecompute(staticTown);
         const entry = { handle, engine, gl, canvas };
         enginePool[profile] = entry;
@@ -112,6 +148,29 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
             try { entry.canvas.remove(); } catch { /* ignore */ }
         }
     };
+
+    // The cone length is fixed per dataset: derived from the preparation distances (static town).
+    await getEngine(args.debugWebgpuOnly ? 'webgpu' : 'webgl2');
+    args.coneLengths = [cachedStaticTown?.coneLengthMeters > 0 ? cachedStaticTown.coneLengthMeters : 3_000_000];
+
+    const totalRuns = (() => {
+        let total = 0;
+        for (const _r of args.restrictionModes as string[]) {
+            for (const _y of selectedYears) {
+                for (const _c of args.coneLengths as number[]) {
+                    for (const profile of ['webgl2', 'webgpu'] as const) {
+                        if (args.debugWebgpuOnly && profile === 'webgl2') continue;
+                        for (const algorithm of args.algorithmNames as readonly ('bidirectional' | 'exhaustive')[]) {
+                            total += algorithm === 'bidirectional' ? args.stabilityLimits.length : 1;
+                        }
+                    }
+                    if (isParityBenchmark) total += 1; // run CPU profile (oracle)
+                }
+            }
+        }
+        return total;
+    })();
+    const emitProgress = () => { if (onProgress && runs.length > 0) onProgress(runs[runs.length - 1], { completedRuns: runs.length, totalRuns }); };
 
     const compareSharedPrefix = (left: ArrayLike<number> | undefined | null, right: ArrayLike<number> | undefined | null, tolerance = 1e-5, relativeTolerance = 0) => {
         if (!left || !right) return { sampleCount: 0, mismatchCount: 0, maxAbs: 0, meanAbs: 0, stdDevAbs: 0, firstMismatchIndex: null };
@@ -559,6 +618,7 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
         generatedAtIso: args.generatedAtIso,
         runs,
         skippedErrors,
+        staticTownParity,
         durationMeasurements: helpers.flattenDurations(runs),
         comparisons,
         durationSummary: helpers.groupDurations(runs),
