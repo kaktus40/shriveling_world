@@ -296,6 +296,10 @@ function runStaticTownSelectionWebGl2(
 	let reduceProgram: WebGLProgram | null = null;
 	let selectProgram: WebGLProgram | null = null;
 	let depthListFramebuffer: WebGLFramebuffer | null = null;
+	let pingFramebuffer: WebGLFramebuffer | null = null;
+	let pongFramebuffer: WebGLFramebuffer | null = null;
+	let pingTexture: WebGLTexture | null = null;
+	let pongTexture: WebGLTexture | null = null;
 	let finalTexture: WebGLTexture | null = null;
 	let coneFramebuffer: WebGLFramebuffer | null = null;
 	let selectionBuffer: WebGLBuffer | null = null;
@@ -347,10 +351,10 @@ function runStaticTownSelectionWebGl2(
 			throw new Error('WebGL2: missing static-town selection reduce uniforms');
 		}
 
-		const pingTexture = createWebGl2Texture2D(gl, gl.RGBA32F, depthListWidth, depthListHeight, gl.RGBA, gl.FLOAT, null as unknown as Float32Array);
-		const pongTexture = createWebGl2Texture2D(gl, gl.RGBA32F, depthListWidth, depthListHeight, gl.RGBA, gl.FLOAT, null as unknown as Float32Array);
-		const pingFramebuffer = createWebGl2FramebufferForTexture(gl, pingTexture);
-		const pongFramebuffer = createWebGl2FramebufferForTexture(gl, pongTexture);
+		pingTexture = createWebGl2Texture2D(gl, gl.RGBA32F, depthListWidth, depthListHeight, gl.RGBA, gl.FLOAT, null as unknown as Float32Array);
+		pongTexture = createWebGl2Texture2D(gl, gl.RGBA32F, depthListWidth, depthListHeight, gl.RGBA, gl.FLOAT, null as unknown as Float32Array);
+		pingFramebuffer = createWebGl2FramebufferForTexture(gl, pingTexture);
+		pongFramebuffer = createWebGl2FramebufferForTexture(gl, pongTexture);
 
 		let srcTexture = depthListTexture;
 		let srcChannel = 0;
@@ -402,7 +406,7 @@ function runStaticTownSelectionWebGl2(
 			composeWebGl2ShaderSourceWithVersion(SELECT_VERTEX_SHADER_SOURCE),
 			TF_MINIMAL_FRAGMENT,
 			['o_value'],
-			gl.INTERLEAVED_ATTRIBS,
+			gl.SEPARATE_ATTRIBS,
 		);
 		selectVertexArray = createWebGl2VertexArray(gl);
 		selectTransformFeedback = gl.createTransformFeedback();
