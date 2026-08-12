@@ -11,7 +11,7 @@ if (!['parity', 'performance'].includes(mode)) {
 	process.exit(1);
 }
 
-const SYNTHETIC_DATASET_DIR = resolve(process.cwd(), 'benchmark', 'synthetic-dataset');
+const SYNTHETIC_DATASET_DIR = resolve(process.cwd(), 'static', 'synthetic-dataset');
 const prefix = mode === 'performance' ? 'perf-' : '';
 
 console.log(`Generating synthetic dataset for [${mode.toUpperCase()}]...\n`);

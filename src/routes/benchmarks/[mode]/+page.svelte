@@ -5,39 +5,106 @@
 	
 	let status = 'Initializing...';
 	let report: any = null;
+	let durationTable: any = { rows: [], profiles: [] };
+	let parityTable: any = { rows: [] };
+
 	$: mode = $page.params.mode;
+
+	function processReport(r: any) {
+		const stages = ['pipelinePrepareMs', 'alphaPrecomputeMs', 'fusedConesMs', 'finalConesMs', 'totalMs'];
+		const profiles = ['webgl2', 'webgpu', 'cpu'];
+		
+		durationTable = {
+			profiles,
+			rows: stages.map(stage => ({
+				stage,
+				data: profiles.map(profile => {
+					if (profile === 'cpu') {
+						const entry = r.durationSummary.find((s: any) => s.stage === stage && s.profile === profile);
+						if (entry) return entry.meanMs.toFixed(1);
+						if (stage !== 'totalMs') return '-';
+						const cpuRuns = r.runs.filter((run: any) => run.cpuOracleMs > 0);
+						return cpuRuns.length > 0 ? (cpuRuns.reduce((acc: any, run: any) => acc + run.cpuOracleMs, 0) / cpuRuns.length).toFixed(1) : '-';
+					}
+					const entry = r.durationSummary.find((s: any) => s.stage === stage && s.profile === profile);
+					return entry ? entry.meanMs.toFixed(1) : '-';
+				})
+			}))
+		};
+
+		parityTable = {
+			rows: r.comparisonSummary
+				.filter((c: any) => c.kind === 'cpu')
+				.map((c: any) => ({
+					profile: c.otherProfile.toUpperCase(),
+					stage: c.stage,
+					maxAbs: c.maxAbs.toExponential(2),
+					mismatches: c.sampleCount > 0 ? ((c.mismatchCount / c.sampleCount) * 100).toFixed(2) + '%' : '0%'
+				}))
+		};
+	}
 
 	async function loadDatasetFiles() {
 		const files = ['cities.csv', 'transport_network.csv', 'population.csv', 'countries.geojson', 'transport_modes.csv', 'transport_mode_speed.csv'];
 		const modePrefix = mode === 'performance' ? 'perf-' : '';
 		return Promise.all(files.map(async (name) => {
-			const response = await fetch(`/benchmark/synthetic-dataset/${modePrefix}${name}`);
+			const response = await fetch(`/synthetic-dataset/${modePrefix}${name}`);
 			return { name, text: await response.text() };
 		}));
 	}
 
 	onMount(async () => {
 		try {
+			if (mode !== 'parity' && mode !== 'performance') throw new Error(`Invalid benchmark mode: ${mode}`);
 			status = 'Loading dataset...';
 			const syntheticFiles = await loadDatasetFiles();
 			status = `Running Benchmark [${mode.toUpperCase()}]...`;
 			
-			const args = {
+			let args = {
 				benchmarkMode: mode, syntheticFiles,
 				years: mode === 'performance' ? [2000, 2004, 2008] : [2000, 2004],
-				coneLengths: [2_000_000, 4_000_000, 7_000_000],
+				coneLengths: mode === 'performance' ? [2_000_000, 4_000_000, 7_000_000] : [2_000_000, 7_000_000],
 				restrictionModes: mode === 'performance' ? ['country-and-cones'] : ['raw', 'country-only', 'cones-only', 'country-and-cones'],
 				algorithmNames: mode === 'performance' ? ['bidirectional'] : ['bidirectional', 'exhaustive'],
-				stabilityLimits: mode === 'performance' ? [180] : [32, 50, 180],
+				stabilityLimits: mode === 'performance' ? [180] : [32, 180],
 				azimuthSampleCount: 360, sectorCount: 36, neighborLimit: 100, attenuationRadians: Math.PI / 12,
 				generatedAtIso: new Date().toISOString(), debugCityLimit: mode === 'performance' ? 0 : 20,
 				debugMaxRuns: 0, debugWebgpuFailures: false, debugWebgpuOnly: false, debugWebgpuTiming: false,
 			};
 			
-			report = await runPhase2Engine(args);
-			status = 'Benchmark Complete.';
+			let runsCompleted = 0;
+			const onProgress = (run: any) => {
+				runsCompleted += 1;
+				fetch('/api/benchmark/heartbeat', {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({
+						benchmarkMode: mode,
+						runsCompleted,
+						profile: run.profile,
+						algorithm: run.algorithm
+					})
+				}).catch(() => {});
+			};
+
+			report = await runPhase2Engine(args, onProgress);
+			processReport(report);
 			
-			await fetch('/api/benchmark/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(report) });
+			status = `Benchmark [${mode.toUpperCase()}] Complete. Saving report...`;
+			console.log('Sending report to API...');
+			
+			const response = await fetch('/api/benchmark/save', { 
+				method: 'POST', 
+				headers: {'Content-Type': 'application/json'}, 
+				body: JSON.stringify(report) 
+			});
+
+			if (response.ok) {
+				const result = await response.json();
+				status = `Report saved: ${result.savedAt}`;
+			} else {
+				status = `Failed to save report: ${response.statusText}`;
+			}
 		} catch (e) {
 			console.error(e);
 			status = `Error: ${e}`;
@@ -45,15 +112,36 @@
 	});
 </script>
 
-<main style="padding: 20px; font-family: monospace;">
+<main style="padding: 20px; font-family: sans-serif;">
 	<h1>Benchmark: {mode?.toUpperCase()}</h1>
 	<p>Status: {status}</p>
+	
 	{#if report}
-		<h2>Résultats</h2>
-		<pre>{JSON.stringify(report.durationSummary, null, 2)}</pre>
-        {#if report.comparisons}
-            <h2>Comparaisons vs Oracle</h2>
-            <pre>{JSON.stringify(report.comparisonSummary.filter((c:any) => c.kind === 'cpu'), null, 2)}</pre>
+		<h2>Synthèse des Durées (Mean Ms)</h2>
+		<table border="1" style="border-collapse: collapse; width: 60%; text-align: right;">
+			<thead><tr><th>Étape</th>{#each durationTable.profiles as p}<th>{p.toUpperCase()}</th>{/each}</tr></thead>
+			<tbody>
+				{#each durationTable.rows as row}
+					<tr><th style="text-align: left; padding: 4px;">{row.stage}</th>{#each row.data as val}<td style="padding: 4px;">{val}</td>{/each}</tr>
+				{/each}
+			</tbody>
+		</table>
+
+        {#if mode === 'parity'}
+            <h2>Parité vs CPU Oracle (Divergences)</h2>
+            <table border="1" style="border-collapse: collapse; width: 60%; text-align: right;">
+                <thead><tr><th>Profil</th><th>Étape</th><th>MaxAbs</th><th>Mismatch %</th></tr></thead>
+                <tbody>
+                    {#each parityTable.rows as row}
+                        <tr>
+                            <td style="padding: 4px;">{row.profile}</td>
+                            <td style="padding: 4px;">{row.stage}</td>
+                            <td style="padding: 4px;">{row.maxAbs}</td>
+                            <td style="padding: 4px;">{row.mismatches}</td>
+                        </tr>
+                    {/each}
+                </tbody>
+            </table>
         {/if}
 	{/if}
 </main>

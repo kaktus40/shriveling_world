@@ -1,4 +1,4 @@
-
+// ... (imports inchangés)
 import { createBabylonEngine } from '$lib/compute/backends/engine-factory';
 import { createRawWebGpuConeEngine } from '$lib/compute/backends/raw-cone-factory';
 import { WebGl2ConeGpuEngine } from '$lib/compute/backends/webgl2-cone';
@@ -10,10 +10,10 @@ import { buildAnnualEdgeSamples, computeDynamicTownPrecompute } from '$lib/domai
 import { buildConeMeshDescriptors as buildConeMeshDescriptorsFloat32, buildNativeConeMeshDescriptors } from '$lib/application/app/cone-finalization';
 import { computeFusedConesReference, buildNeighborsByCity } from '$lib/compute/reference/fused-cones-reference';
 import { mergeScientificDatasetFiles, computeScientificTimeline, ingestDataset, prepareDataset } from '$lib/domain/data';
-import * as helpers from '$lib/benchmarks/phase2-synthetic-cone';
+import * as helpers from '../../../tests/benchmarks/helpers/phase2-synthetic-cone';
 import { APP_DEFAULT_PROJECTION_SETTINGS } from '$lib/application/app/projection';
 
-export async function runPhase2Engine(args: any): Promise<any> {
+export async function runPhase2Engine(args: any, onProgress?: (run: any) => void): Promise<any> {
     const memoryNow = () => Number((performance as any).memory?.usedJSHeapSize ?? 0);
     const merged = mergeScientificDatasetFiles('synthetic-5000', args.syntheticFiles);
     const timeline = computeScientificTimeline(merged);
@@ -45,8 +45,9 @@ export async function runPhase2Engine(args: any): Promise<any> {
     const comparisons = [] as any[];
     const skippedErrors: string[] = [];
     const cpuOracleCache = new Map<string, Float32Array>();
+    let cachedStaticTown: any = null;
     const CPU_ORACLE_ABSOLUTE_TOLERANCE_METERS = 1;
-    const terrestrialModeCodes = new Set((merged as any).transportModes.filter((mode: any) => mode.terrestrial).map((mode: any) => mode.code));
+    const terrestrialModeCodes = new Set<number>((merged as any).transportModes.filter((mode: any) => mode.terrestrial).map((mode: any) => mode.code));
     const annualEdges = (merged as any).transportNetwork
         .map((edge: any) => ({
             originCityIndex: preparedDataset.cityIndexByCode.get(String(edge.cityCodeOri)) ?? -1,
@@ -91,6 +92,7 @@ export async function runPhase2Engine(args: any): Promise<any> {
                 engine = new WebGl2ConeGpuEngine(handle.engine, gl!);
             }
             const staticTown = await engine.computeStaticTown(preparedDataset, args.sectorCount, args.neighborLimit);
+            if (!cachedStaticTown) cachedStaticTown = staticTown;
             await engine.setStaticTownPrecompute(staticTown);
             const cityMatrices = packCityMatricesColumns(staticTown, cityCount);
 
@@ -322,14 +324,66 @@ export async function runPhase2Engine(args: any): Promise<any> {
         }
     };
 
+    const runCpuProfile = async (year: number, coneLengthMeters: number, restrictionMode: string, algorithm: 'bidirectional' | 'exhaustive', stabilityLimit: number) => {
+        const staticTown = cachedStaticTown;
+        if (!staticTown) throw new Error('CPU profile requires a prior GPU run to obtain static town data');
+        const timings = { pipelinePrepareMs: 0, alphaPrecomputeMs: 0, fusedConesMs: 0, finalConesMs: 0, totalMs: 0 };
+
+        const alphaStartedAt = performance.now();
+        const annualSamples = buildAnnualEdgeSamples({ preparedDataset, mergedDataset: merged, staticTown, timeline, year });
+        const dynamicTown = computeDynamicTownPrecompute(preparedDataset, staticTown, timeline).get(year);
+        if (!dynamicTown) throw new Error(`Missing dynamic town for year ${year}`);
+        timings.alphaPrecomputeMs = Math.round(performance.now() - alphaStartedAt);
+
+        const yearlySpeeds = timeline.yearlyData.get(year);
+        if (!yearlySpeeds) throw new Error(`Missing yearly speeds for year ${year}`);
+        const neighborsByCity = buildNeighborsByCity(staticTown.overlapCandidates, staticTown.overlapCandidateCounts, args.neighborLimit);
+        const fusedStartedAt = performance.now();
+        const cpuFusedCones = computeFusedConesReference({
+            cityMatrices: staticTown.cityNed2EcefMatrices,
+            neighborsByCity,
+            annualEdges,
+            terrestrialModeCodes,
+            year,
+            yearlySpeeds: { maxSpeed: yearlySpeeds.maxSpeed, modeSpeeds: yearlySpeeds.modeSpeeds, roadAlpha: yearlySpeeds.roadAlpha },
+            coneLengthMeters,
+            attenuationRadians: args.attenuationRadians,
+            azimuthSampleCount: args.azimuthSampleCount,
+        });
+        timings.fusedConesMs = Math.round(performance.now() - fusedStartedAt);
+        timings.totalMs = timings.pipelinePrepareMs + timings.alphaPrecomputeMs + timings.fusedConesMs + timings.finalConesMs;
+        cpuOracleCache.set(`${year}|${coneLengthMeters}`, cpuFusedCones);
+
+        return {
+            run: {
+                year,
+                coneLengthMeters,
+                restrictionMode: restrictionMode as any,
+                profile: 'cpu',
+                algorithm,
+                stabilityLimit,
+                stageDurations: timings,
+                fusedConesCount: cpuFusedCones.length,
+                finalGeometryCount: 0,
+                descriptorBuildFloat32Ms: -1,
+                descriptorBuildNativeMs: -1,
+                finalConesNativeMs: -1,
+                cpuOracleMs: timings.fusedConesMs,
+                gpuTimings: { fusedConesGpuMs: -1, finalConesGpuMs: -1 },
+                memory: { startBytes: 0, peakBytes: 0, endBytes: 0, deltaBytes: 0 },
+            },
+            fusedCones: cpuFusedCones,
+        };
+    };
+
     for (const restrictionMode of args.restrictionModes as string[]) {
         if (stopEarly) break;
         for (const year of selectedYears) {
             if (stopEarly) break;
             for (const coneLengthMeters of args.coneLengths as number[]) {
                 if (stopEarly) break;
-				console.log(`Running ${args.benchmarkMode} benchmark: restriction=${restrictionMode}, year=${year}, coneLength=${coneLengthMeters}`);
-                const recordsByProfile: any = { webgl2: [], webgpu: [] };
+                console.log(`Running ${args.benchmarkMode} benchmark: restriction=${restrictionMode}, year=${year}, coneLength=${coneLengthMeters}`);
+                const recordsByProfile: any = { webgl2: [], webgpu: [], cpu: [] };
                 for (const profile of ['webgl2', 'webgpu'] as const) {
                     if (args.debugWebgpuOnly && profile === 'webgl2') continue;
                     for (const algorithm of args.algorithmNames as readonly ('bidirectional' | 'exhaustive')[]) {
@@ -338,6 +392,7 @@ export async function runPhase2Engine(args: any): Promise<any> {
                             try {
                                 const { run, fusedCones, finalOutput, cpuFusedCones, cpuTraceInputs } = await runProfile(profile, year, coneLengthMeters, restrictionMode, algorithm, stabilityLimit);
                                 runs.push(run);
+                                if (onProgress) onProgress(run); // <--- Heartbeat
                                 recordsByProfile[profile].push({ algorithm, stabilityLimit, restrictionMode, fusedCones, finalOutput, cpuFusedCones, cpuTraceInputs });
                                 if (args.debugMaxRuns > 0 && runs.length >= args.debugMaxRuns) stopEarly = true;
                             } catch (error) {
@@ -348,6 +403,18 @@ export async function runPhase2Engine(args: any): Promise<any> {
                             if (stopEarly) break;
                         }
                         if (stopEarly) break;
+                    }
+                }
+
+                if (args.benchmarkMode === 'parity' && cachedStaticTown) {
+                    try {
+                        const { run, fusedCones } = await runCpuProfile(year, coneLengthMeters, restrictionMode, 'bidirectional', 180);
+                        runs.push(run);
+                        if (onProgress) onProgress(run); // <--- Heartbeat
+                        recordsByProfile.cpu.push({ algorithm: 'bidirectional', stabilityLimit: 180, restrictionMode, fusedCones, finalOutput: undefined, cpuFusedCones: fusedCones, cpuTraceInputs: undefined });
+                    } catch (error) {
+                        const message = error instanceof Error ? (error.stack ?? error.message) : String(error);
+                        skippedErrors.push(`cpu/bidirectional/SL180 @ ${year}: ${message}`);
                     }
                 }
 
@@ -378,8 +445,8 @@ export async function runPhase2Engine(args: any): Promise<any> {
                                     tcLeft[i] = record.cpuFusedCones[i * 4 + 3];
                                     tcRight[i] = record.fusedCones[i * 4 + 3];
                                 }
-                                debugParitySample.rimStats = helpers.compareNumericArrays(rimLeft, rimRight, CPU_ORACLE_ABSOLUTE_TOLERANCE_METERS, 1e-6);
-                                debugParitySample.tConeStats = helpers.compareNumericArrays(tcLeft, tcRight, CPU_ORACLE_ABSOLUTE_TOLERANCE_METERS, 1e-6);
+                                debugParitySample.rimStats = helpers.compareNumericArrays(rimLeft, rimRight, CPU_ORACLE_ABSOLUTE_TOLERANCE_METERS, { relativeTolerance: 1e-6 });
+                                debugParitySample.tConeStats = helpers.compareNumericArrays(tcLeft, tcRight, CPU_ORACLE_ABSOLUTE_TOLERANCE_METERS, { relativeTolerance: 1e-6 });
                                 for (let i = 0; i < sharedLength; i += 1) {
                                     if (Math.abs((record.cpuFusedCones[i] ?? 0) - (record.fusedCones[i] ?? 0)) > CPU_ORACLE_ABSOLUTE_TOLERANCE_METERS) {
                                         const city = Math.floor(Math.floor(i / 4) / args.azimuthSampleCount);
