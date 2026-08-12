@@ -144,7 +144,8 @@ void main() {
 `;
 
 // ── Max bisection reduction (render-to-texture) ────────────────────────────
-// Reduces by factor of 4 to minimize pass count.
+// Halves along X until width == 1, then along Y until 1x1. The final pass
+// derives the dataset-fixed cone length on the GPU and emits it in .r.
 const REDUCE_FRAGMENT_SHADER_SOURCE = `
 uniform sampler2D u_prev;
 uniform int u_prevWidth;
@@ -156,7 +157,6 @@ uniform int u_derive;
 out vec4 outValue;
 
 float sampleValue(ivec2 coord) {
-	if (coord.x >= u_prevWidth || coord.y >= u_prevHeight) return -1e30;
 	vec4 texel = texelFetch(u_prev, coord, 0);
 	return u_srcChannel == 0 ? texel.b : texel.r;
 }
@@ -164,18 +164,18 @@ float sampleValue(ivec2 coord) {
 void main() {
 	int x = int(gl_FragCoord.x);
 	int y = int(gl_FragCoord.y);
-	float value = -1e30;
-	
+	float value;
 	if (u_axis == 0) {
-		for (int i = 0; i < 4; i++) {
-			value = max(value, sampleValue(ivec2(x * 4 + i, y)));
+		value = sampleValue(ivec2(x * 2, y));
+		if (x * 2 + 1 < u_prevWidth) {
+			value = max(value, sampleValue(ivec2(x * 2 + 1, y)));
 		}
 	} else {
-		for (int i = 0; i < 4; i++) {
-			value = max(value, sampleValue(ivec2(x, y * 4 + i)));
+		value = sampleValue(ivec2(x, y * 2));
+		if (y * 2 + 1 < u_prevHeight) {
+			value = max(value, sampleValue(ivec2(x, y * 2 + 1)));
 		}
 	}
-	
 	if (u_derive == 1) {
 		value = 6371000.0 * min(0.99, 2.0 * value);
 	}
@@ -364,8 +364,8 @@ function runStaticTownSelectionWebGl2(
 
 		do {
 			const axis = w > 1 ? 0 : 1;
-			const nextW = axis === 0 ? Math.ceil(w / 4) : w;
-			const nextH = axis === 0 ? h : Math.ceil(h / 4);
+			const nextW = axis === 0 ? Math.ceil(w / 2) : w;
+			const nextH = axis === 0 ? h : Math.ceil(h / 2);
 			const isLast = nextW === 1 && nextH === 1;
 			const outFramebuffer = (step % 2 === 0) ? pongFramebuffer : pingFramebuffer;
 			const outTexture = (step % 2 === 0) ? pongTexture : pingTexture;
