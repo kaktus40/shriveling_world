@@ -26,7 +26,7 @@ export const DEFAULT_CONE_SETTINGS: ConeSettings = {
 	angularPrecision: 15,
 	visible: true,
 	restrictionMode: 'country-and-cones',
-	coneLengthKm: 400,
+	coneLengthKm: 2090.855,
 	userScale: APP_GLOBE_RADIUS / EARTH_RADIUS_METERS,
 	stabilityLimit: 32,
 	sectorCount: 12,

@@ -145,6 +145,7 @@ import { setPipelineEventBus } from '$lib/application/app/cone-finalization';
 	let lastConeReplaySignature: string | null = null;
 	let lastCurveReplaySignature: string | null = null;
 	let datasetComputeContext: DatasetComputeContext | null = null;
+	let lastConeLengthDatasetKey: string | null = null;
 const { bus: pipelineEventBus } = createPipelineEventStore();
 let rawConesPending = false;
 
@@ -750,6 +751,12 @@ pipelineEventBus.on((event) => {
 						resolvedConeGpuEngine,
 						Math.max(3, Math.round(360 / ($coneSettings.angularPrecision ?? 1))),
 					);
+					// The cone length is fixed per dataset: derive the default from the preparation distances.
+					const preparedConeLengthMeters = datasetComputeContext?.staticTown?.coneLengthMeters ?? 0;
+					if (preparedConeLengthMeters > 0 && lastConeLengthDatasetKey !== currentDataset?.datasetKey) {
+						lastConeLengthDatasetKey = currentDataset?.datasetKey ?? null;
+						coneSettings.update((settings) => ({ ...settings, coneLengthKm: preparedConeLengthMeters / 1000 }));
+					}
 				}
 				// Phase 2: Lancer cônes et courbes en parallèle (tPays disponible)
 				await Promise.all([

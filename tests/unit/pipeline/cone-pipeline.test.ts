@@ -71,6 +71,7 @@ function createMockEngine() {
 			cityNed2EcefMatrices: new Float32Array(cityCount * 16),
 			overlapCandidates: new Uint32Array(Math.max(1, cityCount)),
 			overlapCandidateCounts: new Uint32Array(cityCount),
+			coneLengthMeters: 0,
 		};
 	}
 

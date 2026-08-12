@@ -1,6 +1,7 @@
 import type { PreparedDataset } from '../../src/lib/domain/data/index';
 import { selectOverlapCandidateIndexes } from '../../src/lib/domain/precompute/static-town-selection';
 import { buildNeighborCandidateDataFromMatrices } from '../../src/lib/domain/precompute/static-town-pair-metrics';
+import { computeConeLengthMeters } from '../../src/lib/domain/precompute/static-town-assembly';
 import type { StaticTownPrecompute, StaticTownPrecomputeOptions } from '../../src/lib/domain/precompute/types';
 
 const TWO_PI = Math.PI * 2;
@@ -75,8 +76,14 @@ export function computeStaticTownPrecomputeOracle(
 
 	const overlapCandidates = new Uint32Array(cityCount * options.neighborLimit);
 	const overlapCandidateCounts = new Uint32Array(cityCount);
+	let maxPairDistanceRadians = 0;
 	for (let originCityIndex = 0; originCityIndex < cityCount; originCityIndex += 1) {
 		const candidateData = buildNeighborCandidateDataFromMatrices(cityNed2EcefMatrices, originCityIndex, cityCount, options.sectorCount);
+		for (const distanceRadians of candidateData.distances) {
+			if (distanceRadians > maxPairDistanceRadians) {
+				maxPairDistanceRadians = distanceRadians;
+			}
+		}
 		const selectedCandidateIndexes = selectOverlapCandidateIndexes(candidateData, options.sectorCount, options.neighborLimit);
 		overlapCandidateCounts[originCityIndex] = selectedCandidateIndexes.length;
 		for (let candidateIndex = 0; candidateIndex < selectedCandidateIndexes.length; candidateIndex += 1) {
@@ -92,6 +99,7 @@ export function computeStaticTownPrecomputeOracle(
 		cityNed2EcefMatrices,
 		overlapCandidates,
 		overlapCandidateCounts,
+		coneLengthMeters: computeConeLengthMeters(maxPairDistanceRadians),
 	};
 }
 

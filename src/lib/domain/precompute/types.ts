@@ -13,6 +13,8 @@ export interface StaticTownPrecompute {
 	readonly cityNed2EcefMatrices: Float32Array;
 	readonly overlapCandidates: Uint32Array;
 	readonly overlapCandidateCounts: Uint32Array;
+	/** Dataset-fixed cone length in meters, derived from the preparation distances. */
+	readonly coneLengthMeters: number;
 }
 
 /** Annual dynamic-town dictionary keyed by year. */

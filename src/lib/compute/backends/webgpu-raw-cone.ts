@@ -36,7 +36,7 @@ import {
 	type StaticTownPrecompute,
 } from '$lib/domain/precompute';
 import type { PreparedDataset } from '$lib/domain/data';
-import { assembleStaticTownPrecompute } from '$lib/domain/precompute/static-town-assembly';
+import { createStaticTownSelectionGpuRunner } from './static-town-selection-gpu';
 import { getStaticTownMatrixFloatCount, STATIC_TOWN_WEBGPU_WORKGROUP_SIZE } from '$lib/compute/shared/static-town-layout';
 
 // GPU buffer usage flags (matching WebGPU GPUBufferUsage)
@@ -360,9 +360,24 @@ export class WebGpuRawConeEngine implements ConeGpuEngine {
 			buffer.destroy();
 		}
 
-		this.staticTownPrecompute = assembleStaticTownPrecompute(preparedDataset.datasetKey, cityCount, sectorCount, neighborLimit, {
+		const selectionRunner = await createStaticTownSelectionGpuRunner(device);
+		const selection = await (async () => {
+			try {
+				return await selectionRunner.run({ cityCount, sectorCount, cityNed2EcefMatrices: gpuMatrices }, neighborLimit);
+			} finally {
+				selectionRunner.dispose();
+			}
+		})();
+		this.staticTownPrecompute = {
+			datasetKey: preparedDataset.datasetKey,
+			cityCount,
+			sectorCount,
+			neighborLimit,
 			cityNed2EcefMatrices: gpuMatrices,
-		});
+			overlapCandidates: selection.overlapCandidates,
+			overlapCandidateCounts: selection.overlapCandidateCounts,
+			coneLengthMeters: selection.coneLengthMeters,
+		};
 		await this.setStaticTownPrecompute(this.staticTownPrecompute);
 		return this.staticTownPrecompute;
 	}

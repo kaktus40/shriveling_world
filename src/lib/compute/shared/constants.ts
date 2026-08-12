@@ -1,4 +1,4 @@
 export const EARTH_RADIUS_METERS = 6_371_000;
 
-export const MAX_CONE_LENGTH_KM = 2000;
-export const MAX_CONE_LENGTH_METERS = 2_000_000;
+export const MAX_CONE_LENGTH_KM = 6400;
+export const MAX_CONE_LENGTH_METERS = 6_400_000;

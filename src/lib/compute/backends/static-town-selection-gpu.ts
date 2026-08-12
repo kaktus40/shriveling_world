@@ -20,8 +20,11 @@ struct Uniforms {
 @group(0) @binding(1) var<storage, read_write> sectorOverlapCandidates: array<u32>;
 @group(0) @binding(2) var<storage, read_write> sectorOverlapCandidateCounts: array<u32>;
 @group(0) @binding(3) var<uniform> uniforms: Uniforms;
+@group(0) @binding(4) var<storage, read_write> max_distance_bits: atomic<u32>;
+@group(0) @binding(5) var<storage, read_write> cone_length_meters: array<f32>;
 
 const TWO_PI: f32 = 6.283185307179586;
+const EARTH_RADIUS_METERS: f32 = 6371000.0;
 
 fn readCityPosition(cityIndex: u32) -> vec3<f32> {
 	let offset = cityIndex * 16u;
@@ -85,6 +88,9 @@ fn main(@builtin(global_invocation_id) globalId: vec3<u32>, @builtin(workgroup_i
 			continue;
 		}
 		let distance = acos(clamp(centralAngle, -1.0, 1.0));
+		// Each (origin, destination) pair is visited by exactly one sector workgroup,
+		// so a plain atomicMax here yields the true pairwise maximum distance.
+		atomicMax(&max_distance_bits, bitcast<u32>(distance));
 		if (candidateCount < depthLimit) {
 			bestDistances[candidateCount] = distance;
 			bestDestinations[candidateCount] = destinationCityIndex;
@@ -137,6 +143,15 @@ fn main(@builtin(global_invocation_id) globalId: vec3<u32>, @builtin(workgroup_i
 	}
 	sectorOverlapCandidateCounts[countBase] = candidateCount;
 }
+
+@compute @workgroup_size(1, 1, 1)
+fn derive_cone_length(@builtin(global_invocation_id) globalId: vec3<u32>) {
+	if (globalId.x != 0u || globalId.y != 0u || globalId.z != 0u) {
+		return;
+	}
+	let maxDistance = bitcast<f32>(atomicLoad(&max_distance_bits));
+	cone_length_meters[0] = EARTH_RADIUS_METERS * min(0.99, 2.0 * maxDistance);
+}
 `;
 
 const COMPOSE_SHADER_SOURCE = `
@@ -145,11 +160,11 @@ struct Uniforms {
 	sectorCount: u32,
 	maxNeighbors: u32,
 	depthLimit: u32,
+	stride: u32,
 	_pad0: u32,
 	_pad1: u32,
 	_pad2: u32,
 	_pad3: u32,
-	_pad4: u32,
 };
 
 @group(0) @binding(0) var<storage, read> sectorCandidates: array<u32>;
@@ -171,7 +186,7 @@ fn main(@builtin(global_invocation_id) globalId: vec3<u32>) {
 		return;
 	}
 
-	let writeBase = originCityIndex * uniforms.maxNeighbors;
+	let writeBase = originCityIndex * uniforms.stride;
 	var emitted = 0u;
 	for (var depth = 0u; depth < depthLimit; depth += 1u) {
 		if (emitted >= uniforms.maxNeighbors) {
@@ -192,7 +207,7 @@ fn main(@builtin(global_invocation_id) globalId: vec3<u32>) {
 			}
 		}
 	}
-	for (var slot = emitted; slot < uniforms.maxNeighbors; slot += 1u) {
+	for (var slot = emitted; slot < uniforms.stride; slot += 1u) {
 		overlapCandidates[writeBase + slot] = 0u;
 	}
 	overlapCandidateCounts[originCityIndex] = emitted;
@@ -224,16 +239,26 @@ export async function selectOverlapCandidatesWithWebGpu(
 	device: GPUDevice,
 	staticTown: Pick<StaticTownPrecompute, 'cityCount' | 'sectorCount' | 'cityNed2EcefMatrices'>,
 	neighborLimit: number,
-): Promise<{ overlapCandidates: Uint32Array; overlapCandidateCounts: Uint32Array }> {
+): Promise<{ overlapCandidates: Uint32Array; overlapCandidateCounts: Uint32Array; coneLengthMeters: number }> {
 	const runner = await createStaticTownSelectionGpuRunner(device);
-	return runner.run(staticTown, neighborLimit);
+	try {
+		return await runner.run(staticTown, neighborLimit);
+	} finally {
+		runner.dispose();
+	}
+}
+
+export interface StaticTownSelectionGpuResult {
+	readonly overlapCandidates: Uint32Array;
+	readonly overlapCandidateCounts: Uint32Array;
+	readonly coneLengthMeters: number;
 }
 
 export async function createStaticTownSelectionGpuRunner(device: GPUDevice): Promise<{
 	run(
 		staticTown: Pick<StaticTownPrecompute, 'cityCount' | 'sectorCount' | 'cityNed2EcefMatrices'>,
 		neighborLimit: number,
-	): Promise<{ overlapCandidates: Uint32Array; overlapCandidateCounts: Uint32Array }>;
+	): Promise<StaticTownSelectionGpuResult>;
 	dispatch(
 		staticTown: Pick<StaticTownPrecompute, 'cityCount' | 'sectorCount' | 'cityNed2EcefMatrices'>,
 		neighborLimit: number,
@@ -262,6 +287,11 @@ export async function createStaticTownSelectionGpuRunner(device: GPUDevice): Pro
 		layout: 'auto',
 		compute: { module: composeShaderModule, entryPoint: 'main' },
 	});
+	const derivePipeline = await device.createComputePipelineAsync({
+		label: 'static-town-selection-derive',
+		layout: 'auto',
+		compute: { module: shaderModule, entryPoint: 'derive_cone_length' },
+	});
 
 	let cachedCityCount = 0;
 	let cachedSectorCount = 0;
@@ -273,10 +303,14 @@ export async function createStaticTownSelectionGpuRunner(device: GPUDevice): Pro
 	let overlapCandidatesBuffer: GPUBuffer | null = null;
 	let overlapCandidateCountsBuffer: GPUBuffer | null = null;
 	let uniformBuffer: GPUBuffer | null = null;
+	let maxDistanceBitsBuffer: GPUBuffer | null = null;
+	let coneLengthBuffer: GPUBuffer | null = null;
 	let sectorBindGroup: GPUBindGroup | null = null;
 	let composeBindGroup: GPUBindGroup | null = null;
+	let deriveBindGroup: GPUBindGroup | null = null;
 	let readbackCandidatesBuffer: GPUBuffer | null = null;
 	let readbackCountsBuffer: GPUBuffer | null = null;
+	let readbackConeLengthBuffer: GPUBuffer | null = null;
 
 	function ensureBuffer(current: GPUBuffer | null, label: string, byteLength: number, usage: GPUBufferUsageFlags): GPUBuffer {
 		if (current && current.size >= byteLength) {
@@ -295,10 +329,10 @@ export async function createStaticTownSelectionGpuRunner(device: GPUDevice): Pro
 	}
 
 	function ensureSectorBindGroup(): GPUBindGroup {
-		if (sectorBindGroup && cityMatricesBuffer && sectorOverlapCandidatesBuffer && sectorOverlapCandidateCountsBuffer && uniformBuffer) {
+		if (sectorBindGroup && cityMatricesBuffer && sectorOverlapCandidatesBuffer && sectorOverlapCandidateCountsBuffer && uniformBuffer && maxDistanceBitsBuffer) {
 			return sectorBindGroup;
 		}
-		if (!cityMatricesBuffer || !sectorOverlapCandidatesBuffer || !sectorOverlapCandidateCountsBuffer || !uniformBuffer) {
+		if (!cityMatricesBuffer || !sectorOverlapCandidatesBuffer || !sectorOverlapCandidateCountsBuffer || !uniformBuffer || !maxDistanceBitsBuffer) {
 			throw new Error('Static-town selection GPU buffers are not initialized');
 		}
 		sectorBindGroup = device.createBindGroup({
@@ -309,6 +343,7 @@ export async function createStaticTownSelectionGpuRunner(device: GPUDevice): Pro
 				{ binding: 1, resource: { buffer: sectorOverlapCandidatesBuffer } },
 				{ binding: 2, resource: { buffer: sectorOverlapCandidateCountsBuffer } },
 				{ binding: 3, resource: { buffer: uniformBuffer } },
+				{ binding: 4, resource: { buffer: maxDistanceBitsBuffer } },
 			],
 		});
 		return sectorBindGroup;
@@ -335,21 +370,40 @@ export async function createStaticTownSelectionGpuRunner(device: GPUDevice): Pro
 		return composeBindGroup;
 	}
 
+	function ensureDeriveBindGroup(): GPUBindGroup {
+		if (deriveBindGroup && maxDistanceBitsBuffer && coneLengthBuffer) {
+			return deriveBindGroup;
+		}
+		if (!maxDistanceBitsBuffer || !coneLengthBuffer) {
+			throw new Error('Static-town selection GPU derive buffers are not initialized');
+		}
+		deriveBindGroup = device.createBindGroup({
+			label: 'static-town-selection-derive',
+			layout: derivePipeline.getBindGroupLayout(0),
+			entries: [
+				{ binding: 4, resource: { buffer: maxDistanceBitsBuffer } },
+				{ binding: 5, resource: { buffer: coneLengthBuffer } },
+			],
+		});
+		return deriveBindGroup;
+	}
+
 	async function dispatch(
 		staticTown: Pick<StaticTownPrecompute, 'cityCount' | 'sectorCount' | 'cityNed2EcefMatrices'>,
 		neighborLimit: number,
-	): Promise<{ cityCount: number; maxNeighbors: number; sectorCount: number; depthLimit: number }> {
+	): Promise<{ cityCount: number; maxNeighbors: number; stride: number; sectorCount: number; depthLimit: number }> {
 		const cityCount = staticTown.cityCount;
 		const sectorCount = Math.max(1, Math.min(MAX_SECTORS, staticTown.sectorCount));
 		const maxNeighbors = Math.min(Math.max(cityCount - 1, 0), Math.max(0, neighborLimit));
+		const stride = Math.max(0, neighborLimit);
 		const depthLimit = Math.max(1, Math.min(MAX_DEPTH, Math.ceil(maxNeighbors / sectorCount)));
-		if (cityCount === 0 || maxNeighbors === 0) {
-			return { cityCount, maxNeighbors, sectorCount, depthLimit };
+		if (cityCount === 0) {
+			return { cityCount, maxNeighbors, stride, sectorCount, depthLimit };
 		}
 
 		const sectorOverlapCandidatesByteLength = Math.max(4, cityCount * sectorCount * depthLimit * Uint32Array.BYTES_PER_ELEMENT);
 		const sectorOverlapCandidateCountsByteLength = Math.max(4, cityCount * sectorCount * Uint32Array.BYTES_PER_ELEMENT);
-		const overlapCandidatesByteLength = Math.max(4, cityCount * maxNeighbors * Uint32Array.BYTES_PER_ELEMENT);
+		const overlapCandidatesByteLength = Math.max(4, cityCount * stride * Uint32Array.BYTES_PER_ELEMENT);
 		const overlapCandidateCountsByteLength = Math.max(4, cityCount * Uint32Array.BYTES_PER_ELEMENT);
 		const uniformByteLength = 9 * Uint32Array.BYTES_PER_ELEMENT;
 
@@ -359,11 +413,15 @@ export async function createStaticTownSelectionGpuRunner(device: GPUDevice): Pro
 		overlapCandidatesBuffer = ensureBuffer(overlapCandidatesBuffer, 'static-town-selection-overlap-candidates', overlapCandidatesByteLength, 128 | 4);
 		overlapCandidateCountsBuffer = ensureBuffer(overlapCandidateCountsBuffer, 'static-town-selection-overlap-counts', overlapCandidateCountsByteLength, 128 | 4);
 		uniformBuffer = ensureBuffer(uniformBuffer, 'static-town-selection-uniforms', uniformByteLength, 64 | 8);
+		maxDistanceBitsBuffer = ensureBuffer(maxDistanceBitsBuffer, 'static-town-selection-max-distance-bits', Uint32Array.BYTES_PER_ELEMENT, 128 | 8);
+		coneLengthBuffer = ensureBuffer(coneLengthBuffer, 'static-town-selection-cone-length', Float32Array.BYTES_PER_ELEMENT, 128 | 4);
 		sectorBindGroup = null;
 		composeBindGroup = null;
+		deriveBindGroup = null;
 
 		device.queue.writeBuffer(cityMatricesBuffer, 0, staticTown.cityNed2EcefMatrices);
-		device.queue.writeBuffer(uniformBuffer, 0, new Uint32Array([cityCount, sectorCount, maxNeighbors, depthLimit, 0, 0, 0, 0, 0]));
+		device.queue.writeBuffer(uniformBuffer, 0, new Uint32Array([cityCount, sectorCount, maxNeighbors, depthLimit, stride, 0, 0, 0, 0]));
+		device.queue.writeBuffer(maxDistanceBitsBuffer, 0, new Uint32Array([0]));
 
 		device.pushErrorScope('validation');
 		const workgroupCount = Math.max(1, Math.ceil(cityCount / 64));
@@ -375,11 +433,18 @@ export async function createStaticTownSelectionGpuRunner(device: GPUDevice): Pro
 			pass.dispatchWorkgroups(workgroupCount, sectorCount, 1);
 			pass.end();
 		}
-		{
+		if (maxNeighbors > 0) {
 			const pass = encoder.beginComputePass({ label: 'static-town-selection-compose' });
 			pass.setPipeline(composePipeline);
 			pass.setBindGroup(0, ensureComposeBindGroup());
 			pass.dispatchWorkgroups(workgroupCount, 1, 1);
+			pass.end();
+		}
+		{
+			const pass = encoder.beginComputePass({ label: 'static-town-selection-derive' });
+			pass.setPipeline(derivePipeline);
+			pass.setBindGroup(0, ensureDeriveBindGroup());
+			pass.dispatchWorkgroups(1, 1, 1);
 			pass.end();
 		}
 		device.queue.submit([encoder.finish()]);
@@ -402,19 +467,24 @@ export async function createStaticTownSelectionGpuRunner(device: GPUDevice): Pro
 		cachedSectorCount = sectorCount;
 		cachedMaxNeighbors = maxNeighbors;
 		cachedDepthLimit = depthLimit;
-		return { cityCount, maxNeighbors, sectorCount, depthLimit };
+		return { cityCount, maxNeighbors, stride, sectorCount, depthLimit };
 	}
 
 	return {
 		async run(
 			staticTown: Pick<StaticTownPrecompute, 'cityCount' | 'sectorCount' | 'cityNed2EcefMatrices'>,
 			neighborLimit: number,
-		): Promise<{ overlapCandidates: Uint32Array; overlapCandidateCounts: Uint32Array }> {
-			const { cityCount, maxNeighbors } = await dispatch(staticTown, neighborLimit);
-			if (cityCount === 0 || maxNeighbors === 0) {
-				return { overlapCandidates: new Uint32Array(0), overlapCandidateCounts: new Uint32Array(cityCount) };
+		): Promise<{ overlapCandidates: Uint32Array; overlapCandidateCounts: Uint32Array; coneLengthMeters: number }> {
+			const { cityCount, maxNeighbors, stride } = await dispatch(staticTown, neighborLimit);
+			if (cityCount === 0) {
+				return { overlapCandidates: new Uint32Array(0), overlapCandidateCounts: new Uint32Array(0), coneLengthMeters: 0 };
 			}
-			const overlapCandidatesByteLength = Math.max(4, cityCount * maxNeighbors * Uint32Array.BYTES_PER_ELEMENT);
+			const coneLengthReadback = readbackConeLengthBuffer = ensureReadbackBuffer(readbackConeLengthBuffer, 'static-town-selection-readback-cone-length', Float32Array.BYTES_PER_ELEMENT);
+			const coneLengthMeters = new Float32Array(await readBuffer(device, coneLengthBuffer!, coneLengthReadback, Float32Array.BYTES_PER_ELEMENT))[0] ?? 0;
+			if (maxNeighbors === 0) {
+				return { overlapCandidates: new Uint32Array(0), overlapCandidateCounts: new Uint32Array(cityCount), coneLengthMeters };
+			}
+			const overlapCandidatesByteLength = Math.max(4, cityCount * stride * Uint32Array.BYTES_PER_ELEMENT);
 			const overlapCandidateCountsByteLength = Math.max(4, cityCount * Uint32Array.BYTES_PER_ELEMENT);
 			const candidatesBuffer = overlapCandidatesBuffer;
 			const countsBuffer = overlapCandidateCountsBuffer;
@@ -427,8 +497,9 @@ export async function createStaticTownSelectionGpuRunner(device: GPUDevice): Pro
 			const overlapCandidateCounts = new Uint32Array(await readBuffer(device, countsBuffer, countsReadback, overlapCandidateCountsByteLength));
 
 			return {
-				overlapCandidates: overlapCandidates.subarray(0, cityCount * maxNeighbors),
+				overlapCandidates: overlapCandidates.subarray(0, cityCount * stride),
 				overlapCandidateCounts: overlapCandidateCounts.subarray(0, cityCount),
+				coneLengthMeters,
 			};
 		},
 		dispatch(
@@ -444,12 +515,16 @@ export async function createStaticTownSelectionGpuRunner(device: GPUDevice): Pro
 			overlapCandidatesBuffer?.destroy();
 			overlapCandidateCountsBuffer?.destroy();
 			uniformBuffer?.destroy();
+			maxDistanceBitsBuffer?.destroy();
+			coneLengthBuffer?.destroy();
 			readbackCandidatesBuffer?.destroy();
 			readbackCountsBuffer?.destroy();
+			readbackConeLengthBuffer?.destroy();
 			(shaderModule as { destroy?: () => void }).destroy?.();
 			(composeShaderModule as { destroy?: () => void }).destroy?.();
 			(pipeline as { destroy?: () => void }).destroy?.();
 			(composePipeline as { destroy?: () => void }).destroy?.();
+			(derivePipeline as { destroy?: () => void }).destroy?.();
 		},
 	};
 }
