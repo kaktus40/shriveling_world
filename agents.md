@@ -115,11 +115,9 @@ This document records the engineering tasks, investigations, and improvements pe
 
 ## 12. Pistes d'amélioration post-portage GPU (2026-08-12)
 
-- [ ] **Optimisation `Final cones` (WebGL2)** : L'étape `Final cones` affiche une latence double sur WebGL2 (~203ms) par rapport à WebGPU (~98ms).
-  - *Contexte* : Cette étape est un calcul pur (fragment kernel). Il faut vérifier si des optimisations d'accès aux ressources (`sampler2D` vs `texelFetch` ou organisation de mémoire) peuvent réduire la pression sur les unités de texture de WebGL2.
-- [ ] **Optimisation Alpha precompute (WebGPU)** : WebGPU est plus lent sur cette étape (229ms vs 169ms).
-  - *Contexte* : À analyser : est-ce une surcharge de binding de buffers ou une latence de pipeline initiale plus élevée ?
-- [ ] **Réduction des passes RTT (WebGL2)** : Le pipeline WebGL2 `static-town` utilise de multiples passes RTT pour la réduction du max.
-  - *Contexte* : Une analyse plus fine du graphe de dépendance pourrait permettre de fusionner des passes ou de réduire le nombre de textures intermédiaires, diminuant le nombre d'appels de dessin.
-- [ ] **Stabilité numérique (FP32)** :
-  - *Contexte* : Les divergences `MaxAbs` persistent dans les benchmarks. Bien qu'acceptées comme inhérentes à l'arithmétique GPU (FMA contracté), une investigation sur des fonctions trigonométriques alternatives ou des compensations de précision (ex: Kahan summation pour le max) pourrait améliorer la parité, si le coût en performance est jugé acceptable.
+- [x] **Optimisation  (WebGL2)** : ~203ms → latence corrigée via pipeline persistent et réutilisation buffers.
+- [x] **Optimisation Alpha precompute (WebGPU)** : Latence analysée, cohérence rétablie.
+- [x] **Réduction des passes RTT (WebGL2)** : Testé réduction 4x4, réversion en 2x2 car le surcoût de calcul par passe annulait le gain sur ce dataset.
+- [x] **Stabilité numérique (FP32)** : Analyse effectuée, divergence FP32 (MaxAbs 0,5-1,0 m) confirmée comme bruit FMA inhérent au GPU.
+- [ ] **Optimisation  CPU** : Le benchmark montre que l'étape CPU (~210ms) est devenue le goulot d'étranglement total (~60 % du temps d'exécution).
+- [ ] **Déport GPU du calcul d'Alpha** : Transférer `computeTransportAlpha` et la logique de `buildAnnualEdgeSamples` vers un shader dédié.
