@@ -499,21 +499,9 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 			: sortCityLinksByAzimuth(dynamicTown.terrestrialLinks, dynamicTown.cityLinkRanges);
 		const rawRimTextureDimensions = computeRawRimTextureDimensions(cityCount, raw.azimuthSampleCount, Number.MAX_SAFE_INTEGER);
 
-        // Re-create uniform buffer to ensure correctness
-        if (raw.uniformStorage) {
-            raw.uniformStorage.dispose();
-        }
-        this.ensureStorageCapacity(raw.cityLinksStorage, sortedLinks.terrestrialLinks.byteLength);
-        this.ensureStorageCapacity(raw.cityLinkRangesStorage, sortedLinks.cityLinkRanges.byteLength);
-        raw.cityLinksStorage.update(sortedLinks.terrestrialLinks);
-        raw.cityLinkRangesStorage.update(sortedLinks.cityLinkRanges);
-        const uniformStorage = new StorageBuffer(
-            this.engine,
-            CONE_RAW_UNIFORM_FLOAT_COUNT * Float32Array.BYTES_PER_ELEMENT,
-            Constants.BUFFER_CREATIONFLAG_STORAGE | Constants.BUFFER_CREATIONFLAG_WRITE,
-            'raw-cones-uniforms',
-        );
-        uniformStorage.update(
+		// Re-use or update uniform buffer
+        this.ensureStorageCapacity(raw.uniformStorage, CONE_RAW_UNIFORM_FLOAT_COUNT * Float32Array.BYTES_PER_ELEMENT);
+        raw.uniformStorage.update(
             buildConeRawUniformBlock(
                 cityCount,
                 raw.azimuthSampleCount,
@@ -524,16 +512,10 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
                 rawRimTextureDimensions.height,
             ),
         );
-        // CRITICAL: Wait for GPU queue to process the update before binding
-        // Without this, the buffer data may not be uploaded yet when dispatch runs
-        await this.waitForGpuQueue();
         
-        // Assign the buffer to the resource
-        (raw as any).uniformStorage = uniformStorage;
-
-		// Pass A
+        // Pass A
 		const rawCs = raw.computeShader;
-		rawCs.setStorageBuffer('uniforms', uniformStorage);
+		rawCs.setStorageBuffer('uniforms', raw.uniformStorage);
 		rawCs.setStorageBuffer('city_matrices', raw.cityMatricesStorage);
 		rawCs.setStorageBuffer('city_links', raw.cityLinksStorage);
 		rawCs.setStorageBuffer('city_link_ranges', raw.cityLinkRangesStorage);
@@ -548,30 +530,19 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 		// ── Pass B: intersections → fusedConesOutput (vec4: xyz = raw rim, w = tCone) ──
 		inter.matricesStorage.update(staticTown.cityNed2EcefMatrices.subarray(0, cityCount * 16));
 		
-		// Re-create intersection uniform buffer
-		inter.uniformStorage.dispose();
-		const interUniformStorage = new StorageBuffer(
-			this.engine,
-			CONE_INTERSECTION_UNIFORM_FLOAT_COUNT * Float32Array.BYTES_PER_ELEMENT,
-			Constants.BUFFER_CREATIONFLAG_STORAGE | Constants.BUFFER_CREATIONFLAG_WRITE,
-			'intersections-uniforms',
-		);
-		interUniformStorage.update(
+		// Re-use or update intersection uniform buffer
+        this.ensureStorageCapacity(inter.uniformStorage, CONE_INTERSECTION_UNIFORM_FLOAT_COUNT * Float32Array.BYTES_PER_ELEMENT);
+		inter.uniformStorage.update(
 			buildConeIntersectionUniformBlock(inter.cityCount, inter.azimuthSampleCount, inter.neighborLimit, inter.stabilityLimit, inter.algorithmMode),
 		);
-		// CRITICAL: Wait for GPU queue to process the update before binding
-		// Without this, the buffer data may not be uploaded yet when dispatch runs
-		await this.waitForGpuQueue();
 		
-		// Update reference for cleanup
-		(inter as any).uniformStorage = interUniformStorage;
-
 		const interCs = inter.computeShader;
 		interCs.setStorageBuffer('city_matrices', inter.matricesStorage);
 		interCs.setStorageBuffer('fused_cones', raw.outputRawRimStorage);
 		interCs.setStorageBuffer('overlap_candidates', inter.candidatesStorage);
 		interCs.setStorageBuffer('overlap_candidate_counts', inter.candidateCountsStorage);
-		interCs.setStorageBuffer('uniforms', interUniformStorage);
+		interCs.setStorageBuffer('uniforms', inter.uniformStorage);
+
 
 		const isNativeMode = options?.mode !== 'readback';
 		const outputStorage = isNativeMode
