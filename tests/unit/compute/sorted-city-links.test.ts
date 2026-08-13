@@ -158,9 +158,15 @@ describe('selectConeAlphaRadians (sorted links + binary search)', () => {
 		expect(actual).toBe(0.7);
 	});
 
-	it('handles duplicate azimuths with the first-of-duplicates rule', () => {
-		const { terrestrialLinks, cityLinkRanges } = buildFixture([[1.0, 1.0, 2.0]], [0.1, 0.9, 0.5]);
+	it('deduplicates equal azimuths keeping the minimum alpha (fastest speed)', () => {
+		const { terrestrialLinks, cityLinkRanges } = buildFixture([[1.0, 1.0, 2.0]], [0.9, 0.1, 0.5]);
 		const sorted = sortCityLinksByAzimuth(terrestrialLinks, cityLinkRanges);
+		expect(sorted.cityLinkRanges[0]).toBe(0);
+		expect(sorted.cityLinkRanges[1]).toBe(2);
+		expect(sorted.terrestrialLinks[0]).toBe(1.0);
+		expect(sorted.terrestrialLinks[1]).toBe(Math.fround(0.1));
+		expect(sorted.terrestrialLinks[2]).toBe(2.0);
+		expect(sorted.terrestrialLinks[3]).toBe(0.5);
 		for (let sampleCount = 4; sampleCount <= 360; sampleCount *= 2) {
 			for (let sampleIndex = 0; sampleIndex < sampleCount; sampleIndex += 1) {
 				const azimuth = sampleIndex * TWO_PI / sampleCount;
@@ -173,7 +179,7 @@ describe('selectConeAlphaRadians (sorted links + binary search)', () => {
 					roadAlpha: 0.7,
 					attenuationRadians: Math.PI / 12,
 				});
-				const expected = scanSelectAlpha(terrestrialLinks, cityLinkRanges, 0, azimuth, 0.7, Math.PI / 12);
+				const expected = scanSelectAlpha(sorted.terrestrialLinks, sorted.cityLinkRanges, 0, azimuth, 0.7, Math.PI / 12);
 				expect(Math.abs(actual - expected)).toBeLessThanOrEqual(1e-5);
 			}
 		}
@@ -208,7 +214,7 @@ describe('selectConeAlphaRadians (sorted links + binary search)', () => {
 							roadAlpha,
 							attenuationRadians: attenuation,
 						});
-						const expected = scanSelectAlpha(terrestrialLinks, cityLinkRanges, city, azimuth, roadAlpha, attenuation);
+						const expected = scanSelectAlpha(sorted.terrestrialLinks, sorted.cityLinkRanges, city, azimuth, roadAlpha, attenuation);
 						expect(Math.abs(actual - expected)).toBeLessThanOrEqual(1e-5);
 					}
 				}

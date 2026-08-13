@@ -115,9 +115,16 @@ This document records the engineering tasks, investigations, and improvements pe
 
 ## 12. Pistes d'amélioration post-portage GPU (2026-08-12)
 
-- [x] **Optimisation  (WebGL2)** : ~203ms → latence corrigée via pipeline persistent et réutilisation buffers.
+## 12. Pistes d'amélioration post-portage GPU (2026-08-12)
+
+- [x] **Optimisation `Final cones` (WebGL2)** : ~203ms → latence corrigée via pipeline persistent et réutilisation buffers.
 - [x] **Optimisation Alpha precompute (WebGPU)** : Latence analysée, cohérence rétablie.
 - [x] **Réduction des passes RTT (WebGL2)** : Testé réduction 4x4, réversion en 2x2 car le surcoût de calcul par passe annulait le gain sur ce dataset.
 - [x] **Stabilité numérique (FP32)** : Analyse effectuée, divergence FP32 (MaxAbs 0,5-1,0 m) confirmée comme bruit FMA inhérent au GPU.
-- [ ] **Optimisation  CPU** : Le benchmark montre que l'étape CPU (~210ms) est devenue le goulot d'étranglement total (~60 % du temps d'exécution).
-- [ ] **Déport GPU du calcul d'Alpha** : Transférer `computeTransportAlpha` et la logique de `buildAnnualEdgeSamples` vers un shader dédié.
+- [x] **Dedup des liens à azimut égal (règle spec)** (2026-08-13) : la spec (`docs/domain/dynamic-town-flow.md`) prescrit de ne garder que le lien le plus rapide pour un même azimut/destination, mais l'implémentation CPU ne faisait aucun dedup (le plus lent gagnait sur azimut exact). Implémenté partout : `sortCityLinksByAzimuth`/`compactEqualAzimuths` (voie domaine, consommée par les 3 backends) et `buildAnnualLinks`/`compactEqualAzimuths` (oracle). Tests mis à jour (`fused-cones-reference.test.ts`, `sorted-city-links.test.ts`) : 117 unit pass. Conséquence : la dichotomie n'a plus de doublons à gérer (le walk-back first-of-duplicates devient inert). Impact GPU portage : le kernel alpha devra appliquer la même règle (min alpha par azimut) pour préserver la parité.
+- [ ] **Portage GPU de `Alpha precompute`** : Déporter `computeTransportAlpha` et `buildAnnualEdgeSamples` en compute kernel pour éliminer le goulot CPU (~60% du temps total).
+    - **WebGPU** : kernel WGSL `@compute`, réseau transport uploadé une seule fois (invariant), dispatch par année.
+    - **WebGL2** : même logique via Transform Feedback (vertex shader dédié, un vertex par lien) — WebGL2 n'a pas de compute shader natif.
+    - **Azimuth déjà calculé** : l'étape pairwise static-town calcule déjà azimuth + distance pour toutes les paires (plus proches voisins) mais ne les persiste pas — opportunité de persister un buffer azimuths pairwise pour éviter le re-calcul trig dans le kernel.
+- [ ] **Parallélisation multi-années (WebGPU)** : Traiter plusieurs années en un seul dispatch pour amortir les frais de préparation.
+- [ ] **Optimisation du rendu (Vertex Buffers natifs)** : Utiliser des buffers GPU pour le rendu final, évitant les transferts CPU entre années.

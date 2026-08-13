@@ -27,46 +27,84 @@ export function sampleAzimuthRadiansF32(sampleIndex: number, azimuthSampleCount:
 	return Math.fround(Math.fround(Math.fround(sampleIndex) * TWO_PI_F32) / Math.fround(azimuthSampleCount));
 }
 
-/** Sorts each city's link slice by azimuth (stable) in a fresh copy. */
+/** Sorts each city's link slice by azimuth (stable) and deduplicates equal azimuths in a fresh copy. */
 export function sortCityLinksByAzimuth(
 	terrestrialLinks: Float32Array,
 	cityLinkRanges: Uint32Array,
 ): SortedCityLinks {
 	const cityCount = Math.floor(cityLinkRanges.length / 2);
-	const sortedLinks = new Float32Array(terrestrialLinks);
-	const sortedRanges = new Uint32Array(cityLinkRanges.length);
+	const slices: Float32Array[] = new Array<Float32Array>(cityCount);
+	let totalLinkCount = 0;
 
 	for (let cityIndex = 0; cityIndex < cityCount; cityIndex += 1) {
 		const offset = cityLinkRanges[cityIndex * 2] ?? 0;
 		const count = cityLinkRanges[cityIndex * 2 + 1] ?? 0;
-		sortedRanges[cityIndex * 2] = offset;
-		sortedRanges[cityIndex * 2 + 1] = count;
-		if (count <= 1) continue;
-
-		const localIndexes = new Uint32Array(count);
+		const slice = new Float32Array(count * 2);
 		for (let local = 0; local < count; local += 1) {
-			localIndexes[local] = local;
+			slice[local * 2] = terrestrialLinks[(offset + local) * 2] ?? 0;
+			slice[local * 2 + 1] = terrestrialLinks[(offset + local) * 2 + 1] ?? 0;
 		}
-		localIndexes.sort((left, right) => {
-			const leftAzimuth = sortedLinks[(offset + left) * 2] ?? 0;
-			const rightAzimuth = sortedLinks[(offset + right) * 2] ?? 0;
-			return leftAzimuth - rightAzimuth;
-		});
 
-		const orderedAzimuths = new Float32Array(count);
-		const orderedAlphas = new Float32Array(count);
-		for (let position = 0; position < count; position += 1) {
-			const local = localIndexes[position] ?? 0;
-			orderedAzimuths[position] = sortedLinks[(offset + local) * 2] ?? 0;
-			orderedAlphas[position] = sortedLinks[(offset + local) * 2 + 1] ?? 0;
+		if (count > 1) {
+			const localIndexes = new Uint32Array(count);
+			for (let local = 0; local < count; local += 1) {
+				localIndexes[local] = local;
+			}
+			localIndexes.sort((left, right) => {
+				const leftAzimuth = slice[left * 2] ?? 0;
+				const rightAzimuth = slice[right * 2] ?? 0;
+				return leftAzimuth - rightAzimuth;
+			});
+
+			const ordered = new Float32Array(count * 2);
+			for (let position = 0; position < count; position += 1) {
+				const local = localIndexes[position] ?? 0;
+				ordered[position * 2] = slice[local * 2] ?? 0;
+				ordered[position * 2 + 1] = slice[local * 2 + 1] ?? 0;
+			}
+			slice.set(ordered);
 		}
-		for (let position = 0; position < count; position += 1) {
-			sortedLinks[(offset + position) * 2] = orderedAzimuths[position] ?? 0;
-			sortedLinks[(offset + position) * 2 + 1] = orderedAlphas[position] ?? 0;
-		}
+
+		const deduplicatedCount = compactEqualAzimuths(slice, count);
+		totalLinkCount += deduplicatedCount;
+		slices[cityIndex] = deduplicatedCount === count ? slice : slice.subarray(0, deduplicatedCount * 2);
+	}
+
+	const sortedLinks = new Float32Array(totalLinkCount * 2);
+	const sortedRanges = new Uint32Array(cityCount * 2);
+	let cursor = 0;
+	for (let cityIndex = 0; cityIndex < cityCount; cityIndex += 1) {
+		const slice = slices[cityIndex] ?? new Float32Array(0);
+		const count = Math.floor(slice.length / 2);
+		sortedRanges[cityIndex * 2] = cursor;
+		sortedRanges[cityIndex * 2 + 1] = count;
+		sortedLinks.set(slice, cursor * 2);
+		cursor += count;
 	}
 
 	return { terrestrialLinks: sortedLinks, cityLinkRanges: sortedRanges };
+}
+
+/**
+ * Compacts an azimuth-sorted slice in place: equal azimuths keep a single link
+ * with the minimum alpha (fastest transport speed). Returns the kept link count.
+ */
+function compactEqualAzimuths(links: Float32Array, count: number): number {
+	let keptCount = 0;
+	let cursor = 0;
+	while (cursor < count) {
+		const azimuth = links[cursor * 2] ?? 0;
+		let minAlpha = links[cursor * 2 + 1] ?? 0;
+		cursor += 1;
+		while (cursor < count && (links[cursor * 2] ?? 0) === azimuth) {
+			minAlpha = Math.min(minAlpha, links[cursor * 2 + 1] ?? 0);
+			cursor += 1;
+		}
+		links[keptCount * 2] = azimuth;
+		links[keptCount * 2 + 1] = minAlpha;
+		keptCount += 1;
+	}
+	return keptCount;
 }
 
 /** Packs annual cone edge samples into per-city sorted link buffers. */

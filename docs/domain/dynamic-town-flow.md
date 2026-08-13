@@ -34,7 +34,7 @@ invariants to the yearly state reused by cones and curves.
 - `roadAlpha` is `alpha(Road, year)` and never comes from a city or population.
 - Link alphas come from edge transport mode speeds and the historical alpha formula.
 - Road speed is the minimum allowed terrestrial speed for a year: slower terrestrial modes are reported as errors and clamped to Road speed before alpha computation.
-- When several terrestrial modes connect the same destination, keep the fastest speed, equivalently the minimum alpha.
+- When several terrestrial modes connect the same destination, keep the fastest speed, equivalently the minimum alpha. Implemented in `sortCityLinksByAzimuth` / `buildAnnualLinks` as a per-city dedup on equal azimuths (same destination ⇒ same azimuth) keeping the minimum alpha.
 - The compact runtime payload is `roadAlpha + terrestrialLinks + cityLinkRanges`.
 - **T1 dépendance :** le dictionnaire `annualConeAlphaDictionaryByYear` formalise ces données comme contrat nommé pour T2/T3. The runtime canonical form is the compact GPU-facing range buffer; internal offsets/counts are only a construction detail.
 - **tPays** (boundary raycast) est un autre livrable T1 : `dispatchTpays()` + GPU + tests, consommé par l'étape 3 (final cones). Le boundary courant ne crée pas un événement distinct : il alimente `tPays` via la donnée chargée du dataset.

@@ -161,11 +161,10 @@ describe('computeFusedConesReference', () => {
 			...baseOptions,
 		});
 
-		// Both 0 -> 1 edges are kept (no dedup), sharing the same azimuth 0.
-		// The stable sort preserves edge order, and the exact-azimuth lookup in
-		// selectConeAlphaRadians picks the first-inserted link (mode 1, slower).
-		// The inactive edges (eYearEnd 1990, eYearBegin 2005) are excluded.
-		const expectedAlpha = computeTransportAlpha(300, 100);
+		// Both 0 -> 1 edges share the same azimuth 0, so the dedup keeps a single
+		// link: the fastest transport speed (mode 2, speed 200), i.e. the minimum
+		// alpha. The inactive edges (eYearEnd 1990, eYearBegin 2005) are excluded.
+		const expectedAlpha = computeTransportAlpha(300, 200);
 		const horizontalLength = 1000 * Math.cos(expectedAlpha);
 		expect(result[0]).toBeCloseTo(horizontalLength, 4);
 		expect(result[2]).toBeCloseTo(1000 * Math.sin(expectedAlpha), 4);
