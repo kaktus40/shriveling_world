@@ -115,8 +115,6 @@ This document records the engineering tasks, investigations, and improvements pe
 
 ## 12. Pistes d'amélioration post-portage GPU (2026-08-12)
 
-## 12. Pistes d'amélioration post-portage GPU (2026-08-12)
-
 - [x] **Optimisation `Final cones` (WebGL2)** : ~203ms → latence corrigée via pipeline persistent et réutilisation buffers.
 - [x] **Optimisation Alpha precompute (WebGPU)** : Latence analysée, cohérence rétablie.
 - [x] **Réduction des passes RTT (WebGL2)** : Testé réduction 4x4, réversion en 2x2 car le surcoût de calcul par passe annulait le gain sur ce dataset.
@@ -125,6 +123,7 @@ This document records the engineering tasks, investigations, and improvements pe
 - [ ] **Portage GPU de `Alpha precompute`** : Déporter `computeTransportAlpha` et `buildAnnualEdgeSamples` en compute kernel pour éliminer le goulot CPU (~60% du temps total).
     - **WebGPU** : kernel WGSL `@compute`, réseau transport uploadé une seule fois (invariant), dispatch par année.
     - **WebGL2** : même logique via Transform Feedback (vertex shader dédié, un vertex par lien) — WebGL2 n'a pas de compute shader natif.
-    - **Azimuth déjà calculé** : l'étape pairwise static-town calcule déjà azimuth + distance pour toutes les paires (plus proches voisins) mais ne les persiste pas — opportunité de persister un buffer azimuths pairwise pour éviter le re-calcul trig dans le kernel.
+    - **Atlas d'azimuts pairwise limité aux paires utiles** (2026-08-13, suggestion utilisateur) : le réseau transport permet d'énumérer toutes les paires de villes liées par un edge sur toute la vie du dataset (toutes années, tous modes). `buildNeighborCandidateDataFromMatrices` calcule déjà azimuth + distance pour **toutes** les paires (origin, destination) — on en profite pour **persister les azimuts des seules paires utiles** : (1) les paires du réseau transport (alimentent le kernel alpha), (2) les couples maintenus pour les plus proches voisins, (3) les paires des courbes. Format : par ville d'origine, liste compacte `[destinationCityIndex, azimutF32]` + ranges, générée une seule fois (invariant dataset). Le kernel alpha lit l'azimut dans cet atlas au lieu de refaire le trig GPU → **azimuts bit-exacts CPU/GPU** : le regroupement du dedup (égalité f32) et la sélection prev/next de la dichotomie restent identiques, la parité est préservée.
+    - **Stratégie WebGL2** (2026-08-13, après étude par profil) : **Option B = recherche linéaire** — le dedup min-alpha élimine l'ambiguïté des doublons (scan et dichotomie coïncident), le scan est ordre-invariant, et B supprime tout tri (le point dur WebGL2). Contrat de sortie des liens : trié+dedupé → non trié+dedupé (les étapes aval doivent s'aligner ; les tests de parité sont ré-alignables car l'oracle scan `scanSelectAlpha` pré-B4 existe déjà). Coût à documenter : O(rayons × liensVille), borné par dichotomie sinon (option A).
 - [ ] **Parallélisation multi-années (WebGPU)** : Traiter plusieurs années en un seul dispatch pour amortir les frais de préparation.
 - [ ] **Optimisation du rendu (Vertex Buffers natifs)** : Utiliser des buffers GPU pour le rendu final, évitant les transferts CPU entre années.
