@@ -63,53 +63,35 @@ float selectConeAlpha(int cityIndex, int sampleIndex, float azimuthRadians, floa
 		return roadAlpha;
 	}
 
-	uint endIndex = linkOffset + linkCount;
-	uint lowerIndex = linkOffset;
-	uint upperIndex = endIndex;
-	while (lowerIndex < upperIndex) {
-		uint middleIndex = (lowerIndex + upperIndex) / 2u;
-		if (readCityLinkAzimuth(int(middleIndex)) < azimuthRadians) {
-			lowerIndex = middleIndex + 1u;
-		} else {
-			upperIndex = middleIndex;
-		}
-	}
-
-	uint nextLinkIndex = lowerIndex < endIndex ? lowerIndex : linkOffset;
-	uint prevLinkIndex = lowerIndex > linkOffset ? lowerIndex - 1u : endIndex - 1u;
-	if (readCityLinkAzimuth(int(nextLinkIndex)) == azimuthRadians) {
-		prevLinkIndex = nextLinkIndex;
-	} else {
-		while (prevLinkIndex > linkOffset
-			&& readCityLinkAzimuth(int(prevLinkIndex)) == readCityLinkAzimuth(int(prevLinkIndex - 1u))) {
-			prevLinkIndex -= 1u;
-		}
-	}
-
-	float prevAzimuth = readCityLinkAzimuth(int(prevLinkIndex));
-	float prevAlpha = readCityLinkAlpha(int(prevLinkIndex));
-	float nextAzimuth = readCityLinkAzimuth(int(nextLinkIndex));
-	float nextAlpha = readCityLinkAlpha(int(nextLinkIndex));
-
 	float infAzimuth = azimuthRadians - TWO_PI;
-	float infAlpha = prevAlpha;
+	float infAlpha = roadAlpha;
 	float supAzimuth = azimuthRadians + TWO_PI;
-	float supAlpha = nextAlpha;
+	float supAlpha = roadAlpha;
 	float deltaInf = TWO_PI;
 	float deltaSup = TWO_PI;
 
-	float prevDistance = positiveMod(azimuthRadians - prevAzimuth, TWO_PI);
-	if (prevDistance < deltaInf) {
-		deltaInf = prevDistance;
-		infAzimuth = azimuthRadians - prevDistance;
-		infAlpha = prevAlpha;
-	}
+	for (uint k = 0u; k < linkCount; k++) {
+		uint linkIndex = linkOffset + k;
+		float linkAzimuth = readCityLinkAzimuth(int(linkIndex));
+		float linkAlpha = readCityLinkAlpha(int(linkIndex));
 
-	float nextDistance = positiveMod(nextAzimuth - azimuthRadians, TWO_PI);
-	if (nextDistance < deltaSup) {
-		deltaSup = nextDistance;
-		supAzimuth = azimuthRadians + nextDistance;
-		supAlpha = nextAlpha;
+		float distBehind = positiveMod(azimuthRadians - linkAzimuth, TWO_PI);
+		if (distBehind < deltaInf) {
+			deltaInf = distBehind;
+			infAzimuth = azimuthRadians - distBehind;
+			infAlpha = linkAlpha;
+		} else if (distBehind == deltaInf) {
+			infAlpha = min(infAlpha, linkAlpha);
+		}
+
+		float distAhead = positiveMod(linkAzimuth - azimuthRadians, TWO_PI);
+		if (distAhead < deltaSup) {
+			deltaSup = distAhead;
+			supAzimuth = azimuthRadians + distAhead;
+			supAlpha = linkAlpha;
+		} else if (distAhead == deltaSup) {
+			supAlpha = min(supAlpha, linkAlpha);
+		}
 	}
 
 	if (deltaInf > attenuationRadians) {

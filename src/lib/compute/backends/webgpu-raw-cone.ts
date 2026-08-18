@@ -29,8 +29,8 @@ import {
 	buildCombinedRawFinalUniformBlock,
 } from '../shared/final-cone-geometry';
 import {
-	buildAnnualSortedConeLinks,
-	sortCityLinksByAzimuth,
+	buildAnnualConeLinks,
+	buildConeLinksFromPrecomputed,
 	type AnnualEdgeConeSamples,
 	type DynamicTownPrecompute,
 	type StaticTownPrecompute,
@@ -671,8 +671,8 @@ export class WebGpuRawConeEngine implements ConeGpuEngine {
 		const cityCount = Math.min(staticTown.cityNed2EcefMatrices.length / 16, Math.floor(dynamicTown.cityLinkRanges.length / 2));
 		const rayCount = cityCount * raw.azimuthSampleCount;
 		const sortedLinks = annualConeSamples
-			? buildAnnualSortedConeLinks(annualConeSamples, dynamicTown.roadAlpha)
-			: sortCityLinksByAzimuth(dynamicTown.terrestrialLinks, dynamicTown.cityLinkRanges);
+			? buildAnnualConeLinks(annualConeSamples, dynamicTown.roadAlpha)
+			: buildConeLinksFromPrecomputed(dynamicTown.terrestrialLinks, dynamicTown.cityLinkRanges);
 		const rawRimTextureDimensions = computeRawRimTextureDimensions(cityCount, raw.azimuthSampleCount, Number.MAX_SAFE_INTEGER);
 
 		// ── Pass A: raw cones ──

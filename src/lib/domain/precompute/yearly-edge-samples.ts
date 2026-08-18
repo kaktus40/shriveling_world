@@ -3,7 +3,7 @@ import { sphericalToCartesian } from '$lib/compute/shared/geo';
 import { computePairDistanceAndAzimuthFromMatrices } from './static-town-pair-metrics';
 import { collectAnnualTransportEdgeSamples, type AnnualTransportEdgeSample } from './annual-transport-edge-scan';
 import { buildAnnualEdgeConeSamples } from './origin-link-buffers';
-import type { AnnualCurveCacheEntry, AnnualEdgeSamples, StaticTownPrecompute } from './types';
+import type { AnnualCurveCacheEntry, AnnualEdgeCurveSamples, AnnualEdgeSamples, StaticTownPrecompute } from './types';
 
 type CurveEdge = {
 	readonly originCityIndex: number;
@@ -93,6 +93,36 @@ export function buildAnnualCurveCacheEntryForPreparedDataset(
 	return {
 		curveControlPointsEcef: buildAnnualCurveControlPoints(preparedDataset, activeEdges),
 	};
+}
+
+/**
+ * Builds only the annual curve samples (no cone trig) for a prepared dataset and
+ * year. Used by the edge-sample cache once the cone alphas are supplied by the
+ * batched edge-alpha phase, avoiding the per-year cone trig that the phase
+ * replaces.
+ */
+export function buildAnnualCurveSamplesForPreparedDataset(
+	preparedDataset: PreparedDatasetWithTimeline,
+	staticTown: StaticTownPrecompute,
+	year: number,
+): AnnualEdgeCurveSamples {
+	if (!preparedDataset.scientificDataset) {
+		return {
+			curveEdgePairs: new Uint32Array(0),
+			curveTransportModeCodes: new Uint32Array(0),
+			curveControlPointsEcef: new Float32Array(0),
+			thetaRadians: new Float32Array(0),
+			modelledSpeedKph: new Float32Array(0),
+			speedRatio: new Float32Array(0),
+		};
+	}
+	const activeEdges = collectAnnualTransportEdgeSamples(
+		preparedDataset.scientificDataset,
+		preparedDataset,
+		preparedDataset.scientificTimeline,
+		year,
+	);
+	return buildCurveSamples(activeEdges, preparedDataset, staticTown, year, preparedDataset.scientificTimeline);
 }
 
 function buildCurveSamples(

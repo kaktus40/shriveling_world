@@ -31,9 +31,9 @@ console.log('\n=================================================================
 console.log('BILAN DES BENCHMARKS (Synthèse)');
 console.log('======================================================================');
 
-// Durée moyenne de chaque étape, par profil et par algorithme d'intersection
 const stageKeys = [
     ['pipelinePrepareMs', 'Pipeline prepare'],
+    ['gpuAlphaChainBuildMs', 'GPU alpha chain'],
     ['alphaPrecomputeMs', 'Alpha precompute'],
     ['fusedConesMs', 'Fused cones'],
     ['finalConesMs', 'Final cones'],
@@ -45,6 +45,8 @@ const ALGORITHM_LABELS = { bidirectional: 'bidir', exhaustive: 'exhau' };
 function profileAlgorithmColumns(report) {
     return [...new Set(report.runs.map(run => `${run.profile}|${run.algorithm ?? 'bidirectional'}`))].sort();
 }
+
+// GPU alpha chain parity is now integrated into the main comparison section (see 'cpu' kind comparisons with stage 'gpu-alpha-chain')
 
 console.log('\n--- DURÉES MOYENNES PAR ÉTAPE (ms), PAR ALGORITHME D\'INTERSECTION ---');
 for (const report of reports) {
@@ -93,4 +95,20 @@ console.log('\n--- DIVERGENCES (MaxAbs, FusedCones) ---');
 const parity = parityComparisons.filter(c => c.kind === 'profile' && c.stage === 'fused-cones');
 for (const p of parity.slice(0, 20)) {
     console.log(`  ${p.profile.padEnd(6)} vs ${p.otherProfile.padEnd(6)} | Cône ${(p.coneLengthMeters/1e6).toFixed(0)}M | MaxAbs: ${p.stats.maxAbs.toExponential(2)} | Mismatches: ${p.stats.mismatchCount}`);
+}
+
+// GPU alpha chain parity (integrated into production pipeline)
+const gpuAlphaParity = parityComparisons.filter(c => c.kind === 'cpu' && c.stage === 'gpu-alpha-chain');
+if (gpuAlphaParity.length > 0) {
+    console.log('\n--- GPU ALPHA CHAIN PARITY (CPU oracle vs GPU) ---');
+    for (const p of gpuAlphaParity) {
+        const skipped = reports.flatMap(r => r.skippedErrors ?? []).filter(s => s.includes(`gpu-alpha-chain-${p.otherProfile}`));
+        if (skipped.length) {
+            console.log(`  [${p.otherProfile.toUpperCase()}] skipped: ${skipped[0]}`);
+        } else {
+            console.log(`  [${p.otherProfile.toUpperCase()}] mismatches: ${p.stats.mismatchCount} | maxAbs: ${p.stats.maxAbs.toExponential(2)} | samples: ${p.stats.sampleCount}`);
+        }
+    }
+} else {
+    console.log('\n--- GPU ALPHA CHAIN PARITY: N/A (no real GPU / SwiftShader) ---');
 }

@@ -126,7 +126,24 @@ async function runBenchmark(mode) {
     }
     
     const cmd = platform() === 'darwin' ? 'open' : platform() === 'win32' ? 'start' : 'xdg-open';
-    execSync(`${cmd} "${url}"`);
+    if (platform() !== 'darwin' && platform() !== 'win32') {
+        const bravePath = '/usr/bin/brave';
+        if (existsSync(bravePath)) {
+            const child = spawn(bravePath, [
+                '--ozone-platform=x11',
+                '--enable-unsafe-webgpu',
+                '--use-gl=angle',
+                '--use-angle=vulkan',
+                '--enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan',
+                url,
+            ], { detached: true, stdio: 'ignore' });
+            child.unref();
+        } else {
+            execSync(`${cmd} "${url}"`);
+        }
+    } else {
+        execSync(`${cmd} "${url}"`);
+    }
     return await waitForReport(mode);
 }
 

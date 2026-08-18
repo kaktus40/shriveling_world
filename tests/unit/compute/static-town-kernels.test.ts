@@ -36,12 +36,11 @@ describe('static town GPU kernel contracts', () => {
 	expect(getStaticTownCurveControlFloatCount(3)).toBe(144);
 	});
 
-	it('declares WebGPU static-town matrix, pair, sector, and curve outputs', () => {
+	it('declares WebGPU static-town matrix outputs', () => {
 		expect(webgpuStaticTownSource).toContain('@compute @workgroup_size(64, 1, 1)');
 		expect(webgpuStaticTownSource).toContain('var<storage, read> city_lon_lat');
 		expect(webgpuStaticTownSource).toContain('var<storage, read_write> city_matrices');
 		expect(webgpuStaticTownSource).toContain('spherical_to_cartesian');
-		expect(webgpuStaticTownSource).toContain('midpoint_on_sphere');
 		expect(webgpuStaticTownSource).not.toContain('pair_invariants');
 		expect(webgpuStaticTownSource).not.toContain('pair_sector_indexes');
 		expect(webgpuStaticTownSource).not.toContain('pair_curve_controls');
@@ -51,7 +50,6 @@ describe('static town GPU kernel contracts', () => {
 		expect(webgl2StaticTownSource).toContain('uniform sampler2D u_cityLonLat');
 		expect(webgl2StaticTownSource).toContain('out vec4 outCityMatrix0');
 		expect(webgl2StaticTownSource).toContain('out vec4 outCityMatrix3');
-		expect(webgl2StaticTownSource).toContain('midpointOnSphere');
 		expect(webgl2StaticTownSource).not.toContain('outPairInvariant');
 		expect(webgl2StaticTownSource).not.toContain('outPairSectorIndex');
 		expect(webgl2StaticTownSource).not.toContain('outCurveP');

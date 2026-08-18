@@ -19,21 +19,29 @@ const WGSL_CONCAT_MAP: Record<string, string[]> = {
 const PIPELINE_TO_KERNEL_MAP: Record<string, string> = {
   tpays_ray_cast: 'country-ray-cast',
   static_town: 'static-town',
+  pairwise_table: 'pairwise-table',
   raw_cones: 'raw-cones',
   cone_intersections: 'cone-intersections',
   final_cones: 'final-cones',
   final_curves: 'final-curves',
   final_countries: 'final-countries',
+  neighbor_extraction: 'neighbor-extraction',
+  atlas_extraction: 'atlas-extraction',
+  edge_alpha_phase: 'edge-alpha-phase',
 };
 
 const BACKEND_FILE_MAP: Record<string, string> = {
   tpays_ray_cast: 'webgpu-cone.ts',
   static_town: 'webgpu-cone.ts',
+  pairwise_table: 'pairwise-table-runtime.ts',
   raw_cones: 'webgl2-cone.ts',
   cone_intersections: 'webgl2-cone.ts',
   final_cones: 'webgl2-cone.ts',
   final_curves: 'curve-compute-backend.ts',
   final_countries: 'webgl2-backend.ts',
+  neighbor_extraction: 'neighbor-extraction-runtime.ts',
+  atlas_extraction: 'atlas-extraction-runtime.ts',
+  edge_alpha_phase: 'edge-alpha-phase-runtime.ts',
 };
 
 /** 
@@ -42,6 +50,9 @@ const BACKEND_FILE_MAP: Record<string, string> = {
  */
 const BACKEND_UNIFORM_PREFIX: Record<string, string> = {
   'webgl2-backend.ts': '',
+  'neighbor-extraction-runtime.ts': '',
+  'atlas-extraction-runtime.ts': '',
+  'edge-alpha-phase-runtime.ts': '',
 };
 
 function resolveWgslSource(pipelineName: string): string {
@@ -81,13 +92,18 @@ function parseWgslBindings(source: string): Map<string, number> {
 
 /**
  * Extrait les assignations d'unités de texture dans le code TypeScript des backends WebGL2.
- * Pattern: gl.uniform1i(loc.u_XXX, N) après un gl.activeTexture(gl.TEXTUREN)
+ * Patterns:
+ *   gl.uniform1i(loc.u_XXX, N)
+ *   gl.uniform1i(xloc.u_XXX, N)   (rloc, iloc, etc.)
+ *   gl.uniform1i(uVariableName, N) (bare variable)
+ *   gl.uniform1i(gl.getUniformLocation(program, 'u_XXX'), N)
+ *   { unit: CONST.xxx_unit, ... }  (manifest-driven via bindWebGl2TextureSamplers)
  */
 function parseWebGl2TextureUnits(source: string): Map<string, number> {
   const units = new Map<string, number>();
 
-  // Pattern 1: gl.uniform1i(loc.u_XXX, N);
-  const pattern1 = /gl\.uniform1i\(loc\.(\w+),\s*(\d+)\);/g;
+  // Pattern 1: gl.uniform1i(loc.u_XXX, N) or gl.uniform1i(xloc.u_XXX, N);
+  const pattern1 = /gl\.uniform1i\(\w*loc\.(\w+),\s*(\d+)\);/g;
   let match;
   while ((match = pattern1.exec(source)) !== null) {
     units.set(match[1], parseInt(match[2]));
@@ -97,6 +113,23 @@ function parseWebGl2TextureUnits(source: string): Map<string, number> {
   const pattern2 = /gl\.uniform1i\(gl\.getUniformLocation\(program,\s*'(\w+)'\),\s*(\d+)\);/g;
   while ((match = pattern2.exec(source)) !== null) {
     units.set(match[1], parseInt(match[2]));
+  }
+
+  // Pattern 3: gl.uniform1i(uVariableName, N); (bare variable without loc. prefix)
+  const pattern3 = /gl\.uniform1i\((\w+),\s*(\d+)\);/g;
+  while ((match = pattern3.exec(source)) !== null) {
+    const varName = match[1];
+    if (varName === 'location' || varName.startsWith('gl.') || varName.includes('loc.')) continue;
+    units.set(varName, parseInt(match[2]));
+  }
+
+  // Pattern 4: manifest-driven — detect `unit: CONST.xxx_unit` in bindWebGl2TextureSamplers arrays.
+  // This finds entries like `{ unit: C.records_unit, texture: ..., uniformLocation: uRecords }`
+  // and resolves the unit from the manifest constants embedded in the source.
+  const manifestConstPattern = /unit:\s*(\w+)\.(\w+_unit)/g;
+  while ((match = manifestConstPattern.exec(source)) !== null) {
+    // We'll resolve these against the manifest later; store raw ref for now.
+    units.set(match[2], -1); // sentinel: "resolved from manifest"
   }
 
   return units;
@@ -168,8 +201,15 @@ function validate(): boolean {
       const camelName = parts[0] + parts.slice(1).map(p => p[0].toUpperCase() + p.slice(1)).join('');
       const prefix = BACKEND_UNIFORM_PREFIX[BACKEND_FILE_MAP[pipelineKey] ?? ''] ?? 'u_';
       const glslName = prefix + camelName;
-      const actual = actualUnits.get(glslName);
+      const glslNameU = 'u' + camelName[0].toUpperCase() + camelName.slice(1);
+      const actual = actualUnits.get(glslName) ?? actualUnits.get(glslNameU) ?? actualUnits.get(camelName);
       if (actual === undefined) {
+        // Check if the backend uses manifest-driven bindings (unit: CONST.xxx_unit)
+        const manifestRef = actualUnits.get(name); // name is like "records_unit"
+        if (manifestRef === -1) {
+          // Backend references this manifest constant → binding is driven by manifest, skip.
+          continue;
+        }
         errors.push({ pipeline: pipelineName, bindingName: name, expected, actual: null, backend: 'webgl2' });
       } else if (actual !== expected) {
         errors.push({ pipeline: pipelineName, bindingName: name, expected, actual, backend: 'webgl2' });

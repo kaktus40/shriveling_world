@@ -1,4 +1,4 @@
-import type { StaticTownPrecompute, DynamicTownTopology } from '$lib/domain/precompute';
+import type { StaticTownPrecompute, DynamicTownTopology, EdgeAlphaAtlas, EdgeAlphaPhaseOutput, ModeAlphaTable } from '$lib/domain/precompute';
 import type { ConePreparedDataset } from '$lib/pipeline/cone/types';
 import type { ConeGpuEngine } from '$lib/compute/backends/cone-compute-backend';
 
@@ -15,8 +15,10 @@ export interface DatasetComputeContext {
     readonly topologySignature: TopologySignature;
     readonly staticTown: StaticTownPrecompute;
     readonly dynamicTownTopology: DynamicTownTopology;
-    readonly cityMatrices: Float32Array;
     readonly cityCount: number;
     readonly tPays: Float32Array;
     readonly azimuthSampleCount: number;
+    readonly edgeAlphaAtlas?: EdgeAlphaAtlas;
+    readonly edgeAlphaModeTable?: ModeAlphaTable;
+    readonly edgeAlphaPhase?: EdgeAlphaPhaseOutput;
 }

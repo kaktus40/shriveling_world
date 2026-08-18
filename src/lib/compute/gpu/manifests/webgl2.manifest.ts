@@ -7,6 +7,9 @@ export const WGL2_CONTRACTS = {
   STATIC_TOWN: {
     city_lon_lat_unit: 0,
   },
+  PAIRWISE_TABLE: {
+    city_lon_lat_unit: 0,
+  },
   RAW_CONES: {
     city_matrices_unit: 0,
     city_links_unit: 1,
@@ -27,5 +30,18 @@ export const WGL2_CONTRACTS = {
   },
   FINAL_COUNTRIES: {
     input_vertices_unit: 0,
-  }
+  },
+  NEIGHBOR_EXTRACTION: {
+    pair_table_unit: 0,
+  },
+  ATLAS_EXTRACTION: {
+    pair_table_unit: 0,
+    edge_pair_indexes_unit: 1,
+  },
+  EDGE_ALPHA_PHASE: {
+    records_unit: 0,
+    mode_dense_indexes_unit: 1,
+    years_unit: 2,
+    mode_alpha_table_unit: 3,
+  },
 } as const;

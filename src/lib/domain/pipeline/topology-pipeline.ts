@@ -3,11 +3,11 @@ import {
     type StaticTownPrecompute,
     type DynamicTownTopology,
 } from '$lib/domain/precompute';
-import { packCityMatricesColumns } from '$lib/compute/shared/final-cone-geometry';
 import type { ConePreparedDataset } from '$lib/pipeline/cone/types';
 import type { ConeGpuEngine } from '$lib/compute/backends/cone-compute-backend';
 import type { TopologySignature, DatasetComputeContext } from './types';
 import { computeTpays } from './tpays-pipeline';
+import { computeGpuAlphaChain } from './gpu-alpha-pipeline';
 
 export function buildTopologySignature(
     preparedDataset: ConePreparedDataset,
@@ -40,7 +40,23 @@ export async function prepareDatasetContext(
     const staticTown = await gpuEngine.computeStaticTown(preparedDataset, sectorCount, neighborLimit);
     const dynamicTownTopology = buildDynamicTownTopology(preparedDataset, staticTown);
     const cityCount = Math.min(preparedDataset.cities.length, staticTown.cityNed2EcefMatrices.length / 16);
-    const cityMatrices = packCityMatricesColumns(staticTown, cityCount);
+
+    let edgeAlphaAtlas: DatasetComputeContext['edgeAlphaAtlas'];
+    let edgeAlphaModeTable: DatasetComputeContext['edgeAlphaModeTable'];
+    let edgeAlphaPhase: DatasetComputeContext['edgeAlphaPhase'];
+
+    const merged = preparedDataset.scientificDataset;
+    const timeline = preparedDataset.scientificTimeline;
+    if (merged && timeline && timeline.years.length > 0) {
+        try {
+            const alphaResult = await computeGpuAlphaChain(gpuEngine, preparedDataset);
+            edgeAlphaAtlas = alphaResult.atlas;
+            edgeAlphaModeTable = alphaResult.modeTable;
+            edgeAlphaPhase = alphaResult.phase;
+        } catch {
+            // GPU alpha chain failed — AnnualCacheManager will fall back to CPU
+        }
+    }
 
     const tPays = await computeTpays(gpuEngine, preparedDataset, azimuthSampleCount);
 
@@ -55,9 +71,11 @@ export async function prepareDatasetContext(
         },
         staticTown,
         dynamicTownTopology,
-        cityMatrices,
         cityCount,
         tPays,
         azimuthSampleCount,
+        edgeAlphaAtlas,
+        edgeAlphaModeTable,
+        edgeAlphaPhase,
     };
 }

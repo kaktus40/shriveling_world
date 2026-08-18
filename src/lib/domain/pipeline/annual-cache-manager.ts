@@ -5,9 +5,29 @@ import type { AnnualCurveCacheEntry, DynamicTownPrecompute, AnnualEdgeSamples } 
 import type { ConeGpuEngine } from '$lib/compute/backends/cone-compute-backend';
 import type { ConePreparedDataset } from '$lib/pipeline/cone/types';
 import { MAX_CONE_LENGTH_METERS } from '$lib/compute/shared/constants';
-import { buildDynamicTownPrecomputeForYear, buildDynamicTownTopology } from '$lib/domain/precompute';
+import { buildDynamicTownPrecomputeForYear, buildDynamicTownTopology, buildEdgeAlphaAtlas, buildModeAlphaTable, computeEdgeAlphaPhase, buildAnnualConeSamplesFromPhase, buildAnnualCurveSamplesForPreparedDataset, buildAnnualEdgeSamplesForPreparedDataset, type EdgeAlphaAtlas, type EdgeAlphaPhaseOutput, type ModeAlphaTable } from '$lib/domain/precompute';
 import type { StaticTownPrecompute } from '$lib/domain/precompute';
 import { buildAnnualCurveCacheEntryForPreparedDataset } from '$lib/domain/precompute';
+import type { DatasetComputeContext } from './types';
+
+const EMPTY_ANNUAL_EDGE_SAMPLES: AnnualEdgeSamples = {
+	curves: {
+		curveEdgePairs: new Uint32Array(0),
+		curveTransportModeCodes: new Uint32Array(0),
+		curveControlPointsEcef: new Float32Array(0),
+		thetaRadians: new Float32Array(0),
+		modelledSpeedKph: new Float32Array(0),
+		speedRatio: new Float32Array(0),
+	},
+	cones: {
+		cityEdgeOffsets: new Uint32Array(0),
+		cityEdgeCounts: new Uint32Array(0),
+		edgeDestinationCityIndexes: new Uint32Array(0),
+		edgeTransportModeCodes: new Uint32Array(0),
+		edgeAzimuthRadians: new Float32Array(0),
+		edgeAlphaRadians: new Float32Array(0),
+	},
+};
 
 export class AnnualCacheManager {
     private fusedConesCache: RawConesCache<ConeGpuFusedConesOutput> | null = null;
@@ -15,6 +35,10 @@ export class AnnualCacheManager {
     private annualCurveCache: AnnualCache<AnnualCurveCacheEntry> | null = null;
     private annualDynamicTown: AnnualCache<DynamicTownPrecompute> | null = null;
     private annualEdgeSamples: AnnualCache<AnnualEdgeSamples> | null = null;
+    private edgeAlphaAtlas: EdgeAlphaAtlas | null = null;
+    private edgeAlphaModeTable: ModeAlphaTable | null = null;
+    private edgeAlphaPhase: EdgeAlphaPhaseOutput | null = null;
+    private edgeAlphaCacheKey: string | null = null;
     private disposed = false;
 
     constructor() {}
@@ -75,16 +99,50 @@ export class AnnualCacheManager {
         preparedDataset: ConePreparedDataset,
         staticTown: StaticTownPrecompute,
         priorityYear: number | null,
+        ctx?: DatasetComputeContext,
     ): AnnualCache<AnnualEdgeSamples> {
         if (this.annualEdgeSamples) {
             this.annualEdgeSamples.schedule(preparedDataset.yearValues, priorityYear);
             return this.annualEdgeSamples;
         }
+
+        const merged = preparedDataset.scientificDataset;
+        const timeline = preparedDataset.scientificTimeline;
+        const cityCount = preparedDataset.cities.length;
+
+        if (!merged || timeline.years.length === 0) {
+            this.annualEdgeSamples = createAnnualCache<AnnualEdgeSamples>(async (year: number) => {
+                const yearlySamples = await import('$lib/domain/precompute').then(m =>
+                    m.buildAnnualEdgeSamplesForPreparedDataset(preparedDataset, staticTown, year)
+                );
+                return yearlySamples ?? EMPTY_ANNUAL_EDGE_SAMPLES;
+            });
+            this.annualEdgeSamples.schedule(preparedDataset.yearValues, priorityYear);
+            return this.annualEdgeSamples;
+        }
+
+        const cacheKey = `${preparedDataset.datasetKey}|${preparedDataset.cities.length}|${preparedDataset.edges.length}|${timeline.years.join(',')}`;
+        if (this.edgeAlphaCacheKey !== cacheKey || !this.edgeAlphaPhase) {
+            if (ctx?.edgeAlphaPhase && ctx.edgeAlphaAtlas && ctx.edgeAlphaModeTable) {
+                this.edgeAlphaAtlas = ctx.edgeAlphaAtlas;
+                this.edgeAlphaModeTable = ctx.edgeAlphaModeTable;
+                this.edgeAlphaPhase = ctx.edgeAlphaPhase;
+            } else {
+                this.edgeAlphaAtlas = buildEdgeAlphaAtlas(merged, preparedDataset, timeline);
+                this.edgeAlphaModeTable = buildModeAlphaTable(timeline, this.edgeAlphaAtlas.modes);
+                this.edgeAlphaPhase = computeEdgeAlphaPhase(this.edgeAlphaAtlas, this.edgeAlphaModeTable, timeline);
+            }
+            this.edgeAlphaCacheKey = cacheKey;
+        }
+
         this.annualEdgeSamples = createAnnualCache<AnnualEdgeSamples>(async (year: number) => {
-            const yearlySamples = await import('$lib/domain/precompute').then(m =>
-                m.buildAnnualEdgeSamplesForPreparedDataset(preparedDataset, staticTown, year)
-            );
-            return yearlySamples ?? { curves: { curveEdgePairs: new Uint32Array(0), curveTransportModeCodes: new Uint32Array(0), curveControlPointsEcef: new Float32Array(0), thetaRadians: new Float32Array(0), modelledSpeedKph: new Float32Array(0), speedRatio: new Float32Array(0) }, cones: { cityEdgeOffsets: new Uint32Array(0), cityEdgeCounts: new Uint32Array(0), edgeDestinationCityIndexes: new Uint32Array(0), edgeTransportModeCodes: new Uint32Array(0), edgeAzimuthRadians: new Float32Array(0), edgeAlphaRadians: new Float32Array(0) } };
+            const yearIndex = preparedDataset.yearValues.indexOf(year);
+            if (yearIndex < 0 || !this.edgeAlphaPhase || !this.edgeAlphaAtlas) {
+                return buildAnnualEdgeSamplesForPreparedDataset(preparedDataset, staticTown, year) ?? EMPTY_ANNUAL_EDGE_SAMPLES;
+            }
+            const curves = buildAnnualCurveSamplesForPreparedDataset(preparedDataset, staticTown, year);
+            const cones = buildAnnualConeSamplesFromPhase(this.edgeAlphaAtlas, this.edgeAlphaPhase, yearIndex, cityCount);
+            return { curves, cones };
         });
         this.annualEdgeSamples.schedule(preparedDataset.yearValues, priorityYear);
         return this.annualEdgeSamples;
@@ -174,6 +232,10 @@ export class AnnualCacheManager {
         this.annualDynamicTown = null;
         this.annualEdgeSamples?.dispose();
         this.annualEdgeSamples = null;
+        this.edgeAlphaAtlas = null;
+        this.edgeAlphaModeTable = null;
+        this.edgeAlphaPhase = null;
+        this.edgeAlphaCacheKey = null;
     }
 
     dispose(): void {

@@ -123,7 +123,357 @@ This document records the engineering tasks, investigations, and improvements pe
 - [ ] **Portage GPU de `Alpha precompute`** : Déporter `computeTransportAlpha` et `buildAnnualEdgeSamples` en compute kernel pour éliminer le goulot CPU (~60% du temps total).
     - **WebGPU** : kernel WGSL `@compute`, réseau transport uploadé une seule fois (invariant), dispatch par année.
     - **WebGL2** : même logique via Transform Feedback (vertex shader dédié, un vertex par lien) — WebGL2 n'a pas de compute shader natif.
-    - **Atlas d'azimuts pairwise limité aux paires utiles** (2026-08-13, suggestion utilisateur) : le réseau transport permet d'énumérer toutes les paires de villes liées par un edge sur toute la vie du dataset (toutes années, tous modes). `buildNeighborCandidateDataFromMatrices` calcule déjà azimuth + distance pour **toutes** les paires (origin, destination) — on en profite pour **persister les azimuts des seules paires utiles** : (1) les paires du réseau transport (alimentent le kernel alpha), (2) les couples maintenus pour les plus proches voisins, (3) les paires des courbes. Format : par ville d'origine, liste compacte `[destinationCityIndex, azimutF32]` + ranges, générée une seule fois (invariant dataset). Le kernel alpha lit l'azimut dans cet atlas au lieu de refaire le trig GPU → **azimuts bit-exacts CPU/GPU** : le regroupement du dedup (égalité f32) et la sélection prev/next de la dichotomie restent identiques, la parité est préservée.
+    - **Atlas d'azimuts pairwise limité aux paires utiles** (2026-08-13, suggestion utilisateur) : le réseau transport permet d'énumérer toutes les paires de villes liées par un edge sur toute la vie du dataset (toutes années, tous modes). `buildNeighborCandidateDataFromMatrices` calcule déjà azimuth + distance pour **toutes** les paires (origin, destination) — on en profite pour **persister les azimuts des seules paires utiles**. Le kernel alpha lit l'azimut dans cet atlas au lieu de refaire le trig GPU → **azimuts bit-exacts CPU/GPU** : le regroupement du dedup (égalité f32) et la sélection prev/next restent identiques, la parité est préservée.
+    - **Atlas scindé par famille de transport** (2026-08-14, décision utilisateur) : l'atlas **terrestre** (cônes) est traité immédiatement ; l'atlas des **courbes** (paires aériennes) est en todo étude (cf. ci-dessous). `AtlasEdgeRecord = {dest: u32, azimuthBits: u32, yearsPacked: u32}` (**12 B, `mode` retiré** — la qualification terrestre devient implicite au build) ; les modes d'edge vivent dans un tableau parallèle `AtlasEdgeModeCodes: u32[totalEdges]` (requis par le lookup alpha annuel `ModeAlphaTable[year × MODE_COUNT]`). Qualification par **tableau de bits** `terrestrialModeBits: u32` (bit m = 1 si mode m terrestre). Sortie de phase : `EdgeAlphaYearOffsets`/`EdgeAlphaCityRanges` (réutilisent les listes actives), `EdgeAzimuthRadians`, `EdgeAlphaRadians`, **`RoadAlphaTable: f32[yearCount]`** (requis par `fusedCones` : fallback linkCount==0 + clamps d'atténuation).
+    - **Ordre canonique global** (2026-08-14, décision utilisateur) : convention **applicative générale** (nécessaire aux futurs widgets d'analyse IHM) — (1) villes par `cityIndex` croissant (= tri lexicographique `cityCode`, `preparation.ts:19`) ; (2) années croissantes (timeline triée) ; (3) liens d'une ville par `destinationCityIndex` croissant ; (4) toute structure multi-dimensionnelle suit ville → destination → année. L'atlas, les listes actives et les sorties de phase respectent cet ordre → identique octet pour octet sur les 3 profils.
+    - **Dédup min-alpha à la sélection** (2026-08-14) : deux modes sur le même azimut (même paire de villes ou villes distinctes alignées) → l'alpha du mode **terrestre** le plus rapide gagne. Appliqué dans `select_cone_alpha` (scan linéaire, à delta égal on retient le min-alpha), ordre-invariant — couvre les deux cas d'alignement.
+    - **Phase toutes-années par lots de N années** (2026-08-14, décision utilisateur) : un dispatch par lot de N années (N selon le dataset et le budget GPU), **tous les dispatchs exécutés avant l'affichage du premier cône** ; nombre d'edges par ville inconnu a priori (0 à 80+ selon l'année) → grille non fixée par ville : travail par liste active plate (`ActiveYearOffsets` préfixe), garde `k >= count` par année. Contrat de parité aligné en sortie de phase (exact f32) ; les alphas définitifs de l'année demandée sont déclinés ensuite par `fusedCones(yearIndex)`.
+    - [ ] **Étude opportunité atlas des courbes** (2026-08-14) : les courbes n'utilisent pas l'azimut mais `distanceRadians` (theta, `buildCurveSamples`/`yearly-edge-samples.ts:145`) + paires aériennes + mode → un atlas courbes stockerait `distanceRadians` par paire aérienne (invariant dataset) pour servir `buildAnnualCurveCacheEntryForPreparedDataset` ; évaluer le gain vs le build annuel actuel (points de contrôle ECEF) avant implémentation.
     - **Stratégie WebGL2** (2026-08-13, après étude par profil) : **Option B = recherche linéaire** — le dedup min-alpha élimine l'ambiguïté des doublons (scan et dichotomie coïncident), le scan est ordre-invariant, et B supprime tout tri (le point dur WebGL2). Contrat de sortie des liens : trié+dedupé → non trié+dedupé (les étapes aval doivent s'aligner ; les tests de parité sont ré-alignables car l'oracle scan `scanSelectAlpha` pré-B4 existe déjà). Coût à documenter : O(rayons × liensVille), borné par dichotomie sinon (option A).
 - [ ] **Parallélisation multi-années (WebGPU)** : Traiter plusieurs années en un seul dispatch pour amortir les frais de préparation.
 - [ ] **Optimisation du rendu (Vertex Buffers natifs)** : Utiliser des buffers GPU pour le rendu final, évitant les transferts CPU entre années.
+
+## 13. Session 2026-08-14 — Portage GPU des alphas : profiling + décisions de conception
+
+### 13.1 Profiling CPU du coût annuel (vitest temporaire, supprimé — tree propre)
+- **Coût réel production** : ~25–45 ms/an. An 2000 (44 309 edges actifs) : collect 10 ms / trig+pack 7 ms / sort+dedup 6 ms ; an 2004 (175 065 edges) : 20 / 16 / 11 ms ; `computeDynamicTownPrecompute` (toutes années) : 23–41 ms selon l'année.
+- **Artéfact benchmark** : `phase2-engine.ts:242-243` reconstruit `computeDynamicTownPrecompute` (toutes années) dans la boucle des cone lengths → `alphaPrecomputeMs` gonflé (50–78 ms) vs réel (~25–45 ms). Tâche 2 = sortir `computeDynamicTownPrecompute` de la boucle.
+- CPU oracle static town : **10 037 ms** (GPU ~1,8 s).
+- Chemins modules actuels : `src/lib/domain/data/preparation.ts` (`prepareDataset`), `scientific-merge.ts`, `ingestion.ts` (plus `dataset-preparation.ts` etc.). Benchmarks migrés : `tests/e2e/benchmarks/` supprimé (git `b8024b97`) → `tests/benchmarks/` + helpers `tests/benchmarks/helpers/phase2-synthetic-cone.ts`. Datasets = fichiers **zlib** (`static/datasets/synthetic-5000`), à décompresser via pako. Deno : `--sloppy-imports` + `npm:` préfixes → préférer vitest pour profiler.
+
+### 13.2 Décisions utilisateur (toutes validées le 2026-08-14)
+1. **`yearsPacked` = u16×2 (`yearBegin`, `yearEnd`)** dans les 32 bits du champ.
+2. **Règle d'égalité d'azimut : 0.01°** → deux azimuts à ≤ 0.01° = même azimut → `azimuthBits` sur **16 bits** : `azimuthBits = clamp(round(azimuthDeg / 0.01), 0, 35999)` (36 000 cellules < 65 536). Grille fixe → chevauchement de frontière possible à 0.01° pile, identique sur les 3 profils (parité OK). 16 bits restants libres dans le champ u32.
+3. **Tables modes (clarification)** : `ModeAlphaTable: f32[yearCount × modeCountDense]` = **valeurs d'alpha en radians** (f32 obligatoire, parité bit-exacte — PAS int16/int8) ; `ModeDenseIndexTable: u8[codeBrutMax+1]` = code épars (1, 3, 7, 11, 31…) → index dense 0..m-1, **u8 suffisant (< 256 modes)**, **accessible globalement dans l'application** (export domaine) ; `AtlasEdgeModeCodes: u8[totalEdges]` = index dense (1 B/edge).
+4. **Interpolation des vitesses — doc tranche** : le todo lot S (`docs/lots/scientific-dataset-enrichment-todolist.md:58`) prescrit « historical extrapolating interpolation behavior » ; mais `yearEnd = min(maxSYear, maxEYear)` (`scientific-precompute.ts:96`) → le span ne dépasse jamais la dernière année de vitesse connue → les branches d'extrapolation (`createSpeedInterpolator` l.28-39) sont **inaccessibles dans le span** → seule l'interpolation linéaire entre points connus s'exécute (l.42-61). La règle « constante après la dernière année » est donc **sans effet** : aucune correction nécessaire, interpolateur conservé tel quel.
+5. **Alpha = pure fonction de vitesses** : `alpha = computeTransportAlpha(maxSpeed, speed)` (`scientific-precompute-math.ts`, `atan(sqrt((maxSpeed/speed)²-1))`) — le code de mode n'entre **jamais** dans la formule. Le mode est seulement la **clé** de lecture de la vitesse/alpha : `speed[year][mode]` = interpolateur du speedTab (fait une seule fois CPU dans `computeScientificTimeline`, lignes 144-204), clampé à roadSpeed si plus lent (l.159-172), `maxSpeed[year]` = max annuel, `roadAlpha[year]` = alpha du roadCode ?? PI/2. Le kernel ne fait que des **lookups** dans `ModeAlphaTable`/`RoadAlphaTable` — jamais d'interpolation ni de calcul de vitesse.
+6. **Sortie de phase** : `EdgeAlphaYearOffsets`, `EdgeAlphaCityRanges`, `EdgeAzimuthRadians`, `EdgeAlphaRadians`, + **`RoadAlphaTable: f32[yearCount]`** (requis par fusedCones : fallback linkCount==0 + clamps d'atténuation).
+7. **Ordre canonique global applicatif** (futurs widgets IHM) : villes par `cityIndex` croissant (= tri lexicographique `cityCode`, `preparation.ts:19`) ; années croissantes ; liens d'une ville par `destinationCityIndex` croissant ; toute structure suit ville → destination → année. L'atlas, les listes actives et les sorties de phase respectent cet ordre.
+8. **Dédup min-alpha à la sélection** : deux modes sur le même azimut (égalité **quantifiée** 0.01°) → alpha du mode terrestre le plus rapide gagne ; appliqué dans `select_cone_alpha` (scan linéaire, delta égal → min-alpha), ordre-invariant. `sortCityLinksByAzimuth`/`compactEqualAzimuths` supprimés du domaine **et** de l'oracle de référence → contrat « non trié + min-alpha résolu au scan » (le scan linéaire garde le min alpha sur les azimuts égaux ; aucun tri/dedup en amont).
+9. **Phase toutes-années par lots de N** : un dispatch par lot de N années, **tous les dispatchs avant le premier cône** ; **N auto-déterminé CPU** : `N = plus grand k tel que Σ(i=0..k-1) 8B × activeEdges(i) ≤ budget`, `budget = min(256 Mo, device.limits.maxStorageBufferBindingSize)`, borné ≥ 1 (une année géante → N=1) ; listes actives plates (`ActiveYearOffsets` préfixe) + garde `k >= count` par année (nb d'edges par ville inconnu a priori, 0 à 80+) ; grille WebGPU `(ceil(maxActiveLot/64), N)`. WebGL2 : TF par année, `bindBufferRange` dans un buffer total pré-alloué, `drawArrays(POINTS, 0, activeCount(year))`.
+10. **Contrat de parité aligné à la sortie de phase** (exact f32, mêmes bits atlas/tables/ordre) ; les alphas définitifs de l'année demandée dérivés ensuite par `fusedCones(yearIndex)` ; les traitements internes peuvent différer par profil (accord utilisateur).
+11. **Cycle de vie** : la sortie de phase est **invariante dataset** → cache **dataset-scopé** (avec `staticTown` dans `datasetComputeContext`, invalidé au changement de dataset, même signature que le cache static-town) ; la partie « edge-alpha » du cache annuel (`annual-cache-manager`) est remplacée par un lookup d'index dans la phase.
+12. **Ré-alignement des tests** (périmètre) : réécrire `sorted-city-links.test.ts`, `fused-cones-reference.test.ts` (dépendent du tri) autour du scan linéaire + dédup min-alpha ; remplacer les tests de `annual-transport-edge-scan`/`origin-link-buffers` par des tests atlas (ordre canonique, yearsPacked u16×2, azimuthBits 16 bits) + phase ; `precompute.test.ts` (116 tests) partiellement impacté ; helpers benchmark (`phase2-synthetic-cone.ts`) alignés ; **nouveaux tests** : parité de phase CPU/WebGPU/WebGL2 bit-exact, `select_cone_alpha` (prev/next, tie-break min-alpha, fallback roadAlpha), kernel atlas WGSL. Suppression des fonctions de tri du domaine.
+
+### 13.3 Découverte : deux familles d'azimuts + code mort (vérifié dans le code)
+- **Famille (a) — lon/lat bruts** : oracle CPU (`static-town-pair-metrics.ts:33-56`, f64) ; buffer `city_lon_lat` **déjà uploadé** sur les deux backends (WGSL binding 0, texture GLSL).
+- **Famille (b) — lon/lat ECEF-dérivés** (`asin/atan2` sur position normalisée) : kernel de sélection (`static-town-selection-gpu.ts:39-42`) et cone-intersections (`read_city_lat_lon`). Écarts d'ulps possibles vs (a), **absorbés par la quantification 0.01°** (1 ulp f32 ≈ 0.000006° ≪ cellule).
+- **Seule la famille (a) est acceptable pour l'atlas** (parité bit-exacte avec l'oracle).
+- **Code mort à nettoyer** : `azimuth()` dans `static-town/webgpu.wgsl:38` et `webgl2.vert:46` (**jamais appelées**) ; dossier **`compact-pair-invariants/` orphelin** (lit `full_pair_ln`/`u_full_pair_ln` — **aucun TS ne crée ni ne consomme ces buffers** ; vestige d'une table pairwise O(n²) abandonnée, un seul commit « snapshot »).
+- **Clarification de la « table éphémère pairwise »** : elle n'existe qu'à l'oracle CPU (`buildNeighborCandidateDataFromMatrices`, tests seulement). En production, les azimuts annuels des liens sont **recalculés par edge et par année** (`buildAnnualEdgeConeSamples` → `computePairDistanceAndAzimuthFromMatrices`, `origin-link-buffers.ts:42`) — **c'est le goulot CPU porté** ; la table O(n²) complète n'est pas reconstruite en production.
+
+### 13.4 Décision utilisateur 2026-08-14 — table pairwise O(n²) GPU + shaders d'extraction
+En production, **calculer temporairement la table pairwise O(n²) résidant en GPU** (azimut quantifié u16 + distance f32, 8 B/paire) :
+- **WebGPU** : **un seul dispatch** (kernel dédié, lecture `city_lon_lat` — famille (a) —, écriture table). Vérifier le plafond de workgroups (65 535) → pattern `dispatch_stride` existant (static-town-runtime.ts) si n²/64 > plafond.
+- **WebGL2 — proposition 3b validée (2026-08-14)** : **fragment shader → texture flottante directe** (RG32F n×n, FBO), un pixel par paire (`gl_VertexID` = paire via fullscreen quad/points), lue par les shaders d'extraction via `texelFetch`. Pas de double copie buffer→texture. (La bascule texture est déjà en place pour raw-cones/cone-intersections/final-* ; il reste des TF sur static-town matrices, passe B sélection, Tpays, courbes — à vérifier lors de l'implémentation.)
+- **Shader d'extraction 1** : plus proches voisins (même logique sectorielle qu'actuellement, mais **lecture de la table** au lieu du trig à la volée) → `overlapCandidates`/`overlapCandidateCounts`/`coneLengthMeters` (atomicMax distance). WebGL2 : fragment shader → texture u32 (remplace la passe B TF actuelle).
+- **Shader d'extraction 2** : **données des atlas d'alpha** — un thread par edge transport (liste d'edges invariante triée CPU selon l'ordre canonique → position = index, **zéro compaction**) : lit la paire dans la table, écrit `AtlasEdgeRecord` (12 B) + `AtlasEdgeModeCodes` (u8) ; qualification terrestre via bitmask `terrestrialModeBits`.
+- **Cycle de vie** : la table est **détruite après les extractions** (mémoire GPU libérée) ; l'atlas + la sortie de phase persistent en cache dataset-scopé.
+- **Contrainte mémoire — plafond validé 256 Mo (2026-08-14)** : n² × 8 B ≤ 256 Mo → n ≤ ~5700 villes pour la table complète en un dispatch. **À documenter dans la doc projet** (voir §13.7).
+- **Fallback blocs validé (2026-08-14)** : si n² × 8 B > budget → découper les origines en blocs de B villes (B = floor(budget / (8 × n))), 1 dispatch par bloc (même kernel, offsets dans la table), extraction inchangée. World_1M (n=1M) : même en blocs → ~8 Mo/bloc d'origines, 1M blocs → **impraticable** → dernier recours : option A CPU O(E) edge-driven (~2 ms), limite documentée.
+- **Bonus** : la table contient la **distance** → le futur atlas des courbes (theta = distanceRadians) pourra la lire.
+
+### 13.4bis Affinements 2026-08-16 (validation utilisateur) — ordre, soumission unique, persistance, fallback
+- **Ordre corrigé (décision utilisateur)** : **① static-town pass A (matrices) D'ABORD** — il est indépendant (lit `city_lon_lat`, produit `cityNed2EcefMatrices`, consommé par `packCityMatricesColumns` + intersections). Puis la **chaîne unique vers les alphas** : ② table pairwise → ③ extraction 1 (voisins → `StaticTownPrecompute`) → ④ extraction 2 (atlas → `EdgeAlphaAtlas`) → ⑤ phase toutes-années → `EdgeAlphaPhaseOutput` → `buildAnnualConeSamplesFromPhase` → `select_cone_alpha`. ① et ② sont mutuellement indépendants (tous deux lisent `city_lon_lat`).
+- **« Un seul dispatch » = une SOUMISSION UNIQUE (décision utilisateur validée)** : WebGPU → un seul command encoder + **1 `queue.submit`** enchaînant ①→⑤ ; WebGL2 → passes fragment/TF successives + **1 `gl.finish`**. La table reste GPU-résidente le temps des extractions puis est détruite.
+- **Persistant vs transitoire à la sortie de `prepareDatasetContext`** :
+  - *Persistants (dataset-scopés, dans `DatasetComputeContext`)* : `staticTown` (matrices, `overlapCandidates`, `overlapCandidateCounts`, `coneLengthMeters`), `edgeAlphaAtlas` (+ `edgeAlphaModeTable`), `edgeAlphaPhase` (`AlphaPrecomputeBatched`), `tPays`, `dynamicTownTopology`. (`cityMatrices` **supprimé** — matrices GPU-résidentes, uploadées une seule fois dans `setStaticTownPrecompute`, partagées intersections + final-cones.)
+  - *Transitoires (détruits à la fin de la préparation)* : `city_lon_lat` (partagé ①/②), **la table O(n²)** (détruite après ③④), intermédiaires de ③ (sectorCandidates/sectorCounts), de ④ (pairIndexBuffer/outputBuffer), buffers de lots de ⑤.
+  - Les sorties de ③④ sont relues GPU→CPU pour assembler `StaticTownPrecompute`/`EdgeAlphaAtlas` (structures CPU re-uploadées par `setStaticTownPrecompute`) — même pattern que le static-town actuel. **Seule la table reste 100 % GPU-résidente.**
+- **Fallback CPU — DANS LE SOURCE, et justifié (décision 2026-08-16)** : le chemin CPU (`buildEdgeAlphaAtlas` + `computeEdgeAlphaPhase`) est l'oracle de parité ET le chemin production actuel → le fallback est **gratuit**, c'est un **gate de seuil** : `n²×8 B ≤ budget → table GPU` ; sinon blocs ; si blocs impraticables → CPU. **Analyse de vitesse validée** : dans le régime du fallback (n grand), le CPU O(E) edge-driven (~2 ms) bat nettement le GPU par blocs car (a) O(E) vs O(n²) — facteur ~n/3, (b) overhead de dispatches séquentiels par bloc (79 blocs @50 k villes ≈ 100 ms). Exemple : n=10 k → 4 blocs (ok) ; n=50 k → 79 blocs (~100 ms) vs CPU ~2 ms → bascule CPU ; World_1M → CPU obligatoire. La valeur du chemin table GPU n'est PAS la vitesse de l'atlas (CPU 2 ms déjà rapide) mais : parité bit-exacte famille (a) sur une source unique, déport du trig de la passe sélection, bonus distance (atlas des courbes).
+- **Scission du build atlas — options comparées (2026-08-16)** : **Option A retenue** = CPU : liste d'edges invariante (tri canonique, modes, yearsPacked, cityRanges, `edgePairIndexes`, zéro trig) + GPU ④ : `azimuthBits` + `distanceRadians` par edge → assemblage `EdgeAlphaAtlas` ; la version CPU complète reste **oracle + fallback** (D et A produisent le même résultat bit-exact → validé par test de parité). Rejetés : **B** (gather CPU sur readback de la table entière n²×8 B — 260 Mo @5700, détruit la résidence GPU) et **F** (atlas 100 % GPU incluant tri/compaction — ordre canonique fragile, non-déterminisme). **D** (atlas 100 % CPU, GPU seulement pour ③ + courbes) = alternative simple mais deux sources d'azimut.
+- **Modifications de code requises pour le câblage** : `atlas-extraction-runtime.ts` et `edge-alpha-phase-runtime.ts` prennent actuellement des tableaux CPU et ré-uploent → variantes production lisant **directement** le buffer (WebGPU `pairTableBuffer`) / la texture (WebGL2 `pairTableTexture`) de la table, comme le fait déjà `neighbor-extraction` WebGPU (`input.pairTableBuffer: GPUBuffer`). **cityMatrices supprimé** : `packCityMatricesColumns` supprimé de `topology-pipeline.ts`, paramètre `cityMatrices` retiré de `dispatchFinalCones`, uploads redondants supprimés dans `webgpu-cone.ts`/`webgl2-cone.ts` (lignes 663, 752), `cityMatrices` retiré de `DatasetComputeContext`.
+
+### 13.5 TODO portage GPU alpha (à implémenter)
+Plan complet E0-E7 documenté dans `docs/project/gpu-alpha-chain-study.md` (validation utilisateur 2026-08-16 : plan E0-E7 confirmé, nommage `AlphaPrecomputeBatched`, cityMatrices supprimé).
+- [x] Nettoyage code mort : `azimuth()` ×2 supprimés (static-town shaders), dossier `compact-pair-invariants/` supprimé, aucun vestige `full_pair_ln` dans `src/lib`.
+- [x] Kernel table pairwise O(n²) (WebGPU, 1 dispatch) + équivalent WebGL2 (`pairwise-table-runtime.ts` + kernels `pairwise-table/` + tests).
+- [x] Extraction voisins (sectorielle, lecture table) (`neighbor-extraction-runtime.ts` + kernels + tests).
+- [x] Extraction atlas (edge-driven) (`atlas-extraction-runtime.ts` + kernels + tests) + types : `AtlasEdgeRecord` (12 B), `AtlasEdgeModeCodes` (u8), `AtlasCityRanges`, `ModeDenseIndexTable` (u8, global), `ModeAlphaTable` (f32), `RoadAlphaTable` (f32), `terrestrialModeBits` (u32).
+- [x] Phase toutes-années par lots N (CPU + WGSL + TF) + tests de parité de phase (`edge-alpha-phase-runtime.ts` + kernels `edge-alpha-phase/` + `computeEdgeAlphaPhase` CPU + `edge-alpha-phase.test.ts` + `edge-alpha-atlas.test.ts`).
+- [x] **Câblage production de la chaîne GPU alpha** — plan E0-E7 (2026-08-16), détails dans `docs/project/gpu-alpha-chain-study.md` §6 et §10. Les 4 runtimes + kernels écrits et testés isolément. **E0** (mesures phase2-engine : atlasBuildMs/modeTableBuildMs/alphaPhaseComputeMs séparés + rapport template) **E1** (refactor prepare/run : pairwise-table-runtime, atlas-extraction-runtime, edge-alpha-phase-runtime) **E2** (`gpu-alpha-pipeline.ts` orchestrateur, `prepareDatasetContext` appelle `computeGpuAlphaChain` après ①, `AnnualCacheManager.setupEdgeSamplesCache` consomme GPU si disponible, fallback CPU) **E3** (`cityMatrices` supprimé de `DatasetComputeContext`, `packCityMatricesColumns` supprimé de `prepareDatasetContext`, `pipeline.ts` passe `staticTown.cityNed2EcefMatrices`) **E4+E5** (②+④ combinés dans `runPairwiseAndExtractAtlasWebGpu` — lifecycle GPU unique pour table + extraction atlas ; manifests webgpu/webgl2 : `NEIGHBOR_EXTRACTION`, `ATLAS_EXTRACTION`, `EDGE_ALPHA_PHASE`). Chaîne en prod : ①a GPU → ② GPU (table pairwise) → ④ GPU (extraction atlas depuis table) → ⑤ GPU (phase batchée). ③ non câblé (①a fait déjà le même travail). **E6** (tests parité GPU) — test Playwright `gpu-alpha-chain-parity.spec.ts` écrit, skip automatique sur SwiftShader (ne supporte pas l'exécution de compute shaders). Parité GPU réelle nécessite un vrai GPU (RTX 5060 disponible). **Bugs WGSL corrigés** dans E6 : (1) `PhaseUniforms.values` type `vec4<f32>` → `vec4<u32>` (les données JS sont `Uint32Array` — l'ancien type interprétait les octets comme IEEE 754 f32, produisant des sous-normaux ≈ 0, donc `total = yearCount × totalEdges = 0` et le shader ne s'exécutait jamais) ; (2) parenthésage opérateur WGSL `((terrestrial_mode_bits >> dense_mode_index) & 1u) == 0u` (l'opérateur `==` a une précédence différente de `&` en WGSL — l'ancien code `(x & 1u == 0u)` était rejeté par le compilateur WGSL comme « mixing '&' and '==' requires parenthesis »). **Session 2026-08-17** : WGSL lon/lat swap corrigé (pairwise-table lit `.x`=lon, `.y`=lat — l'ancien shader avait la formule à l'envers), device extraction étendue (`engine.device._device` pour `RawGpuDevice`), `computeGpuAlphaChainDirect` ajouté (bypass moteur, prend device/GL), SwiftShader detection (test compute tiny), contexte GL dédié WebGL2, GPU alpha chain intégrée dans benchmark (`gpuAlphaChainMs` dans rapport).
+- [x] `fusedCones` : `select_cone_alpha` scan linéaire ×3 profils (WebGPU/WebGL2/TS), suppression tri, `index = slice.offset + k` calculé une fois (`link_offset + k`). Dédup min-alpha géré par tie-break (`min(inf_alpha, link_alpha)` / `min(sup_alpha, link_alpha)`) dans le scan — contrat « non trié + min-alpha à la sélection ». `sortCityLinksByAzimuth`/`compactEqualAzimuths` supprimés du domaine (`dynamic-town-lookups.ts`) **et** de l'oracle (`fused-cones-reference.ts` : `buildAnnualLinks` ne trie/dedup plus) ; `buildAnnualSortedConeLinks` → `buildAnnualConeLinks` (non trié), + `buildConeLinksFromPrecomputed` (fallback DynamicTownPrecompute). Tests réalignés (`sorted-city-links.test.ts`, `raw-cones-lookup.test.ts`, `precompute.test.ts`) ; 135 tests verts, svelte-check 0 erreur, validate-shaders = 5 mismatches pré-existants RAW_CONES/CONE_INTERSECTIONS.
+- [x] Cache dataset-scopé + ré-alignement des tests : `setupEdgeSamplesCache` utilise désormais `buildAnnualCurveSamplesForPreparedDataset` (courbes seules, sans trig cônes) + `buildAnnualConeSamplesFromPhase` (cônes issus de la phase batchée) ; le chemin complet `buildAnnualEdgeSamplesForPreparedDataset` n'est conservé que dans la branche fallback (pas de merged dataset). `invalidateAll()`/`dispose()` réinitialisent `edgeAlphaAtlas/edgeAlphaModeTable/edgeAlphaPhase/edgeAlphaCacheKey` (phase re-construite au changement de `datasetKey`). Nouveau `tests/unit/pipeline/annual-cache-manager.test.ts` : cônes == phase bit-exact, courbes == courbes-seul, parité legacy (cônes triés par azimut), rebuild phase sur datasetKey modifié. 138 tests verts, svelte-check 0 erreur, validate-shaders = 5 mismatches pré-existants.
+- [x] Tâche 2 : désinflation benchmark (`phase2-engine.ts`) : la phase edge-alpha est **dataset-scopée** — construite une fois (`buildEdgeAlphaAtlas` + `buildModeAlphaTable` + `computeEdgeAlphaPhase`, coût one-time rapporté dans `phasePrecomputeMs`), le `alphaPrecomputeMs` par run mesure désormais `buildAnnualCurveSamplesForPreparedDataset` + `buildAnnualConeSamplesFromPhase` au lieu de rejouer le chemin CPU complet `buildAnnualEdgeSamples` à chaque run. `buildAnnualEdgeSamples` conservé dans `runCpuProfile` (baseline CPU legacy). `preparedDatasetWithTimeline` créé une fois.
+- [x] Tâche 3 : prewarm init WebGPU/WebGL2 : `AppBabylonViewport.svelte` — le profil actif est activé au mount (moteur + `WebGpuConeGpuEngine`/`WebGl2ConeGpuEngine` + `prewarmConeGpuEngine` = `prepareFusedCones`/`prepareFinalCones` petits gabarits), et `warmSecondaryProfile` préchauffe le **second** backend via `requestIdleCallback` : `engineRegistry.obtain` (contexte/engine warm, réutilisé par `switchProfile`) **+ création/préchauffage du moteur cône secondaire** (programmes compilés avant la première recomputation). Gardé optional (try/catch, `timeout: 3000`).
+- [ ] **Conversion des passes WebGL2 restantes TF → textures** (décision 3b, 2026-08-14) : inventaire vérifié — restent en TF : matrices static-town (`static-town-runtime.ts:158`), passe B sélection top-k (`static-town-selection-webgl2.ts:432`), Tpays (`webgl2-cone.ts:300`), courbes (`curve-compute-backend.ts:383`). Les passes cones/courbes aval (raw-cones, cone-intersections, final-cones, final-countries, final-curves) sont déjà en textures. **Matrices + passe B** sont remplacées directement par la table pairwise + extraction voisins (Prop. 1) ; **Tpays et courbes** : conversion à planifier séparément (sortie texture RG32F / u32 au lieu de buffers TF), hors périmètre atlas.
+- [ ] [ ] Étude opportunité atlas des courbes (distanceRadians) — todo existant §12.
+
+### 13.7 Documentation projet — limitation mémoire de la table pairwise
+Référence complète : `docs/project/gpu-alpha-chain-study.md` (§6-8). La table pairwise O(n²) GPU est limitée à **256 Mo** (8 B × n² → n ≤ ~5700 villes en un dispatch). Au-delà : **fallback par blocs d'origines** (1 dispatch par bloc, extraction inchangée), et pour les datasets extrêmes (World_1M, n=1M) : **dernier recours CPU O(E) edge-driven** (~2 ms, une fois par dataset, hors goulot annuel). Le seuil de bascule CPU vs GPU par blocs est documenté dans l'étude (§8 : CPU O(E) plus rapide que GPU par blocs pour n grand).
+
+### 13.8 Étude complète CPU vs GPU + plan E0-E7 (référence)
+Le document `docs/project/gpu-alpha-chain-study.md` contient :
+- L'analyse CPU vs GPU avec hypothèses H1-H6 et scénarios S1-S4 (§3)
+- Le plan d'implémentation E0-E7 avec ordre, fichiers impactés et actions détaillées (§6)
+- La suppression de cityMatrices et les fichiers impactés (§4)
+- Le nommage `AlphaPrecomputeBatched` (§5)
+- Les différences WebGPU vs WebGL2 (§7)
+- Les contraintes mémoire et parité (§8-9)
+
+## 14. Règle d'exécution — navigateur réel (2026-08-17)
+
+> **Règle permanente** : tous les tests e2e et benchmarks du projet doivent s'exécuter dans un **vrai navigateur** (Chromium/Chrome/Firefox installé sur la machine), jamais dans un navigateur Playwright bundlé ou un contexte headless synthétique.
+>
+> - **Benchmarks** (`npm run benchmark:all`) : le script `run-all-benchmarks.mjs` génère le dataset, lance Vite, ouvre le navigateur via `xdg-open` (ou équivalent système) sur `http://localhost:5173/benchmarks/{mode}`, et attend le rapport JSON. Le navigateur tourne sur le GPU réel de la machine.
+> - **Tests e2e** : le fichier `playwright.config.ts` utilise `resolveBrowserExecutablePath` pour pointer vers le binaire système (`/usr/bin/chromium`, `/usr/bin/google-chrome-stable`). Les flags `--use-gl=swiftshader` et `--enable-unsafe-webgpu` sont réservés aux CI sans GPU. Sur une machine avec GPU, **ne PAS** utiliser `--use-gl=swiftshader` — laisser le navigateur utiliser le GPU natif via ANGLE/Vulkan.
+> - **Ne jamais** lancer les benchmarks ou les e2e tests avec un navigateur Playwright isolé (`npx playwright install chromium`). Toujours réutiliser le navigateur système.
+>
+> Cette règle s'applique à tout le projet, y compris les futurs benchmarks et e2e tests.
+
+## 15. Phase de refactorisation — cohérence de nommage (phasage / pipeline) — PLANIFIÉE
+
+> Objectif : uniformiser les noms de **fichiers sources** et de **fonctions** pour refléter de façon non ambiguë le découpage en **phases** (précalcul invariante-dataset → phase annuelle → cache annuel → fusedCones → finalCones) et le **pipeline** GPU/CPU. Cette phase est **planifiée uniquement** (aucune exécution dans la présente session) ; elle doit être réalisée mécaniquement (renommage IDE/`sed` sur les alias `$lib`) en gardant les portes de validation au vert.
+
+### 15.1 Conventions à imposer
+- **Fichiers** : `kebab-case`, suffixe `-runtime.ts` pour tout runner GPU (WebGPU + WebGL2), `-kernel.ts` interdit (on garde `kernels/<stage>/webgpu.wgsl` + `kernels/<stage>/webgl2.vert`).
+- **Exports** : `PascalCase` pour types, `camelCase` pour fonctions ; un type de sortie de phase porte le suffixe `PhaseOutput`, un atlas le suffixe `Atlas`.
+- **Vocabulaire temporel** : « **Phase** » = précalcul **toutes-années en un lot** (invariant dataset ou batch annuel) ; « **Annual** » = tranche par année consommée par le rendu. Ne pas mélanger « Edge » dans les noms de haut niveau (le découpage edge/appartient à l'implémentation).
+- **Stade de pipeline** : nommage du répertoire `kernels/` = `<stage>-<role>` (ex. `edge-alpha-phase`, `pairwise-table`, `neighbor-extraction`, `atlas-extraction`, `raw-cones`, `final-cones`, `cone-intersections`, `tpays`, `curves`).
+
+### 14.2 Table de renommage — domaine / précalcul (`src/lib/domain/precompute/`)
+| Actuel | Cible | Raison |
+|---|---|---|
+| `AnnualEdgeSamples` | `AnnualSamples` | « Edge » redondant ; type racine annuel |
+| `AnnualEdgeConeSamples` | `AnnualConeSamples` | cohérence avec `AnnualSamples` |
+| `AnnualEdgeCurveSamples` | `AnnualCurveSamples` | idem |
+| `buildAnnualEdgeSamples` | `buildAnnualSamples` | |
+| `buildAnnualEdgeSamplesForPreparedDataset` | `buildAnnualSamplesForPreparedDataset` | |
+| `buildAnnualEdgeConeSamples` | `buildAnnualConeSamples` | |
+| `collectAnnualTransportEdgeSamples` | `collectAnnualTransportEdges` | « Samples » vague |
+| `buildAnnualCurveCacheEntryForPreparedDataset` | `buildAnnualCurveEntryForPreparedDataset` | « CacheEntry » redondant avec le cache |
+| `AnnualCacheManager.setupEdgeSamplesCache` | `setupAnnualSamplesCache` | aligné sur `AnnualSamples` |
+
+### 14.3 Table de renommage — phase edge-alpha (déjà cohérente, à figer)
+- Types : `EdgeAlphaAtlas`, `EdgeAlphaPhaseOutput`, `ModeDenseIndexTable`, `ModeAlphaTable`, `RoadAlphaTable` → **conserver** (respectent 14.1).
+- Fonctions : `buildEdgeAlphaAtlas`, `buildModeAlphaTable`, `computeEdgeAlphaPhase`, `buildAnnualConeSamplesFromPhase` → **conserver**.
+- Renommer `buildAnnualConeSamplesFromPhase(atlas, phase, yearIndex, cityCount)` → `sliceAnnualConeSamples(phase, yearIndex, cityCount)` (l'atlas n'est plus nécessaire à la tranche une fois la phase construite) — **optionnel**, à valider.
+
+### 14.4 Table de renommage — runtimes GPU (`src/lib/compute/backends/`)
+| Actuel | Cible | Raison |
+|---|---|---|
+| `static-town-runtime.ts` | `static-town-runtime.ts` (conserver) | déjà `-runtime` |
+| `pairwise-table-runtime.ts` | (conserver) | |
+| `neighbor-extraction-runtime.ts` | (conserver) | |
+| `atlas-extraction-runtime.ts` | (conserver) | |
+| `edge-alpha-phase-runtime.ts` | (conserver) | |
+| `raw-cone-factory.ts` | `raw-cone-runtime.ts` | uniformiser le suffixe runtime |
+| `webgpu-cone.ts` / `webgl2-cone.ts` | `webgpu-cone-runtime.ts` / `webgl2-cone-runtime.ts` | suffixe `-runtime` pour tous les runners |
+| `cone-compute-backend.ts` (interface `ConeGpuEngine`) | (conserver, interface stable) | point d'entrée pipeline |
+
+### 14.5 Cohérence kernels/shaders (`src/lib/compute/kernels/`)
+- `select_cone_alpha` (WGSL) / `selectConeAlpha` (GLSL) → **scan linéaire** implémenté (todo 7) : boucle `for (k in 0..link_count)` avec `index = link_offset + k`, tie-break `min(inf_alpha, link_alpha)` / `min(sup_alpha, link_alpha)`. Contrat « non trié + min-alpha à la sélection ».
+- `raw-cones` passe A (`alpha` + `raw rim`) vs `cone-intersections` passe B : documenter que `fusedCones` = A ⊕ B dans `docs/domain/dynamic-town-flow.md` (le nom « raw-cones » couvre la passe A de fused, pas seulement les cônes bruts).
+- Uniformiser les noms d'uniforms : `uniforms.values.(x,y,z,w)` = `(totalRays, cityCount, azimuthSampleCount, roadAlpha)` déjà commun aux 2 profils → **conserver**.
+
+### 14.6 Méthodologie d'exécution (quand la phase sera lancée)
+1. Renommage **mécanique** par étapes atomiques (un symbole à la fois) via l'IDE (rename refactor) ou `sed` sur `src/` + `tests/` + `docs/` ; conserver les alias d'import `$lib/...` intacts.
+2. Après chaque groupe de renommages : `npm run validate` (svelte-check 0 erreur) + `npm run test:units` (vert) + `npx tsx scripts/validate-shaders.ts` (les 5 mismatches pré-existants RAW_CONES/CONE_INTERSECTIONS non régression).
+3. Ne **pas** renommer les symboles exportés vers l'extérieur (interface `ConeGpuEngine`, types de `AnnualCache`) sans bump de doc associée (`docs/domain/dynamic-town-flow.md`, `docs/lots/`).
+4. Interdire les abréviations « Edge » dans les nouveaux noms de haut niveau ; réserver « edge » au commentaire d'implémentation (`edgePairIndexes`, `edgeAlphaRadians`).
+
+### 14.7 Portes de validation
+- `svelte-check` : 0 erreur / 0 warning (référence session : 0 erreur).
+- `npm run test:units` : tous les tests verts (référence session : 136 tests / 36 fichiers).
+- `scripts/validate-shaders.ts` : aucun nouveau mismatch (hors RAW_CONES/CONE_INTERSECTIONS pré-existants).
+- Aucun changement de comportement : la parité CPU/WebGPU/WebGL2 de phase reste bit-exacte f32.
+
+## 16. Benchmark GPU alpha chain intégré + WGSL lon/lat fix (2026-08-17)
+
+### 16.1 Fix WGSL — swap lon/lat dans pairwise-table (`webgpu.wgsl`)
+Le buffer `city_lon_lat` stocke `[lon, lat]` (`.x = lon, .y = lat`). Le shader WGSL utilisait `.y` comme longitude et `.x` comme latitude — **formule incorrecte**. Fix :
+- `azimuth_bits` : `delta_longitude = destination.x - origin.x`, `y = sin(Δ) * cos(destination.y)`, `x = cos(origin.y) * sin(destination.y) - ...`
+- `pair_distance` : même swap.  
+Le pairwise table n'est utilisé que dans la chaîne GPU alpha (pas les cônes production) — fix sans impact production.
+
+### 16.2 Device extraction — patterns étendus (`gpu-alpha-pipeline.ts`)
+`extractWebGpuDevice` cherche maintenant `engine.device._device` (chemin `RawGpuDevice._device`) en plus de `_device` / `_engine._device`. `WebGpuRawConeEngine` stocke le GPUDevice dans `this.device: RawGpuDevice`.
+
+### 16.3 `computeGpuAlphaChainDirect` — bypass abstraction moteur
+Nouvelle fonction exportée : prend `profile`, `preparedDataset`, `deviceOrGl` directement (GPUDevice ou WebGL2RenderingContext). Chaîne complète ②+④+⑤ sans passer par l'interface `ConeGpuEngine`. Utilisée par le benchmark pour évaluer la chaîne GPU indépendamment du pipeline cônes.
+
+### 16.4 Contexte GL dédié pour WebGL2 alpha chain
+`createAlphaChainGlContext()` crée un canvas 4×4 dédié + GL2 context pour éviter les conflits d'état avec le moteur cônes (framebuffer, textures, programmes).
+
+### 16.5 SwiftShader detection dans le benchmark
+Test compute shader tiny (adder `+1`) sur le device WebGPU **avant** la chaîne alpha. Si `!webgpuComputeWorks` (SwiftShader), skip les deux profils WebGPU + WebGL2 avec messages dans `skippedErrors`. Évite les hangs infinis (WebGL2 fragment shaders sur SwiftShader bloquent sur gros render targets).
+
+### 16.6 Intégration dans `phase2-engine.ts`
+- Import `computeGpuAlphaChainDirect`, `createAlphaChainGlContext` depuis `gpu-alpha-pipeline`
+- Build GPU alpha chain pour chaque profil (webgl2/webgpu) après création des moteurs
+- `getEdgeAlphaPhase(profile?)` retourne le résultat GPU si disponible, sinon CPU oracle
+- `gpuAlphaChainMs` ajouté au rapport
+- Parité CPU vs GPU directe (comparaison atomique, sans runner standalone)
+
+### 16.7 Synthèse benchmarks (`synthesize-benchmarks.mjs`)
+- Section **GPU ALPHA CHAIN** ajoutée : affiche `gpuAlphaChainMs`, skipped errors, parité par profil avec détails (mismatches, maxAzDiff en rad et degrés, maxAlphaDiff)
+- Ligne `GPU alpha chain` ajoutée au tableau des durées moyennes
+
+### 16.8 Résultats benchmarks (SwiftShader, sans GPU réel)
+| | PARITY (20 villes) | PERFORMANCE (4000 villes) |
+|---|---|---|
+| CPU | 5.6 ms | — |
+| WebGL2 | 27–30 ms | 564 ms |
+| WebGPU | 85–93 ms | 398 ms |
+| GPU alpha chain | skip (SwiftShader) | skip (SwiftShader) |
+
+WebGPU plus rapide que WebGL2 sur le gros jeu grâce à `alphaPrecompute` (178 ms vs 262 ms) et `finalCones` (119 ms vs 242 ms).
+
+### 16.9 État des validations
+- `svelte-check` : 0 erreur
+- `npm run test:units` : 138 tests / 37 fichiers (vert)
+- `validate-shaders` : 0 erreurs
+- Parité GPU alpha chain : **non vérifiable sur SwiftShader** — nécessite un vrai GPU
+
+## 17. Session 2026-08-18 — Fixs WebGL2 alpha chain + Brave WebGPU flags
+
+### 17.1 Fix WebGL2 edge-alpha-phase shader — `out vec4` + RGBA32F + tiling
+- **Bug 1** : le shader `webgl2.vert` déclarait `out vec2 outPhase` (composantes azimuth + alpha) mais tous les autres passes WebGL2 du codebase utilisent `out vec4` + RGBA32F. Fix : `out vec4 outPhase` avec `vec4(azimuth, alpha, 0.0, 1.0)`.
+- **Bug 2** : PERFORMANCE dataset (160K edges) produisait `WebGL2 framebuffer incomplete: 0x8cd6` car la texture de sortie (160000 × 20) dépasse `GL_MAX_TEXTURE_SIZE` (16384). Fix : **tiling** — découpage en colonnes de `min(totalEdges, maxTexSize)` pixels, `u_tile` uniform (tileOffset, tileWidth) pour calculer l'edge index réel dans le shader, readback RGBA par tile puis réassemblage dans `phaseValues`.
+- **Readback** : changé de `readBackWebGl2Float32TextureRG` (RG32F, 2 floats/pixel) vers `readBackWebGl2Float32Texture` (RGBA32F, 4 floats/pixel) avec extraction azimuth=channel 0, alpha=channel 1.
+
+### 17.2 Fix WebGL2 "missing uniforms" — uniform `u_edgePairIndexes` inutilisé
+- **Racine** : le shader déclarait 7 uniforms (`u_records`, `u_edgePairIndexes`, `u_modeDenseIndexes`, `u_years`, `u_modeAlphaTable`, `u_uniforms`, `u_tile`) mais `u_edgePairIndexes` n'était **jamais utilisé** dans le code du shader (l'edge index est calculé depuis `gl_FragCoord.x + u_tile.x`). Le GLSL compiler l'éliminait → `gl.getUniformLocation()` retournait `null` → erreur "missing edge-alpha-phase uniforms".
+- **Diagnostic** : ajout de log détaillé (`active=N, found=[names:types]`) qui a confirmé 6 uniforms actifs sur 7 déclarés, `u_edgePairIndexes` absent.
+- **Fix** : supprimé `u_edgePairIndexes` du shader et du runtime (texture `edgePairTexture` supprimée, uniform locations et bindings nettoyés, texture units resserrées de 0-4 à 0-3).
+- **Conséquence parallèle** : switch du canvas dédié (4×4 → 64×64 → contexte GL de l'engine) — le vrai fix était l'uniform inutilisé, pas la taille du canvas.
+
+### 17.3 Brave WebGPU flags
+- `run-all-benchmarks.mjs` lance maintenant Brave (`/usr/bin/brave`) avec les flags : `--ozone-platform=x11 --enable-unsafe-webgpu --use-gl=angle --use-angle=vulkan --enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan`
+- Utilisation de `spawn` (detached) au lieu de `execSync` pour ne pas bloquer le script orchestrateur.
+- Fallback `xdg-open` si Brave n'est pas trouvé.
+- Nettoyage : double `return await waitForReport(mode)` supprimé.
+
+### 17.4 État des benchmarks après fixs
+| | PARITY (20 villes, 32 passes) | PERFORMANCE (4000 villes, 3 passes) |
+|---|---|---|
+| **CPU** | 2.4 ms | — |
+| **WebGL2 bidir** | 22.9 ms | 348 ms |
+| **WebGL2 exhau** | 23.5 ms | — |
+| GPU alpha chain (WebGL2) | 11 ms | 169 ms |
+| GPU alpha chain (WebGPU) | 3 ms (échoue) | 7 ms (échoue) |
+
+### 17.5 Blocage WebGL2 alpha chain — `texelFetch` retourne 0 sur modeAlphaTable
+- **Statut** : ENQUÊTE BLOQUÉE — 1833/1833 alphas = 0 sur GPU, texture data confirmée correcte par readback framebuffer.
+- **Symptôme** : le shader WebGL2 edge-alpha-phase retourne `outPhase = vec4(azimuth, 0.0, ...)` pour le canal alpha (channel green), alors que le CPU oracle produit des valeurs correctes (1.265 à 1.524 rad). L'azimuth (channel red) est bit-exact avec le CPU.
+
+### 17.6 Expériences diagnostiques menées (toutes négatives)
+L'investigation a suivi une approche systématique — chaque hypothèse isolée et testée :
+
+#### A. Texture data correcte ✅
+- `createWebGl2FramebufferForTexture` + readback framebuffer (pas `texelFetch`) → toutes les lignes de `modeAlphaTable` correctes (row0: `[1.272, 1.265, ..., 1.444]`, row1: `[1.265, ..., 1.523]`).
+- **Conclusion** : les données en GPU内存 sont correctes.
+
+#### B. Bindings et uniforms vérifiés ✅
+- Sampler uniforms détectés : `u_records=0, u_modeDenseIndexes=1, u_years=2, u_modeAlphaTable=3`
+- `boundTile: [0, 108, 0, 0]`, `boundUniforms: [108, 20, 5, 18432]`
+- `denseModeIndex = 4` (confirmé via `blue channel = 4.5`)
+- **Conclusion** : tous les uniforms et bindings sont corrects.
+
+#### C. Terrestrial check fix ✅
+- Ancien code : `((terrestrialModeBits >> denseModeIndex) & 1u) == 0u` →division prioritaire incorrecte
+- Fix : `((terrestrialModeBits >> denseModeIndex) & 1u) == 0u` (parenthésage correct)
+- Testé avec diagnostic Blue channel : `blue=4.5` → le denseModeIndex passe le terrestrial check.
+
+#### D. Pixel store state fix ✅
+- `createWebGl2Texture2D` réservait les UNPACK states du canvas engine → corrompait les uploads.
+- Fix : reset complet (`UNPACK_ROW_LENGTH=0`, `UNPACK_FLIP_Y_WEBGL=0`, etc.)
+- **Résultat** : framebuffer readback confirme données correctes, mais texelFetch toujours 0.
+
+#### E. Mirror test — programme trivial ✅
+- Programme séparé, shader trivial (`texelFetch(u_modeAlphaTable, ivec2(ei, yi), 0).r`)
+- **Résultat** : alpha correct (1.272, 1.444, etc.) sur **le même contexte GL, les mêmes textures, les mêmes units**.
+- **Conclusion** : la texture data est correctement lisible via texelFetch sur ce contexte GL.
+
+#### F. Mirror test avec les 4 textures (usampler2D + sampler2D) ✅
+- Mirror shader étendu pour sampler `u_records`, `u_modeDenseIndexes`, `u_years` ET `u_modeAlphaTable`
+- **Résultat** : alpha toujours correct.
+- **Conclusion** : le mélange sampler2D/usampler2D n'est PAS la cause.
+
+#### G. Readback du framebuffer ✅
+- `firstPixelRGBA: [0, -1, 0, 1]` → early exit : R=0, G=-1, B=0, A=1 (correct)
+- `pixelYear1RGBA: [0.3307, 0, 4.5, 1]` → R=azimuth correct, G=alpha=0, B=denseModeIndex correct
+- **Conclusion** : le framebuffer write fonctionne (3 canaux sur 4 corrects), seul G (alpha) est 0.
+
+#### H. RGBA32F texture format ✅
+- Ancien : `R32F` (un seul canal). Nouveau : `RGBA32F` avec données repackées (R=alpha, A=1.0)
+- **Résultat** : aucune amélioration. Alpha toujours 0.
+
+#### I. `texture()` au lieu de `texelFetch()` ✅
+- Testé `texture(u_modeAlphaTable, vec2((denseModeIndex+0.5)/float(width), (yearIndex+0.5)/float(height)))`
+- **Résultat** : alpha toujours 0.
+
+#### J. Alpha-first read (avant tout usampler2D) ✅
+- Déplacé `float alpha = texelFetch(u_modeAlphaTable, ...)` AVANT les lectures usampler2D
+- **Résultat** : alpha toujours 0.
+- **Conclusion** : ce n'est PAS un problème d'ordre d'exécution.
+
+#### K. `gl.getProgramInfoLog` + `gl.getShaderInfoLog` ✅
+- `programInfoLog: ''`, `fragCompiled: true`, `fragCompileLog: ''`, `glError: 0`
+- **Conclusion** : pas d'erreur de compilation ni de linking.
+
+### 17.7 Conclusion d'investigation
+**Toutes les hypothèses testées sont négatives.** L'ensemble des faits observés :
+1. Le framebuffer readback prouve que les données de texture sont correctes en GPU内存
+2. Un programme trivial (mirror) lit les mêmes textures aux mêmes coords et retourne les bonnes valeurs
+3. Le programme réel, sur le même contexte GL, avec les mêmes textures/bindings, retourne 0 pour l'alpha
+4. Les canaux R (azimuth) et B (denseModeIndex) du programme réel sont corrects
+5. Compilation, linking, GL state — tout est propre
+
+**Cela pointe vers un bug de compilation/linking GLSL spécifique au shader edge-alpha-phase sur ce driver (ANGLE/Brave/NVIDIA GB206M).** Le compilateur GLSL peut appliquer des optimisations agressives qui corrompent la lecture d'un sampler2D dans un shader avec des branches conditionnelles complexes, alors qu'un shader trivial sans branches fonctionne.
+
+### 17.8 Expérience en cours — conversion `u_modeAlphaTable` en `usampler2D`
+- **Hypothèse** : si le bug est lié au type `sampler2D` dans un shader mixte (usampler2D × 3 + sampler2D × 1), convertir les 4 samplers en `usampler2D` pourrait contourner le bug.
+- **Changement shader** : `uniform sampler2D u_modeAlphaTable` → `uniform usampler2D u_modeAlphaTable` + `uint alphaBits = texelFetch(...).r; float alpha = uintBitsToFloat(alphaBits);`
+- **Changement runtime requis** : `modeAlphaTexture` doit être créée en `R32UI` (unsigned integer) au lieu de `RGBA32F` (float), avec reinterprétation des bits via `new Uint32Array(floatArray.buffer)`.
+- **Statut** : shader modifié, runtime pas encore adapté.
+
+### 17.9 WebGPU phase 5 — tous zéros aussi
+- **Symptôme** : both azimuth AND alpha = 0 for all edges/years. 3666 mismatches, maxAbs 6.28e+0.
+- **Statut** : investigation séparée requise après résolution WebGL2.
+
+### 17.10 Reste à faire (résolu en session 18)
+- [x] **usampler2D** — runtime R32UI + readback uint → float reinterprétation — implémenté et validé
+- [x] **WebGPU alpha chain** — parity validée (0 mismatches)
+- [x] **Nettoyage diagnostics** — supprimés (mirror test, tests A-G, `__webgl2DrawDiag`, `__webgl2ModeAlphaTexDiag`)
+
+## 18. Session 2026-08-18 — Fixes WebGL2 + WebGPU alpha chain (parity validée)
+
+### 18.1 Fix WebGL2 — `createWebGl2Texture2D` clobbered active texture unit
+- **Root cause** : `createWebGl2Texture2D` (`pass-utils.ts`) bindait la nouvelle texture sur l'unité active courante (TEXTURE3 = modeAlphaTable), puis unbindait avec `gl.bindTexture(null)`. Le binding de modeAlphaTable était détruit → le shader lisait zéros.
+- **Fix** : switch sur TEXTURE7 (unité libre) pour la création, restauration de l'unité active.
+- **Validation** : WebGL2 alpha chain parity = **0 mismatches**, maxAbs 4.77e-7 (f32 precision).
+
+### 18.2 Fix WebGPU — binding 3 inutilisé dans le shader WGSL
+- **Root cause** : le shader WGSL déclarait `@binding(3) var<storage, read> edge_pair_indexes: array<u32>` mais ne l'utilisait jamais. Le compilateur Tint optimisait le binding away → le layout n'avait pas de binding 3 → le runtime crashait quand il essayait de le bind.
+- **Fix** : supprimé `edge_pair_indexes` du shader, renuméroté les bindings 3→4, 4→5, 5→6 dans le shader, le runtime (`edge-alpha-phase-runtime.ts`) et le manifest (`webgpu.manifest.ts`).
+
+### 18.3 Fix GPU buffer usage constants — fausses valeurs hexadécimales
+- **Root cause** : `gpu-alpha-pipeline.ts` et `gpu-alpha-chain-parity.ts` avaient des constantes `GPU_BUFFER_USAGE` incorrectes :
+  - `STORAGE: 0x88` (136) au lieu de `128` — combinait STORAGE|COPY_DST en une seule constante
+  - `COPY_DST: 0x01` (1) = en fait MAP_READ
+  - `COPY_SRC: 0x02` (2) = en fait MAP_WRITE
+  - Tous les buffers pairwise/atlas avaient des flags invalides → toute la chaîne WebGPU produisait des zéros
+- **Fix** : `MAP_READ: 1, COPY_SRC: 4, COPY_DST: 8, STORAGE: 128` (valeurs correctes du spec WebGPU).
+- **Validation** : WebGPU alpha chain parity = **0 mismatches**, maxAbs 4.77e-7.
+
+### 18.4 Résultats benchmarks finaux
+| Étape | WebGL2 bidir | WebGPU bidir |
+|-------|-------------|-------------|
+| GPU alpha chain (20 villes) | 9 ms | 179 ms |
+| GPU alpha chain (4000 villes) | 279 ms | 458 ms |
+| Final cones (4000 villes) | 203 ms | 102 ms |
+| Total (4000 villes) | 687 ms | 786 ms |
+
+WebGL2 plus rapide pour la GPU alpha chain (fragment shader < compute sur ce dataset) ; WebGPU plus rapide pour les final cones (2×).
+
+### 18.5 Diagnostics supprimés
+- Tout le code diagnostic de `edge-alpha-phase-runtime.ts` supprimé (mirror test, tests A-G, `__webgl2DrawDiag`, `__webgl2ModeAlphaTexDiag`). Fichier passé de 1025 à 398 lignes.
+- Imports inutilisés nettoyés (`createWebGl2FloatTexture2D`, `readBackWebGl2Float32TextureRG`).
+- Shader `webgl2.vert` restauré au code original (texelFetch + uintBitsToFloat).
+
+### 18.6 État des validations
+- `svelte-check` : 0 erreur, 0 warning
+- GPU alpha chain parity WebGL2 : **0 mismatches** ✅
+- GPU alpha chain parity WebGPU : **0 mismatches** ✅
+- Divergences webgl2-vs-webgpu cones : MaxAbs 0.5, 787-939 mismatches → attendu (FMA divergence pré-existante, verdict section 9)

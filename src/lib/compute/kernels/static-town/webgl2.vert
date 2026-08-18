@@ -10,8 +10,6 @@ out vec4 outCityMatrix1;
 out vec4 outCityMatrix2;
 out vec4 outCityMatrix3;
 
-const float TWO_PI = 6.283185307179586;
-
 vec2 readCityLonLat(int cityIndex) {
 	return texelFetch(u_cityLonLat, ivec2(cityIndex, 0), 0).rg;
 }
@@ -35,27 +33,6 @@ vec3 nedEast(float lon) {
 
 vec3 nedDown(float lon, float lat) {
 	return normalize(vec3(-cos(lat) * cos(lon), -cos(lat) * sin(lon), -sin(lat)));
-}
-
-float angularDistance(vec2 origin, vec2 destination) {
-	float deltaLon = destination.x - origin.x;
-	float centralAngle = sin(origin.y) * sin(destination.y) + cos(origin.y) * cos(destination.y) * cos(deltaLon);
-	return acos(clamp(centralAngle, -1.0, 1.0));
-}
-
-float azimuth(vec2 origin, vec2 destination) {
-	if (origin.x == destination.x && origin.y == destination.y) return 0.0;
-	float deltaLon = destination.x - origin.x;
-	float y = sin(deltaLon) * cos(destination.y);
-	float x = cos(origin.y) * sin(destination.y) - sin(origin.y) * cos(destination.y) * cos(deltaLon);
-	float angle = atan(y, x);
-	return angle >= 0.0 ? angle : angle + TWO_PI;
-}
-
-vec3 midpointOnSphere(vec3 left, vec3 right, vec3 fallback, float radius) {
-	vec3 sumPoint = left + right;
-	if (length(sumPoint) == 0.0) return fallback;
-	return normalize(sumPoint) * radius;
 }
 
 void main() {

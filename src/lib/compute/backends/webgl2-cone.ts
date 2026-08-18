@@ -13,8 +13,8 @@ import type {
 } from './cone-compute-backend';
 import type { CombinedRawFinalInputUniforms } from '../shared/final-cone-geometry';
 import {
-	buildAnnualSortedConeLinks,
-	sortCityLinksByAzimuth,
+	buildAnnualConeLinks,
+	buildConeLinksFromPrecomputed,
 	type AnnualEdgeConeSamples,
 } from '$lib/domain/precompute';
 import {
@@ -458,8 +458,8 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		const cityCount = Math.min(staticTown.cityNed2EcefMatrices.length / 16, Math.floor(dynamicTown.cityLinkRanges.length / 2));
 		const rayCount = cityCount * raw.azimuthSampleCount;
 		const sortedLinks = annualConeSamples
-			? buildAnnualSortedConeLinks(annualConeSamples, dynamicTown.roadAlpha)
-			: sortCityLinksByAzimuth(dynamicTown.terrestrialLinks, dynamicTown.cityLinkRanges);
+			? buildAnnualConeLinks(annualConeSamples, dynamicTown.roadAlpha)
+			: buildConeLinksFromPrecomputed(dynamicTown.terrestrialLinks, dynamicTown.cityLinkRanges);
 		const rawRimTextureDimensions = computeRawRimTextureDimensions(cityCount, raw.azimuthSampleCount, gl.getParameter(gl.MAX_TEXTURE_SIZE));
 
 		// ── Pass A: alpha + raw rim → rawRimTexture ─────────────────────────

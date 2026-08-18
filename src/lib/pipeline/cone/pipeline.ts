@@ -24,7 +24,7 @@ async function computeConesGeometry(
 		return { kind: 'float32', finalConeGeometry: new Float32Array(0), finalConeUvs: new Float32Array(0) };
 	}
 	const userScale = input.userScale;
-	const cityMatrices = ctx.cityMatrices;
+	const cityMatrices = ctx.staticTown.cityNed2EcefMatrices;
 	const restrictionModeIndex = encodeFinalConeRestrictionMode(restrictionMode);
 	const uniforms: CombinedRawFinalInputUniforms = {
 		cityCount: ctx.cityCount,
@@ -124,7 +124,7 @@ export function createConePipeline(eventBus?: PipelineEventBus): ConePipeline {
 		if (cities.length === 0) return { kind: 'float32', finalConeGeometry: new Float32Array(0), finalConeUvs: new Float32Array(0) };
 
 		const dynamicTown = cacheManager.setupDynamicTownCache(preparedDataset, ctx.staticTown, year);
-		const edgeSamples = cacheManager.setupEdgeSamplesCache(preparedDataset, ctx.staticTown, year);
+		const edgeSamples = cacheManager.setupEdgeSamplesCache(preparedDataset, ctx.staticTown, year, ctx);
 
 		await Promise.all([
 			dynamicTown.get(year),

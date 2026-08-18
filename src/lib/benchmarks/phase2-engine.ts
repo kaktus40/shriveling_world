@@ -6,13 +6,14 @@ import { packCityMatricesColumns } from '$lib/compute/shared/final-cone-geometry
 import { encodeFinalConeRestrictionMode } from '$lib/compute/shared/final-cone-restriction';
 import { APP_GLOBE_RADIUS } from '$lib/application/app/geometry';
 import { EARTH_RADIUS_METERS } from '$lib/compute/shared/constants';
-import { buildAnnualEdgeSamples, computeDynamicTownPrecompute } from '$lib/domain/precompute';
+import { buildAnnualEdgeSamples, buildAnnualConeSamplesFromPhase, buildAnnualCurveSamplesForPreparedDataset, buildEdgeAlphaAtlas, buildModeAlphaTable, computeDynamicTownPrecompute, computeEdgeAlphaPhase, type AnnualEdgeSamples, type EdgeAlphaAtlas, type EdgeAlphaPhaseOutput, type ModeAlphaTable } from '$lib/domain/precompute';
 import { assembleStaticTownPrecompute } from '$lib/domain/precompute/static-town-assembly';
 import { buildConeMeshDescriptors as buildConeMeshDescriptorsFloat32, buildNativeConeMeshDescriptors } from '$lib/application/app/cone-finalization';
 import { computeFusedConesReference, buildNeighborsByCity } from '$lib/compute/reference/fused-cones-reference';
-import { mergeScientificDatasetFiles, computeScientificTimeline, ingestDataset, prepareDataset } from '$lib/domain/data';
+import { mergeScientificDatasetFiles, computeScientificTimeline, ingestDataset, prepareDataset, type PreparedDatasetWithTimeline } from '$lib/domain/data';
 import * as helpers from '../../../tests/benchmarks/helpers/phase2-synthetic-cone';
 import { APP_DEFAULT_PROJECTION_SETTINGS } from '$lib/application/app/projection';
+import { computeGpuAlphaChain, computeGpuAlphaChainDirect, type GpuAlphaChainResult } from '$lib/domain/pipeline/gpu-alpha-pipeline';
 
 function buildStaticTownParityComparison(profile: string, gpu: any, cpu: any) {
     const origins = Math.min(gpu.overlapCandidateCounts.length, cpu.overlapCandidateCounts.length);
@@ -90,6 +91,39 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
     const skippedErrors: string[] = [];
     const cpuOracleCache = new Map<string, Float32Array>();
     let cachedStaticTown: any = null;
+    // The edge-alpha phase is dataset-scoped (built once, like the static town):
+    // per-year extraction is cheap, so the legacy per-run `buildAnnualEdgeSamples`
+    // recomputation would inflate `alphaPrecomputeMs`.
+    let cachedEdgeAlphaPhase: { atlas: EdgeAlphaAtlas; phase: EdgeAlphaPhaseOutput } | null = null;
+    let phasePrecomputeMs = -1;
+    let atlasBuildMs = -1;
+    let modeTableBuildMs = -1;
+    let alphaPhaseComputeMs = -1;
+    const gpuAlphaChainResults: Partial<Record<'webgl2' | 'webgpu', GpuAlphaChainResult>> = {};
+    const gpuAlphaChainBuildMs: Partial<Record<'webgl2' | 'webgpu', number>> = {};
+    let gpuAlphaChainMs = 0;
+    const preparedDatasetWithTimeline: PreparedDatasetWithTimeline = { ...preparedDataset, scientificTimeline: timeline, scientificDataset: merged };
+    const getEdgeAlphaPhase = (profile?: 'webgl2' | 'webgpu'): { atlas: EdgeAlphaAtlas; phase: EdgeAlphaPhaseOutput } => {
+        if (profile && gpuAlphaChainResults[profile]) {
+            const r = gpuAlphaChainResults[profile]!;
+            return { atlas: r.atlas, phase: r.phase };
+        }
+        if (!cachedEdgeAlphaPhase) {
+            const t0 = performance.now();
+            const atlas = buildEdgeAlphaAtlas(merged, preparedDataset, timeline);
+            const t1 = performance.now();
+            const modeTable: ModeAlphaTable = buildModeAlphaTable(timeline, atlas.modes);
+            const t2 = performance.now();
+            const phase = computeEdgeAlphaPhase(atlas, modeTable, timeline);
+            const t3 = performance.now();
+            atlasBuildMs = Math.round(t1 - t0);
+            modeTableBuildMs = Math.round(t2 - t1);
+            alphaPhaseComputeMs = Math.round(t3 - t2);
+            phasePrecomputeMs = Math.round(t3 - t0);
+            cachedEdgeAlphaPhase = { atlas, phase };
+        }
+        return cachedEdgeAlphaPhase;
+    };
     const CPU_ORACLE_ABSOLUTE_TOLERANCE_METERS = 1;
     const terrestrialModeCodes = new Set<number>((merged as any).transportModes.filter((mode: any) => mode.terrestrial).map((mode: any) => mode.code));
     const annualEdges = (merged as any).transportNetwork
@@ -153,6 +187,48 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
     await getEngine(args.debugWebgpuOnly ? 'webgpu' : 'webgl2');
     args.coneLengths = [cachedStaticTown?.coneLengthMeters > 0 ? cachedStaticTown.coneLengthMeters : 3_000_000];
 
+    // ── Build GPU alpha chain (②+④+⑤) for each GPU profile ──
+    {
+        const profilesToBuild: ('webgl2' | 'webgpu')[] = args.debugWebgpuOnly ? ['webgpu'] : ['webgl2', 'webgpu'];
+        for (const profile of profilesToBuild) {
+            const tProfile = performance.now();
+            try {
+                if (profile === 'webgpu') {
+                    const { engine } = await getEngine('webgpu');
+                    const rawEngine = engine as any;
+                    const device: GPUDevice = rawEngine.device?._device ?? rawEngine.device?.device ?? rawEngine._device;
+                    if (!device) throw new Error('Cannot extract GPUDevice');
+                    const result = await computeGpuAlphaChainDirect('webgpu', preparedDatasetWithTimeline, device);
+                    gpuAlphaChainResults[profile] = result;
+                } else {
+                    // Use the engine's own WebGL2 context; save/restore state to avoid conflicts
+                    const { engine } = await getEngine('webgl2');
+                    const rawEngine = engine as any;
+                    const gl: WebGL2RenderingContext = rawEngine.gl;
+                    if (!gl) throw new Error('Cannot get WebGL2RenderingContext from engine');
+                    const savedFbo = gl.getParameter(gl.FRAMEBUFFER_BINDING);
+                    const savedViewport = gl.getParameter(gl.VIEWPORT);
+                    const savedProgram = gl.getParameter(gl.CURRENT_PROGRAM);
+                    const savedVao = gl.getParameter(gl.VERTEX_ARRAY_BINDING);
+                    try {
+                        const result = await computeGpuAlphaChainDirect('webgl2', preparedDatasetWithTimeline, gl);
+                        gpuAlphaChainResults[profile] = result;
+                    } finally {
+                        gl.bindFramebuffer(gl.FRAMEBUFFER, savedFbo);
+                        gl.viewport(savedViewport[0], savedViewport[1], savedViewport[2], savedViewport[3]);
+                        gl.useProgram(savedProgram);
+                        gl.bindVertexArray(savedVao);
+                    }
+                }
+                gpuAlphaChainBuildMs[profile] = Math.round(performance.now() - tProfile);
+            } catch (e) {
+                skippedErrors.push(`gpu-alpha-chain-${profile}: ${e instanceof Error ? e.message : String(e)}`);
+                gpuAlphaChainBuildMs[profile] = Math.round(performance.now() - tProfile);
+            }
+            gpuAlphaChainMs += gpuAlphaChainBuildMs[profile]!;
+        }
+    }
+
     const totalRuns = (() => {
         let total = 0;
         for (const _r of args.restrictionModes as string[]) {
@@ -193,7 +269,7 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
             if (!staticTown) throw new Error(`No static town available for ${profile}`);
             const cityMatrices = packCityMatricesColumns(staticTown, cityCount);
 
-            const timings = { pipelinePrepareMs: 0, alphaPrecomputeMs: 0, fusedConesMs: 0, finalConesMs: 0, totalMs: 0 };
+            const timings = { pipelinePrepareMs: 0, alphaPrecomputeMs: 0, fusedConesMs: 0, finalConesMs: 0, gpuAlphaChainBuildMs: gpuAlphaChainBuildMs[profile] ?? 0, totalMs: 0 };
             const gpuTimings = { fusedConesGpuMs: -1, finalConesGpuMs: -1 };
             const gl2TimerExt = gl?.getExtension('EXT_disjoint_timer_query_webgl2') ?? null;
             const gl1TimerExt = gl2TimerExt ? null : (gl?.getExtension('EXT_disjoint_timer_query') ?? null);
@@ -239,7 +315,12 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
             timings.pipelinePrepareMs = Math.round(performance.now() - pipelinePrepareStartedAt);
 
             const alphaStartedAt = performance.now();
-            const annualSamples = buildAnnualEdgeSamples({ preparedDataset, mergedDataset: merged, staticTown, timeline, year });
+            const { atlas, phase } = getEdgeAlphaPhase(profile);
+            const yearIndex = preparedDataset.yearValues.indexOf(year);
+            const annualSamples: AnnualEdgeSamples = {
+                curves: buildAnnualCurveSamplesForPreparedDataset(preparedDatasetWithTimeline, staticTown, year),
+                cones: buildAnnualConeSamplesFromPhase(atlas, phase, yearIndex, cityCount),
+            };
             const dynamicTown = computeDynamicTownPrecompute(preparedDataset, staticTown, timeline).get(year);
             if (!dynamicTown) throw new Error(`Missing dynamic town for year ${year}`);
             timings.alphaPrecomputeMs = Math.round(performance.now() - alphaStartedAt);
@@ -385,7 +466,7 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
                 descriptorBuildNativeMs = Math.round(performance.now() - startNative);
             }
 
-            timings.totalMs = timings.pipelinePrepareMs + timings.alphaPrecomputeMs + timings.fusedConesMs + timings.finalConesMs;
+            timings.totalMs = timings.pipelinePrepareMs + timings.alphaPrecomputeMs + timings.fusedConesMs + timings.finalConesMs + timings.gpuAlphaChainBuildMs;
 
             memory.peakBytes = Math.max(memory.startBytes, memoryNow());
             memory.endBytes = memoryNow();
@@ -422,7 +503,7 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
     const runCpuProfile = async (year: number, coneLengthMeters: number, restrictionMode: string, algorithm: 'bidirectional' | 'exhaustive', stabilityLimit: number) => {
         const staticTown = cachedStaticTown;
         if (!staticTown) throw new Error('CPU profile requires a prior GPU run to obtain static town data');
-        const timings = { pipelinePrepareMs: 0, alphaPrecomputeMs: 0, fusedConesMs: 0, finalConesMs: 0, totalMs: 0 };
+        const timings = { pipelinePrepareMs: 0, alphaPrecomputeMs: 0, fusedConesMs: 0, finalConesMs: 0, gpuAlphaChainBuildMs: 0, totalMs: 0 };
 
         const alphaStartedAt = performance.now();
         const annualSamples = buildAnnualEdgeSamples({ preparedDataset, mergedDataset: merged, staticTown, timeline, year });
@@ -446,7 +527,7 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
             azimuthSampleCount: args.azimuthSampleCount,
         });
         timings.fusedConesMs = Math.round(performance.now() - fusedStartedAt);
-        timings.totalMs = timings.pipelinePrepareMs + timings.alphaPrecomputeMs + timings.fusedConesMs + timings.finalConesMs;
+        timings.totalMs = timings.pipelinePrepareMs + timings.alphaPrecomputeMs + timings.fusedConesMs + timings.finalConesMs + timings.gpuAlphaChainBuildMs;
         cpuOracleCache.set(`${year}|${coneLengthMeters}`, cpuFusedCones);
 
         return {
@@ -601,12 +682,85 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
         }
     }
 
+    // ── GPU alpha chain parity (②+④+⑤ vs CPU oracle, direct comparison) ──
+    let gpuAlphaChainParity: { webgpu?: { azimuthMismatches: number; alphaMismatches: number; destMismatches: number; maxAzimuthDiff: number; maxAlphaDiff: number; phaseLengthCpu: number; phaseLengthGpu: number }; webgl2?: { azimuthMismatches: number; alphaMismatches: number; destMismatches: number; maxAzimuthDiff: number; maxAlphaDiff: number; phaseLengthCpu: number; phaseLengthGpu: number } } | null = null;
+    if (isParityBenchmark) {
+        const cpuOracle = getEdgeAlphaPhase();
+        const parityRecord: Record<string, { azimuthMismatches: number; alphaMismatches: number; destMismatches: number; maxAzimuthDiff: number; maxAlphaDiff: number; phaseLengthCpu: number; phaseLengthGpu: number }> = {};
+        for (const profile of ['webgpu', 'webgl2'] as const) {
+            const gpuResult = gpuAlphaChainResults[profile];
+            if (!gpuResult) continue;
+            const cpuLen = cpuOracle.phase.edgeAzimuthRadians.length;
+            const gpuLen = gpuResult.phase.edgeAzimuthRadians.length;
+            const len = Math.max(cpuLen, gpuLen);
+            let azimuthMismatches = 0;
+            let alphaMismatches = 0;
+            let destMismatches = 0;
+            let maxAzimuthDiff = 0;
+            let maxAlphaDiff = 0;
+            for (let i = 0; i < len; i++) {
+                const aDiff = Math.abs((gpuResult.phase.edgeAzimuthRadians[i] ?? 0) - (cpuOracle.phase.edgeAzimuthRadians[i] ?? 0));
+                if (aDiff > 1e-4) azimuthMismatches++;
+                maxAzimuthDiff = Math.max(maxAzimuthDiff, aDiff);
+                const alphaDiff = Math.abs((gpuResult.phase.edgeAlphaRadians[i] ?? 0) - (cpuOracle.phase.edgeAlphaRadians[i] ?? 0));
+                if (alphaDiff > 1e-4) alphaMismatches++;
+                maxAlphaDiff = Math.max(maxAlphaDiff, alphaDiff);
+                if ((gpuResult.phase.edgeDestinationCityIndexes[i] ?? 0) !== (cpuOracle.phase.edgeDestinationCityIndexes[i] ?? 0)) destMismatches++;
+            }
+            parityRecord[profile] = { azimuthMismatches, alphaMismatches, destMismatches, maxAzimuthDiff, maxAlphaDiff, phaseLengthCpu: cpuLen, phaseLengthGpu: gpuLen };
+            // Diagnostic: dump first 10 mismatched alpha values into report
+            const alphaSamples: Array<{i:number; cpuA:number; gpuA:number; cpuAz:number; gpuAz:number; diff:number}> = [];
+            for (let i = 0; i < len && alphaSamples.length < 10; i++) {
+                const cpuA = cpuOracle.phase.edgeAlphaRadians[i] ?? 0;
+                const gpuA = gpuResult.phase.edgeAlphaRadians[i] ?? 0;
+                const cpuAz = cpuOracle.phase.edgeAzimuthRadians[i] ?? 0;
+                const gpuAz = gpuResult.phase.edgeAzimuthRadians[i] ?? 0;
+                const d = Math.abs(gpuA - cpuA);
+                if (d > 1e-4) alphaSamples.push({ i, cpuA, gpuA, cpuAz, gpuAz, diff: d });
+            }
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            (parityRecord[profile] as any).alphaSamples = alphaSamples;
+            // Diagnostic: dump modeAlphaTable info
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            (parityRecord[profile] as any).modeTableInfo = {
+                denseModeCount: gpuResult.modeTable.denseModeCount,
+                yearCount: gpuResult.modeTable.yearCount,
+                tableLength: gpuResult.modeTable.table.length,
+                firstValues: Array.from(gpuResult.modeTable.table.slice(0, 16)),
+                terrestrialModeBits: gpuResult.atlas.modes.terrestrialModeBits,
+                modeCount: gpuResult.atlas.modes.modeCount,
+                codeByDenseIndex: Array.from(gpuResult.atlas.modes.codeByDenseIndex.slice(0, 8)),
+                cpuModeTableFirstValues: Array.from(cpuOracle.atlas?.modes ? (() => { const mt = buildModeAlphaTable(timeline, cpuOracle.atlas.modes); return mt.table.slice(0, 16); })() : []),
+                cpuDenseModeCount: cpuOracle.atlas?.modes?.modeCount,
+                cpuTerrestrialModeBits: cpuOracle.atlas?.modes?.terrestrialModeBits,
+                cpuCodeByDenseIndex: Array.from(cpuOracle.atlas?.modes?.codeByDenseIndex?.slice(0, 8) ?? []),
+            };
+            comparisons.push({
+                kind: 'cpu', stage: 'gpu-alpha-chain', year: 0, coneLengthMeters: 0,
+                restrictionMode: 'all', profile: 'cpu', otherProfile: profile,
+                algorithm: 'alpha-chain', otherAlgorithm: 'alpha-chain',
+                stabilityLimit: 0, otherStabilityLimit: 0,
+                stats: { sampleCount: cpuLen, mismatchCount: azimuthMismatches + alphaMismatches + destMismatches, maxAbs: Math.max(maxAzimuthDiff, maxAlphaDiff), meanAbs: 0, stdDevAbs: 0, firstMismatchIndex: null },
+            });
+        }
+        gpuAlphaChainParity = Object.keys(parityRecord).length > 0 ? parityRecord as any : null;
+    }
+
     disposeEngines();
 
     const report = {
         benchmarkMode: args.benchmarkMode,
         cityCount,
         edgeCount,
+        phasePrecomputeMs,
+        atlasBuildMs,
+        modeTableBuildMs,
+        alphaPhaseComputeMs,
+        gpuAlphaChainParity,
+        gpuAlphaChainMs,
+        webgl2ModeAlphaTexDiag: (globalThis as any).__webgl2ModeAlphaTexDiag ?? null,
+        webgl2DrawDiag: (globalThis as any).__webgl2DrawDiag ?? null,
+        gpuAlphaChainBuildMs,
         yearCount: preparedDataset.yearValues.length,
         years: selectedYears,
         azimuthSampleCount: args.azimuthSampleCount,

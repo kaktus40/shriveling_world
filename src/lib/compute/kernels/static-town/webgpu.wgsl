@@ -1,5 +1,3 @@
-const TWO_PI: f32 = 6.283185307179586;
-
 struct StaticTownUniforms {
 	values: vec4<u32>, // cityCount, earthRadiusBits, sectorCount, dispatchStride
 }
@@ -27,32 +25,6 @@ fn ned_east(lon: f32) -> vec3<f32> {
 
 fn ned_down(lon: f32, lat: f32) -> vec3<f32> {
 	return normalize(vec3<f32>(-cos(lat) * cos(lon), -cos(lat) * sin(lon), -sin(lat)));
-}
-
-fn angular_distance(origin: vec2<f32>, destination: vec2<f32>) -> f32 {
-	let delta_lon = destination.x - origin.x;
-	let central_angle = sin(origin.y) * sin(destination.y) + cos(origin.y) * cos(destination.y) * cos(delta_lon);
-	return acos(clamp(central_angle, -1.0, 1.0));
-}
-
-fn azimuth(origin: vec2<f32>, destination: vec2<f32>) -> f32 {
-	if (origin.x == destination.x && origin.y == destination.y) {
-		return 0.0;
-	}
-	let delta_lon = destination.x - origin.x;
-	let y = sin(delta_lon) * cos(destination.y);
-	let x = cos(origin.y) * sin(destination.y) - sin(origin.y) * cos(destination.y) * cos(delta_lon);
-	let angle = atan2(y, x);
-	return select(angle + TWO_PI, angle, angle >= 0.0);
-}
-
-fn midpoint_on_sphere(left: vec3<f32>, right: vec3<f32>, fallback: vec3<f32>, radius: f32) -> vec3<f32> {
-	let sum = left + right;
-	let sum_length = length(sum);
-	if (sum_length == 0.0) {
-		return fallback;
-	}
-	return normalize(sum) * radius;
 }
 
 @compute @workgroup_size(64, 1, 1)

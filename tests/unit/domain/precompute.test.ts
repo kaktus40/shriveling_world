@@ -9,7 +9,7 @@ import {
 } from '$lib/domain/data';
 import {
 	computeDynamicTownPrecompute,
-	sortCityLinksByAzimuth,
+	buildAnnualConeLinks,
 	buildAnnualEdgeSamples,
 	buildAnnualCurveCacheEntryForPreparedDataset,
 } from '$lib/domain/precompute';
@@ -409,48 +409,39 @@ describe('domain precompute', () => {
 		expect(entry.curveControlPointsEcef).toHaveLength(32);
 	});
 
-	it('sorts each city link slice by azimuth while keeping alpha attached', () => {
-		const source = {
-			cityLinkRanges: new Uint32Array([0, 3, 3, 0, 3, 1]),
-			terrestrialLinks: new Float32Array([
-				0, 10, Math.PI / 2, 20, Math.PI, 30,
-				Math.PI / 4, 40,
-			]),
+	it('packs annual cone edge samples into per-city link buffers in edge order', () => {
+		const annualConeSamples = {
+			cityEdgeOffsets: new Uint32Array([0, 3]),
+			cityEdgeCounts: new Uint32Array([3, 2]),
+			edgeDestinationCityIndexes: new Uint32Array(5).fill(0),
+			edgeTransportModeCodes: new Uint32Array(5).fill(1),
+			edgeAzimuthRadians: new Float32Array([0, Math.PI / 2, Math.PI, Math.PI / 4, 0.5]),
+			edgeAlphaRadians: new Float32Array([10, 20, 30, 40, 50]),
 		};
 
-		const sorted = sortCityLinksByAzimuth(source.terrestrialLinks, source.cityLinkRanges);
+		const links = buildAnnualConeLinks(annualConeSamples, 0.5);
 
-		expect(Array.from(sorted.cityLinkRanges)).toEqual([0, 3, 3, 0, 3, 1]);
-		expect(Array.from(sorted.terrestrialLinks)).toEqual([
+		expect(Array.from(links.cityLinkRanges)).toEqual([0, 3, 3, 2]);
+		expect(Array.from(links.terrestrialLinks)).toEqual([
 			0, 10, Math.fround(Math.PI / 2), 20, Math.fround(Math.PI), 30,
-			Math.fround(Math.PI / 4), 40,
+			Math.fround(Math.PI / 4), 40, 0.5, 50,
 		]);
 	});
 
-	it('sorts each city slice independently and never mixes cities', () => {
-		const terrestrialLinks = new Float32Array([
-			5.0, 1, 1.0, 2, 3.0, 3,
-			0.5, 10, -0.25, 11,
-		]);
-		const sorted = sortCityLinksByAzimuth(terrestrialLinks, new Uint32Array([0, 3, 3, 2]));
+	it('falls back to the provided alpha when edge alphas are missing', () => {
+		const annualConeSamples = {
+			cityEdgeOffsets: new Uint32Array([0, 2]),
+			cityEdgeCounts: new Uint32Array([2, 0]),
+			edgeDestinationCityIndexes: new Uint32Array(2).fill(0),
+			edgeTransportModeCodes: new Uint32Array(2).fill(1),
+			edgeAzimuthRadians: new Float32Array([0, 1]),
+			edgeAlphaRadians: new Float32Array(0),
+		};
 
-		expect(Array.from(sorted.terrestrialLinks)).toEqual([
-			1.0, 2, 3.0, 3, 5.0, 1,
-			-0.25, 11, 0.5, 10,
-		]);
-		expect(Array.from(sorted.cityLinkRanges)).toEqual([0, 3, 3, 2]);
-	});
+		const links = buildAnnualConeLinks(annualConeSamples, 0.5);
 
-	it('does not mutate the source buffers', () => {
-		const terrestrialLinks = new Float32Array([Math.PI, 1, 0, 2]);
-		const cityLinkRanges = new Uint32Array([0, 2]);
-		const copyLinks = new Float32Array(terrestrialLinks);
-		const copyRanges = new Uint32Array(cityLinkRanges);
-
-		sortCityLinksByAzimuth(terrestrialLinks, cityLinkRanges);
-
-		expect(Array.from(terrestrialLinks)).toEqual(Array.from(copyLinks));
-		expect(Array.from(cityLinkRanges)).toEqual(Array.from(copyRanges));
+		expect(links.terrestrialLinks[1]).toBe(0.5);
+		expect(links.terrestrialLinks[3]).toBe(0.5);
 	});
 
 });

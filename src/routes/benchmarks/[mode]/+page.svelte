@@ -8,13 +8,14 @@
 	let durationTable: any = { rows: [], profiles: [] };
 	let parityTable: any = { rows: [] };
 	let staticTownParity: any[] = [];
+	let gpuAlphaChain: any = null;
 	let progress = { completed: 0, total: 0, percent: 0 };
 	let currentRun: any = null;
 
 	$: mode = $page.params.mode;
 
 	function processReport(r: any) {
-		const stages = ['pipelinePrepareMs', 'alphaPrecomputeMs', 'fusedConesMs', 'finalConesMs', 'totalMs'];
+		const stages = ['pipelinePrepareMs', 'gpuAlphaChainBuildMs', 'alphaPrecomputeMs', 'fusedConesMs', 'finalConesMs', 'totalMs'];
 		const profiles = ['webgl2', 'webgpu', 'cpu'];
 		
 		durationTable = {
@@ -47,6 +48,7 @@
 		};
 
 		staticTownParity = r.staticTownParity ?? [];
+		gpuAlphaChain = r.gpuAlphaChainParity ?? null;
 	}
 
 	async function loadDatasetFiles() {
@@ -228,6 +230,28 @@
                         {/each}
                     </tbody>
                 </table>
+            {/if}
+
+            {#if gpuAlphaChain}
+                <h2>GPU Alpha Chain Parity (production pipeline: ②+④+⑤ vs CPU oracle)</h2>
+                {#each ['webgpu', 'webgl2'] as profile}
+                    {@const p = gpuAlphaChain[profile]}
+                    {#if p}
+                        <h3 style="text-transform: uppercase;">{profile}</h3>
+                        <table border="1" style="border-collapse: collapse; width: 60%; text-align: right;">
+                            <thead><tr><th>Metric</th><th>Value</th></tr></thead>
+                            <tbody>
+                                <tr><th style="text-align: left; padding: 4px;">Phase length (CPU)</th><td style="padding: 4px;">{p.phaseLengthCpu}</td></tr>
+                                <tr><th style="text-align: left; padding: 4px;">Phase length (GPU)</th><td style="padding: 4px;">{p.phaseLengthGpu}</td></tr>
+                                <tr><th style="text-align: left; padding: 4px;">Azimuth mismatches</th><td style="padding: 4px; {p.azimuthMismatches === 0 ? 'color: green' : 'color: red'}">{p.azimuthMismatches}</td></tr>
+                                <tr><th style="text-align: left; padding: 4px;">Alpha mismatches</th><td style="padding: 4px; {p.alphaMismatches === 0 ? 'color: green' : 'color: red'}">{p.alphaMismatches}</td></tr>
+                                <tr><th style="text-align: left; padding: 4px;">Destination mismatches</th><td style="padding: 4px; {p.destMismatches === 0 ? 'color: green' : 'color: red'}">{p.destMismatches}</td></tr>
+                                <tr><th style="text-align: left; padding: 4px;">Max azimuth diff</th><td style="padding: 4px;">{p.maxAzimuthDiff.toExponential(3)}</td></tr>
+                                <tr><th style="text-align: left; padding: 4px;">Max alpha diff</th><td style="padding: 4px;">{p.maxAlphaDiff.toExponential(3)}</td></tr>
+                            </tbody>
+                        </table>
+                    {/if}
+                {/each}
             {/if}
         {/if}
 	{/if}

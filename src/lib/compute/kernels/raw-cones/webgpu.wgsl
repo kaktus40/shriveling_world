@@ -60,76 +60,48 @@ fn select_cone_alpha(city_index: u32, sample_index: u32, azimuth_radians: f32, r
         return road_alpha;
     }
 
-    let end_index = link_offset + link_count;
-    var lower_index = link_offset;
-    var upper_index = end_index;
-    while (lower_index < upper_index) {
-        let middle_index = (lower_index + upper_index) / 2u;
-        if (city_links[middle_index * 2u] < azimuth_radians) {
-            lower_index = middle_index + 1u;
-        } else {
-            upper_index = middle_index;
-        }
-    }
-
-    var next_link_index: u32;
-    if (lower_index < end_index) {
-        next_link_index = lower_index;
-    } else {
-        next_link_index = link_offset;
-    }
-    var prev_link_index: u32;
-    if (lower_index > link_offset) {
-        prev_link_index = lower_index - 1u;
-    } else {
-        prev_link_index = end_index - 1u;
-    }
-    if (city_links[next_link_index * 2u] == azimuth_radians) {
-        prev_link_index = next_link_index;
-    } else {
-        while (prev_link_index > link_offset
-            && city_links[prev_link_index * 2u] == city_links[(prev_link_index - 1u) * 2u]) {
-            prev_link_index -= 1u;
-        }
-    }
-
-    let prev_azimuth = city_links[prev_link_index * 2u];
-    let prev_alpha = city_links[prev_link_index * 2u + 1u];
-    let next_azimuth = city_links[next_link_index * 2u];
-    let next_alpha = city_links[next_link_index * 2u + 1u];
-
     var inf_azimuth = azimuth_radians - TWO_PI;
-    var inf_alpha = prev_alpha;
+    var inf_alpha = road_alpha;
     var sup_azimuth = azimuth_radians + TWO_PI;
-    var sup_alpha = next_alpha;
+    var sup_alpha = road_alpha;
     var delta_inf = TWO_PI;
     var delta_sup = TWO_PI;
 
-    let prev_distance = positive_mod(azimuth_radians - prev_azimuth, TWO_PI);
-    if (prev_distance < delta_inf) {
-        delta_inf = prev_distance;
-        inf_azimuth = azimuth_radians - prev_distance;
-        inf_alpha = prev_alpha;
+    for (var k: u32 = 0u; k < link_count; k = k + 1u) {
+        let link_index = link_offset + k;
+        let link_azimuth = city_links[link_index * 2u];
+        let link_alpha = city_links[link_index * 2u + 1u];
+
+        let dist_behind = positive_mod(azimuth_radians - link_azimuth, TWO_PI);
+        if (dist_behind < delta_inf) {
+            delta_inf = dist_behind;
+            inf_azimuth = azimuth_radians - dist_behind;
+            inf_alpha = link_alpha;
+        } else if (dist_behind == delta_inf) {
+            inf_alpha = min(inf_alpha, link_alpha);
+        }
+
+        let dist_ahead = positive_mod(link_azimuth - azimuth_radians, TWO_PI);
+        if (dist_ahead < delta_sup) {
+            delta_sup = dist_ahead;
+            sup_azimuth = azimuth_radians + dist_ahead;
+            sup_alpha = link_alpha;
+        } else if (dist_ahead == delta_sup) {
+            sup_alpha = min(sup_alpha, link_alpha);
+        }
     }
 
-    let next_distance = positive_mod(next_azimuth - azimuth_radians, TWO_PI);
-    if (next_distance < delta_sup) {
-        delta_sup = next_distance;
-        sup_azimuth = azimuth_radians + next_distance;
-        sup_alpha = next_alpha;
+    if (delta_inf > attenuation_radians) {
+        inf_azimuth = azimuth_radians - attenuation_radians;
+        inf_alpha = road_alpha;
+    }
+    if (delta_sup > attenuation_radians) {
+        sup_azimuth = azimuth_radians + attenuation_radians;
+        sup_alpha = road_alpha;
     }
 
-	if (delta_inf > attenuation_radians) {
-		inf_azimuth = azimuth_radians - attenuation_radians;
-		inf_alpha = road_alpha;
-	}
-	if (delta_sup > attenuation_radians) {
-		sup_azimuth = azimuth_radians + attenuation_radians;
-		sup_alpha = road_alpha;
-	}
-
-	let t = clamp((azimuth_radians - inf_azimuth) / max(sup_azimuth - inf_azimuth, 1e-6), 0.0, 1.0);
-	return inf_alpha + smoothstep01(t) * (sup_alpha - inf_alpha);
+    let t = clamp((azimuth_radians - inf_azimuth) / max(sup_azimuth - inf_azimuth, 1e-6), 0.0, 1.0);
+    return inf_alpha + smoothstep01(t) * (sup_alpha - inf_alpha);
 }
 
 @compute @workgroup_size(64, 1, 1)

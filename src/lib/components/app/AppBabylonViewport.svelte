@@ -318,11 +318,30 @@ pipelineEventBus.on((event) => {
 			return;
 		}
 		requestIdleCallback(() => {
-			try {
-				void engineRegistry.obtain(secondary, secondaryCanvas).catch(() => undefined);
-			} catch {
-				/* warm-up is optional */
-			}
+			void (async () => {
+				try {
+					const runtime = getProfileRuntime(secondary);
+					const handle = runtime.engineHandle ?? (await engineRegistry.obtain(secondary, secondaryCanvas));
+					runtime.engineHandle = handle;
+					runtime.engine = handle.engine;
+					if (secondary === 'webgpu') {
+						if (!runtime.coneGpuEngine) {
+							runtime.coneGpuEngine = new WebGpuConeGpuEngine(handle.engine as import('@babylonjs/core/Engines/webgpuEngine').WebGPUEngine);
+							void prewarmConeGpuEngine(runtime.coneGpuEngine);
+						}
+					} else {
+						if (!runtime.webgl2Context) {
+							runtime.webgl2Context = secondaryCanvas.getContext('webgl2', { antialias: true, alpha: true, stencil: true, preserveDrawingBuffer: true }) as WebGL2RenderingContext | null;
+						}
+						if (!runtime.coneGpuEngine && runtime.webgl2Context) {
+							runtime.coneGpuEngine = new WebGl2ConeGpuEngine(handle.engine, runtime.webgl2Context);
+							void prewarmConeGpuEngine(runtime.coneGpuEngine);
+						}
+					}
+				} catch {
+					/* warm-up is optional */
+				}
+			})();
 		}, { timeout: 3000 });
 	}
 

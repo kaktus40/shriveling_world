@@ -149,7 +149,7 @@ export function computeFusedConesFromGpuBuffers(options: FusedConesGpuBufferOpti
 		const sampleIndex = rayIndex % azimuthSampleCount;
 		const azimuth = azimuths[sampleIndex] ?? 0;
 		const alpha = selectConeAlphaRadians({
-			sortedLinks: cityLinks,
+			links: cityLinks,
 			cityLinkRanges,
 			cityIndex,
 			sampleIndex,
@@ -481,7 +481,7 @@ export interface FusedConesReferenceOptions {
 	readonly azimuthSampleCount: number;
 }
 
-export interface SortedCityLinks {
+export interface ConeLinks {
 	readonly terrestrialLinks: Float32Array;
 	readonly cityLinkRanges: Uint32Array;
 }
@@ -522,40 +522,18 @@ function edgeIsActive(edge: FusedConesReferenceEdge, year: number): boolean {
 	return true;
 }
 
-interface CityLinkEntry {
-	azimuth: number;
-	alpha: number;
-}
-
-/** Equal azimuths keep a single link with the minimum alpha (fastest transport speed). */
-function compactEqualAzimuths(links: CityLinkEntry[]): void {
-	let keptCount = 0;
-	for (let cursor = 0; cursor < links.length; ) {
-		const entry = links[cursor] ?? { azimuth: 0, alpha: 0 };
-		let minAlpha = entry.alpha;
-		cursor += 1;
-		while (cursor < links.length && (links[cursor]?.azimuth ?? 0) === entry.azimuth) {
-			minAlpha = Math.min(minAlpha, links[cursor]?.alpha ?? 0);
-			cursor += 1;
-		}
-		links[keptCount] = { azimuth: entry.azimuth, alpha: minAlpha };
-		keptCount += 1;
-	}
-	links.length = keptCount;
-}
-
 /**
- * Rebuilds the annual per-city ordered (azimuth, alpha) dictionary from the
- * terrestrial active edges of the year, mirroring the production pipeline
+ * Rebuilds the annual per-city (azimuth, alpha) dictionary from the terrestrial
+ * active edges of the year, mirroring the production pipeline
  * (`collectAnnualTransportEdgeSamples` + `buildAnnualEdgeConeSamples` +
- * `buildAnnualSortedConeLinks`): one link per stored edge, origin -> destination
- * only, equal azimuths deduplicated keeping the fastest speed (minimum alpha),
- * edge order preserved within each city before the stable azimuth sort. The
- * speed -> alpha conversion must equal `yearlyData.modeAlphas` (same
+ * `buildAnnualConeLinks`): one link per stored edge, origin -> destination
+ * only, edge order preserved within each city (no sort/dedup — the
+ * `selectConeAlphaRadians` linear scan keeps the minimum alpha on equal azimuths).
+ * The speed -> alpha conversion must equal `yearlyData.modeAlphas` (same
  * `computeTransportAlpha(maxSpeed, speed)`).
  */
-export function buildAnnualLinks(options: FusedConesReferenceOptions, cityCount: number): SortedCityLinks {
-	const cityLinksByCity: CityLinkEntry[][] = Array.from({ length: cityCount }, () => []);
+export function buildAnnualLinks(options: FusedConesReferenceOptions, cityCount: number): ConeLinks {
+	const cityLinksByCity: { azimuth: number; alpha: number }[][] = Array.from({ length: cityCount }, () => []);
 
 	for (const edge of options.annualEdges) {
 		if (!edgeIsActive(edge, options.year)) {
@@ -577,10 +555,6 @@ export function buildAnnualLinks(options: FusedConesReferenceOptions, cityCount:
 		links.push({ azimuth: f32(forward.forwardAzimuthRadians), alpha });
 	}
 
-	for (const links of cityLinksByCity) {
-		links.sort((left, right) => left.azimuth - right.azimuth);
-		compactEqualAzimuths(links);
-	}
 	const totalLinkCount = cityLinksByCity.reduce((total, links) => total + links.length, 0);
 	const terrestrialLinks = new Float32Array(totalLinkCount * 2);
 	const cityLinkRanges = new Uint32Array(cityCount * 2);

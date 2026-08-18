@@ -11,6 +11,11 @@ export const WGPU_CONTRACTS = {
     uniforms: 1,
     city_matrices: 2,
   },
+  PAIRWISE_TABLE: {
+    city_lon_lat: 0,
+    uniforms: 1,
+    pair_table: 2,
+  },
   RAW_CONES: {
     uniforms: 0,
     city_matrices: 1,
@@ -43,5 +48,26 @@ export const WGPU_CONTRACTS = {
     input_vertices: 0,
     uniforms: 1,
     output_vertices: 2,
-  }
+  },
+  NEIGHBOR_EXTRACTION: {
+    pair_table: 0,
+    uniforms: 1,
+    sector_overlap_candidates: 2,
+    sector_overlap_candidate_counts: 3,
+    max_distance_bits: 4,
+  },
+  ATLAS_EXTRACTION: {
+    pair_table: 0,
+    edge_pair_indexes: 1,
+    uniforms: 2,
+    atlas_extracted: 3,
+  },
+  EDGE_ALPHA_PHASE: {
+    uniforms: 0,
+    records: 1,
+    mode_dense_indexes: 2,
+    mode_alpha_table: 3,
+    years: 4,
+    phase_values: 5,
+  },
 } as const;

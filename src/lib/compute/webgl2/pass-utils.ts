@@ -234,18 +234,26 @@ export function createWebGl2Texture2D(
 	type: number,
 	data: ArrayBufferView,
 ): WebGLTexture {
+	const savedActiveUnit = gl.getParameter(gl.ACTIVE_TEXTURE);
 	const texture = gl.createTexture();
 	if (!texture) {
 		throw new Error('WebGL2 texture allocation failed');
 	}
+	gl.activeTexture(gl.TEXTURE7);
 	gl.bindTexture(gl.TEXTURE_2D, texture);
 	gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+	gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
+	gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
+	gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0);
+	gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 0);
+	gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 0);
 	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
 	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
 	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
 	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 	gl.texImage2D(gl.TEXTURE_2D, 0, internalFormat, width, height, 0, format, type, data);
 	gl.bindTexture(gl.TEXTURE_2D, null);
+	gl.activeTexture(savedActiveUnit);
 	return texture;
 }
 
@@ -302,6 +310,22 @@ export function readBackWebGl2Float32Texture(
 	gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
 	gl.readBuffer(gl.COLOR_ATTACHMENT0 + attachmentIndex);
 	gl.readPixels(0, 0, width, height, gl.RGBA, gl.FLOAT, result);
+	gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+	return result;
+}
+
+/** Reads back a float RG texture attached to a framebuffer (two channels per texel). */
+export function readBackWebGl2Float32TextureRG(
+	gl: WebGL2RenderingContext,
+	framebuffer: WebGLFramebuffer,
+	attachmentIndex: number,
+	width: number,
+	height: number,
+): Float32Array {
+	const result = new Float32Array(width * height * 2);
+	gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+	gl.readBuffer(gl.COLOR_ATTACHMENT0 + attachmentIndex);
+	gl.readPixels(0, 0, width, height, gl.RG, gl.FLOAT, result);
 	gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 	return result;
 }

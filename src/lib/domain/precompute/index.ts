@@ -4,4 +4,7 @@ export * from './annual-transport-edge-scan';
 export * from './origin-link-buffers';
 export * from './yearly-edge-samples';
 export * from './static-town-pair-metrics';
+export * from './edge-alpha-atlas';
+export * from './build-edge-alpha-atlas';
+export * from './edge-alpha-phase';
 export * from './types';

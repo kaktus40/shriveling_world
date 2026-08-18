@@ -106,6 +106,7 @@ superseded by Next Tickets.
    - ⛔ **B3 (cache bind groups WebGPU)** — **rejeté avec rationale** : le cache est déjà natif dans Babylon (`WebGPUComputeContext._bindGroups` reconstruits seulement si l'instance des objets liés change) ; notre backend rebinde des instances stables → 0 `createBindGroup` par frame et par année en production (Lot AA).
    - ⏳ **Purge legacy** — `setupRawConesCache`/`dispatchRawCones`/`dispatchConeIntersections` si non utilisés après B4 (Lot AA).
 5. P2 - Doc convergence. ✅ Done — audit complet de `docs/` ; `improvement-paths.md` réécrit en rapport historique (tracks 1–7 livrés, références CPU purgées, validation gates alignées sur les benchmarks actuels) ; `todo-conformity-cartography.md` convergé (un seul écart documentaire : couverture e2e des erreurs de compilation/readback shader) ; `mapping-report.md` marqué historique avec gaps clos ; `lots/README.md` et `reports/README.md` alignés ; statuts/checklists des lots R, U, V, W, X, Z corrigés (tous clos).
+6. P2 - GPU alpha chain (plan E0-E7). ⏳ En cours — étude CPU vs GPU documentée dans [`docs/project/gpu-alpha-chain-study.md`](gpu-alpha-chain-study.md). Les 4 kernels GPU (pairwise table, extraction-voisins, extraction-atlas, AlphaPrecomputeBatched) sont implémentés et testés. Le câblage dans le pipeline de production reste à faire (E0-E7). Décisions validées : chaîne GPU complète, soumission unique, cityMatrices supprimé, nommage `AlphaPrecomputeBatched`.
 
 Known defects to fix before extending (see Lot 0):
 
@@ -165,6 +166,16 @@ the objective is reactivity, not backend symmetry. The only thing that must
 stay symmetric across profiles is the replay boundary: a given interaction must
 re-enter at the same logical stage regardless of the active profile, and
 Babylon must receive updated geometry within the same frame budget.
+
+## Pairwise Table Memory Limit And Fallback
+
+The GPU pairwise table (`PairwiseTable[origin × destination] = { azimuthBits: u16, distance: f32 }`, 8 bytes per pair) is bounded by a **256 MB budget** (user decision, 2026-08-14). With `n` cities, the full table in a single pass requires `8 × n²` bytes, so a single dispatch is possible only while `n ≤ ~5700`:
+
+- **`8 × n² ≤ 256 MB`** → one dispatch, full table.
+- **`8 × n² > 256 MB`** → **fallback by origin blocks**: split origins into blocks of `B = floor(256 MB / (8 × n))` cities; one dispatch per block (same kernel, table offsets per block); the extraction shaders (neighbors, alpha atlas) are unchanged since they read per-city rows. Cost: `ceil(n / B)` dispatches instead of one.
+- **Extreme datasets (e.g. World_1M, n = 1M)** → even blocked, ~8 MB per origin-row and ~1M blocks is **impracticable**: last-resort fallback is the **CPU O(E) edge-driven build** (~2 ms once per dataset, outside the annual bottleneck), with the limit documented and the choice made explicit at dataset preparation.
+
+The table is **destroyed after the extraction shaders run** (GPU memory released); only the atlas and the phase output persist in the dataset-scoped cache. The curves atlas study (theta = distanceRadians) may reuse the same table row data before destruction.
 
 ## Rebuild Phases
 
