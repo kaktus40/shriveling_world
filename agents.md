@@ -477,3 +477,77 @@ WebGL2 plus rapide pour la GPU alpha chain (fragment shader < compute sur ce dat
 - GPU alpha chain parity WebGL2 : **0 mismatches** ✅
 - GPU alpha chain parity WebGPU : **0 mismatches** ✅
 - Divergences webgl2-vs-webgpu cones : MaxAbs 0.5, 787-939 mismatches → attendu (FMA divergence pré-existante, verdict section 9)
+
+## 19. Roadmap d'optimisations GPU alpha chain (planifiée, pas encore implémentée)
+
+### 19.1 Constats
+- WebGL2 : 279 ms (4000 villes), 9 ms (20 villes) → dominant = readback 10×RGBA32F + assemblePhaseOutput (3 passes)
+- WebGPU : 458 ms (4000 villes), 179 ms (20 villes) → dominant = 3 dispatches séparés + 128 MB buffer intermédiaire + overhead
+- WebGPU sur 20 villes est 20× plus lent que WebGL2 → overhead dominant (14 createBuffer, 2 pipeline compilations, 2 readbacks, 2 syncs)
+
+### 19.2 Optimisations planifiées
+
+#### 🔴 Haute priorité
+
+**O1 — Fusionner pairwise + atlas + edge-alpha-phase en un seul dispatch WebGPU**
+- Fichiers : `gpu-alpha-pipeline.ts:106-194` (`runPairwiseAndExtractAtlasWebGpu`), `edge-alpha-phase/webgpu.wgsl`, `edge-alpha-phase-runtime.ts` (`runEdgeAlphaPhaseWebGpu`)
+- Actuellement : 3 dispatches séparés, buffer intermédiaire pairwise table (16M × 8 bytes = 128 MB), 2 readbacks
+- Proposition : un seul kernel WGSL qui prend `city_lon_lat[]`, `edge_pair_indexes[]`, `mode_alpha_table` et écrit `phase_values[]` directement. Pour chaque (year, edge) : decode origin/dest → calcule azimuthBits inline (même trig que pairwise shader) → lookup alpha → écrit le résultat.
+- Élimine : pairwise table buffer, pairwise dispatch, atlas dispatch, atlas readback, `onSubmittedWorkDone` intermédiaire
+- **Gain estimé : -150-250 ms (4000 villes) / -100-150 ms (20 villes)**
+- Note : le shader pairwise actuel est dans `pairwise-table/webgpu.wgsl` (lignes 10-50), le shader atlas est dans `atlas-extraction/webgpu.wgsl` (lignes 11-21). Leur code trig est copiable dans le kernel fusionné.
+
+**O2 — Supprimer les `onSubmittedWorkDone()` redondants**
+- `gpu-alpha-pipeline.ts:144` : sync entre pairwise et atlas → inutile si même command encoder
+- `edge-alpha-phase-runtime.ts:226` : sync avant readback → inutile (`mapAsync` attend déjà le GPU)
+- **Gain : -10-30 ms par sync supprimée**
+
+**O3 — Un seul command encoder pour pairwise + atlas (si non fusionné en O1)**
+- `gpu-alpha-pipeline.ts:137, 167` : deux encoders séparés → un seul avec 2 compute passes + 1 submit
+- **Gain : -2-5 ms**
+
+#### 🟡 Moyenne priorité
+
+**O4 — WebGL2 : passer de RGBA32F à RG32F pour l'output edge-alpha-phase**
+- Le shader écrit `vec4(azimuth, alpha, ...)` mais seuls R et G sont lus (`edge-alpha-phase-runtime.ts:346-347`)
+- Fichiers : `webgl2.vert:47` (changement `outPhase = vec2(…)`), `edge-alpha-phase-runtime.ts:327` (format `gl.RG32F`), `pass-utils.ts` (utiliser `readBackWebGl2Float32TextureRG` au lieu de `readBackWebGl2Float32Texture`)
+- Double le bandwidth de readback → 130 MB → 65 MB pour 10 tiles
+- **Gain : -50-70 ms**
+
+**O5 — Optimiser `assemblePhaseOutput` (3 passes → 1)**
+- `edge-alpha-phase-runtime.ts:69-153` : 3 boucles séparées sur yearCount × totalEdges = 24M itérations
+- Fusionner en une seule passe qui compte et écrit simultanément, ou utiliser un GPU prefix-sum
+- **Gain : -40-60 ms**
+
+**O6 — `computeDynamicTownPrecompute` ne calculer que l'année demandée**
+- `dynamic-town.ts:75-91` : précalcule toutes les années, n'en utilise qu'une
+- Ajouter un paramètre optionnel `yearFilter`
+- **Gain : -50-100 ms** (hors GPU alpha chain, impacte le step "Alpha precompute" = 168 ms)
+
+#### 🟢 Basse priorité
+
+**O7 — `queue.writeBuffer()` au lieu de `mappedAtCreation`**
+- Remplacer `createBuffer({mappedAtCreation:true}) + getMappedRange().set() + unmap()` par `createBuffer() + queue.writeBuffer()`
+- Fichiers : `edge-alpha-phase-runtime.ts:40-52`, `gpu-alpha-pipeline.ts:57-69`
+- **Gain : -1-5 ms**
+
+**O8 — Math.floor → | 0 dans les boucles hot de assemblePhaseOutput**
+- `edge-alpha-phase-runtime.ts:114, 117, 131`
+- **Gain : micro-optimisation**
+
+### 19.3 Impact estimé post-optimisations
+
+| | WebGL2 4000 villes | WebGPU 4000 villes | WebGPU 20 villes |
+|---|---|---|---|
+| GPU alpha chain actuel | 279 ms | 458 ms | 179 ms |
+| Après O1+O2+O3 | — | **~200 ms** | **~30 ms** |
+| Après O4+O5 | **~150 ms** | — | — |
+| Après O6 | **~100 ms** (precompute) | **~100 ms** (precompute) | — |
+| **Total GPU alpha chain** | **~150 ms** (-129) | **~200 ms** (-258) | **~30 ms** (-149) |
+
+### 19.4 Principe d'exécution
+1. Commencer par O1 (fusion kernel) — impact max, prouve le concept
+2. Puis O2+O3 (nettoyage syncs) — quick wins
+3. Puis O4+O5 (WebGL2 optimisations) — parallèle possible
+4. Puis O6 (dynamic town yearFilter) — indépendant du GPU
+5. O7+O8 en dernier si besoin
