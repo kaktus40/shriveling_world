@@ -551,3 +551,185 @@ WebGL2 plus rapide pour la GPU alpha chain (fragment shader < compute sur ce dat
 3. Puis O4+O5 (WebGL2 optimisations) — parallèle possible
 4. Puis O6 (dynamic town yearFilter) — indépendant du GPU
 5. O7+O8 en dernier si besoin
+
+## 20. Plan — Éliminer alphaPrecompute + aligner WebGPU sur WebGL2
+
+### 20.1 Problème
+
+Le benchmark et la production ont deux chemins asynchrones :
+
+**WebGL2 (correct)** :
+```
+buildEdgeAlphaAtlas (CPU) → runEdgeAlphaPhase (GPU, atlas CPU) → GpuAlphaChainResult
+```
+
+**WebGPU (actuel, surcoût inutile)** :
+```
+buildEdgeAlphaAtlas (CPU)
+  → runPairwiseAndExtractAtlasWebGpu (GPU, ②+④, 128 MB buffer intermédiaire)
+  → readback azimuths GPU → updateAtlasAzimuthFromGpu (patche CPU)
+  → runEdgeAlphaPhaseWebGpu (GPU, atlas patché)
+  → GpuAlphaChainResult
+```
+
+Le chemin WebGPU recalcule les azimuths sur GPU juste pour remplacer la trig CPU — or la parité est déjà prouvée (0 mismatches, maxAbs 4.77e-7). Les étapes ②+④ sont du travail mort.
+
+De plus, le benchmark mesure `alphaPrecomputeMs` séparément, qui contient :
+- `getEdgeAlphaPhase(profile)` — lookup cache (gratuit)
+- `buildAnnualConeSamplesFromPhase` — tranche annuelle du batch (nécessaire, ~1 ms)
+- `buildAnnualCurveSamplesForPreparedDataset` — courbes aériennes (CPU trig)
+- `computeDynamicTownPrecompute` — recalcule **toutes** les années, n'en utilise qu'une
+
+### 20.2 Objectifs
+
+1. **WebGPU = WebGL2** : passer directement l'atlas CPU au kernel ⑤, supprimer pairwise+atlas+readback
+2. **Supprimer `alphaPrecomputeMs`** : absorber les sous-étapes dans les timings existants
+3. **Chaîne de production unifiée** : `GPU alpha chain → Fused cones` sans étape CPU intermédiaire
+
+### 20.3 Changements
+
+#### A — Aligner WebGPU sur WebGL2 (gpu-alpha-pipeline.ts)
+
+**Fichier** : `src/lib/domain/pipeline/gpu-alpha-pipeline.ts`
+
+`computeGpuAlphaChainWebGpu` (lignes 216-241) doit devenir :
+```typescript
+async function computeGpuAlphaChainWebGpu(
+    gpuEngine: ConeGpuEngine,
+    preparedDataset: ConePreparedDataset,
+    atlas: EdgeAlphaAtlas,
+    timeline: ScientificDatasetTimeline,
+): Promise<GpuAlphaChainResult> {
+    const device = await extractWebGpuDevice(gpuEngine);
+    const modeTable = buildModeAlphaTable(timeline, atlas.modes);
+    const inputs: EdgeAlphaPhaseInputs = { atlas, modeAlphaTable: modeTable, timeline };
+    const phasePrepared = await prepareEdgeAlphaPhaseWebGpu(device);
+    try {
+        const phase = await runEdgeAlphaPhaseWebGpu(device, phasePrepared, inputs);
+        return { atlas, modeTable, phase };
+    } finally {
+        disposeEdgeAlphaPhaseWebGpu(phasePrepared);
+    }
+}
+```
+
+Ce qui est supprimé :
+- `runPairwiseAndExtractAtlasWebGpu(...)` — entièrement
+- `updateAtlasAzimuthFromGpu(...)` — entièrement
+- `pairwiseResult.pairTableBuffer.destroy()` — entièrement
+- Les imports de `preparePairwiseTableWebGpu`, `prepareAtlasExtractionWebGpu`, `runPairwiseAndExtractAtlasWebGpu`, `updateAtlasAzimuthFromGpu`
+
+**Impact attendu** : WebGPU alpha chain passe de 217-873 ms à ~20-40 ms (identique à WebGL2).
+
+**Justification** : `runEdgeAlphaPhaseWebGpu` (edge-alpha-phase-runtime.ts:169) est agnostique sur la source des azimuths. Il lit `atlas.records[edgeIndex*3+1]` — que ce soit du CPU ou du GPU, le résultat est identique (0 mismatches prouvés).
+
+**Fonctionnalité à conserver** : `runPairwiseAndExtractAtlasWebGpu` et `updateAtlasAzimuthFromGpu` restent dans le codebase comme utilitaires (non supprimés), au cas où on voudrait réactiver le calcul azimuth GPU plus tard. Mais elles ne sont plus appelées dans le pipeline.
+
+#### B — Supprimer alphaPrecomputeMs des benchmarks (phase2-engine.ts)
+
+**Fichier** : `src/lib/benchmarks/phase2-engine.ts`
+
+Le bloc `alphaPrecomputeMs` (lignes 317-326) contient 4 opérations. Réaffectation :
+
+| Opération | Avant | Après | Justification |
+|---|---|---|---|
+| `getEdgeAlphaPhase(profile)` | alphaPrecompute | supprimé (déjà dans gpuAlphaChainBuildMs) | Le GPU alpha chain EST le step qui produit cette donnée |
+| `buildAnnualConeSamplesFromPhase(...)` | alphaPrecompute | **fusedConesMs** | C'est l'assembly des données d'entrée des cônes, pas un précalcul alpha |
+| `buildAnnualCurveSamplesForPreparedDataset(...)` | alphaPrecompute | **pipelinePrepareMs** | C'est de la préparation de données (courbes aériennes), pas du alpha |
+| `computeDynamicTownPrecompute(...)` | alphaPrecompute | **pipelinePrepareMs** | C'est de la préparation de topologie, pas du alpha |
+
+**Changements concrets dans `runProfile`** :
+
+```typescript
+// ── Pipeline prepare (absorbe curves + dynamicTown) ──
+const pipelinePrepareStartedAt = performance.now();
+await engine.prepareFusedCones(cityCount, args.azimuthSampleCount, args.neighborLimit, ...);
+await engine.prepareFinalCones(cityCount, args.azimuthSampleCount);
+const yearIndex = preparedDataset.yearValues.indexOf(year);
+const curves = buildAnnualCurveSamplesForPreparedDataset(preparedDatasetWithTimeline, staticTown, year);
+const dynamicTown = computeDynamicTownPrecompute(preparedDataset, staticTown, timeline).get(year);
+timings.pipelinePrepareMs = Math.round(performance.now() - pipelinePrepareStartedAt);
+
+// ── GPU alpha chain (déjà mesuré avant la boucle) ──
+// timings.gpuAlphaChainBuildMs déjà défini
+
+// ── Fused cones (absorbe buildAnnualConeSamplesFromPhase) ──
+const fusedStartedAt = performance.now();
+const { atlas, phase } = getEdgeAlphaPhase(profile);
+const cones = buildAnnualConeSamplesFromPhase(atlas, phase, yearIndex, cityCount);
+const fusedOutput = await engine.dispatchFusedCones(
+    staticTown, dynamicTown, coneLengthMeters,
+    cones,
+    args.attenuationRadians,
+    { mode: 'readback' }
+);
+timings.fusedConesMs = Math.round(performance.now() - fusedStartedAt);
+```
+
+**Supprimé** : le champ `alphaPrecomputeMs` des timings, la mesure, et la variable `timings.alphaPrecomputeMs`.
+
+#### C — Optimiser computeDynamicTownPrecompute (dynamic-town.ts)
+
+**Fichier** : `src/lib/domain/precompute/dynamic-town.ts`
+
+`computeDynamicTownPrecompute` (lignes 75-91) calcule TOUTES les années. Optimisations :
+
+1. **Cache la topologie** : `buildDynamicTownTopology` est dataset-invariant, la calculer une seule fois (cache module-level ou paramètre optionnel).
+2. **Filtrer par année** : ajouter un paramètre optionnel `yearFilter?: number` qui ne calcule que l'année demandée.
+
+```typescript
+export function computeDynamicTownPrecompute(
+    preparedDataset: PreparedDataset,
+    staticTown: StaticTownPrecompute,
+    timeline: ScientificDatasetTimeline,
+    yearFilter?: number,
+): AnnualDynamicTownPrecompute {
+    const topology = buildDynamicTownTopology(preparedDataset, staticTown);
+    const annualDynamicTown: Map<number, DynamicTownPrecompute> = new Map();
+    const years = yearFilter ? [yearFilter] : timeline.years;
+    for (const year of years) {
+        // ... même logique
+    }
+    return annualDynamicTown;
+}
+```
+
+**Impact** : pour un appel avec `yearFilter=2000`, calcule 1 année au lieu de 50 → ~50× plus rapide sur cette étape.
+
+#### D — Nettoyer les imports et types
+
+- `phase2-engine.ts` : supprimer les imports devenus inutiles dans `runProfile`
+- Vérifier que `alphaPrecomputeMs` n'est référencé nulle part dans les rapports de synthèse (`synthesize-benchmarks.mjs`)
+- Vérifier que le rapport de synthèse (`scripts/synthesize-benchmarks.mjs`) ne formate plus `alphaPrecomputeMs`
+
+### 20.4 Fichiers touchés
+
+| Fichier | Changement |
+|---|---|
+| `src/lib/domain/pipeline/gpu-alpha-pipeline.ts` | Simplifier `computeGpuAlphaChainWebGpu` (supprimer lignes 225-239) |
+| `src/lib/benchmarks/phase2-engine.ts` | Réaffecter les opérations d'alphaPrecompute, supprimer le timing |
+| `src/lib/domain/precompute/dynamic-town.ts` | Ajouter `yearFilter` + cache topologie |
+| `scripts/synthesize-benchmarks.mjs` | Supprimer `alphaPrecomputeMs` du rapport si présent |
+| `src/routes/benchmarks/[mode]/+page.svelte` | Supprimer l'affichage `alphaPrecomputeMs` si présent |
+
+### 20.5 Vérifications post-implémentation
+
+1. `svelte-check` : 0 erreurs
+2. `npx vitest run tests/unit` : tous les tests passent
+3. `npm run benchmark:all` :
+   - GPU alpha chain parity : 0 mismatches pour WebGL2 ET WebGPU
+   - WebGPU alpha chain < WebGL2 alpha chain (ou égal)
+   - `alphaPrecomputeMs` n'apparaît plus dans le rapport
+   - Le timing "fused cones" absorbe `buildAnnualConeSamplesFromPhase`
+   - Le timing "pipeline prepare" absorbe curves + dynamicTown
+
+### 20.6 Impact estimé
+
+| Métrique | Avant | Après |
+|---|---|---|
+| WebGPU alpha chain (4000 villes) | 873 ms | **~30 ms** (97% ↓) |
+| WebGPU alpha chain (20 villes) | 217 ms | **~20 ms** (91% ↓) |
+| WebGL2 alpha chain (4000 villes) | 344 ms | 344 ms (inchangé) |
+| Alpha precompute (4000 villes) | 255 ms | **0 ms** (supprimé) |
+| Total benchmark (4000 villes, WebGPU) | 1334 ms | **~500 ms** (63% ↓) |
+| Total benchmark (4000 villes, WebGL2) | 923 ms | **~700 ms** (24% ↓) |
