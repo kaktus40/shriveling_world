@@ -733,3 +733,78 @@ export function computeDynamicTownPrecompute(
 | Alpha precompute (4000 villes) | 255 ms | **0 ms** (supprimé) |
 | Total benchmark (4000 villes, WebGPU) | 1334 ms | **~500 ms** (63% ↓) |
 | Total benchmark (4000 villes, WebGL2) | 923 ms | **~700 ms** (24% ↓) |
+
+## 21. Todolist de suivi (session 2026-08-19)
+
+### Dépendances
+```
+T1 (Plan 20) ──┬── T2 (O4-O8 optimisations)
+                ├── T4 (TF → textures)
+                ├── T5 (atlas courbes)
+                ├── T6 (final validation)
+                └── T7 (renommage)
+
+T3 (timestamp-query)  ← indépendant
+T8 (bidirectional)    ← indépendant
+T9 (e2e coverage)     ← indépendant
+
+T10 (multi-year)  ← après T1
+T11 (native VB)   ← après T10
+```
+
+### 🔴 Haute priorité
+
+- [ ] **T1 — Plan 20 : éliminer alphaPrecompute + aligner WebGPU sur WebGL2**
+  - Fichiers : `gpu-alpha-pipeline.ts`, `phase2-engine.ts`, `dynamic-town.ts`, `synthesize-benchmarks.mjs`, `+page.svelte`
+  - Impact : WebGPU alpha chain 873 ms → ~30 ms, total benchmark −63%
+  - Détail : section 20 de agents.md
+
+- [ ] **T2 — Optimisations GPU alpha chain (O4-O8)**
+  - O4 : WebGL2 RGBA32F → RG32F (−50-70 ms)
+  - O5 : `assemblePhaseOutput` 3 passes → 1 (−40-60 ms)
+  - O7 : `queue.writeBuffer` au lieu de `mappedAtCreation` (−1-5 ms)
+  - O8 : `Math.floor` → `| 0` dans les boucles hot (micro)
+  - Dépend de T1
+
+### 🟡 Moyenne priorité
+
+- [ ] **T3 — WebGPU timestamp-query (A1)**
+  - Re-tester après upgrade wgpu/Dawn ou sur machine compatible
+  - Statut : A2 WebGL2 livré ✅, A1 WebGPU partiel (timestamps = 0)
+
+- [ ] **T4 — Conversion passes TF → textures WebGL2**
+  - Restent : Tpays (`webgl2-cone.ts`) et courbes (`curve-compute-backend.ts`)
+  - Dépend de T1 (matrices remplacées par chaîne GPU alpha)
+
+- [ ] **T5 — Étude opportunité atlas des courbes**
+  - `distanceRadians` par paire aérienne (invariant dataset)
+  - Todo existant depuis 2026-08-14
+  - Dépend de T1 (table pairwise contient déjà `distanceRadians`)
+
+- [ ] **T6 — Final validation**
+  - `validate-shaders`, build, unit tests, parity re-run + performance sur DISPLAY=:0
+  - Dépend de T1 + T2
+
+### 🟢 Basse priorité
+
+- [ ] **T7 — Renommage cohérence de nommage**
+  - `AnnualEdgeSamples` → `AnnualSamples`, `buildAnnualEdgeSamples` → `buildAnnualSamples`, etc.
+  - Détail : section 15 de agents.md
+  - Dépend de T1 (modifie les mêmes fichiers)
+
+- [ ] **T8 — Quantifier écart sémantique bidirectional**
+  - Oracle CPU tourne en exhaustif même pour les runs GPU bidirectional
+  - Non bloquant (verdict FMA couvre), utile pour la compréhension
+
+- [ ] **T9 — e2e coverage erreurs compilation/readback shader**
+  - Gap documenté dans `todo-conformity-cartography.md:97`
+
+### ⚪ Futur lointain
+
+- [ ] **T10 — Parallélisation multi-années WebGPU**
+  - Un seul dispatch pour N années (amortir frais de préparation)
+  - Dépend de T1
+
+- [ ] **T11 — Optimisation rendu vertex buffers natifs**
+  - Éviter transferts CPU entre années
+  - Dépend de T10
