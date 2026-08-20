@@ -872,9 +872,23 @@ T11 (native VB)   ← après T10
 
 ### ⚪ Futur lointain
 
-- [ ] **T10 — Parallélisation multi-années WebGPU**
-  - Un seul dispatch pour N années (amortir frais de préparation)
-  - Dépend de T12 (pour avoir une baseline WebGPU performante)
+- [ ] **T10 — Parallélisation multi-années WebGPU** (analysé 2026-08-20)
+  - **Constat** : l'architecture actuelle déjà amortit les coûts élevés :
+    - GPU alpha chain : construit une fois pour toutes les années (~213-226ms)
+    - Pipeline prepare : ~46-48ms one-time
+    - Par année variable : courbes CPU ~46-49ms + fused cones GPU 1-5ms + final cones GPU 5-26ms
+  - **Gain potentiel** : éliminer les per-year bind groups / command encoders / buffer updates.
+    Pour N=3 ans, gain estimé < 10ms (< 5%). Pour N=10+ ans, gain plus significatif.
+  - **Complexité** : nécessite une dimension `year` dans les shaders (fused-cones, final-cones),
+    agrandissement des buffers de sortie (`cityCount × azimuth × yearCount`),
+    et modification de l'interface `dispatchFusedCones(options.yearIndices[])`.
+  - **Conditions de pertinence** :
+    - N > 10 années simultanées
+    - Scénario animation/playback pré-calculé
+    - Final cones WebGPU (21ms/an) devient le goulot à résorber
+  - **Décision** : garder en planification. Pas d'implémentation avant T11 (rendu natif)
+    qui bénéficiera directement d'un buffer multi-années.
+  - Dépend de T12 (baseline WebGPU performante) ✅
 
 - [ ] **T11 — Optimisation rendu vertex buffers natifs**
   - Éviter transferts CPU entre années
