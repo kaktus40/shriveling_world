@@ -257,7 +257,6 @@ interface IntersectionsResources {
 	readonly uniforms: RawStorageBuffer;
 	readonly prepared: boolean;
 	readonly includeDebugMetadata: boolean;
-	readonly stabilityLimit: number;
 	readonly algorithmMode: number;
 	cityCount: number;
 	azimuthSampleCount: number;
@@ -602,17 +601,15 @@ export class WebGpuRawConeEngine implements ConeGpuEngine {
 		cityCount: number,
 		azimuthSampleCount: number,
 		neighborLimit: number,
-		options?: { includeDebugMetadata?: boolean; stabilityLimit?: number; algorithmMode?: number },
+		options?: { includeDebugMetadata?: boolean; algorithmMode?: number },
 	): Promise<void> {
 		const includeDebugMetadata = options?.includeDebugMetadata === true;
-		const stabilityLimit = options?.stabilityLimit ?? 32;
-		const algorithmMode = options?.algorithmMode ?? 0;
+		const algorithmMode = options?.algorithmMode ?? 1;
 		if (
 			this.intersectionsResources
 			&& this.intersectionsResources.cityCount === cityCount
 			&& this.intersectionsResources.azimuthSampleCount === azimuthSampleCount
 			&& this.intersectionsResources.neighborLimit === neighborLimit
-			&& this.intersectionsResources.stabilityLimit === stabilityLimit
 			&& this.intersectionsResources.algorithmMode === algorithmMode
 			&& this.intersectionsResources.includeDebugMetadata === includeDebugMetadata
 		) {
@@ -657,7 +654,6 @@ export class WebGpuRawConeEngine implements ConeGpuEngine {
 			uniforms,
 			prepared: true,
 			includeDebugMetadata,
-			stabilityLimit,
 			algorithmMode,
 			cityCount,
 			azimuthSampleCount,
@@ -770,7 +766,7 @@ export class WebGpuRawConeEngine implements ConeGpuEngine {
 		// ── Pass B: intersections ──
 		inter.matrices.update(staticTown.cityNed2EcefMatrices.subarray(0, cityCount * 16));
 		inter.uniforms.update(
-			buildConeIntersectionUniformBlock(inter.cityCount, inter.azimuthSampleCount, inter.neighborLimit, inter.stabilityLimit, inter.algorithmMode),
+			buildConeIntersectionUniformBlock(inter.cityCount, inter.azimuthSampleCount, inter.neighborLimit, inter.algorithmMode),
 		);
 
 		const isNativeMode = options?.mode !== 'readback';

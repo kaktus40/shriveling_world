@@ -56,8 +56,7 @@ export function buildConeIntersectionUniformBlock(
 	cityCount: number,
 	azimuthSampleCount: number,
 	neighborLimit: number,
-	stabilityLimit: number,
-	algorithmMode: number = 0,
+	algorithmMode: number = 1,
 ): Float32Array {
 	const totalRays = cityCount * azimuthSampleCount;
 	return new Float32Array([
@@ -65,7 +64,7 @@ export function buildConeIntersectionUniformBlock(
 		cityCount,
 		azimuthSampleCount,
 		neighborLimit,
-		stabilityLimit,
+		360,
 		algorithmMode,
 		0,
 		0,

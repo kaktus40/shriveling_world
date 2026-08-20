@@ -100,6 +100,7 @@ export async function computeGpuAlphaChainDirect(
 	preparedDataset: ConePreparedDataset,
 	deviceOrGl: GPUDevice | WebGL2RenderingContext,
 	pairwiseTable?: PairwiseTablePayload,
+	options?: { skipReadback?: boolean },
 ): Promise<GpuAlphaChainResult> {
 	const merged = preparedDataset.scientificDataset;
 	const timeline = preparedDataset.scientificTimeline;
@@ -113,7 +114,7 @@ export async function computeGpuAlphaChainDirect(
 		const phaseInputs: EdgeAlphaPhaseInputs = { atlas, modeAlphaTable: modeTable, timeline };
 		const phasePrepared = await prepareEdgeAlphaPhaseWebGpu(device);
 		try {
-			const result = await runEdgeAlphaPhaseWebGpu(device, phasePrepared, phaseInputs, { gpuResident: true });
+			const result = await runEdgeAlphaPhaseWebGpu(device, phasePrepared, phaseInputs, { gpuResident: true, skipReadback: options?.skipReadback ?? false });
 			return { atlas, modeTable, phase: result.phase, gpuResidentChain: result.gpuResidentChain };
 		} finally {
 			disposeEdgeAlphaPhaseWebGpu(phasePrepared);

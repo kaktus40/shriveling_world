@@ -103,10 +103,9 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
     const gpuAlphaChainBuildMs: Partial<Record<'webgl2' | 'webgpu', number>> = {};
     let gpuAlphaChainMs = 0;
     const preparedDatasetWithTimeline: PreparedDatasetWithTimeline = { ...preparedDataset, scientificTimeline: timeline, scientificDataset: merged };
-    const getEdgeAlphaPhase = (profile?: 'webgl2' | 'webgpu'): { atlas: EdgeAlphaAtlas; phase: EdgeAlphaPhaseOutput } => {
+    const getEdgeAlphaPhase = (profile?: 'webgl2' | 'webgpu'): { atlas: EdgeAlphaAtlas; phase?: EdgeAlphaPhaseOutput } => {
         if (profile && gpuAlphaChainResults[profile]) {
             const r = gpuAlphaChainResults[profile]!;
-            if (!r.phase) throw new Error(`getEdgeAlphaPhase: expected phase data for profile ${profile}`);
             return { atlas: r.atlas, phase: r.phase };
         }
         if (!cachedEdgeAlphaPhase) {
@@ -188,18 +187,19 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
     await getEngine(args.debugWebgpuOnly ? 'webgpu' : 'webgl2');
     args.coneLengths = [cachedStaticTown?.coneLengthMeters > 0 ? cachedStaticTown.coneLengthMeters : 3_000_000];
 
-    // ── Build GPU alpha chain (②+④+⑤) for each GPU profile ──
+    // ── Build GPU alpha chain (⑤ only) for each GPU profile ──
     {
         const profilesToBuild: ('webgl2' | 'webgpu')[] = args.debugWebgpuOnly ? ['webgpu'] : ['webgl2', 'webgpu'];
         for (const profile of profilesToBuild) {
             const tProfile = performance.now();
             try {
+                const needReadback = args.benchmarkMode === 'parity' || profile === 'webgl2';
                 if (profile === 'webgpu') {
                     const { engine } = await getEngine('webgpu');
                     const rawEngine = engine as any;
                     const device: GPUDevice = rawEngine.device?._device ?? rawEngine.device?.device ?? rawEngine._device;
                     if (!device) throw new Error('Cannot extract GPUDevice');
-                    const result = await computeGpuAlphaChainDirect('webgpu', preparedDatasetWithTimeline, device, cachedStaticTown?.pairwiseTable);
+                    const result = await computeGpuAlphaChainDirect('webgpu', preparedDatasetWithTimeline, device, cachedStaticTown?.pairwiseTable, { skipReadback: !needReadback });
                     gpuAlphaChainResults[profile] = result;
                 } else {
                     // Use the engine's own WebGL2 context; save/restore state to avoid conflicts
@@ -237,9 +237,7 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
                 for (const _c of args.coneLengths as number[]) {
                     for (const profile of ['webgl2', 'webgpu'] as const) {
                         if (args.debugWebgpuOnly && profile === 'webgl2') continue;
-                        for (const algorithm of args.algorithmNames as readonly ('bidirectional' | 'exhaustive')[]) {
-                            total += algorithm === 'bidirectional' ? args.stabilityLimits.length : 1;
-                        }
+                        total += 1;
                     }
                     if (isParityBenchmark) total += 1; // run CPU profile (oracle)
                 }
@@ -262,7 +260,7 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
 
     const measureMemory = () => ({ startBytes: memoryNow(), peakBytes: memoryNow(), endBytes: memoryNow(), deltaBytes: 0 });
 
-    const runProfile = async (profile: 'webgl2' | 'webgpu', year: number, coneLengthMeters: number, restrictionMode: string, algorithm: 'bidirectional' | 'exhaustive', stabilityLimit: number) => {
+    const runProfile = async (profile: 'webgl2' | 'webgpu', year: number, coneLengthMeters: number, restrictionMode: string) => {
         const encodedRestrictionMode = encodeFinalConeRestrictionMode(restrictionMode as any);
         const { engine, gl } = await getEngine(profile);
         try {
@@ -311,7 +309,7 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
             const memory = measureMemory();
 
             const pipelinePrepareStartedAt = performance.now();
-            await engine.prepareFusedCones(cityCount, args.azimuthSampleCount, args.neighborLimit, { includeDebugMetadata: true, stabilityLimit, algorithmMode: algorithm === 'exhaustive' ? 1 : 0 });
+            await engine.prepareFusedCones(cityCount, args.azimuthSampleCount, args.neighborLimit, { includeDebugMetadata: true });
             await engine.prepareFinalCones(cityCount, args.azimuthSampleCount);
             const { atlas, phase } = getEdgeAlphaPhase(profile);
             const dynamicTown = computeDynamicTownPrecompute(preparedDataset, staticTown, timeline, year).get(year);
@@ -325,7 +323,7 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
             const fusedStartedAt = performance.now();
             const yearIndex = preparedDataset.yearValues.indexOf(year);
             const gpuResident = profile === 'webgpu' ? gpuAlphaChainResults.webgpu?.gpuResidentChain : undefined;
-            const annualCones = gpuResident ? undefined : buildAnnualConeSamplesFromPhase(atlas, phase, yearIndex, cityCount);
+            const annualCones = gpuResident || !phase ? undefined : buildAnnualConeSamplesFromPhase(atlas, phase, yearIndex, cityCount);
             const fusedOutput = await engine.dispatchFusedCones(
                 staticTown,
                 dynamicTown,
@@ -469,8 +467,8 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
                     coneLengthMeters,
                     restrictionMode: restrictionMode as any,
                     profile,
-                    algorithm,
-                    stabilityLimit,
+                    algorithm: 'exhaustive',
+                    stabilityLimit: 360,
                     stageDurations: timings,
                     fusedConesCount: fusedConesData ? fusedConesData.length : 0,
                     finalGeometryCount: finalOutput.kind === 'float32' ? finalOutput.finalConeGeometry.length : finalOutput.finalConeGeometry.vertexCount,
@@ -491,7 +489,7 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
         }
     };
 
-    const runCpuProfile = async (year: number, coneLengthMeters: number, restrictionMode: string, algorithm: 'bidirectional' | 'exhaustive', stabilityLimit: number) => {
+    const runCpuProfile = async (year: number, coneLengthMeters: number, restrictionMode: string) => {
         const staticTown = cachedStaticTown;
         if (!staticTown) throw new Error('CPU profile requires a prior GPU run to obtain static town data');
         const timings = { pipelinePrepareMs: 0, curvesMs: 0, fusedConesMs: 0, finalConesMs: 0, gpuAlphaChainBuildMs: 0, totalMs: 0 };
@@ -519,21 +517,21 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
         cpuOracleCache.set(`${year}|${coneLengthMeters}`, cpuFusedCones);
 
         return {
-            run: {
-                year,
-                coneLengthMeters,
-                restrictionMode: restrictionMode as any,
-                profile: 'cpu',
-                algorithm,
-                stabilityLimit,
-                stageDurations: timings,
-                fusedConesCount: cpuFusedCones.length,
-                finalGeometryCount: 0,
-                descriptorBuildFloat32Ms: -1,
-                descriptorBuildNativeMs: -1,
-                finalConesNativeMs: -1,
-                cpuOracleMs: timings.fusedConesMs,
-                gpuTimings: { fusedConesGpuMs: -1, finalConesGpuMs: -1 },
+                run: {
+                    year,
+                    coneLengthMeters,
+                    restrictionMode: restrictionMode as any,
+                    profile: 'cpu',
+                    algorithm: 'exhaustive',
+                    stabilityLimit: 360,
+                    stageDurations: timings,
+                    fusedConesCount: cpuFusedCones.length,
+                    finalGeometryCount: 0,
+                    descriptorBuildFloat32Ms: -1,
+                    descriptorBuildNativeMs: -1,
+                    finalConesNativeMs: -1,
+                    cpuOracleMs: timings.fusedConesMs,
+                    gpuTimings: { fusedConesGpuMs: -1, finalConesGpuMs: -1 },
                 memory: { startBytes: 0, peakBytes: 0, endBytes: 0, deltaBytes: 0 },
             },
             fusedCones: cpuFusedCones,
@@ -550,48 +548,34 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
                 const recordsByProfile: any = { webgl2: [], webgpu: [], cpu: [] };
                 for (const profile of ['webgl2', 'webgpu'] as const) {
                     if (args.debugWebgpuOnly && profile === 'webgl2') continue;
-                    for (const algorithm of args.algorithmNames as readonly ('bidirectional' | 'exhaustive')[]) {
-                        if (stopEarly) break;
-                        for (const stabilityLimit of (algorithm === 'bidirectional' ? args.stabilityLimits : [360]) as readonly number[]) {
-                            try {
-                                const { run, fusedCones, finalOutput, cpuFusedCones, cpuTraceInputs } = await runProfile(profile, year, coneLengthMeters, restrictionMode, algorithm, stabilityLimit);
-                                runs.push(run);
-                                emitProgress(); // <--- Heartbeat
-                                recordsByProfile[profile].push({ algorithm, stabilityLimit, restrictionMode, fusedCones, finalOutput, cpuFusedCones, cpuTraceInputs });
-                                if (args.debugMaxRuns > 0 && runs.length >= args.debugMaxRuns) stopEarly = true;
-                            } catch (error) {
-                                const message = error instanceof Error ? (error.stack ?? error.message) : String(error);
-                                skippedErrors.push(`${profile}/${algorithm}/SL${stabilityLimit} @ ${year}: ${message}`);
-                                if (args.debugWebgpuFailures && profile === 'webgpu') throw error;
-                            }
-                            if (stopEarly) break;
-                        }
-                        if (stopEarly) break;
+                    if (stopEarly) break;
+                    try {
+                        const { run, fusedCones, finalOutput, cpuFusedCones, cpuTraceInputs } = await runProfile(profile, year, coneLengthMeters, restrictionMode);
+                        runs.push(run);
+                        emitProgress(); // <--- Heartbeat
+                        recordsByProfile[profile].push({ algorithm: 'exhaustive', stabilityLimit: 360, restrictionMode, fusedCones, finalOutput, cpuFusedCones, cpuTraceInputs });
+                        if (args.debugMaxRuns > 0 && runs.length >= args.debugMaxRuns) stopEarly = true;
+                    } catch (error) {
+                        const message = error instanceof Error ? (error.stack ?? error.message) : String(error);
+                        skippedErrors.push(`${profile}/exhaustive/SL360 @ ${year}: ${message}`);
+                        if (args.debugWebgpuFailures && profile === 'webgpu') throw error;
                     }
+                    if (stopEarly) break;
                 }
 
                 if (args.benchmarkMode === 'parity' && cachedStaticTown) {
                     try {
-                        const { run, fusedCones } = await runCpuProfile(year, coneLengthMeters, restrictionMode, 'bidirectional', 180);
+                        const { run, fusedCones } = await runCpuProfile(year, coneLengthMeters, restrictionMode);
                         runs.push(run);
                         emitProgress(); // <--- Heartbeat
-                        recordsByProfile.cpu.push({ algorithm: 'bidirectional', stabilityLimit: 180, restrictionMode, fusedCones, finalOutput: undefined, cpuFusedCones: fusedCones, cpuTraceInputs: undefined });
+                        recordsByProfile.cpu.push({ algorithm: 'exhaustive', stabilityLimit: 360, restrictionMode, fusedCones, finalOutput: undefined, cpuFusedCones: fusedCones, cpuTraceInputs: undefined });
                     } catch (error) {
                         const message = error instanceof Error ? (error.stack ?? error.message) : String(error);
-                        skippedErrors.push(`cpu/bidirectional/SL180 @ ${year}: ${message}`);
+                        skippedErrors.push(`cpu/exhaustive/SL360 @ ${year}: ${message}`);
                     }
                 }
 
                 if (args.benchmarkMode === 'parity') {
-                    for (const profile of ['webgl2', 'webgpu'] as const) {
-                        const exhaustive = recordsByProfile[profile].find((record: any) => record.algorithm === 'exhaustive' && record.stabilityLimit === 360);
-                        if (!exhaustive) continue;
-                        for (const bidirectional of recordsByProfile[profile].filter((record: any) => record.algorithm === 'bidirectional')) {
-                            comparisons.push({ kind: 'algorithm', stage: 'fused-cones', year, coneLengthMeters, restrictionMode, profile, otherProfile: profile, algorithm: 'bidirectional', otherAlgorithm: 'exhaustive', stabilityLimit: bidirectional.stabilityLimit, otherStabilityLimit: exhaustive.stabilityLimit, stats: helpers.compareNumericArrays(bidirectional.fusedCones, exhaustive.fusedCones) });
-                            comparisons.push({ kind: 'algorithm', stage: 'final-cones', year, coneLengthMeters, restrictionMode, profile, otherProfile: profile, algorithm: 'bidirectional', otherAlgorithm: 'exhaustive', stabilityLimit: bidirectional.stabilityLimit, otherStabilityLimit: exhaustive.stabilityLimit, stats: helpers.compareNumericArrays(bidirectional.finalOutput?.finalConeGeometry, exhaustive.finalOutput?.finalConeGeometry) });
-                        }
-                    }
-
                     for (const profile of ['webgl2', 'webgpu'] as const) {
                         for (const record of recordsByProfile[profile]) {
                             if (!record.cpuFusedCones) continue;
@@ -651,20 +635,18 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
                                     };
                                 }
                             }
-                            comparisons.push({ kind: 'cpu', stage: 'fused-cones', year, coneLengthMeters, restrictionMode, profile: 'cpu', otherProfile: profile, algorithm: record.algorithm, otherAlgorithm: record.algorithm, stabilityLimit: record.stabilityLimit, otherStabilityLimit: record.stabilityLimit, stats, debugParitySample, candidateTrace: (globalThis as any).__coneTrace ?? undefined });
+                            comparisons.push({ kind: 'cpu', stage: 'fused-cones', year, coneLengthMeters, restrictionMode, profile: 'cpu', otherProfile: profile, algorithm: 'exhaustive', otherAlgorithm: 'exhaustive', stabilityLimit: 360, otherStabilityLimit: 360, stats, debugParitySample, candidateTrace: (globalThis as any).__coneTrace ?? undefined });
                         }
                     }
                 }
 
-                for (const algorithm of ['bidirectional', 'exhaustive'] as const) {
-                    const profileLeft = recordsByProfile.webgl2.filter((record: any) => record.algorithm === algorithm);
-                    const profileRight = recordsByProfile.webgpu.filter((record: any) => record.algorithm === algorithm);
-                    for (const leftRecord of profileLeft) {
-                        const rightRecord = profileRight.find((record: any) => record.stabilityLimit === leftRecord.stabilityLimit);
-                        if (!rightRecord) continue;
-                        comparisons.push({ kind: 'profile', stage: 'fused-cones', year, coneLengthMeters, restrictionMode, profile: 'webgl2', otherProfile: 'webgpu', algorithm, otherAlgorithm: algorithm, stabilityLimit: leftRecord.stabilityLimit, otherStabilityLimit: rightRecord.stabilityLimit, stats: compareSharedPrefix(leftRecord.fusedCones, rightRecord.fusedCones) });
-                        comparisons.push({ kind: 'profile', stage: 'final-cones', year, coneLengthMeters, restrictionMode, profile: 'webgl2', otherProfile: 'webgpu', algorithm, otherAlgorithm: algorithm, stabilityLimit: leftRecord.stabilityLimit, otherStabilityLimit: rightRecord.stabilityLimit, stats: compareSharedPrefix(leftRecord.finalOutput?.finalConeGeometry, rightRecord.finalOutput?.finalConeGeometry) });
-                    }
+                const profileLeft = recordsByProfile.webgl2;
+                const profileRight = recordsByProfile.webgpu;
+                for (const leftRecord of profileLeft) {
+                    const rightRecord = profileRight[0];
+                    if (!rightRecord) continue;
+                    comparisons.push({ kind: 'profile', stage: 'fused-cones', year, coneLengthMeters, restrictionMode, profile: 'webgl2', otherProfile: 'webgpu', algorithm: 'exhaustive', otherAlgorithm: 'exhaustive', stabilityLimit: 360, otherStabilityLimit: 360, stats: compareSharedPrefix(leftRecord.fusedCones, rightRecord.fusedCones) });
+                    comparisons.push({ kind: 'profile', stage: 'final-cones', year, coneLengthMeters, restrictionMode, profile: 'webgl2', otherProfile: 'webgpu', algorithm: 'exhaustive', otherAlgorithm: 'exhaustive', stabilityLimit: 360, otherStabilityLimit: 360, stats: compareSharedPrefix(leftRecord.finalOutput?.finalConeGeometry, rightRecord.finalOutput?.finalConeGeometry) });
                 }
             }
         }
@@ -674,6 +656,7 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
     let gpuAlphaChainParity: { webgpu?: { azimuthMismatches: number; alphaMismatches: number; destMismatches: number; maxAzimuthDiff: number; maxAlphaDiff: number; phaseLengthCpu: number; phaseLengthGpu: number }; webgl2?: { azimuthMismatches: number; alphaMismatches: number; destMismatches: number; maxAzimuthDiff: number; maxAlphaDiff: number; phaseLengthCpu: number; phaseLengthGpu: number } } | null = null;
     if (isParityBenchmark) {
         const cpuOracle = getEdgeAlphaPhase();
+        if (!cpuOracle.phase) throw new Error('CPU oracle phase missing');
         const parityRecord: Record<string, { azimuthMismatches: number; alphaMismatches: number; destMismatches: number; maxAzimuthDiff: number; maxAlphaDiff: number; phaseLengthCpu: number; phaseLengthGpu: number }> = {};
         for (const profile of ['webgpu', 'webgl2'] as const) {
             const gpuResult = gpuAlphaChainResults[profile];

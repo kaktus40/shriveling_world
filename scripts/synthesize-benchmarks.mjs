@@ -40,50 +40,25 @@ const stageKeys = [
     ['totalMs', 'Total'],
 ];
 
-const ALGORITHM_LABELS = { bidirectional: 'bidir', exhaustive: 'exhau' };
-
 function profileAlgorithmColumns(report) {
-    return [...new Set(report.runs.map(run => `${run.profile}|${run.algorithm ?? 'bidirectional'}`))].sort();
+    return [...new Set(report.runs.map(run => `${run.profile}|exhaustive`))].sort();
 }
 
-// GPU alpha chain parity is now integrated into the main comparison section (see 'cpu' kind comparisons with stage 'gpu-alpha-chain')
-
-console.log('\n--- DURÉES MOYENNES PAR ÉTAPE (ms), PAR ALGORITHME D\'INTERSECTION ---');
+console.log('\n--- DURÉES MOYENNES PAR ÉTAPE (ms), PAR PROFIL ---');
 for (const report of reports) {
     const columns = profileAlgorithmColumns(report);
     const header = `  ${'Étape'.padEnd(18)} | ${columns.map(col => {
-        const [profile, algorithm] = col.split('|');
-        return `${profile.toUpperCase()}-${ALGORITHM_LABELS[algorithm] ?? algorithm}`.padStart(13);
+        const [profile] = col.split('|');
+        return `${profile.toUpperCase()}`.padStart(13);
     }).join(' | ')}`;
     console.log(`\nBenchmark [${report.benchmarkMode.toUpperCase()}] — ${report.cityCount} villes, ${report.runs.length} passes`);
     console.log(header);
     console.log('  ' + '-'.repeat(header.length - 2));
     for (const [key, label] of stageKeys) {
         const cells = columns.map((col) => {
-            const [profile, algorithm] = col.split('|');
-            const runs = report.runs.filter(run => run.profile === profile && (run.algorithm ?? 'bidirectional') === algorithm);
+            const [profile] = col.split('|');
+            const runs = report.runs.filter(run => run.profile === profile);
             return runs.length ? average(runs.map(run => run.stageDurations[key] ?? 0)).toFixed(1).padStart(13) : '-'.padStart(13);
-        });
-        console.log(`  ${label.padEnd(18)} | ${cells.join(' | ')}`);
-    }
-}
-
-// Détail des étapes qui divergent le plus entre les deux algorithmes d'intersection
-console.log('\n--- ÉCARTS MOYENS bidir vs exhau PAR ÉTAPE (ms) ---');
-for (const report of reports) {
-    const columns = profileAlgorithmColumns(report);
-    const profiles = [...new Set(columns.map(col => col.split('|')[0]))].sort();
-    const header = `  ${'Étape'.padEnd(18)} | ${profiles.map(p => p.toUpperCase().padStart(13)).join(' | ')}`;
-    console.log(`\nBenchmark [${report.benchmarkMode.toUpperCase()}] — ${report.cityCount} villes`);
-    console.log(header);
-    console.log('  ' + '-'.repeat(header.length - 2));
-    for (const [key, label] of stageKeys) {
-        const cells = profiles.map((profile) => {
-            const bidir = report.runs.filter(run => run.profile === profile && (run.algorithm ?? 'bidirectional') === 'bidirectional');
-            const exhau = report.runs.filter(run => run.profile === profile && run.algorithm === 'exhaustive');
-            if (!bidir.length || !exhau.length) return '-'.padStart(13);
-            const delta = average(exhau.map(run => run.stageDurations[key] ?? 0)) - average(bidir.map(run => run.stageDurations[key] ?? 0));
-            return `${delta >= 0 ? '+' : ''}${delta.toFixed(1)}`.padStart(13);
         });
         console.log(`  ${label.padEnd(18)} | ${cells.join(' | ')}`);
     }

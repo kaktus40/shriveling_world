@@ -201,7 +201,6 @@ export interface ConeLayerBuildDescriptor {
 	readonly angularPrecisionDeg: number;
 	readonly sectorCount: number;
 	readonly neighborLimit: number;
-	readonly stabilityLimit: number;
 	readonly restrictionMode: FinalConeRestrictionMode;
 	readonly coneLengthMeters: number;
 	readonly coneVisible: boolean;

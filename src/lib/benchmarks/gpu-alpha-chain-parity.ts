@@ -22,6 +22,7 @@ export interface GpuAlphaChainParityReport {
 		readonly cpuTotalMs: number;
 		readonly gpuPhaseMs: number;
 		readonly gpuTotalMs: number;
+		readonly gpuNativeMs: number;
 	};
 	readonly parity: {
 		readonly phaseLengthCpu: number;
@@ -72,7 +73,7 @@ export async function runGpuAlphaChainParity(
 
 		const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
 		if (!adapter) {
-			return { status: 'compute-unavailable', skipReason: 'No WebGPU adapter', cityCount, edgeCount, yearCount, timings: { cpuAtlasMs: 0, cpuModeTableMs: 0, cpuPhaseMs: 0, cpuTotalMs: 0, gpuPhaseMs: 0, gpuTotalMs: 0 }, parity: null };
+			return { status: 'compute-unavailable', skipReason: 'No WebGPU adapter', cityCount, edgeCount, yearCount, timings: { cpuAtlasMs: 0, cpuModeTableMs: 0, cpuPhaseMs: 0, cpuTotalMs: 0, gpuPhaseMs: 0, gpuTotalMs: 0, gpuNativeMs: 0 }, parity: null };
 		}
 		const device = await adapter.requestDevice();
 
@@ -88,7 +89,15 @@ export async function runGpuAlphaChainParity(
 		const phaseInputs: EdgeAlphaPhaseInputs = { atlas, modeAlphaTable: modeTable, timeline };
 		const phasePrepared = await prepareEdgeAlphaPhaseWebGpu(device);
 		let gpuPhase: EdgeAlphaPhaseOutput;
+		let gpuNativeMs = 0;
 		try {
+			// First, measure native time (skipReadback = true)
+			const tNativeStart = performance.now();
+			const resultNative = await runEdgeAlphaPhaseWebGpu(device, phasePrepared, phaseInputs, { skipReadback: true });
+			const tNativeEnd = performance.now();
+			gpuNativeMs = Math.round(tNativeEnd - tNativeStart);
+
+			// Then, measure full time with readback
 			const result = await runEdgeAlphaPhaseWebGpu(device, phasePrepared, phaseInputs);
 			if (!result.phase) throw new Error('gpu-alpha-chain-parity: expected phase data');
 			gpuPhase = result.phase;
@@ -126,6 +135,7 @@ export async function runGpuAlphaChainParity(
 				cpuTotalMs: Math.round(t3 - t0),
 				gpuPhaseMs: Math.round(t5 - t4),
 				gpuTotalMs: Math.round(t5 - t4),
+				gpuNativeMs,
 			},
 			parity: {
 				phaseLengthCpu: cpuLen,
@@ -142,7 +152,7 @@ export async function runGpuAlphaChainParity(
 			status: 'error',
 			error: error instanceof Error ? error.message : String(error),
 			cityCount: 0, edgeCount: 0, yearCount: 0,
-			timings: { cpuAtlasMs: 0, cpuModeTableMs: 0, cpuPhaseMs: 0, cpuTotalMs: 0, gpuPhaseMs: 0, gpuTotalMs: 0 },
+			timings: { cpuAtlasMs: 0, cpuModeTableMs: 0, cpuPhaseMs: 0, cpuTotalMs: 0, gpuPhaseMs: 0, gpuTotalMs: 0, gpuNativeMs: 0 },
 			parity: null,
 		};
 	}

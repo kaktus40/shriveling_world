@@ -32,9 +32,8 @@ export interface FusedConesGpuBufferOptions {
 	readonly attenuationRadians: number;
 	readonly azimuthSampleCount: number;
 	readonly neighborLimit: number;
-	readonly stabilityLimit: number;
-	/** 0 = bidirectional walk, 1 = exhaustive. */
-	readonly algorithmMode: 0 | 1;
+	/** Exhaustive algorithm only (mode 1). */
+	readonly algorithmMode: 1;
 	/** Only compute the first `rayLimit` rays (city-major order). Defaults to all rays. */
 	readonly rayLimit?: number;
 	/** TEMP diagnostics: invoke for every candidate triangle of matching rays. */
@@ -112,7 +111,7 @@ export function computeFusedConesFromGpuBuffers(options: FusedConesGpuBufferOpti
 		cityMatrices, cityLinks, cityLinkRanges,
 		overlapCandidates, overlapCandidateCounts,
 		roadAlpha, coneLengthMeters, attenuationRadians,
-		azimuthSampleCount, neighborLimit, stabilityLimit,
+		azimuthSampleCount, neighborLimit,
 		algorithmMode,
 	} = options;
 	const cityCount = Math.min(Math.floor(cityMatrices.length / 16), Math.floor(cityLinkRanges.length / 2));
@@ -268,80 +267,6 @@ export function computeFusedConesFromGpuBuffers(options: FusedConesGpuBufferOpti
 		return rim[((cityIndex * azimuthSampleCount + sampleIndex) * 4) + offset] ?? 0;
 	};
 
-	const walkNeighborFaces = (
-		rayOrigin: [number, number, number],
-		rayDirection: [number, number, number],
-		neighborSummit: [number, number, number],
-		neighborIndex: number,
-		startFace: number,
-		direction: number,
-		bestDistance: number,
-		bestFace: number,
-		testedCount: number,
-	): NeighborWalkResult => {
-		let stableSteps = 0;
-		let fi = startFace;
-		let outBestDistance = bestDistance;
-		let outBestFace = bestFace;
-		let outTestedCount = testedCount;
-
-		let rimCurX = readCityRim(neighborIndex, fi, 0);
-		let rimCurY = readCityRim(neighborIndex, fi, 1);
-		let rimCurZ = readCityRim(neighborIndex, fi, 2);
-		let rimNxtX = readCityRim(neighborIndex, (fi + 1) % azimuthSampleCount, 0);
-		let rimNxtY = readCityRim(neighborIndex, (fi + 1) % azimuthSampleCount, 1);
-		let rimNxtZ = readCityRim(neighborIndex, (fi + 1) % azimuthSampleCount, 2);
-
-		for (let step = 0; step < azimuthSampleCount; step += 1) {
-			const d = intersectRayTriangleDoubleSided(
-				rayOrigin[0], rayOrigin[1], rayOrigin[2],
-				rayDirection[0], rayDirection[1], rayDirection[2],
-				neighborSummit[0], neighborSummit[1], neighborSummit[2],
-				rimCurX, rimCurY, rimCurZ,
-				rimNxtX, rimNxtY, rimNxtZ,
-				outBestDistance,
-			);
-			outTestedCount += 1;
-
-			if (d > 0) {
-				if (d < outBestDistance) {
-					outBestDistance = d;
-					outBestFace = fi;
-					stableSteps = 0;
-				} else {
-					stableSteps += 1;
-				}
-				if (stableSteps > stabilityLimit) {
-					break;
-				}
-			}
-
-			fi = safeModI32(fi + direction, azimuthSampleCount);
-			if (fi === startFace) {
-				break;
-			}
-
-			if (direction > 0) {
-				rimCurX = rimNxtX;
-				rimCurY = rimNxtY;
-				rimCurZ = rimNxtZ;
-				const nextFace = (fi + 1) % azimuthSampleCount;
-				rimNxtX = readCityRim(neighborIndex, nextFace, 0);
-				rimNxtY = readCityRim(neighborIndex, nextFace, 1);
-				rimNxtZ = readCityRim(neighborIndex, nextFace, 2);
-			} else {
-				rimNxtX = rimCurX;
-				rimNxtY = rimCurY;
-				rimNxtZ = rimCurZ;
-				rimCurX = readCityRim(neighborIndex, fi, 0);
-				rimCurY = readCityRim(neighborIndex, fi, 1);
-				rimCurZ = readCityRim(neighborIndex, fi, 2);
-			}
-		}
-
-		return { bestDistance: outBestDistance, bestFace: outBestFace, testedCount: outTestedCount };
-	};
-
 	for (let rayIndex = 0; rayIndex < rayLimit; rayIndex += 1) {
 		const cityIndex = Math.floor(rayIndex / azimuthSampleCount);
 		const sampleIndex = rayIndex % azimuthSampleCount;
@@ -368,20 +293,19 @@ export function computeFusedConesFromGpuBuffers(options: FusedConesGpuBufferOpti
 		const neighborStart = cityIndex * neighborLimit;
 		const neighborCount = Math.min(overlapCandidateCounts[cityIndex] ?? 0, neighborLimit);
 
-		if (algorithmMode > 0.5) {
-			for (let ni = 0; ni < neighborCount; ni += 1) {
-				const neighborIndex = overlapCandidates[neighborStart + ni] ?? UNUSED_INDEX;
-				if (neighborIndex === UNUSED_INDEX || neighborIndex >= cityCount) {
-					continue;
-				}
-				const neighborSummitOffset = neighborIndex * 3;
-				const neighborSummit: [number, number, number] = [
-					summits[neighborSummitOffset] ?? 0,
-					summits[neighborSummitOffset + 1] ?? 0,
-					summits[neighborSummitOffset + 2] ?? 0,
-				];
-				for (let fi = 0; fi < azimuthSampleCount; fi += 1) {
-					const nextFace = (fi + 1) % azimuthSampleCount;
+		for (let ni = 0; ni < neighborCount; ni += 1) {
+			const neighborIndex = overlapCandidates[neighborStart + ni] ?? UNUSED_INDEX;
+			if (neighborIndex === UNUSED_INDEX || neighborIndex >= cityCount) {
+				continue;
+			}
+			const neighborSummitOffset = neighborIndex * 3;
+			const neighborSummit: [number, number, number] = [
+				summits[neighborSummitOffset] ?? 0,
+				summits[neighborSummitOffset + 1] ?? 0,
+				summits[neighborSummitOffset + 2] ?? 0,
+			];
+			for (let fi = 0; fi < azimuthSampleCount; fi += 1) {
+				const nextFace = (fi + 1) % azimuthSampleCount;
 				const d = intersectRayTriangleDoubleSided(
 					rayOrigin[0], rayOrigin[1], rayOrigin[2],
 					rayDirection[0], rayDirection[1], rayDirection[2],
@@ -396,47 +320,6 @@ export function computeFusedConesFromGpuBuffers(options: FusedConesGpuBufferOpti
 					bestFace = fi;
 				}
 				options.debugCandidateTrace?.(rayIndex, { neighborIndex, fi, distance: d, accepted: d > 0 && d < bestDistance, depth: 0 });
-				}
-			}
-		} else {
-			const phiA = azimuths[sampleIndex] ?? 0;
-			for (let ni = 0; ni < neighborCount; ni += 1) {
-				const neighborIndex = overlapCandidates[neighborStart + ni] ?? UNUSED_INDEX;
-				if (neighborIndex === UNUSED_INDEX || neighborIndex >= cityCount) {
-					continue;
-				}
-				const neighborSummitOffset = neighborIndex * 3;
-				const neighborSummit: [number, number, number] = [
-					summits[neighborSummitOffset] ?? 0,
-					summits[neighborSummitOffset + 1] ?? 0,
-					summits[neighborSummitOffset + 2] ?? 0,
-				];
-				const [gammaAB, gammaBA] = readPairInvariants(cityIndex, neighborIndex);
-				const delta = normalizeAngleDelta(f32(phiA - gammaAB));
-				const phiB0 = positiveAngle(f32(gammaBA - delta));
-				const startFaceI = Math.floor(f32(f32(phiB0 * f32(azimuthSampleCount)) / TWO_PI_F32));
-				const startFace = safeModI32(startFaceI, azimuthSampleCount);
-				const deltaToGammaBa = normalizeAngleDelta(f32(gammaBA - phiB0));
-				const forwardDir = deltaToGammaBa >= 0 ? 1 : -1;
-
-				const fwdResult = walkNeighborFaces(
-					rayOrigin, rayDirection, neighborSummit,
-					neighborIndex, startFace, forwardDir,
-					bestDistance, bestFace, testedCount,
-				);
-				bestDistance = fwdResult.bestDistance;
-				bestFace = fwdResult.bestFace;
-				testedCount = fwdResult.testedCount;
-
-				const backwardStart = safeModI32(startFace - forwardDir, azimuthSampleCount);
-				const bwdResult = walkNeighborFaces(
-					rayOrigin, rayDirection, neighborSummit,
-					neighborIndex, backwardStart, -forwardDir,
-					bestDistance, bestFace, testedCount,
-				);
-				bestDistance = bwdResult.bestDistance;
-				bestFace = bwdResult.bestFace;
-				testedCount = bwdResult.testedCount;
 			}
 		}
 
@@ -616,7 +499,6 @@ export function computeFusedConesReference(options: FusedConesReferenceOptions):
 		attenuationRadians,
 		azimuthSampleCount,
 		neighborLimit,
-		stabilityLimit: 360,
 		algorithmMode: 1,
 		...(options as { debugCandidateTrace?: unknown }).debugCandidateTrace ? { debugCandidateTrace: (options as { debugCandidateTrace?: (rayIndex: number, candidate: { neighborIndex: number; fi: number; distance: number; accepted: boolean; depth: number }) => void }).debugCandidateTrace } : {},
 	});

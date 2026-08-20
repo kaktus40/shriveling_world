@@ -175,9 +175,6 @@
 					: 15;
 				coneSettings.update((s) => ({ ...s, angularPrecision: valid }));
 			},
-			setConeStabilityLimit: (limit) => {
-				coneSettings.update((s) => ({ ...s, stabilityLimit: limit }));
-			},
 			setConeNeighborLimit: (limit) => {
 				coneSettings.update((s) => ({ ...s, neighborLimit: limit }));
 			},

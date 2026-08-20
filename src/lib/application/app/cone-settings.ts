@@ -17,7 +17,6 @@ export interface ConeSettings {
 	restrictionMode: ConeRestrictionMode;
 	coneLengthKm: number;
 	userScale: number;
-	stabilityLimit: number;
 	sectorCount: number;
 	neighborLimit: number;
 }
@@ -28,7 +27,6 @@ export const DEFAULT_CONE_SETTINGS: ConeSettings = {
 	restrictionMode: 'country-and-cones',
 	coneLengthKm: 2090.855,
 	userScale: APP_GLOBE_RADIUS / EARTH_RADIUS_METERS,
-	stabilityLimit: 32,
 	sectorCount: 12,
 	neighborLimit: 8,
 };

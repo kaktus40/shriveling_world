@@ -18,7 +18,6 @@ uniform sampler2D u_rawRimEcef;
 uniform usampler2D u_overlapCandidates;
 uniform usampler2D u_overlapCandidateCounts;
 uniform vec4 u_uniforms;
-uniform float u_stabilityLimit;
 uniform float u_algorithmMode;
 uniform vec2 u_rawRimTextureSize;
 
@@ -96,125 +95,6 @@ vec2 readPairInvariants(int originCityIndex, int destinationCityIndex) {
 	return vec2(forwardAzimuth, reverseAzimuth);
 }
 
-void walkFaces(
-	vec3 rayOrigin, vec3 rayDirection, vec3 neighborSummit,
-	int neighborIndex, int azimuthSampleCount,
-	int startFace, int direction,
-	inout float bestDistance, inout uint bestFace,
-	inout uint testedCount, float stabilityLimit
-) {
-	int stableSteps = 0;
-	int fi = startFace;
-	int neighborRimBase = neighborIndex * azimuthSampleCount;
-
-	vec3 rimCur = readCityRim(neighborRimBase + fi);
-	vec3 rimNxt = readCityRim(neighborRimBase + (fi + 1) % azimuthSampleCount);
-
-	for (int step = 0; step < azimuthSampleCount; step++) {
-		float d = intersectRayTriangleDoubleSided(
-			rayOrigin, rayDirection,
-			neighborSummit, rimCur, rimNxt,
-			bestDistance
-		);
-		testedCount++;
-
-		if (d > 0.0) {
-			if (d < bestDistance) {
-				bestDistance = d;
-				bestFace = uint(fi);
-				stableSteps = 0;
-			} else {
-				stableSteps++;
-			}
-			if (float(stableSteps) > stabilityLimit) { break; }
-		}
-
-		fi = safeMod(fi + direction, azimuthSampleCount);
-		if (fi == startFace) break;
-
-		if (direction > 0) {
-			rimCur = rimNxt;
-			rimNxt = readCityRim(neighborRimBase + (fi + 1) % azimuthSampleCount);
-		} else {
-			rimNxt = rimCur;
-			rimCur = readCityRim(neighborRimBase + fi);
-		}
-	}
-}
-
-void runBidirectional(
-	vec3 rayOrigin, vec3 rayDirection, float rawDistance,
-	int cityIndex, int sampleIndex, int cityCount,
-	int azimuthSampleCount, int neighborLimit,
-	float stabilityLimit,
-	inout float bestDistance, inout uint winningFace,
-	inout uint testedCount, inout uint winningNeighbor
-) {
-	float phiA = float(sampleIndex) * TWO_PI / float(azimuthSampleCount);
-	int neighborStart = cityIndex * neighborLimit;
-	uint neighborCount = texelFetch(u_overlapCandidateCounts, ivec2(cityIndex, 0), 0).r;
-
-	for (int ni = 0; ni < int(neighborCount); ni++) {
-		uint neighborIndex = texelFetch(u_overlapCandidates, ivec2(neighborStart + ni, 0), 0).r;
-		if (neighborIndex == UNUSED_INDEX || neighborIndex >= uint(cityCount)) {
-			continue;
-		}
-
-		vec3 neighborSummit = readCitySummit(int(neighborIndex));
-
-		vec2 inv = readPairInvariants(cityIndex, int(neighborIndex));
-		float gammaAB = inv.r;
-		float gammaBA = inv.g;
-
-		float delta = phiA - gammaAB;
-		if (delta > PI) delta -= TWO_PI;
-		if (delta < -PI) delta += TWO_PI;
-		float phiB0 = mod(gammaBA - delta, TWO_PI);
-		if (phiB0 < 0.0) phiB0 += TWO_PI;
-
-		int startFace = int(floor(phiB0 * float(azimuthSampleCount) / TWO_PI));
-		startFace = safeMod(startFace, azimuthSampleCount);
-
-		float deltaToGammaBA = gammaBA - phiB0;
-		if (deltaToGammaBA > PI) deltaToGammaBA -= TWO_PI;
-		if (deltaToGammaBA < -PI) deltaToGammaBA += TWO_PI;
-		int forwardDir = (deltaToGammaBA >= 0.0) ? 1 : -1;
-
-		float fwdBest = bestDistance;
-		uint fwdWinFace = winningFace;
-		uint fwdTested = 0u;
-		walkFaces(
-			rayOrigin, rayDirection, neighborSummit,
-			int(neighborIndex), azimuthSampleCount,
-			startFace, forwardDir,
-			fwdBest, fwdWinFace, fwdTested, stabilityLimit
-		);
-		testedCount += fwdTested;
-		if (fwdBest < bestDistance) {
-			bestDistance = fwdBest;
-			winningNeighbor = neighborIndex;
-			winningFace = fwdWinFace;
-		}
-
-		int backwardStart = safeMod(startFace - forwardDir, azimuthSampleCount);
-		float bwdBest = bestDistance;
-		uint bwdWinFace = winningFace;
-		uint bwdTested = 0u;
-		walkFaces(
-			rayOrigin, rayDirection, neighborSummit,
-			int(neighborIndex), azimuthSampleCount,
-			backwardStart, -forwardDir,
-			bwdBest, bwdWinFace, bwdTested, stabilityLimit
-		);
-		testedCount += bwdTested;
-		if (bwdBest < bestDistance) {
-			bestDistance = bwdBest;
-			winningNeighbor = neighborIndex;
-			winningFace = bwdWinFace;
-		}
-	}
-}
-
 void runExhaustive(
 	vec3 rayOrigin, vec3 rayDirection, float rawDistance,
 	int cityIndex, int cityCount,
@@ -290,21 +170,11 @@ void main() {
 	uint winningFace = UNUSED_INDEX;
 	uint testedCount = 0u;
 
-	if (u_algorithmMode > 0.5) {
-		runExhaustive(
-			rayOrigin, rayDirection, rawDistance,
-			cityIndex, cityCount, azimuthSampleCount, neighborLimit,
-			bestDistance, winningFace, testedCount, winningNeighbor
-		);
-	} else {
-		runBidirectional(
-			rayOrigin, rayDirection, rawDistance,
-			cityIndex, sampleIndex, cityCount,
-			azimuthSampleCount, neighborLimit,
-			u_stabilityLimit,
-			bestDistance, winningFace, testedCount, winningNeighbor
-		);
-	}
+	runExhaustive(
+		rayOrigin, rayDirection, rawDistance,
+		cityIndex, cityCount, azimuthSampleCount, neighborLimit,
+		bestDistance, winningFace, testedCount, winningNeighbor
+	);
 
 	outFused = vec4(rawRimPoint, bestDistance);
 }

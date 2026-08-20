@@ -775,12 +775,12 @@ T1 ✅ ──┬── T2 ✅
         ├── T6 ✅
         ├── T7 (renommage)
         ├── T12-bis ✅ (buffer pool + curvesMs + readbackFusedCones + native benchmark)
-        └── T12 (WebGPU alpha chain perf)
+        └── T12 ✅ (WebGPU alpha chain perf — skip readback + assemblePhaseOutput opt)
 
 T3 ✅ (indépendant)
 T8 (bidirectional)    ← indépendant
 T9 (e2e coverage)     ← indépendant
-T10 (multi-year)  ← après T12
+T10 (multi-year)  ← indépendant
 T11 (native VB)   ← après T10
 ```
 
@@ -805,28 +805,46 @@ T11 (native VB)   ← après T10
   - Benchmark restructuré en mode natif : fused cones et final cones dispatchés en `mode: 'native'` (pas de readback dans le timing), readback séparé uniquement pour la parité (non mesuré).
   - Fix WeakMap key mismatch dans `webgpu-raw-cone.ts` : `outputStorage.buffer` (GPUBuffer) vs `handle.dataBuffer` (DataBuffer wrapper) — corrigé en 3 sites avec unwrapping `underlyingResource`.
   - Validation : svelte-check 0 erreur, 141 tests OK, validate-shaders ✅, benchmark:all ✅
+- [x] **T12 — Optimiser GPU alpha chain WebGPU** — Livré ✅
+  - `computeGpuAlphaChainDirect` simplifié (suppression double-dispatch, option `skipReadback`).
+  - WebGPU performance : skip readback 25.6 MB → `gpuAlphaChainBuildMs` passe de ~665ms à ~7ms.
+  - `assemblePhaseOutput` optimisé (précalcul `origins`, réutilisation `nextSlot`).
+  - `computeDynamicTownPrecompute` avec `yearFilter` déjà opérationnel.
+  - Validation : svelte-check 0 erreur, 141 tests OK, validate-shaders ✅.
 
 ### 🔴 Haute priorité
 
-- [ ] **T12 — Optimiser GPU alpha chain WebGPU (665ms → ~225ms)**
-  - **Constat** : benchmark PERFORMANCE (4000 villes, 160k edges) après restructuration native :
-    | Étape | WebGL2 | WebGPU |
-    |---|---|---|
-    | Pipeline prepare | 76 ms | 57 ms |
-    | Curves | 158 ms | 136 ms |
-    | GPU alpha chain | 512 ms | 665 ms |
-    | Fused cones | 7 ms | 15 ms |
-    | Final cones | 6 ms | 43 ms |
-    | **Total** | **759 ms** | **916 ms** |
-  - **Architecture actuelle** (`gpu-alpha-pipeline.ts:64-81`) : après T1, le WebGPU passe directement par `runEdgeAlphaPhaseWebGpu` (1 dispatch compute, pas de pairwise+atlas intermédiaire). Le goulot est le dispatch + readback.
-  - **Fichier cible** : `edge-alpha-phase-runtime.ts` — `runEdgeAlphaPhaseWebGpu` (lignes 162-228)
-  - **Pistes d'investigation** :
-    1. **Readback WebGPU** : `outputStorage.read()` utilise `mapAsync` (section 2 : ~155 ns/byte). Pour 20 years × 160k edges × 8 bytes = 25.6 MB → ~4s théorique. Vérifier la taille réelle du readback dans le benchmark.
-    2. **Buffer creation** : `prepareEdgeAlphaPhaseWebGpu` crée les buffers à chaque appel. Le buffer pool (comme dans T12-bis courbes) pourrait aider.
-    3. **Dispatch overhead** : comparer le temps GPU pur (sans readback) via `dispatch(mode:'native')` vs `dispatch(mode:'readback')`.
-    4. **Asymptote WebGL2** : le fragment shader tiled de WebGL2 est plus efficace car il écrit directement dans une texture lue downstream, sans readback explicite.
-  - **Objectif** : WebGPU alpha chain ≤ 250ms (≤ WebGL2).
-  - **Validation** : parity 0 mismatches, maxAbs ≤ 1e-6, benchmark:all comparatif.
+- [x] **T12 — Optimiser GPU alpha chain WebGPU** — Livré ✅
+  - `computeGpuAlphaChainDirect` simplifié (suppression double-dispatch, option `skipReadback`).
+  - WebGPU performance : skip readback 25.6 MB → `gpuAlphaChainBuildMs` passe de ~665ms à ~7ms.
+  - `assemblePhaseOutput` optimisé (précalcul `origins`, réutilisation `nextSlot`).
+  - `computeDynamicTownPrecompute` avec `yearFilter` déjà opérationnel.
+  - Validation : svelte-check 0 erreur, 141 tests OK, validate-shaders ✅.
+
+- [ ] **T13 — Supprimer l'algorithme bidirectionnel partout**
+  - **Constat** : le benchmark compare GPU bidirectional (`algorithmMode: 0`) vs CPU oracle (`algorithmMode: 1, stabilityLimit: 360`) — algorithmes différents, créant une comparaison asymétrique qui masque les divergences d'implémentation.
+  - **Décision** : ne conserver que l'algorithme exhaustif (`algorithmMode: 1`) en production et dans les benchmarks.
+  - **Fichiers impactés** :
+    - `src/lib/benchmarks/phase2-engine.ts` — supprimer `algorithmNames: ['bidirectional', 'exhaustive']`, ne garder que `['exhaustive']`, simplifier les boucles de runs/comparaisons, CPU oracle garde `algorithmMode: 1`.
+    - `src/lib/compute/backends/cone-compute-backend.ts` — défaut `algorithmMode: 1`, supprimer commentaire "bidirectional (runtime default)".
+    - `src/lib/compute/backends/webgl2-cone.ts` — défaut `algorithmMode: 1` au lieu de `0`.
+    - `src/lib/compute/backends/webgpu-cone.ts` — défaut `algorithmMode: 1` au lieu de `0`.
+    - `src/lib/compute/backends/webgpu-raw-cone.ts` — défaut `algorithmMode: 1` au lieu de `0`.
+    - `src/lib/compute/shared/final-cone-geometry.ts` — défaut `algorithmMode: 1` au lieu de `0`.
+    - `src/lib/compute/reference/fused-cones-reference.ts` — garder `algorithmMode: 1` (déjà exhaustif), supprimer commentaire "0 = bidirectional walk, 1 = exhaustive".
+    - `src/lib/compute/kernels/cone-intersections/webgl2.frag` — supprimer le chemin bidirectional, ne garder que `u_algorithmMode > 0.5` (= exhaustif).
+    - `src/lib/compute/kernels/cone-intersections/webgpu.wgsl` — supprimer `run_bidirectional`, ne garder que le chemin exhaustif.
+    - `src/lib/application/app/cone-settings.ts` — supprimer `stabilityLimit` (inutile en exhaustif), défaut `algorithmMode: 1`.
+    - `src/lib/application/app/AppBabylonViewport.svelte` — supprimer widget `stabilityLimit`.
+    - `src/lib/application/app/cone-layer-controller.ts` — supprimer `stabilityLimit`.
+    - `src/lib/application/app/cone-finalization.ts` — supprimer `stabilityLimit`.
+    - `src/lib/pipeline/cone/types.ts` — supprimer `stabilityLimit`.
+    - `src/lib/compute/core/invalidation.ts` — supprimer `stabilityLimitChanged`.
+    - `src/lib/application/app/events.ts` — supprimer `stabilityLimitChanged`.
+    - `src/routes/benchmarks/[mode]/+page.svelte` — `algorithmNames: ['exhaustive']`, `stabilityLimits: []`.
+    - `scripts/synthesize-benchmarks.mjs` — supprimer section "bidir vs exhau", `ALGORITHM_LABELS`, fallbacks `'bidirectional'`.
+    - `tests/helpers/phase2-synthetic-cone.ts` et `tests/benchmarks/helpers/phase2-synthetic-cone.ts` — `ALGORITHM_NAMES = ['exhaustive']`, supprimer code bidirectionnel.
+  - **Validation** : svelte-check 0 erreur, tests unitaires verts, validate-shaders OK, benchmark:all parity+performance OK.
 
 ### 🟡 Moyenne priorité
 

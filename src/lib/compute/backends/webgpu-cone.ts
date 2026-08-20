@@ -86,7 +86,6 @@ interface WebGpuConeIntersectionsResources {
 	readonly uniformStorage: StorageBuffer;
 	readonly shaderReadyPromise: Promise<void>;
 	readonly includeDebugMetadata: boolean;
-	readonly stabilityLimit: number;
 	readonly algorithmMode: number;
 	cityCount: number;
 	azimuthSampleCount: number;
@@ -382,17 +381,15 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 		cityCount: number,
 		azimuthSampleCount: number,
 		neighborLimit: number,
-		options?: { includeDebugMetadata?: boolean; stabilityLimit?: number; algorithmMode?: number },
+		options?: { includeDebugMetadata?: boolean; algorithmMode?: number },
 	): Promise<void> {
 		const includeDebugMetadata = options?.includeDebugMetadata === true;
-		const stabilityLimit = options?.stabilityLimit ?? 32;
-		const algorithmMode = options?.algorithmMode ?? 0;
+		const algorithmMode = options?.algorithmMode ?? 1;
 		if (
 			this.intersectionsResources
 			&& this.intersectionsResources.cityCount === cityCount
 			&& this.intersectionsResources.azimuthSampleCount === azimuthSampleCount
 			&& this.intersectionsResources.neighborLimit === neighborLimit
-			&& this.intersectionsResources.stabilityLimit === stabilityLimit
 			&& this.intersectionsResources.algorithmMode === algorithmMode
 			&& this.intersectionsResources.includeDebugMetadata === includeDebugMetadata
 		) {
@@ -458,7 +455,6 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 			uniformStorage,
 			shaderReadyPromise,
 			includeDebugMetadata,
-			stabilityLimit,
 			algorithmMode,
 			cityCount,
 			azimuthSampleCount,
@@ -533,7 +529,7 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 		// Re-use or update intersection uniform buffer
         this.ensureStorageCapacity(inter.uniformStorage, CONE_INTERSECTION_UNIFORM_FLOAT_COUNT * Float32Array.BYTES_PER_ELEMENT);
 		inter.uniformStorage.update(
-			buildConeIntersectionUniformBlock(inter.cityCount, inter.azimuthSampleCount, inter.neighborLimit, inter.stabilityLimit, inter.algorithmMode),
+			buildConeIntersectionUniformBlock(inter.cityCount, inter.azimuthSampleCount, inter.neighborLimit, inter.algorithmMode),
 		);
 		
 		const interCs = inter.computeShader;

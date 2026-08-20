@@ -6,7 +6,6 @@ const RAY_ORIGIN_EPSILON_METERS: f32 = 1e-5;
 
 struct ConeIntersectionUniforms {
 	values: vec4<f32>,
-	stability_limit: f32,
 	algorithm_mode: f32,
 }
 
@@ -118,128 +117,6 @@ fn read_pair_invariants(origin_city_index: u32, destination_city_index: u32) -> 
 	return vec2<f32>(forward_azimuth, reverse_azimuth);
 }
 
-// ── Bidirectional walk algorithm (mode 0) ──────────────────────────
-
-fn walk_neighbor_faces(
-	ray_origin: vec3<f32>,
-	ray_direction: vec3<f32>,
-	neighbor_summit: vec3<f32>,
-	neighbor_index: u32,
-	azimuth_sample_count: u32,
-	start_face: i32,
-	direction: i32,
-	best_distance: f32,
-	best_face: u32,
-	tested_count: u32,
-	stability_limit: f32,
-) -> NeighborWalkResult {
-	var stable_steps = 0u;
-	var fi = start_face;
-	var out_best_distance = best_distance;
-	var out_best_face = best_face;
-	var out_tested_count = tested_count;
-
-	var rim_cur = read_city_rim(neighbor_index, u32(fi), azimuth_sample_count);
-	var rim_nxt = read_city_rim(neighbor_index, (u32(fi) + 1u) % azimuth_sample_count, azimuth_sample_count);
-
-	for (var step = 0u; step < azimuth_sample_count; step = step + 1u) {
-		let d = intersect_ray_triangle_double_sided(
-			ray_origin, ray_direction,
-			neighbor_summit, rim_cur, rim_nxt,
-			out_best_distance,
-		);
-		out_tested_count = out_tested_count + 1u;
-
-		if (d > 0.0) {
-			if (d < out_best_distance) {
-				out_best_distance = d;
-				out_best_face = u32(fi);
-				stable_steps = 0u;
-			} else {
-				stable_steps = stable_steps + 1u;
-			}
-			if (f32(stable_steps) > stability_limit) { break; }
-		}
-
-		fi = safe_mod_i32(fi + direction, i32(azimuth_sample_count));
-		if (fi == start_face) { break; }
-
-		if (direction > 0) {
-			rim_cur = rim_nxt;
-			rim_nxt = read_city_rim(neighbor_index, (u32(fi) + 1u) % azimuth_sample_count, azimuth_sample_count);
-		} else {
-			rim_nxt = rim_cur;
-			rim_cur = read_city_rim(neighbor_index, u32(fi), azimuth_sample_count);
-		}
-	}
-
-	return NeighborWalkResult(out_best_distance, out_best_face, out_tested_count);
-}
-
-fn run_bidirectional(
-	ray_origin: vec3<f32>,
-	ray_direction: vec3<f32>,
-	raw_distance: f32,
-	city_index: u32,
-	sample_index: u32,
-	city_count: u32,
-	azimuth_sample_count: u32,
-	neighbor_limit: u32,
-	stability_limit: f32,
-) -> NeighborWalkResult {
-	var best_distance = raw_distance;
-	var best_face = UNUSED_INDEX;
-	var tested_count = 0u;
-
-	let phiA = f32(sample_index) * TWO_PI / f32(azimuth_sample_count);
-	let neighbor_start = city_index * neighbor_limit;
-	let neighbor_count = overlap_candidate_counts[city_index];
-
-	for (var ni = 0u; ni < neighbor_count; ni = ni + 1u) {
-		let neighbor_index = overlap_candidates[neighbor_start + ni];
-		if (neighbor_index == UNUSED_INDEX || neighbor_index >= city_count) { continue; }
-
-		let neighbor_summit = read_city_summit(neighbor_index);
-		let inv = read_pair_invariants(city_index, neighbor_index);
-		let gammaAB = inv.x;
-		let gammaBA = inv.y;
-
-		var delta = normalize_angle_delta(phiA - gammaAB);
-		let phiB0 = positive_angle(gammaBA - delta);
-
-		let start_face_i = i32(floor(phiB0 * f32(azimuth_sample_count) / TWO_PI));
-		let start_face = safe_mod_i32(start_face_i, i32(azimuth_sample_count));
-
-		var delta_to_gamma_ba = normalize_angle_delta(gammaBA - phiB0);
-		let forward_dir = select(-1, 1, delta_to_gamma_ba >= 0.0);
-
-		let fwd_result = walk_neighbor_faces(
-			ray_origin, ray_direction, neighbor_summit,
-			neighbor_index, azimuth_sample_count,
-			start_face, forward_dir,
-			best_distance, best_face, tested_count,
-			stability_limit,
-		);
-		best_distance = fwd_result.best_distance;
-		best_face = fwd_result.best_face;
-		tested_count = fwd_result.tested_count;
-
-		let backward_start = safe_mod_i32(start_face - forward_dir, i32(azimuth_sample_count));
-		let bwd_result = walk_neighbor_faces(
-			ray_origin, ray_direction, neighbor_summit,
-			neighbor_index, azimuth_sample_count,
-			backward_start, -forward_dir,
-			best_distance, best_face, tested_count,
-			stability_limit,
-		);
-		best_distance = bwd_result.best_distance;
-		best_face = bwd_result.best_face;
-		tested_count = bwd_result.tested_count;
-	}
-
-	return NeighborWalkResult(best_distance, best_face, tested_count);
-}
-
 // ── Exhaustive naive algorithm (mode 1) ────────────────────────────
 
 fn run_exhaustive(
@@ -306,21 +183,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 	let raw_distance = length(raw_rim_point - ray_origin);
 
 	var winning_neighbor = UNUSED_INDEX;
-	var result: NeighborWalkResult;
-
-	if (uniforms.algorithm_mode > 0.5) {
-		result = run_exhaustive(
-			ray_origin, ray_direction, raw_distance,
-			city_index, city_count, azimuth_sample_count, neighbor_limit,
-		);
-	} else {
-		result = run_bidirectional(
-			ray_origin, ray_direction, raw_distance,
-			city_index, sample_index, city_count,
-			azimuth_sample_count, neighbor_limit,
-			uniforms.stability_limit,
-		);
-	}
+	let result = run_exhaustive(
+		ray_origin, ray_direction, raw_distance,
+		city_index, city_count, azimuth_sample_count, neighbor_limit,
+	);
 
 	if (result.best_distance < raw_distance) {
 		let neighbor_start = city_index * neighbor_limit;

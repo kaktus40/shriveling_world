@@ -96,6 +96,11 @@ function assemblePhaseOutput(
 		return [phaseValues[base] ?? 0, phaseValues[base + 1] ?? 0];
 	};
 
+	const origins = new Uint32Array(totalEdges);
+	for (let edgeIndex = 0; edgeIndex < totalEdges; edgeIndex += 1) {
+		origins[edgeIndex] = ((edgePairIndexes[edgeIndex] ?? 0) / cityCount) | 0;
+	}
+
 	const yearOffsets = new Uint32Array(yearCount + 1);
 	const perYearCounts = new Uint32Array(yearCount);
 	const allPerOriginCounts = new Uint32Array(yearCount * cityCount);
@@ -107,8 +112,7 @@ function assemblePhaseOutput(
 			const [, alpha] = get(yearIndex, edgeIndex);
 			if (unpackYearBegin(yearsPacked) <= year && year <= unpackYearEnd(yearsPacked) && alpha >= 0) {
 				count += 1;
-				const origin = ((edgePairIndexes[edgeIndex] ?? 0) / cityCount) | 0;
-				allPerOriginCounts[yearIndex * cityCount + origin] += 1;
+				allPerOriginCounts[yearIndex * cityCount + origins[edgeIndex]] += 1;
 			}
 		}
 		perYearCounts[yearIndex] = count;
@@ -125,27 +129,29 @@ function assemblePhaseOutput(
 
 	for (let yearIndex = 0; yearIndex < yearCount; yearIndex += 1) {
 		const year = timeline.years[yearIndex] ?? 0;
-		const base = yearOffsets[yearIndex];
-		let cursor = base;
+		let cursor = yearOffsets[yearIndex];
 		for (let cityIndex = 0; cityIndex < cityCount; cityIndex += 1) {
 			cityRanges[yearIndex * cityCount * 2 + cityIndex * 2] = cursor;
 			cursor += allPerOriginCounts[yearIndex * cityCount + cityIndex];
 		}
-		const nextSlot = new Uint32Array(cityCount);
+	}
+
+	const nextSlot = new Uint32Array(cityCount);
+	for (let yearIndex = 0; yearIndex < yearCount; yearIndex += 1) {
+		const year = timeline.years[yearIndex] ?? 0;
 		for (let cityIndex = 0; cityIndex < cityCount; cityIndex += 1) {
-			nextSlot[cityIndex] = cityRanges[yearIndex * cityCount * 2 + cityIndex * 2] ?? 0;
+			nextSlot[cityIndex] = cityRanges[yearIndex * cityCount * 2 + cityIndex * 2];
 		}
 		for (let edgeIndex = 0; edgeIndex < totalEdges; edgeIndex += 1) {
 			const yearsPacked = records[edgeIndex * 3 + 2] ?? 0;
 			const [azimuth, alpha] = get(yearIndex, edgeIndex);
 			if (unpackYearBegin(yearsPacked) <= year && year <= unpackYearEnd(yearsPacked) && alpha >= 0) {
-				const origin = ((edgePairIndexes[edgeIndex] ?? 0) / cityCount) | 0;
-				const slot = nextSlot[origin] ?? 0;
+				const origin = origins[edgeIndex];
+				const slot = nextSlot[origin]++;
 				edgeAzimuthRadians[slot] = azimuth;
 				edgeAlphaRadians[slot] = alpha;
 				edgeDestinationCityIndexes[slot] = records[edgeIndex * 3] ?? 0;
 				edgeTransportModeCodes[slot] = atlas.modes.codeByDenseIndex[modeDenseIndexes[edgeIndex] ?? 0] ?? 0;
-				nextSlot[origin] = slot + 1;
 			}
 		}
 		const yearData = timeline.yearlyData.get(year);

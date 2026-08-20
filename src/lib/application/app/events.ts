@@ -18,7 +18,6 @@ export interface AppEventControllerState {
 	readonly setCountryExtrusionPercent: (percent: number) => void;
 	readonly setCountryInteriorPointSpacingDegrees: (degrees: number) => void;
 	readonly setConeAngularPrecision: (precision: number) => void;
-	readonly setConeStabilityLimit: (limit: number) => void;
 	readonly setConeNeighborLimit: (limit: number) => void;
 	readonly setConeRestrictionMode: (mode: FinalConeRestrictionMode) => void;
 	readonly setConeVisible: (visible: boolean) => void;
@@ -39,7 +38,6 @@ export interface AppEventController {
 	readonly setCountryExtrusionPercent: (percent: number) => void;
 	readonly setCountryInteriorPointSpacingDegrees: (degrees: number) => void;
 	readonly setConeAngularPrecision: (precision: number) => void;
-	readonly setConeStabilityLimit: (limit: number) => void;
 	readonly setConeNeighborLimit: (limit: number) => void;
 	readonly setConeRestrictionMode: (mode: FinalConeRestrictionMode) => void;
 	readonly setConeVisible: (visible: boolean) => void;
@@ -99,10 +97,6 @@ export function createAppEventController(state: AppEventControllerState): AppEve
 		setConeAngularPrecision(precision: number): void {
 			state.setConeAngularPrecision(precision);
 			state.requestReplay({ angularPrecisionChanged: true });
-		},
-		setConeStabilityLimit(limit: number): void {
-			state.setConeStabilityLimit(limit);
-			state.requestReplay({ stabilityLimitChanged: true });
 		},
 		setConeNeighborLimit(limit: number): void {
 			state.setConeNeighborLimit(limit);

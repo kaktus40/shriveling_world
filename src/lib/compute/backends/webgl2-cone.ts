@@ -87,7 +87,6 @@ interface WebGl2ConeIntersectionsResources {
 	readonly cityMatricesTexture: WebGLTexture;
 	readonly overlapCandidatesTexture: WebGLTexture;
 	readonly overlapCandidateCountsTexture: WebGLTexture;
-	readonly stabilityLimit: number;
 	readonly algorithmMode: number;
 	cityCount: number;
 	azimuthSampleCount: number;
@@ -361,16 +360,14 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		cityCount: number,
 		azimuthSampleCount: number,
 		neighborLimit: number,
-		options?: { includeDebugMetadata?: boolean; stabilityLimit?: number; algorithmMode?: number },
+		options?: { includeDebugMetadata?: boolean; algorithmMode?: number },
 	): Promise<void> {
-		const stabilityLimit = options?.stabilityLimit ?? 32;
-		const algorithmMode = options?.algorithmMode ?? 0;
+		const algorithmMode = options?.algorithmMode ?? 1;
 		if (
 			this.intersectionsResources
 			&& this.intersectionsResources.cityCount === cityCount
 			&& this.intersectionsResources.azimuthSampleCount === azimuthSampleCount
 			&& this.intersectionsResources.neighborLimit === neighborLimit
-			&& this.intersectionsResources.stabilityLimit === stabilityLimit
 			&& this.intersectionsResources.algorithmMode === algorithmMode
 		) {
 			return;
@@ -433,7 +430,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 			fusedTexture, fusedTextureWidth, fusedTextureHeight,
 			uniformLocations, cityMatricesTexture,
 			overlapCandidatesTexture, overlapCandidateCountsTexture,
-			stabilityLimit, algorithmMode,
+			algorithmMode,
 			cityCount, azimuthSampleCount, neighborLimit,
 		};
 	}
@@ -554,9 +551,8 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.bindTexture(gl.TEXTURE_2D, inter.overlapCandidateCountsTexture);
 		gl.uniform1i(iloc.u_overlapCandidateCounts, 3);
 		gl.uniform4fv(iloc.u_uniforms,
-			buildConeIntersectionUniformBlock(inter.cityCount, inter.azimuthSampleCount, inter.neighborLimit, inter.stabilityLimit, inter.algorithmMode).subarray(0, 4));
+			buildConeIntersectionUniformBlock(inter.cityCount, inter.azimuthSampleCount, inter.neighborLimit, inter.algorithmMode).subarray(0, 4));
 		gl.uniform2f(iloc.u_rawRimTextureSize, inter.fusedTextureWidth, inter.fusedTextureHeight);
-		gl.uniform1f(iloc.u_stabilityLimit, inter.stabilityLimit);
 		gl.uniform1f(iloc.u_algorithmMode, inter.algorithmMode);
 		gl.bindFramebuffer(gl.FRAMEBUFFER, fusedFramebuffer);
 		gl.viewport(0, 0, inter.fusedTextureWidth, inter.fusedTextureHeight);
@@ -932,7 +928,6 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 			u_overlapCandidateCounts: gl.getUniformLocation(program, 'u_overlapCandidateCounts'),
 			u_uniforms: gl.getUniformLocation(program, 'u_uniforms'),
 			u_rawRimTextureSize: gl.getUniformLocation(program, 'u_rawRimTextureSize'),
-			u_stabilityLimit: gl.getUniformLocation(program, 'u_stabilityLimit'),
 			u_algorithmMode: gl.getUniformLocation(program, 'u_algorithmMode'),
 		};
 	}

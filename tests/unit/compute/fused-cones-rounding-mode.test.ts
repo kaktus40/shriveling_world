@@ -266,9 +266,8 @@ describe('local exhaustive runner vs reference oracle (serial f32)', () => {
 			coneLengthMeters: 7_000_000,
 			attenuationRadians: 0,
 			azimuthSampleCount: 180,
-			neighborLimit: 11,
-			stabilityLimit: 360,
-			algorithmMode: 1,
+		neighborLimit: 11,
+		algorithmMode: 1,
 		});
 		const local = runExhaustive({
 			cityMatrices: matrices,

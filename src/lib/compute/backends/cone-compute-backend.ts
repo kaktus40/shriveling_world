@@ -64,7 +64,6 @@ export type ConeIntersectionAlgorithmMode = 0 | 1;
 
 export interface ConeIntersectionDispatchOptions {
     readonly includeDebugMetadata?: boolean;
-    readonly stabilityLimit?: number;
     readonly algorithmMode?: ConeIntersectionAlgorithmMode;
     readonly mode?: ComputeOutputMode;
 }
@@ -74,7 +73,6 @@ export type ComputeOutputMode = 'native' | 'readback';
 	export interface ConeGpuEngine {
 		readonly profile: 'webgpu' | 'webgl2';
 		setStaticTownPrecompute(staticTown: StaticTownPrecompute): Promise<void>;
-	// algorithmMode: 0 = bidirectional (runtime default), 1 = exhaustive (benchmark-only)
 
 	// ── Raw cones (GPU resident buffer shared by later stages) ────────────────
 	computeStaticTown(
