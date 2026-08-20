@@ -775,10 +775,11 @@ T1 ✅ ──┬── T2 ✅
         ├── T6 ✅
         ├── T7 (renommage)
         ├── T12-bis ✅ (buffer pool + curvesMs + readbackFusedCones + native benchmark)
-        └── T12 ✅ (WebGPU alpha chain perf — skip readback + assemblePhaseOutput opt)
+        ├── T12 ✅ (WebGPU alpha chain perf — skip readback + assemblePhaseOutput opt)
+        └── T13 ✅ (suppression algorithme bidirectionnel)
 
 T3 ✅ (indépendant)
-T8 (bidirectional)    ← indépendant
+T8 (annulé — dépendait de bidirectional)
 T9 (e2e coverage)     ← indépendant
 T10 (multi-year)  ← indépendant
 T11 (native VB)   ← après T10
@@ -821,30 +822,35 @@ T11 (native VB)   ← après T10
   - `computeDynamicTownPrecompute` avec `yearFilter` déjà opérationnel.
   - Validation : svelte-check 0 erreur, 141 tests OK, validate-shaders ✅.
 
-- [ ] **T13 — Supprimer l'algorithme bidirectionnel partout**
-  - **Constat** : le benchmark compare GPU bidirectional (`algorithmMode: 0`) vs CPU oracle (`algorithmMode: 1, stabilityLimit: 360`) — algorithmes différents, créant une comparaison asymétrique qui masque les divergences d'implémentation.
+- [x] **T13 — Supprimer l'algorithme bidirectionnel partout** — Livré ✅
+  - **Constat** : le benchmark comparait GPU bidirectional (`algorithmMode: 0`) vs CPU oracle (`algorithmMode: 1`) — algorithmes différents, créant une comparaison asymétrique qui masquait les divergences d'implémentation.
   - **Décision** : ne conserver que l'algorithme exhaustif (`algorithmMode: 1`) en production et dans les benchmarks.
-  - **Fichiers impactés** :
-    - `src/lib/benchmarks/phase2-engine.ts` — supprimer `algorithmNames: ['bidirectional', 'exhaustive']`, ne garder que `['exhaustive']`, simplifier les boucles de runs/comparaisons, CPU oracle garde `algorithmMode: 1`.
-    - `src/lib/compute/backends/cone-compute-backend.ts` — défaut `algorithmMode: 1`, supprimer commentaire "bidirectional (runtime default)".
-    - `src/lib/compute/backends/webgl2-cone.ts` — défaut `algorithmMode: 1` au lieu de `0`.
-    - `src/lib/compute/backends/webgpu-cone.ts` — défaut `algorithmMode: 1` au lieu de `0`.
-    - `src/lib/compute/backends/webgpu-raw-cone.ts` — défaut `algorithmMode: 1` au lieu de `0`.
-    - `src/lib/compute/shared/final-cone-geometry.ts` — défaut `algorithmMode: 1` au lieu de `0`.
-    - `src/lib/compute/reference/fused-cones-reference.ts` — garder `algorithmMode: 1` (déjà exhaustif), supprimer commentaire "0 = bidirectional walk, 1 = exhaustive".
-    - `src/lib/compute/kernels/cone-intersections/webgl2.frag` — supprimer le chemin bidirectional, ne garder que `u_algorithmMode > 0.5` (= exhaustif).
-    - `src/lib/compute/kernels/cone-intersections/webgpu.wgsl` — supprimer `run_bidirectional`, ne garder que le chemin exhaustif.
-    - `src/lib/application/app/cone-settings.ts` — supprimer `stabilityLimit` (inutile en exhaustif), défaut `algorithmMode: 1`.
-    - `src/lib/application/app/AppBabylonViewport.svelte` — supprimer widget `stabilityLimit`.
-    - `src/lib/application/app/cone-layer-controller.ts` — supprimer `stabilityLimit`.
-    - `src/lib/application/app/cone-finalization.ts` — supprimer `stabilityLimit`.
-    - `src/lib/pipeline/cone/types.ts` — supprimer `stabilityLimit`.
-    - `src/lib/compute/core/invalidation.ts` — supprimer `stabilityLimitChanged`.
-    - `src/lib/application/app/events.ts` — supprimer `stabilityLimitChanged`.
-    - `src/routes/benchmarks/[mode]/+page.svelte` — `algorithmNames: ['exhaustive']`, `stabilityLimits: []`.
-    - `scripts/synthesize-benchmarks.mjs` — supprimer section "bidir vs exhau", `ALGORITHM_LABELS`, fallbacks `'bidirectional'`.
-    - `tests/helpers/phase2-synthetic-cone.ts` et `tests/benchmarks/helpers/phase2-synthetic-cone.ts` — `ALGORITHM_NAMES = ['exhaustive']`, supprimer code bidirectionnel.
-  - **Validation** : svelte-check 0 erreur, tests unitaires verts, validate-shaders OK, benchmark:all parity+performance OK.
+  - **Impact** :
+    - Shaders : suppression complète du chemin bidirectional dans `webgl2.frag` et `webgpu.wgsl`.
+    - Backends : défaut `algorithmMode: 1`, suppression de `stabilityLimit` partout.
+    - App : suppression de `stabilityLimit` dans `cone-settings.ts`, `cone-layer-controller.ts`, `cone-finalization.ts`, `events.ts`, `AppBabylonViewport.svelte`, `+page.svelte`.
+    - Benchmarks : `phase2-engine.ts` ne garde que `algorithm: 'exhaustive'`, `stabilityLimit: 360`.
+    - CPU oracle : `fused-cones-reference.ts` simplifié en exhaustif uniquement.
+  - **Validation** : svelte-check 0 erreur, 141 tests OK, validate-shaders OK, benchmark:all parity+performance OK.
+  - **Fichiers modifiés** :
+    - `src/lib/compute/kernels/cone-intersections/webgl2.frag` — suppression `runBidirectional`, `walkFaces`, `u_stabilityLimit`
+    - `src/lib/compute/kernels/cone-intersections/webgpu.wgsl` — suppression `run_bidirectional`, `walk_neighbor_faces`, `stability_limit`
+    - `src/lib/compute/backends/cone-compute-backend.ts` — défaut `algorithmMode: 1`, suppression `stabilityLimit` de l'interface
+    - `src/lib/compute/backends/webgl2-cone.ts` — suppression `stabilityLimit` (resources, uniforms, cache key)
+    - `src/lib/compute/backends/webgpu-cone.ts` — suppression `stabilityLimit`
+    - `src/lib/compute/backends/webgpu-raw-cone.ts` — suppression `stabilityLimit`
+    - `src/lib/compute/shared/final-cone-geometry.ts` — `buildConeIntersectionUniformBlock(cityCount, azimuthSampleCount, neighborLimit, algorithmMode=1)`
+    - `src/lib/compute/reference/fused-cones-reference.ts` — suppression `walkNeighborFaces`, `stabilityLimit`, branche bidirectional
+    - `src/lib/application/app/cone-settings.ts` — suppression `stabilityLimit`
+    - `src/lib/application/app/cone-layer-controller.ts` — suppression `stabilityLimit`
+    - `src/lib/application/app/cone-finalization.ts` — suppression `stabilityLimit`
+    - `src/lib/application/app/events.ts` — suppression `setConeStabilityLimit`, `stabilityLimitChanged`
+    - `src/lib/compute/core/invalidation.ts` — suppression `stabilityLimitChanged`
+    - `src/lib/pipeline/cone/types.ts` — suppression `stabilityLimit`
+    - `src/lib/benchmarks/phase2-engine.ts` — runs exhaustifs uniquement, comparaisons simplifiées
+    - `src/routes/benchmarks/[mode]/+page.svelte` — `algorithmNames: ['exhaustive']`
+    - `scripts/synthesize-benchmarks.mjs` — suppression section bidir vs exhau
+    - `tests/unit/compute/fused-cones-rounding-mode.test.ts` — suppression `stabilityLimit`
 
 ### 🟡 Moyenne priorité
 
@@ -853,9 +859,7 @@ T11 (native VB)   ← après T10
   - Détail : section 15 de agents.md
   - Indépendant
 
-- [ ] **T8 — Quantifier écart sémantique bidirectional**
-  - Oracle CPU tourne en exhaustif même pour les runs GPU bidirectional
-  - Non bloquant (verdict FMA couvre), utile pour la compréhension
+- [ ] **T8 — (annulé)** — L'algorithme bidirectionnel a été supprimé (T13), cette tâche n'est plus applicable.
 
 - [ ] **T9 — e2e coverage erreurs compilation/readback shader**
   - Gap documenté dans `todo-conformity-cartography.md:97`
