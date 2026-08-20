@@ -34,7 +34,7 @@ import {
 import {
 	buildAnnualConeLinks,
 	buildConeLinksFromPrecomputed,
-	type AnnualEdgeConeSamples,
+	type AnnualConeSamples,
 	type DynamicTownPrecompute,
 	type StaticTownPrecompute,
 } from '$lib/domain/precompute';
@@ -480,7 +480,7 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 		staticTown: StaticTownPrecompute,
 		dynamicTown: DynamicTownPrecompute,
 		coneLengthMeters: number,
-		annualConeSamples?: AnnualEdgeConeSamples,
+		annualConeSamples?: AnnualConeSamples,
 		attenuationRadians?: number,
 		options?: { readonly mode?: ComputeOutputMode },
 	): Promise<ConeGpuFusedConesOutput> {

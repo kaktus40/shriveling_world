@@ -1,4 +1,4 @@
-import type { AnnualEdgeConeSamples } from './types';
+import type { AnnualConeSamples } from './types';
 import { buildCityLinkRanges } from './origin-link-buffers';
 
 const TWO_PI = Math.PI * 2;
@@ -32,7 +32,7 @@ export function sampleAzimuthRadiansF32(sampleIndex: number, azimuthSampleCount:
 /** Packs annual cone edge samples into per-city link buffers in edge order
  *  (non-sorted, non-deduped — selection handles min-alpha ties). */
 export function buildAnnualConeLinks(
-	annualConeSamples: AnnualEdgeConeSamples,
+	annualConeSamples: AnnualConeSamples,
 	fallbackAlpha: number,
 ): ConeLinks {
 	const linkCount = annualConeSamples.edgeAzimuthRadians.length;

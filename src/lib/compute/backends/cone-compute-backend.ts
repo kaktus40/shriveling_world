@@ -1,5 +1,5 @@
 import type { CombinedRawFinalInputUniforms } from '../shared/final-cone-geometry';
-import type { AnnualEdgeConeSamples } from '$lib/domain/precompute';
+import type { AnnualConeSamples } from '$lib/domain/precompute';
 import type { DynamicTownPrecompute, StaticTownPrecompute } from '$lib/domain/precompute';
 import type { PreparedDataset } from '$lib/domain/data';
 import type { BindableBuffer } from './types';
@@ -127,7 +127,7 @@ export type ComputeOutputMode = 'native' | 'readback';
 		staticTown: StaticTownPrecompute,
 		dynamicTown: DynamicTownPrecompute,
 		coneLengthMeters: number,
-		annualConeSamples?: AnnualEdgeConeSamples,
+		annualConeSamples?: AnnualConeSamples,
 		attenuationRadians?: number,
 		options?: {
 			readonly mode?: ComputeOutputMode;

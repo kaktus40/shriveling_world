@@ -31,12 +31,11 @@ const PIPELINE_TO_KERNEL_MAP: Record<string, string> = {
 };
 
 const BACKEND_FILE_MAP: Record<string, string> = {
-  tpays_ray_cast: 'webgpu-cone.ts',
-  static_town: 'webgpu-cone.ts',
-  pairwise_table: 'pairwise-table-runtime.ts',
-  raw_cones: 'webgl2-cone.ts',
-  cone_intersections: 'webgl2-cone.ts',
-  final_cones: 'webgl2-cone.ts',
+  tpays_ray_cast: 'webgpu-cone-runtime.ts',
+  static_town: 'webgpu-cone-runtime.ts',
+  raw_cones: 'webgl2-cone-runtime.ts',
+  cone_intersections: 'webgl2-cone-runtime.ts',
+  final_cones: 'webgl2-cone-runtime.ts',
   final_curves: 'curve-compute-backend.ts',
   final_countries: 'webgl2-backend.ts',
   neighbor_extraction: 'neighbor-extraction-runtime.ts',

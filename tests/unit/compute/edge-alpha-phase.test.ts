@@ -8,7 +8,7 @@ import {
 	computeEdgeAlphaPhase,
 } from '$lib/domain/precompute';
 import {
-	collectAnnualTransportEdgeSamples,
+	collectAnnualTransportEdges,
 } from '$lib/domain/precompute/annual-transport-edge-scan';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -85,7 +85,7 @@ describe('edge alpha phase parity with the existing annual reference', () => {
 
 		for (let yearIndex = 0; yearIndex < timeline.years.length; yearIndex += 1) {
 			const year = timeline.years[yearIndex] ?? 0;
-			const reference = collectAnnualTransportEdgeSamples(merged, prepared, timeline, year).filter((edge) => edge.isTerrestrial);
+			const reference = collectAnnualTransportEdges(merged, prepared, timeline, year).filter((edge) => edge.isTerrestrial);
 			const cones = buildAnnualConeSamplesFromPhase(atlas, phase, yearIndex, prepared.cities.length);
 
 			for (const edge of reference) {

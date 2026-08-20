@@ -8,7 +8,7 @@ import {
 	type SourceFile,
 } from '$lib/domain/data';
 import { computeStaticTownPrecomputeOracle } from '../../helpers/static-town-oracle';
-import type { AnnualEdgeConeSamples } from '$lib/domain/precompute';
+import type { AnnualConeSamples } from '$lib/domain/precompute';
 import type { ConePreparedDataset } from '$lib/pipeline/cone/types';
 import {
 	buildEdgeAlphaAtlas,
@@ -16,7 +16,7 @@ import {
 	buildAnnualConeSamplesFromPhase,
 	buildAnnualCurveSamplesForPreparedDataset,
 	computeEdgeAlphaPhase,
-	buildAnnualEdgeSamplesForPreparedDataset,
+	buildAnnualSamplesForPreparedDataset,
 } from '$lib/domain/precompute';
 
 function scientificDynamicFiles(): SourceFile[] {
@@ -51,7 +51,7 @@ function buildContext(datasetKey: string) {
 }
 
 /** Compares two cone buffers city-by-city after sorting each city's links by azimuth. */
-function expectConesEquivalent(a: AnnualEdgeConeSamples, b: AnnualEdgeConeSamples, cityCount: number): void {
+function expectConesEquivalent(a: AnnualConeSamples, b: AnnualConeSamples, cityCount: number): void {
 	expect(Array.from(a.cityEdgeCounts)).toEqual(Array.from(b.cityEdgeCounts));
 	for (let city = 0; city < cityCount; city += 1) {
 		const aOffset = a.cityEdgeOffsets[city] ?? 0;
@@ -82,7 +82,7 @@ describe('AnnualCacheManager edge-sample cache (dataset-scoped phase)', () => {
 	it('derives cones from the batched phase and curves from the curve-only path', async () => {
 		const { merged, timeline, prepared, staticTown, conePrepared } = buildContext('scientific-dynamic-town');
 		const manager = new AnnualCacheManager();
-		const cache = manager.setupEdgeSamplesCache(conePrepared, staticTown, timeline.years[0] ?? 2000);
+		const cache = manager.setupAnnualSamplesCache(conePrepared, staticTown, timeline.years[0] ?? 2000);
 		expect(cache).toBeDefined();
 		const year = timeline.years[0] ?? 2000;
 		const samples = await cache.get(year);
@@ -109,13 +109,13 @@ describe('AnnualCacheManager edge-sample cache (dataset-scoped phase)', () => {
 	it('keeps GPU fused-cones output unchanged versus the legacy full CPU path', async () => {
 		const { merged, timeline, prepared, staticTown, conePrepared } = buildContext('scientific-dynamic-town');
 		const manager = new AnnualCacheManager();
-		const cache = manager.setupEdgeSamplesCache(conePrepared, staticTown, timeline.years[0] ?? 2000);
+		const cache = manager.setupAnnualSamplesCache(conePrepared, staticTown, timeline.years[0] ?? 2000);
 		const year = timeline.years[0] ?? 2000;
 		const samples = await cache.get(year);
 		expect(samples).toBeDefined();
 		if (!samples) return;
 
-		const legacy = buildAnnualEdgeSamplesForPreparedDataset(conePrepared, staticTown, year);
+		const legacy = buildAnnualSamplesForPreparedDataset(conePrepared, staticTown, year);
 		expect(legacy).not.toBeNull();
 		if (legacy) {
 			expectConesEquivalent(samples.cones, legacy.cones, prepared.cities.length);
@@ -125,14 +125,14 @@ describe('AnnualCacheManager edge-sample cache (dataset-scoped phase)', () => {
 	it('rebuilds the phase when the dataset key changes after invalidation', async () => {
 		const { merged, timeline, prepared, staticTown, conePrepared } = buildContext('scientific-dynamic-town');
 		const manager = new AnnualCacheManager();
-		const cache = manager.setupEdgeSamplesCache(conePrepared, staticTown, timeline.years[0] ?? 2000);
+		const cache = manager.setupAnnualSamplesCache(conePrepared, staticTown, timeline.years[0] ?? 2000);
 		const year = timeline.years[0] ?? 2000;
 		const before = await cache.get(year);
 		expect(before).toBeDefined();
 
 		manager.invalidateAll();
 		const modifiedPrepared: ConePreparedDataset = { ...conePrepared, datasetKey: conePrepared.datasetKey + '-modified' };
-		const cache2 = manager.setupEdgeSamplesCache(modifiedPrepared, staticTown, year);
+		const cache2 = manager.setupAnnualSamplesCache(modifiedPrepared, staticTown, year);
 		const after = await cache2.get(year);
 		expect(after).toBeDefined();
 		expect(after?.cones.cityEdgeCounts.length).toBe(prepared.cities.length);

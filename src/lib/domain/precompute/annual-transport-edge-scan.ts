@@ -16,7 +16,7 @@ function edgeIsActive(edge: MergedScientificDataset['transportNetwork'][number],
 }
 
 /** Collects the active transport edges for one year with the shared geometric and speed metrics. */
-export function collectAnnualTransportEdgeSamples(
+export function collectAnnualTransportEdges(
 	merged: MergedScientificDataset,
 	preparedDataset: PreparedDataset,
 	timeline: ScientificDatasetTimeline,

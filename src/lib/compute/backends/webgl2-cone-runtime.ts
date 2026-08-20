@@ -15,7 +15,7 @@ import type { CombinedRawFinalInputUniforms } from '../shared/final-cone-geometr
 import {
 	buildAnnualConeLinks,
 	buildConeLinksFromPrecomputed,
-	type AnnualEdgeConeSamples,
+	type AnnualConeSamples,
 } from '$lib/domain/precompute';
 import {
 	buildConeRawUniformBlock,
@@ -453,7 +453,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		staticTown: StaticTownPrecompute,
 		dynamicTown: DynamicTownPrecompute,
 		coneLengthMeters: number,
-		annualConeSamples?: AnnualEdgeConeSamples,
+		annualConeSamples?: AnnualConeSamples,
 		attenuationRadians?: number,
 		options?: { readonly mode?: ComputeOutputMode },
 	): Promise<ConeGpuFusedConesOutput> {

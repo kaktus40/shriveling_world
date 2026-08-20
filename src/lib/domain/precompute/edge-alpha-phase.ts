@@ -1,5 +1,5 @@
 import type { ScientificDatasetTimeline } from '../data';
-import type { AnnualEdgeConeSamples } from './types';
+import type { AnnualConeSamples } from './types';
 import {
 	AZIMUTH_CELL_COUNT,
 	unpackYearBegin,
@@ -47,7 +47,7 @@ function azimuthBitsToRadians(azimuthBits: number): number {
 
 /**
  * Computes the per-year edge alpha phase for all timeline years in one batched
- * pass. The output mirrors {@link AnnualEdgeConeSamples} flattened across years:
+ * pass. The output mirrors {@link AnnualConeSamples} flattened across years:
  * canonical edge order (origin, dest, mode) groups each year's edges by origin,
  * which is already sorted by azimuth for `select_cone_alpha`.
  */
@@ -140,13 +140,13 @@ export function computeEdgeAlphaPhase(
 	};
 }
 
-/** Flattens one year of the phase into an `AnnualEdgeConeSamples` (cones) consumed by fused cones. */
+/** Flattens one year of the phase into an `AnnualConeSamples` (cones) consumed by fused cones. */
 export function buildAnnualConeSamplesFromPhase(
 	atlas: EdgeAlphaAtlas,
 	phase: EdgeAlphaPhaseOutput,
 	yearIndex: number,
 	cityCount: number,
-): AnnualEdgeConeSamples {
+): AnnualConeSamples {
 	const yearBase = yearIndex * cityCount * 2;
 	const yearOffset = phase.yearOffsets[yearIndex] ?? 0;
 	const yearEnd = phase.yearOffsets[yearIndex + 1] ?? 0;

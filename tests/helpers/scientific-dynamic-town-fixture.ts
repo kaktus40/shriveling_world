@@ -1,6 +1,6 @@
 import type { PreparedDataset, ScientificDatasetTimeline, MergedScientificDataset } from '$lib/domain/data';
 import type { DynamicTownPrecompute, StaticTownPrecompute } from '$lib/domain/precompute';
-import { collectAnnualTransportEdgeSamples } from '$lib/domain/precompute';
+import { collectAnnualTransportEdges } from '$lib/domain/precompute';
 import { computePairDistanceAndAzimuthFromMatrices } from '$lib/domain/precompute/static-town-pair-metrics';
 
 interface ScientificLinkCandidate {
@@ -31,7 +31,7 @@ export function computeScientificDynamicTownPrecomputeForYearCpu(
 	const cityCount = preparedDataset.cities.length;
 	const linksByOrigin = Array.from({ length: cityCount }, () => new Map<number, ScientificLinkCandidate>());
 
-	for (const sample of collectAnnualTransportEdgeSamples(merged, preparedDataset, timeline, year)) {
+	for (const sample of collectAnnualTransportEdges(merged, preparedDataset, timeline, year)) {
 		if (!terrestrialModeCodes.has(sample.transportModeCode)) continue;
 		if (sample.originCityIndex === sample.destinationCityIndex) continue;
 

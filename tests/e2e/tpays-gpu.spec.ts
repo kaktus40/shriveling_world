@@ -26,8 +26,8 @@ test('Tpays runs on both GPU profiles', async ({ page }) => {
 			const { ingestDataset, prepareDataset } = await import('/src/lib/domain/data');
 			const { prepareBoundaryPrecompute } = await import('/src/lib/domain/geojson/precompute.ts');
 			const { createBabylonEngine } = await import('/src/lib/compute/backends/engine-factory.ts');
-			const { WebGl2ConeGpuEngine } = await import('/src/lib/compute/backends/webgl2-cone.ts');
-			const { WebGpuConeGpuEngine } = await import('/src/lib/compute/backends/webgpu-cone.ts');
+			const { WebGl2ConeGpuEngine } = await import('/src/lib/compute/backends/webgl2-cone-runtime.ts');
+			const { WebGpuConeGpuEngine } = await import('/src/lib/compute/backends/webgpu-cone-runtime.ts');
 
 			const dataset = {
 				datasetKey: 'tpays-e2e',

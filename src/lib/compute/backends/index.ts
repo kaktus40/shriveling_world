@@ -2,5 +2,6 @@ export * from './types';
 export * from './engine-factory';
 export * from './webgpu-backend';
 export * from './cone-compute-backend';
-export * from './webgpu-cone';
-export * from './webgl2-cone';
+export * from './raw-cone-runtime';
+export * from './webgpu-cone-runtime';
+export * from './webgl2-cone-runtime';

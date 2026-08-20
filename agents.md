@@ -249,7 +249,7 @@ Le document `docs/project/gpu-alpha-chain-study.md` contient :
 >
 > Cette règle s'applique à tout le projet, y compris les futurs benchmarks et e2e tests.
 
-## 15. Phase de refactorisation — cohérence de nommage (phasage / pipeline) — PLANIFIÉE
+## 15. Phase de refactorisation — cohérence de nommage (phasage / pipeline) — LIVRÉE T7 (2026-08-20)
 
 > Objectif : uniformiser les noms de **fichiers sources** et de **fonctions** pour refléter de façon non ambiguë le découpage en **phases** (précalcul invariante-dataset → phase annuelle → cache annuel → fusedCones → finalCones) et le **pipeline** GPU/CPU. Cette phase est **planifiée uniquement** (aucune exécution dans la présente session) ; elle doit être réalisée mécaniquement (renommage IDE/`sed` sur les alias `$lib`) en gardant les portes de validation au vert.
 
@@ -271,6 +271,11 @@ Le document `docs/project/gpu-alpha-chain-study.md` contient :
 | `collectAnnualTransportEdgeSamples` | `collectAnnualTransportEdges` | « Samples » vague |
 | `buildAnnualCurveCacheEntryForPreparedDataset` | `buildAnnualCurveEntryForPreparedDataset` | « CacheEntry » redondant avec le cache |
 | `AnnualCacheManager.setupEdgeSamplesCache` | `setupAnnualSamplesCache` | aligné sur `AnnualSamples` |
+| `raw-cone-factory.ts` | `raw-cone-runtime.ts` | uniformiser suffixe `-runtime` |
+| `webgpu-cone.ts` | `webgpu-cone-runtime.ts` | idem |
+| `webgl2-cone.ts` | `webgl2-cone-runtime.ts` | idem |
+
+> **Livré T7 (2026-08-20)** : tous les renommages du tableau sont appliqués.
 
 ### 14.3 Table de renommage — phase edge-alpha (déjà cohérente, à figer)
 - Types : `EdgeAlphaAtlas`, `EdgeAlphaPhaseOutput`, `ModeDenseIndexTable`, `ModeAlphaTable`, `RoadAlphaTable` → **conserver** (respectent 14.1).
@@ -854,10 +859,11 @@ T11 (native VB)   ← après T10
 
 ### 🟡 Moyenne priorité
 
-- [ ] **T7 — Renommage cohérence de nommage**
-  - `AnnualEdgeSamples` → `AnnualSamples`, etc.
-  - Détail : section 15 de agents.md
-  - Indépendant
+- [x] **T7 — Renommage cohérence de nommage** — Livré ✅
+  - **Types** : `AnnualEdgeSamples` → `AnnualSamples`, `AnnualEdgeConeSamples` → `AnnualConeSamples`, `AnnualEdgeCurveSamples` → `AnnualCurveSamples`.
+  - **Fonctions** : `buildAnnualEdgeSamples` → `buildAnnualSamples`, `buildAnnualEdgeSamplesForPreparedDataset` → `buildAnnualSamplesForPreparedDataset`, `buildAnnualEdgeConeSamples` → `buildAnnualConeSamples`, `collectAnnualTransportEdgeSamples` → `collectAnnualTransportEdges`, `buildAnnualCurveCacheEntryForPreparedDataset` → `buildAnnualCurveEntryForPreparedDataset`, `setupEdgeSamplesCache` → `setupAnnualSamplesCache`.
+  - **Fichiers backend** : `raw-cone-factory.ts` → `raw-cone-runtime.ts`, `webgpu-cone.ts` → `webgpu-cone-runtime.ts`, `webgl2-cone.ts` → `webgl2-cone-runtime.ts`.
+  - **Validation** : svelte-check 0 erreur, 141 tests OK, validate-shaders OK.
 
 - [ ] **T8 — (annulé)** — L'algorithme bidirectionnel a été supprimé (T13), cette tâche n'est plus applicable.
 

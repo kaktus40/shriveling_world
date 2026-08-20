@@ -53,7 +53,7 @@ export interface DynamicTownPrecompute {
 }
 
 /** Shared annual edge samples reused by curve and cone stages. */
-export interface AnnualEdgeCurveSamples {
+export interface AnnualCurveSamples {
 	readonly curveEdgePairs: Uint32Array;
 	readonly curveTransportModeCodes: Uint32Array;
 	readonly curveControlPointsEcef: Float32Array;
@@ -63,7 +63,7 @@ export interface AnnualEdgeCurveSamples {
 }
 
 /** Shared annual edge samples compacted by origin city. */
-export interface AnnualEdgeConeSamples {
+export interface AnnualConeSamples {
 	readonly cityEdgeOffsets: Uint32Array;
 	readonly cityEdgeCounts: Uint32Array;
 	readonly edgeDestinationCityIndexes: Uint32Array;
@@ -73,9 +73,9 @@ export interface AnnualEdgeConeSamples {
 }
 
 /** Shared annual edge samples for curves and cones. */
-export interface AnnualEdgeSamples {
-	readonly curves: AnnualEdgeCurveSamples;
-	readonly cones: AnnualEdgeConeSamples;
+export interface AnnualSamples {
+	readonly curves: AnnualCurveSamples;
+	readonly cones: AnnualConeSamples;
 }
 
 /** Projection pair used by final display stages. */

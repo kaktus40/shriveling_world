@@ -22,8 +22,8 @@
 	import { BabylonEngineRegistry } from '$lib/compute/backends/engine-factory';
 	import type { BabylonEngineHandle } from '$lib/compute/backends/types';
 	import type { ConeGpuEngine } from '$lib/compute/backends/cone-compute-backend';
-	import { WebGpuConeGpuEngine } from '$lib/compute/backends/webgpu-cone';
-	import { WebGl2ConeGpuEngine } from '$lib/compute/backends/webgl2-cone';
+	import { WebGpuConeGpuEngine } from '$lib/compute/backends/webgpu-cone-runtime';
+	import { WebGl2ConeGpuEngine } from '$lib/compute/backends/webgl2-cone-runtime';
 	import type { CurveComputeKernel } from '$lib/compute/backends/curve-compute-backend';
 	import { WebGpuCurveComputeBackend, WebGl2CurveComputeBackend } from '$lib/compute/backends/curve-compute-backend';
 	import type { ComputeReplayBoundary } from '$lib/compute/core';

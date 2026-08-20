@@ -1,9 +1,9 @@
 import type { MergedScientificDataset, PreparedDataset, ScientificDatasetTimeline, PreparedDatasetWithTimeline } from '../data';
 import { sphericalToCartesian } from '$lib/compute/shared/geo';
 import { computePairDistanceAndAzimuthFromMatrices } from './static-town-pair-metrics';
-import { collectAnnualTransportEdgeSamples, type AnnualTransportEdgeSample } from './annual-transport-edge-scan';
-import { buildAnnualEdgeConeSamples } from './origin-link-buffers';
-import type { AnnualCurveCacheEntry, AnnualEdgeCurveSamples, AnnualEdgeSamples, StaticTownPrecompute } from './types';
+import { collectAnnualTransportEdges, type AnnualTransportEdgeSample } from './annual-transport-edge-scan';
+import { buildAnnualConeSamples } from './origin-link-buffers';
+import type { AnnualCurveCacheEntry, AnnualCurveSamples, AnnualSamples, StaticTownPrecompute } from './types';
 
 type CurveEdge = {
 	readonly originCityIndex: number;
@@ -85,7 +85,7 @@ function buildAnnualCurveControlPoints(preparedDataset: PreparedDatasetWithTimel
 }
 
 /** Builds the annual curve-control cache entry for a prepared dataset and year. */
-export function buildAnnualCurveCacheEntryForPreparedDataset(
+export function buildAnnualCurveEntryForPreparedDataset(
 	preparedDataset: PreparedDatasetWithTimeline,
 	year: number,
 	staticTown?: StaticTownPrecompute,
@@ -98,7 +98,7 @@ export function buildAnnualCurveCacheEntryForPreparedDataset(
 	if (preparedDataset.scientificDataset && preparedDataset.scientificTimeline && staticTown) {
 		const yearlyData = preparedDataset.scientificTimeline.yearlyData.get(year);
 		if (yearlyData) {
-			const allEdges = collectAnnualTransportEdgeSamples(
+			const allEdges = collectAnnualTransportEdges(
 				preparedDataset.scientificDataset,
 				preparedDataset,
 				preparedDataset.scientificTimeline,
@@ -141,7 +141,7 @@ export function buildAnnualCurveSamplesForPreparedDataset(
 	preparedDataset: PreparedDatasetWithTimeline,
 	staticTown: StaticTownPrecompute,
 	year: number,
-): AnnualEdgeCurveSamples {
+): AnnualCurveSamples {
 	if (!preparedDataset.scientificDataset) {
 		return {
 			curveEdgePairs: new Uint32Array(0),
@@ -152,7 +152,7 @@ export function buildAnnualCurveSamplesForPreparedDataset(
 			speedRatio: new Float32Array(0),
 		};
 	}
-	const activeEdges = collectAnnualTransportEdgeSamples(
+	const activeEdges = collectAnnualTransportEdges(
 		preparedDataset.scientificDataset,
 		preparedDataset,
 		preparedDataset.scientificTimeline,
@@ -167,7 +167,7 @@ function buildCurveSamples(
 	staticTown: StaticTownPrecompute,
 	year: number,
 	timeline: ScientificDatasetTimeline,
-): AnnualEdgeSamples['curves'] {
+): AnnualSamples['curves'] {
 	const yearlyData = timeline.yearlyData.get(year);
 	if (!yearlyData) {
 		return {
@@ -249,7 +249,7 @@ function buildCurveSamples(
 	};
 }
 
-export interface BuildAnnualEdgeSamplesInput {
+export interface BuildAnnualSamplesInput {
 	readonly preparedDataset: PreparedDataset;
 	readonly mergedDataset: MergedScientificDataset;
 	readonly staticTown: StaticTownPrecompute;
@@ -257,8 +257,8 @@ export interface BuildAnnualEdgeSamplesInput {
 	readonly year: number;
 }
 
-export function buildAnnualEdgeSamples(input: BuildAnnualEdgeSamplesInput): AnnualEdgeSamples | null {
-	const activeEdges = collectAnnualTransportEdgeSamples(
+export function buildAnnualSamples(input: BuildAnnualSamplesInput): AnnualSamples | null {
+	const activeEdges = collectAnnualTransportEdges(
 		input.mergedDataset,
 		input.preparedDataset,
 		input.timeline,
@@ -268,7 +268,7 @@ export function buildAnnualEdgeSamples(input: BuildAnnualEdgeSamplesInput): Annu
 
 	return {
 		curves: buildCurveSamples(activeEdges, input.preparedDataset, input.staticTown, input.year, input.timeline),
-		cones: buildAnnualEdgeConeSamples(
+		cones: buildAnnualConeSamples(
 			activeEdges.filter((edge) => edge.isTerrestrial),
 			input.staticTown,
 			input.preparedDataset.cities.length,
@@ -277,15 +277,15 @@ export function buildAnnualEdgeSamples(input: BuildAnnualEdgeSamplesInput): Annu
 }
 
 /** Builds annual edge samples from a prepared dataset that carries the merged scientific network. */
-export function buildAnnualEdgeSamplesForPreparedDataset(
+export function buildAnnualSamplesForPreparedDataset(
 	preparedDataset: PreparedDatasetWithTimeline,
 	staticTown: StaticTownPrecompute,
 	year: number,
-): AnnualEdgeSamples | null {
+): AnnualSamples | null {
 	if (!preparedDataset.scientificDataset) {
 		return null;
 	}
-	return buildAnnualEdgeSamples({
+	return buildAnnualSamples({
 		preparedDataset,
 		mergedDataset: preparedDataset.scientificDataset,
 		staticTown,

@@ -10,8 +10,8 @@ import {
 import {
 	computeDynamicTownPrecompute,
 	buildAnnualConeLinks,
-	buildAnnualEdgeSamples,
-	buildAnnualCurveCacheEntryForPreparedDataset,
+	buildAnnualSamples,
+	buildAnnualCurveEntryForPreparedDataset,
 } from '$lib/domain/precompute';
 import { sphericalToCartesian } from '$lib/compute/shared/geo';
 import { EARTH_RADIUS_METERS } from '$lib/compute/shared/constants';
@@ -380,7 +380,7 @@ describe('domain precompute', () => {
 			}),
 		);
 		const staticTown = computeStaticTownPrecomputeOracle(scientificPrepared, { sectorCount: 4, neighborLimit: 2 });
-		const annualSamples = buildAnnualEdgeSamples({
+		const annualSamples = buildAnnualSamples({
 			preparedDataset: scientificPrepared,
 			mergedDataset: merged,
 			staticTown,
@@ -404,7 +404,7 @@ describe('domain precompute', () => {
 			...prepared,
 			scientificTimeline: buildRoadAlphaTimeline(2024, 8 * Math.PI / 180),
 		};
-		const entry = buildAnnualCurveCacheEntryForPreparedDataset(preparedWithTimeline, 2024);
+		const entry = buildAnnualCurveEntryForPreparedDataset(preparedWithTimeline, 2024);
 
 		expect(entry.curveControlPointsEcef).toHaveLength(32);
 		// speedRatio is optional and may be undefined without staticTown

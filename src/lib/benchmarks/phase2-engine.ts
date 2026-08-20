@@ -1,12 +1,12 @@
 // ... (imports inchangés)
 import { createBabylonEngine } from '$lib/compute/backends/engine-factory';
-import { createRawWebGpuConeEngine } from '$lib/compute/backends/raw-cone-factory';
-import { WebGl2ConeGpuEngine } from '$lib/compute/backends/webgl2-cone';
+import { createRawWebGpuConeEngine } from '$lib/compute/backends/raw-cone-runtime';
+import { WebGl2ConeGpuEngine } from '$lib/compute/backends/webgl2-cone-runtime';
 import { packCityMatricesColumns } from '$lib/compute/shared/final-cone-geometry';
 import { encodeFinalConeRestrictionMode } from '$lib/compute/shared/final-cone-restriction';
 import { APP_GLOBE_RADIUS } from '$lib/application/app/geometry';
 import { EARTH_RADIUS_METERS } from '$lib/compute/shared/constants';
-import { buildAnnualEdgeSamples, buildAnnualConeSamplesFromPhase, buildAnnualCurveSamplesForPreparedDataset, buildEdgeAlphaAtlas, buildModeAlphaTable, computeDynamicTownPrecompute, computeEdgeAlphaPhase, type AnnualEdgeSamples, type EdgeAlphaAtlas, type EdgeAlphaPhaseOutput, type ModeAlphaTable } from '$lib/domain/precompute';
+import { buildAnnualSamples, buildAnnualConeSamplesFromPhase, buildAnnualCurveSamplesForPreparedDataset, buildEdgeAlphaAtlas, buildModeAlphaTable, computeDynamicTownPrecompute, computeEdgeAlphaPhase, type AnnualSamples, type EdgeAlphaAtlas, type EdgeAlphaPhaseOutput, type ModeAlphaTable } from '$lib/domain/precompute';
 import { assembleStaticTownPrecompute } from '$lib/domain/precompute/static-town-assembly';
 import { buildConeMeshDescriptors as buildConeMeshDescriptorsFloat32, buildNativeConeMeshDescriptors } from '$lib/application/app/cone-finalization';
 import { computeFusedConesReference, buildNeighborsByCity } from '$lib/compute/reference/fused-cones-reference';
@@ -92,7 +92,7 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
     const cpuOracleCache = new Map<string, Float32Array>();
     let cachedStaticTown: any = null;
     // The edge-alpha phase is dataset-scoped (built once, like the static town):
-    // per-year extraction is cheap, so the legacy per-run `buildAnnualEdgeSamples`
+    // per-year extraction is cheap, so the legacy per-run `buildAnnualSamples`
     // recomputation would inflate `pipelinePrepareMs`.
     let cachedEdgeAlphaPhase: { atlas: EdgeAlphaAtlas; phase: EdgeAlphaPhaseOutput } | null = null;
     let phasePrecomputeMs = -1;
@@ -495,7 +495,7 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
         const timings = { pipelinePrepareMs: 0, curvesMs: 0, fusedConesMs: 0, finalConesMs: 0, gpuAlphaChainBuildMs: 0, totalMs: 0 };
 
         const fusedStartedAt = performance.now();
-        const annualSamples = buildAnnualEdgeSamples({ preparedDataset, mergedDataset: merged, staticTown, timeline, year });
+        const annualSamples = buildAnnualSamples({ preparedDataset, mergedDataset: merged, staticTown, timeline, year });
         const dynamicTown = computeDynamicTownPrecompute(preparedDataset, staticTown, timeline, year).get(year);
         if (!dynamicTown) throw new Error(`Missing dynamic town for year ${year}`);
         const yearlySpeeds = timeline.yearlyData.get(year);

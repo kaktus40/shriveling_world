@@ -408,7 +408,7 @@ function edgeIsActive(edge: FusedConesReferenceEdge, year: number): boolean {
 /**
  * Rebuilds the annual per-city (azimuth, alpha) dictionary from the terrestrial
  * active edges of the year, mirroring the production pipeline
- * (`collectAnnualTransportEdgeSamples` + `buildAnnualEdgeConeSamples` +
+ * (`collectAnnualTransportEdges` + `buildAnnualConeSamples` +
  * `buildAnnualConeLinks`): one link per stored edge, origin -> destination
  * only, edge order preserved within each city (no sort/dedup — the
  * `selectConeAlphaRadians` linear scan keeps the minimum alpha on equal azimuths).
