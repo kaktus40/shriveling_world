@@ -159,6 +159,10 @@ export async function prepareEdgeAlphaPhaseWebGpu(device: GPUDevice): Promise<Pr
 	return { pipeline, bindGroupLayout };
 }
 
+// Persistent readback buffer — grows but never shrinks, reused across calls.
+let cachedReadbackBuffer: GPUBuffer | null = null;
+let cachedReadbackSize = 0;
+
 export async function runEdgeAlphaPhaseWebGpu(
 	device: GPUDevice,
 	prepared: PreparedEdgeAlphaPhase,
@@ -207,7 +211,6 @@ export async function runEdgeAlphaPhaseWebGpu(
 	const totalWorkgroups = Math.ceil(total / PAIRWISE_TABLE_WEBGPU_WORKGROUP_SIZE);
 	const dispatchX = Math.min(totalWorkgroups, MAX_WEBGPU_WORKGROUPS_PER_DISPATCH);
 	const dispatchY = Math.ceil(totalWorkgroups / dispatchX);
-	device.queue.writeBuffer(uniformBuffer, 0, new Uint32Array([yearCount, totalEdges, modeAlphaTable.denseModeCount, atlas.modes.terrestrialModeBits]));
 
 	const encoder = device.createCommandEncoder();
 	const pass = encoder.beginComputePass({ label: 'edge-alpha-phase-webgpu' });
@@ -216,20 +219,33 @@ export async function runEdgeAlphaPhaseWebGpu(
 	pass.dispatchWorkgroups(dispatchX, dispatchY, 1);
 	pass.end();
 	device.queue.submit([encoder.finish()]);
-	await device.queue.onSubmittedWorkDone();
 
-	const outputBytes = await readBuffer(device, outputBuffer, total * 8);
-	const phaseValues = new Float32Array(outputBytes);
+	const outputBytes = total * 8;
+	if (!cachedReadbackBuffer || cachedReadbackSize < outputBytes) {
+		cachedReadbackBuffer?.destroy();
+		cachedReadbackBuffer = device.createBuffer({ label: 'edge-alpha-phase-readback-persistent', size: outputBytes, usage: GPU_BUFFER_USAGE.COPY_DST | GPU_BUFFER_USAGE.MAP_READ });
+		cachedReadbackSize = outputBytes;
+	}
+	const readback = cachedReadbackBuffer;
+	const copyEncoder = device.createCommandEncoder();
+	copyEncoder.copyBufferToBuffer(outputBuffer, 0, readback, 0, outputBytes);
+	device.queue.submit([copyEncoder.finish()]);
+	await readback.mapAsync(GPU_MAP_MODE_READ);
+	const result = new Float32Array(readback.getMappedRange().slice(0, outputBytes));
+	readback.unmap();
 
 	for (const buffer of [recordsBuffer, modeDenseBuffer, modeAlphaBuffer, yearsBuffer, uniformBuffer, outputBuffer]) {
 		buffer.destroy();
 	}
 
-	return assemblePhaseOutput(phaseValues, atlas, timeline);
+	return assemblePhaseOutput(result, atlas, timeline);
 }
 
 export function disposeEdgeAlphaPhaseWebGpu(_prepared: PreparedEdgeAlphaPhase): void {
 	(_prepared.pipeline as { destroy?: () => void }).destroy?.();
+	cachedReadbackBuffer?.destroy();
+	cachedReadbackBuffer = null;
+	cachedReadbackSize = 0;
 }
 
 // ── WebGL2 prepare/run pattern ──────────────────────────────────────────────
