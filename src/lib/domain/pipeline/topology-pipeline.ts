@@ -44,6 +44,7 @@ export async function prepareDatasetContext(
     let edgeAlphaAtlas: DatasetComputeContext['edgeAlphaAtlas'];
     let edgeAlphaModeTable: DatasetComputeContext['edgeAlphaModeTable'];
     let edgeAlphaPhase: DatasetComputeContext['edgeAlphaPhase'];
+    let gpuResidentAlphaChain: DatasetComputeContext['gpuResidentAlphaChain'];
 
     const merged = preparedDataset.scientificDataset;
     const timeline = preparedDataset.scientificTimeline;
@@ -53,6 +54,7 @@ export async function prepareDatasetContext(
             edgeAlphaAtlas = alphaResult.atlas;
             edgeAlphaModeTable = alphaResult.modeTable;
             edgeAlphaPhase = alphaResult.phase;
+            gpuResidentAlphaChain = alphaResult.gpuResidentChain;
         } catch {
             // GPU alpha chain failed — AnnualCacheManager will fall back to CPU
         }
@@ -77,5 +79,6 @@ export async function prepareDatasetContext(
         edgeAlphaAtlas,
         edgeAlphaModeTable,
         edgeAlphaPhase,
+        gpuResidentAlphaChain,
     };
 }

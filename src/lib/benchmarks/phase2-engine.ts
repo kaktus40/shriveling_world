@@ -106,6 +106,7 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
     const getEdgeAlphaPhase = (profile?: 'webgl2' | 'webgpu'): { atlas: EdgeAlphaAtlas; phase: EdgeAlphaPhaseOutput } => {
         if (profile && gpuAlphaChainResults[profile]) {
             const r = gpuAlphaChainResults[profile]!;
+            if (!r.phase) throw new Error(`getEdgeAlphaPhase: expected phase data for profile ${profile}`);
             return { atlas: r.atlas, phase: r.phase };
         }
         if (!cachedEdgeAlphaPhase) {
@@ -323,8 +324,19 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
 
             const fusedStartedAt = performance.now();
             const yearIndex = preparedDataset.yearValues.indexOf(year);
-            const annualCones = buildAnnualConeSamplesFromPhase(atlas, phase, yearIndex, cityCount);
-            const fusedOutput = await engine.dispatchFusedCones(staticTown, dynamicTown, coneLengthMeters, annualCones, args.attenuationRadians, { mode: 'native' });
+            const gpuResident = profile === 'webgpu' ? gpuAlphaChainResults.webgpu?.gpuResidentChain : undefined;
+            const annualCones = gpuResident ? undefined : buildAnnualConeSamplesFromPhase(atlas, phase, yearIndex, cityCount);
+            const fusedOutput = await engine.dispatchFusedCones(
+                staticTown,
+                dynamicTown,
+                coneLengthMeters,
+                annualCones,
+                args.attenuationRadians,
+                {
+                    mode: 'native',
+                    ...(gpuResident ? { gpuResidentAlphaChain: gpuResident, yearIndex } : {}),
+                },
+            );
             timings.fusedConesMs = Math.round(performance.now() - fusedStartedAt);
 
             if (profile === 'webgpu') {
@@ -665,7 +677,7 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
         const parityRecord: Record<string, { azimuthMismatches: number; alphaMismatches: number; destMismatches: number; maxAzimuthDiff: number; maxAlphaDiff: number; phaseLengthCpu: number; phaseLengthGpu: number }> = {};
         for (const profile of ['webgpu', 'webgl2'] as const) {
             const gpuResult = gpuAlphaChainResults[profile];
-            if (!gpuResult) continue;
+            if (!gpuResult?.phase) continue;
             const cpuLen = cpuOracle.phase.edgeAzimuthRadians.length;
             const gpuLen = gpuResult.phase.edgeAzimuthRadians.length;
             const len = Math.max(cpuLen, gpuLen);

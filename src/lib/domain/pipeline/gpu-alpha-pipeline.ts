@@ -6,6 +6,7 @@ import {
 	disposeEdgeAlphaPhaseWebGpu,
 	extractEdgeAlphaPhaseWithWebGl2,
 	type EdgeAlphaPhaseInputs,
+	type GpuResidentAlphaChain,
 } from '$lib/compute/backends/edge-alpha-phase-runtime';
 import {
 	buildEdgeAlphaAtlas,
@@ -20,7 +21,8 @@ import type { ConePreparedDataset } from '$lib/pipeline/cone/types';
 export interface GpuAlphaChainResult {
 	readonly atlas: EdgeAlphaAtlas;
 	readonly modeTable: ModeAlphaTable;
-	readonly phase: EdgeAlphaPhaseOutput;
+	readonly phase?: EdgeAlphaPhaseOutput;
+	readonly gpuResidentChain?: GpuResidentAlphaChain;
 }
 
 async function extractWebGpuDevice(gpuEngine: ConeGpuEngine): Promise<GPUDevice> {
@@ -73,8 +75,8 @@ async function computeGpuAlphaChainWebGpu(
 	const phaseInputs: EdgeAlphaPhaseInputs = { atlas, modeAlphaTable: modeTable, timeline };
 	const phasePrepared = await prepareEdgeAlphaPhaseWebGpu(device);
 	try {
-		const phase = await runEdgeAlphaPhaseWebGpu(device, phasePrepared, phaseInputs);
-		return { atlas, modeTable, phase };
+		const result = await runEdgeAlphaPhaseWebGpu(device, phasePrepared, phaseInputs, { gpuResident: true, skipReadback: true });
+		return { atlas, modeTable, phase: result.phase, gpuResidentChain: result.gpuResidentChain };
 	} finally {
 		disposeEdgeAlphaPhaseWebGpu(phasePrepared);
 	}
@@ -111,8 +113,8 @@ export async function computeGpuAlphaChainDirect(
 		const phaseInputs: EdgeAlphaPhaseInputs = { atlas, modeAlphaTable: modeTable, timeline };
 		const phasePrepared = await prepareEdgeAlphaPhaseWebGpu(device);
 		try {
-			const phase = await runEdgeAlphaPhaseWebGpu(device, phasePrepared, phaseInputs);
-			return { atlas, modeTable, phase };
+			const result = await runEdgeAlphaPhaseWebGpu(device, phasePrepared, phaseInputs, { gpuResident: true });
+			return { atlas, modeTable, phase: result.phase, gpuResidentChain: result.gpuResidentChain };
 		} finally {
 			disposeEdgeAlphaPhaseWebGpu(phasePrepared);
 		}

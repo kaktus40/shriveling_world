@@ -1,4 +1,5 @@
 import type { StaticTownPrecompute, DynamicTownTopology, EdgeAlphaAtlas, EdgeAlphaPhaseOutput, ModeAlphaTable } from '$lib/domain/precompute';
+import type { GpuResidentAlphaChain } from '$lib/compute/backends/edge-alpha-phase-runtime';
 import type { ConePreparedDataset } from '$lib/pipeline/cone/types';
 import type { ConeGpuEngine } from '$lib/compute/backends/cone-compute-backend';
 
@@ -21,4 +22,5 @@ export interface DatasetComputeContext {
     readonly edgeAlphaAtlas?: EdgeAlphaAtlas;
     readonly edgeAlphaModeTable?: ModeAlphaTable;
     readonly edgeAlphaPhase?: EdgeAlphaPhaseOutput;
+    readonly gpuResidentAlphaChain?: GpuResidentAlphaChain;
 }

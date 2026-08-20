@@ -7,6 +7,7 @@ import type { ConePreparedDataset } from '$lib/pipeline/cone/types';
 import { MAX_CONE_LENGTH_METERS } from '$lib/compute/shared/constants';
 import { buildDynamicTownPrecomputeForYear, buildDynamicTownTopology, buildEdgeAlphaAtlas, buildModeAlphaTable, computeEdgeAlphaPhase, buildAnnualConeSamplesFromPhase, buildAnnualCurveSamplesForPreparedDataset, buildAnnualEdgeSamplesForPreparedDataset, type EdgeAlphaAtlas, type EdgeAlphaPhaseOutput, type ModeAlphaTable } from '$lib/domain/precompute';
 import type { StaticTownPrecompute } from '$lib/domain/precompute';
+import type { GpuResidentAlphaChain } from '$lib/compute/backends/edge-alpha-phase-runtime';
 import { buildAnnualCurveCacheEntryForPreparedDataset } from '$lib/domain/precompute';
 import type { DatasetComputeContext } from './types';
 
@@ -123,28 +124,40 @@ export class AnnualCacheManager {
         }
 
         const cacheKey = `${preparedDataset.datasetKey}|${preparedDataset.cities.length}|${preparedDataset.edges.length}|${timeline.years.join(',')}`;
-        if (this.edgeAlphaCacheKey !== cacheKey || !this.edgeAlphaPhase) {
+        const hasGpuResident = !!ctx?.gpuResidentAlphaChain;
+        if (this.edgeAlphaCacheKey !== cacheKey || (!this.edgeAlphaPhase && !hasGpuResident)) {
             if (ctx?.edgeAlphaPhase && ctx.edgeAlphaAtlas && ctx.edgeAlphaModeTable) {
                 this.edgeAlphaAtlas = ctx.edgeAlphaAtlas;
                 this.edgeAlphaModeTable = ctx.edgeAlphaModeTable;
                 this.edgeAlphaPhase = ctx.edgeAlphaPhase;
-            } else {
+            } else if (!hasGpuResident) {
                 this.edgeAlphaAtlas = buildEdgeAlphaAtlas(merged, preparedDataset, timeline);
                 this.edgeAlphaModeTable = buildModeAlphaTable(timeline, this.edgeAlphaAtlas.modes);
                 this.edgeAlphaPhase = computeEdgeAlphaPhase(this.edgeAlphaAtlas, this.edgeAlphaModeTable, timeline);
             }
+            if (ctx?.edgeAlphaAtlas) {
+                this.edgeAlphaAtlas = ctx.edgeAlphaAtlas;
+            }
             this.edgeAlphaCacheKey = cacheKey;
         }
 
-        this.annualEdgeSamples = createAnnualCache<AnnualEdgeSamples>(async (year: number) => {
-            const yearIndex = preparedDataset.yearValues.indexOf(year);
-            if (yearIndex < 0 || !this.edgeAlphaPhase || !this.edgeAlphaAtlas) {
-                return buildAnnualEdgeSamplesForPreparedDataset(preparedDataset, staticTown, year) ?? EMPTY_ANNUAL_EDGE_SAMPLES;
-            }
-            const curves = buildAnnualCurveSamplesForPreparedDataset(preparedDataset, staticTown, year);
-            const cones = buildAnnualConeSamplesFromPhase(this.edgeAlphaAtlas, this.edgeAlphaPhase, yearIndex, cityCount);
-            return { curves, cones };
-        });
+        if (hasGpuResident) {
+            // GPU-resident path: skip CPU cone assembly entirely — the GPU filter pass produces links per-year.
+            this.annualEdgeSamples = createAnnualCache<AnnualEdgeSamples>(async (year: number) => {
+                const curves = buildAnnualCurveSamplesForPreparedDataset(preparedDataset, staticTown, year);
+                return { curves, cones: EMPTY_ANNUAL_EDGE_SAMPLES.cones };
+            });
+        } else {
+            this.annualEdgeSamples = createAnnualCache<AnnualEdgeSamples>(async (year: number) => {
+                const yearIndex = preparedDataset.yearValues.indexOf(year);
+                if (yearIndex < 0 || !this.edgeAlphaPhase || !this.edgeAlphaAtlas) {
+                    return buildAnnualEdgeSamplesForPreparedDataset(preparedDataset, staticTown, year) ?? EMPTY_ANNUAL_EDGE_SAMPLES;
+                }
+                const curves = buildAnnualCurveSamplesForPreparedDataset(preparedDataset, staticTown, year);
+                const cones = buildAnnualConeSamplesFromPhase(this.edgeAlphaAtlas, this.edgeAlphaPhase, yearIndex, cityCount);
+                return { curves, cones };
+            });
+        }
         this.annualEdgeSamples.schedule(preparedDataset.yearValues, priorityYear);
         return this.annualEdgeSamples;
     }
@@ -178,6 +191,7 @@ export class AnnualCacheManager {
         attenuationRadians: number,
         dynamicTown: AnnualCache<DynamicTownPrecompute>,
         edgeSamples: AnnualCache<AnnualEdgeSamples>,
+        gpuResidentAlphaChain?: GpuResidentAlphaChain,
     ): RawConesCache<ConeGpuFusedConesOutput> {
         const signature = this.buildFusedConesCacheSignature(
             preparedDataset,
@@ -197,14 +211,16 @@ export class AnnualCacheManager {
             if (!cachedDynamicTown) {
                 throw new Error(`Cone pipeline has no dynamic-town data for year ${cacheYear}.`);
             }
-            const cachedAnnualEdgeSamples = await edgeSamples.get(cacheYear);
+            const gpuOptions = gpuResidentAlphaChain
+                ? { mode: 'native' as const, gpuResidentAlphaChain, yearIndex: preparedDataset.yearValues.indexOf(cacheYear) }
+                : { mode: 'native' as const };
             const fusedCones = await gpuEngine.dispatchFusedCones(
                 staticTown,
                 cachedDynamicTown,
                 MAX_CONE_LENGTH_METERS,
-                cachedAnnualEdgeSamples?.cones,
+                undefined,
                 attenuationRadians,
-                { mode: 'native' },
+                gpuOptions,
             );
             return fusedCones;
         });

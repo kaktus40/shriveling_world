@@ -146,6 +146,7 @@ export function createConePipeline(eventBus?: PipelineEventBus): ConePipeline {
 			attenuationRadians,
 			dynamicTown,
 			edgeSamples,
+			ctx.gpuResidentAlphaChain,
 		);
 
 		const fusedConesWasCached = fusedConesCache.has(year);

@@ -1,5 +1,6 @@
 // Browser-only: requires Vite ?raw imports for WGSL/GLSL shader sources.
 import edgeAlphaPhaseWebGpuSource from '$lib/compute/kernels/edge-alpha-phase/webgpu.wgsl?raw';
+import filterPhaseWebGpuSource from '$lib/compute/kernels/edge-alpha-phase/filter-phase.wgsl?raw';
 import edgeAlphaPhaseWebGl2Source from '$lib/compute/kernels/edge-alpha-phase/webgl2.vert?raw';
 import {
 	unpackYearBegin,
@@ -27,7 +28,7 @@ import {
 import { WGL2_CONTRACTS } from '$lib/compute/gpu/manifests/webgl2.manifest';
 import { PAIRWISE_TABLE_WEBGPU_WORKGROUP_SIZE } from '$lib/compute/shared';
 
-const GPU_BUFFER_USAGE = { MAP_READ: 1, COPY_SRC: 4, COPY_DST: 8, STORAGE: 128 } as const;
+const GPU_BUFFER_USAGE = { MAP_READ: 1, COPY_SRC: 4, COPY_DST: 8, UNIFORM: 64, STORAGE: 128 } as const;
 const GPU_MAP_MODE_READ = 1;
 const MAX_WEBGPU_WORKGROUPS_PER_DISPATCH = 65_535;
 
@@ -35,6 +36,23 @@ export interface EdgeAlphaPhaseInputs {
 	readonly atlas: EdgeAlphaAtlas;
 	readonly modeAlphaTable: ModeAlphaTable;
 	readonly timeline: ScientificDatasetTimeline;
+}
+
+/** GPU-resident alpha chain: raw phase buffer kept alive on GPU for filtering pass. */
+export interface GpuResidentAlphaChain {
+	readonly phaseBuffer: GPUBuffer;
+	readonly edgePairIndexesBuffer: GPUBuffer;
+	readonly totalEdges: number;
+	readonly cityCount: number;
+	readonly yearCount: number;
+}
+
+/** Prepared filter-phase pipeline. */
+export interface PreparedFilterPhase {
+	readonly countPipeline: GPUComputePipeline;
+	readonly prefixSumPipeline: GPUComputePipeline;
+	readonly scatterPipeline: GPUComputePipeline;
+	readonly bindGroupLayout: GPUBindGroupLayout;
 }
 
 function createBuffer(
@@ -163,13 +181,19 @@ export async function prepareEdgeAlphaPhaseWebGpu(device: GPUDevice): Promise<Pr
 let cachedReadbackBuffer: GPUBuffer | null = null;
 let cachedReadbackSize = 0;
 
+export interface EdgeAlphaPhaseResult {
+	readonly phase?: EdgeAlphaPhaseOutput;
+	readonly gpuResidentChain?: GpuResidentAlphaChain;
+}
+
 export async function runEdgeAlphaPhaseWebGpu(
 	device: GPUDevice,
 	prepared: PreparedEdgeAlphaPhase,
 	inputs: EdgeAlphaPhaseInputs,
-): Promise<EdgeAlphaPhaseOutput> {
+	options?: { gpuResident?: boolean; skipReadback?: boolean },
+): Promise<EdgeAlphaPhaseResult> {
 	const { atlas, modeAlphaTable, timeline } = inputs;
-	const { records, modeDenseIndexes, totalEdges } = atlas;
+	const { records, modeDenseIndexes, edgePairIndexes, totalEdges } = atlas;
 	const yearCount = timeline.years.length;
 	const years = new Uint32Array(yearCount);
 	for (let yearIndex = 0; yearIndex < yearCount; yearIndex += 1) {
@@ -220,6 +244,28 @@ export async function runEdgeAlphaPhaseWebGpu(
 	pass.end();
 	device.queue.submit([encoder.finish()]);
 
+	// Build gpu-resident chain (keeps outputBuffer alive on GPU).
+	let gpuResidentChain: GpuResidentAlphaChain | undefined;
+	if (options?.gpuResident) {
+		const edgePairBuf = createBuffer(device, 'edge-alpha-phase-edge-pair-indexes', edgePairIndexes, GPU_BUFFER_USAGE.STORAGE | GPU_BUFFER_USAGE.COPY_DST);
+		gpuResidentChain = {
+			phaseBuffer: outputBuffer,
+			edgePairIndexesBuffer: edgePairBuf,
+			totalEdges,
+			cityCount: atlas.cityRanges.length / 2,
+			yearCount,
+		};
+	}
+
+	if (options?.skipReadback) {
+		// Fast path: no readback, no CPU assembly. Input buffers are destroyed; outputBuffer kept alive via gpuResidentChain.
+		for (const buffer of [recordsBuffer, modeDenseBuffer, modeAlphaBuffer, yearsBuffer, uniformBuffer]) {
+			buffer.destroy();
+		}
+		return { gpuResidentChain };
+	}
+
+	// Slow path: copy → mapAsync → assemblePhaseOutput (needed for benchmark parity or CPU fallback).
 	const outputBytes = total * 8;
 	if (!cachedReadbackBuffer || cachedReadbackSize < outputBytes) {
 		cachedReadbackBuffer?.destroy();
@@ -234,11 +280,15 @@ export async function runEdgeAlphaPhaseWebGpu(
 	const result = new Float32Array(readback.getMappedRange().slice(0, outputBytes));
 	readback.unmap();
 
-	for (const buffer of [recordsBuffer, modeDenseBuffer, modeAlphaBuffer, yearsBuffer, uniformBuffer, outputBuffer]) {
+	for (const buffer of [recordsBuffer, modeDenseBuffer, modeAlphaBuffer, yearsBuffer, uniformBuffer]) {
 		buffer.destroy();
 	}
+	if (!options?.gpuResident) {
+		outputBuffer.destroy();
+	}
 
-	return assemblePhaseOutput(result, atlas, timeline);
+	const phase = assemblePhaseOutput(result, atlas, timeline);
+	return { phase, gpuResidentChain };
 }
 
 export function disposeEdgeAlphaPhaseWebGpu(_prepared: PreparedEdgeAlphaPhase): void {
@@ -246,6 +296,151 @@ export function disposeEdgeAlphaPhaseWebGpu(_prepared: PreparedEdgeAlphaPhase): 
 	cachedReadbackBuffer?.destroy();
 	cachedReadbackBuffer = null;
 	cachedReadbackSize = 0;
+}
+
+// ── GPU-resident filter phase ────────────────────────────────────────────────
+
+/** Filter output buffers produced by prepareFilterPhaseWebGpu, consumed by runFilterPhaseWebGpu. */
+export interface FilterOutputBuffers {
+	readonly terrestrialLinks: GPUBuffer;
+	readonly cityLinkRanges: GPUBuffer;
+	readonly counterBuffer: GPUBuffer;
+}
+
+/** Pre-allocate filter output buffers. Call once per dataset. */
+export function prepareFilterOutputBuffers(
+	device: GPUDevice,
+	totalEdges: number,
+	cityCount: number,
+): FilterOutputBuffers {
+	const terrestrialLinks = device.createBuffer({
+		label: 'filter-terrestrial-links',
+		size: Math.max(4, totalEdges * 2 * 4),
+		usage: GPU_BUFFER_USAGE.STORAGE | GPU_BUFFER_USAGE.COPY_SRC | GPU_BUFFER_USAGE.COPY_DST,
+	});
+	const cityLinkRanges = device.createBuffer({
+		label: 'filter-city-link-ranges',
+		size: Math.max(4, cityCount * 2 * 4),
+		usage: GPU_BUFFER_USAGE.STORAGE | GPU_BUFFER_USAGE.COPY_SRC | GPU_BUFFER_USAGE.COPY_DST,
+	});
+	const counterBuffer = device.createBuffer({
+		label: 'filter-counter',
+		size: Math.max(4, cityCount * 4),
+		usage: GPU_BUFFER_USAGE.STORAGE | GPU_BUFFER_USAGE.COPY_SRC | GPU_BUFFER_USAGE.COPY_DST,
+	});
+	return { terrestrialLinks, cityLinkRanges, counterBuffer };
+}
+
+export function disposeFilterOutputBuffers(buffers: FilterOutputBuffers): void {
+	buffers.terrestrialLinks.destroy();
+	buffers.cityLinkRanges.destroy();
+	buffers.counterBuffer.destroy();
+}
+
+export async function prepareFilterPhaseWebGpu(device: GPUDevice): Promise<PreparedFilterPhase> {
+	const shaderModule = device.createShaderModule({ label: 'filter-phase-webgpu', code: filterPhaseWebGpuSource });
+
+	const countPipeline = await device.createComputePipelineAsync({
+		label: 'filter-phase-count',
+		layout: 'auto',
+		compute: { module: shaderModule, entryPoint: 'count_pass' },
+	});
+	const prefixSumPipeline = await device.createComputePipelineAsync({
+		label: 'filter-phase-prefix-sum',
+		layout: 'auto',
+		compute: { module: shaderModule, entryPoint: 'prefix_sum_pass' },
+	});
+	const scatterPipeline = await device.createComputePipelineAsync({
+		label: 'filter-phase-scatter',
+		layout: 'auto',
+		compute: { module: shaderModule, entryPoint: 'scatter_pass' },
+	});
+
+	const bindGroupLayout = countPipeline.getBindGroupLayout(0);
+	return { countPipeline, prefixSumPipeline, scatterPipeline, bindGroupLayout };
+}
+
+export function disposeFilterPhaseWebGpu(prepared: PreparedFilterPhase): void {
+	(prepared.countPipeline as { destroy?: () => void }).destroy?.();
+	(prepared.prefixSumPipeline as { destroy?: () => void }).destroy?.();
+	(prepared.scatterPipeline as { destroy?: () => void }).destroy?.();
+}
+
+/**
+ * Run the 3-pass GPU filter for one year.
+ * Pass 1 (count): count active edges per city → counterBuffer
+ * Pass 2 (prefix sum): compute offsets → cityLinkRanges, init cursors → counterBuffer
+ * Pass 3 (scatter): write terrestrial links → terrestrialLinks buffer
+ *
+ * All outputs are GPU buffers — no CPU readback needed.
+ *
+ * @param encoder Optional external command encoder. When provided, filter passes are added to it
+ *   without submitting — the caller owns the encoder lifecycle and must destroy the returned buffer.
+ *   When omitted, this function creates its own encoder, submits, and cleans up internally.
+ * @returns The filter uniform buffer when an external encoder is provided (caller must destroy after submit),
+ *   or void when the function manages its own encoder.
+ */
+export function runFilterPhaseWebGpu(
+	device: GPUDevice,
+	prepared: PreparedFilterPhase,
+	gpuResident: GpuResidentAlphaChain,
+	yearIndex: number,
+	outputs: FilterOutputBuffers,
+	encoder?: GPUCommandEncoder,
+): GPUBuffer | void {
+	const { phaseBuffer, edgePairIndexesBuffer, totalEdges, cityCount } = gpuResident;
+
+	const uniformData = new Uint32Array([yearIndex, totalEdges, cityCount, 0]);
+	const uniformBuffer = createBuffer(device, 'filter-uniforms', uniformData, GPU_BUFFER_USAGE.UNIFORM | GPU_BUFFER_USAGE.COPY_DST);
+
+	const bindGroup = device.createBindGroup({
+		label: 'filter-phase-webgpu',
+		layout: prepared.bindGroupLayout,
+		entries: [
+			{ binding: 0, resource: { buffer: uniformBuffer } },
+			{ binding: 1, resource: { buffer: phaseBuffer } },
+			{ binding: 2, resource: { buffer: edgePairIndexesBuffer } },
+			{ binding: 3, resource: { buffer: outputs.counterBuffer } },
+			{ binding: 4, resource: { buffer: outputs.cityLinkRanges } },
+			{ binding: 5, resource: { buffer: outputs.terrestrialLinks } },
+		],
+	});
+
+	const ownEncoder = encoder ?? device.createCommandEncoder();
+
+	// Zero counter buffer before count pass
+	device.queue.writeBuffer(outputs.counterBuffer, 0, new Uint32Array(Math.ceil(outputs.counterBuffer.size / 4)));
+
+	const countWg = Math.ceil(totalEdges / 64);
+
+	// Pass 1: count
+	const countPass = ownEncoder.beginComputePass({ label: 'filter-count' });
+	countPass.setPipeline(prepared.countPipeline);
+	countPass.setBindGroup(0, bindGroup);
+	countPass.dispatchWorkgroups(Math.min(countWg, MAX_WEBGPU_WORKGROUPS_PER_DISPATCH), Math.ceil(countWg / MAX_WEBGPU_WORKGROUPS_PER_DISPATCH), 1);
+	countPass.end();
+
+	// Pass 2: prefix sum (single thread)
+	const prefixPass = ownEncoder.beginComputePass({ label: 'filter-prefix-sum' });
+	prefixPass.setPipeline(prepared.prefixSumPipeline);
+	prefixPass.setBindGroup(0, bindGroup);
+	prefixPass.dispatchWorkgroups(1, 1, 1);
+	prefixPass.end();
+
+	// Pass 3: scatter
+	const scatterPass = ownEncoder.beginComputePass({ label: 'filter-scatter' });
+	scatterPass.setPipeline(prepared.scatterPipeline);
+	scatterPass.setBindGroup(0, bindGroup);
+	scatterPass.dispatchWorkgroups(Math.min(countWg, MAX_WEBGPU_WORKGROUPS_PER_DISPATCH), Math.ceil(countWg / MAX_WEBGPU_WORKGROUPS_PER_DISPATCH), 1);
+	scatterPass.end();
+
+	if (encoder) {
+		// External encoder: caller owns lifecycle. Return uniform buffer for post-submit cleanup.
+		return uniformBuffer;
+	}
+	// Own encoder: submit and clean up.
+	device.queue.submit([ownEncoder.finish()]);
+	uniformBuffer.destroy();
 }
 
 // ── WebGL2 prepare/run pattern ──────────────────────────────────────────────
@@ -386,7 +581,9 @@ export async function extractEdgeAlphaPhaseWithWebGpu(
 	const device = (engine as { _device: GPUDevice })._device;
 	const prepared = await prepareEdgeAlphaPhaseWebGpu(device);
 	try {
-		return await runEdgeAlphaPhaseWebGpu(device, prepared, inputs);
+		const result = await runEdgeAlphaPhaseWebGpu(device, prepared, inputs);
+		if (!result.phase) throw new Error('extractEdgeAlphaPhaseWithWebGpu: expected phase data');
+		return result.phase;
 	} finally {
 		disposeEdgeAlphaPhaseWebGpu(prepared);
 	}

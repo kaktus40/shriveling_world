@@ -89,7 +89,9 @@ export async function runGpuAlphaChainParity(
 		const phasePrepared = await prepareEdgeAlphaPhaseWebGpu(device);
 		let gpuPhase: EdgeAlphaPhaseOutput;
 		try {
-			gpuPhase = await runEdgeAlphaPhaseWebGpu(device, phasePrepared, phaseInputs);
+			const result = await runEdgeAlphaPhaseWebGpu(device, phasePrepared, phaseInputs);
+			if (!result.phase) throw new Error('gpu-alpha-chain-parity: expected phase data');
+			gpuPhase = result.phase;
 		} finally {
 			disposeEdgeAlphaPhaseWebGpu(phasePrepared);
 		}

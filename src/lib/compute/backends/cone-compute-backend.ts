@@ -3,6 +3,7 @@ import type { AnnualEdgeConeSamples } from '$lib/domain/precompute';
 import type { DynamicTownPrecompute, StaticTownPrecompute } from '$lib/domain/precompute';
 import type { PreparedDataset } from '$lib/domain/data';
 import type { BindableBuffer } from './types';
+import type { GpuResidentAlphaChain } from './edge-alpha-phase-runtime';
 
 export interface TpaysDispatchInput {
 	readonly preparedDataset: PreparedDataset;
@@ -130,7 +131,11 @@ export type ComputeOutputMode = 'native' | 'readback';
 		coneLengthMeters: number,
 		annualConeSamples?: AnnualEdgeConeSamples,
 		attenuationRadians?: number,
-		options?: { readonly mode?: ComputeOutputMode },
+		options?: {
+			readonly mode?: ComputeOutputMode;
+			readonly gpuResidentAlphaChain?: GpuResidentAlphaChain;
+			readonly yearIndex?: number;
+		},
 	): Promise<ConeGpuFusedConesOutput>;
 
 	/** Releases a GPU object previously returned in native mode by dispatchFusedCones. */

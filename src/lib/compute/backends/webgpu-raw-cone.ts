@@ -38,6 +38,16 @@ import {
 import type { PreparedDataset } from '$lib/domain/data';
 import { createStaticTownSelectionGpuRunner } from './static-town-selection-gpu';
 import { preparePairwiseTableWebGpu, runPairwiseTableWebGpu, disposePairwiseTableWebGpu } from './pairwise-table-runtime';
+import {
+	prepareFilterPhaseWebGpu,
+	disposeFilterPhaseWebGpu,
+	prepareFilterOutputBuffers,
+	disposeFilterOutputBuffers,
+	runFilterPhaseWebGpu,
+	type GpuResidentAlphaChain,
+	type PreparedFilterPhase,
+	type FilterOutputBuffers,
+} from './edge-alpha-phase-runtime';
 import { getStaticTownMatrixFloatCount, STATIC_TOWN_WEBGPU_WORKGROUP_SIZE } from '$lib/compute/shared/static-town-layout';
 
 // GPU buffer usage flags (matching WebGPU GPUBufferUsage)
@@ -284,6 +294,8 @@ export class WebGpuRawConeEngine implements ConeGpuEngine {
 	private readonly fusedAnnualResources = new Set<AnnualResources>();
 	private fusedHandleToResources = new WeakMap<GPUBuffer, AnnualResources>();
 	private staticTownPrecompute: StaticTownPrecompute | null = null;
+	private filterPrepared: PreparedFilterPhase | null = null;
+	private filterOutputs: FilterOutputBuffers | null = null;
 
 	constructor(device: RawGpuDevice, shaders: WebGpuRawConeEngineShaders) {
 		this.device = device;
@@ -663,6 +675,9 @@ export class WebGpuRawConeEngine implements ConeGpuEngine {
 	): Promise<void> {
 		await this.prepareRawCones(cityCount, azimuthSampleCount);
 		await this.prepareConeIntersections(cityCount, azimuthSampleCount, neighborLimit, options);
+		if (!this.filterPrepared) {
+			this.filterPrepared = await prepareFilterPhaseWebGpu(this.device.device);
+		}
 	}
 
 	async dispatchFusedCones(
@@ -671,7 +686,11 @@ export class WebGpuRawConeEngine implements ConeGpuEngine {
 		coneLengthMeters: number,
 		annualConeSamples?: AnnualEdgeConeSamples,
 		attenuationRadians?: number,
-		options?: { readonly mode?: ComputeOutputMode },
+		options?: {
+			readonly mode?: ComputeOutputMode;
+			readonly gpuResidentAlphaChain?: GpuResidentAlphaChain;
+			readonly yearIndex?: number;
+		},
 	): Promise<ConeGpuFusedConesOutput> {
 		const raw = this.rawConesResources;
 		const inter = this.intersectionsResources;
@@ -679,14 +698,46 @@ export class WebGpuRawConeEngine implements ConeGpuEngine {
 
 		const cityCount = Math.min(staticTown.cityNed2EcefMatrices.length / 16, Math.floor(dynamicTown.cityLinkRanges.length / 2));
 		const rayCount = cityCount * raw.azimuthSampleCount;
-		const sortedLinks = annualConeSamples
-			? buildAnnualConeLinks(annualConeSamples, dynamicTown.roadAlpha)
-			: buildConeLinksFromPrecomputed(dynamicTown.terrestrialLinks, dynamicTown.cityLinkRanges);
 		const rawRimTextureDimensions = computeRawRimTextureDimensions(cityCount, raw.azimuthSampleCount, Number.MAX_SAFE_INTEGER);
 
-		// ── Pass A: raw cones ──
-		raw.cityLinks.update(sortedLinks.terrestrialLinks);
-		raw.cityLinkRanges.update(sortedLinks.cityLinkRanges);
+		const useGpuFilter = options?.gpuResidentAlphaChain && options.yearIndex !== undefined
+			&& this.filterPrepared;
+
+		if (useGpuFilter && !this.filterOutputs) {
+			this.filterOutputs = prepareFilterOutputBuffers(
+				this.device.device,
+				options!.gpuResidentAlphaChain!.totalEdges,
+				options!.gpuResidentAlphaChain!.cityCount,
+			);
+		}
+
+		let cityLinksBuffer: GPUBuffer;
+		let cityLinkRangesBuffer: GPUBuffer;
+		let filterUniformBuffer: GPUBuffer | undefined;
+
+		const encoder = this.device.device.createCommandEncoder();
+
+		if (useGpuFilter) {
+			filterUniformBuffer = runFilterPhaseWebGpu(
+				this.device.device,
+				this.filterPrepared!,
+				options!.gpuResidentAlphaChain!,
+				options!.yearIndex!,
+				this.filterOutputs!,
+				encoder,
+			) as GPUBuffer | undefined;
+			cityLinksBuffer = this.filterOutputs!.terrestrialLinks;
+			cityLinkRangesBuffer = this.filterOutputs!.cityLinkRanges;
+		} else {
+			const sortedLinks = annualConeSamples
+				? buildAnnualConeLinks(annualConeSamples, dynamicTown.roadAlpha)
+				: buildConeLinksFromPrecomputed(dynamicTown.terrestrialLinks, dynamicTown.cityLinkRanges);
+			raw.cityLinks.update(sortedLinks.terrestrialLinks);
+			raw.cityLinkRanges.update(sortedLinks.cityLinkRanges);
+			cityLinksBuffer = raw.cityLinks.buffer;
+			cityLinkRangesBuffer = raw.cityLinkRanges.buffer;
+		}
+
 		raw.uniforms.update(
 			buildConeRawUniformBlock(
 				cityCount, raw.azimuthSampleCount, coneLengthMeters, dynamicTown.roadAlpha,
@@ -698,12 +749,10 @@ export class WebGpuRawConeEngine implements ConeGpuEngine {
 		const rawBindGroup = this.makeBindGroup(raw.pipeline, [
 			{ binding: WGPU_CONTRACTS.RAW_CONES.uniforms, buffer: raw.uniforms.buffer },
 			{ binding: WGPU_CONTRACTS.RAW_CONES.city_matrices, buffer: raw.cityMatrices.buffer },
-			{ binding: WGPU_CONTRACTS.RAW_CONES.city_links, buffer: raw.cityLinks.buffer },
-			{ binding: WGPU_CONTRACTS.RAW_CONES.city_link_ranges, buffer: raw.cityLinkRanges.buffer },
+			{ binding: WGPU_CONTRACTS.RAW_CONES.city_links, buffer: cityLinksBuffer },
+			{ binding: WGPU_CONTRACTS.RAW_CONES.city_link_ranges, buffer: cityLinkRangesBuffer },
 			{ binding: WGPU_CONTRACTS.RAW_CONES.fused_cones, buffer: raw.outputRawRim.buffer },
 		]);
-
-		const encoder = this.device.device.createCommandEncoder();
 		const useGpuTiming = this.device.device.features.has('timestamp-query');
 		const timestampQuerySet = useGpuTiming
 			? this.device.device.createQuerySet({ type: 'timestamp', count: 2 })
@@ -760,6 +809,7 @@ export class WebGpuRawConeEngine implements ConeGpuEngine {
 			this.device.device.queue.submit([encoder.finish()]);
 			await this.waitForGpuQueue();
 		}
+		filterUniformBuffer?.destroy();
 
 		if (isNativeMode) {
 			const annual: AnnualResources = { outputFusedCones: outputStorage };
@@ -1038,7 +1088,19 @@ export class WebGpuRawConeEngine implements ConeGpuEngine {
 		this.disposeConeIntersections();
 		this.disposeFinalCones();
 		this.disposeFusedAnnualResources();
+		this.disposeFilterPhase();
 		this.device.dispose();
+	}
+
+	private disposeFilterPhase(): void {
+		if (this.filterPrepared) {
+			disposeFilterPhaseWebGpu(this.filterPrepared);
+			this.filterPrepared = null;
+		}
+		if (this.filterOutputs) {
+			disposeFilterOutputBuffers(this.filterOutputs);
+			this.filterOutputs = null;
+		}
 	}
 
 	private disposeRawCones(): void {
