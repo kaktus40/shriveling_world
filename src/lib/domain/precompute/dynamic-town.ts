@@ -71,15 +71,17 @@ export function buildDynamicTownPrecomputeForYear(
 	};
 }
 
-/** Builds the annual dynamic-town state for every available year. */
+/** Builds the annual dynamic-town state, optionally filtered to a single year. */
 export function computeDynamicTownPrecompute(
 	preparedDataset: PreparedDataset,
 	staticTown: StaticTownPrecompute,
 	timeline: ScientificDatasetTimeline,
+	yearFilter?: number,
 ): AnnualDynamicTownPrecompute {
 	const topology = buildDynamicTownTopology(preparedDataset, staticTown);
 	const annualDynamicTown: Map<number, DynamicTownPrecompute> = new Map();
-	for (const year of timeline.years) {
+	const years = yearFilter !== undefined ? [yearFilter] : timeline.years;
+	for (const year of years) {
 		const yearlyData = timeline.yearlyData.get(year);
 		if (!yearlyData) continue;
 		annualDynamicTown.set(

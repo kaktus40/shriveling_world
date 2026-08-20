@@ -49,7 +49,7 @@ export async function prepareDatasetContext(
     const timeline = preparedDataset.scientificTimeline;
     if (merged && timeline && timeline.years.length > 0) {
         try {
-            const alphaResult = await computeGpuAlphaChain(gpuEngine, preparedDataset);
+            const alphaResult = await computeGpuAlphaChain(gpuEngine, preparedDataset, staticTown.pairwiseTable);
             edgeAlphaAtlas = alphaResult.atlas;
             edgeAlphaModeTable = alphaResult.modeTable;
             edgeAlphaPhase = alphaResult.phase;

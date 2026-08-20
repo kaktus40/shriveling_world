@@ -4,7 +4,7 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import type { PreparedDatasetWithTimeline } from '$lib/domain/data';
-import { buildAnnualCurveCacheEntryForPreparedDataset, type AnnualCurveCacheEntry } from '$lib/domain/precompute';
+import { buildAnnualCurveCacheEntryForPreparedDataset, type AnnualCurveCacheEntry, type StaticTownPrecompute } from '$lib/domain/precompute';
 import type { AppProjectionMode, ProjectionSettings } from './projection';
 import type { CurveSettings } from './curve-settings';
 import type { CurveMeshDescriptor } from './curve-finalization';
@@ -23,6 +23,7 @@ export interface CurveLayerBuildDescriptor {
 	readonly projectionEndSettings: ProjectionSettings;
 	readonly curveSettings: CurveSettings;
 	readonly kernel: CurveComputeKernel | null;
+	readonly staticTown?: StaticTownPrecompute;
 }
 
 export interface CurveLayerController extends PersistentLayerController<CurveLayerBuildDescriptor, CurveLayerBuildDescriptor> {
@@ -203,7 +204,7 @@ export function createCurveLayerController(): CurveLayerController {
 			return;
 		}
 		const annualCurveCache = createAnnualCache<AnnualCurveCacheEntry>(async (year: number) =>
-			buildAnnualCurveCacheEntryForPreparedDataset(descriptor.preparedDataset, year),
+			buildAnnualCurveCacheEntryForPreparedDataset(descriptor.preparedDataset, year, descriptor.staticTown),
 		);
 		annualCurveCache.schedule(descriptor.preparedDataset.yearValues, descriptor.year);
 		const annualCurveCacheEntry = descriptor.year === null ? null : await annualCurveCache.get(descriptor.year);

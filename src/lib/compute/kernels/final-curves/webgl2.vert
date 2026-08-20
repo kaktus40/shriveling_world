@@ -3,6 +3,7 @@ precision highp int;
 precision highp sampler2D;
 
 uniform sampler2D u_curveControls;
+uniform sampler2D u_speedRatio;
 uniform vec4 u_uniforms;
 uniform vec4 u_projection;
 uniform vec4 u_projection_settings_start_a;
@@ -70,6 +71,8 @@ void main() {
 		int(u_projection.y),
 		u_projection.z
 	);
-	outProjected = vec4(projected * (1.0 + 0.0 * roadFactor), 1.0);
+	float effectiveSpeedRatio = texelFetch(u_speedRatio, ivec2(edgeIndex, 0), 0).r;
+	if (effectiveSpeedRatio == 0.0) effectiveSpeedRatio = 1.0;
+	outProjected = vec4(projected * (1.0 + (effectiveSpeedRatio - 1.0) * roadFactor), 1.0);
 	gl_Position = vec4(0.0);
 }

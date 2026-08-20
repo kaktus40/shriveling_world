@@ -607,6 +607,20 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 		}
 	}
 
+	async readbackFusedCones(handle: NativeConeRimHandle, cityCount: number, azimuthSampleCount: number): Promise<Float32Array> {
+		if (!('dataBuffer' in handle)) {
+			throw new Error('readbackFusedCones: handle is not a WebGPU native handle');
+		}
+		const annual = this.fusedHandleToResources.get(handle.dataBuffer);
+		if (!annual) {
+			throw new Error('readbackFusedCones: no resources found for handle');
+		}
+		const rayCount = cityCount * azimuthSampleCount;
+		const byteLength = rayCount * 4 * Float32Array.BYTES_PER_ELEMENT;
+		const data = await this.readStorageBuffer(annual.outputFusedConesStorage, byteLength);
+		return new Float32Array(data, 0, rayCount * 4);
+	}
+
 	private disposeFusedAnnualResources(): void {
 		for (const annual of this.fusedAnnualResources) {
 			annual.outputFusedConesStorage.dispose();

@@ -330,6 +330,22 @@ export function readBackWebGl2Float32TextureRG(
 	return result;
 }
 
+/** Reads back a float R texture attached to a framebuffer (one channel per texel). */
+export function readBackWebGl2Float32TextureR(
+	gl: WebGL2RenderingContext,
+	framebuffer: WebGLFramebuffer,
+	attachmentIndex: number,
+	width: number,
+	height: number,
+): Float32Array {
+	const result = new Float32Array(width * height);
+	gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+	gl.readBuffer(gl.COLOR_ATTACHMENT0 + attachmentIndex);
+	gl.readPixels(0, 0, width, height, gl.RED, gl.FLOAT, result);
+	gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+	return result;
+}
+
 /** Creates a screen-aligned quad buffer used by render-to-texture compute passes. */
 export function createWebGl2FullscreenQuadBuffer(gl: WebGL2RenderingContext): WebGLBuffer {
 	return createWebGl2Buffer(

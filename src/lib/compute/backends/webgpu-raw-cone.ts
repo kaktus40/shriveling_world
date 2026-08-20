@@ -37,6 +37,7 @@ import {
 } from '$lib/domain/precompute';
 import type { PreparedDataset } from '$lib/domain/data';
 import { createStaticTownSelectionGpuRunner } from './static-town-selection-gpu';
+import { preparePairwiseTableWebGpu, runPairwiseTableWebGpu, disposePairwiseTableWebGpu } from './pairwise-table-runtime';
 import { getStaticTownMatrixFloatCount, STATIC_TOWN_WEBGPU_WORKGROUP_SIZE } from '$lib/compute/shared/static-town-layout';
 
 // GPU buffer usage flags (matching WebGPU GPUBufferUsage)
@@ -44,7 +45,7 @@ const GPU_USAGE_STORAGE = 0x80;       // GPUBufferUsage.STORAGE = 128
 const GPU_USAGE_READ = 0x1;           // GPUBufferUsage.MAP_READ = 1
 const GPU_USAGE_COPY_SRC = 0x4;       // GPUBufferUsage.COPY_SRC = 4
 const GPU_USAGE_COPY_DST = 0x8;       // GPUBufferUsage.COPY_DST = 8
-const GPU_USAGE_QUERY_RESOLVE = 0x10; // GPUBufferUsage.QUERY_RESOLVE = 16
+const GPU_USAGE_QUERY_RESOLVE = 0x200; // GPUBufferUsage.QUERY_RESOLVE = 512
 const GPU_MAP_MODE_READ = 1;          // GPUMapMode.READ = 1
 
 const STATIC_TOWN_EARTH_RADIUS_METERS = 6_371_000;
@@ -360,10 +361,18 @@ export class WebGpuRawConeEngine implements ConeGpuEngine {
 			buffer.destroy();
 		}
 
+		const pairwisePrepared = await preparePairwiseTableWebGpu(device);
+		let pairwiseTable: Awaited<ReturnType<typeof runPairwiseTableWebGpu>>;
+		try {
+			pairwiseTable = await runPairwiseTableWebGpu(device, pairwisePrepared, preparedDataset);
+		} finally {
+			disposePairwiseTableWebGpu(pairwisePrepared);
+		}
+
 		const selectionRunner = await createStaticTownSelectionGpuRunner(device);
 		const selection = await (async () => {
 			try {
-				return await selectionRunner.run({ cityCount, sectorCount, cityNed2EcefMatrices: gpuMatrices }, neighborLimit);
+				return await selectionRunner.run({ cityCount, sectorCount }, pairwiseTable, neighborLimit);
 			} finally {
 				selectionRunner.dispose();
 			}
@@ -788,13 +797,31 @@ export class WebGpuRawConeEngine implements ConeGpuEngine {
 
 	releaseFusedCones(fusedCones: NativeConeRimHandle): void {
 		if ('dataBuffer' in fusedCones) {
-			const annual = this.fusedHandleToResources.get((fusedCones as any).dataBuffer as GPUBuffer);
+			const buf = (fusedCones as any).dataBuffer;
+			const key = buf?.underlyingResource ?? buf;
+			const annual = this.fusedHandleToResources.get(key as GPUBuffer);
 			if (annual) {
 				annual.outputFusedCones.dispose();
-				this.fusedHandleToResources.delete((fusedCones as any).dataBuffer as GPUBuffer);
+				this.fusedHandleToResources.delete(key as GPUBuffer);
 				this.fusedAnnualResources.delete(annual);
 			}
 		}
+	}
+
+	async readbackFusedCones(handle: NativeConeRimHandle, cityCount: number, azimuthSampleCount: number): Promise<Float32Array> {
+		if (!('dataBuffer' in handle)) {
+			throw new Error('readbackFusedCones: handle is not a WebGPU native handle');
+		}
+		const buf = (handle as any).dataBuffer;
+		const key = buf?.underlyingResource ?? buf;
+		const annual = this.fusedHandleToResources.get(key as GPUBuffer);
+		if (!annual) {
+			throw new Error('readbackFusedCones: no resources found for handle');
+		}
+		const rayCount = cityCount * azimuthSampleCount;
+		const byteLength = rayCount * 4 * Float32Array.BYTES_PER_ELEMENT;
+		const data = await this.readStorageBuffer(annual.outputFusedCones, byteLength);
+		return new Float32Array(data, 0, rayCount * 4);
 	}
 
 	private disposeFusedAnnualResources(): void {
@@ -905,7 +932,9 @@ export class WebGpuRawConeEngine implements ConeGpuEngine {
 		if (fusedNative) {
 			const handle = (fusedCones as ConeGpuFusedConesNativeOutput).fusedCones;
 			if ('dataBuffer' in handle) {
-				const annual = this.fusedHandleToResources.get((handle as any).dataBuffer as GPUBuffer);
+				const buf = (handle as any).dataBuffer;
+				const key = buf?.underlyingResource ?? buf;
+				const annual = this.fusedHandleToResources.get(key as GPUBuffer);
 				if (annual) { fusedStorage = annual.outputFusedCones; }
 				else throw new Error('Final cones needs a native fused-cones storage handle');
 			} else {

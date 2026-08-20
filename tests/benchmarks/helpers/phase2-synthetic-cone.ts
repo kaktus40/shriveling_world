@@ -7,7 +7,7 @@ export type ProfileName = typeof PROFILE_NAMES[number];
 export type ComparisonProfileName = typeof COMPARISON_PROFILE_NAMES[number];
 export type AlgorithmName = typeof ALGORITHM_NAMES[number];
 export type RestrictionMode = typeof RESTRICTION_MODES[number];
-export type StageName = 'pipeline-prepare' | 'alpha-precompute' | 'fused-cones' | 'final-cones' | 'total';
+export type StageName = 'pipeline-prepare' | 'curves' | 'fused-cones' | 'final-cones' | 'total';
 
 export interface MemorySample {
 	readonly startBytes: number;
@@ -18,7 +18,7 @@ export interface MemorySample {
 
 export interface StageDurations {
 	readonly pipelinePrepareMs: number;
-	readonly alphaPrecomputeMs: number;
+	readonly curvesMs: number;
 	readonly fusedConesMs: number;
 	readonly finalConesMs: number;
 	readonly totalMs: number;

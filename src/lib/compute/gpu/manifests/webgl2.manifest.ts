@@ -27,6 +27,7 @@ export const WGL2_CONTRACTS = {
   },
   FINAL_CURVES: {
     curve_controls_unit: 0,
+    speed_ratio_unit: 1,
   },
   FINAL_COUNTRIES: {
     input_vertices_unit: 0,

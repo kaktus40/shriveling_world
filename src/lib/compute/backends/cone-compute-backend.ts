@@ -136,5 +136,13 @@ export type ComputeOutputMode = 'native' | 'readback';
 	/** Releases a GPU object previously returned in native mode by dispatchFusedCones. */
 	releaseFusedCones(fusedCones: NativeConeRimHandle): void;
 
+	/**
+	 * Reads back fused-cones data from a GPU-resident native handle.
+	 * Use this after dispatching in native mode when you need the Float32Array
+	 * for parity comparison, without having paid the readback cost in the
+	 * dispatch timing.
+	 */
+	readbackFusedCones(handle: NativeConeRimHandle, cityCount: number, azimuthSampleCount: number): Promise<Float32Array>;
+
 	dispose(): void;
 }

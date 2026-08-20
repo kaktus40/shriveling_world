@@ -109,6 +109,7 @@ function createMockEngine() {
 			};
 		},
 		releaseFusedCones() {},
+		async readbackFusedCones() { return new Float32Array(0); },
 		async prepareFinalCones() {
 			counts.prepareFinalCones += 1;
 		},

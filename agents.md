@@ -734,63 +734,78 @@ export function computeDynamicTownPrecompute(
 | Total benchmark (4000 villes, WebGPU) | 1334 ms | **~500 ms** (63% ↓) |
 | Total benchmark (4000 villes, WebGL2) | 923 ms | **~700 ms** (24% ↓) |
 
-## 21. Todolist de suivi (session 2026-08-19)
+## 21. Todolist de suivi (session 2026-08-19) — Révisée 2026-08-20
 
 ### Dépendances
 ```
-T1 (Plan 20) ──┬── T2 (O4-O8 optimisations)
-                ├── T4 (TF → textures)
-                ├── T5 (atlas courbes)
-                ├── T6 (final validation)
-                └── T7 (renommage)
+T1 ✅ ──┬── T2 ✅
+        ├── T4 ✅
+        ├── T5a ✅ ──┬── T5b ✅
+        │            ├── T5c ✅
+        │            ├── T5d ✅
+        │            └── T5e ✅ ── T5f ✅ ── T5g ✅
+        ├── T6 ✅
+        ├── T7 (renommage)
+        ├── T12-bis ✅ (buffer pool + curvesMs + readbackFusedCones + native benchmark)
+        └── T12 (WebGPU alpha chain perf)
 
-T3 (timestamp-query)  ← indépendant
+T3 ✅ (indépendant)
 T8 (bidirectional)    ← indépendant
 T9 (e2e coverage)     ← indépendant
-
-T10 (multi-year)  ← après T1
+T10 (multi-year)  ← après T12
 T11 (native VB)   ← après T10
 ```
 
+### ✅ Terminé
+
+- [x] **T1 — Plan 20 : éliminer alphaPrecompute + aligner WebGPU sur WebGL2** — Livré ✅
+- [x] **T2 — Optimisations GPU alpha chain (O4-O8)** — O4 RG32F ✅, O5 2-pass ✅, O7 writeBuffer ✅, O8 `| 0` ✅
+- [x] **T3 — WebGPU timestamp-query (A1)** — A2 WebGL2 livré ✅, A1 WebGPU partiel (timestamps = 0 sur cette machine)
+- [x] **T4 — Conversion passes TF → textures WebGL2** — Tpays ✅ + courbes ✅
+- [x] **T5a — Réactiver pairwise table GPU + créer atlas spécialisés** — Livré ✅
+- [x] **T5b — KNN lit depuis la table pairwise** — Livré ✅
+- [x] **T5c — Alpha phase lit azimuth depuis la table pairwise** — Livré ✅
+- [x] **T5d — Optimiser distance CPU par dot/cross products** — Livré ✅
+- [x] **T5e — Wiring CurveInvariantAtlas vers les courbes** — Livré ✅
+- [x] **T5f — Brancher speedRatio vers les shaders courbes** — Livré ✅
+- [x] **T5g — Modulation hauteur courbes dans les shaders** — Livré ✅
+- [x] **T6 — Final validation** — Livré ✅
+- [x] **T12-bis — Buffer pool WebGPU courbes + benchmark curvesMs + readbackFusedCones + native mode** — Livré ✅
+  - `curve-compute-backend.ts` : les 4 StorageBuffer (`curve_controls`, `uniforms`, `speed_ratio`, `output`) sont maintenus en cache instance, `update()` au lieu de `new StorageBuffer()` à chaque dispatch. Croissance uniquement si nouvelle taille > capacité.
+  - `curvesMs` ajouté à `StageDurations` (types + engine + page + markdown table + synthèse).
+  - `readbackFusedCones` ajouté à l'interface `ConeGpuEngine` + implémentations WebGPU (raw + Babylon) + WebGL2.
+  - Benchmark restructuré en mode natif : fused cones et final cones dispatchés en `mode: 'native'` (pas de readback dans le timing), readback séparé uniquement pour la parité (non mesuré).
+  - Fix WeakMap key mismatch dans `webgpu-raw-cone.ts` : `outputStorage.buffer` (GPUBuffer) vs `handle.dataBuffer` (DataBuffer wrapper) — corrigé en 3 sites avec unwrapping `underlyingResource`.
+  - Validation : svelte-check 0 erreur, 141 tests OK, validate-shaders ✅, benchmark:all ✅
+
 ### 🔴 Haute priorité
 
-- [ ] **T1 — Plan 20 : éliminer alphaPrecompute + aligner WebGPU sur WebGL2**
-  - Fichiers : `gpu-alpha-pipeline.ts`, `phase2-engine.ts`, `dynamic-town.ts`, `synthesize-benchmarks.mjs`, `+page.svelte`
-  - Impact : WebGPU alpha chain 873 ms → ~30 ms, total benchmark −63%
-  - Détail : section 20 de agents.md
-
-- [ ] **T2 — Optimisations GPU alpha chain (O4-O8)**
-  - O4 : WebGL2 RGBA32F → RG32F (−50-70 ms)
-  - O5 : `assemblePhaseOutput` 3 passes → 1 (−40-60 ms)
-  - O7 : `queue.writeBuffer` au lieu de `mappedAtCreation` (−1-5 ms)
-  - O8 : `Math.floor` → `| 0` dans les boucles hot (micro)
-  - Dépend de T1
+- [ ] **T12 — Optimiser GPU alpha chain WebGPU (665ms → ~225ms)**
+  - **Constat** : benchmark PERFORMANCE (4000 villes, 160k edges) après restructuration native :
+    | Étape | WebGL2 | WebGPU |
+    |---|---|---|
+    | Pipeline prepare | 76 ms | 57 ms |
+    | Curves | 158 ms | 136 ms |
+    | GPU alpha chain | 512 ms | 665 ms |
+    | Fused cones | 7 ms | 15 ms |
+    | Final cones | 6 ms | 43 ms |
+    | **Total** | **759 ms** | **916 ms** |
+  - **Architecture actuelle** (`gpu-alpha-pipeline.ts:64-81`) : après T1, le WebGPU passe directement par `runEdgeAlphaPhaseWebGpu` (1 dispatch compute, pas de pairwise+atlas intermédiaire). Le goulot est le dispatch + readback.
+  - **Fichier cible** : `edge-alpha-phase-runtime.ts` — `runEdgeAlphaPhaseWebGpu` (lignes 162-228)
+  - **Pistes d'investigation** :
+    1. **Readback WebGPU** : `outputStorage.read()` utilise `mapAsync` (section 2 : ~155 ns/byte). Pour 20 years × 160k edges × 8 bytes = 25.6 MB → ~4s théorique. Vérifier la taille réelle du readback dans le benchmark.
+    2. **Buffer creation** : `prepareEdgeAlphaPhaseWebGpu` crée les buffers à chaque appel. Le buffer pool (comme dans T12-bis courbes) pourrait aider.
+    3. **Dispatch overhead** : comparer le temps GPU pur (sans readback) via `dispatch(mode:'native')` vs `dispatch(mode:'readback')`.
+    4. **Asymptote WebGL2** : le fragment shader tiled de WebGL2 est plus efficace car il écrit directement dans une texture lue downstream, sans readback explicite.
+  - **Objectif** : WebGPU alpha chain ≤ 250ms (≤ WebGL2).
+  - **Validation** : parity 0 mismatches, maxAbs ≤ 1e-6, benchmark:all comparatif.
 
 ### 🟡 Moyenne priorité
 
-- [ ] **T3 — WebGPU timestamp-query (A1)**
-  - Re-tester après upgrade wgpu/Dawn ou sur machine compatible
-  - Statut : A2 WebGL2 livré ✅, A1 WebGPU partiel (timestamps = 0)
-
-- [ ] **T4 — Conversion passes TF → textures WebGL2**
-  - Restent : Tpays (`webgl2-cone.ts`) et courbes (`curve-compute-backend.ts`)
-  - Dépend de T1 (matrices remplacées par chaîne GPU alpha)
-
-- [ ] **T5 — Étude opportunité atlas des courbes**
-  - `distanceRadians` par paire aérienne (invariant dataset)
-  - Todo existant depuis 2026-08-14
-  - Dépend de T1 (table pairwise contient déjà `distanceRadians`)
-
-- [ ] **T6 — Final validation**
-  - `validate-shaders`, build, unit tests, parity re-run + performance sur DISPLAY=:0
-  - Dépend de T1 + T2
-
-### 🟢 Basse priorité
-
 - [ ] **T7 — Renommage cohérence de nommage**
-  - `AnnualEdgeSamples` → `AnnualSamples`, `buildAnnualEdgeSamples` → `buildAnnualSamples`, etc.
+  - `AnnualEdgeSamples` → `AnnualSamples`, etc.
   - Détail : section 15 de agents.md
-  - Dépend de T1 (modifie les mêmes fichiers)
+  - Indépendant
 
 - [ ] **T8 — Quantifier écart sémantique bidirectional**
   - Oracle CPU tourne en exhaustif même pour les runs GPU bidirectional
@@ -803,8 +818,68 @@ T11 (native VB)   ← après T10
 
 - [ ] **T10 — Parallélisation multi-années WebGPU**
   - Un seul dispatch pour N années (amortir frais de préparation)
-  - Dépend de T1
+  - Dépend de T12 (pour avoir une baseline WebGPU performante)
 
 - [ ] **T11 — Optimisation rendu vertex buffers natifs**
   - Éviter transferts CPU entre années
   - Dépend de T10
+
+### 🔵 Validation finale
+
+- [x] **T6 — Final validation** — Livré ✅
+  - `validate-shaders` ✅
+  - `svelte-check` ✅ (0 erreur, 0 warning)
+  - `vitest` ✅ (141/141)
+  - `vite build` ✅
+  - Parity benchmark ✅ : GPU alpha chain 0 mismatches, maxAbs 4.77e-7 (1833 samples)
+  - Performance benchmark ✅ : WebGL2 759ms, WebGPU 916ms (4000 villes, 160k edges, mode natif)
+
+## 22. Audit pairwise table / atlas spécialisés / speedRatio (2026-08-19)
+
+### Constats de l'audit
+
+1. **Pairwise table GPU** (`pairwise-table-runtime.ts`, 259 lignes) : **MORTE** depuis T1. Zéro appelant dans `src/`. Produit `PairwiseTablePayload { azimuthBits: Uint32Array, distanceRadians: Float32Array }` en O(N²) GPU. Formats : WebGPU = `array<vec2<u32>>` storage buffer, WebGL2 = texture `RG32F` cityCount × cityCount.
+
+2. **Neighbor extraction** (`neighbor-extraction-runtime.ts`, 597 lignes) : **MORT**. Lit la table pairwise au lieu de calculer inline. Montre exactement comment remplacer le calcul trigonométrique par une lookup.
+
+3. **KNN sélection villes** (`static-town-selection-gpu.ts`, `static-town-selection-webgl2.ts`) : calcule distances **inline** dans les shaders (6+ opérations trigonométriques par paire). Le kernel `neighbor-extraction` (mort) fait exactement la même chose mais en lisant la table : une seule lookup.
+
+4. **Alpha phase** (`edge-alpha-phase-runtime.ts`) : consomme seulement `azimuthBits` depuis l'atlas CPU (`buildEdgeAlphaAtlas`). Pas de `distanceRadians`.
+
+5. **Courbes** (`curve-compute-backend.ts`) : les shaders n'utilisent que les 4 points de contrôle Bézier. `distanceRadians` (theta) est calculé dans `yearly-edge-samples.ts:170-175` via `computePairDistanceAndAzimuthFromMatrices` mais **jamais consommé downstream**. `speedRatio` idem — calculé mais jamais lu.
+
+6. **Placeholder shader** : les 3 shaders courbes ont `road_factor × 0.0` — code mort intentionnellement laissé comme hook pour la modulation vitesse.
+
+### Proposition : atlas spécialisés
+
+La table pairwise (N²) est la source unique de vérité. On construit deux atlas spécialisés :
+
+| Atlas | Contenu | Consommateur | Arêtes |
+|---|---|---|---|
+| `EdgeAlphaAtlas` (existant) | `azimuthBits` + `yearsPacked` + `modeDenseIndex` | Alpha phase (cones) | Terrestres |
+| `CurveInvariantAtlas` (nouveau) | `distanceRadians` + `curveControlPointsEcef` (16 floats Bézier) | Courbes GPU | Aériennes |
+
+Flux : Pairwise table GPU → extraction CPU → deux atlas → destruction table.
+
+### Optimisation dot/cross
+
+Les positions ECEF dans `cityNed2EcefMatrices` sont à rayon Terre (6 371 000 m). Après normalisation :
+- `cos(θ) = dot(u, v)`
+- `sin(θ) = |cross(u, v)|`
+- `θ = atan2(sin(θ), cos(θ))`
+
+Élimine la chaîne `normalize → asin → atan2 → sin → cos → multiply → acos`.
+
+### speedRatio : feature mi-implémentée
+
+La formule `(maxSpeed × θ) / (2 × modelledSpeed)` est calculée dans `yearly-edge-samples.ts:177` et testée (`precompute.test.ts:399`). Les docs décrivent "hybrid height inversion" et "Bezier length matches scientific target". Le code original `curveMeshShader.ts` n'a jamais été migré. Le placeholder `1.0 + 0.0 × road_factor` dans les shaders est le point d'injection prévu.
+
+### Impact tests
+
+~35 tests impactés. Critiques : parité GPU (`gpu-alpha-chain-parity.spec.ts`), atlas structure (`edge-alpha-phase.test.ts`, `edge-alpha-atlas.test.ts`), oracle static town (`precompute.test.ts` 8 tests). Tous les tests existants pour la pairwise table (`pairwise-table-kernels.test.ts`, `atlas-extraction-kernels.test.ts`) sont déjà fonctionnels — les relire sans les casser.
+
+### Impact benchmarks
+
+- `synthesize-benchmarks.mjs` : ajouter `curveInvariantBuildMs` au `stageKeys` si on mesure le coût d'extraction
+- `gpu-alpha-chain-parity.ts` : inchangé si l'atlas garde le même format `records`
+- `phase2-engine.ts` : ajouter le coût de la pairwise table au timing global

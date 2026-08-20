@@ -13,48 +13,55 @@ function readCityPosition(cityNed2EcefMatrices: Float32Array, cityIndex: number)
 	];
 }
 
-function normalize(vector: [number, number, number]): [number, number, number] {
-	const length = Math.hypot(vector[0], vector[1], vector[2]) || 1;
-	return [vector[0] / length, vector[1] / length, vector[2] / length];
-}
-
-function toLatitudeLongitude(position: [number, number, number]): { readonly latitudeRadians: number; readonly longitudeRadians: number } {
-	const unit = normalize(position);
-	return {
-		latitudeRadians: Math.asin(clamp(unit[1], -1, 1)),
-		longitudeRadians: Math.atan2(unit[2], unit[0]),
-	};
-}
-
+/**
+ * Dot/cross optimization: positions are at Earth radius (uniform magnitude).
+ * Normalize once, then:
+ *   cos(θ) = dot(u, v) → distance = acos(dot)
+ *   azimuth via local north/east frame from unit vectors.
+ * Eliminates asin + atan2 + sin/cos chain of the old lat/lon path.
+ */
 export function computePairDistanceAndAzimuthFromMatrices(
 	cityNed2EcefMatrices: Float32Array,
 	originCityIndex: number,
 	destinationCityIndex: number,
 ): { readonly distanceRadians: number; readonly forwardAzimuthRadians: number } {
-	const originPosition = readCityPosition(cityNed2EcefMatrices, originCityIndex);
-	const destinationPosition = readCityPosition(cityNed2EcefMatrices, destinationCityIndex);
-	const origin = toLatitudeLongitude(originPosition);
-	const destination = toLatitudeLongitude(destinationPosition);
-	const deltaLongitude = destination.longitudeRadians - origin.longitudeRadians;
-	const sinOriginLatitude = Math.sin(origin.latitudeRadians);
-	const sinDestinationLatitude = Math.sin(destination.latitudeRadians);
-	const cosOriginLatitude = Math.cos(origin.latitudeRadians);
-	const cosDestinationLatitude = Math.cos(destination.latitudeRadians);
-	const centralAngle =
-		sinOriginLatitude * sinDestinationLatitude +
-		cosOriginLatitude * cosDestinationLatitude * Math.cos(deltaLongitude);
-	const y = Math.sin(deltaLongitude) * Math.cos(destination.latitudeRadians);
-	const x =
-		Math.cos(origin.latitudeRadians) * Math.sin(destination.latitudeRadians) -
-		Math.sin(origin.latitudeRadians) * Math.cos(destination.latitudeRadians) * Math.cos(deltaLongitude);
+	const [ox, oy, oz] = readCityPosition(cityNed2EcefMatrices, originCityIndex);
+	const [dx, dy, dz] = readCityPosition(cityNed2EcefMatrices, destinationCityIndex);
+
+	const oLen = Math.hypot(ox, oy, oz) || 1;
+	const dLen = Math.hypot(dx, dy, dz) || 1;
+	const ux = ox / oLen;
+	const uy = oy / oLen;
+	const uz = oz / oLen;
+	const vx = dx / dLen;
+	const vy = dy / dLen;
+	const vz = dz / dLen;
+
+	const dot = ux * vx + uy * vy + uz * vz;
+	const distanceRadians = Math.acos(clamp(dot, -1, 1));
+
+	const northScale = Math.hypot(ux, uz) || 1e-10;
+	const nx = -ux * uy / northScale;
+	const ny = (ux * ux + uz * uz) / northScale;
+	const nz = -uz * uy / northScale;
+
+	const ex = uy * nz - uz * ny;
+	const ey = uz * nx - ux * nz;
+	const ez = ux * ny - uy * nx;
+
+	const tx = vx - dot * ux;
+	const ty = vy - dot * uy;
+	const tz = vz - dot * uz;
+
+	const northComp = tx * nx + ty * ny + tz * nz;
+	const eastComp = tx * ex + ty * ey + tz * ez;
+
 	const forwardAzimuth = (() => {
-		const angle = Math.atan2(y, x);
+		const angle = Math.atan2(eastComp, northComp);
 		return angle >= 0 ? angle : angle + TWO_PI;
 	})();
-	return {
-		distanceRadians: Math.acos(clamp(centralAngle, -1, 1)),
-		forwardAzimuthRadians: forwardAzimuth,
-	};
+
+	return { distanceRadians, forwardAzimuthRadians: forwardAzimuth };
 }
 
 export function buildNeighborCandidateDataFromMatrices(

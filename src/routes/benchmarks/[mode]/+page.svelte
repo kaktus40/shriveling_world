@@ -15,7 +15,7 @@
 	$: mode = $page.params.mode;
 
 	function processReport(r: any) {
-		const stages = ['pipelinePrepareMs', 'gpuAlphaChainBuildMs', 'alphaPrecomputeMs', 'fusedConesMs', 'finalConesMs', 'totalMs'];
+		const stages = ['pipelinePrepareMs', 'curvesMs', 'gpuAlphaChainBuildMs', 'fusedConesMs', 'finalConesMs', 'totalMs'];
 		const profiles = ['webgl2', 'webgpu', 'cpu'];
 		
 		durationTable = {

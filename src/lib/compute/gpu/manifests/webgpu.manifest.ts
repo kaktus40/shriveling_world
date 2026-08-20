@@ -42,7 +42,8 @@ export const WGPU_CONTRACTS = {
   FINAL_CURVES: {
     curve_controls: 0,
     uniforms: 1,
-    output_positions: 2,
+    speed_ratio: 2,
+    output_positions: 3,
   },
   FINAL_COUNTRIES: {
     input_vertices: 0,

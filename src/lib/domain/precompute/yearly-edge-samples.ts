@@ -1,4 +1,4 @@
-import type { PreparedDataset, PreparedDatasetWithTimeline, ScientificDatasetTimeline, MergedScientificDataset } from '../data';
+import type { MergedScientificDataset, PreparedDataset, ScientificDatasetTimeline, PreparedDatasetWithTimeline } from '../data';
 import { sphericalToCartesian } from '$lib/compute/shared/geo';
 import { computePairDistanceAndAzimuthFromMatrices } from './static-town-pair-metrics';
 import { collectAnnualTransportEdgeSamples, type AnnualTransportEdgeSample } from './annual-transport-edge-scan';
@@ -88,10 +88,46 @@ function buildAnnualCurveControlPoints(preparedDataset: PreparedDatasetWithTimel
 export function buildAnnualCurveCacheEntryForPreparedDataset(
 	preparedDataset: PreparedDatasetWithTimeline,
 	year: number,
+	staticTown?: StaticTownPrecompute,
 ): AnnualCurveCacheEntry {
 	const activeEdges = buildAnnualCurveEdges(preparedDataset, year);
+	const curveControlPointsEcef = buildAnnualCurveControlPoints(preparedDataset, activeEdges);
+
+	// Build speedRatio for curve modulation (same logic as buildCurveSamples)
+	let speedRatio: Float32Array | undefined;
+	if (preparedDataset.scientificDataset && preparedDataset.scientificTimeline && staticTown) {
+		const yearlyData = preparedDataset.scientificTimeline.yearlyData.get(year);
+		if (yearlyData) {
+			const allEdges = collectAnnualTransportEdgeSamples(
+				preparedDataset.scientificDataset,
+				preparedDataset,
+				preparedDataset.scientificTimeline,
+				year,
+			);
+			const curveEdges = allEdges.filter((edge) => !edge.isTerrestrial);
+			speedRatio = new Float32Array(curveEdges.length);
+
+			for (let edgeIndex = 0; edgeIndex < curveEdges.length; edgeIndex += 1) {
+				const edge = curveEdges[edgeIndex];
+				const cityCount = staticTown.cityCount;
+				const pairIndex = edge.originCityIndex * cityCount + edge.destinationCityIndex;
+				const theta = staticTown.pairwiseTable
+					? staticTown.pairwiseTable.distanceRadians[pairIndex] ?? 0
+					: computePairDistanceAndAzimuthFromMatrices(
+							staticTown.cityNed2EcefMatrices,
+							edge.originCityIndex,
+							edge.destinationCityIndex,
+					  ).distanceRadians;
+
+				const modelledSpeed = edge.modelledSpeedKph;
+				speedRatio[edgeIndex] = modelledSpeed > 0 ? (yearlyData.maxSpeed * theta) / (2 * modelledSpeed) : 0;
+			}
+		}
+	}
+
 	return {
-		curveControlPointsEcef: buildAnnualCurveControlPoints(preparedDataset, activeEdges),
+		curveControlPointsEcef,
+		speedRatio,
 	};
 }
 
@@ -153,6 +189,15 @@ function buildCurveSamples(
 
 	for (let edgeIndex = 0; edgeIndex < curveEdges.length; edgeIndex += 1) {
 		const edge = curveEdges[edgeIndex];
+		const cityCount = staticTown.cityCount;
+		const pairIndex = edge.originCityIndex * cityCount + edge.destinationCityIndex;
+		const theta = staticTown.pairwiseTable
+			? staticTown.pairwiseTable.distanceRadians[pairIndex] ?? 0
+			: computePairDistanceAndAzimuthFromMatrices(
+					staticTown.cityNed2EcefMatrices,
+					edge.originCityIndex,
+					edge.destinationCityIndex,
+			  ).distanceRadians;
 		const origin = preparedDataset.cities[edge.originCityIndex];
 		const destination = preparedDataset.cities[edge.destinationCityIndex];
 		if (!origin || !destination) continue;
@@ -167,20 +212,30 @@ function buildCurveSamples(
 		const pointQ = edge.originCityIndex === edge.destinationCityIndex
 			? destinationPosition
 			: midpointOnSphere(midpoint, destinationPosition, destinationPosition);
-		const pair = computePairDistanceAndAzimuthFromMatrices(
-			staticTown.cityNed2EcefMatrices,
-			edge.originCityIndex,
-			edge.destinationCityIndex,
-		);
-		const theta = pair.distanceRadians;
-		const modelledSpeed = edge.modelledSpeedKph;
-		const speed = modelledSpeed > 0 ? (yearlyData.maxSpeed * theta) / (2 * modelledSpeed) : 0;
 		curveEdgePairs[edgeIndex * 2] = edge.originCityIndex;
 		curveEdgePairs[edgeIndex * 2 + 1] = edge.destinationCityIndex;
 		curveTransportModeCodes[edgeIndex] = edge.transportModeCode;
-		curveControlPointsEcef.set([...originPosition, 1, ...pointP, 1, ...pointQ, 1, ...destinationPosition, 1], edgeIndex * 16);
+		const base = edgeIndex * 16;
+		curveControlPointsEcef[base] = originPosition[0];
+		curveControlPointsEcef[base + 1] = originPosition[1];
+		curveControlPointsEcef[base + 2] = originPosition[2];
+		curveControlPointsEcef[base + 3] = 1;
+		curveControlPointsEcef[base + 4] = pointP[0];
+		curveControlPointsEcef[base + 5] = pointP[1];
+		curveControlPointsEcef[base + 6] = pointP[2];
+		curveControlPointsEcef[base + 7] = 1;
+		curveControlPointsEcef[base + 8] = pointQ[0];
+		curveControlPointsEcef[base + 9] = pointQ[1];
+		curveControlPointsEcef[base + 10] = pointQ[2];
+		curveControlPointsEcef[base + 11] = 1;
+		curveControlPointsEcef[base + 12] = destinationPosition[0];
+		curveControlPointsEcef[base + 13] = destinationPosition[1];
+		curveControlPointsEcef[base + 14] = destinationPosition[2];
+		curveControlPointsEcef[base + 15] = 1;
 		thetaRadians[edgeIndex] = theta;
-		modelledSpeedKph[edgeIndex] = modelledSpeed;
+		modelledSpeedKph[edgeIndex] = edge.modelledSpeedKph;
+		const modelledSpeed = edge.modelledSpeedKph;
+		const speed = modelledSpeed > 0 ? (yearlyData.maxSpeed * theta) / (2 * modelledSpeed) : 0;
 		speedRatio[edgeIndex] = speed;
 	}
 

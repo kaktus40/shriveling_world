@@ -15,6 +15,10 @@ export interface StaticTownPrecompute {
 	readonly overlapCandidateCounts: Uint32Array;
 	/** Dataset-fixed cone length in meters, derived from the preparation distances. */
 	readonly coneLengthMeters: number;
+	/** Pairwise table (azimuthBits + distanceRadians) computed once per dataset. Transient: consumed by curve/alpha atlases. */
+	readonly pairwiseTable?: import('$lib/compute/backends/pairwise-table-runtime').PairwiseTablePayload;
+	/** Dataset-invariant curve geometry for air/sea edges (distance + Bezier controls). */
+	readonly curveInvariantAtlas?: import('./curve-invariant-atlas').CurveInvariantAtlas;
 }
 
 /** Annual dynamic-town dictionary keyed by year. */
@@ -31,6 +35,7 @@ export type AnnualConeCache = ReadonlyMap<number, AnnualConeCacheEntry>;
 /** Annual curve cache entry ready for GPU upload. */
 export interface AnnualCurveCacheEntry {
 	readonly curveControlPointsEcef: Float32Array;
+	readonly speedRatio?: Float32Array;
 }
 
 /** Annual curve cache keyed by year. */

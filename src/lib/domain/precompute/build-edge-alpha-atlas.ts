@@ -1,4 +1,5 @@
 import type { MergedScientificDataset, PreparedDataset, ScientificDatasetTimeline } from '../data';
+import type { PairwiseTablePayload } from '$lib/compute/backends/pairwise-table-runtime';
 import { azimuthToBits, packYears, type EdgeAlphaAtlas, type ModeDenseIndexTable } from './edge-alpha-atlas';
 
 interface AtlasEdgeEntry {
@@ -9,11 +10,14 @@ interface AtlasEdgeEntry {
 	readonly modeDenseIndex: number;
 }
 
-/** Builds the dataset-invariant edge alpha atlas from the scientific dataset. */
+/** Builds the dataset-invariant edge alpha atlas from the scientific dataset.
+ *  When `pairwiseTable` is provided, azimuthBits are read from the table (single source of truth).
+ *  Otherwise, azimuthBits are computed inline from lon/lat. */
 export function buildEdgeAlphaAtlas(
 	merged: MergedScientificDataset,
 	preparedDataset: PreparedDataset,
 	timeline: ScientificDatasetTimeline,
+	pairwiseTable?: PairwiseTablePayload,
 ): EdgeAlphaAtlas {
 	const modes = buildModeDenseIndexTable(merged);
 	const cityCount = preparedDataset.cities.length;
@@ -30,12 +34,14 @@ export function buildEdgeAlphaAtlas(
 		const destination = preparedDataset.cities[destinationCityIndex];
 		if (!origin || !destination) continue;
 
-		const azimuthBits = azimuthToBits(forwardAzimuthDegrees(
-			origin.longitudeRadians,
-			origin.latitudeRadians,
-			destination.longitudeRadians,
-			destination.latitudeRadians,
-		));
+		const azimuthBits = pairwiseTable
+			? (pairwiseTable.azimuthBits[originCityIndex * cityCount + destinationCityIndex] ?? 0)
+			: azimuthToBits(forwardAzimuthDegrees(
+				origin.longitudeRadians,
+				origin.latitudeRadians,
+				destination.longitudeRadians,
+				destination.latitudeRadians,
+			));
 
 		const yearBegin = Math.max(edge.eYearBegin ?? timeline.span.begin, timeline.span.begin);
 		const yearEnd = Math.min(edge.eYearEnd ?? timeline.span.end, timeline.span.end);

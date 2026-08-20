@@ -1,4 +1,5 @@
 import type { StaticTownPrecompute } from '$lib/domain/precompute';
+import type { PairwiseTablePayload } from './pairwise-table-runtime';
 
 const MAX_SECTORS = 36;
 const MAX_DEPTH = 34;
@@ -16,29 +17,18 @@ struct Uniforms {
 	_pad4: u32,
 };
 
-@group(0) @binding(0) var<storage, read> cityMatrices: array<f32>;
+@group(0) @binding(0) var<storage, read> pair_table: array<vec2<u32>>;
 @group(0) @binding(1) var<storage, read_write> sectorOverlapCandidates: array<u32>;
 @group(0) @binding(2) var<storage, read_write> sectorOverlapCandidateCounts: array<u32>;
 @group(0) @binding(3) var<uniform> uniforms: Uniforms;
 @group(0) @binding(4) var<storage, read_write> max_distance_bits: atomic<u32>;
 @group(0) @binding(5) var<storage, read_write> cone_length_meters: array<f32>;
 
-const TWO_PI: f32 = 6.283185307179586;
+const AZIMUTH_CELL_COUNT: u32 = 36000u;
 const EARTH_RADIUS_METERS: f32 = 6371000.0;
 
-fn readCityPosition(cityIndex: u32) -> vec3<f32> {
-	let offset = cityIndex * 16u;
-	return vec3<f32>(cityMatrices[offset + 12u], cityMatrices[offset + 13u], cityMatrices[offset + 14u]);
-}
-
-fn normalizeSafe(value: vec3<f32>) -> vec3<f32> {
-	let len = max(length(value), 0.000001);
-	return value / len;
-}
-
-fn readLatitudeLongitude(cityIndex: u32) -> vec2<f32> {
-	let position = normalizeSafe(readCityPosition(cityIndex));
-	return vec2<f32>(asin(clamp(position.y, -1.0, 1.0)), atan2(position.z, position.x));
+fn sectorOfAzimuthBits(azimuthBits: u32, sectorCount: u32) -> u32 {
+	return min(sectorCount - 1u, (azimuthBits * sectorCount) / AZIMUTH_CELL_COUNT);
 }
 
 fn lessCandidate(leftDistance: f32, leftDestination: u32, rightDistance: f32, rightDestination: u32) -> bool {
@@ -67,27 +57,17 @@ fn main(@builtin(global_invocation_id) globalId: vec3<u32>, @builtin(workgroup_i
 		bestDestinations[depth] = 4294967295u;
 	}
 
-	let originLatLon = readLatitudeLongitude(originCityIndex);
 	for (var destinationCityIndex = 0u; destinationCityIndex < uniforms.cityCount; destinationCityIndex += 1u) {
 		if (destinationCityIndex == originCityIndex) {
 			continue;
 		}
-		let destinationLatLon = readLatitudeLongitude(destinationCityIndex);
-		let deltaLongitude = destinationLatLon.y - originLatLon.y;
-		let sinOriginLatitude = sin(originLatLon.x);
-		let sinDestinationLatitude = sin(destinationLatLon.x);
-		let cosOriginLatitude = cos(originLatLon.x);
-		let cosDestinationLatitude = cos(destinationLatLon.x);
-		let centralAngle = sinOriginLatitude * sinDestinationLatitude + cosOriginLatitude * cosDestinationLatitude * cos(deltaLongitude);
-		let y = sin(deltaLongitude) * cos(destinationLatLon.x);
-		let x = cos(originLatLon.x) * sin(destinationLatLon.x) - sin(originLatLon.x) * cos(destinationLatLon.x) * cos(deltaLongitude);
-		let rawAzimuth = atan2(y, x);
-		let forwardAzimuth = select(rawAzimuth + TWO_PI, rawAzimuth, rawAzimuth >= 0.0);
-		let destinationSector = min(sectorCount - 1u, u32(floor((forwardAzimuth * f32(sectorCount)) / TWO_PI)));
+		let pairIndex = originCityIndex * uniforms.cityCount + destinationCityIndex;
+		let pair = pair_table[pairIndex];
+		let distance = bitcast<f32>(pair.y);
+		let destinationSector = sectorOfAzimuthBits(pair.x, sectorCount);
 		if (destinationSector != sectorIndex) {
 			continue;
 		}
-		let distance = acos(clamp(centralAngle, -1.0, 1.0));
 		// Each (origin, destination) pair is visited by exactly one sector workgroup,
 		// so a plain atomicMax here yields the true pairwise maximum distance.
 		atomicMax(&max_distance_bits, bitcast<u32>(distance));
@@ -214,6 +194,17 @@ fn main(@builtin(global_invocation_id) globalId: vec3<u32>) {
 }
 `;
 
+function buildPairTableWords(pairwiseTable: PairwiseTablePayload): Uint32Array {
+	const pairCount = pairwiseTable.azimuthBits.length;
+	const words = new Uint32Array(pairCount * 2);
+	const distanceWords = new Uint32Array(pairwiseTable.distanceRadians.slice().buffer);
+	for (let i = 0; i < pairCount; i += 1) {
+		words[i * 2] = pairwiseTable.azimuthBits[i];
+		words[i * 2 + 1] = distanceWords[i];
+	}
+	return words;
+}
+
 function createBuffer(device: GPUDevice, label: string, data: ArrayBuffer | ArrayBufferView<ArrayBufferLike>, usage: GPUBufferUsageFlags): GPUBuffer {
 	const source = data instanceof ArrayBuffer
 		? new Uint8Array(data)
@@ -237,12 +228,13 @@ async function readBuffer(device: GPUDevice, source: GPUBuffer, readback: GPUBuf
 
 export async function selectOverlapCandidatesWithWebGpu(
 	device: GPUDevice,
-	staticTown: Pick<StaticTownPrecompute, 'cityCount' | 'sectorCount' | 'cityNed2EcefMatrices'>,
+	staticTown: Pick<StaticTownPrecompute, 'cityCount' | 'sectorCount'>,
+	pairwiseTable: PairwiseTablePayload,
 	neighborLimit: number,
 ): Promise<{ overlapCandidates: Uint32Array; overlapCandidateCounts: Uint32Array; coneLengthMeters: number }> {
 	const runner = await createStaticTownSelectionGpuRunner(device);
 	try {
-		return await runner.run(staticTown, neighborLimit);
+		return await runner.run(staticTown, pairwiseTable, neighborLimit);
 	} finally {
 		runner.dispose();
 	}
@@ -256,11 +248,13 @@ export interface StaticTownSelectionGpuResult {
 
 export async function createStaticTownSelectionGpuRunner(device: GPUDevice): Promise<{
 	run(
-		staticTown: Pick<StaticTownPrecompute, 'cityCount' | 'sectorCount' | 'cityNed2EcefMatrices'>,
+		staticTown: Pick<StaticTownPrecompute, 'cityCount' | 'sectorCount'>,
+		pairwiseTable: PairwiseTablePayload,
 		neighborLimit: number,
 	): Promise<StaticTownSelectionGpuResult>;
 	dispatch(
-		staticTown: Pick<StaticTownPrecompute, 'cityCount' | 'sectorCount' | 'cityNed2EcefMatrices'>,
+		staticTown: Pick<StaticTownPrecompute, 'cityCount' | 'sectorCount'>,
+		pairwiseTable: PairwiseTablePayload,
 		neighborLimit: number,
 	): Promise<void>;
 	dispose(): void;
@@ -297,7 +291,7 @@ export async function createStaticTownSelectionGpuRunner(device: GPUDevice): Pro
 	let cachedSectorCount = 0;
 	let cachedMaxNeighbors = 0;
 	let cachedDepthLimit = 0;
-	let cityMatricesBuffer: GPUBuffer | null = null;
+	let pairTableBuffer: GPUBuffer | null = null;
 	let sectorOverlapCandidatesBuffer: GPUBuffer | null = null;
 	let sectorOverlapCandidateCountsBuffer: GPUBuffer | null = null;
 	let overlapCandidatesBuffer: GPUBuffer | null = null;
@@ -329,17 +323,17 @@ export async function createStaticTownSelectionGpuRunner(device: GPUDevice): Pro
 	}
 
 	function ensureSectorBindGroup(): GPUBindGroup {
-		if (sectorBindGroup && cityMatricesBuffer && sectorOverlapCandidatesBuffer && sectorOverlapCandidateCountsBuffer && uniformBuffer && maxDistanceBitsBuffer) {
+		if (sectorBindGroup && pairTableBuffer && sectorOverlapCandidatesBuffer && sectorOverlapCandidateCountsBuffer && uniformBuffer && maxDistanceBitsBuffer) {
 			return sectorBindGroup;
 		}
-		if (!cityMatricesBuffer || !sectorOverlapCandidatesBuffer || !sectorOverlapCandidateCountsBuffer || !uniformBuffer || !maxDistanceBitsBuffer) {
+		if (!pairTableBuffer || !sectorOverlapCandidatesBuffer || !sectorOverlapCandidateCountsBuffer || !uniformBuffer || !maxDistanceBitsBuffer) {
 			throw new Error('Static-town selection GPU buffers are not initialized');
 		}
 		sectorBindGroup = device.createBindGroup({
 			label: 'static-town-selection',
 			layout: pipeline.getBindGroupLayout(0),
 			entries: [
-				{ binding: 0, resource: { buffer: cityMatricesBuffer } },
+				{ binding: 0, resource: { buffer: pairTableBuffer } },
 				{ binding: 1, resource: { buffer: sectorOverlapCandidatesBuffer } },
 				{ binding: 2, resource: { buffer: sectorOverlapCandidateCountsBuffer } },
 				{ binding: 3, resource: { buffer: uniformBuffer } },
@@ -389,7 +383,8 @@ export async function createStaticTownSelectionGpuRunner(device: GPUDevice): Pro
 	}
 
 	async function dispatch(
-		staticTown: Pick<StaticTownPrecompute, 'cityCount' | 'sectorCount' | 'cityNed2EcefMatrices'>,
+		staticTown: Pick<StaticTownPrecompute, 'cityCount' | 'sectorCount'>,
+		pairwiseTable: PairwiseTablePayload,
 		neighborLimit: number,
 	): Promise<{ cityCount: number; maxNeighbors: number; stride: number; sectorCount: number; depthLimit: number }> {
 		const cityCount = staticTown.cityCount;
@@ -407,7 +402,8 @@ export async function createStaticTownSelectionGpuRunner(device: GPUDevice): Pro
 		const overlapCandidateCountsByteLength = Math.max(4, cityCount * Uint32Array.BYTES_PER_ELEMENT);
 		const uniformByteLength = 9 * Uint32Array.BYTES_PER_ELEMENT;
 
-		cityMatricesBuffer = ensureBuffer(cityMatricesBuffer, 'static-town-selection-city-matrices', Math.max(4, staticTown.cityNed2EcefMatrices.byteLength), 128 | 8);
+		const pairTableWords = buildPairTableWords(pairwiseTable);
+		pairTableBuffer = ensureBuffer(pairTableBuffer, 'static-town-selection-pair-table', Math.max(4, pairTableWords.byteLength), 128 | 8);
 		sectorOverlapCandidatesBuffer = ensureBuffer(sectorOverlapCandidatesBuffer, 'static-town-selection-sector-overlap-candidates', sectorOverlapCandidatesByteLength, 128 | 4);
 		sectorOverlapCandidateCountsBuffer = ensureBuffer(sectorOverlapCandidateCountsBuffer, 'static-town-selection-sector-overlap-counts', sectorOverlapCandidateCountsByteLength, 128 | 4);
 		overlapCandidatesBuffer = ensureBuffer(overlapCandidatesBuffer, 'static-town-selection-overlap-candidates', overlapCandidatesByteLength, 128 | 4);
@@ -419,7 +415,7 @@ export async function createStaticTownSelectionGpuRunner(device: GPUDevice): Pro
 		composeBindGroup = null;
 		deriveBindGroup = null;
 
-		device.queue.writeBuffer(cityMatricesBuffer, 0, staticTown.cityNed2EcefMatrices);
+		device.queue.writeBuffer(pairTableBuffer, 0, pairTableWords);
 		device.queue.writeBuffer(uniformBuffer, 0, new Uint32Array([cityCount, sectorCount, maxNeighbors, depthLimit, stride, 0, 0, 0, 0]));
 		device.queue.writeBuffer(maxDistanceBitsBuffer, 0, new Uint32Array([0]));
 
@@ -472,10 +468,11 @@ export async function createStaticTownSelectionGpuRunner(device: GPUDevice): Pro
 
 	return {
 		async run(
-			staticTown: Pick<StaticTownPrecompute, 'cityCount' | 'sectorCount' | 'cityNed2EcefMatrices'>,
+			staticTown: Pick<StaticTownPrecompute, 'cityCount' | 'sectorCount'>,
+			pairwiseTable: PairwiseTablePayload,
 			neighborLimit: number,
 		): Promise<{ overlapCandidates: Uint32Array; overlapCandidateCounts: Uint32Array; coneLengthMeters: number }> {
-			const { cityCount, maxNeighbors, stride } = await dispatch(staticTown, neighborLimit);
+			const { cityCount, maxNeighbors, stride } = await dispatch(staticTown, pairwiseTable, neighborLimit);
 			if (cityCount === 0) {
 				return { overlapCandidates: new Uint32Array(0), overlapCandidateCounts: new Uint32Array(0), coneLengthMeters: 0 };
 			}
@@ -503,13 +500,14 @@ export async function createStaticTownSelectionGpuRunner(device: GPUDevice): Pro
 			};
 		},
 		dispatch(
-			staticTown: Pick<StaticTownPrecompute, 'cityCount' | 'sectorCount' | 'cityNed2EcefMatrices'>,
+			staticTown: Pick<StaticTownPrecompute, 'cityCount' | 'sectorCount'>,
+			pairwiseTable: PairwiseTablePayload,
 			neighborLimit: number,
 		): Promise<void> {
-			return dispatch(staticTown, neighborLimit).then(() => undefined);
+			return dispatch(staticTown, pairwiseTable, neighborLimit).then(() => undefined);
 		},
 		dispose(): void {
-			cityMatricesBuffer?.destroy();
+			pairTableBuffer?.destroy();
 			sectorOverlapCandidatesBuffer?.destroy();
 			sectorOverlapCandidateCountsBuffer?.destroy();
 			overlapCandidatesBuffer?.destroy();

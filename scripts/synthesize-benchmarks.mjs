@@ -33,8 +33,8 @@ console.log('===================================================================
 
 const stageKeys = [
     ['pipelinePrepareMs', 'Pipeline prepare'],
+    ['curvesMs', 'Curves'],
     ['gpuAlphaChainBuildMs', 'GPU alpha chain'],
-    ['alphaPrecomputeMs', 'Alpha precompute'],
     ['fusedConesMs', 'Fused cones'],
     ['finalConesMs', 'Final cones'],
     ['totalMs', 'Total'],

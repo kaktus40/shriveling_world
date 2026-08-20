@@ -19,7 +19,7 @@ import {
 	createWebGl2UintTexture2D,
 	createWebGl2VertexArray,
 	ensureWebGl2FloatRenderTargets,
-	readBackWebGl2Float32Texture,
+	readBackWebGl2Float32TextureRG,
 	WEBGL2_FULLSCREEN_VERTEX_SHADER_SOURCE,
 	bindWebGl2TextureSamplers,
 	type WebGl2TextureSamplerBinding,
@@ -45,9 +45,8 @@ function createBuffer(
 ): GPUBuffer {
 	const source = data instanceof ArrayBuffer ? new Uint8Array(data) : new Uint8Array(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength));
 	const size = Math.max(4, Math.ceil(source.byteLength / 4) * 4);
-	const buffer = device.createBuffer({ label, size, usage, mappedAtCreation: true });
-	new Uint8Array(buffer.getMappedRange()).set(source);
-	buffer.unmap();
+	const buffer = device.createBuffer({ label, size, usage: usage | GPU_BUFFER_USAGE.COPY_DST });
+	device.queue.writeBuffer(buffer, 0, source);
 	return buffer;
 }
 
@@ -81,6 +80,7 @@ function assemblePhaseOutput(
 
 	const yearOffsets = new Uint32Array(yearCount + 1);
 	const perYearCounts = new Uint32Array(yearCount);
+	const allPerOriginCounts = new Uint32Array(yearCount * cityCount);
 	for (let yearIndex = 0; yearIndex < yearCount; yearIndex += 1) {
 		const year = timeline.years[yearIndex] ?? 0;
 		let count = 0;
@@ -89,6 +89,8 @@ function assemblePhaseOutput(
 			const [, alpha] = get(yearIndex, edgeIndex);
 			if (unpackYearBegin(yearsPacked) <= year && year <= unpackYearEnd(yearsPacked) && alpha >= 0) {
 				count += 1;
+				const origin = ((edgePairIndexes[edgeIndex] ?? 0) / cityCount) | 0;
+				allPerOriginCounts[yearIndex * cityCount + origin] += 1;
 			}
 		}
 		perYearCounts[yearIndex] = count;
@@ -106,19 +108,10 @@ function assemblePhaseOutput(
 	for (let yearIndex = 0; yearIndex < yearCount; yearIndex += 1) {
 		const year = timeline.years[yearIndex] ?? 0;
 		const base = yearOffsets[yearIndex];
-		const perOriginCounts = new Uint32Array(cityCount);
-		for (let edgeIndex = 0; edgeIndex < totalEdges; edgeIndex += 1) {
-			const yearsPacked = records[edgeIndex * 3 + 2] ?? 0;
-			const [, alpha] = get(yearIndex, edgeIndex);
-			if (unpackYearBegin(yearsPacked) <= year && year <= unpackYearEnd(yearsPacked) && alpha >= 0) {
-				const origin = Math.floor((edgePairIndexes[edgeIndex] ?? 0) / cityCount);
-				perOriginCounts[origin] += 1;
-			}
-		}
 		let cursor = base;
 		for (let cityIndex = 0; cityIndex < cityCount; cityIndex += 1) {
 			cityRanges[yearIndex * cityCount * 2 + cityIndex * 2] = cursor;
-			cursor += perOriginCounts[cityIndex];
+			cursor += allPerOriginCounts[yearIndex * cityCount + cityIndex];
 		}
 		const nextSlot = new Uint32Array(cityCount);
 		for (let cityIndex = 0; cityIndex < cityCount; cityIndex += 1) {
@@ -128,7 +121,7 @@ function assemblePhaseOutput(
 			const yearsPacked = records[edgeIndex * 3 + 2] ?? 0;
 			const [azimuth, alpha] = get(yearIndex, edgeIndex);
 			if (unpackYearBegin(yearsPacked) <= year && year <= unpackYearEnd(yearsPacked) && alpha >= 0) {
-				const origin = Math.floor((edgePairIndexes[edgeIndex] ?? 0) / cityCount);
+				const origin = ((edgePairIndexes[edgeIndex] ?? 0) / cityCount) | 0;
 				const slot = nextSlot[origin] ?? 0;
 				edgeAzimuthRadians[slot] = azimuth;
 				edgeAlphaRadians[slot] = alpha;
@@ -324,7 +317,7 @@ export function runEdgeAlphaPhaseWebGl2(
 		const tileOffset = tileIndex * tileWidth;
 		const currentTileWidth = Math.min(tileWidth, totalEdges - tileOffset);
 
-		const outputTexture = createWebGl2Texture2D(gl, gl.RGBA32F, currentTileWidth, yearCount, gl.RGBA, gl.FLOAT, null as unknown as Float32Array);
+		const outputTexture = createWebGl2Texture2D(gl, gl.RG32F, currentTileWidth, yearCount, gl.RG, gl.FLOAT, null as unknown as Float32Array);
 		const outputFramebuffer = createWebGl2FramebufferForTexture(gl, outputTexture);
 
 		gl.uniform4f(uTile, tileOffset, currentTileWidth, 0, 0);
@@ -337,14 +330,14 @@ export function runEdgeAlphaPhaseWebGl2(
 		gl.drawArrays(gl.TRIANGLES, 0, 6);
 		gl.bindVertexArray(null);
 
-		const outputData = readBackWebGl2Float32Texture(gl, outputFramebuffer, 0, currentTileWidth, yearCount);
+		const outputData = readBackWebGl2Float32TextureRG(gl, outputFramebuffer, 0, currentTileWidth, yearCount);
 
 		for (let yearIndex = 0; yearIndex < yearCount; yearIndex += 1) {
 			const dstBase = (yearIndex * totalEdges + tileOffset) * 2;
-			const srcBase = yearIndex * currentTileWidth * 4;
+			const srcBase = yearIndex * currentTileWidth * 2;
 			for (let x = 0; x < currentTileWidth; x += 1) {
-				phaseValues[dstBase + x * 2] = outputData[srcBase + x * 4];
-				phaseValues[dstBase + x * 2 + 1] = outputData[srcBase + x * 4 + 1];
+				phaseValues[dstBase + x * 2] = outputData[srcBase + x * 2];
+				phaseValues[dstBase + x * 2 + 1] = outputData[srcBase + x * 2 + 1];
 			}
 		}
 

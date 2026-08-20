@@ -2,8 +2,17 @@
 // Deno contexts should use WebGpuRawConeEngine.computeStaticTown() instead.
 import staticTownWebGpuShaderSource from '$lib/compute/kernels/static-town/webgpu.wgsl?raw';
 import staticTownWebGl2VertexSource from '$lib/compute/kernels/static-town/webgl2.vert?raw';
-import type { PreparedDataset } from '$lib/domain/data';
+import type { PreparedDataset, PreparedDatasetWithTimeline } from '$lib/domain/data';
 import type { StaticTownPrecompute } from '$lib/domain/precompute';
+import { buildCurveInvariantAtlas } from '$lib/domain/precompute/curve-invariant-atlas';
+import {
+	preparePairwiseTableWebGpu,
+	runPairwiseTableWebGpu,
+	disposePairwiseTableWebGpu,
+	preparePairwiseTableWebGl2,
+	runPairwiseTableWebGl2,
+	disposePairwiseTableWebGl2,
+} from '$lib/compute/backends/pairwise-table-runtime';
 import {
 	composeWebGl2ShaderSourceWithVersion,
 	createWebGl2Buffer,
@@ -106,9 +115,22 @@ export async function computeStaticTownPrecomputeWithWebGpu(
 		buffer.destroy();
 	}
 
+	const pairwisePrepared = await preparePairwiseTableWebGpu(device);
+	let pairwiseTable: Awaited<ReturnType<typeof runPairwiseTableWebGpu>> | undefined;
+	try {
+		pairwiseTable = await runPairwiseTableWebGpu(device, pairwisePrepared, preparedDataset);
+	} finally {
+		disposePairwiseTableWebGpu(pairwisePrepared);
+	}
+
+	const scientificDataset = (preparedDataset as PreparedDatasetWithTimeline).scientificDataset;
+	const curveInvariantAtlas = scientificDataset
+		? buildCurveInvariantAtlas(pairwiseTable, preparedDataset, scientificDataset)
+		: undefined;
+
 	const selectionRunner = await createStaticTownSelectionGpuRunner(device);
 	try {
-		const selection = await selectionRunner.run({ cityCount, sectorCount, cityNed2EcefMatrices: gpuMatrices }, neighborLimit);
+		const selection = await selectionRunner.run({ cityCount, sectorCount }, pairwiseTable, neighborLimit);
 		return {
 			datasetKey: preparedDataset.datasetKey,
 			cityCount,
@@ -118,6 +140,8 @@ export async function computeStaticTownPrecomputeWithWebGpu(
 			overlapCandidates: selection.overlapCandidates,
 			overlapCandidateCounts: selection.overlapCandidateCounts,
 			coneLengthMeters: selection.coneLengthMeters,
+			pairwiseTable,
+			curveInvariantAtlas,
 		};
 	} finally {
 		selectionRunner.dispose();
@@ -172,9 +196,22 @@ export function computeStaticTownPrecomputeWithWebGl2(
 	gl.deleteVertexArray(vertexArray);
 	gl.deleteProgram(program);
 
+	const pairwisePrepared = preparePairwiseTableWebGl2(gl);
+	let pairwiseTable: ReturnType<typeof runPairwiseTableWebGl2> | undefined;
+	try {
+		pairwiseTable = runPairwiseTableWebGl2(gl, pairwisePrepared, preparedDataset);
+	} finally {
+		disposePairwiseTableWebGl2(pairwisePrepared);
+	}
+
+	const scientificDataset = (preparedDataset as PreparedDatasetWithTimeline).scientificDataset;
+	const curveInvariantAtlas = scientificDataset
+		? buildCurveInvariantAtlas(pairwiseTable, preparedDataset, scientificDataset)
+		: undefined;
+
 	const selectionRunner = createStaticTownSelectionWebGl2Runner(gl);
 	try {
-		const selection = selectionRunner.run({ cityCount, sectorCount, cityNed2EcefMatrices: gpuMatrices }, neighborLimit);
+		const selection = selectionRunner.run({ cityCount, sectorCount }, pairwiseTable, neighborLimit);
 		return {
 			datasetKey: preparedDataset.datasetKey,
 			cityCount,
@@ -184,6 +221,8 @@ export function computeStaticTownPrecomputeWithWebGl2(
 			overlapCandidates: selection.overlapCandidates,
 			overlapCandidateCounts: selection.overlapCandidateCounts,
 			coneLengthMeters: selection.coneLengthMeters,
+			pairwiseTable,
+			curveInvariantAtlas,
 		};
 	} finally {
 		selectionRunner.dispose();

@@ -58,13 +58,14 @@ export class AnnualCacheManager {
     setupCurveCache(
         preparedDataset: ConePreparedDataset,
         priorityYear: number | null,
+        staticTown?: StaticTownPrecompute,
     ): AnnualCache<AnnualCurveCacheEntry> {
         if (this.annualCurveCache) {
             this.annualCurveCache.schedule(preparedDataset.yearValues, priorityYear);
             return this.annualCurveCache;
         }
         this.annualCurveCache = createAnnualCache<AnnualCurveCacheEntry>(async (year: number) => {
-            const entry = buildAnnualCurveCacheEntryForPreparedDataset(preparedDataset, year);
+            const entry = buildAnnualCurveCacheEntryForPreparedDataset(preparedDataset, year, staticTown);
             if (!entry) {
                 throw new Error(`No curve data for year ${year}`);
             }

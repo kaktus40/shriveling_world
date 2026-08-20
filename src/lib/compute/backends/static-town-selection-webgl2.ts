@@ -1,4 +1,5 @@
 import type { StaticTownPrecompute } from '$lib/domain/precompute';
+import type { PairwiseTablePayload } from './pairwise-table-runtime';
 import {
 	WEBGL2_FULLSCREEN_VERTEX_SHADER_SOURCE,
 	composeWebGl2FragmentShaderSource,
@@ -31,21 +32,18 @@ void main() { discard; }
 //   G = destination index (candidate),
 //   B = maximum pair distance seen in that (origin, sector).
 const SECTOR_FRAGMENT_SHADER_SOURCE = `
-uniform sampler2D u_matrices;
+uniform sampler2D u_pairTable;
 uniform int u_cityCount;
 uniform int u_sectorCount;
 uniform int u_depthLimit;
 
-const float TWO_PI = 6.283185307179586;
 const int MAX_DEPTH = 34;
+const float AZIMUTH_CELL_COUNT = 36000.0;
 
 out vec4 outValue;
 
-vec2 readLatitudeLongitude(int cityIndex) {
-	vec3 position = texelFetch(u_matrices, ivec2(cityIndex, 3), 0).xyz;
-	float len = max(length(position), 0.000001);
-	vec3 unit = position / len;
-	return vec2(asin(clamp(unit.y, -1.0, 1.0)), atan(unit.z, unit.x));
+int sectorOfAzimuthBits(float azimuthBits, int sectorCount) {
+	return int(min(float(sectorCount - 1), floor((azimuthBits * float(sectorCount)) / AZIMUTH_CELL_COUNT)));
 }
 
 bool lessCandidate(float leftDistance, uint leftDestination, float rightDistance, uint rightDestination) {
@@ -72,25 +70,14 @@ void main() {
 		bestDestinations[depth] = 4294967295u;
 	}
 
-	vec2 originLatLon = readLatitudeLongitude(i);
 	float localMax = 0.0;
 	for (int j = 0; j < u_cityCount; j++) {
 		if (j == i) continue;
-		vec2 destinationLatLon = readLatitudeLongitude(j);
-		float deltaLongitude = destinationLatLon.y - originLatLon.y;
-		float sinOriginLatitude = sin(originLatLon.x);
-		float sinDestinationLatitude = sin(destinationLatLon.x);
-		float cosOriginLatitude = cos(originLatLon.x);
-		float cosDestinationLatitude = cos(destinationLatLon.x);
-		float centralAngle = sinOriginLatitude * sinDestinationLatitude + cosOriginLatitude * cosDestinationLatitude * cos(deltaLongitude);
-		float y = sin(deltaLongitude) * cos(destinationLatLon.x);
-		float x = cos(originLatLon.x) * sin(destinationLatLon.x) - sin(originLatLon.x) * cos(destinationLatLon.x) * cos(deltaLongitude);
-		float rawAzimuth = atan(y, x);
-		float forwardAzimuth = rawAzimuth >= 0.0 ? rawAzimuth : rawAzimuth + TWO_PI;
-		int destinationSector = int(floor((forwardAzimuth * float(sectorCount)) / TWO_PI));
-		if (destinationSector >= sectorCount) destinationSector = sectorCount - 1;
+		vec2 pair = texelFetch(u_pairTable, ivec2(j, i), 0).rg;
+		float distance = pair.r;
+		float azimuthBits = pair.g;
+		int destinationSector = sectorOfAzimuthBits(azimuthBits, sectorCount);
 		if (destinationSector != s) continue;
-		float distance = acos(clamp(centralAngle, -1.0, 1.0));
 		if (distance > localMax) localMax = distance;
 		if (candidateCount < depthLimit) {
 			bestDistances[candidateCount] = distance;
@@ -244,14 +231,15 @@ export interface StaticTownSelectionWebGl2Result {
 
 export function createStaticTownSelectionWebGl2Runner(gl: WebGL2RenderingContext): {
 	run(
-		staticTown: Pick<StaticTownPrecompute, 'cityCount' | 'sectorCount' | 'cityNed2EcefMatrices'>,
+		staticTown: Pick<StaticTownPrecompute, 'cityCount' | 'sectorCount'>,
+		pairwiseTable: PairwiseTablePayload,
 		neighborLimit: number,
 	): StaticTownSelectionWebGl2Result;
 	dispose(): void;
 } {
 	return {
-		run(staticTown, neighborLimit) {
-			return runStaticTownSelectionWebGl2(gl, staticTown, neighborLimit);
+		run(staticTown, pairwiseTable, neighborLimit) {
+			return runStaticTownSelectionWebGl2(gl, staticTown, pairwiseTable, neighborLimit);
 		},
 		dispose(): void {
 			// WebGL2 passes are synchronous; per-run resources are released inside run().
@@ -261,7 +249,8 @@ export function createStaticTownSelectionWebGl2Runner(gl: WebGL2RenderingContext
 
 function runStaticTownSelectionWebGl2(
 	gl: WebGL2RenderingContext,
-	staticTown: Pick<StaticTownPrecompute, 'cityCount' | 'sectorCount' | 'cityNed2EcefMatrices'>,
+	staticTown: Pick<StaticTownPrecompute, 'cityCount' | 'sectorCount'>,
+	pairwiseTable: PairwiseTablePayload,
 	neighborLimit: number,
 ): StaticTownSelectionWebGl2Result {
 	const cityCount = staticTown.cityCount;
@@ -280,7 +269,15 @@ function runStaticTownSelectionWebGl2(
 	const savedFramebuffer = gl.getParameter(gl.FRAMEBUFFER_BINDING);
 	const savedViewport = gl.getParameter(gl.VIEWPORT);
 
-	const matricesTexture = createWebGl2FloatTexture2D(gl, gl.RGBA32F, gl.RGBA, cityCount, 4, staticTown.cityNed2EcefMatrices);
+	const pairData = new Float32Array(cityCount * cityCount * 2);
+	for (let origin = 0; origin < cityCount; origin += 1) {
+		for (let dest = 0; dest < cityCount; dest += 1) {
+			const pairIndex = origin * cityCount + dest;
+			pairData[pairIndex * 2] = pairwiseTable.distanceRadians[pairIndex] ?? 0;
+			pairData[pairIndex * 2 + 1] = pairwiseTable.azimuthBits[pairIndex] ?? 0;
+		}
+	}
+	const pairTableTexture = createWebGl2FloatTexture2D(gl, gl.RG32F, gl.RG, cityCount, cityCount, pairData);
 	const depthListWidth = cityCount;
 	const depthListHeight = sectorCount * depthLimit;
 	const depthListTexture = createWebGl2Texture2D(gl, gl.RGBA32F, depthListWidth, depthListHeight, gl.RGBA, gl.FLOAT, null as unknown as Float32Array);
@@ -314,7 +311,7 @@ function runStaticTownSelectionWebGl2(
 			composeWebGl2FragmentShaderSource(SECTOR_FRAGMENT_SHADER_SOURCE),
 		);
 		depthListFramebuffer = createWebGl2FramebufferForTexture(gl, depthListTexture);
-		const uMatrices = gl.getUniformLocation(sectorProgram, 'u_matrices');
+		const uMatrices = gl.getUniformLocation(sectorProgram, 'u_pairTable');
 		const uCityCount = gl.getUniformLocation(sectorProgram, 'u_cityCount');
 		const uSectorCount = gl.getUniformLocation(sectorProgram, 'u_sectorCount');
 		const uDepthLimit = gl.getUniformLocation(sectorProgram, 'u_depthLimit');
@@ -323,7 +320,7 @@ function runStaticTownSelectionWebGl2(
 		}
 		gl.useProgram(sectorProgram);
 		gl.activeTexture(gl.TEXTURE0);
-		gl.bindTexture(gl.TEXTURE_2D, matricesTexture);
+		gl.bindTexture(gl.TEXTURE_2D, pairTableTexture);
 		gl.uniform1i(uMatrices, 0);
 		gl.uniform1i(uCityCount, cityCount);
 		gl.uniform1i(uSectorCount, sectorCount);
@@ -448,7 +445,7 @@ function runStaticTownSelectionWebGl2(
 		gl.deleteFramebuffer(pingFramebuffer);
 		gl.deleteFramebuffer(pongFramebuffer);
 		gl.deleteTexture(depthListTexture);
-		gl.deleteTexture(matricesTexture);
+		gl.deleteTexture(pairTableTexture);
 		gl.deleteTexture(pingTexture);
 		gl.deleteTexture(pongTexture);
 		gl.deleteBuffer(quadBuffer);

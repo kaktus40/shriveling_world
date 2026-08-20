@@ -58,20 +58,20 @@ function forwardAzimuthDegreesF64(
 describe('edge alpha phase GPU kernel contracts', () => {
 	it('declares the WebGPU edge alpha phase bindings', () => {
 		expect(edgeAlphaPhaseWebGpuSource).toContain('@compute @workgroup_size(64, 1, 1)');
+		expect(edgeAlphaPhaseWebGpuSource).toContain('var<storage, read> uniforms');
 		expect(edgeAlphaPhaseWebGpuSource).toContain('var<storage, read> records');
 		expect(edgeAlphaPhaseWebGpuSource).toContain('var<storage, read> mode_dense_indexes');
-		expect(edgeAlphaPhaseWebGpuSource).toContain('var<storage, read> edge_pair_indexes');
 		expect(edgeAlphaPhaseWebGpuSource).toContain('var<storage, read> mode_alpha_table');
 		expect(edgeAlphaPhaseWebGpuSource).toContain('var<storage, read> years');
 		expect(edgeAlphaPhaseWebGpuSource).toContain('var<storage, read_write> phase_values');
-		expect(edgeAlphaPhaseWebGpuSource).toContain('@binding(6)');
+		expect(edgeAlphaPhaseWebGpuSource).toContain('@binding(5)');
 	});
 
 	it('declares the WebGL2 edge alpha phase texture uniforms', () => {
 		expect(edgeAlphaPhaseWebGl2Source).toContain('uniform usampler2D u_records');
-		expect(edgeAlphaPhaseWebGl2Source).toContain('uniform usampler2D u_edgePairIndexes');
-		expect(edgeAlphaPhaseWebGl2Source).toContain('uniform sampler2D u_modeAlphaTable');
-		expect(edgeAlphaPhaseWebGl2Source).toContain('out vec2 outPhase');
+		expect(edgeAlphaPhaseWebGl2Source).toContain('uniform usampler2D u_modeDenseIndexes');
+		expect(edgeAlphaPhaseWebGl2Source).toContain('uniform usampler2D u_modeAlphaTable');
+		expect(edgeAlphaPhaseWebGl2Source).toContain('out vec4 outPhase');
 		expect(edgeAlphaPhaseWebGl2Source).toContain('texelFetch');
 	});
 });

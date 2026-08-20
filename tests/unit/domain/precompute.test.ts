@@ -407,6 +407,8 @@ describe('domain precompute', () => {
 		const entry = buildAnnualCurveCacheEntryForPreparedDataset(preparedWithTimeline, 2024);
 
 		expect(entry.curveControlPointsEcef).toHaveLength(32);
+		// speedRatio is optional and may be undefined without staticTown
+		expect(entry.speedRatio).toBeUndefined();
 	});
 
 	it('packs annual cone edge samples into per-city link buffers in edge order', () => {

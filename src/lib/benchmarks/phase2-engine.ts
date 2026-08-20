@@ -93,7 +93,7 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
     let cachedStaticTown: any = null;
     // The edge-alpha phase is dataset-scoped (built once, like the static town):
     // per-year extraction is cheap, so the legacy per-run `buildAnnualEdgeSamples`
-    // recomputation would inflate `alphaPrecomputeMs`.
+    // recomputation would inflate `pipelinePrepareMs`.
     let cachedEdgeAlphaPhase: { atlas: EdgeAlphaAtlas; phase: EdgeAlphaPhaseOutput } | null = null;
     let phasePrecomputeMs = -1;
     let atlasBuildMs = -1;
@@ -110,7 +110,7 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
         }
         if (!cachedEdgeAlphaPhase) {
             const t0 = performance.now();
-            const atlas = buildEdgeAlphaAtlas(merged, preparedDataset, timeline);
+            const atlas = buildEdgeAlphaAtlas(merged, preparedDataset, timeline, cachedStaticTown?.pairwiseTable);
             const t1 = performance.now();
             const modeTable: ModeAlphaTable = buildModeAlphaTable(timeline, atlas.modes);
             const t2 = performance.now();
@@ -150,7 +150,7 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
         let handle: any;
         let engine: any;
         if (profile === 'webgpu') {
-            const rawHandle = await createRawWebGpuConeEngine();
+            const rawHandle = await createRawWebGpuConeEngine({ requiredFeatures: ['timestamp-query'] });
             handle = { dispose: () => rawHandle.dispose() };
             engine = rawHandle.engine;
         } else {
@@ -198,7 +198,7 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
                     const rawEngine = engine as any;
                     const device: GPUDevice = rawEngine.device?._device ?? rawEngine.device?.device ?? rawEngine._device;
                     if (!device) throw new Error('Cannot extract GPUDevice');
-                    const result = await computeGpuAlphaChainDirect('webgpu', preparedDatasetWithTimeline, device);
+                    const result = await computeGpuAlphaChainDirect('webgpu', preparedDatasetWithTimeline, device, cachedStaticTown?.pairwiseTable);
                     gpuAlphaChainResults[profile] = result;
                 } else {
                     // Use the engine's own WebGL2 context; save/restore state to avoid conflicts
@@ -211,7 +211,7 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
                     const savedProgram = gl.getParameter(gl.CURRENT_PROGRAM);
                     const savedVao = gl.getParameter(gl.VERTEX_ARRAY_BINDING);
                     try {
-                        const result = await computeGpuAlphaChainDirect('webgl2', preparedDatasetWithTimeline, gl);
+                        const result = await computeGpuAlphaChainDirect('webgl2', preparedDatasetWithTimeline, gl, cachedStaticTown?.pairwiseTable);
                         gpuAlphaChainResults[profile] = result;
                     } finally {
                         gl.bindFramebuffer(gl.FRAMEBUFFER, savedFbo);
@@ -269,7 +269,7 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
             if (!staticTown) throw new Error(`No static town available for ${profile}`);
             const cityMatrices = packCityMatricesColumns(staticTown, cityCount);
 
-            const timings = { pipelinePrepareMs: 0, alphaPrecomputeMs: 0, fusedConesMs: 0, finalConesMs: 0, gpuAlphaChainBuildMs: gpuAlphaChainBuildMs[profile] ?? 0, totalMs: 0 };
+            const timings = { pipelinePrepareMs: 0, curvesMs: 0, fusedConesMs: 0, finalConesMs: 0, gpuAlphaChainBuildMs: gpuAlphaChainBuildMs[profile] ?? 0, totalMs: 0 };
             const gpuTimings = { fusedConesGpuMs: -1, finalConesGpuMs: -1 };
             const gl2TimerExt = gl?.getExtension('EXT_disjoint_timer_query_webgl2') ?? null;
             const gl1TimerExt = gl2TimerExt ? null : (gl?.getExtension('EXT_disjoint_timer_query') ?? null);
@@ -312,32 +312,32 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
             const pipelinePrepareStartedAt = performance.now();
             await engine.prepareFusedCones(cityCount, args.azimuthSampleCount, args.neighborLimit, { includeDebugMetadata: true, stabilityLimit, algorithmMode: algorithm === 'exhaustive' ? 1 : 0 });
             await engine.prepareFinalCones(cityCount, args.azimuthSampleCount);
+            const { atlas, phase } = getEdgeAlphaPhase(profile);
+            const dynamicTown = computeDynamicTownPrecompute(preparedDataset, staticTown, timeline, year).get(year);
+            if (!dynamicTown) throw new Error(`Missing dynamic town for year ${year}`);
             timings.pipelinePrepareMs = Math.round(performance.now() - pipelinePrepareStartedAt);
 
-            const alphaStartedAt = performance.now();
-            const { atlas, phase } = getEdgeAlphaPhase(profile);
-            const yearIndex = preparedDataset.yearValues.indexOf(year);
-            const annualSamples: AnnualEdgeSamples = {
-                curves: buildAnnualCurveSamplesForPreparedDataset(preparedDatasetWithTimeline, staticTown, year),
-                cones: buildAnnualConeSamplesFromPhase(atlas, phase, yearIndex, cityCount),
-            };
-            const dynamicTown = computeDynamicTownPrecompute(preparedDataset, staticTown, timeline).get(year);
-            if (!dynamicTown) throw new Error(`Missing dynamic town for year ${year}`);
-            timings.alphaPrecomputeMs = Math.round(performance.now() - alphaStartedAt);
+            const curvesStartedAt = performance.now();
+            buildAnnualCurveSamplesForPreparedDataset(preparedDatasetWithTimeline, staticTown, year);
+            timings.curvesMs = Math.round(performance.now() - curvesStartedAt);
 
             const fusedStartedAt = performance.now();
-            const fusedOutput = await engine.dispatchFusedCones(staticTown, dynamicTown, coneLengthMeters, annualSamples?.cones, args.attenuationRadians, { mode: 'readback' });
+            const yearIndex = preparedDataset.yearValues.indexOf(year);
+            const annualCones = buildAnnualConeSamplesFromPhase(atlas, phase, yearIndex, cityCount);
+            const fusedOutput = await engine.dispatchFusedCones(staticTown, dynamicTown, coneLengthMeters, annualCones, args.attenuationRadians, { mode: 'native' });
             timings.fusedConesMs = Math.round(performance.now() - fusedStartedAt);
 
             if (profile === 'webgpu') {
                 gpuTimings.fusedConesGpuMs = Math.round(fusedOutput.gpuTimingsMs ?? -1);
             } else {
                 const { gpuMs: fusedConesGpuMs } = await measureGpuTime(() =>
-                    engine.dispatchFusedCones(staticTown, dynamicTown, coneLengthMeters, annualSamples?.cones, args.attenuationRadians, { mode: 'readback' }));
+                    engine.dispatchFusedCones(staticTown, dynamicTown, coneLengthMeters, annualCones, args.attenuationRadians, { mode: 'native' }));
                 gpuTimings.fusedConesGpuMs = Math.round(fusedConesGpuMs);
             }
 
-            const fusedConesData = fusedOutput.kind === 'readback' ? fusedOutput.fusedCones : undefined;
+            const fusedConesData = fusedOutput.kind === 'native'
+                ? await engine.readbackFusedCones(fusedOutput.fusedCones, cityCount, args.azimuthSampleCount)
+                : fusedOutput.fusedCones;
 
             let cpuFusedCones: Float32Array | undefined;
             let cpuOracleMs = -1;
@@ -383,7 +383,7 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
                     projectionStartSettings: APP_DEFAULT_PROJECTION_SETTINGS,
                     projectionEndSettings: APP_DEFAULT_PROJECTION_SETTINGS,
                 },
-                { mode: 'readback' },
+                { mode: 'native' },
             );
             timings.finalConesMs = Math.round(performance.now() - finalStartedAt);
             if (profile === 'webgpu') {
@@ -406,31 +406,10 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
                             projectionStartSettings: APP_DEFAULT_PROJECTION_SETTINGS,
                             projectionEndSettings: APP_DEFAULT_PROJECTION_SETTINGS,
                         },
-                        { mode: 'readback' },
+                        { mode: 'native' },
                     ));
                 gpuTimings.finalConesGpuMs = Math.round(finalConesGpuMs);
             }
-
-            const finalNativeStartedAt = performance.now();
-            await engine.dispatchFinalCones(
-                fusedOutput.kind === 'native' ? fusedOutput : (fusedConesData ? new Float32Array(fusedConesData) : undefined),
-                new Float32Array(cityCount * args.azimuthSampleCount).fill(Math.PI * EARTH_RADIUS_METERS),
-                cityMatrices,
-                {
-                    cityCount,
-                    azimuthSampleCount: args.azimuthSampleCount,
-                    restrictionMode: encodedRestrictionMode,
-                    coneLengthMeters,
-                    userScale: APP_GLOBE_RADIUS / EARTH_RADIUS_METERS,
-                    projectionStart: 'none',
-                    projectionEnd: 'none',
-                    projectionPercent: 0,
-                    projectionStartSettings: APP_DEFAULT_PROJECTION_SETTINGS,
-                    projectionEndSettings: APP_DEFAULT_PROJECTION_SETTINGS,
-                },
-                { mode: 'native' },
-            );
-            const finalConesNativeMs = Math.round(performance.now() - finalNativeStartedAt);
 
             let descriptorBuildFloat32Ms = -1;
             let descriptorBuildNativeMs = -1;
@@ -466,7 +445,7 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
                 descriptorBuildNativeMs = Math.round(performance.now() - startNative);
             }
 
-            timings.totalMs = timings.pipelinePrepareMs + timings.alphaPrecomputeMs + timings.fusedConesMs + timings.finalConesMs + timings.gpuAlphaChainBuildMs;
+            timings.totalMs = timings.pipelinePrepareMs + timings.curvesMs + timings.fusedConesMs + timings.finalConesMs + timings.gpuAlphaChainBuildMs;
 
             memory.peakBytes = Math.max(memory.startBytes, memoryNow());
             memory.endBytes = memoryNow();
@@ -485,7 +464,7 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
                     finalGeometryCount: finalOutput.kind === 'float32' ? finalOutput.finalConeGeometry.length : finalOutput.finalConeGeometry.vertexCount,
                     descriptorBuildFloat32Ms,
                     descriptorBuildNativeMs,
-                    finalConesNativeMs,
+                    finalConesNativeMs: timings.finalConesMs,
                     cpuOracleMs,
                     gpuTimings,
                     memory,
@@ -503,18 +482,15 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
     const runCpuProfile = async (year: number, coneLengthMeters: number, restrictionMode: string, algorithm: 'bidirectional' | 'exhaustive', stabilityLimit: number) => {
         const staticTown = cachedStaticTown;
         if (!staticTown) throw new Error('CPU profile requires a prior GPU run to obtain static town data');
-        const timings = { pipelinePrepareMs: 0, alphaPrecomputeMs: 0, fusedConesMs: 0, finalConesMs: 0, gpuAlphaChainBuildMs: 0, totalMs: 0 };
+        const timings = { pipelinePrepareMs: 0, curvesMs: 0, fusedConesMs: 0, finalConesMs: 0, gpuAlphaChainBuildMs: 0, totalMs: 0 };
 
-        const alphaStartedAt = performance.now();
+        const fusedStartedAt = performance.now();
         const annualSamples = buildAnnualEdgeSamples({ preparedDataset, mergedDataset: merged, staticTown, timeline, year });
-        const dynamicTown = computeDynamicTownPrecompute(preparedDataset, staticTown, timeline).get(year);
+        const dynamicTown = computeDynamicTownPrecompute(preparedDataset, staticTown, timeline, year).get(year);
         if (!dynamicTown) throw new Error(`Missing dynamic town for year ${year}`);
-        timings.alphaPrecomputeMs = Math.round(performance.now() - alphaStartedAt);
-
         const yearlySpeeds = timeline.yearlyData.get(year);
         if (!yearlySpeeds) throw new Error(`Missing yearly speeds for year ${year}`);
         const neighborsByCity = buildNeighborsByCity(staticTown.overlapCandidates, staticTown.overlapCandidateCounts, args.neighborLimit);
-        const fusedStartedAt = performance.now();
         const cpuFusedCones = computeFusedConesReference({
             cityMatrices: staticTown.cityNed2EcefMatrices,
             neighborsByCity,
@@ -527,7 +503,7 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
             azimuthSampleCount: args.azimuthSampleCount,
         });
         timings.fusedConesMs = Math.round(performance.now() - fusedStartedAt);
-        timings.totalMs = timings.pipelinePrepareMs + timings.alphaPrecomputeMs + timings.fusedConesMs + timings.finalConesMs + timings.gpuAlphaChainBuildMs;
+        timings.totalMs = timings.pipelinePrepareMs + timings.curvesMs + timings.fusedConesMs + timings.finalConesMs + timings.gpuAlphaChainBuildMs;
         cpuOracleCache.set(`${year}|${coneLengthMeters}`, cpuFusedCones);
 
         return {

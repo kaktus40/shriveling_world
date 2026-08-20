@@ -7,7 +7,7 @@ export type ProfileName = typeof PROFILE_NAMES[number];
 export type ComparisonProfileName = typeof COMPARISON_PROFILE_NAMES[number];
 export type AlgorithmName = typeof ALGORITHM_NAMES[number];
 export type RestrictionMode = typeof RESTRICTION_MODES[number];
-export type StageName = 'pipeline-prepare' | 'alpha-precompute' | 'fused-cones' | 'final-cones' | 'total';
+export type StageName = 'pipeline-prepare' | 'curves' | 'fused-cones' | 'final-cones' | 'total';
 
 export interface MemorySample {
 	readonly startBytes: number;
@@ -18,7 +18,7 @@ export interface MemorySample {
 
 export interface StageDurations {
 	readonly pipelinePrepareMs: number;
-	readonly alphaPrecomputeMs: number;
+	readonly curvesMs: number;
 	readonly fusedConesMs: number;
 	readonly finalConesMs: number;
 	readonly totalMs: number;
@@ -396,15 +396,15 @@ export function renderMarkdownReport(report: BenchmarkReport): string {
 	}
 
 	lines.push('## Raw Samples', '');
-	lines.push('| Year | Cone length | Restriction | Profile | Algorithm | SL | Prep | Alpha | Fused cones | GPU fused | Final cones (rb) | GPU fin | Final cones (nat) | Desc f32 | Desc nat | CPU oracle | Mem start | Mem peak | Mem end | Mem delta | Total |');
-	lines.push('| ---: | ---: | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |');
+	lines.push('| Year | Cone length | Restriction | Profile | Algorithm | SL | Prep | Curves | Alpha | Fused cones | GPU fused | Final cones (rb) | GPU fin | Final cones (nat) | Desc f32 | Desc nat | CPU oracle | Mem start | Mem peak | Mem end | Mem delta | Total |');
+	lines.push('| ---: | ---: | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |');
 	for (const run of report.runs) {
 		const dFloat32 = run.descriptorBuildFloat32Ms ?? -1;
 		const dNative = run.descriptorBuildNativeMs ?? -1;
 		const fcn = run.finalConesNativeMs ?? -1;
 		const cpuOracle = run.cpuOracleMs ?? -1;
 		const gt = run.gpuTimings;
-		lines.push(`| ${run.year} | ${formatNumber(run.coneLengthMeters)} | ${run.restrictionMode} | ${run.profile} | ${run.algorithm} | ${run.stabilityLimit} | ${formatMs(run.stageDurations.pipelinePrepareMs)} | ${formatMs(run.stageDurations.alphaPrecomputeMs)} | ${formatMs(run.stageDurations.fusedConesMs)} | ${gt ? formatMs(gt.fusedConesGpuMs) : '-'} | ${formatMs(run.stageDurations.finalConesMs)} | ${gt ? formatMs(gt.finalConesGpuMs) : '-'} | ${formatMs(fcn)} | ${formatMs(dFloat32)} | ${formatMs(dNative)} | ${formatMs(cpuOracle)} | ${formatBytes(run.memory.startBytes)} | ${formatBytes(run.memory.peakBytes)} | ${formatBytes(run.memory.endBytes)} | ${formatBytes(run.memory.deltaBytes)} | ${formatMs(run.stageDurations.totalMs)} |`);
+		lines.push(`| ${run.year} | ${formatNumber(run.coneLengthMeters)} | ${run.restrictionMode} | ${run.profile} | ${run.algorithm} | ${run.stabilityLimit} | ${formatMs(run.stageDurations.pipelinePrepareMs)} | ${formatMs(run.stageDurations.curvesMs)} | ${formatMs(run.stageDurations.fusedConesMs)} | ${gt ? formatMs(gt.fusedConesGpuMs) : '-'} | ${formatMs(run.stageDurations.finalConesMs)} | ${gt ? formatMs(gt.finalConesGpuMs) : '-'} | ${formatMs(fcn)} | ${formatMs(dFloat32)} | ${formatMs(dNative)} | ${formatMs(cpuOracle)} | ${formatBytes(run.memory.startBytes)} | ${formatBytes(run.memory.peakBytes)} | ${formatBytes(run.memory.endBytes)} | ${formatBytes(run.memory.deltaBytes)} | ${formatMs(run.stageDurations.totalMs)} |`);
 	}
 
 	lines.push('', '## Duration Summary', '');
