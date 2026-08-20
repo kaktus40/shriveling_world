@@ -30,6 +30,34 @@ This document records the engineering tasks, investigations, and improvements pe
 
 ## 5. Remaining Tasks
 
+### T12: GPU-resident alpha chain completed
+-
+- **Objective**: Optimize GPU compute pipeline for the shriveling world app: reduce WebGPU alpha chain latency, ensure benchmark measurements reflect production reality (native mode), and maintain parity across all backends.
+
+- **Important Details**:
+- **Règle agents.md §14**: tests e2e et benchmarks dans un **vrai navigateur** système (Brave), jamais Playwright bundlé. **NE PAS tuer Brave** (`pkill -9 brave` interdit).
+- **Pairwise table formats**: WebGPU = `array<vec2<u32>>`; WebGL2 = `RG32F` texture. Index = `origin * cityCount + destination`.
+- **azimuthBits**: `round(forwardAzimuth_deg * 100)` clamped to `[0, 35999]`.
+- **`StaticTownPrecompute`**: has `cityCount: number` (NOT `cities`), `pairwiseTable?`, `curveInvariantAtlas?`.
+- **FusedCones divergence**: MaxAbs 0.5m ECEF, ~800-940 mismatches. Under 2m threshold → acceptable.
+- **Benchmark commands**: `npm run benchmark:all`. Reports in `benchmark/reports/`.
+- **Native vs Readback mode**: Production = `{ mode: 'native' }`. Benchmark parity = readback for comparison only (not timed).
+- **Buffer pool (curve-compute-backend.ts)**: 4 StorageBuffers cached, `update()` reuse, grow-if-needed.
+- **WebGPU timestamp-query**: Writes zero ticks on this machine (RTX 5060 + Deno/Chromium). GPU timing columns = -1.
+- **WeakMap key fix (webgpu-raw-cone.ts)**: `outputStorage.buffer` (GPUBuffer) vs `handle.dataBuffer` (`{underlyingResource: GPUBuffer, capacity}`) mismatch — fixed with `buf?.underlyingResource ?? buf` unwrapping at 3 sites.
+- **T12 GPU-resident architecture**: Keep alpha chain output buffer on GPU → 3-pass filtering shader (count, prefix-sum, scatter) produces `terrestrialLinks` + `cityLinkRanges` per year → pass directly to raw-cones shader. Eliminates: 25.6 MB readback (~380ms), CPU assembly, re-upload per year.
+- **WGSL atomics**: `array<atomic<u32>>` cannot be read/written directly — must use `atomicLoad()`/`atomicStore()`. Initial shader had this bug; fixed.
+- **Uniform buffer usage**: `var<uniform>` requires `GPUBufferUsage.UNIFORM = 64`, not `STORAGE = 128`. Fixed in `runFilterPhaseWebGpu`.
+- **T12 completed**: Filter shader `filter-phase.wgsl`: 3 entry points (count_pass, prefix_sum_pass, scatter_pass) with atomics
+- **Runtime**: `edge-alpha-phase-runtime.ts`: `GpuResidentAlphaChain`, `PreparedFilterPhase`, `FilterOutputBuffers`, filter prepare/run/dispose functions; modified `runEdgeAlphaPhaseWebGpu` to return GPU buffer
+- **Fused cones**: `webgpu-raw-cone.ts`: `dispatchFusedCones` uses GPU-resident filter path; lazy init filter buffers; cleanup in `dispose`
+- **Pipeline**: `gpu-alpha-pipeline.ts`: `GpuAlphaChainResult.gpuResidentChain?`; both `computeGpuAlphaChainWebGpu` and `computeGpuAlphaChainDirect` pass `gpuResident: true`
+- **Benchmark**: `phase2-engine.ts`: passes GPU-resident alpha chain to fused cones dispatch
+- **WGSL fixes**: `atomicLoad`/`atomicStore` for direct atomic access; `UNIFORM` usage flag for uniform buffer
+- **Parity**: 0 mismatches, maxAbs 7.52e-06
+- **Performance**: WebGPU fusedCones 69ms (4000 cities), down from ~160ms
+- **Commits**: `4b37e736`, `3cda8d20`, plus current uncommitted changes
+
 ### Lot AA (docs/lots/lot-aa-gpu-timing-and-webgpu-backend-perf.md)
 - [x] **A2** — WebGL2 real GPU timers via `EXT_disjoint_timer_query_webgl2` (delivered, real values in reports).
 - [ ] **A1 (partial)** — instrumentation implemented (Deno engine + Babylon engine + harness gate) but timestamps write zero on this machine (Dawn AND wgpu). Still to do:
