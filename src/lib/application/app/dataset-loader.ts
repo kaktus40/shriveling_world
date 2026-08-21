@@ -381,40 +381,49 @@ export async function loadAppDataset(
 	boundaryOptions: Partial<BoundaryPrecomputeOptions> = {},
 ): Promise<PreparedAppDataset> {
 	const totalStarted = performance.now();
+	console.log('[SNIFFER] loadAppDataset: START datasetKey=', datasetKey);
 	await emitPhase(onProgress, 0, 6);
 	const bundledFilesStarted = performance.now();
 	const bundledFiles = await loadBundledDatasetFiles(fetchFn, datasetKey);
 	await emitTiming(onTiming, 'load-bundled-files', performance.now() - bundledFilesStarted);
+	console.log('[SNIFFER] loadAppDataset: bundled files loaded');
 	const sourceStarted = performance.now();
 	const source = await parseSourceDatasetFromBundle({ datasetKey, report: onProgress, timing: onTiming }, bundledFiles);
 	const scientificTimeline = source.scientificTimeline;
 	await emitTiming(onTiming, 'build-source-dataset', performance.now() - sourceStarted);
+	console.log('[SNIFFER] loadAppDataset: source parsed');
 	await emitPhase(onProgress, 1, 6);
 	await yieldToBrowser();
 	const ingestStarted = performance.now();
 	const ingested = ingestDataset(source);
 	await emitTiming(onTiming, 'ingest-dataset', performance.now() - ingestStarted);
+	console.log('[SNIFFER] loadAppDataset: ingested');
 	await emitPhase(onProgress, 2, 6);
 	await yieldToBrowser();
 	const prepareStarted = performance.now();
 	const prepared = prepareDataset(ingested);
 	await emitTiming(onTiming, 'prepare-dataset', performance.now() - prepareStarted);
+	console.log('[SNIFFER] loadAppDataset: prepared');
 	await emitPhase(onProgress, 3, 6);
 	await yieldToBrowser();
 	const geojsonStarted = performance.now();
 	const countryGeojson = loadCountryGeojson(bundledFiles);
 	await emitTiming(onTiming, 'load-country-geojson', performance.now() - geojsonStarted);
+	console.log('[SNIFFER] loadAppDataset: geojson loaded');
 	await emitPhase(onProgress, 4, 6);
 	await yieldToBrowser();
 	const boundaryStarted = performance.now();
+	console.log('[SNIFFER] loadAppDataset: prepareBoundaryPrecompute START');
 	const boundary = await prepareBoundaryPrecompute(countryGeojson, {
 		countryExtrusionHeightMeters: 0.04,
 		...boundaryOptions,
 	});
+	console.log('[SNIFFER] loadAppDataset: prepareBoundaryPrecompute DONE in', (performance.now() - boundaryStarted).toFixed(0), 'ms');
 	const cityContourIndexes = buildCityContourIndexes(prepared.cities, boundary.contours);
 	await emitTiming(onTiming, 'prepare-boundary-precompute', performance.now() - boundaryStarted);
 	await emitPhase(onProgress, 5, 6);
 	await emitTiming(onTiming, 'total', performance.now() - totalStarted);
+	console.log('[SNIFFER] loadAppDataset: DONE total=', (performance.now() - totalStarted).toFixed(0), 'ms');
 	return {
 		...prepared,
 		scientificTimeline,

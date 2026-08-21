@@ -15,7 +15,11 @@
         "docs:api": "typedoc",
         "validate": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
         "benchmark:generate": "node scripts/generate-benchmark-dataset.mjs",
-        "benchmark:all": "node scripts/run-all-benchmarks.mjs"
+        "benchmark:all": "node scripts/run-all-benchmarks.mjs",
+        "debug:build": "vite build --config vite.debug.config.js",
+        "debug:start": "npm run debug:build && node debug/server.mjs & sleep 1 && xdg-open http://localhost:9222",
+        "debug:cmd": "node debug/cli.mjs",
+        "debug:close": "node debug/cli.mjs close"
     },
     "dependencies": {
         "@babylonjs/core": "^9.21.2",

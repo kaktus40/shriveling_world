@@ -37,7 +37,12 @@ export async function prepareDatasetContext(
     gpuEngine: ConeGpuEngine,
     azimuthSampleCount: number,
 ): Promise<DatasetComputeContext> {
+    console.log('[SNIFFER] prepareDatasetContext START', gpuEngine.profile, 'cities=', preparedDataset.cities.length);
+    const t0 = performance.now();
+    console.log('[SNIFFER] prepareDatasetContext: computeStaticTown START');
     const staticTown = await gpuEngine.computeStaticTown(preparedDataset, sectorCount, neighborLimit);
+    console.log('[SNIFFER] prepareDatasetContext: computeStaticTown DONE in', (performance.now() - t0).toFixed(0), 'ms');
+    const t1 = performance.now();
     const dynamicTownTopology = buildDynamicTownTopology(preparedDataset, staticTown);
     const cityCount = Math.min(preparedDataset.cities.length, staticTown.cityNed2EcefMatrices.length / 16);
 
@@ -50,18 +55,26 @@ export async function prepareDatasetContext(
     const timeline = preparedDataset.scientificTimeline;
     if (merged && timeline && timeline.years.length > 0) {
         try {
+            console.log('[SNIFFER] prepareDatasetContext: computeGpuAlphaChain START');
             const alphaResult = await computeGpuAlphaChain(gpuEngine, preparedDataset, staticTown.pairwiseTable);
+            console.log('[SNIFFER] prepareDatasetContext: computeGpuAlphaChain DONE in', (performance.now() - t1).toFixed(0), 'ms');
             edgeAlphaAtlas = alphaResult.atlas;
             edgeAlphaModeTable = alphaResult.modeTable;
             edgeAlphaPhase = alphaResult.phase;
             gpuResidentAlphaChain = alphaResult.gpuResidentChain;
-        } catch {
-            // GPU alpha chain failed — AnnualCacheManager will fall back to CPU
+        } catch (e) {
+            console.error('[SNIFFER] prepareDatasetContext: computeGpuAlphaChain FAILED', e);
         }
+    } else {
+        console.log('[SNIFFER] prepareDatasetContext: SKIP computeGpuAlphaChain (no scientificDataset/timeline)');
     }
 
+    const t2 = performance.now();
+    console.log('[SNIFFER] prepareDatasetContext: computeTpays START');
     const tPays = await computeTpays(gpuEngine, preparedDataset, azimuthSampleCount);
+    console.log('[SNIFFER] prepareDatasetContext: computeTpays DONE in', (performance.now() - t2).toFixed(0), 'ms');
 
+    console.log('[SNIFFER] prepareDatasetContext TOTAL:', (performance.now() - t0).toFixed(0), 'ms');
     return {
         topologySignature: {
             datasetKey: preparedDataset.datasetKey,

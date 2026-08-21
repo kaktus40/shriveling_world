@@ -585,9 +585,11 @@ pipelineEventBus.on((event) => {
 		}
 		if (coneSyncInFlight) {
 			coneSyncQueued = true;
+			console.log('[SNIFFER] buildOrRefreshConeLayer: QUEUED (already in flight)');
 			return;
 		}
 		coneSyncInFlight = true;
+		console.log('[SNIFFER] buildOrRefreshConeLayer START');
 		try {
 		if (!babylon || !scene) {
 			disposeConeLayer();
@@ -633,9 +635,13 @@ pipelineEventBus.on((event) => {
 		};
 		try {
 			if (!controller || renderedConeDatasetRef !== dataset) {
+				console.log('[SNIFFER] buildOrRefreshConeLayer: controller.build START');
 				await controller.build(descriptor, scene);
+				console.log('[SNIFFER] buildOrRefreshConeLayer: controller.build DONE');
 			} else {
+				console.log('[SNIFFER] buildOrRefreshConeLayer: controller.replay START');
 				await controller.replay(descriptor, 'replay');
+				console.log('[SNIFFER] buildOrRefreshConeLayer: controller.replay DONE');
 			}
 		} catch (error) {
 			console.warn('Cone layer update failed, keeping placeholder count', error);
@@ -729,14 +735,18 @@ pipelineEventBus.on((event) => {
 
 	async function syncViewport(currentDataset: PreparedDatasetWithTimeline | null): Promise<void> {
 		if (cancelled || switchInProgress) {
+			console.log('[SNIFFER] syncViewport BLOCKED: cancelled=', cancelled, 'switchInProgress=', switchInProgress);
 			return;
 		}
 		if (viewportSyncInFlight) {
 			viewportSyncQueued = true;
+			console.log('[SNIFFER] syncViewport QUEUED (already in flight)');
 			return;
 		}
 		viewportSyncInFlight = true;
+		console.log('[SNIFFER] syncViewport START, dataset=', currentDataset?.datasetKey ?? 'null');
 		if (!babylon || !sceneReady || !scene) {
+			console.log('[SNIFFER] syncViewport BLOCKED: babylon=', !!babylon, 'sceneReady=', sceneReady, 'scene=', !!scene);
 			viewportSyncInFlight = false;
 			return;
 		}
@@ -753,14 +763,19 @@ pipelineEventBus.on((event) => {
 
 			const forceRebuild = currentDataset !== renderedCountryDatasetRef || (!countryLayerReady && Boolean(activeKernel));
 			if (forceRebuild) {
+				console.log('[SNIFFER] syncViewport: forceRebuild=true, resetting layers');
 				resetDatasetScopedLayers();
 			}
 			if (activeKernel) {
+				console.log('[SNIFFER] syncViewport: Phase 1 — buildOrRefreshCountryLayer START');
 				// Phase 1: Charger les contours pays en buffer GPU (nécessaire pour tPays)
 				await buildOrRefreshCountryLayer(currentDataset, forceRebuild);
+				console.log('[SNIFFER] syncViewport: Phase 1 — buildOrRefreshCountryLayer DONE');
 				// Phase 1b: Préparer le contexte de données (inclut tPays)
 				const resolvedConeGpuEngine = coneGpuEngine ?? (currentProfile ? ensureConeGpuEngine(currentProfile as AppProfile) : null);
+				console.log('[SNIFFER] syncViewport: resolvedConeGpuEngine=', resolvedConeGpuEngine?.profile ?? 'null');
 				if (resolvedConeGpuEngine) {
+					console.log('[SNIFFER] syncViewport: Phase 1b — prepareDatasetContext START');
 					datasetComputeContext = await prepareDatasetContext(
 						currentDataset as any,
 						$coneSettings.sectorCount ?? 12,
@@ -768,6 +783,7 @@ pipelineEventBus.on((event) => {
 						resolvedConeGpuEngine,
 						Math.max(3, Math.round(360 / ($coneSettings.angularPrecision ?? 1))),
 					);
+					console.log('[SNIFFER] syncViewport: Phase 1b — prepareDatasetContext DONE');
 					// The cone length is fixed per dataset: derive the default from the preparation distances.
 					const preparedConeLengthMeters = datasetComputeContext?.staticTown?.coneLengthMeters ?? 0;
 					if (preparedConeLengthMeters > 0 && lastConeLengthDatasetKey !== currentDataset?.datasetKey) {
@@ -776,15 +792,19 @@ pipelineEventBus.on((event) => {
 					}
 				}
 				// Phase 2: Lancer cônes et courbes en parallèle (tPays disponible)
+				console.log('[SNIFFER] syncViewport: Phase 2 — cone+curve START');
 				await Promise.all([
 					buildOrRefreshConeLayer(),
 					buildOrRefreshCurveLayer(),
 				]);
+				console.log('[SNIFFER] syncViewport: Phase 2 — cone+curve DONE');
 			} else {
+				console.log('[SNIFFER] syncViewport: no activeKernel, simple cone+curve path');
 				renderedCountryDatasetRef = currentDataset;
 				await buildOrRefreshConeLayer();
 				await buildOrRefreshCurveLayer();
 			}
+			console.log('[SNIFFER] syncViewport: ALL DONE');
 		} finally {
 			viewportSyncInFlight = false;
 			if (viewportSyncQueued) {
@@ -889,11 +909,13 @@ pipelineEventBus.on((event) => {
 
 	$: if (babylon && sceneReady && scene && replayBoundary) {
 		replayNonce;
+		console.log('[SNIFFER] reactive: applyReplayBoundary triggered, reason=', replayBoundary.reason, 'stage=', replayBoundary.stage);
 		void applyReplayBoundary(replayBoundary);
 	}
 
 	$: if (babylon && sceneReady && scene) {
 		dataset;
+		console.log('[SNIFFER] reactive: syncViewport triggered, dataset=', dataset?.datasetKey ?? 'null');
 		void syncViewport(dataset);
 	}
 

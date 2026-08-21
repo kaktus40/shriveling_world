@@ -70,6 +70,7 @@ export async function computeStaticTownPrecomputeWithWebGpu(
 	sectorCount: number,
 	neighborLimit: number,
 ): Promise<StaticTownPrecompute> {
+	console.log('[SNIFFER] staticTown WebGPU START, cities=', preparedDataset.cities.length);
 	const device = (engine as WebGPUEngine & { _device: GPUDevice })._device;
 	const cityCount = preparedDataset.cities.length;
 	const cityLonLat = new Float32Array(cityCount * 2);
@@ -107,13 +108,16 @@ export async function computeStaticTownPrecomputeWithWebGpu(
 	pass.dispatchWorkgroups(dispatchX, 1, 1);
 	pass.end();
 	device.queue.submit([encoder.finish()]);
+	console.log('[SNIFFER] staticTown WebGPU: matrices dispatch submitted, waiting onSubmittedWorkDone...');
 	await device.queue.onSubmittedWorkDone();
+	console.log('[SNIFFER] staticTown WebGPU: matrices dispatch DONE');
 
 	const gpuMatrices = new Float32Array(await readBuffer(device, matrixBuffer, matrixFloats * Float32Array.BYTES_PER_ELEMENT));
 	for (const buffer of [cityLonLatBuffer, uniformBuffer, matrixBuffer]) {
 		buffer.destroy();
 	}
 
+	console.log('[SNIFFER] staticTown WebGPU: pairwise table START');
 	const pairwisePrepared = await preparePairwiseTableWebGpu(device);
 	let pairwiseTable: Awaited<ReturnType<typeof runPairwiseTableWebGpu>> | undefined;
 	try {
@@ -121,15 +125,18 @@ export async function computeStaticTownPrecomputeWithWebGpu(
 	} finally {
 		disposePairwiseTableWebGpu(pairwisePrepared);
 	}
+	console.log('[SNIFFER] staticTown WebGPU: pairwise table DONE');
 
 	const scientificDataset = (preparedDataset as PreparedDatasetWithTimeline).scientificDataset;
 	const curveInvariantAtlas = scientificDataset
 		? buildCurveInvariantAtlas(pairwiseTable, preparedDataset, scientificDataset)
 		: undefined;
 
+	console.log('[SNIFFER] staticTown WebGPU: selection START');
 	const selectionRunner = await createStaticTownSelectionGpuRunner(device);
 	try {
 		const selection = await selectionRunner.run({ cityCount, sectorCount }, pairwiseTable, neighborLimit);
+		console.log('[SNIFFER] staticTown WebGPU: selection DONE');
 		return {
 			datasetKey: preparedDataset.datasetKey,
 			cityCount,
@@ -153,6 +160,7 @@ export function computeStaticTownPrecomputeWithWebGl2(
 	sectorCount: number,
 	neighborLimit: number,
 ): StaticTownPrecompute {
+	console.log('[SNIFFER] staticTown WebGL2 START, cities=', preparedDataset.cities.length);
 	ensureWebGl2FloatRenderTargets(gl);
 	const cityCount = preparedDataset.cities.length;
 	const cityLonLat = new Float32Array(cityCount * 4);
@@ -186,6 +194,7 @@ export function computeStaticTownPrecomputeWithWebGl2(
 	gl.viewport(0, 0, texWidth, 1);
 	gl.drawArrays(gl.TRIANGLES, 0, 6);
 	gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+	console.log('[SNIFFER] staticTown WebGL2: matrices draw DONE');
 
 	const gpuMatrices = readBackWebGl2Float32Texture(gl, framebuffer, 0, texWidth, 1);
 
@@ -197,6 +206,7 @@ export function computeStaticTownPrecomputeWithWebGl2(
 	gl.deleteVertexArray(vertexArray);
 	gl.deleteProgram(program);
 
+	console.log('[SNIFFER] staticTown WebGL2: pairwise table START');
 	const pairwisePrepared = preparePairwiseTableWebGl2(gl);
 	let pairwiseTable: ReturnType<typeof runPairwiseTableWebGl2> | undefined;
 	try {
@@ -204,15 +214,18 @@ export function computeStaticTownPrecomputeWithWebGl2(
 	} finally {
 		disposePairwiseTableWebGl2(pairwisePrepared);
 	}
+	console.log('[SNIFFER] staticTown WebGL2: pairwise table DONE');
 
 	const scientificDataset = (preparedDataset as PreparedDatasetWithTimeline).scientificDataset;
 	const curveInvariantAtlas = scientificDataset
 		? buildCurveInvariantAtlas(pairwiseTable, preparedDataset, scientificDataset)
 		: undefined;
 
+	console.log('[SNIFFER] staticTown WebGL2: selection START');
 	const selectionRunner = createStaticTownSelectionWebGl2Runner(gl);
 	try {
 		const selection = selectionRunner.run({ cityCount, sectorCount }, pairwiseTable, neighborLimit);
+		console.log('[SNIFFER] staticTown WebGL2: selection DONE');
 		return {
 			datasetKey: preparedDataset.datasetKey,
 			cityCount,

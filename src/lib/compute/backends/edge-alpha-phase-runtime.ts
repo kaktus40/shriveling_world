@@ -391,6 +391,7 @@ export function runFilterPhaseWebGpu(
 	encoder?: GPUCommandEncoder,
 ): GPUBuffer | void {
 	const { phaseBuffer, edgePairIndexesBuffer, totalEdges, cityCount } = gpuResident;
+	console.log('[SNIFFER] runFilterPhaseWebGpu yearIndex=', yearIndex, 'edges=', totalEdges, 'cities=', cityCount);
 
 	const uniformData = new Uint32Array([yearIndex, totalEdges, cityCount, 0]);
 	const uniformBuffer = createBuffer(device, 'filter-uniforms', uniformData, GPU_BUFFER_USAGE.UNIFORM | GPU_BUFFER_USAGE.COPY_DST);

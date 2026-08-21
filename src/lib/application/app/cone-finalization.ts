@@ -178,6 +178,7 @@ export async function computeCones(
 	gpuEngine?: ConeGpuEngine | null,
 	ctx?: DatasetComputeContext,
 ): Promise<readonly ConeMeshDescriptor[]> {
+	console.log('[SNIFFER] computeCones START, year=', input.year, 'cities=', input.preparedDataset.cities.length);
 	const { preparedDataset, angularPrecisionDeg } = input;
 
 	const cities = preparedDataset.cities;
@@ -189,7 +190,9 @@ export async function computeCones(
 		sectorCount: input.sectorCount,
 	};
 
+	console.log('[SNIFFER] computeCones: pipeline.run START');
 	const output = await getPipeline().run(pipelineInput, gpuEngine, ctx);
+	console.log('[SNIFFER] computeCones: pipeline.run DONE, kind=', output.kind);
 	if (output.kind === 'float32' && output.finalConeGeometry.length === 0) return [];
 
 	const azimuthSampleCount = Math.max(3, Math.round(360 / angularPrecisionDeg));

@@ -1,13 +1,10 @@
-precision highp float;
-precision highp sampler2D;
-
 uniform sampler2D u_depthList;
 uniform int u_sectorCount;
 uniform int u_depthLimit;
 uniform int u_maxNeighbors;
 uniform int u_stride;
 
-out vec4 fragColor;
+out uint outValue;
 
 void main() {
 	int perOrigin = u_stride + 1;
@@ -27,7 +24,7 @@ void main() {
 				}
 			}
 		}
-		fragColor = vec4(float(emitted), 0.0, 0.0, 0.0);
+		outValue = emitted;
 		return;
 	}
 
@@ -37,10 +34,10 @@ void main() {
 		if (depth < u_depthLimit) {
 			vec4 texel = texelFetch(u_depthList, ivec2(i, sector * u_depthLimit + depth), 0);
 			if (texel.r < 1e30) {
-				fragColor = vec4(texel.g, 0.0, 0.0, 0.0);
+				outValue = uint(texel.g);
 				return;
 			}
 		}
 	}
-	fragColor = vec4(0.0, 0.0, 0.0, 0.0);
+	outValue = 0u;
 }

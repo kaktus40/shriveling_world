@@ -957,3 +957,237 @@ La formule `(maxSpeed × θ) / (2 × modelledSpeed)` est calculée dans `yearly-
 - `synthesize-benchmarks.mjs` : ajouter `curveInvariantBuildMs` au `stageKeys` si on mesure le coût d'extraction
 - `gpu-alpha-chain-parity.ts` : inchangé si l'atlas garde le même format `records`
 - `phase2-engine.ts` : ajouter le coût de la pairwise table au timing global
+
+---
+
+## 16. Système de debug client/serveur
+
+### Architecture
+
+Système de test piloté par le serveur : le CLI (`debug/cli.mjs`) envoie des commandes à un vrai navigateur Brave via WebSocket. Le client (`debug/page.html`) est une page autonome, indépendante de l'app SvelteKit.
+
+```
+┌─────────────┐  WS(:9223)  ┌──────────────┐  WS(:9223)  ┌─────────────┐
+│  CLI client  │────────────→│  WS Server   │←────────────│   Browser   │
+│  (cli.mjs)  │←────────────│  (server.mjs) │────────────→│ (page.html) │
+└─────────────┘             └──────────────┘             └─────────────┘
+                              HTTP(:9222)
+                              ├─ /           → page.html
+                              ├─ /health     → {ok, session}
+                              ├─ /datasets/  → static/datasets/*
+                              └─ /dist/      → IIFE pipeline bundle
+```
+
+### Navigateur de debug
+
+**Firefox** est le navigateateur recommandé pour le debug (`/usr/bin/firefox`).
+Il supporte WebGPU et WebGL2 de façon fiable sur cette machine.
+Brave/Chromium peuvent être utilisés pour les benchmarks, mais Firefox est préféré pour le debug pas-à-pas.
+
+### Commandes npm
+
+| Script | Description |
+|---|---|
+| `npm run debug:start` | Build + lancer serveur + ouvrir Brave |
+| `npm run debug:cmd <action> [json]` | Envoyer commande au navigateur |
+| `npm run debug:close` | Fermer la page + arrêter le serveur |
+
+### Commandes navigateur
+
+| Commande | Description |
+|---|---|
+| `init-engine '{"profile":"webgl2"}'` | Initialiser Babylon.js + GPU engine |
+| `load-dataset '{"key":"France"}'` | Charger dataset (fetch via serveur HTTP) |
+| `prepare-context` | Static town + edge alpha + tPays |
+| `run-cones '{"year":2020}'` | Calculer les cônes (fused + final) |
+| `get-state` | Lire état courant |
+| `dispose` | Libérer ressources GPU |
+| `reload-page` | Recharger la page |
+| `echo '{"test":true}'` | Ping echo |
+
+### Sécurité session
+
+Le serveur génère un `SESSION_ID` unique au démarrage (`dbg-<timestamp>-<random>`). Le page HTML reçoit ce token via injection `%%SESSION_ID%%` et l'envoie au WS `?sid=<token>`. Les connexions WS avec un token erroné sont rejetées (`close(4002, 'Stale session')`). Ceci empêche les anciens onglets Brave de remplacer le client actif.
+
+### Pipeline bundle
+
+Le bundle IIFE (`debug/dist/pipeline.iife.js`) embarque les wrappers instrumentés :
+- `pipeline-entry.ts` — imports statiques (pas de `dynamic import()`)
+- `Engine` depuis `@babylonjs/core/Engines/engine` (direct, pas via `engine-factory.ts`)
+- `loadAppDataset` avec fetch proxy vers le serveur HTTP local
+- API exposée via `window.__DEBUG_PIPELINE__`
+
+Rebuild : `npx vite build --config vite.debug.config.js`
+
+### Pipeline observé et trouvé
+
+1. `ensureGpuPreparation()` dans `pipeline.ts` existait mais n'était **jamais appelé** depuis `executeRun()` → provoquait `Error: Fused-cones GPU engine not prepared`. **Fixé** en ajoutant l'appel avant `setupFusedConesCache`.
+
+### Résultats pipeline complet (France dataset)
+
+| Étape | Temps |
+|---|---|
+| init-engine (WebGL2) | 37ms |
+| load-dataset (France) | 55ms |
+| prepare-context | 42ms |
+| run-cones (2020) | 20ms |
+| **Total** | **~155ms** |
+
+## 23. Session 2026-08-21 — WebGL2 static-town : matrices texture-backed + top-k sélection en u32
+
+### 23.1 Matrices NED→ECEF déjà converties (sessions précédentes)
+- Le shader `webgl2-matrices.frag` écrit déjà les 4 colonnes de la matrice NED→ECEF directement dans une texture RGBA32F render-to-texture (4 texels par ville, 1 draw call).
+- Le readback se fait via `readBackWebGl2Float32Texture` → `Float32Array` → `cityNed2EcefMatrices`.
+- Contrat confirmé identique à WebGPU : 4 × `vec4<f32>` par ville (16 floats), ligne 49 du shader = 4ème colonne = position ECEF.
+
+### 23.2 Conversion top-k sélection WebGL2 : float → u32 natif
+- **Fichiers modifiés** :
+  - `src/lib/compute/webgl2/pass-utils.ts` : ajout `ensureWebGl2IntegerRenderTargets()` (extension `EXT_color_buffer_integer`) et `readBackWebGl2Uint32Texture()` (readback `RED_INTEGER` + `UNSIGNED_INT` → `Uint32Array`).
+  - `src/lib/compute/kernels/static-town/selection-pass-b.frag` : sortie `out uint outValue` au lieu de `out vec4 fragColor` + casts `uint(texel.g)`. Précisions `highp int` / `highp usampler2D` ajoutées (déjà fournies par `composeWebGl2FragmentShaderSource`).
+  - `src/lib/compute/backends/static-town-selection-webgl2.ts` : texture de sortie passe B en `R32UI` / `RED_INTEGER` / `UNSIGNED_INT` ; readback via `readBackWebGl2Uint32Texture` ; suppression des `Math.round` (conversion float→int).
+
+- **Pourquoi** : le contrat downstream attend des `Uint32Array` pour `overlapCandidates` et `overlapCandidateCounts`. Le chemin précédent passait par du float RGBA → `Math.round` côté CPU, exposé aux erreurs d'arrondi et à la perte de précision sur les grands index.
+
+- **Validation** : `npx tsc --noEmit` = 0 erreur dans les fichiers modifiés ; `npx vitest run tests/unit` = **148 tests pass** (aucune régression).
+
+### 23.3 Investigation app : chargement dataset bloqué (2026-08-21)
+- **Contexte** : sous Firefox, après `finally block END` dans `shell-controller.ts`, aucun log `replay.flush` / `syncViewport` n'apparaît malgré `requestReplay({ yearChanged: true })` appelé.
+- **Hypothèse 1 (log tronqué)** : test Node du coordinator seul → `flush` s'exécute bien (`advanceTick=true`, `run` appelé). Le coordinator n'est pas cassé.
+- **Hypothèse 2 (event loop Firefox)** : ajout d'un marqueur `setTimeout(..., 0)` dans `onMount` de `app/+page.svelte` pour vérifier si les macrotasks s'exécutent dans le contexte applicatif.
+- **Découverte** : le test `setTimeout` permet de trancher — si le marqueur n'apparaît pas, c'est un blocage spécifique à Firefox (pas un bug du coordinator). Si le marqueur apparaît, le log était simplement capturé trop tôt.
+- **État** : investigation en cours, marqueur de test ajouté, en attente de vérification dans le navigateur.
+
+## 24. Décision — Découpler Svelte du moteur de rendu/pipeline (2026-08-21)
+
+### 24.1 Décision
+
+> **Arrêté** : l'application sera refactorisée pour extraire toute la logique de pipeline, de scheduling et d'injection Babylon.js hors des composants Svelte. Svelte ne conservera que le rôle de **couche UI réactive** (panels, formulaires, événements utilisateur). Le moteur de rendu deviendra une bibliothèque/classes indépendantes, pilotée par un **hôte Babylon.js** injecté depuis l'UI.
+
+### 24.2 Justification
+
+- Le bug de chargement dataset bloque sur la frontière Svelte → pipeline : les `$:` réactifs, `onMount`, et la propagation de `dataset` sont difficiles à déboguer parce que la logique métier est mélangée à la réactivité.
+- Le debug harness (`debug/page.html`) montre déjà que la pipeline peut fonctionner sans Svelte : il suffit d'exposer une API propre.
+- La séparation permet :
+  - de tester la pipeline sans navigateur ni Svelte (`vitest` direct) ;
+  - de réutiliser le moteur dans un autre shell (CLI, Electron, autre framework) ;
+  - de supprimer le `setTimeout`/`requestIdleCallback` caché dans `createAppReplayCoordinator` au profit d'un scheduling explicite.
+
+### 24.3 Architecture cible
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                     Svelte Shell (UI only)                  │
+│  - Panels, formulaires, boutons                              │
+│  - Appelle host.loadDataset(), host.setYear(), ...          │
+│  - Reçoit des callbacks: onMeshReady(), onProgress(), ...   │
+└──────────────────────────┬──────────────────────────────────┘
+                           │ API synchrone / promesses
+                           ▼
+┌─────────────────────────────────────────────────────────────┐
+│              BabylonPipelineHost (bibliothèque)             │
+│  - Instancié avec un engine + scene Babylon.js             │
+│  - Méthodes : loadDataset(), setYear(), setProjection()    │
+│  - Scheduling replay explicite (pas de setTimeout caché)    │
+│  - Crée/update les meshs Babylon.js (positions, UVs, ...)  │
+│  - Zéro dépendance Svelte                                   │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### 24.4 Contrat de l'API
+
+```typescript
+interface BabylonPipelineHost {
+  loadDataset(dataset: PreparedAppDataset): Promise<void>;
+  setYear(year: number): Promise<void>;
+  setProjection(start: ProjectionMode, end: ProjectionMode, percent: number): Promise<void>;
+  dispose(): void;
+
+  readonly onMeshReady: EventEmitter<MeshUpdate>;
+  readonly onProgress: EventEmitter<ProgressUpdate>;
+  readonly onError: EventEmitter<Error>;
+}
+```
+
+### 24.5 Plan de migration
+
+#### Phase A — Extraire `AppBabylonViewport` vers une classe (sans changer l'UI)
+
+**Objectif** : créer `BabylonPipelineHost` et déplacer toute la logique de `AppBabylonViewport.svelte` vers cette classe, tout en gardant `AppBabylonViewport` comme wrapper passif.
+
+1. **Créer le squelette** :
+   - `src/lib/babylon/pipeline-host.ts` : classe `BabylonPipelineHost`
+   - Constructeur prend `(engine: Engine, scene: Scene, host: HTMLElement)`
+   - Méthodes stubs : `loadDataset`, `setYear`, `setProjection`, `dispose`
+   - Aucune dépendance Svelte
+
+2. **Extraire les runtimes GPU** :
+   - `webgpu-cone-runtime.ts`, `webgl2-cone-runtime.ts`, `curve-compute-backend.ts` : déjà indépendants de Svelte ✅
+   - Vérifier qu'aucun import depuis `$lib/components` ou `svelte` n'existe dans ces fichiers
+
+3. **Extraire le replay coordinator** :
+   - `createAppReplayCoordinator` dans `src/lib/application/app/replay.ts` : déjà indépendant ✅
+   - Le passer en méthode de `BabylonPipelineHost` au lieu d'une fonction standalone
+
+4. **Extraire `syncViewport`, `applyReplayBoundary`, `buildOrRefreshConeLayer`, etc.** :
+   - Copier la logique de `AppBabylonViewport.svelte` vers `pipeline-host.ts`
+   - Remplacer les `let` Svelte par des propriétés de classe
+   - Remplacer les `$:` par des méthodes explicites
+   - Remplacer `onMount` par des appels explicites depuis le constructeur ou `init()`
+
+5. **Wrapper Svelte passif** :
+   - `AppBabylonViewport.svelte` ne fait plus que :
+     - Créer le canvas Babylon
+     - Instancier `BabylonPipelineHost`
+     - Transférer les props vers `host.loadDataset()`, `host.setYear()`, etc.
+     - Écouter les callbacks `onMeshReady`, `onProgress` pour mettre à jour des `let` locaux
+     - Appeler `host.dispose()` dans le cleanup
+
+#### Phase B — Simplifier le shell Svelte
+
+1. **Remplacer `requestReplay`** : le shell appelle directement `host.setYear(year)` au lieu de passer par un coordinator de replay.
+2. **Supprimer `createAppReplayCoordinator` de `+page.svelte`** : le replay est géré par `BabylonPipelineHost`.
+3. **Supprimer `shell-controller.ts`** : son rôle est absorbé par des appels directs à `host`.
+
+#### Phase C — Validation
+
+1. **Tests unitaires** : tous les tests existants passent (148 tests)
+2. **Tests e2e** : le debug harness fonctionne avec la nouvelle API
+3. **Benchmark** : `npm run benchmark:all` donne les mêmes résultats
+4. **svelte-check** : 0 erreur
+
+### 24.6 Fichiers impactés
+
+| Fichier | Action |
+|---|---|
+| `src/lib/babylon/pipeline-host.ts` | **Créer** — classe principale |
+| `src/lib/components/app/AppBabylonViewport.svelte` | **Simplifier** — wrapper passif |
+| `src/routes/app/+page.svelte` | **Simplifier** — appels directs à `host` |
+| `src/lib/application/app/shell-controller.ts` | **Supprimer** — absorbé par `host` |
+| `src/lib/application/app/replay.ts` | **Migrer** — méthode de `BabylonPipelineHost` |
+| `src/lib/compute/backends/*-cone-runtime.ts` | **Vérifier** — zéro dépendance Svelte |
+| `src/lib/compute/backends/curve-compute-backend.ts` | **Vérifier** — zéro dépendance Svelte |
+
+### 24.7 Todo list détaillée
+
+- [ ] **T14 — Découpler Svelte du moteur de rendu**
+  - [ ] T14.1 — Créer `BabylonPipelineHost` (squelette, dépendances zéro Svelte)
+  - [ ] T14.2 — Extraire `buildOrRefreshConeLayer` vers `pipeline-host.ts`
+  - [ ] T14.3 — Extraire `buildOrRefreshCurveLayer` vers `pipeline-host.ts`
+  - [ ] T14.4 — Extraire `buildOrRefreshCountryLayer` vers `pipeline-host.ts`
+  - [ ] T14.5 — Extraire `syncViewport` + `applyReplayBoundary` vers `pipeline-host.ts`
+  - [ ] T14.6 — Migrer `createAppReplayCoordinator` vers méthode de `BabylonPipelineHost`
+  - [ ] T14.7 — Remplacer les `let` Svelte par propriétés de classe dans `pipeline-host.ts`
+  - [ ] T14.8 — Créer wrapper `AppBabylonViewport` passif (canvas + host + callbacks)
+  - [ ] T14.9 — Simplifier `+page.svelte` : appels directs à `host`, suppression `shellController`
+  - [ ] T14.10 — Supprimer `shell-controller.ts` (absorbé par `host`)
+  - [ ] T14.11 — Vérifier zéro dépendance Svelte dans `*-cone-runtime.ts` et `curve-compute-backend.ts`
+  - [ ] T14.12 — Validation : `npm run test:units` vert, `svelte-check` 0 erreur, benchmark OK
+
+### 24.8 Portes de validation
+
+- `svelte-check` : 0 erreur, 0 warning
+- `npm run test:units` : tous les tests passent (148+)
+- Debug harness fonctionne avec la nouvelle API
+- Benchmark `npm run benchmark:all` : résultats identiques
+- Aucune dépendance Svelte dans `src/lib/babylon/` et `src/lib/compute/backends/`
+

@@ -108,12 +108,15 @@
 	}
 
 	function requestReplay(input: Parameters<AppReplayCoordinator['request']>[0]): void | Promise<void> {
+		console.log('[SNIFFER] page.requestReplay START', input, 'replayCoordinator=', !!replayCoordinator);
 		const request = replayCoordinator?.request(input);
+		console.log('[SNIFFER] page.requestReplay coordinator.request returned');
 		if (input.yearChanged) {
 			const nextYear = selectedYear;
 			if (nextYear !== null) {
 				const requestId = warmingYearTracker.begin(nextYear);
 				void Promise.resolve(request).finally(() => {
+					console.log('[SNIFFER] page.requestReplay warming settled');
 					warmingYearTracker.settle(requestId);
 				});
 			} else {
@@ -128,9 +131,15 @@
 		shellRuntime = createAppShellRuntime();
 		runtime = shellRuntime.runtime;
 		replayCoordinator = createAppReplayCoordinator(runtime.computeSession, (boundary) => {
+			console.log('[SNIFFER] page: replayBoundary callback, reason=', boundary.reason, 'stage=', boundary.stage);
 			viewportReplayBoundary = boundary;
 			viewportReplayNonce += 1;
+			console.log('[SNIFFER] page: viewportReplayBoundary set, nonce=', viewportReplayNonce);
 		});
+		console.log('[SNIFFER] app.mount: testing setTimeout');
+		setTimeout(() => {
+			console.log('[SNIFFER] app.mount: setTimeout fired');
+		}, 0);
 		appEvents = createAppEventController({
 			setSelectedDatasetKey: (datasetKey) => {
 				selectedDatasetKey = datasetKey;

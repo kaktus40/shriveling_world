@@ -165,6 +165,7 @@ export function createAppShellController(state: AppShellControllerState): AppShe
 			};
 
 			const { loadAppDataset } = await import('./dataset-loader');
+			console.log('[SNIFFER] shell: loadAppDataset START');
 			loadedDataset = await loadAppDataset(state.getSelectedDatasetKey(), async (event: number | AppDatasetLoadEventPhase | AppDatasetLoadEventIssue) => {
 				if (typeof event === 'number') {
 					setLoadingSteps(event);
@@ -177,6 +178,7 @@ export function createAppShellController(state: AppShellControllerState): AppShe
 				}
 				pendingLoadingIssues.push(event);
 			});
+			console.log('[SNIFFER] shell: loadAppDataset DONE, cities=', loadedDataset.cities.length, 'years=', loadedDataset.yearValues.length);
 			await flushLoadingIssues();
 			state.setDatasetSummary({
 				datasetKey: loadedDataset.appDatasetKey,
@@ -188,7 +190,9 @@ export function createAppShellController(state: AppShellControllerState): AppShe
 				warmingReady: state.getRuntimeReady(),
 			});
 			setLoadingSteps(5);
+			console.log('[SNIFFER] shell: setLoadingSteps(5) done');
 		} catch (error) {
+			console.error('[SNIFFER] shell: loadAppDataset FAILED', error);
 			state.setDatasetSummary({
 				datasetKey: state.getSelectedDatasetKey(),
 				cityCount: 0,
@@ -200,10 +204,13 @@ export function createAppShellController(state: AppShellControllerState): AppShe
 			});
 			console.error('Dataset loading failed', error);
 		} finally {
+			console.log('[SNIFFER] shell: finally block START');
 			state.setLoadedDataset(loadedDataset);
 			state.setSelectedYear(loadedDataset?.yearValues[0] ?? null);
 			if (loadedDataset?.yearValues[0] !== undefined) {
+				console.log('[SNIFFER] shell: requestReplay START');
 				state.requestReplay({ yearChanged: true });
+				console.log('[SNIFFER] shell: requestReplay DONE');
 			}
 			state.setProjectionStart('none');
 			state.setProjectionEnd('none');
@@ -214,10 +221,12 @@ export function createAppShellController(state: AppShellControllerState): AppShe
 				state.setSelectedProfile('webgl2');
 			}
 			state.setLoading(false);
+			console.log('[SNIFFER] shell: setLoading(false) DONE');
 			state.setSummaryOpen(true);
 			setTimeout(() => {
 				state.setSummaryOpen(false);
 			}, 1000);
+			console.log('[SNIFFER] shell: finally block END');
 		}
 	}
 

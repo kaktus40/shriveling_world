@@ -346,6 +346,22 @@ export function readBackWebGl2Float32TextureR(
 	return result;
 }
 
+/** Reads back an unsigned-integer R texture attached to a framebuffer (one channel per texel). */
+export function readBackWebGl2Uint32Texture(
+	gl: WebGL2RenderingContext,
+	framebuffer: WebGLFramebuffer,
+	attachmentIndex: number,
+	width: number,
+	height: number,
+): Uint32Array {
+	const result = new Uint32Array(width * height);
+	gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+	gl.readBuffer(gl.COLOR_ATTACHMENT0 + attachmentIndex);
+	gl.readPixels(0, 0, width, height, gl.RED_INTEGER, gl.UNSIGNED_INT, result);
+	gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+	return result;
+}
+
 /** Creates a screen-aligned quad buffer used by render-to-texture compute passes. */
 export function createWebGl2FullscreenQuadBuffer(gl: WebGL2RenderingContext): WebGLBuffer {
 	return createWebGl2Buffer(
@@ -361,6 +377,13 @@ export function createWebGl2FullscreenQuadBuffer(gl: WebGL2RenderingContext): We
 			1, 1,
 		]),
 	);
+}
+
+/** Ensures the WebGL2 context can render to unsigned-integer color attachments. */
+export function ensureWebGl2IntegerRenderTargets(gl: WebGL2RenderingContext): void {
+	if (!gl.getExtension('EXT_color_buffer_integer')) {
+		throw new Error('WebGL2 integer render targets unavailable: EXT_color_buffer_integer is missing');
+	}
 }
 
 /** Ensures the WebGL2 context can render to floating-point color attachments. */

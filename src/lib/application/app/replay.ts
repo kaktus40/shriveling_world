@@ -53,21 +53,28 @@ export function createAppReplayCoordinator(
 	}
 
 	function flush(): void {
+		console.log('[SNIFFER] replay.flush: START');
 		if (disposed) {
+			console.log('[SNIFFER] replay.flush: DISPOSED');
 			return;
 		}
 		scheduled = false;
-		if (!session.advanceTick()) {
+		const tick = session.advanceTick();
+		console.log('[SNIFFER] replay.flush: advanceTick=', tick);
+		if (!tick) {
 			schedule();
 			return;
 		}
-		if (!session.consumeReplayGate()) {
+		const gate = session.consumeReplayGate();
+		console.log('[SNIFFER] replay.flush: consumeReplayGate=', gate);
+		if (!gate) {
 			schedule();
 			return;
 		}
 		const runVersion = requestVersion;
 		const boundary = latestBoundary ?? resolveReplayBoundary({});
 		latestBoundary = undefined;
+		console.log('[SNIFFER] replay.flush: calling run, reason=', boundary.reason, 'stage=', boundary.stage);
 		void Promise.resolve(run(boundary))
 			.catch(() => undefined)
 			.finally(() => {
@@ -82,6 +89,7 @@ export function createAppReplayCoordinator(
 			return;
 		}
 		scheduled = true;
+		console.log('[SNIFFER] replay.schedule: scheduling flush');
 		scheduleTask(flush);
 	}
 

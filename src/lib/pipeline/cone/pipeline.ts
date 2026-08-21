@@ -119,22 +119,28 @@ export function createConePipeline(eventBus?: PipelineEventBus): ConePipeline {
 			return { kind: 'float32', finalConeGeometry: new Float32Array(0), finalConeUvs: new Float32Array(0) };
 		}
 
+		console.log('[SNIFFER] executeRun START year=', year);
 		await gpuEngine.setStaticTownPrecompute(ctx.staticTown);
+		console.log('[SNIFFER] executeRun: setStaticTownPrecompute DONE');
 		const cities = preparedDataset.cities;
 		if (cities.length === 0) return { kind: 'float32', finalConeGeometry: new Float32Array(0), finalConeUvs: new Float32Array(0) };
 
 		const dynamicTown = cacheManager.setupDynamicTownCache(preparedDataset, ctx.staticTown, year);
 		const edgeSamples = cacheManager.setupAnnualSamplesCache(preparedDataset, ctx.staticTown, year, ctx);
 
+		console.log('[SNIFFER] executeRun: dynamicTown+edgeSamples.get START');
 		await Promise.all([
 			dynamicTown.get(year),
 			edgeSamples.get(year),
 		]);
+		console.log('[SNIFFER] executeRun: dynamicTown+edgeSamples.get DONE');
 		if (disposed) {
 			return { kind: 'float32', finalConeGeometry: new Float32Array(0), finalConeUvs: new Float32Array(0) };
 		}
 		const azimuthSampleCount = Math.max(3, Math.round(360 / angularPrecisionDeg));
 		const cityCount = ctx.cityCount;
+
+		await ensureGpuPreparation(gpuEngine, cityCount, azimuthSampleCount, neighborLimit);
 
 		const fusedConesCache = cacheManager.setupFusedConesCache(
 			preparedDataset,
@@ -156,6 +162,7 @@ export function createConePipeline(eventBus?: PipelineEventBus): ConePipeline {
 		if (!fusedConesWasCached) {
 			eventBus?.emit({ type: 'raw-cones-pending', pending: true });
 		}
+		console.log('[SNIFFER] executeRun: fusedConesCache.get START, cached=', fusedConesWasCached);
 		let fusedCones: ConeGpuFusedConesOutput;
 		try {
 			fusedCones = await fusedConesCache.get(year);
@@ -164,6 +171,7 @@ export function createConePipeline(eventBus?: PipelineEventBus): ConePipeline {
 				eventBus?.emit({ type: 'raw-cones-pending', pending: false });
 			}
 		}
+		console.log('[SNIFFER] executeRun: fusedConesCache.get DONE');
 		if (disposed) {
 			return { kind: 'float32', finalConeGeometry: new Float32Array(0), finalConeUvs: new Float32Array(0) };
 		}
@@ -173,11 +181,14 @@ export function createConePipeline(eventBus?: PipelineEventBus): ConePipeline {
 		}
 
 		if (gpuEngine) {
+			console.log('[SNIFFER] executeRun: ensureGpuPreparation START');
 			await ensureGpuPreparation(gpuEngine, cityCount, azimuthSampleCount, neighborLimit);
+			console.log('[SNIFFER] executeRun: ensureGpuPreparation DONE');
 		}
 		if (disposed) {
 			return { kind: 'float32', finalConeGeometry: new Float32Array(0), finalConeUvs: new Float32Array(0) };
 		}
+		console.log('[SNIFFER] executeRun: computeConesGeometry START');
 		const result = await computeConesGeometry(
 			input,
 			ctx,
@@ -185,6 +196,7 @@ export function createConePipeline(eventBus?: PipelineEventBus): ConePipeline {
 			gpuEngine,
 			fusedCones,
 		);
+		console.log('[SNIFFER] executeRun: computeConesGeometry DONE');
 
 		eventBus?.emit({ type: 'replay-settled' });
 		return result;

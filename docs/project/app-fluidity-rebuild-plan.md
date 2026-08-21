@@ -524,3 +524,20 @@ parity cleanup, benchmark consolidation) are in Next Tickets 3, 4, and 5.
 - **Lot 8** (Documentation / acceptance): handled by Next Ticket 5.
 - **Lot 9** (Reuse from migration branch): the migration branch is the reference.
   The reuse decisions documented below remain valid as a reference map.
+
+---
+
+## Debug Harness — Client/serveur
+
+Système de test piloté par CLI pour diagnostiquer le pipeline GPU dans un vrai navigateur Brave, indépendant de l'app SvelteKit.
+
+**Commandes** :
+- `npm run debug:start` — build + serveur + ouvre Brave
+- `npm run debug:cmd <action> [json]` — envoie commande
+- `npm run debug:close` — ferme page + arrête serveur
+
+**Architecture** : HTTP(:9222) sert la page + bundle IIFE + datasets. WS(:9223) route les commandes entre CLI et navigateur. Le serveur rejette les connexions stale via `SESSION_ID` injecté dans le HTML.
+
+**Pipeline observé** : Le bundle embarque des wrappers instrumentés (`pipeline-entry.ts`) avec imports statiques de Babylon.js (pas de `dynamic import()`). Le fetch des datasets est proxy-vé vers le serveur HTTP local.
+
+**Bug trouvé** : `ensureGpuPreparation()` dans `pipeline.ts` existait mais n'était jamais appelé depuis `executeRun()` → provoquait `Error: Fused-cones GPU engine not prepared`. Fixé.
