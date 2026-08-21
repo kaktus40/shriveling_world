@@ -11,7 +11,7 @@ import type { GpuResidentAlphaChain } from '$lib/compute/backends/edge-alpha-pha
 import { buildAnnualCurveEntryForPreparedDataset } from '$lib/domain/precompute';
 import type { DatasetComputeContext } from './types';
 
-function computeSlidingWindow(allYears: readonly number[], centerYear: number, windowSize: number): number[] {
+export function computeSlidingWindow(allYears: readonly number[], centerYear: number, windowSize: number): number[] {
     if (allYears.length === 0) return [];
     const half = Math.floor(windowSize / 2);
     const centerIndex = allYears.indexOf(centerYear);
