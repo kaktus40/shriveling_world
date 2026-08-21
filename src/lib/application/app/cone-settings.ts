@@ -27,8 +27,8 @@ export const DEFAULT_CONE_SETTINGS: ConeSettings = {
 	restrictionMode: 'country-and-cones',
 	coneLengthKm: 2090.855,
 	userScale: APP_GLOBE_RADIUS / EARTH_RADIUS_METERS,
-	sectorCount: 12,
-	neighborLimit: 8,
+	sectorCount: 36,
+	neighborLimit: 100,
 };
 
 /** Svelte store that surfaces cone layer settings to the viewport and the IHM menu. */

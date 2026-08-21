@@ -776,13 +776,13 @@ pipelineEventBus.on((event) => {
 				console.log('[SNIFFER] syncViewport: resolvedConeGpuEngine=', resolvedConeGpuEngine?.profile ?? 'null');
 				if (resolvedConeGpuEngine) {
 					console.log('[SNIFFER] syncViewport: Phase 1b — prepareDatasetContext START');
-					datasetComputeContext = await prepareDatasetContext(
-						currentDataset as any,
-						$coneSettings.sectorCount ?? 12,
-						$coneSettings.neighborLimit ?? 64,
-						resolvedConeGpuEngine,
-						Math.max(3, Math.round(360 / ($coneSettings.angularPrecision ?? 1))),
-					);
+				datasetComputeContext = await prepareDatasetContext(
+					currentDataset as any,
+					$coneSettings.sectorCount ?? 36,
+					$coneSettings.neighborLimit ?? 100,
+					resolvedConeGpuEngine,
+					Math.max(3, Math.round(360 / ($coneSettings.angularPrecision ?? 1))),
+				);
 					console.log('[SNIFFER] syncViewport: Phase 1b — prepareDatasetContext DONE');
 					// The cone length is fixed per dataset: derive the default from the preparation distances.
 					const preparedConeLengthMeters = datasetComputeContext?.staticTown?.coneLengthMeters ?? 0;

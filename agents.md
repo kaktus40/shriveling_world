@@ -1093,20 +1093,159 @@ Rebuild : `npx vite build --config vite.debug.config.js`
 └─────────────────────────────────────────────────────────────┘
 ```
 
-### 24.4 Contrat de l'API
+### 24.4 Contrat de l'API — inventaire exhaustif (corrigé 2026-08-21)
 
-```typescript
-interface BabylonPipelineHost {
-  loadDataset(dataset: PreparedAppDataset): Promise<void>;
-  setYear(year: number): Promise<void>;
-  setProjection(start: ProjectionMode, end: ProjectionMode, percent: number): Promise<void>;
-  dispose(): void;
+L'API doit couvrir **toutes** les actions, paramètres et événements existants dans l'app. Inventaire complet issu de l'analyse du code.
 
-  readonly onMeshReady: EventEmitter<MeshUpdate>;
-  readonly onProgress: EventEmitter<ProgressUpdate>;
-  readonly onError: EventEmitter<Error>;
-}
+**Règles métier établies :**
+- Pas de cache de dataset : la bibliothèque reçoit les fichiers CSV/GeoJSON et prépare les données à chaque appel
+- Pas de `datasetKey` : pas de cache, pas de clé de dataset
+- `setConeVisible` : propriété du mesh Babylon.js (pas de rebuild)
+- `setCurveVisible`, `setCurveOpacity`, `setCurveColor` : propriétés des meshs Babylon.js (pas de rebuild)
+- `setConeAngularPrecision`, `setConeNeighborLimit` : invalident staticTowns + atlas/caches (alpha, fused-cone) → rebuild complet depuis staticTowns
+- `neighborLimit = 100` par défaut
+- `sectorCount = 36` par défaut (valeur explicite, pas dérivée de `angularPrecision`)
+
+#### 4.4.1 Méthodes (commandes)
+
+**Chargement de données**
+- `loadData(csv: ArrayBuffer | string, geojson: ArrayBuffer | string): Promise<void>` — charge les fichiers bruts, prépare les données, déclenche `syncViewport` + `requestReplay({ yearChanged: true })` à la fin
+- Pas de `selectDataset` ni `loadDataset` : pas de cache de dataset
+
+**Profil runtime**
+- `selectProfile(profile: 'webgl2' | 'webgpu'): Promise<void>` — change le profil GPU (déclenche `profileChanged` → full rebuild)
+
+**Année**
+- `setYear(year: number): Promise<void>` — change l'année active (déclenche `yearChanged` → rebuild cônes + courbes)
+
+**Projection**
+- `setProjectionStart(mode: ProjectionMode): Promise<void>` — mode projection départ (déclenche `projectionChanged`)
+- `setProjectionEnd(mode: ProjectionMode): Promise<void>` — mode projection arrivée (déclenche `projectionChanged`)
+- `setProjectionPercent(percent: number): Promise<void>` — blend projection 0–100 (déclenche `projectionChanged`)
+- `setProjectionStartSettings(settings: ProjectionSettings): Promise<void>` — paramètres projection départ (déclenche `projectionChanged`)
+- `setProjectionEndSettings(settings: ProjectionSettings): Promise<void>` — paramètres projection arrivée (déclenche `projectionChanged`)
+
+**Pays**
+- `setCountryMaterialOpacity(percent: number): Promise<void>` — opacité matériau pays 0–100 (pas de replay, mise à jour uniforme seule)
+- `setCountryExtrusion(percent: number): Promise<void>` — pourcentage extrusion pays (déclenche `countryExtrusionChanged`)
+- `setCountryInteriorPointSpacing(degrees: number): Promise<void>` — espacement points intérieurs (déclenche `countryDensityChanged` → rebuild topologie pays)
+
+**Cônes — paramètres de traitement (invalide staticTowns + caches)**
+- `setConeAngularPrecision(precision: AngularPrecision): Promise<void>` — précision angulaire `1 | 5 | 15 | 30` (déclenche rebuild complet depuis staticTowns : atlas alpha, fused-cones, etc.)
+- `setConeNeighborLimit(limit: number): Promise<void>` — limite voisins par ville, défaut `100` (déclenche rebuild complet depuis staticTowns)
+- `setConeRestrictionMode(mode: ConeRestrictionMode): Promise<void>` — mode `'raw' | 'cones-only' | 'country-only' | 'country-and-cones'` (déclenche rebuild cônes)
+- `setConeVisible(visible: boolean): Promise<void>` — visibilité couche cônes (propriété mesh Babylon.js, pas de rebuild)
+
+**Courbes — paramètres visuels (pas de rebuild)**
+- `setCurveVisible(visible: boolean): Promise<void>` — visibilité courbes (propriété mesh, pas de rebuild)
+- `setCurvePointsPerCurve(points: number): Promise<void>` — points par courbe (déclenche rebuild courbes)
+- `setCurveTubeRadius(radius: number): Promise<void>` — rayon tube courbes (déclenche rebuild courbes)
+- `setCurveOpacity(opacity: number): Promise<void>` — opacité courbes (propriété mesh, pas de rebuild)
+- `setCurveColor(color: [number, number, number]): Promise<void>` — couleur RGB courbes (propriété mesh, pas de rebuild)
+
+**Villes**
+- `setCityVisible(visible: boolean): Promise<void>` — visibilité marqueurs villes (déclenche rebuild cônes via `citySettings.visible`)
+
+**Replay générique**
+- `requestReplay(input: ReplayInput): Promise<void>` — invalidation générique (remplace le `createAppReplayCoordinator`)
+
+**Nettoyage**
+- `dispose(): void` — libère toutes les ressources GPU, arrête le render loop, détruit la scène
+
+#### 4.4.2 Paramètres mutables (observables)
+
+**ConeSettings** (7 champs) :
+- `angularPrecision: AngularPrecision` (défaut `15`)
+- `visible: boolean` (défaut `true`) — propriété mesh
+- `restrictionMode: ConeRestrictionMode` (défaut `'country-and-cones'`)
+- `coneLengthKm: number` (auto-dérivé de `prepareDatasetContext` au chargement)
+- `userScale: number` (fixe, dérivé du rayon terrestre)
+- `sectorCount: number` (défaut `36`, valeur explicite)
+- `neighborLimit: number` (défaut `100`)
+
+**CountrySettings** (2 champs) :
+- `interiorPointSpacingDegrees: number` (défaut `3`, range `[0.5, 10]`)
+- `contourMaxSegmentDegrees: number` (défaut `5`, range `[1, 20]`)
+
+**CurveSettings** (5 champs) :
+- `visible: boolean` (défaut `true`) — propriété mesh
+- `pointsPerCurve: number` (défaut `50`)
+- `tubeRadius: number` (défaut `0.008`)
+- `opacity: number` (défaut `0.3`) — propriété mesh
+- `color: readonly [number, number, number]` (défaut `[0.063, 0, 1]`) — propriété mesh
+
+**CitySettings** (1 champ) :
+- `visible: boolean` (défaut `true`)
+
+**ProjectionState** (5+7 champs) :
+- `start: ProjectionMode` (défaut `'none'`)
+- `end: ProjectionMode` (défaut `'none'`)
+- `percent: number` (défaut `100`)
+- `startSettings: ProjectionSettings` (défaut `APP_DEFAULT_PROJECTION_SETTINGS`)
+- `endSettings: ProjectionSettings` (défaut `APP_DEFAULT_PROJECTION_SETTINGS`)
+
+`ProjectionSettings` : `globeRadius`, `referenceLongitudeRadians`, `referenceLatitudeRadians`, `referenceHeightMeters`, `standardParallel1Radians`, `standardParallel2Radians`, `zCoefficient`
+
+Modes de projection : `'none'`, `'equirectangular'`, `'Mercator'`, `'Winkel'`, `'Eckert'`, `'vanDerGrinten'`, `'conicEquidistant'`
+
+**CountryRenderParams** (2 champs) :
+- `materialOpacityPercent: number` (défaut `100`)
+- `extrusionPercent: number` (défaut `5`)
+
+**RuntimeProfile** (1 champ) :
+- `profile: 'webgl2' | 'webgpu'` (défaut `'webgl2'`)
+
+#### 4.4.3 Événements / callbacks (sortants)
+
+Le host émet ces événements vers le shell UI :
+
+- `onReplayBoundary(boundary: ComputeReplayBoundary)` — bornée de replay `{ reason, stage }` ; déclenche un rebuild incrémental dans le viewport
+- `onRuntimeReady()` — runtime Babylon initialisé (engine + scene prêts)
+- `onWarmingYear(year: number | null)` — indicateur de préchauffage année
+- `onPipelineEvent(event: PipelineEvent)` — événements pipeline (`raw-cones-pending`, `replay-settled`)
+- `onProgress(update: ProgressUpdate)` — progression chargement dataset (étape, phase, issue)
+- `onMeshReady(update: MeshUpdate)` — meshs Babylon prêts (positions, UVs, indices injectés)
+- `onError(error: Error)` — erreur pipeline
+
+#### 4.4.4 Signatures de replay (détection de changement)
+
+**Cone layer** (15 champs) — rebuild cônes si un champ change :
 ```
+datasetKey | activeYear | projectionStart | projectionEnd | projectionPercent |
+projectionStartSettings.referenceLongitudeRadians |
+projectionEndSettings.referenceLongitudeRadians |
+angularPrecision | sectorCount | neighborLimit | restrictionMode |
+visible | coneLengthKm | userScale | citySettings.visible
+```
+
+**Curve layer** (11 champs) — rebuild courbes si un champ change :
+```
+datasetKey | activeYear | projectionStart | projectionEnd | projectionPercent |
+projectionStartSettings.referenceLongitudeRadians |
+projectionEndSettings.referenceLongitudeRadians |
+pointsPerCurve | tubeRadius | visible | opacity | color.join(',')
+```
+
+**Country layer** (2 champs) — rebuild topologie pays :
+```
+interiorPointSpacingDegrees | contourMaxSegmentDegrees
+```
+
+#### 4.4.5 Matrice d'invalidation → replay reason
+
+| Flag entrée | Replay reason | Stage | Rebuild |
+|-------------|---------------|-------|---------|
+| `datasetChanged` | `dataset` | `ingestion` | Full `syncViewport` |
+| `profileChanged` | `profile` | `ingestion` | Full `syncViewport` |
+| `yearChanged` | `year` | `raw-cones-precompute` | Cônes + courbes |
+| `angularPrecisionChanged` | `display` | `raw-cones-precompute` | Cônes (depuis staticTowns) |
+| `projectionChanged` | `projection` | `final-countries` | Pays + cônes + courbes |
+| `countryExtrusionChanged` | `country-extrusion` | `final-countries` | Pays |
+| `countryDensityChanged` | `display` | `final-countries` | Pays |
+| `curveVisibilityChanged` | `display` | `final-curves-precompute` | Courbes |
+| `neighborLimitChanged` | `neighbor-limit` | `static-town-precompute` / `raw-cones-precompute` / `cone-intersections-precompute` / `final-cones-precompute` | Cônes (depuis staticTowns) |
+| `restrictionModeChanged` / `coneVisibilityChanged` | `display` | `final-cones-precompute` | Cônes |
+| défaut | `display` | `final-cones-precompute` | Cônes |
 
 ### 24.5 Plan de migration
 
