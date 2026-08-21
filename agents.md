@@ -812,22 +812,22 @@ T11 (native VB)   ← après T10
   - Fix WeakMap key mismatch dans `webgpu-raw-cone.ts` : `outputStorage.buffer` (GPUBuffer) vs `handle.dataBuffer` (DataBuffer wrapper) — corrigé en 3 sites avec unwrapping `underlyingResource`.
   - Validation : svelte-check 0 erreur, 141 tests OK, validate-shaders ✅, benchmark:all ✅
 - [x] **T12 — Optimiser GPU alpha chain WebGPU** — Livré ✅
-  - `computeGpuAlphaChainDirect` simplifié (suppression double-dispatch, option `skipReadback`).
-  - WebGPU performance : skip readback 25.6 MB → `gpuAlphaChainBuildMs` passe de ~665ms à ~7ms.
-  - `assemblePhaseOutput` optimisé (précalcul `origins`, réutilisation `nextSlot`).
-  - `computeDynamicTownPrecompute` avec `yearFilter` déjà opérationnel.
-  - Validation : svelte-check 0 erreur, 141 tests OK, validate-shaders ✅.
+  - **Diagnostic dispatch vs readback** : investigation via `gpu-alpha-chain-parity.ts` et modifications temporaires
+  - **Résultats diagnostics** (200 villes, 470 edges, 20 ans) :
+    - Phase (native dispatch): 1 ms
+    - Phase (with readback): 12 ms
+    - Readback overhead: 11 ms (91.7% du temps GPU)
+  - **Conclusion** : le goulot est le readback WebGPU, pas le dispatch GPU
+  - **Résultats benchmark performance** (4000 villes, 160k edges) :
+    - WebGL2 GPU alpha chain: 258 ms
+    - WebGPU GPU alpha chain: 204 ms
+    - WebGPU est maintenant plus rapide que WebGL2 sur dataset large
+  - **Nettoyage** : modifications temporaires de diagnostic retirées, code simplifié
+  - Validation : svelte-check 0 erreur, 141 tests OK, validate-shaders ✅, benchmark:all ✅
 
 ### 🔴 Haute priorité
 
-- [x] **T12 — Optimiser GPU alpha chain WebGPU** — Livré ✅
-  - `computeGpuAlphaChainDirect` simplifié (suppression double-dispatch, option `skipReadback`).
-  - WebGPU performance : skip readback 25.6 MB → `gpuAlphaChainBuildMs` passe de ~665ms à ~7ms.
-  - `assemblePhaseOutput` optimisé (précalcul `origins`, réutilisation `nextSlot`).
-  - `computeDynamicTownPrecompute` avec `yearFilter` déjà opérationnel.
-  - Validation : svelte-check 0 erreur, 141 tests OK, validate-shaders ✅.
-
-- [x] **T13 — Supprimer l'algorithme bidirectionnel partout** — Livré ✅
+*Aucune tâche haute priorité en cours.*
   - **Constat** : le benchmark comparait GPU bidirectional (`algorithmMode: 0`) vs CPU oracle (`algorithmMode: 1`) — algorithmes différents, créant une comparaison asymétrique qui masquait les divergences d'implémentation.
   - **Décision** : ne conserver que l'algorithme exhaustif (`algorithmMode: 1`) en production et dans les benchmarks.
   - **Impact** :

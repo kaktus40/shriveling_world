@@ -125,7 +125,6 @@ function assemblePhaseOutput(
 	const edgeDestinationCityIndexes = new Uint32Array(totalAnnualEdges);
 	const edgeTransportModeCodes = new Uint32Array(totalAnnualEdges);
 	const cityRanges = new Uint32Array(yearCount * cityCount * 2);
-	const roadAlphaTable = new Float32Array(yearCount);
 
 	for (let yearIndex = 0; yearIndex < yearCount; yearIndex += 1) {
 		const year = timeline.years[yearIndex] ?? 0;
@@ -154,8 +153,6 @@ function assemblePhaseOutput(
 				edgeTransportModeCodes[slot] = atlas.modes.codeByDenseIndex[modeDenseIndexes[edgeIndex] ?? 0] ?? 0;
 			}
 		}
-		const yearData = timeline.yearlyData.get(year);
-		roadAlphaTable[yearIndex] = yearData?.roadAlpha ?? Math.PI / 2;
 	}
 
 	return {
@@ -165,7 +162,6 @@ function assemblePhaseOutput(
 		edgeAlphaRadians,
 		edgeDestinationCityIndexes,
 		edgeTransportModeCodes,
-		roadAlphaTable,
 	};
 }
 

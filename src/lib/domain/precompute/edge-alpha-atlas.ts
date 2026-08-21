@@ -65,8 +65,6 @@ export interface EdgeAlphaPhaseOutput {
 	readonly edgeDestinationCityIndexes: Uint32Array;
 	/** Per-edge transport mode code (for consumers needing edge identity). */
 	readonly edgeTransportModeCodes: Uint32Array;
-	/** Road alpha per year (f32). */
-	readonly roadAlphaTable: Float32Array;
 }
 
 /** Quantizes an azimuth in degrees to 16-bit azimuthBits. */

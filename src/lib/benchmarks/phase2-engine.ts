@@ -193,13 +193,12 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
         for (const profile of profilesToBuild) {
             const tProfile = performance.now();
             try {
-                const needReadback = args.benchmarkMode === 'parity' || profile === 'webgl2';
                 if (profile === 'webgpu') {
                     const { engine } = await getEngine('webgpu');
                     const rawEngine = engine as any;
                     const device: GPUDevice = rawEngine.device?._device ?? rawEngine.device?.device ?? rawEngine._device;
                     if (!device) throw new Error('Cannot extract GPUDevice');
-                    const result = await computeGpuAlphaChainDirect('webgpu', preparedDatasetWithTimeline, device, cachedStaticTown?.pairwiseTable, { skipReadback: !needReadback });
+                    const result = await computeGpuAlphaChainDirect('webgpu', preparedDatasetWithTimeline, device, cachedStaticTown?.pairwiseTable);
                     gpuAlphaChainResults[profile] = result;
                 } else {
                     // Use the engine's own WebGL2 context; save/restore state to avoid conflicts

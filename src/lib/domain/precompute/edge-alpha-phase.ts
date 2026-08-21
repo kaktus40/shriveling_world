@@ -88,7 +88,6 @@ export function computeEdgeAlphaPhase(
 	const edgeDestinationCityIndexes = new Uint32Array(totalAnnualEdges);
 	const edgeTransportModeCodes = new Uint32Array(totalAnnualEdges);
 	const cityRanges = new Uint32Array(yearCount * cityCount * 2);
-	const roadAlphaTable = new Float32Array(yearCount);
 
 	for (let yearIndex = 0; yearIndex < yearCount; yearIndex += 1) {
 		const year = timeline.years[yearIndex] ?? 0;
@@ -125,8 +124,6 @@ export function computeEdgeAlphaPhase(
 				nextSlot[origin] = slot + 1;
 			}
 		}
-		const yearData = timeline.yearlyData.get(year);
-		roadAlphaTable[yearIndex] = yearData?.roadAlpha ?? Math.PI / 2;
 	}
 
 	return {
@@ -136,7 +133,6 @@ export function computeEdgeAlphaPhase(
 		edgeAlphaRadians,
 		edgeDestinationCityIndexes,
 		edgeTransportModeCodes,
-		roadAlphaTable,
 	};
 }
 

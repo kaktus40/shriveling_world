@@ -58,19 +58,10 @@
 			<tbody>
 				<tr><th style="text-align: left; padding: 4px;">Atlas build</th><td style="padding: 4px;">{report.timings.cpuAtlasMs}</td><td style="padding: 4px;">-</td></tr>
 				<tr><th style="text-align: left; padding: 4px;">Mode table</th><td style="padding: 4px;">{report.timings.cpuModeTableMs}</td><td style="padding: 4px;">-</td></tr>
-				<tr><th style="text-align: left; padding: 4px;">Phase (native dispatch)</th><td style="padding: 4px;">-</td><td style="padding: 4px;">{report.timings.gpuNativeMs}</td></tr>
-				<tr><th style="text-align: left; padding: 4px;">Phase (with readback)</th><td style="padding: 4px;">{report.timings.cpuPhaseMs}</td><td style="padding: 4px;">{report.timings.gpuPhaseMs}</td></tr>
+				<tr><th style="text-align: left; padding: 4px;">Phase</th><td style="padding: 4px;">{report.timings.cpuPhaseMs}</td><td style="padding: 4px;">{report.timings.gpuPhaseMs}</td></tr>
 				<tr><th style="text-align: left; padding: 4px;"><b>Total</b></th><td style="padding: 4px;"><b>{report.timings.cpuTotalMs}</b></td><td style="padding: 4px;"><b>{report.timings.gpuTotalMs}</b></td></tr>
 			</tbody>
 		</table>
-
-		{#if report.timings.gpuNativeMs > 0}
-			{@const overhead = report.timings.gpuPhaseMs - report.timings.gpuNativeMs}
-			{@const overheadPercent = (overhead / report.timings.gpuPhaseMs * 100).toFixed(1)}
-			<p style="margin-top: 20px;">
-				<strong>Readback overhead:</strong> {overhead} ms ({overheadPercent}% of total GPU time)
-			</p>
-		{/if}
 
 		{#if report.parity}
 			<h2>Parity</h2>
