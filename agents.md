@@ -867,8 +867,13 @@ T11 (native VB)   ← après T10
 
 - [ ] **T8 — (annulé)** — L'algorithme bidirectionnel a été supprimé (T13), cette tâche n'est plus applicable.
 
-- [ ] **T9 — e2e coverage erreurs compilation/readback shader**
+- [ ] **T9 — e2e coverage erreurs compilation/readback shader** (bloqué par environnement)
   - Gap documenté dans `todo-conformity-cartography.md:97`
+  - **Blocant** : l'environnement e2e actuel crash sur `getCompilationInfo()` (WebGPU) et le chargement de dataset `World_1M` ne se termine pas (page crashée).
+  - **Prérequis** : 
+    1. Investiguer et corriger le crash `Instance dropped error in getCompilationInfo` dans `static-town-selection-gpu.ts`
+    2. Stabiliser le chargement de dataset en e2e (timeout/mémoire/adaptateur WebGPU)
+  - Une fois l'environnement stable, ajouter les tests e2e de compilation/readback.
 
 ### ⚪ Futur lointain
 
@@ -890,9 +895,10 @@ T11 (native VB)   ← après T10
     qui bénéficiera directement d'un buffer multi-années.
   - Dépend de T12 (baseline WebGPU performante) ✅
 
-- [ ] **T11 — Optimisation rendu vertex buffers natifs**
+- [ ] **T11 — Optimisation rendu vertex buffers natifs** (bloqué par T10)
   - Éviter transferts CPU entre années
-  - Dépend de T10
+  - **Blocant** : dépend de T10 (parallélisation multi-années WebGPU) qui est lui-même en attente d'un besoin concret (N > 10 années).
+  - Quand T10 sera implémenté, T11 bénéficiera directement des buffers multi-années pour éviter les transferts CPU.
 
 ### 🔵 Validation finale
 
