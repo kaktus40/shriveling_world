@@ -1109,8 +1109,14 @@ L'API doit couvrir **toutes** les actions, paramètres et événements existants
 #### 4.4.1 Méthodes (commandes)
 
 **Chargement de données**
-- `loadData(csv: ArrayBuffer | string, geojson: ArrayBuffer | string): Promise<void>` — charge les fichiers bruts, prépare les données, déclenche `syncViewport` + `requestReplay({ yearChanged: true })` à la fin
-- Pas de `selectDataset` ni `loadDataset` : pas de cache de dataset
+- `loadData(input: LoadDataInput): Promise<void>` — charge les fichiers bruts, prépare les données, déclenche `syncViewport` + `requestReplay({ yearChanged: true })` à la fin. Pas de cache, pas de `datasetKey`.
+  ```typescript
+  interface LoadDataInput {
+    csvFiles: ArrayBuffer[];        // liste de fichiers CSV (villes, réseau, scientifique...)
+    geojson: ArrayBuffer;           // fichier GeoJSON des frontières pays
+    onProgress?: (event: ProgressEvent) => void;
+  }
+  ```
 
 **Profil runtime**
 - `selectProfile(profile: 'webgl2' | 'webgpu'): Promise<void>` — change le profil GPU (déclenche `profileChanged` → full rebuild)
