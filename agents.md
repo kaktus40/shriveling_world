@@ -877,28 +877,26 @@ T11 (native VB)   ← après T10
 
 ### ⚪ Futur lointain
 
-- [ ] **T10 — Parallélisation multi-années WebGPU** (analysé 2026-08-20)
-  - **Constat** : l'architecture actuelle déjà amortit les coûts élevés :
-    - GPU alpha chain : construit une fois pour toutes les années (~213-226ms)
-    - Pipeline prepare : ~46-48ms one-time
-    - Par année variable : courbes CPU ~46-49ms + fused cones GPU 1-5ms + final cones GPU 5-26ms
-  - **Gain potentiel** : éliminer les per-year bind groups / command encoders / buffer updates.
-    Pour N=3 ans, gain estimé < 10ms (< 5%). Pour N=10+ ans, gain plus significatif.
-  - **Complexité** : nécessite une dimension `year` dans les shaders (fused-cones, final-cones),
-    agrandissement des buffers de sortie (`cityCount × azimuth × yearCount`),
-    et modification de l'interface `dispatchFusedCones(options.yearIndices[])`.
-  - **Conditions de pertinence** :
-    - N > 10 années simultanées
-    - Scénario animation/playback pré-calculé
-    - Final cones WebGPU (21ms/an) devient le goulot à résorber
-  - **Décision** : garder en planification. Pas d'implémentation avant T11 (rendu natif)
-    qui bénéficiera directement d'un buffer multi-années.
+- [ ] **T10 — Parallélisation multi-années WebGPU** (analysé 2026-08-21, **non justifié dans le scope actuel**)
+  - **Constat utilisateur** : les datasets couvrent 100 ans+, mais on ne joue **qu'une seule année à la fois** (pas de comparaison multi-années simultanée). L'export Babylon.js se fait sur l'année courante uniquement.
+  - **Évaluation mémoire pour 5000 villes × 360 rayons × 100 ans** :
+    | Scénario | fused-cones | final-cones | **TOTAL** |
+    |---|---|---|---|
+    | Cache complet 100 ans | 2.88 GB | 8.64 GB | **11.52 GB** ❌ |
+    | Cache fused seulement 100 ans | 2.88 GB | à la volée | **2.88 GB** ⚠️ |
+    | Sliding window 5 ans (fused) | 144 MB | à la volée | **144 MB** ✅ |
+  - **Architecture retenue** : 
+    - **Pas de cache multi-années** pour raw-cones/intersections (tCones) : dépendent de la topologie et de l'année, trop volumineux
+    - **Cache optionnel sliding window** pour fused-cones (5-10 ans max) si besoin de navigation rapide
+    - **Final-cones calculés à la demande** pour l'année courante (~5-20ms WebGPU, acceptable)
+    - **Export Babylon.js** via les meshes existants (pas de buffer natif multi-années)
+  - **Conclusion** : T10 n'apporte pas de valeur dans le scope actuel (une année à la fois). Reporté à un hypothétique besoin de comparaison multi-années côte à côte ou d'animation pré-calculée.
   - Dépend de T12 (baseline WebGPU performante) ✅
 
-- [ ] **T11 — Optimisation rendu vertex buffers natifs** (bloqué par T10)
+- [ ] **T11 — Optimisation rendu vertex buffers natifs** (reporté, dépend de T10)
   - Éviter transferts CPU entre années
-  - **Blocant** : dépend de T10 (parallélisation multi-années WebGPU) qui est lui-même en attente d'un besoin concret (N > 10 années).
-  - Quand T10 sera implémenté, T11 bénéficiera directement des buffers multi-années pour éviter les transferts CPU.
+  - **Blocant** : dépend de T10 qui n'est pas justifié dans le scope actuel.
+  - Si besoin futur d'export natif Babylon.js, évaluer directement sans passer par T10.
 
 ### 🔵 Validation finale
 
