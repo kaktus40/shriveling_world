@@ -654,19 +654,19 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 			: new StorageBuffer(
 				this.engine,
 				Math.max(32, Math.ceil(rayCount * 4 * Float32Array.BYTES_PER_ELEMENT / 4) * 4),
-				Constants.BUFFER_CREATIONFLAG_STORAGE | Constants.BUFFER_CREATIONFLAG_READ,
+				Constants.BUFFER_CREATIONFLAG_STORAGE | Constants.BUFFER_CREATIONFLAG_READ | Constants.BUFFER_CREATIONFLAG_WRITE,
 				'combined-fused',
 			);
 		const tPaysStorage = new StorageBuffer(
 			this.engine,
 			Math.max(32, Math.ceil(rayCount * Float32Array.BYTES_PER_ELEMENT / 4) * 4),
-			Constants.BUFFER_CREATIONFLAG_STORAGE | Constants.BUFFER_CREATIONFLAG_READ,
+			Constants.BUFFER_CREATIONFLAG_STORAGE | Constants.BUFFER_CREATIONFLAG_READ | Constants.BUFFER_CREATIONFLAG_WRITE,
 			'combined-tpays',
 		);
 		const cityMatricesStorage = new StorageBuffer(
 			this.engine,
 			Math.max(32, Math.ceil(cityCount * 16 * Float32Array.BYTES_PER_ELEMENT / 4) * 4),
-			Constants.BUFFER_CREATIONFLAG_STORAGE | Constants.BUFFER_CREATIONFLAG_READ,
+			Constants.BUFFER_CREATIONFLAG_STORAGE | Constants.BUFFER_CREATIONFLAG_READ | Constants.BUFFER_CREATIONFLAG_WRITE,
 			'combined-city-matrices',
 		);
 		if (this.staticTownPrecompute) {
