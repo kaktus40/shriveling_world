@@ -32,7 +32,8 @@ function uniqueYears(years: readonly number[]): number[] {
 
 /** Cache for yearly raw-cone outputs. */
 export interface RawConesCache<T = RawConePrecompute> {
-	schedule(years: readonly number[]): void;
+	schedule(years: readonly number[], priorityYear?: number | null): void;
+	recenter(centerYear: number, windowYears: readonly number[]): void;
 	has(year: number): boolean;
 	get(year: number): Promise<T>;
 	dispose(): void;
@@ -148,7 +149,7 @@ export function createRawConesCache<T = RawConePrecompute>(
 		}
 	}
 
-	function schedule(years: readonly number[]): void {
+	function schedule(years: readonly number[], nextPriorityYear: number | null = null): void {
 		if (disposed) {
 			return;
 		}
@@ -160,7 +161,33 @@ export function createRawConesCache<T = RawConePrecompute>(
 		}
 		idleYears = uniqueYears(years);
 		idleIndex = 0;
-		priorityYear = null;
+		priorityYear = nextPriorityYear;
+		kick();
+	}
+
+	function recenter(centerYear: number, windowYears: readonly number[]): void {
+		if (disposed) {
+			return;
+		}
+		const windowSet = new Set(windowYears);
+		const nextIdleYears = uniqueYears(windowYears);
+		
+		for (const [year, value] of cache) {
+			if (!windowSet.has(year)) {
+				cache.delete(year);
+			}
+		}
+		
+		for (const [year, entry] of pending) {
+			if (!windowSet.has(year)) {
+				entry.reject(new Error('Raw-cones cache was recentered'));
+				pending.delete(year);
+			}
+		}
+		
+		idleYears = nextIdleYears;
+		idleIndex = 0;
+		priorityYear = centerYear;
 		kick();
 	}
 
@@ -202,6 +229,7 @@ export function createRawConesCache<T = RawConePrecompute>(
 
 	return {
 		schedule,
+		recenter,
 		has,
 		get,
 		dispose,

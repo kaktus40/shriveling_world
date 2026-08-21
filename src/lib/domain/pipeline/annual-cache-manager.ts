@@ -11,6 +11,16 @@ import type { GpuResidentAlphaChain } from '$lib/compute/backends/edge-alpha-pha
 import { buildAnnualCurveEntryForPreparedDataset } from '$lib/domain/precompute';
 import type { DatasetComputeContext } from './types';
 
+function computeSlidingWindow(allYears: readonly number[], centerYear: number, windowSize: number): number[] {
+    if (allYears.length === 0) return [];
+    const half = Math.floor(windowSize / 2);
+    const centerIndex = allYears.indexOf(centerYear);
+    const startIndex = Math.max(0, (centerIndex >= 0 ? centerIndex : 0) - half);
+    const endIndex = Math.min(allYears.length, startIndex + windowSize);
+    const adjustedStart = Math.max(0, endIndex - windowSize);
+    return allYears.slice(adjustedStart, endIndex);
+}
+
 const EMPTY_ANNUAL_EDGE_SAMPLES: AnnualSamples = {
 	curves: {
 		curveEdgePairs: new Uint32Array(0),
@@ -33,6 +43,8 @@ const EMPTY_ANNUAL_EDGE_SAMPLES: AnnualSamples = {
 export class AnnualCacheManager {
     private fusedConesCache: RawConesCache<ConeGpuFusedConesOutput> | null = null;
     private fusedConesCacheSignature: string | null = null;
+    private fusedConesCacheWindowSize: number = 20;
+    private fusedConesCacheAllYears: readonly number[] = [];
     private annualCurveCache: AnnualCache<AnnualCurveCacheEntry> | null = null;
     private annualDynamicTown: AnnualCache<DynamicTownPrecompute> | null = null;
     private annualEdgeSamples: AnnualCache<AnnualSamples> | null = null;
@@ -192,6 +204,7 @@ export class AnnualCacheManager {
         dynamicTown: AnnualCache<DynamicTownPrecompute>,
         edgeSamples: AnnualCache<AnnualSamples>,
         gpuResidentAlphaChain?: GpuResidentAlphaChain,
+        windowSize: number = 20,
     ): RawConesCache<ConeGpuFusedConesOutput> {
         const signature = this.buildFusedConesCacheSignature(
             preparedDataset,
@@ -225,8 +238,20 @@ export class AnnualCacheManager {
             return fusedCones;
         });
         this.fusedConesCacheSignature = signature;
-        this.fusedConesCache.schedule(preparedDataset.yearValues);
+        
+        const allYears = preparedDataset.yearValues;
+        const windowYears = computeSlidingWindow(allYears, allYears[0] ?? 0, windowSize);
+        this.fusedConesCache.schedule(windowYears);
+        this.fusedConesCacheWindowSize = windowSize;
+        this.fusedConesCacheAllYears = allYears;
+        
         return this.fusedConesCache;
+    }
+    
+    recenterFusedConesCache(centerYear: number): void {
+        if (!this.fusedConesCache || !this.fusedConesCacheAllYears) return;
+        const windowYears = computeSlidingWindow(this.fusedConesCacheAllYears, centerYear, this.fusedConesCacheWindowSize ?? 20);
+        this.fusedConesCache.recenter(centerYear, windowYears);
     }
 
     setupAnnualCache<T>(
@@ -243,6 +268,8 @@ export class AnnualCacheManager {
         this.fusedConesCache?.dispose();
         this.fusedConesCache = null;
         this.fusedConesCacheSignature = null;
+        this.fusedConesCacheWindowSize = 20;
+        this.fusedConesCacheAllYears = [];
         this.annualCurveCache?.dispose();
         this.annualCurveCache = null;
         this.annualDynamicTown?.dispose();

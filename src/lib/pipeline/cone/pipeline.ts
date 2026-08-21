@@ -147,7 +147,10 @@ export function createConePipeline(eventBus?: PipelineEventBus): ConePipeline {
 			dynamicTown,
 			edgeSamples,
 			ctx.gpuResidentAlphaChain,
+			20,
 		);
+		
+		cacheManager.recenterFusedConesCache(year);
 
 		const fusedConesWasCached = fusedConesCache.has(year);
 		if (!fusedConesWasCached) {
