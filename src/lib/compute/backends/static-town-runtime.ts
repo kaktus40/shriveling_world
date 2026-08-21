@@ -1,7 +1,7 @@
 // Browser-only: requires Vite ?raw imports for WGSL/GLSL shader sources.
 // Deno contexts should use WebGpuRawConeEngine.computeStaticTown() instead.
 import staticTownWebGpuShaderSource from '$lib/compute/kernels/static-town/webgpu.wgsl?raw';
-import staticTownWebGl2VertexSource from '$lib/compute/kernels/static-town/webgl2.vert?raw';
+import staticTownWebGl2MatricesFragSource from '$lib/compute/kernels/static-town/webgl2-matrices.frag?raw';
 import type { PreparedDataset, PreparedDatasetWithTimeline } from '$lib/domain/data';
 import type { StaticTownPrecompute } from '$lib/domain/precompute';
 import { buildCurveInvariantAtlas } from '$lib/domain/precompute/curve-invariant-atlas';
@@ -14,13 +14,16 @@ import {
 	disposePairwiseTableWebGl2,
 } from '$lib/compute/backends/pairwise-table-runtime';
 import {
-	composeWebGl2ShaderSourceWithVersion,
-	createWebGl2Buffer,
+	composeWebGl2FragmentShaderSource,
 	createWebGl2FloatTexture2D,
 	createWebGl2Program,
 	createWebGl2VertexArray,
-	readBackWebGl2Float32Buffer,
+	createWebGl2FullscreenQuadBuffer,
+	createWebGl2FramebufferForTexture,
+	readBackWebGl2Float32Texture,
+	ensureWebGl2FloatRenderTargets,
 	stripWebGl2VersionDirective,
+	WEBGL2_FULLSCREEN_VERTEX_SHADER_SOURCE,
 } from '$lib/compute/webgl2/pass-utils';
 import { getStaticTownMatrixFloatCount, STATIC_TOWN_WEBGPU_WORKGROUP_SIZE } from '$lib/compute/shared';
 import { createStaticTownSelectionGpuRunner } from './static-town-selection-gpu';
@@ -36,10 +39,6 @@ const GPU_BUFFER_USAGE = {
 const GPU_MAP_MODE_READ = 1;
 const MAX_WEBGPU_WORKGROUPS_PER_DISPATCH = 65_535;
 const STATIC_TOWN_EARTH_RADIUS_METERS = 6_371_000;
-const TF_MINIMAL_FRAGMENT = `#version 300 es
-precision highp float;
-void main() { discard; }
-`;
 
 function createBuffer(device: GPUDevice, label: string, data: ArrayBuffer | ArrayBufferView<ArrayBufferLike>, usage: GPUBufferUsageFlags): GPUBuffer {
 	const source = data instanceof ArrayBuffer ? new Uint8Array(data) : new Uint8Array(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength));
@@ -154,6 +153,7 @@ export function computeStaticTownPrecomputeWithWebGl2(
 	sectorCount: number,
 	neighborLimit: number,
 ): StaticTownPrecompute {
+	ensureWebGl2FloatRenderTargets(gl);
 	const cityCount = preparedDataset.cities.length;
 	const cityLonLat = new Float32Array(cityCount * 4);
 	for (const city of preparedDataset.cities) {
@@ -161,38 +161,39 @@ export function computeStaticTownPrecomputeWithWebGl2(
 		cityLonLat[city.cityIndex * 4 + 1] = city.latitudeRadians;
 	}
 	const cityLonLatTexture = createWebGl2FloatTexture2D(gl, gl.RGBA32F, gl.RGBA, cityCount, 1, cityLonLat);
-	const program = createWebGl2Program(gl, composeWebGl2ShaderSourceWithVersion(stripWebGl2VersionDirective(staticTownWebGl2VertexSource)), TF_MINIMAL_FRAGMENT, ['outCityMatrix0', 'outCityMatrix1', 'outCityMatrix2', 'outCityMatrix3'], gl.INTERLEAVED_ATTRIBS);
+	const texWidth = cityCount * 4;
+	const outputTexture = createWebGl2FloatTexture2D(gl, gl.RGBA32F, gl.RGBA, texWidth, 1, new Float32Array(texWidth * 4));
+	const framebuffer = createWebGl2FramebufferForTexture(gl, outputTexture);
+	const program = createWebGl2Program(gl, WEBGL2_FULLSCREEN_VERTEX_SHADER_SOURCE, composeWebGl2FragmentShaderSource(stripWebGl2VersionDirective(staticTownWebGl2MatricesFragSource)));
+	const quadBuffer = createWebGl2FullscreenQuadBuffer(gl);
 	const vertexArray = createWebGl2VertexArray(gl);
-	const cityTransformFeedback = gl.createTransformFeedback();
-	if (!cityTransformFeedback) throw new Error('WebGL2: failed to create transform feedback');
-	const cityPassBuffer = createWebGl2Buffer(gl, gl.ARRAY_BUFFER, gl.DYNAMIC_COPY, new Float32Array(cityCount * 16));
 
 	gl.useProgram(program);
 	const uniforms = gl.getUniformLocation(program, 'u_uniforms');
 	const cityLonLatLocation = gl.getUniformLocation(program, 'u_cityLonLat');
 	if (!uniforms || !cityLonLatLocation) throw new Error('WebGL2: missing static-town uniforms');
-	gl.uniform4f(uniforms, cityCount, 6_371_000, sectorCount, 0);
+	gl.uniform4f(uniforms, cityCount, STATIC_TOWN_EARTH_RADIUS_METERS, sectorCount, 0);
 	gl.activeTexture(gl.TEXTURE0);
 	gl.bindTexture(gl.TEXTURE_2D, cityLonLatTexture);
 	gl.uniform1i(cityLonLatLocation, 0);
+
 	gl.bindVertexArray(vertexArray);
-	gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, cityTransformFeedback);
-	gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, cityPassBuffer);
-	gl.enable(gl.RASTERIZER_DISCARD);
-	gl.beginTransformFeedback(gl.POINTS);
-	gl.drawArrays(gl.POINTS, 0, cityCount);
-	gl.endTransformFeedback();
-	gl.disable(gl.RASTERIZER_DISCARD);
-	gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null);
-	gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null);
+	gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
+	gl.enableVertexAttribArray(0);
+	gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
 
-	const cityPass = readBackWebGl2Float32Buffer(gl, gl.ARRAY_BUFFER, cityPassBuffer, cityCount * 16);
-	const gpuMatrices = cityPass;
+	gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+	gl.viewport(0, 0, texWidth, 1);
+	gl.drawArrays(gl.TRIANGLES, 0, 6);
+	gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+	const gpuMatrices = readBackWebGl2Float32Texture(gl, framebuffer, 0, texWidth, 1);
+
 	gl.bindVertexArray(null);
-
-	gl.deleteBuffer(cityPassBuffer);
 	gl.deleteTexture(cityLonLatTexture);
-	gl.deleteTransformFeedback(cityTransformFeedback);
+	gl.deleteTexture(outputTexture);
+	gl.deleteFramebuffer(framebuffer);
+	gl.deleteBuffer(quadBuffer);
 	gl.deleteVertexArray(vertexArray);
 	gl.deleteProgram(program);
 

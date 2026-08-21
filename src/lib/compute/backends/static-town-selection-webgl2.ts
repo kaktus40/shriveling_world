@@ -4,7 +4,6 @@ import {
 	WEBGL2_FULLSCREEN_VERTEX_SHADER_SOURCE,
 	composeWebGl2FragmentShaderSource,
 	composeWebGl2ShaderSourceWithVersion,
-	createWebGl2Buffer,
 	createWebGl2FloatTexture2D,
 	createWebGl2FramebufferForTexture,
 	createWebGl2FullscreenQuadBuffer,
@@ -13,18 +12,13 @@ import {
 	createWebGl2VertexArray,
 	ensureWebGl2FloatRenderTargets,
 	readBackWebGl2Float32Texture,
-	readBackWebGl2Uint32Buffer,
-	runWebGl2TransformFeedbackPass,
+	stripWebGl2VersionDirective,
 } from '$lib/compute/webgl2/pass-utils';
+import selectionPassBFragSource from '$lib/compute/kernels/static-town/selection-pass-b.frag?raw';
 
 const MAX_SECTORS = 36;
 const MAX_DEPTH = 34;
 const EARTH_RADIUS_METERS = 6_371_000;
-
-const TF_MINIMAL_FRAGMENT = `#version 300 es
-precision highp float;
-void main() { discard; }
-`;
 
 // ── Pass A (render-to-texture): per (origin, sector) depth-sorted lists ─────
 // Each texel (i, row) with row = sector * depthLimit + slot holds RGBA:
@@ -170,59 +164,6 @@ void main() {
 }
 `;
 
-// ── Pass B (transform feedback): round-robin selection ─────────────────────
-// Vertex (i, k) for k < stride emits the k-th selected candidate of origin i,
-// reading the per-sector sorted lists from the pass-A texture. The extra vertex
-// k == stride emits the per-origin overlap candidate count.
-const SELECT_VERTEX_SHADER_SOURCE = `
-precision highp float;
-precision highp int;
-precision highp sampler2D;
-
-uniform sampler2D u_depthList;
-uniform int u_sectorCount;
-uniform int u_depthLimit;
-uniform int u_maxNeighbors;
-uniform int u_stride;
-
-flat out uint o_value;
-
-void main() {
-	int perOrigin = u_stride + 1;
-	int i = gl_VertexID / perOrigin;
-	int k = gl_VertexID % perOrigin;
-
-	if (k == u_stride) {
-		uint emitted = 0u;
-		for (int slot = 0; slot < u_maxNeighbors; slot++) {
-			int sector = slot % u_sectorCount;
-			int depth = slot / u_sectorCount;
-			if (depth < u_depthLimit) {
-				vec4 texel = texelFetch(u_depthList, ivec2(i, sector * u_depthLimit + depth), 0);
-				if (texel.r < 1e30) {
-					emitted++;
-				}
-			}
-		}
-		o_value = emitted;
-		return;
-	}
-
-	if (k < u_maxNeighbors) {
-		int sector = k % u_sectorCount;
-		int depth = k / u_sectorCount;
-		if (depth < u_depthLimit) {
-			vec4 texel = texelFetch(u_depthList, ivec2(i, sector * u_depthLimit + depth), 0);
-			if (texel.r < 1e30) {
-				o_value = uint(texel.g);
-				return;
-			}
-		}
-	}
-	o_value = 0u;
-}
-`;
-
 export interface StaticTownSelectionWebGl2Result {
 	readonly overlapCandidates: Uint32Array;
 	readonly overlapCandidateCounts: Uint32Array;
@@ -299,9 +240,9 @@ function runStaticTownSelectionWebGl2(
 	let pongTexture: WebGLTexture | null = null;
 	let finalTexture: WebGLTexture | null = null;
 	let coneFramebuffer: WebGLFramebuffer | null = null;
-	let selectionBuffer: WebGLBuffer | null = null;
+	let selectionTexture: WebGLTexture | null = null;
+	let selectionFramebuffer: WebGLFramebuffer | null = null;
 	let selectVertexArray: WebGLVertexArrayObject | null = null;
-	let selectTransformFeedback: WebGLTransformFeedback | null = null;
 
 	try {
 		// ── Pass A: per-sector depth-sorted candidate lists + per-sector max ──
@@ -394,22 +335,23 @@ function runStaticTownSelectionWebGl2(
 		const coneLengthData = readBackWebGl2Float32Texture(gl, coneFramebuffer, 0, 1, 1);
 		const coneLengthMeters = coneLengthData[0] ?? 0;
 
-		// ── Pass B: round-robin selection over the per-sector lists → TF ──
+		// ── Pass B: round-robin selection over the per-sector lists → texture ──
 		const perOrigin = stride + 1;
-		const totalVertices = cityCount * perOrigin;
-		selectionBuffer = createWebGl2Buffer(gl, gl.ARRAY_BUFFER, gl.DYNAMIC_COPY, new Uint32Array(totalVertices));
+		const selectionTexWidth = cityCount * perOrigin;
+		const selectionTexture = createWebGl2Texture2D(gl, gl.RGBA32F, selectionTexWidth, 1, gl.RGBA, gl.FLOAT, new Float32Array(selectionTexWidth * 4));
+		const selectionFramebuffer = createWebGl2FramebufferForTexture(gl, selectionTexture);
 		selectProgram = createWebGl2Program(
 			gl,
-			composeWebGl2ShaderSourceWithVersion(SELECT_VERTEX_SHADER_SOURCE),
-			TF_MINIMAL_FRAGMENT,
-			['o_value'],
-			gl.SEPARATE_ATTRIBS,
+			WEBGL2_FULLSCREEN_VERTEX_SHADER_SOURCE,
+			composeWebGl2FragmentShaderSource(stripWebGl2VersionDirective(selectionPassBFragSource)),
 		);
 		selectVertexArray = createWebGl2VertexArray(gl);
-		selectTransformFeedback = gl.createTransformFeedback();
-		if (!selectTransformFeedback) {
-			throw new Error('WebGL2: failed to create static-town selection transform feedback');
-		}
+		gl.bindVertexArray(selectVertexArray);
+		gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
+		gl.enableVertexAttribArray(0);
+		gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+		gl.bindVertexArray(null);
+
 		const uDepthList = gl.getUniformLocation(selectProgram, 'u_depthList');
 		const uSelectSectorCount = gl.getUniformLocation(selectProgram, 'u_sectorCount');
 		const uSelectDepthLimit = gl.getUniformLocation(selectProgram, 'u_depthLimit');
@@ -426,15 +368,21 @@ function runStaticTownSelectionWebGl2(
 		gl.uniform1i(uSelectDepthLimit, depthLimit);
 		gl.uniform1i(uMaxNeighbors, maxNeighbors);
 		gl.uniform1i(uStride, stride);
-		runWebGl2TransformFeedbackPass(gl, selectTransformFeedback, selectVertexArray, selectionBuffer, () => gl.drawArrays(gl.POINTS, 0, totalVertices));
 
-		const rawSelection = readBackWebGl2Uint32Buffer(gl, gl.ARRAY_BUFFER, selectionBuffer, totalVertices);
+		gl.bindFramebuffer(gl.FRAMEBUFFER, selectionFramebuffer);
+		gl.viewport(0, 0, selectionTexWidth, 1);
+		gl.bindVertexArray(selectVertexArray);
+		gl.drawArrays(gl.TRIANGLES, 0, 6);
+		gl.bindVertexArray(null);
+		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+		const selectionData = readBackWebGl2Float32Texture(gl, selectionFramebuffer, 0, selectionTexWidth, 1);
 		const overlapCandidates = new Uint32Array(cityCount * stride);
 		const overlapCandidateCounts = new Uint32Array(cityCount);
 		for (let i = 0; i < cityCount; i += 1) {
-			overlapCandidateCounts[i] = rawSelection[i * perOrigin + stride] ?? 0;
+			overlapCandidateCounts[i] = Math.round(selectionData[i * perOrigin + stride] ?? 0);
 			for (let k = 0; k < stride; k += 1) {
-				overlapCandidates[i * stride + k] = rawSelection[i * perOrigin + k] ?? 0;
+				overlapCandidates[i * stride + k] = Math.round(selectionData[i * perOrigin + k] ?? 0);
 			}
 		}
 
@@ -444,15 +392,15 @@ function runStaticTownSelectionWebGl2(
 		gl.deleteFramebuffer(coneFramebuffer);
 		gl.deleteFramebuffer(pingFramebuffer);
 		gl.deleteFramebuffer(pongFramebuffer);
+		gl.deleteFramebuffer(selectionFramebuffer);
 		gl.deleteTexture(depthListTexture);
 		gl.deleteTexture(pairTableTexture);
 		gl.deleteTexture(pingTexture);
 		gl.deleteTexture(pongTexture);
+		gl.deleteTexture(selectionTexture);
 		gl.deleteBuffer(quadBuffer);
-		gl.deleteBuffer(selectionBuffer);
 		gl.deleteVertexArray(quadVertexArray);
 		gl.deleteVertexArray(selectVertexArray);
-		gl.deleteTransformFeedback(selectTransformFeedback);
 		gl.deleteProgram(sectorProgram);
 		gl.deleteProgram(reduceProgram);
 		gl.deleteProgram(selectProgram);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import webgpuStaticTownSource from '$lib/compute/kernels/static-town/webgpu.wgsl?raw';
-import webgl2StaticTownSource from '$lib/compute/kernels/static-town/webgl2.vert?raw';
+import webgl2StaticTownMatricesSource from '$lib/compute/kernels/static-town/webgl2-matrices.frag?raw';
 import {
 	CITY_NED2ECEF_MATRIX_STRIDE,
 	CITY_PAIR_INVARIANT_STRIDE,
@@ -46,13 +46,9 @@ describe('static town GPU kernel contracts', () => {
 		expect(webgpuStaticTownSource).not.toContain('pair_curve_controls');
 	});
 
-	it('declares WebGL2 static-town transform-feedback outputs', () => {
-		expect(webgl2StaticTownSource).toContain('uniform sampler2D u_cityLonLat');
-		expect(webgl2StaticTownSource).toContain('out vec4 outCityMatrix0');
-		expect(webgl2StaticTownSource).toContain('out vec4 outCityMatrix3');
-		expect(webgl2StaticTownSource).not.toContain('outPairInvariant');
-		expect(webgl2StaticTownSource).not.toContain('outPairSectorIndex');
-		expect(webgl2StaticTownSource).not.toContain('outCurveP');
-		expect(webgl2StaticTownSource).not.toContain('outCurveQ');
+	it('declares WebGL2 static-town fragment shader outputs', () => {
+		expect(webgl2StaticTownMatricesSource).toContain('uniform sampler2D u_cityLonLat');
+		expect(webgl2StaticTownMatricesSource).toContain('out vec4 fragColor');
+		expect(webgl2StaticTownMatricesSource).toContain('gl_FragCoord');
 	});
 });
