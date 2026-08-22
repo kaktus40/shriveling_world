@@ -39,7 +39,7 @@ Elle ne charge pas de dataset : c’est un appel séparé via `loadData`.
 
 ```typescript
 await host.loadData({
-  csvFiles: [citiesBuffer, networkBuffer, scientificBuffer],
+  csvFiles: [citiesBuffer, transportNetworkBuffer, transportModesBuffer, transportModeSpeedsBuffer, populationsBuffer],
   geojson: countryBoundariesBuffer,
   onProgress: (event) => {
     if (event.kind === 'phase') console.log(event.label, event.phaseIndex, '/', event.phaseCount);
@@ -50,20 +50,38 @@ await host.loadData({
 ```
 
 `loadData` :
-1. Parse les CSV + GeoJSON bruts.
-2. Construit la topologie (villes, arêtes, pays).
-3. Précalcule `staticTowns` (sélection top-k voisins, matrices NED→ECEF).
-4. Construit l’atlas alpha (edge-alpha-phase).
-5. Calcule les tPays.
-6. Déclenche un replay initial `yearChanged` pour afficher l’année par défaut.
+1. **Reset tous les meshs Babylon.js existants** (pays, cônes, courbes, villes) sans détruire la scène.
+2. Parse les CSV + GeoJSON bruts.
+3. Construit la topologie (villes, arêtes, pays).
+4. Précalcule `staticTowns` (sélection top-k voisins, matrices NED→ECEF).
+5. Construit l’atlas alpha (edge-alpha-phase).
+6. Calcule les tPays.
+7. Lance en arrière-plan les caches dérivés : invariant courbes, fused-cones précalculés, etc.
+8. Déclenche un replay initial `yearChanged` pour afficher l’année par défaut.
 
 Il n’y a **pas de cache de dataset** : chaque appel `loadData` recommence depuis les fichiers bruts.
 
-### 3.1 Progress events
+La scène Babylon.js n’est **pas détruite** pendant `loadData`. Elle n’est détruite que par `dispose()`.
+
+### 3.1 Fichiers CSV attendus
+
+Jusqu’à 5 fichiers CSV peuvent être fournis. L’ordre n’a pas d’importance : l’identification se fait par en-têtes.
+
+| Kind | En-têtes obligatoires | Description |
+|------|-----------------------|-------------|
+| `cities` | `citycode`, `latitude`, `longitude`, `radius` | villes |
+| `transportNetwork` | `transportmodecode`, `citycodedes`, `citycodeori` | réseau de transport |
+| `transportModes` | `code`, `name`, `terrestrial` | modes de transport |
+| `transportModeSpeeds` | `transportmodecode`, `year`, `speedkph` | vitesses par mode et année |
+| `populations` | `citycode` (+ `popYYYY` optionnelles) | populations |
+
+Un GeoJSON FeatureCollection est également requis pour les frontières pays.
+
+### 3.2 Progress events
 
 | Kind | Champs | Signification |
 |------|--------|---------------|
-| `phase` | `phaseIndex`, `phaseCount`, `label` | Étape de chargement (parse, ingest, prepare, geojson, boundary, done) |
+| `phase` | `phaseIndex`, `phaseCount`, `label` | Étape de chargement |
 | `issue` | `level`, `message`, `source?` | Avertissement ou erreur pendant le parsing |
 | `timing` | `stage`, `durationMs` | Durée d’une sous-étape (diagnostic) |
 

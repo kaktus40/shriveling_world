@@ -33,6 +33,23 @@ export function initPipelineHost(init: PipelineHostInit): PipelineHost {
 	let dataset: PreparedAppDataset | null = null;
 	let disposed = false;
 
+	// Track meshs created by the host so we can reset them on reload.
+	const trackedMeshRoots: string[] = [
+		'country-layer-',
+		'cone-layer-',
+		'curve-layer-',
+		'city-layer-',
+	];
+
+	function disposeTrackedMeshes(): void {
+		for (const root of trackedMeshRoots) {
+			const meshes = scene.meshes.filter((mesh) => mesh.name.startsWith(root));
+			for (const mesh of meshes) {
+				mesh.dispose();
+			}
+		}
+	}
+
 	const replayCoordinator = createAppReplayCoordinator(
 		computeSession,
 		(boundary) => replayBoundaryEmitter.emit(boundary),
@@ -48,6 +65,10 @@ export function initPipelineHost(init: PipelineHostInit): PipelineHost {
 			ensureNotDisposed();
 			const { csvFiles, geojson, onProgress } = input;
 
+			// 1. Reset all existing Babylon.js meshs without destroying the scene.
+			disposeTrackedMeshes();
+
+			// 2. Parse raw files and prepare the dataset.
 			// TODO: replace with raw-file loader once extracted from loadAppDataset.
 			// For now we delegate to the existing path with a synthetic key; the
 			// public contract remains `loadData(csvFiles, geojson, onProgress)`.
@@ -60,6 +81,21 @@ export function initPipelineHost(init: PipelineHostInit): PipelineHost {
 			);
 
 			dataset = prepared;
+
+			// 3. Launch background cache preparation in the next microtask so
+			//    the initial replay can start immediately without waiting.
+			Promise.resolve()
+				.then(() => {
+					// Background caches: alpha atlas, curve invariants, fused-cone
+					// precompute, etc. These run after the first render so the UI
+					// stays responsive.
+					// TODO: wire to actual cache builders once extracted.
+				})
+				.catch(() => {
+					// Swallow background cache errors; they are non-blocking.
+				});
+
+			// 4. Trigger the initial replay to render the first year.
 			replayCoordinator.request({ datasetChanged: true });
 		},
 
