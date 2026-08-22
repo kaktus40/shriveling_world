@@ -3,7 +3,7 @@ uniform int u_sectorCount;
 uniform int u_depthLimit;
 uniform int u_maxNeighbors;
 
-out float outValue;
+out vec4 outValue;
 
 void main() {
 	int i = int(gl_FragCoord.x);
@@ -21,7 +21,7 @@ void main() {
 				}
 			}
 		}
-		outValue = emitted;
+		outValue = vec4(emitted, 0.0, 0.0, 0.0);
 		return;
 	}
 
@@ -31,10 +31,10 @@ void main() {
 		if (depth < u_depthLimit) {
 			vec4 texel = texelFetch(u_depthList, ivec2(i, sector * u_depthLimit + depth), 0);
 			if (texel.r < 1e30) {
-				outValue = texel.g;
+				outValue = vec4(texel.g, 0.0, 0.0, 0.0);
 				return;
 			}
 		}
 	}
-	outValue = 0.0;
+	outValue = vec4(0.0, 0.0, 0.0, 0.0);
 }

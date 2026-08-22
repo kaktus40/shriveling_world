@@ -337,7 +337,7 @@ function runStaticTownSelectionWebGl2(
 
 		// ── Pass B: round-robin selection over the per-sector lists → texture ──
 		const perOrigin = stride + 1;
-		const selectionTexture = createWebGl2FloatTexture2D(gl, gl.R32F, gl.RED, cityCount, perOrigin, new Float32Array(cityCount * perOrigin));
+		const selectionTexture = createWebGl2FloatTexture2D(gl, gl.RGBA32F, gl.RGBA, cityCount, perOrigin, new Float32Array(cityCount * perOrigin * 4));
 		const selectionFramebuffer = createWebGl2FramebufferForTexture(gl, selectionTexture);
 		selectProgram = createWebGl2Program(
 			gl,
@@ -377,9 +377,11 @@ function runStaticTownSelectionWebGl2(
 		const overlapCandidates = new Uint32Array(cityCount * stride);
 		const overlapCandidateCounts = new Uint32Array(cityCount);
 		for (let i = 0; i < cityCount; i += 1) {
-			overlapCandidateCounts[i] = Math.round(selectionData[(stride * cityCount + i) * 4 + 0] ?? 0);
+			const countIdx = (i * perOrigin + stride) * 4 + 0;
+			overlapCandidateCounts[i] = Math.round(selectionData[countIdx] ?? 0);
 			for (let k = 0; k < stride; k += 1) {
-				overlapCandidates[i * stride + k] = Math.round(selectionData[(k * cityCount + i) * 4 + 0] ?? 0);
+				const candidateIdx = (i * perOrigin + k) * 4 + 0;
+				overlapCandidates[i * stride + k] = Math.round(selectionData[candidateIdx] ?? 0);
 			}
 		}
 
