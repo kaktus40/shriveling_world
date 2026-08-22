@@ -2,7 +2,6 @@ uniform sampler2D u_depthList;
 uniform int u_sectorCount;
 uniform int u_depthLimit;
 uniform int u_maxNeighbors;
-uniform int u_stride;
 
 out float outValue;
 

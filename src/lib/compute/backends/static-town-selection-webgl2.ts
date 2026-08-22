@@ -355,8 +355,7 @@ function runStaticTownSelectionWebGl2(
 		const uSelectSectorCount = gl.getUniformLocation(selectProgram, 'u_sectorCount');
 		const uSelectDepthLimit = gl.getUniformLocation(selectProgram, 'u_depthLimit');
 		const uMaxNeighbors = gl.getUniformLocation(selectProgram, 'u_maxNeighbors');
-		const uStride = gl.getUniformLocation(selectProgram, 'u_stride');
-		if (!uDepthList || !uSelectSectorCount || !uSelectDepthLimit || !uMaxNeighbors || !uStride) {
+		if (!uDepthList || !uSelectSectorCount || !uSelectDepthLimit || !uMaxNeighbors) {
 			throw new Error('WebGL2: missing static-town selection uniforms');
 		}
 		gl.useProgram(selectProgram);
@@ -366,7 +365,6 @@ function runStaticTownSelectionWebGl2(
 		gl.uniform1i(uSelectSectorCount, sectorCount);
 		gl.uniform1i(uSelectDepthLimit, depthLimit);
 		gl.uniform1i(uMaxNeighbors, maxNeighbors);
-		gl.uniform1i(uStride, stride);
 
 		gl.bindFramebuffer(gl.FRAMEBUFFER, selectionFramebuffer);
 		gl.viewport(0, 0, cityCount, perOrigin);
