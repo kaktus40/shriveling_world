@@ -372,6 +372,7 @@ function runStaticTownSelectionWebGl2(
 		gl.drawArrays(gl.TRIANGLES, 0, 6);
 		gl.bindVertexArray(null);
 		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+		gl.useProgram(null);
 
 		const selectionData = readBackWebGl2Float32Texture(gl, selectionFramebuffer, 0, cityCount, perOrigin);
 		const overlapCandidates = new Uint32Array(cityCount * stride);
@@ -403,9 +404,5 @@ function runStaticTownSelectionWebGl2(
 		gl.deleteProgram(sectorProgram);
 		gl.deleteProgram(reduceProgram);
 		gl.deleteProgram(selectProgram);
-		gl.useProgram(savedProgram as WebGLProgram | null);
-		gl.bindVertexArray(savedVertexArray as WebGLVertexArrayObject | null);
-		gl.bindFramebuffer(gl.FRAMEBUFFER, savedFramebuffer as WebGLFramebuffer | null);
-		if (savedViewport) gl.viewport(savedViewport[0], savedViewport[1], savedViewport[2], savedViewport[3]);
 	}
 }
