@@ -129,38 +129,10 @@ export interface QueryResult {
 // Pointer / picking types.
 // ---------------------------------------------------------------------------
 
-/** Type of Babylon.js mesh that was picked. */
-export type MeshType = 'city' | 'cone' | 'curve' | 'country' | null;
-
-/** Coordinates of a pointer event in normalized device coordinates. */
-export interface PointerCoordinates {
+/** Payload for pointer events forwarded to the shell UI. */
+export interface PointerEventPayload {
 	readonly x: number;
 	readonly y: number;
-}
-
-/** World-space position of the picked point. */
-export interface WorldPosition {
-	readonly x: number;
-	readonly y: number;
-	readonly z: number;
-}
-
-/** Payload for pointer move events. */
-export interface PointerMoveEvent {
-	readonly x: number;
-	readonly y: number;
-	readonly meshType: MeshType;
-	readonly cityIndex: number | null;
-	readonly worldPosition: WorldPosition | null;
-}
-
-/** Payload for pointer down events. */
-export interface PointerDownEvent {
-	readonly x: number;
-	readonly y: number;
-	readonly meshType: MeshType;
-	readonly cityIndex: number | null;
-	readonly worldPosition: WorldPosition | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -281,10 +253,10 @@ export interface PipelineHost {
 	// ---- pointer / picking -----------------------------------------------
 
 	/** Fired when the pointer moves over a mesh. */
-	readonly onPointerMove: (callback: (event: PointerMoveEvent) => void) => () => void;
+	readonly onPointerMove: (callback: (event: PointerEventPayload) => void) => () => void;
 
 	/** Fired when the pointer is pressed on a mesh. */
-	readonly onPointerDown: (callback: (event: PointerDownEvent) => void) => () => void;
+	readonly onPointerDown: (callback: (event: PointerEventPayload) => void) => () => void;
 
 	// ---- events ----------------------------------------------------------
 

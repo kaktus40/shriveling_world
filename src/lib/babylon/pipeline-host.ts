@@ -6,8 +6,7 @@ import type {
 	DatasetDescriptor,
 	QueryExpression,
 	QueryResult,
-	PointerMoveEvent,
-	PointerDownEvent,
+	PointerEventPayload,
 } from './pipeline-host-api';
 import type { ComputeReplayBoundary } from '$lib/compute/core';
 import type { PreparedAppDataset } from '$lib/application/app/dataset-loader';
@@ -38,8 +37,8 @@ export function initPipelineHost(init: PipelineHostInit): PipelineHost {
 	const replayBoundaryEmitter = createEventEmitter<ComputeReplayBoundary>();
 	const pipelineEventEmitter = createEventEmitter<{ readonly type: string; readonly pending: boolean }>();
 	const progressEmitter = createEventEmitter<LoadDataProgressEvent>();
-	const pointerMoveEmitter = createEventEmitter<PointerMoveEvent>();
-	const pointerDownEmitter = createEventEmitter<PointerDownEvent>();
+	const pointerMoveEmitter = createEventEmitter<PointerEventPayload>();
+	const pointerDownEmitter = createEventEmitter<PointerEventPayload>();
 
 	let dataset: PreparedAppDataset | null = null;
 	let currentProfile: 'webgl2' | 'webgpu' = initProfile;
@@ -275,11 +274,11 @@ export function initPipelineHost(init: PipelineHostInit): PipelineHost {
 			return { matchedCityIndexes: [], diagnostics: [] };
 		},
 
-		onPointerMove: (callback: (event: PointerMoveEvent) => void) => {
+		onPointerMove: (callback: (event: PointerEventPayload) => void) => {
 			return pointerMoveEmitter.on(callback);
 		},
 
-		onPointerDown: (callback: (event: PointerDownEvent) => void) => {
+		onPointerDown: (callback: (event: PointerEventPayload) => void) => {
 			return pointerDownEmitter.on(callback);
 		},
 

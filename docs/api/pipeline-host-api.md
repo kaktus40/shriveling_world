@@ -212,22 +212,26 @@ La requête de villes s’exécute sur les données chargées (y compris les CSV
 
 ```typescript
 host.onPointerMove((event) => {
-  console.log(event.meshType, event.cityIndex, event.worldPosition);
+  const pickInfo = scene.pick(event.x, event.y);
+  if (pickInfo?.hit) {
+    console.log('Picked mesh:', pickInfo.pickedMesh?.name);
+  }
 });
 
 host.onPointerDown((event) => {
-  if (event.meshType === 'city') {
-    console.log('City picked:', event.cityIndex);
+  const pickInfo = scene.pick(event.x, event.y);
+  if (pickInfo?.hit) {
+    console.log('Clicked mesh:', pickInfo.pickedMesh?.name);
   }
 });
 ```
 
 | Événement | Payload | Signification |
 |-----------|---------|---------------|
-| `onPointerMove` | `{ x, y, meshType, cityIndex, worldPosition }` | Souris déplacée sur un mesh |
-| `onPointerDown` | `{ x, y, meshType, cityIndex, worldPosition }` | Clic sur un mesh |
+| `onPointerMove` | `{ x, y }` | Souris déplacée (coordonnées canvas) |
+| `onPointerDown` | `{ x, y }` | Clic souris (coordonnées canvas) |
 
-`meshType` : `'city' | 'cone' | 'curve' | 'country' | null`
+Le shell UI est responsable du raycasting Babylon.js (`scene.pick(x, y)`) pour identifier le mesh sous le curseur.
 
 ## 7. Exemples
 
