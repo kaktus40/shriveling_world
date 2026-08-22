@@ -32,14 +32,10 @@ vec3 nedDown(float lon, float lat) {
 }
 
 void main() {
-	int cityCount = int(u_uniforms.x);
-	float radius = u_uniforms.y;
+	int cityIndex = int(gl_FragCoord.x);
+	int row = int(gl_FragCoord.y);
 
-	int texelIndex = int(gl_FragCoord.x);
-	int cityIndex = texelIndex / 4;
-	int row = texelIndex - cityIndex * 4;
-
-	if (cityIndex >= cityCount) discard;
+	if (cityIndex >= int(u_uniforms.x)) discard;
 
 	vec2 city = readCityLonLat(cityIndex);
 

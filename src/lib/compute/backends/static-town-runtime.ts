@@ -169,8 +169,8 @@ export function computeStaticTownPrecomputeWithWebGl2(
 		cityLonLat[city.cityIndex * 4 + 1] = city.latitudeRadians;
 	}
 	const cityLonLatTexture = createWebGl2FloatTexture2D(gl, gl.RGBA32F, gl.RGBA, cityCount, 1, cityLonLat);
-	const texWidth = cityCount * 4;
-	const outputTexture = createWebGl2FloatTexture2D(gl, gl.RGBA32F, gl.RGBA, texWidth, 1, new Float32Array(texWidth * 4));
+	const matrixRows = 4;
+	const outputTexture = createWebGl2FloatTexture2D(gl, gl.RGBA32F, gl.RGBA, cityCount, matrixRows, new Float32Array(cityCount * matrixRows * 4));
 	const framebuffer = createWebGl2FramebufferForTexture(gl, outputTexture);
 	const program = createWebGl2Program(gl, WEBGL2_FULLSCREEN_VERTEX_SHADER_SOURCE, composeWebGl2FragmentShaderSource(stripWebGl2VersionDirective(staticTownWebGl2MatricesFragSource)));
 	const quadBuffer = createWebGl2FullscreenQuadBuffer(gl);
@@ -180,7 +180,7 @@ export function computeStaticTownPrecomputeWithWebGl2(
 	const uniforms = gl.getUniformLocation(program, 'u_uniforms');
 	const cityLonLatLocation = gl.getUniformLocation(program, 'u_cityLonLat');
 	if (!uniforms || !cityLonLatLocation) throw new Error('WebGL2: missing static-town uniforms');
-	gl.uniform4f(uniforms, cityCount, STATIC_TOWN_EARTH_RADIUS_METERS, sectorCount, 0);
+	gl.uniform4f(uniforms, cityCount, STATIC_TOWN_EARTH_RADIUS_METERS, sectorCount, matrixRows);
 	gl.activeTexture(gl.TEXTURE0);
 	gl.bindTexture(gl.TEXTURE_2D, cityLonLatTexture);
 	gl.uniform1i(cityLonLatLocation, 0);
@@ -191,12 +191,12 @@ export function computeStaticTownPrecomputeWithWebGl2(
 	gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
 
 	gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
-	gl.viewport(0, 0, texWidth, 1);
+	gl.viewport(0, 0, cityCount, matrixRows);
 	gl.drawArrays(gl.TRIANGLES, 0, 6);
 	gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 	console.log('[SNIFFER] staticTown WebGL2: matrices draw DONE');
 
-	const gpuMatrices = readBackWebGl2Float32Texture(gl, framebuffer, 0, texWidth, 1);
+	const gpuMatrices = readBackWebGl2Float32Texture(gl, framebuffer, 0, cityCount, matrixRows);
 
 	gl.bindVertexArray(null);
 	gl.deleteTexture(cityLonLatTexture);
