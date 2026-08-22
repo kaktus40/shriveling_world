@@ -2,7 +2,7 @@ import type { AppDatasetKey } from './dataset-loader';
 import type { AppReplayCoordinator } from './replay';
 import type { AppRuntimeProfile } from '../runtime';
 import type { AppProjectionMode, ProjectionSettings } from './projection';
-import type { FinalConeRestrictionMode } from '$lib/domain/precompute';
+import type { FinalConeRestrictionMode } from '$lib/domain/topology';
 
 /** Mutable app shell state updated by the event controller. */
 export interface AppEventControllerState {

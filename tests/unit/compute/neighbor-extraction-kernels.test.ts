@@ -3,8 +3,8 @@ import neighborExtractionWebGpuSource from '$lib/compute/kernels/neighbor-extrac
 import neighborExtractionWebGl2Source from '$lib/compute/kernels/neighbor-extraction/webgl2.vert?raw';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { computeScientificTimeline, ingestDataset, mergeScientificDatasetFiles, prepareDataset, type SourceFile } from '$lib/domain/data';
-import { AZIMUTH_CELL_COUNT } from '$lib/domain/precompute';
+import { computeScientificTimeline, ingestDataset, mergeScientificDatasetFiles, prepareDataset, type SourceFile } from '$lib/domain/dataset';
+import { AZIMUTH_CELL_COUNT } from '$lib/domain/topology';
 import { selectOverlapCandidateIndexes } from '../../helpers/static-town-selection';
 
 const fixtureDir = join(process.cwd(), 'tests/fixtures/scientific-historical');

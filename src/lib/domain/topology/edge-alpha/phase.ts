@@ -1,5 +1,5 @@
-import type { ScientificDatasetTimeline } from '../data';
-import type { AnnualConeSamples } from './types';
+import type { ScientificDatasetTimeline } from '../../dataset';
+import type { AnnualConeSamples } from '../types';
 import {
 	AZIMUTH_CELL_COUNT,
 	unpackYearBegin,
@@ -7,7 +7,7 @@ import {
 	type EdgeAlphaAtlas,
 	type EdgeAlphaPhaseOutput,
 	type ModeDenseIndexTable,
-} from './edge-alpha-atlas';
+} from './atlas';
 
 const RADIANS_PER_CELL = (0.01 * Math.PI) / 180;
 

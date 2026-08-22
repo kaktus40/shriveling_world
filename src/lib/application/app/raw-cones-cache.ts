@@ -1,4 +1,4 @@
-import type { RawConePrecompute } from '$lib/domain/precompute';
+import type { RawConePrecompute } from '$lib/domain/topology';
 
 type TaskScheduler = (task: () => void) => void;
 type CacheCompute<T> = (year: number) => Promise<T>;

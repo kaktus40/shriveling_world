@@ -1,7 +1,7 @@
-import type { PreparedDataset, ScientificDatasetTimeline, MergedScientificDataset } from '$lib/domain/data';
-import type { DynamicTownPrecompute, StaticTownPrecompute } from '$lib/domain/precompute';
-import { collectAnnualTransportEdges } from '$lib/domain/precompute';
-import { computePairDistanceAndAzimuthFromMatrices } from '$lib/domain/precompute/static-town-pair-metrics';
+import type { PreparedDataset, ScientificDatasetTimeline, MergedScientificDataset } from '$lib/domain/dataset';
+import type { DynamicTownPrecompute, StaticTownPrecompute } from '$lib/domain/topology';
+import { collectAnnualTransportEdges } from '$lib/domain/topology';
+import { computePairDistanceAndAzimuthFromMatrices } from '$lib/domain/topology/static-town/pair-metrics';
 
 interface ScientificLinkCandidate {
 	readonly destinationIndex: number;

@@ -14,8 +14,8 @@
 		createCurveLayerController,
 	} from '$lib/application/app';
 	import { projectAppGeographicPoint } from '$lib/application/app/projection';
-	import type { PreparedDataset } from '$lib/domain/data';
-	import type { CountryRenderPreGeometry } from '$lib/domain/geojson';
+	import type { PreparedDataset } from '$lib/domain/dataset';
+	import type { CountryRenderPreGeometry } from '$lib/domain/geography';
 	import type { CountryComputeKernel } from '$lib/compute/backends/compute-backend';
 	import { WebGpuComputeBackend } from '$lib/compute/backends/webgpu-backend';
 	import { WebGl2ComputeBackend } from '$lib/compute/backends/webgl2-backend';
@@ -28,13 +28,13 @@
 	import { WebGpuCurveComputeBackend, WebGl2CurveComputeBackend } from '$lib/compute/backends/curve-compute-backend';
 	import type { ComputeReplayBoundary } from '$lib/compute/core';
 	import { coneSettings } from '$lib/application/app/cone-settings';
-import { prepareDatasetContext, type DatasetComputeContext } from '$lib/domain/pipeline';
+import { prepareDatasetContext, type DatasetComputeContext } from '$lib/domain/cones';
 import { citySettings } from '$lib/application/app/city-settings';
 import { createPipelineEventStore } from '$lib/application/app/pipeline-event-store';
 import { setPipelineEventBus } from '$lib/application/app/cone-finalization';
 	import { countrySettings } from '$lib/application/app/country-settings';
 	import { curveSettings } from '$lib/application/app/curve-settings';
-	import type { PreparedDatasetWithTimeline } from '$lib/domain/data';
+	import type { PreparedDatasetWithTimeline } from '$lib/domain/dataset';
 	type BabylonEngine = import('@babylonjs/core/Engines/abstractEngine').AbstractEngine;
 	type BabylonScene = import('@babylonjs/core/scene').Scene;
 

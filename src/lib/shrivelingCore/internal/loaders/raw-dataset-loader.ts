@@ -1,5 +1,5 @@
-import { prepareBoundaryPrecompute } from '$lib/domain/geojson/precompute';
-import { pointInRing } from '$lib/domain/geojson/geometry';
+import { prepareBoundaryPrecompute } from '$lib/domain/geography/precompute';
+import { pointInRing } from '$lib/domain/geography/geometry';
 import {
 	identifyScientificDatasetFiles,
 	mergeScientificDatasetFiles,
@@ -10,7 +10,7 @@ import {
 	type SourceEdgeRecord,
 	type MergedScientificDataset,
 	type ScientificDatasetTimeline,
-} from '$lib/domain/data';
+} from '$lib/domain/dataset';
 import type { PreparedAppDataset } from '$lib/application/app/dataset-loader';
 import type { LoadDataProgressEvent } from '$lib/shrivelingCore/pipeline-host-api';
 import type GeoJSON from 'geojson';

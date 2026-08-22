@@ -1,5 +1,5 @@
-import type { AnnualConeSamples } from './types';
-import { buildCityLinkRanges } from './origin-link-buffers';
+import type { AnnualConeSamples } from '../types';
+import { buildCityLinkRanges } from '../origin-link-buffers';
 
 const TWO_PI = Math.PI * 2;
 export const TWO_PI_F32 = Math.fround(TWO_PI);

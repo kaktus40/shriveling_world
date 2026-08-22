@@ -1,11 +1,11 @@
 // Browser-only: requires Vite ?raw imports for WGSL/GLSL shader sources.
 import pairwiseTableWebGpuShaderSource from '$lib/compute/kernels/pairwise-table/webgpu.wgsl?raw';
 import pairwiseTableWebGl2FragmentSource from '$lib/compute/kernels/pairwise-table/webgl2.vert?raw';
-import type { PreparedDataset } from '$lib/domain/data';
+import type { PreparedDataset } from '$lib/domain/dataset';
 import {
 	AZIMUTH_CELL_COUNT,
 	buildModeDenseIndexTable,
-} from '$lib/domain/precompute';
+} from '$lib/domain/topology';
 import {
 	composeWebGl2FragmentShaderSource,
 	composeWebGl2ShaderSourceWithVersion,
@@ -250,7 +250,7 @@ export function computePairwiseTableWithWebGl2(
 	}
 }
 
-export function buildPairwiseTableModes(preparedDataset: PreparedDataset & { scientificDataset?: import('$lib/domain/data').MergedScientificDataset }): import('$lib/domain/precompute').ModeDenseIndexTable {
+export function buildPairwiseTableModes(preparedDataset: PreparedDataset & { scientificDataset?: import('$lib/domain/dataset').MergedScientificDataset }): import('$lib/domain/topology').ModeDenseIndexTable {
 	const dataset = preparedDataset.scientificDataset;
 	if (!dataset) {
 		return { denseIndexByCode: new Map(), codeByDenseIndex: [], modeCount: 0, terrestrialModeBits: 0 };

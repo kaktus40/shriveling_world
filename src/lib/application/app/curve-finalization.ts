@@ -1,5 +1,5 @@
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
-import type { PreparedDatasetWithTimeline } from '$lib/domain/data';
+import type { PreparedDatasetWithTimeline } from '$lib/domain/dataset';
 import type { AppProjectionMode, ProjectionSettings } from './projection';
 import type { CurveSettings } from './curve-settings';
 

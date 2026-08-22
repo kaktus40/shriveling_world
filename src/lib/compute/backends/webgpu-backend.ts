@@ -103,7 +103,7 @@ export class WebGpuComputeBackend implements CountryComputeKernel {
 
 	// ── CountryComputeKernel implementation ────────────────────────────────
 
-	prepare(geometries: readonly import('$lib/domain/geojson').CountryRenderPreGeometry[]): WebGpuCountryContext | null {
+	prepare(geometries: readonly import('$lib/domain/geography').CountryRenderPreGeometry[]): WebGpuCountryContext | null {
 		const vertexPayload = buildCountryVertexPayload(geometries);
 		if (vertexPayload.length === 0) {
 			return null;

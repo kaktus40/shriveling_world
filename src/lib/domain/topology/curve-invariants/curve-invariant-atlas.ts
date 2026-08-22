@@ -1,4 +1,4 @@
-import type { MergedScientificDataset, PreparedDataset } from '$lib/domain/data';
+import type { MergedScientificDataset, PreparedDataset } from '$lib/domain/dataset';
 import type { PairwiseTablePayload } from '$lib/compute/backends/pairwise-table-runtime';
 import { sphericalToCartesian } from '$lib/compute/shared/geo';
 

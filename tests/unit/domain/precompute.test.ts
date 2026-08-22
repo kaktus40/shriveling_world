@@ -6,16 +6,16 @@ import {
 	prepareDataset,
 	type ScientificDatasetTimeline,
 	type SourceFile,
-} from '$lib/domain/data';
+} from '$lib/domain/dataset';
 import {
 	computeDynamicTownPrecompute,
 	buildAnnualConeLinks,
 	buildAnnualSamples,
 	buildAnnualCurveEntryForPreparedDataset,
-} from '$lib/domain/precompute';
+} from '$lib/domain/topology';
 import { sphericalToCartesian } from '$lib/compute/shared/geo';
 import { EARTH_RADIUS_METERS } from '$lib/compute/shared/constants';
-import { computePairDistanceAndAzimuthFromMatrices } from '$lib/domain/precompute/static-town-pair-metrics';
+import { computePairDistanceAndAzimuthFromMatrices } from '$lib/domain/topology/static-town/pair-metrics';
 import { computeScientificDynamicTownPrecomputeForYearCpu } from '../../helpers/scientific-dynamic-town-fixture';
 import { computeStaticTownPrecomputeOracle } from '../../helpers/static-town-oracle';
 import { selectOverlapCandidates } from '../../helpers/static-town-selection';

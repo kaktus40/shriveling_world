@@ -11,7 +11,7 @@ import type { AppProjectionMode, ProjectionSettings } from '$lib/application/app
 import type { CountrySettings } from '$lib/application/app/country-settings';
 import type { CitySettings } from '$lib/application/app/city-settings';
 import type { CurveSettings } from '$lib/application/app/curve-settings';
-import type { FinalConeRestrictionMode } from '$lib/domain/precompute';
+import type { FinalConeRestrictionMode } from '$lib/domain/topology';
 import type { ConeGpuEngine } from '$lib/compute/backends/cone-compute-backend';
 import type { CurveComputeKernel } from '$lib/compute/backends/curve-compute-backend';
 import type { PersistentLayerController } from '$lib/application/app/persistent-layers';

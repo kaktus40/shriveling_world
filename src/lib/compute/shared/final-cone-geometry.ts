@@ -1,4 +1,4 @@
-import type { StaticTownPrecompute } from '$lib/domain/precompute';
+import type { StaticTownPrecompute } from '$lib/domain/topology';
 import { EARTH_RADIUS_METERS } from './constants';
 import { projectionModeToIndex } from './final-country-geometry';
 import {

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { mergeScientificDatasetFiles, prepareDataset, ingestDataset } from '$lib/domain/data';
+import { mergeScientificDatasetFiles, prepareDataset, ingestDataset } from '$lib/domain/dataset';
 import { computeStaticTownPrecomputeOracle } from '../../helpers/static-town-oracle';
-import { computePairDistanceAndAzimuthFromMatrices } from '$lib/domain/precompute/static-town-pair-metrics';
-import { buildCurveInvariantAtlas, type CurveInvariantAtlas } from '$lib/domain/precompute/curve-invariant-atlas';
+import { computePairDistanceAndAzimuthFromMatrices } from '$lib/domain/topology/static-town/pair-metrics';
+import { buildCurveInvariantAtlas, type CurveInvariantAtlas } from '$lib/domain/topology/curve-invariants/curve-invariant-atlas';
 import type { PairwiseTablePayload } from '$lib/compute/backends/pairwise-table-runtime';
 import { sphericalToCartesian } from '$lib/compute/shared/geo';
 

@@ -2,12 +2,12 @@ import {
     buildDynamicTownTopology,
     type StaticTownPrecompute,
     type DynamicTownTopology,
-} from '$lib/domain/precompute';
-import type { ConePreparedDataset } from '$lib/pipeline/cone/types';
+} from '$lib/domain/topology';
+import type { ConePreparedDataset } from '$lib/domain/cones/types';
 import type { ConeGpuEngine } from '$lib/compute/backends/cone-compute-backend';
 import type { TopologySignature, DatasetComputeContext } from './types';
-import { computeTpays } from './tpays-pipeline';
-import { computeGpuAlphaChain } from './gpu-alpha-pipeline';
+import { computeTpays } from '../topology/static-town/tpays';
+import { computeGpuAlphaChain } from './gpu-alpha';
 
 export function buildTopologySignature(
     preparedDataset: ConePreparedDataset,

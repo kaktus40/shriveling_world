@@ -13,13 +13,13 @@ import {
 	type SourceCityRecord,
 	type SourceEdgeRecord,
 	type SourceFile,
-} from '$lib/domain/data';
+} from '$lib/domain/dataset';
 import {
 	prepareBoundaryPrecompute,
 	pointInRing,
 	type BoundaryPrecomputeOptions,
 	type CountryRenderPreGeometry,
-} from '$lib/domain/geojson';
+} from '$lib/domain/geography';
 import { parseCsv, toFiniteNumber } from './csv';
 
 /** Dataset archive name used by the bundled World_1M app option. */

@@ -3,7 +3,7 @@ import finalCurvesWebGl2Source from '$lib/compute/kernels/final-curves/webgl2.ve
 import finalCurvesWebGpuSource from '$lib/compute/kernels/final-curves/webgpu.wgsl?raw';
 import { buildCurveUniformBlock } from '$lib/compute/shared/final-curve-geometry';
 import { WebGpuCurveComputeBackend } from '$lib/compute/backends/curve-compute-backend';
-import { ingestDataset, prepareDataset } from '$lib/domain/data';
+import { ingestDataset, prepareDataset } from '$lib/domain/dataset';
 import {
 	clampPointsPerCurve,
 	computeCurveOutputByteLength,

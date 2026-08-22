@@ -1,8 +1,8 @@
-import type { PreparedDataset } from '../../src/lib/domain/data/index';
-import { selectOverlapCandidateIndexes } from '../../src/lib/domain/precompute/static-town-selection';
-import { buildNeighborCandidateDataFromMatrices } from '../../src/lib/domain/precompute/static-town-pair-metrics';
-import { computeConeLengthMeters } from '../../src/lib/domain/precompute/static-town-assembly';
-import type { StaticTownPrecompute, StaticTownPrecomputeOptions } from '../../src/lib/domain/precompute/types';
+import type { PreparedDataset } from '../../src/lib/domain/dataset/index';
+import { selectOverlapCandidateIndexes } from '../../src/lib/domain/topology/static-town/selection';
+import { buildNeighborCandidateDataFromMatrices } from '../../src/lib/domain/topology/static-town/pair-metrics';
+import { computeConeLengthMeters } from '../../src/lib/domain/topology/static-town/assembly';
+import type { StaticTownPrecompute, StaticTownPrecomputeOptions } from '../../src/lib/domain/topology/types';
 
 const TWO_PI = Math.PI * 2;
 const EARTH_RADIUS_METERS = 6_371_000;

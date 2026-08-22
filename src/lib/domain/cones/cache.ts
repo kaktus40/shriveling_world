@@ -1,14 +1,14 @@
 import { createAnnualCache, type AnnualCache } from '$lib/application/app/annual-cache';
 import { createRawConesCache, type RawConesCache } from '$lib/application/app/raw-cones-cache';
 import type { ConeGpuFusedConesOutput } from '$lib/compute/backends/cone-compute-backend';
-import type { AnnualCurveCacheEntry, DynamicTownPrecompute, AnnualSamples } from '$lib/domain/precompute';
+import type { AnnualCurveCacheEntry, DynamicTownPrecompute, AnnualSamples } from '$lib/domain/topology';
 import type { ConeGpuEngine } from '$lib/compute/backends/cone-compute-backend';
-import type { ConePreparedDataset } from '$lib/pipeline/cone/types';
+import type { ConePreparedDataset } from '$lib/domain/cones/types';
 import { MAX_CONE_LENGTH_METERS } from '$lib/compute/shared/constants';
-import { buildDynamicTownPrecomputeForYear, buildDynamicTownTopology, buildEdgeAlphaAtlas, buildModeAlphaTable, computeEdgeAlphaPhase, buildAnnualConeSamplesFromPhase, buildAnnualCurveSamplesForPreparedDataset, buildAnnualSamplesForPreparedDataset, type EdgeAlphaAtlas, type EdgeAlphaPhaseOutput, type ModeAlphaTable } from '$lib/domain/precompute';
-import type { StaticTownPrecompute } from '$lib/domain/precompute';
+import { buildDynamicTownPrecomputeForYear, buildDynamicTownTopology, buildEdgeAlphaAtlas, buildModeAlphaTable, computeEdgeAlphaPhase, buildAnnualConeSamplesFromPhase, buildAnnualCurveSamplesForPreparedDataset, buildAnnualSamplesForPreparedDataset, type EdgeAlphaAtlas, type EdgeAlphaPhaseOutput, type ModeAlphaTable } from '$lib/domain/topology';
+import type { StaticTownPrecompute } from '$lib/domain/topology';
 import type { GpuResidentAlphaChain } from '$lib/compute/backends/edge-alpha-phase-runtime';
-import { buildAnnualCurveEntryForPreparedDataset } from '$lib/domain/precompute';
+import { buildAnnualCurveEntryForPreparedDataset } from '$lib/domain/topology';
 import type { DatasetComputeContext } from './types';
 
 export function computeSlidingWindow(allYears: readonly number[], centerYear: number, windowSize: number): number[] {
@@ -126,7 +126,7 @@ export class AnnualCacheManager {
 
         if (!merged || timeline.years.length === 0) {
             this.annualEdgeSamples = createAnnualCache<AnnualSamples>(async (year: number) => {
-                const yearlySamples = await import('$lib/domain/precompute').then(m =>
+                const yearlySamples = await import('$lib/domain/topology').then(m =>
                     m.buildAnnualSamplesForPreparedDataset(preparedDataset, staticTown, year)
                 );
                 return yearlySamples ?? EMPTY_ANNUAL_EDGE_SAMPLES;

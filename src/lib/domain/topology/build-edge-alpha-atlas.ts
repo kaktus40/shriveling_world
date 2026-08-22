@@ -1,6 +1,6 @@
-import type { MergedScientificDataset, PreparedDataset, ScientificDatasetTimeline } from '../data';
+import type { MergedScientificDataset, PreparedDataset, ScientificDatasetTimeline } from '../dataset';
 import type { PairwiseTablePayload } from '$lib/compute/backends/pairwise-table-runtime';
-import { azimuthToBits, packYears, type EdgeAlphaAtlas, type ModeDenseIndexTable } from './edge-alpha-atlas';
+import { azimuthToBits, packYears, type EdgeAlphaAtlas, type ModeDenseIndexTable } from './edge-alpha/atlas';
 
 interface AtlasEdgeEntry {
 	readonly origin: number;

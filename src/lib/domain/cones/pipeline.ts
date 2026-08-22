@@ -3,7 +3,7 @@ import { encodeFinalConeRestrictionMode } from '$lib/compute/shared/final-cone-r
 import type { ConeGpuEngine, ConeGpuFusedConesOutput } from '$lib/compute/backends/cone-compute-backend';
 import type { CombinedRawFinalInputUniforms } from '$lib/compute/shared/final-cone-geometry';
 import type { ConePipelineInput, ConePipelineOutput, ConePipeline } from './types';
-import { AnnualCacheManager, type DatasetComputeContext } from '$lib/domain/pipeline';
+import { AnnualCacheManager, type DatasetComputeContext } from '$lib/domain/cones';
 import { PipelineEventBus } from '$lib/application/app/pipeline-event-bus';
 
 // ── GPU geometry computation (T3: unified final-cones path) ───────────────

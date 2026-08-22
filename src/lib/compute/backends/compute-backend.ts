@@ -1,4 +1,4 @@
-import type { CountryRenderPreGeometry } from '$lib/domain/geojson';
+import type { CountryRenderPreGeometry } from '$lib/domain/geography';
 import type { ProjectionSettings } from '$lib/application/app/projection';
 import type { BindableBuffer } from './types';
 import type { FinalCountriesContractInput } from '../shared/final-country-geometry';

@@ -1,7 +1,7 @@
-import type { PreparedDataset, ScientificDatasetTimeline } from '../data';
-import type { AnnualDynamicTownPrecompute, DynamicTownPrecompute, StaticTownPrecompute } from './types';
-import { computePairDistanceAndAzimuthFromMatrices } from './static-town-pair-metrics';
-import { buildCityLinkRanges } from './origin-link-buffers';
+import type { PreparedDataset, ScientificDatasetTimeline } from '../../dataset';
+import type { AnnualDynamicTownPrecompute, DynamicTownPrecompute, StaticTownPrecompute } from '../types';
+import { computePairDistanceAndAzimuthFromMatrices } from '../static-town/pair-metrics';
+import { buildCityLinkRanges } from '../origin-link-buffers';
 
 function readPairAzimuth(staticTown: StaticTownPrecompute, originCityIndex: number, destinationCityIndex: number): number {
 	return computePairDistanceAndAzimuthFromMatrices(staticTown.cityNed2EcefMatrices, originCityIndex, destinationCityIndex).forwardAzimuthRadians;

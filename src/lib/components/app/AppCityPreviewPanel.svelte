@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { PreparedDataset } from '$lib/domain/data';
+	import type { PreparedDataset } from '$lib/domain/dataset';
 
 	export let dataset: PreparedDataset | null = null;
 </script>

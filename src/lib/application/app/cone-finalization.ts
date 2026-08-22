@@ -1,5 +1,5 @@
-import type { PreparedDatasetWithTimeline } from '$lib/domain/data';
-import type { FinalConeRestrictionMode } from '$lib/domain/precompute';
+import type { PreparedDatasetWithTimeline } from '$lib/domain/dataset';
+import type { FinalConeRestrictionMode } from '$lib/domain/topology';
 import type { ConeGpuEngine } from '$lib/compute/backends/cone-compute-backend';
 import type { BindableBuffer } from '$lib/compute/backends/types';
 import type { AppProjectionMode, ProjectionSettings } from './projection';
@@ -11,8 +11,8 @@ import { createConePipeline,
 	type ConePreparedDataset,
 	type ConePipelineInput,
 	type ConePipeline,
-} from '$lib/pipeline/cone';
-import { prepareDatasetContext, type DatasetComputeContext } from '$lib/domain/pipeline';
+} from '$lib/domain/cones';
+import { prepareDatasetContext, type DatasetComputeContext } from '$lib/domain/cones';
 import { PipelineEventBus } from './pipeline-event-bus';
 
 // ── Singleton pipeline instance ─────────────────────────────────────────────

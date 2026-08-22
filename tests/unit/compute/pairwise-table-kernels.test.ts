@@ -5,13 +5,13 @@ import {
 	AZIMUTH_CELL_COUNT,
 	azimuthToBits,
 	buildEdgeAlphaAtlas,
-} from '$lib/domain/precompute';
+} from '$lib/domain/topology';
 import { PAIRWISE_TABLE_WEBGPU_WORKGROUP_SIZE } from '$lib/compute/shared';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { computeScientificTimeline, ingestDataset, mergeScientificDatasetFiles, prepareDataset, type SourceFile } from '$lib/domain/data';
+import { computeScientificTimeline, ingestDataset, mergeScientificDatasetFiles, prepareDataset, type SourceFile } from '$lib/domain/dataset';
 import { computeStaticTownPrecomputeOracle } from '../../helpers/static-town-oracle';
-import { computePairDistanceAndAzimuthFromMatrices } from '$lib/domain/precompute/static-town-pair-metrics';
+import { computePairDistanceAndAzimuthFromMatrices } from '$lib/domain/topology/static-town/pair-metrics';
 
 const fixtureDir = join(process.cwd(), 'tests/fixtures/scientific-historical');
 

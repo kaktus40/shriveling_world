@@ -7,7 +7,7 @@ import {
 	mergeScientificDatasetFiles,
 	prepareDataset,
 	type SourceFile,
-} from '$lib/domain/data';
+} from '$lib/domain/dataset';
 import { computeScientificDynamicTownPrecomputeForYearCpu } from '../../helpers/scientific-dynamic-town-fixture';
 import { computeStaticTownPrecomputeOracle } from '../../helpers/static-town-oracle';
 

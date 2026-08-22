@@ -1,7 +1,7 @@
 import type {
 	ConeIntersectionReferencePrecompute,
 	FinalConeRestrictionMode,
-} from '$lib/domain/precompute';
+} from '$lib/domain/topology';
 
 export function ecefToUv(x: number, y: number, z: number): [number, number] {
 	const radius = Math.hypot(x, y, z);

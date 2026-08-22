@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { computeFusedConesReference, buildNeighborsByCity, type FusedConesReferenceEdge } from '$lib/compute/reference/fused-cones-reference';
-import { computeTransportAlpha } from '$lib/domain/data/scientific-precompute-math';
+import { computeTransportAlpha } from '$lib/domain/dataset/scientific-precompute-math';
 
 const UNUSED_INDEX = 0xffffffff;
 

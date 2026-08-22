@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { ingestDataset, prepareDataset, type PreparedDataset, type PreparedDatasetWithTimeline, type ScientificDatasetTimeline } from '$lib/domain/data';
-import { createConePipeline, type ConePreparedDataset } from '$lib/pipeline/cone';
-import { prepareDatasetContext, type DatasetComputeContext } from '$lib/domain/pipeline';
+import { ingestDataset, prepareDataset, type PreparedDataset, type PreparedDatasetWithTimeline, type ScientificDatasetTimeline } from '$lib/domain/dataset';
+import { createConePipeline, type ConePreparedDataset } from '$lib/domain/cones';
+import { prepareDatasetContext, type DatasetComputeContext } from '$lib/domain/cones';
 import type { ConeGpuEngine, ConeGpuFusedConesOutput } from '$lib/compute/backends/cone-compute-backend';
 import type { CombinedRawFinalInputUniforms } from '$lib/compute/shared/final-cone-geometry';
-import type { StaticTownPrecompute } from '$lib/domain/precompute';
+import type { StaticTownPrecompute } from '$lib/domain/topology';
 
 function buildTimeline(years: readonly number[]): ScientificDatasetTimeline {
 	const yearlyData = new Map(years.map((year) => [year, {

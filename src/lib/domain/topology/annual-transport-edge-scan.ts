@@ -1,4 +1,4 @@
-import type { MergedScientificDataset, PreparedDataset, ScientificDatasetTimeline } from '../data';
+import type { MergedScientificDataset, PreparedDataset, ScientificDatasetTimeline } from '../dataset';
 
 export interface AnnualTransportEdgeSample {
 	readonly originCityIndex: number;

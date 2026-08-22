@@ -1,4 +1,4 @@
-import { CITY_NED2ECEF_MATRIX_STRIDE, CITY_PAIR_INVARIANT_STRIDE } from '$lib/domain/precompute';
+import { CITY_NED2ECEF_MATRIX_STRIDE, CITY_PAIR_INVARIANT_STRIDE } from '$lib/domain/topology';
 
 export const STATIC_TOWN_CURVE_CONTROL_STRIDE = 16;
 export const STATIC_TOWN_WEBGPU_WORKGROUP_SIZE = 64;

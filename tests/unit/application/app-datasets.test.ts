@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { deflate } from 'pako';
 import { loadAppDataset } from '$lib/application/app';
 import { WORLD_APP_DATASET_KEY } from '$lib/application/app/dataset-loader';
-import type { SourceFile } from '$lib/domain/data';
+import type { SourceFile } from '$lib/domain/dataset';
 
 describe('app datasets', () => {
 	it('prepares a bundled dataset for the app shell', async () => {

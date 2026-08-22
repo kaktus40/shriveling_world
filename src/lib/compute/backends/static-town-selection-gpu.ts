@@ -1,4 +1,4 @@
-import type { StaticTownPrecompute } from '$lib/domain/precompute';
+import type { StaticTownPrecompute } from '$lib/domain/topology';
 import type { PairwiseTablePayload } from './pairwise-table-runtime';
 
 const MAX_SECTORS = 36;

@@ -14,9 +14,9 @@ import {
 	type EdgeAlphaAtlas,
 	type EdgeAlphaPhaseOutput,
 	type ModeAlphaTable,
-} from '$lib/domain/precompute';
-import type { ScientificDatasetTimeline } from '$lib/domain/data';
-import type { ConePreparedDataset } from '$lib/pipeline/cone/types';
+} from '$lib/domain/topology';
+import type { ScientificDatasetTimeline } from '$lib/domain/dataset';
+import type { ConePreparedDataset } from '$lib/domain/cones/types';
 
 export interface GpuAlphaChainResult {
 	readonly atlas: EdgeAlphaAtlas;

@@ -18,7 +18,7 @@ export interface StaticTownPrecompute {
 	/** Pairwise table (azimuthBits + distanceRadians) computed once per dataset. Transient: consumed by curve/alpha atlases. */
 	readonly pairwiseTable?: import('$lib/compute/backends/pairwise-table-runtime').PairwiseTablePayload;
 	/** Dataset-invariant curve geometry for air/sea edges (distance + Bezier controls). */
-	readonly curveInvariantAtlas?: import('./curve-invariant-atlas').CurveInvariantAtlas;
+	readonly curveInvariantAtlas?: import('./curve-invariants/curve-invariant-atlas').CurveInvariantAtlas;
 }
 
 /** Annual dynamic-town dictionary keyed by year. */

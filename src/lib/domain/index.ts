@@ -1,3 +1,4 @@
-export * from './data';
-export * from './geojson';
-export * from './precompute';
+export * from './dataset';
+export * from './geography';
+export * from './topology';
+export * from './cones';

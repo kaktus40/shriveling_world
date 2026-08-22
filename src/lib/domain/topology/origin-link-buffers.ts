@@ -1,5 +1,5 @@
 import type { AnnualTransportEdgeSample } from './annual-transport-edge-scan';
-import { computePairDistanceAndAzimuthFromMatrices } from './static-town-pair-metrics';
+import { computePairDistanceAndAzimuthFromMatrices } from './static-town/pair-metrics';
 import type { StaticTownPrecompute } from './types';
 import type { AnnualSamples } from './types';
 

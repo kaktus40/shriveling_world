@@ -1,5 +1,5 @@
 import type { ConeGpuEngine } from '$lib/compute/backends/cone-compute-backend';
-import type { ConePreparedDataset } from '$lib/pipeline/cone/types';
+import type { ConePreparedDataset } from '$lib/domain/cones/types';
 
 export async function computeTpays(
     gpuEngine: ConeGpuEngine,

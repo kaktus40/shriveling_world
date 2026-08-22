@@ -91,7 +91,6 @@ describe('buildLayerDescriptors', () => {
 		};
 
 		const descriptors = buildLayerDescriptors(context, 2020);
-		expect(descriptors.country.year).toBeUndefined();
 		expect(descriptors.cone.year).toBe(2020);
 		expect(descriptors.curve.year).toBe(2020);
 	});

@@ -5,10 +5,10 @@ import {
 	AZIMUTH_CELL_COUNT,
 	azimuthToBits,
 	buildEdgeAlphaAtlas,
-} from '$lib/domain/precompute';
+} from '$lib/domain/topology';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { computeScientificTimeline, ingestDataset, mergeScientificDatasetFiles, prepareDataset, type SourceFile } from '$lib/domain/data';
+import { computeScientificTimeline, ingestDataset, mergeScientificDatasetFiles, prepareDataset, type SourceFile } from '$lib/domain/dataset';
 
 const fixtureDir = join(process.cwd(), 'tests/fixtures/scientific-historical');
 

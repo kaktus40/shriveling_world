@@ -7,9 +7,9 @@ import {
 	unpackYearEnd,
 	type EdgeAlphaAtlas,
 	type EdgeAlphaPhaseOutput,
-} from '$lib/domain/precompute/edge-alpha-atlas';
-import { buildModeAlphaTable, type ModeAlphaTable } from '$lib/domain/precompute/edge-alpha-phase';
-import type { ScientificDatasetTimeline } from '$lib/domain/data';
+} from '$lib/domain/topology/edge-alpha/atlas';
+import { buildModeAlphaTable, type ModeAlphaTable } from '$lib/domain/topology/edge-alpha/phase';
+import type { ScientificDatasetTimeline } from '$lib/domain/dataset';
 import {
 	composeWebGl2FragmentShaderSource,
 	composeWebGl2ShaderSourceWithVersion,

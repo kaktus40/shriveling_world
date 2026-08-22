@@ -23,10 +23,10 @@ import {
 	type SourceEdgeRecord,
 	type MergedScientificDataset,
 	type ScientificDatasetTimeline,
-} from '$lib/domain/data';
-import { prepareBoundaryPrecompute } from '$lib/domain/geojson/precompute';
-import type { BoundaryPrecompute } from '$lib/domain/geojson/types';
-import { pointInRing } from '$lib/domain/geojson/geometry';
+} from '$lib/domain/dataset';
+import { prepareBoundaryPrecompute } from '$lib/domain/geography/precompute';
+import type { BoundaryPrecompute } from '$lib/domain/geography/types';
+import { pointInRing } from '$lib/domain/geography/geometry';
 import type GeoJSON from 'geojson';
 
 type Listener<T> = (value: T) => void;

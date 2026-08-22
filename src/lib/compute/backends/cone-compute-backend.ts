@@ -1,7 +1,7 @@
 import type { CombinedRawFinalInputUniforms } from '../shared/final-cone-geometry';
-import type { AnnualConeSamples } from '$lib/domain/precompute';
-import type { DynamicTownPrecompute, StaticTownPrecompute } from '$lib/domain/precompute';
-import type { PreparedDataset } from '$lib/domain/data';
+import type { AnnualConeSamples } from '$lib/domain/topology';
+import type { DynamicTownPrecompute, StaticTownPrecompute } from '$lib/domain/topology';
+import type { PreparedDataset } from '$lib/domain/dataset';
 import type { BindableBuffer } from './types';
 import type { GpuResidentAlphaChain } from './edge-alpha-phase-runtime';
 

@@ -6,13 +6,13 @@ import {
 	buildModeAlphaTable,
 	buildAnnualConeSamplesFromPhase,
 	computeEdgeAlphaPhase,
-} from '$lib/domain/precompute';
+} from '$lib/domain/topology';
 import {
 	collectAnnualTransportEdges,
-} from '$lib/domain/precompute/annual-transport-edge-scan';
+} from '$lib/domain/topology/annual-transport-edge-scan';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { computeScientificTimeline, ingestDataset, mergeScientificDatasetFiles, prepareDataset, type SourceFile } from '$lib/domain/data';
+import { computeScientificTimeline, ingestDataset, mergeScientificDatasetFiles, prepareDataset, type SourceFile } from '$lib/domain/dataset';
 
 const fixtureDir = join(process.cwd(), 'tests/fixtures/scientific-historical');
 const CELL_RADIANS = (0.01 * Math.PI) / 180;

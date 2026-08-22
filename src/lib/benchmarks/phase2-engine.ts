@@ -6,14 +6,14 @@ import { packCityMatricesColumns } from '$lib/compute/shared/final-cone-geometry
 import { encodeFinalConeRestrictionMode } from '$lib/compute/shared/final-cone-restriction';
 import { APP_GLOBE_RADIUS } from '$lib/application/app/geometry';
 import { EARTH_RADIUS_METERS } from '$lib/compute/shared/constants';
-import { buildAnnualSamples, buildAnnualConeSamplesFromPhase, buildAnnualCurveSamplesForPreparedDataset, buildEdgeAlphaAtlas, buildModeAlphaTable, computeDynamicTownPrecompute, computeEdgeAlphaPhase, type AnnualSamples, type EdgeAlphaAtlas, type EdgeAlphaPhaseOutput, type ModeAlphaTable } from '$lib/domain/precompute';
-import { assembleStaticTownPrecompute } from '$lib/domain/precompute/static-town-assembly';
+import { buildAnnualSamples, buildAnnualConeSamplesFromPhase, buildAnnualCurveSamplesForPreparedDataset, buildEdgeAlphaAtlas, buildModeAlphaTable, computeDynamicTownPrecompute, computeEdgeAlphaPhase, type AnnualSamples, type EdgeAlphaAtlas, type EdgeAlphaPhaseOutput, type ModeAlphaTable } from '$lib/domain/topology';
+import { assembleStaticTownPrecompute } from '$lib/domain/topology/static-town/assembly';
 import { buildConeMeshDescriptors as buildConeMeshDescriptorsFloat32, buildNativeConeMeshDescriptors } from '$lib/application/app/cone-finalization';
 import { computeFusedConesReference, buildNeighborsByCity } from '$lib/compute/reference/fused-cones-reference';
-import { mergeScientificDatasetFiles, computeScientificTimeline, ingestDataset, prepareDataset, type PreparedDatasetWithTimeline } from '$lib/domain/data';
+import { mergeScientificDatasetFiles, computeScientificTimeline, ingestDataset, prepareDataset, type PreparedDatasetWithTimeline } from '$lib/domain/dataset';
 import * as helpers from '../../../tests/benchmarks/helpers/phase2-synthetic-cone';
 import { APP_DEFAULT_PROJECTION_SETTINGS } from '$lib/application/app/projection';
-import { computeGpuAlphaChain, computeGpuAlphaChainDirect, type GpuAlphaChainResult } from '$lib/domain/pipeline/gpu-alpha-pipeline';
+import { computeGpuAlphaChain, computeGpuAlphaChainDirect, type GpuAlphaChainResult } from '$lib/domain/cones/gpu-alpha';
 
 function buildStaticTownParityComparison(profile: string, gpu: any, cpu: any) {
     const origins = Math.min(gpu.overlapCandidateCounts.length, cpu.overlapCandidateCounts.length);

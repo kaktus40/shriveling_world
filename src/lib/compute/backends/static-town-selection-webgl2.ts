@@ -1,4 +1,4 @@
-import type { StaticTownPrecompute } from '$lib/domain/precompute';
+import type { StaticTownPrecompute } from '$lib/domain/topology';
 import type { PairwiseTablePayload } from './pairwise-table-runtime';
 import {
 	WEBGL2_FULLSCREEN_VERTEX_SHADER_SOURCE,

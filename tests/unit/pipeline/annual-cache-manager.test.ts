@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { AnnualCacheManager, computeSlidingWindow } from '$lib/domain/pipeline/annual-cache-manager';
+import { AnnualCacheManager, computeSlidingWindow } from '$lib/domain/cones/cache';
 import {
 	computeScientificTimeline,
 	ingestDataset,
 	mergeScientificDatasetFiles,
 	prepareDataset,
 	type SourceFile,
-} from '$lib/domain/data';
+} from '$lib/domain/dataset';
 import { computeStaticTownPrecomputeOracle } from '../../helpers/static-town-oracle';
-import type { AnnualConeSamples } from '$lib/domain/precompute';
-import type { ConePreparedDataset } from '$lib/pipeline/cone/types';
+import type { AnnualConeSamples } from '$lib/domain/topology';
+import type { ConePreparedDataset } from '$lib/domain/cones/types';
 import {
 	buildEdgeAlphaAtlas,
 	buildModeAlphaTable,
@@ -17,7 +17,7 @@ import {
 	buildAnnualCurveSamplesForPreparedDataset,
 	computeEdgeAlphaPhase,
 	buildAnnualSamplesForPreparedDataset,
-} from '$lib/domain/precompute';
+} from '$lib/domain/topology';
 
 function scientificDynamicFiles(): SourceFile[] {
 	return [

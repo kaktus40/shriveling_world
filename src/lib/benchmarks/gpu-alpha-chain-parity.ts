@@ -1,13 +1,13 @@
-import { mergeScientificDatasetFiles, computeScientificTimeline, ingestDataset, prepareDataset } from '$lib/domain/data';
-import { buildEdgeAlphaAtlas, buildModeAlphaTable, computeEdgeAlphaPhase } from '$lib/domain/precompute';
+import { mergeScientificDatasetFiles, computeScientificTimeline, ingestDataset, prepareDataset } from '$lib/domain/dataset';
+import { buildEdgeAlphaAtlas, buildModeAlphaTable, computeEdgeAlphaPhase } from '$lib/domain/topology';
 import {
 	prepareEdgeAlphaPhaseWebGpu,
 	runEdgeAlphaPhaseWebGpu,
 	disposeEdgeAlphaPhaseWebGpu,
 	type EdgeAlphaPhaseInputs,
 } from '$lib/compute/backends/edge-alpha-phase-runtime';
-import type { ModeAlphaTable, EdgeAlphaPhaseOutput } from '$lib/domain/precompute';
-import type { ConePreparedDataset } from '$lib/pipeline/cone/types';
+import type { ModeAlphaTable, EdgeAlphaPhaseOutput } from '$lib/domain/topology';
+import type { ConePreparedDataset } from '$lib/domain/cones/types';
 
 export interface GpuAlphaChainParityReport {
 	readonly status: 'success' | 'compute-unavailable' | 'error';

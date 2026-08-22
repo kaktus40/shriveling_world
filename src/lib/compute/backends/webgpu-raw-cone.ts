@@ -34,8 +34,8 @@ import {
 	type AnnualConeSamples,
 	type DynamicTownPrecompute,
 	type StaticTownPrecompute,
-} from '$lib/domain/precompute';
-import type { PreparedDataset } from '$lib/domain/data';
+} from '$lib/domain/topology';
+import type { PreparedDataset } from '$lib/domain/dataset';
 import { createStaticTownSelectionGpuRunner } from './static-town-selection-gpu';
 import { preparePairwiseTableWebGpu, runPairwiseTableWebGpu, disposePairwiseTableWebGpu } from './pairwise-table-runtime';
 import {

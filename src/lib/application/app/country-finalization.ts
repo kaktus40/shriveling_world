@@ -1,4 +1,4 @@
-import type { CountryRenderPreGeometry } from '$lib/domain/geojson';
+import type { CountryRenderPreGeometry } from '$lib/domain/geography';
 import type { AppProjectionMode, ProjectionSettings } from './projection';
 import {
 	finalizeCountryGeometry,

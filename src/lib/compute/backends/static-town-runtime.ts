@@ -2,9 +2,9 @@
 // Deno contexts should use WebGpuRawConeEngine.computeStaticTown() instead.
 import staticTownWebGpuShaderSource from '$lib/compute/kernels/static-town/webgpu.wgsl?raw';
 import staticTownWebGl2MatricesFragSource from '$lib/compute/kernels/static-town/webgl2-matrices.frag?raw';
-import type { PreparedDataset, PreparedDatasetWithTimeline } from '$lib/domain/data';
-import type { StaticTownPrecompute } from '$lib/domain/precompute';
-import { buildCurveInvariantAtlas } from '$lib/domain/precompute/curve-invariant-atlas';
+import type { PreparedDataset, PreparedDatasetWithTimeline } from '$lib/domain/dataset';
+import type { StaticTownPrecompute } from '$lib/domain/topology';
+import { buildCurveInvariantAtlas } from '$lib/domain/topology/curve-invariants/curve-invariant-atlas';
 import {
 	preparePairwiseTableWebGpu,
 	runPairwiseTableWebGpu,

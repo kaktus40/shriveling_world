@@ -1,6 +1,6 @@
-import { selectOverlapCandidateIndexes } from './static-town-selection';
-import type { StaticTownPrecompute } from './types';
-import { buildNeighborCandidateDataFromMatrices } from './static-town-pair-metrics';
+import { selectOverlapCandidateIndexes } from './selection';
+import type { StaticTownPrecompute } from '../types';
+import { buildNeighborCandidateDataFromMatrices } from './pair-metrics';
 import { EARTH_RADIUS_METERS } from '$lib/compute/shared/constants';
 
 const TWO_PI = Math.PI * 2;

@@ -9,15 +9,15 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { Scene } from '@babylonjs/core/scene';
-import type { PreparedDatasetWithTimeline } from '$lib/domain/data';
+import type { PreparedDatasetWithTimeline } from '$lib/domain/dataset';
 import type { ConeGpuEngine } from '$lib/compute/backends/cone-compute-backend';
 import type { AppProjectionMode, ProjectionSettings } from './projection';
-import type { FinalConeRestrictionMode } from '$lib/domain/precompute';
+import type { FinalConeRestrictionMode } from '$lib/domain/topology';
 import { projectAppGeographicPoint } from './projection';
 import type { PersistentLayerController, RebuildTier } from './persistent-layers';
 import type { CitySettings } from './city-settings';
 import { computeCones } from './cone-finalization';
-import { prepareDatasetContext, type DatasetComputeContext } from '$lib/domain/pipeline';
+import { prepareDatasetContext, type DatasetComputeContext } from '$lib/domain/cones';
 
 export interface ConeMeshDescriptor {
 	readonly name: string;

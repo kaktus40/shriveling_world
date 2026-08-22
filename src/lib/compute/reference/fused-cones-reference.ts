@@ -2,9 +2,9 @@ import {
 	sampleAzimuthRadiansF32,
 	selectConeAlphaRadians,
 	TWO_PI_F32,
-} from '$lib/domain/precompute/dynamic-town-lookups';
-import { computePairDistanceAndAzimuthFromMatrices } from '$lib/domain/precompute/static-town-pair-metrics';
-import { computeTransportAlpha } from '$lib/domain/data/scientific-precompute-math';
+} from '$lib/domain/topology/dynamic-town/lookups';
+import { computePairDistanceAndAzimuthFromMatrices } from '$lib/domain/topology/static-town/pair-metrics';
+import { computeTransportAlpha } from '$lib/domain/dataset/scientific-precompute-math';
 
 const f32 = (value: number): number => Math.fround(value);
 

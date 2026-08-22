@@ -4,7 +4,7 @@ import webgl2StaticTownMatricesSource from '$lib/compute/kernels/static-town/web
 import {
 	CITY_NED2ECEF_MATRIX_STRIDE,
 	CITY_PAIR_INVARIANT_STRIDE,
-} from '$lib/domain/precompute';
+} from '$lib/domain/topology';
 import {
 	getStaticTownCurveControlFloatCount,
 	getStaticTownMatrixFloatCount,

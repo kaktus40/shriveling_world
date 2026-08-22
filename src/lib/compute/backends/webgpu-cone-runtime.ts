@@ -37,8 +37,8 @@ import {
 	type AnnualConeSamples,
 	type DynamicTownPrecompute,
 	type StaticTownPrecompute,
-} from '$lib/domain/precompute';
-import type { PreparedDataset } from '$lib/domain/data';
+} from '$lib/domain/topology';
+import type { PreparedDataset } from '$lib/domain/dataset';
 import { computeStaticTownPrecomputeWithWebGpu } from './static-town-runtime';
 import rawConesShaderSource from '$lib/compute/kernels/raw-cones/webgpu.wgsl?raw';
 import tpaysShaderSource from '$lib/compute/kernels/country-ray-cast/webgpu.wgsl?raw';

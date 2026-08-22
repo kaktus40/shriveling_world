@@ -1,4 +1,4 @@
-import type { FinalConeRestrictionMode } from '$lib/domain/precompute';
+import type { FinalConeRestrictionMode } from '$lib/domain/topology';
 
 export function decodeFinalConeRestrictionMode(encoded: number): FinalConeRestrictionMode {
 	switch (encoded) {

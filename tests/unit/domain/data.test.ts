@@ -7,7 +7,7 @@ import {
 	prepareDataset,
 	computeScientificTimeline,
 	type SourceFile,
-} from '$lib/domain/data';
+} from '$lib/domain/dataset';
 
 const validGeojson = '{"type":"FeatureCollection","features":[]}';
 

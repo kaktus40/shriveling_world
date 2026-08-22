@@ -1,5 +1,5 @@
 import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
-import type { CountryRenderPreGeometry } from '$lib/domain/geojson';
+import type { CountryRenderPreGeometry } from '$lib/domain/geography';
 import { WebGLDataBuffer } from '@babylonjs/core/Meshes/WebGL/webGLDataBuffer';
 import type {
 	CountryComputeKernel,

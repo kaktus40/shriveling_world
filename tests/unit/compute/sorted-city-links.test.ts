@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { selectConeAlphaRadians } from '$lib/domain/precompute';
+import { selectConeAlphaRadians } from '$lib/domain/topology';
 
 const TWO_PI = Math.PI * 2;
 

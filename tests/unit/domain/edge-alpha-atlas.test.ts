@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { computeScientificTimeline, ingestDataset, mergeScientificDatasetFiles, prepareDataset, type SourceFile } from '$lib/domain/data';
+import { computeScientificTimeline, ingestDataset, mergeScientificDatasetFiles, prepareDataset, type SourceFile } from '$lib/domain/dataset';
 import {
 	AZIMUTH_CELL_COUNT,
 	azimuthToBits,
@@ -9,7 +9,7 @@ import {
 	packYears,
 	unpackYearBegin,
 	unpackYearEnd,
-} from '$lib/domain/precompute';
+} from '$lib/domain/topology';
 
 const fixtureDir = join(process.cwd(), 'tests/fixtures/scientific-historical');
 

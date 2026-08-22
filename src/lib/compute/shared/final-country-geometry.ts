@@ -5,7 +5,7 @@ import {
 	type AppProjectionMode,
 	type ProjectionSettings,
 } from '$lib/application/app/projection';
-import type { CountryRenderPreGeometry } from '$lib/domain/geojson';
+import type { CountryRenderPreGeometry } from '$lib/domain/geography';
 import { EARTH_RADIUS_METERS } from '$lib/compute/shared/constants';
 import {
 	packProjectionDualSettingsUniformBlock,

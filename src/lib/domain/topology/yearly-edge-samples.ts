@@ -1,6 +1,6 @@
-import type { MergedScientificDataset, PreparedDataset, ScientificDatasetTimeline, PreparedDatasetWithTimeline } from '../data';
+import type { MergedScientificDataset, PreparedDataset, ScientificDatasetTimeline, PreparedDatasetWithTimeline } from '../dataset';
 import { sphericalToCartesian } from '$lib/compute/shared/geo';
-import { computePairDistanceAndAzimuthFromMatrices } from './static-town-pair-metrics';
+import { computePairDistanceAndAzimuthFromMatrices } from './static-town/pair-metrics';
 import { collectAnnualTransportEdges, type AnnualTransportEdgeSample } from './annual-transport-edge-scan';
 import { buildAnnualConeSamples } from './origin-link-buffers';
 import type { AnnualCurveCacheEntry, AnnualCurveSamples, AnnualSamples, StaticTownPrecompute } from './types';

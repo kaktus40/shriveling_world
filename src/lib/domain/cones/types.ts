@@ -1,11 +1,16 @@
-import type { PreparedDatasetWithTimeline } from '$lib/domain/data';
+import type { PreparedDatasetWithTimeline } from '$lib/domain/dataset';
 import type {
 	FinalConeRestrictionMode,
-} from '$lib/domain/precompute';
+	StaticTownPrecompute,
+	DynamicTownTopology,
+	EdgeAlphaAtlas,
+	ModeAlphaTable,
+	EdgeAlphaPhaseOutput,
+} from '$lib/domain/topology';
 import type { ConeGpuEngine } from '$lib/compute/backends/cone-compute-backend';
 import type { ConeGpuOutput } from '$lib/compute/backends/cone-compute-backend';
 import type { AppProjectionMode, ProjectionSettings } from '$lib/application/app/projection';
-import type { DatasetComputeContext } from '$lib/domain/pipeline';
+import type { GpuResidentAlphaChain } from '$lib/compute/backends/edge-alpha-phase-runtime';
 
 /** Input contract for the cone pipeline orchestrator. */
 export interface ConePipelineInput {
@@ -40,4 +45,26 @@ export interface ConePreparedDataset extends PreparedDatasetWithTimeline {
 	readonly countryContourOffsets?: Int32Array;
 	readonly countryContourSizes?: Int32Array;
 	readonly cityContourIndexes?: Int32Array;
+}
+
+export interface TopologySignature {
+	readonly datasetKey: string;
+	readonly cityCount: number;
+	readonly edgeCount: number;
+	readonly yearValues: string;
+	readonly sectorCount: number;
+	readonly neighborLimit: number;
+}
+
+export interface DatasetComputeContext {
+	readonly topologySignature: TopologySignature;
+	readonly staticTown: StaticTownPrecompute;
+	readonly dynamicTownTopology: DynamicTownTopology;
+	readonly cityCount: number;
+	readonly tPays: Float32Array;
+	readonly azimuthSampleCount: number;
+	readonly edgeAlphaAtlas?: EdgeAlphaAtlas;
+	readonly edgeAlphaModeTable?: ModeAlphaTable;
+	readonly edgeAlphaPhase?: EdgeAlphaPhaseOutput;
+	readonly gpuResidentAlphaChain?: GpuResidentAlphaChain;
 }

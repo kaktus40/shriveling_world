@@ -16,7 +16,7 @@ import {
 	buildAnnualConeLinks,
 	buildConeLinksFromPrecomputed,
 	type AnnualConeSamples,
-} from '$lib/domain/precompute';
+} from '$lib/domain/topology';
 import {
 	buildConeRawUniformBlock,
 	buildConeIntersectionUniformBlock,
@@ -43,8 +43,8 @@ import {
 	WEBGL2_FULLSCREEN_VERTEX_SHADER_SOURCE,
 	type WebGl2TextureSamplerBinding,
 } from '$lib/compute/webgl2/pass-utils';
-import type { DynamicTownPrecompute, StaticTownPrecompute } from '$lib/domain/precompute';
-import type { PreparedDataset } from '$lib/domain/data';
+import type { DynamicTownPrecompute, StaticTownPrecompute } from '$lib/domain/topology';
+import type { PreparedDataset } from '$lib/domain/dataset';
 import { computeStaticTownPrecomputeWithWebGl2 } from './static-town-runtime';
 import rawConesVertexWebGl2 from '$lib/compute/kernels/raw-cones/webgl2.vert?raw';
 import rawConesFragmentWebGl2 from '$lib/compute/kernels/raw-cones/webgl2.frag?raw';

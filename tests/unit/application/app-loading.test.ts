@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { deflate } from 'pako';
 import { loadAppDataset } from '$lib/application/app';
-import type { SourceFile } from '$lib/domain/data';
+import type { SourceFile } from '$lib/domain/dataset';
 
 describe('app dataset loading', () => {
 	it('emits progress phases while preparing a bundled dataset', async () => {
