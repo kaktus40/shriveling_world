@@ -4,7 +4,7 @@ uniform int u_depthLimit;
 uniform int u_maxNeighbors;
 uniform int u_stride;
 
-out uint outValue;
+out float outValue;
 
 void main() {
 	int perOrigin = u_stride + 1;
@@ -13,14 +13,14 @@ void main() {
 	int k = texelIndex - i * perOrigin;
 
 	if (k == u_stride) {
-		uint emitted = 0u;
+		float emitted = 0.0;
 		for (int slot = 0; slot < u_maxNeighbors; slot++) {
 			int sector = slot - (slot / u_sectorCount) * u_sectorCount;
 			int depth = slot / u_sectorCount;
 			if (depth < u_depthLimit) {
 				vec4 texel = texelFetch(u_depthList, ivec2(i, sector * u_depthLimit + depth), 0);
 				if (texel.r < 1e30) {
-					emitted++;
+					emitted += 1.0;
 				}
 			}
 		}
@@ -34,10 +34,10 @@ void main() {
 		if (depth < u_depthLimit) {
 			vec4 texel = texelFetch(u_depthList, ivec2(i, sector * u_depthLimit + depth), 0);
 			if (texel.r < 1e30) {
-				outValue = uint(texel.g);
+				outValue = texel.g;
 				return;
 			}
 		}
 	}
-	outValue = 0u;
+	outValue = 0.0;
 }

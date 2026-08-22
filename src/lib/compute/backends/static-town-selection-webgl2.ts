@@ -9,12 +9,9 @@ import {
 	createWebGl2FullscreenQuadBuffer,
 	createWebGl2Program,
 	createWebGl2Texture2D,
-	createWebGl2UintTexture2D,
 	createWebGl2VertexArray,
 	ensureWebGl2FloatRenderTargets,
-	ensureWebGl2IntegerRenderTargets,
 	readBackWebGl2Float32Texture,
-	readBackWebGl2Uint32Texture,
 	stripWebGl2VersionDirective,
 } from '$lib/compute/webgl2/pass-utils';
 import selectionPassBFragSource from '$lib/compute/kernels/static-town/selection-pass-b.frag?raw';
@@ -207,7 +204,6 @@ function runStaticTownSelectionWebGl2(
 	}
 
 	ensureWebGl2FloatRenderTargets(gl);
-	ensureWebGl2IntegerRenderTargets(gl);
 
 	const savedProgram = gl.getParameter(gl.CURRENT_PROGRAM);
 	const savedVertexArray = gl.getParameter(gl.VERTEX_ARRAY_BINDING);
@@ -342,7 +338,7 @@ function runStaticTownSelectionWebGl2(
 		// ── Pass B: round-robin selection over the per-sector lists → texture ──
 		const perOrigin = stride + 1;
 		const selectionTexWidth = cityCount * perOrigin;
-		const selectionTexture = createWebGl2UintTexture2D(gl, gl.R32UI, gl.RED_INTEGER, selectionTexWidth, 1, new Uint32Array(selectionTexWidth));
+		const selectionTexture = createWebGl2FloatTexture2D(gl, gl.R32F, gl.RED, selectionTexWidth, 1, new Float32Array(selectionTexWidth));
 		const selectionFramebuffer = createWebGl2FramebufferForTexture(gl, selectionTexture);
 		selectProgram = createWebGl2Program(
 			gl,
@@ -380,13 +376,13 @@ function runStaticTownSelectionWebGl2(
 		gl.bindVertexArray(null);
 		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
-		const selectionData = readBackWebGl2Uint32Texture(gl, selectionFramebuffer, 0, selectionTexWidth, 1);
+		const selectionData = readBackWebGl2Float32Texture(gl, selectionFramebuffer, 0, selectionTexWidth, 1);
 		const overlapCandidates = new Uint32Array(cityCount * stride);
 		const overlapCandidateCounts = new Uint32Array(cityCount);
 		for (let i = 0; i < cityCount; i += 1) {
-			overlapCandidateCounts[i] = selectionData[i * perOrigin + stride] ?? 0;
+			overlapCandidateCounts[i] = Math.round(selectionData[i * perOrigin + stride] ?? 0);
 			for (let k = 0; k < stride; k += 1) {
-				overlapCandidates[i * stride + k] = selectionData[i * perOrigin + k] ?? 0;
+				overlapCandidates[i * stride + k] = Math.round(selectionData[i * perOrigin + k] ?? 0);
 			}
 		}
 
