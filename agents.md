@@ -1093,18 +1093,17 @@ Rebuild : `npx vite build --config vite.debug.config.js`
 └─────────────────────────────────────────────────────────────┘
 ```
 
-### 24.4 Contrat de l'API — inventaire exhaustif (corrigé 2026-08-21)
+### 24.4 Contrat de l'API
 
-L'API doit couvrir **toutes** les actions, paramètres et événements existants dans l'app. Inventaire complet issu de l'analyse du code.
+> Référence canonique : `docs/api/pipeline-host-api.md`. Ce document contient l'interface TypeScript complète, tous les getters/setters, les événements, les règles de rebuild et les exemples d'utilisation. `agents.md` ne fait que référencer ce contrat.
 
-**Règles métier établies :**
-- Pas de cache de dataset : la bibliothèque reçoit les fichiers CSV/GeoJSON et prépare les données à chaque appel
-- Pas de `datasetKey` : pas de cache, pas de clé de dataset
-- `setConeVisible` : propriété du mesh Babylon.js (pas de rebuild)
-- `setCurveVisible`, `setCurveOpacity`, `setCurveColor` : propriétés des meshs Babylon.js (pas de rebuild)
-- `setConeAngularPrecision`, `setConeNeighborLimit` : invalident staticTowns + atlas/caches (alpha, fused-cone) → rebuild complet depuis staticTowns
-- `neighborLimit = 100` par défaut
-- `sectorCount = 36` par défaut (valeur explicite, pas dérivée de `angularPrecision`)
+**Règles métier rappelées :**
+- Pas de cache de dataset : `loadData(csvFiles, geojson)` charge les fichiers bruts à chaque appel
+- Pas de `datasetKey`
+- `setConeVisible` : propriété mesh Babylon.js (pas de rebuild)
+- `setCurveVisible`, `setCurveOpacity`, `setCurveColor` : propriétés mesh (pas de rebuild)
+- `setConeAngularPrecision`, `setConeNeighborLimit` : invalident staticTowns + atlas/caches (alpha, fused-cone)
+- `neighborLimit = 100` par défaut ; `sectorCount = 36` par défaut (valeur explicite)
 
 #### 4.4.1 Méthodes (commandes)
 
