@@ -24,8 +24,7 @@ uniform vec2 u_rawRimTextureSize;
 out vec4 outFused;
 
 vec3 readCitySummit(int cityIndex) {
-	int base = cityIndex * 4;
-	return vec3(texelFetch(u_cityMatrices, ivec2(base + 3, 0), 0).xyz);
+	return vec3(texelFetch(u_cityMatrices, ivec2(cityIndex, 3), 0).xyz);
 }
 
 vec2 readCityLatLon(int cityIndex) {
@@ -106,7 +105,7 @@ void runExhaustive(
 	uint neighborCount = texelFetch(u_overlapCandidateCounts, ivec2(cityIndex, 0), 0).r;
 
 	for (int ni = 0; ni < int(neighborCount); ni++) {
-		uint neighborIndex = texelFetch(u_overlapCandidates, ivec2(neighborStart + ni, 0), 0).r;
+		uint neighborIndex = texelFetch(u_overlapCandidates, ivec2(ni, cityIndex), 0).r;
 		if (neighborIndex == UNUSED_INDEX || neighborIndex >= uint(cityCount)) {
 			continue;
 		}

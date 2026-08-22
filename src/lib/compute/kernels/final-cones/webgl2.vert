@@ -31,8 +31,7 @@ out vec4 outGeometry;
 out vec2 outRimUv;
 
 vec3 readCitySummit(int cityIndex) {
-	int base = cityIndex * 4;
-	return vec3(texelFetch(u_cityMatrices, ivec2(base + 3, 0), 0).xyz);
+	return vec3(texelFetch(u_cityMatrices, ivec2(cityIndex, 3), 0).xyz);
 }
 
 vec4 readFused(int rayIndex) {

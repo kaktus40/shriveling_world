@@ -345,12 +345,12 @@ export async function prepareFilterPhaseWebGpu(device: GPUDevice): Promise<Prepa
 	const bindGroupLayout = device.createBindGroupLayout({
 		label: 'filter-phase-bind-group-layout',
 		entries: [
-			{ binding: 0, visibility: 0x20, buffer: { type: 'uniform' } },
-			{ binding: 1, visibility: 0x20, buffer: { type: 'read-only-storage' } },
-			{ binding: 2, visibility: 0x20, buffer: { type: 'read-only-storage' } },
-			{ binding: 3, visibility: 0x20, buffer: { type: 'storage' } },
-			{ binding: 4, visibility: 0x20, buffer: { type: 'storage' } },
-			{ binding: 5, visibility: 0x20, buffer: { type: 'storage' } },
+			{ binding: 0, visibility: 0x4, buffer: { type: 'uniform' } },
+			{ binding: 1, visibility: 0x4, buffer: { type: 'read-only-storage' } },
+			{ binding: 2, visibility: 0x4, buffer: { type: 'read-only-storage' } },
+			{ binding: 3, visibility: 0x4, buffer: { type: 'storage' } },
+			{ binding: 4, visibility: 0x4, buffer: { type: 'storage' } },
+			{ binding: 5, visibility: 0x4, buffer: { type: 'storage' } },
 		],
 	});
 
@@ -497,8 +497,14 @@ export function runEdgeAlphaPhaseWebGl2(
 		modeDense[edgeIndex] = modeDenseIndexes[edgeIndex] ?? 0;
 	}
 
-	const recordsTexture = createWebGl2UintTexture2D(gl, gl.RGBA32UI, gl.RGBA_INTEGER, totalEdges, 1, recordsPadded);
-	const modeDenseTexture = createWebGl2UintTexture2D(gl, gl.R32UI, gl.RED_INTEGER, totalEdges, 1, modeDense);
+	const maxTexSize: number = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+	const recordsTexWidth = Math.min(totalEdges, maxTexSize);
+	const recordsTexHeight = Math.max(1, Math.ceil(totalEdges / recordsTexWidth));
+	const modeDenseTexWidth = recordsTexWidth;
+	const modeDenseTexHeight = recordsTexHeight;
+
+	const recordsTexture = createWebGl2UintTexture2D(gl, gl.RGBA32UI, gl.RGBA_INTEGER, recordsTexWidth, recordsTexHeight, recordsPadded);
+	const modeDenseTexture = createWebGl2UintTexture2D(gl, gl.R32UI, gl.RED_INTEGER, modeDenseTexWidth, modeDenseTexHeight, modeDense);
 	const yearsTexture = createWebGl2UintTexture2D(gl, gl.R32UI, gl.RED_INTEGER, yearCount, 1, years);
 
 	const alphaW = modeAlphaTable.denseModeCount;
@@ -509,8 +515,7 @@ export function runEdgeAlphaPhaseWebGl2(
 	}
 	const modeAlphaTexture = createWebGl2UintTexture2D(gl, gl.R32UI, gl.RED_INTEGER, alphaW, alphaH, modeAlphaDataUint);
 
-	const maxTexSize: number = gl.getParameter(gl.MAX_TEXTURE_SIZE);
-	const tileWidth = Math.min(totalEdges, maxTexSize);
+	const tileWidth = recordsTexWidth;
 	const tileCount = Math.ceil(totalEdges / tileWidth);
 
 	const fragSrc = composeWebGl2FragmentShaderSource(edgeAlphaPhaseWebGl2Source);
@@ -527,10 +532,12 @@ export function runEdgeAlphaPhaseWebGl2(
 	const uModeAlphaTable = gl.getUniformLocation(program, 'u_modeAlphaTable');
 	const uUniforms = gl.getUniformLocation(program, 'u_uniforms');
 	const uTile = gl.getUniformLocation(program, 'u_tile');
-	if (!uRecords || !uModeDenseIndexes || !uYears || !uModeAlphaTable || !uUniforms || !uTile) {
+	const uTexSize = gl.getUniformLocation(program, 'u_texSize');
+	if (!uRecords || !uModeDenseIndexes || !uYears || !uModeAlphaTable || !uUniforms || !uTile || !uTexSize) {
 		throw new Error('WebGL2: missing edge-alpha-phase uniforms');
 	}
 	gl.uniform4f(uUniforms, totalEdges, yearCount, modeAlphaTable.denseModeCount, atlas.modes.terrestrialModeBits);
+	gl.uniform4f(uTexSize, recordsTexWidth, recordsTexHeight, modeDenseTexWidth, modeDenseTexHeight);
 
 	const C = WGL2_CONTRACTS.EDGE_ALPHA_PHASE;
 	const textureBindings: WebGl2TextureSamplerBinding[] = [

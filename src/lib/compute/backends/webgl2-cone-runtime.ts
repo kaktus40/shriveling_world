@@ -220,8 +220,8 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		const cityMatricesTexture = createWebGl2Texture2D(
 			gl,
 			gl.RGBA32F,
-			cityCount * 4,
-			1,
+			cityCount,
+			4,
 			gl.RGBA,
 			gl.FLOAT,
 			this.staticTownPrecompute?.cityNed2EcefMatrices.subarray(0, cityCount * 16) ?? (null as unknown as Float32Array),
@@ -413,11 +413,11 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		const uniformLocations = this.intersectionUniformLocations(program);
 
 		const cityMatricesTexture = createWebGl2Texture2D(
-			gl, gl.RGBA32F, cityCount * 4, 1, gl.RGBA, gl.FLOAT,
+			gl, gl.RGBA32F, cityCount, 4, gl.RGBA, gl.FLOAT,
 			this.staticTownPrecompute?.cityNed2EcefMatrices.subarray(0, cityCount * 16) ?? (null as unknown as Float32Array),
 		);
 		const overlapCandidatesTexture = createWebGl2UintTexture2D(
-			gl, gl.R32UI, gl.RED_INTEGER, cityCount * neighborLimit, 1,
+			gl, gl.R32UI, gl.RED_INTEGER, neighborLimit, cityCount,
 			this.staticTownPrecompute?.overlapCandidates.subarray(0, cityCount * neighborLimit) ?? new Uint32Array(cityCount * neighborLimit),
 		);
 		const overlapCandidateCountsTexture = createWebGl2UintTexture2D(
@@ -476,7 +476,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, cityCount * 4, 1, 0, gl.RGBA, gl.FLOAT, staticTown.cityNed2EcefMatrices.subarray(0, cityCount * 16));
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, cityCount, 4, 0, gl.RGBA, gl.FLOAT, staticTown.cityNed2EcefMatrices.subarray(0, cityCount * 16));
 		gl.bindTexture(gl.TEXTURE_2D, null);
 
 		const linkTexels = sortedLinks.terrestrialLinks.length;
@@ -677,7 +677,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 
 		const uniformLocations = this.combinedRawFinalUniformLocations(program);
 		const cityMatricesTexture = createWebGl2Texture2D(
-			gl, gl.RGBA32F, cityCount * 4, 1, gl.RGBA, gl.FLOAT,
+			gl, gl.RGBA32F, cityCount, 4, gl.RGBA, gl.FLOAT,
 			this.staticTownPrecompute?.cityNed2EcefMatrices.subarray(0, cityCount * 16) ?? (null as unknown as Float32Array),
 		);
 
