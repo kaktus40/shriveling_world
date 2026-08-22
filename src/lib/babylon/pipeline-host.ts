@@ -1,4 +1,14 @@
-import type { PipelineHost, PipelineHostInit, LoadDataInput, LoadDataProgressEvent, DatasetDescriptor } from './pipeline-host-api';
+import type {
+	PipelineHost,
+	PipelineHostInit,
+	LoadDataInput,
+	LoadDataProgressEvent,
+	DatasetDescriptor,
+	QueryExpression,
+	QueryResult,
+	PointerMoveEvent,
+	PointerDownEvent,
+} from './pipeline-host-api';
 import type { ComputeReplayBoundary } from '$lib/compute/core';
 import type { PreparedAppDataset } from '$lib/application/app/dataset-loader';
 import { loadAppDataset } from '$lib/application/app/dataset-loader';
@@ -21,16 +31,18 @@ function createEventEmitter<T>(): { on: (fn: Listener<T>) => () => void; emit: (
 }
 
 export function initPipelineHost(init: PipelineHostInit): PipelineHost {
-	const { engine, scene, host: hostElement, profile = 'webgl2' } = init;
+	const { engine, scene, host: hostElement, profile: initProfile = 'webgl2' } = init;
 
 	const computeSession = createComputeSession();
 	const runtimeReadyEmitter = createEventEmitter<void>();
 	const replayBoundaryEmitter = createEventEmitter<ComputeReplayBoundary>();
 	const pipelineEventEmitter = createEventEmitter<{ readonly type: string; readonly pending: boolean }>();
 	const progressEmitter = createEventEmitter<LoadDataProgressEvent>();
-	const errorEmitter = createEventEmitter<Error>();
+	const pointerMoveEmitter = createEventEmitter<PointerMoveEvent>();
+	const pointerDownEmitter = createEventEmitter<PointerDownEvent>();
 
 	let dataset: PreparedAppDataset | null = null;
+	let currentProfile: 'webgl2' | 'webgpu' = initProfile;
 	let disposed = false;
 
 	// Track meshs created by the host so we can reset them on reload.
@@ -63,12 +75,18 @@ export function initPipelineHost(init: PipelineHostInit): PipelineHost {
 	return {
 		async loadData(input: LoadDataInput): Promise<void> {
 			ensureNotDisposed();
-			const { csvFiles, geojson, onProgress } = input;
+			const { csvFiles, geojson, profile: loadProfile, onProgress } = input;
 
-			// 1. Reset all existing Babylon.js meshs without destroying the scene.
+			// 1. Update profile if specified in loadData.
+			if (loadProfile && loadProfile !== currentProfile) {
+				currentProfile = loadProfile;
+				// TODO: switch GPU engine context if needed
+			}
+
+			// 2. Reset all existing Babylon.js meshs without destroying the scene.
 			disposeTrackedMeshes();
 
-			// 2. Parse raw files and prepare the dataset.
+			// 3. Parse raw files and prepare the dataset.
 			// TODO: replace with raw-file loader once extracted from loadAppDataset.
 			// For now we delegate to the existing path with a synthetic key; the
 			// public contract remains `loadData(csvFiles, geojson, onProgress)`.
@@ -82,7 +100,7 @@ export function initPipelineHost(init: PipelineHostInit): PipelineHost {
 
 			dataset = prepared;
 
-			// 3. Launch background cache preparation in the next microtask so
+			// 4. Launch background cache preparation in the next microtask so
 			//    the initial replay can start immediately without waiting.
 			Promise.resolve()
 				.then(() => {
@@ -95,7 +113,7 @@ export function initPipelineHost(init: PipelineHostInit): PipelineHost {
 					// Swallow background cache errors; they are non-blocking.
 				});
 
-			// 4. Trigger the initial replay to render the first year.
+			// 5. Trigger the initial replay to render the first year.
 			replayCoordinator.request({ datasetChanged: true });
 		},
 
@@ -121,7 +139,15 @@ export function initPipelineHost(init: PipelineHostInit): PipelineHost {
 		},
 
 		get profile(): 'webgl2' | 'webgpu' {
-			return profile;
+			return currentProfile;
+		},
+
+		async selectProfile(profile: 'webgl2' | 'webgpu'): Promise<void> {
+			ensureNotDisposed();
+			if (profile === currentProfile) return;
+			currentProfile = profile;
+			// TODO: switch GPU engine, rebuild all layers
+			replayCoordinator.request({ profileChanged: true });
 		},
 
 		get coneAngularPrecision(): 1 | 5 | 15 | 30 {
@@ -244,8 +270,17 @@ export function initPipelineHost(init: PipelineHostInit): PipelineHost {
 			// TODO: update active year and request replay { yearChanged: true }
 		},
 
-		async selectProfile(_profile: 'webgl2' | 'webgpu'): Promise<void> {
-			// TODO: switch GPU profile and trigger full rebuild
+		queryCities(_expression: QueryExpression): QueryResult {
+			// TODO: implement city query against loaded dataset
+			return { matchedCityIndexes: [], diagnostics: [] };
+		},
+
+		onPointerMove: (callback: (event: PointerMoveEvent) => void) => {
+			return pointerMoveEmitter.on(callback);
+		},
+
+		onPointerDown: (callback: (event: PointerDownEvent) => void) => {
+			return pointerDownEmitter.on(callback);
 		},
 
 		onRuntimeReady: (callback: () => void) => {
@@ -258,6 +293,10 @@ export function initPipelineHost(init: PipelineHostInit): PipelineHost {
 
 		onPipelineEvent: (callback: (event: { readonly type: string; readonly pending: boolean }) => void) => {
 			return pipelineEventEmitter.on(callback);
+		},
+
+		onProgress: (callback: (event: LoadDataProgressEvent) => void) => {
+			return progressEmitter.on(callback);
 		},
 	};
 }

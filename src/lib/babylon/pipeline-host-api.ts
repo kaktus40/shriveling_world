@@ -6,7 +6,6 @@
  */
 
 import type { ComputeReplayBoundary } from '$lib/compute/core';
-import type { PreparedAppDataset } from '$lib/application/app/dataset-loader';
 
 export type { ComputeReplayBoundary } from '$lib/compute/core';
 
@@ -51,13 +50,15 @@ export type LoadDataProgressCallback = (event: LoadDataProgressEvent) => void | 
  * Raw files accepted by the pipeline host.
  *
  * There is no dataset cache and no dataset key: the caller supplies the
- * source files directly.
+ * source files directly. The shell Svelte keeps the original files.
  */
 export interface LoadDataInput {
-	/** Ordered list of CSV files (cities, transport network, scientific…). */
+	/** CSV files: up to 5 specific kinds (cities, transportNetwork, transportModes, transportModeSpeeds, populations) plus any enrichment files. */
 	readonly csvFiles: ArrayBuffer[];
 	/** GeoJSON FeatureCollection file describing country boundaries. */
 	readonly geojson: ArrayBuffer;
+	/** Optional profile override for this load (defaults to the init profile). */
+	readonly profile?: 'webgl2' | 'webgpu';
 	/** Optional progress callback, forwarded to the internal loader. */
 	readonly onProgress?: LoadDataProgressCallback;
 }
@@ -93,38 +94,73 @@ export interface DatasetDescriptor {
 	readonly countryCount: number;
 }
 
-/** Runtime settings for the cone layer (mutable via setters). */
-export interface ConeRuntimeSettings {
-	readonly angularPrecision: 1 | 5 | 15 | 30;
-	readonly sectorCount: number;
-	readonly neighborLimit: number;
-	readonly restrictionMode: 'raw' | 'cones-only' | 'country-only' | 'country-and-cones';
-	readonly coneLengthKm: number;
-	readonly visible: boolean;
+// ---------------------------------------------------------------------------
+// City query types.
+// ---------------------------------------------------------------------------
+
+/** Comparator for city query filters. */
+export type QueryComparator = '<' | '<=' | '>' | '>=' | '=' | '<>' | 'empty' | 'not empty' | 'in';
+
+/** One atomic filter in a city query. */
+export interface QueryFilter {
+	readonly fieldKey: string;
+	readonly comparator: QueryComparator;
+	readonly value: string | number | boolean | null;
 }
 
-/** Runtime settings for the curve layer (mutable via setters). */
-export interface CurveRuntimeSettings {
-	readonly pointsPerCurve: number;
-	readonly tubeRadius: number;
-	readonly visible: boolean;
-	readonly opacity: number;
-	readonly color: readonly [number, number, number];
+/** Logical operator for combining filters. */
+export type QueryLogicalOperator = 'AND' | 'OR';
+
+/** A city query expression. */
+export interface QueryExpression {
+	readonly filters: QueryFilter[];
+	readonly logicalOperator: QueryLogicalOperator;
 }
 
-/** Runtime settings for the country layer. */
-export interface CountryRuntimeSettings {
-	readonly interiorPointSpacingDegrees: number;
-	readonly contourMaxSegmentDegrees: number;
-	readonly extrusionPercent: number;
-	readonly materialOpacity: number;
+/** Result of a city query execution. */
+export interface QueryResult {
+	/** Indexes of matched cities in the prepared dataset. */
+	readonly matchedCityIndexes: readonly number[];
+	/** Diagnostics from the query execution (errors, warnings). */
+	readonly diagnostics: readonly { readonly severity: 'error' | 'warning'; readonly code: string; [key: string]: unknown }[];
 }
 
-/** Runtime projection state. */
-export interface ProjectionRuntimeState {
-	readonly start: string;
-	readonly end: string;
-	readonly percent: number;
+// ---------------------------------------------------------------------------
+// Pointer / picking types.
+// ---------------------------------------------------------------------------
+
+/** Type of Babylon.js mesh that was picked. */
+export type MeshType = 'city' | 'cone' | 'curve' | 'country' | null;
+
+/** Coordinates of a pointer event in normalized device coordinates. */
+export interface PointerCoordinates {
+	readonly x: number;
+	readonly y: number;
+}
+
+/** World-space position of the picked point. */
+export interface WorldPosition {
+	readonly x: number;
+	readonly y: number;
+	readonly z: number;
+}
+
+/** Payload for pointer move events. */
+export interface PointerMoveEvent {
+	readonly x: number;
+	readonly y: number;
+	readonly meshType: MeshType;
+	readonly cityIndex: number | null;
+	readonly worldPosition: WorldPosition | null;
+}
+
+/** Payload for pointer down events. */
+export interface PointerDownEvent {
+	readonly x: number;
+	readonly y: number;
+	readonly meshType: MeshType;
+	readonly cityIndex: number | null;
+	readonly worldPosition: WorldPosition | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -154,6 +190,11 @@ export interface PipelineHost {
 
 	/** Returns the active runtime profile ('webgl2' | 'webgpu'). */
 	readonly profile: 'webgl2' | 'webgpu';
+
+	// ---- profile switching -----------------------------------------------
+
+	/** Switches the active GPU profile at any time. Full rebuild, scene preserved. */
+	selectProfile(profile: 'webgl2' | 'webgpu'): Promise<void>;
 
 	// ---- cone settings (getters + setters) -------------------------------
 
@@ -229,10 +270,21 @@ export interface PipelineHost {
 	/** Active year. Rebuilds cones + curves when changed. */
 	setYear(year: number): void;
 
-	// ---- runtime profile --------------------------------------------------
+	// ---- city query ------------------------------------------------------
 
-	/** Switches the active GPU profile. Full rebuild. */
-	selectProfile(profile: 'webgl2' | 'webgpu'): Promise<void>;
+	/**
+	 * Executes a query against the loaded city dataset.
+	 * Returns the indexes of cities matching the expression.
+	 */
+	queryCities(expression: QueryExpression): QueryResult;
+
+	// ---- pointer / picking -----------------------------------------------
+
+	/** Fired when the pointer moves over a mesh. */
+	readonly onPointerMove: (callback: (event: PointerMoveEvent) => void) => () => void;
+
+	/** Fired when the pointer is pressed on a mesh. */
+	readonly onPointerDown: (callback: (event: PointerDownEvent) => void) => () => void;
 
 	// ---- events ----------------------------------------------------------
 
@@ -244,4 +296,7 @@ export interface PipelineHost {
 
 	/** Fired for raw pipeline events (e.g. raw-cones pending). */
 	readonly onPipelineEvent: (callback: (event: { readonly type: string; readonly pending: boolean }) => void) => () => void;
+
+	/** Fired for loader progress events. */
+	readonly onProgress: (callback: (event: LoadDataProgressEvent) => void) => () => void;
 }

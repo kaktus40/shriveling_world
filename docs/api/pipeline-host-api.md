@@ -4,14 +4,29 @@ Ce document est la référence stable de l’API publique de la bibliothèque de
 
 ## 1. Vue d’ensemble
 
-La bibliothèque expose un **hôte pipeline** qui encapsule toute la logique de préparation de données, de scheduling de replay et d’injection de meshs dans la scène Babylon.js. Elle ne dépend pas de Svelte et peut être consommée par n’importe quel shell UI.
+La bibliothèque encapsule toute la logique de **contrôle** et de **modèle** du rendu Babylon.js. Elle ne dépend pas de Svelte et peut être consommée par n’importe quel shell UI.
+
+Le shell Svelte joue le rôle de **vue** : il conserve les fichiers bruts (CSV, GeoJSON), gère les interactions utilisateur, et transmet les commandes à la bibliothèque via l’API.
 
 ```
-Shell UI (Svelte, CLI, Electron, …)
-  └─ init(engine, scene, hostElement) → PipelineHost
-       └─ loadData(csvFiles, geojson, onProgress)
-       └─ setters / getters
-       └─ onRuntimeReady / onReplayBoundary / onPipelineEvent / onProgress
+┌─────────────────────────────────────────────────────────────┐
+│                     Shell Svelte (vue)                       │
+│  - Conserve les fichiers CSV/GeoJSON originaux               │
+│  - Panels, formulaires, boutons                              │
+│  - Appelle host.loadData(), host.setYear(), ...             │
+│  - Reçoit des callbacks: onPointerMove(), onCityPick(), ... │
+└──────────────────────────┬──────────────────────────────────┘
+                           │ API synchrone / promesses
+                           ▼
+┌─────────────────────────────────────────────────────────────┐
+│              BabylonPipelineHost (contrôleur + modèle)       │
+│  - Instancié avec un engine + scene Babylon.js             │
+│  - loadData(csvFiles, geojson, profile, onProgress)        │
+│  - Gère le changement de profile à tout moment              │
+│  - Crée/update les meshs Babylon.js                        │
+│  - Requête de villes, picking souris                        │
+│  - Zéro dépendance Svelte                                   │
+└─────────────────────────────────────────────────────────────┘
 ```
 
 ## 2. Initialisation
@@ -31,7 +46,8 @@ L’initialisation configure :
 - le render loop Babylon.js ;
 - le contexte GPU actif ;
 - le replay coordinator interne ;
-- les événements pipeline (`raw-cones-pending`, `replay-settled`).
+- les événements pipeline (`raw-cones-pending`, `replay-settled`) ;
+- le système de picking souris (pointer observable).
 
 Elle ne charge pas de dataset : c’est un appel séparé via `loadData`.
 
@@ -39,8 +55,9 @@ Elle ne charge pas de dataset : c’est un appel séparé via `loadData`.
 
 ```typescript
 await host.loadData({
-  csvFiles: [citiesBuffer, transportNetworkBuffer, transportModesBuffer, transportModeSpeedsBuffer, populationsBuffer],
+  csvFiles: [citiesBuffer, transportNetworkBuffer, transportModesBuffer, transportModeSpeedsBuffer, populationsBuffer, enrichmentBuffer],
   geojson: countryBoundariesBuffer,
+  profile: 'webgpu', // peut changer à chaque loadData
   onProgress: (event) => {
     if (event.kind === 'phase') console.log(event.label, event.phaseIndex, '/', event.phaseCount);
     if (event.kind === 'issue') console.warn(event.level, event.message, event.source);
@@ -65,7 +82,7 @@ La scène Babylon.js n’est **pas détruite** pendant `loadData`. Elle n’est 
 
 ### 3.1 Fichiers CSV attendus
 
-Jusqu’à 5 fichiers CSV peuvent être fournis. L’ordre n’a pas d’importance : l’identification se fait par en-têtes.
+Jusqu’à 5 fichiers CSV spécifiques sont reconnus par en-têtes. L’ordre n’a pas d’importance.
 
 | Kind | En-têtes obligatoires | Description |
 |------|-----------------------|-------------|
@@ -75,9 +92,17 @@ Jusqu’à 5 fichiers CSV peuvent être fournis. L’ordre n’a pas d’importa
 | `transportModeSpeeds` | `transportmodecode`, `year`, `speedkph` | vitesses par mode et année |
 | `populations` | `citycode` (+ `popYYYY` optionnelles) | populations |
 
+Tout autre fichier CSV est accepté comme **enrichissement** et indexé pour la requête de villes.
+
 Un GeoJSON FeatureCollection est également requis pour les frontières pays.
 
-### 3.2 Progress events
+### 3.2 Changement de profile
+
+Le profile peut être changé à tout moment :
+- Dans `loadData` (paramètre `profile`) : le nouveau profile est utilisé pour ce chargement
+- Via `selectProfile(profile)` : change le profile actif et déclenche un rebuild complet
+
+### 3.3 Progress events
 
 | Kind | Champs | Signification |
 |------|--------|---------------|
@@ -99,7 +124,13 @@ Un GeoJSON FeatureCollection est également requis pour les frontières pays.
 |-----------|------|-------------|
 | `dataset` | `DatasetDescriptor \| null` | `{ cityCount, edgeCount, yearSpan, firstYear, lastYear, countryCount }` |
 
-### 4.3 Cônes
+### 4.3 Profil runtime
+
+| Opération | Signature | Rebuild |
+|-----------|-----------|---------|
+| `selectProfile` | `selectProfile(profile: 'webgl2' | 'webgpu'): Promise<void>` | ✅ full |
+
+### 4.4 Cônes
 
 | Opération | Signature | Rebuild | Description |
 |-----------|-----------|---------|-------------|
@@ -114,7 +145,7 @@ Un GeoJSON FeatureCollection est également requis pour les frontières pays.
 | get `coneLengthKm` | `readonly coneLengthKm: number` | — | Longueur fixe dérivée des distances au chargement (lecture seule) |
 | get/set `coneVisible` | `readonly coneVisible: boolean` / `setConeVisible(value: boolean): void` | ❌ propriété mesh | Visibilité couche cônes (pas de rebuild) |
 
-### 4.4 Courbes
+### 4.5 Courbes
 
 | Opération | Signature | Rebuild | Description |
 |-----------|-----------|---------|-------------|
@@ -126,7 +157,7 @@ Un GeoJSON FeatureCollection est également requis pour les frontières pays.
 | get `curveTubeRadius` | `readonly curveTubeRadius: number` | — | Rayon du tube |
 | set `curveTubeRadius` | `setCurveTubeRadius(value: number): void` | ✅ courbes | Rebuild couche courbes |
 
-### 4.5 Pays
+### 4.6 Pays
 
 | Opération | Signature | Rebuild | Description |
 |-----------|-----------|---------|-------------|
@@ -134,7 +165,7 @@ Un GeoJSON FeatureCollection est également requis pour les frontières pays.
 | get/set `countryExtrusionPercent` | `readonly countryExtrusionPercent: number` / `setCountryExtrusionPercent(value: number): void` | ✅ pays | Extrusion des pays |
 | get/set `countryInteriorPointSpacingDegrees` | `readonly countryInteriorPointSpacingDegrees: number` / `setCountryInteriorPointSpacingDegrees(value: number): void` | ✅ topologie pays | Espacement points intérieurs (0.5–10) |
 
-### 4.6 Projection
+### 4.7 Projection
 
 | Opération | Signature | Rebuild |
 |-----------|-----------|---------|
@@ -142,19 +173,33 @@ Un GeoJSON FeatureCollection est également requis pour les frontières pays.
 | get/set `projectionEnd` | `readonly projectionEnd: string` / `setProjectionEnd(value: string): void` | ✅ |
 | get/set `projectionPercent` | `readonly projectionPercent: number` / `setProjectionPercent(value: number): void` | ✅ |
 
-### 4.7 Année
+### 4.8 Année
 
 | Opération | Signature | Rebuild |
 |-----------|-----------|---------|
 | set `year` | `setYear(year: number): void` | ✅ cônes + courbes |
 
-### 4.8 Profil runtime
+## 5. Requête de villes
 
-| Opération | Signature | Rebuild |
-|-----------|-----------|---------|
-| `selectProfile` | `selectProfile(profile: 'webgl2' | 'webgpu'): Promise<void>` | ✅ full |
+```typescript
+// Exécuter une requête sur les villes
+const result = host.queryCities({
+  filters: [
+    { fieldKey: 'population', comparator: '>', value: 100000 },
+    { fieldKey: 'country', comparator: '=', value: 'France' },
+  ],
+  logicalOperator: 'AND',
+});
 
-## 5. Événements
+// matchedCityIndexes peut être utilisé pour highlighting, sélection, etc.
+console.log(result.matchedCityIndexes); // [0, 5, 12, ...]
+```
+
+La requête de villes s’exécute sur les données chargées (y compris les CSV d’enrichissement). Elle retourne les indexes des villes correspondantes.
+
+## 6. Événements
+
+### 6.1 Événements de pipeline
 
 | Événement | Payload | Signification |
 |-----------|---------|---------------|
@@ -163,24 +208,40 @@ Un GeoJSON FeatureCollection est également requis pour les frontières pays.
 | `onPipelineEvent` | `{ type: string; pending: boolean }` | `raw-cones-pending`, `replay-settled` |
 | `onProgress` | `LoadDataProgressEvent` | Progression pendant `loadData` |
 
+### 6.2 Picking souris
+
 ```typescript
-const unsubscribe = host.onReplayBoundary((boundary) => {
-  console.log('Rebuild', boundary.reason, boundary.stage);
+host.onPointerMove((event) => {
+  console.log(event.meshType, event.cityIndex, event.worldPosition);
+});
+
+host.onPointerDown((event) => {
+  if (event.meshType === 'city') {
+    console.log('City picked:', event.cityIndex);
+  }
 });
 ```
 
-## 6. Exemples
+| Événement | Payload | Signification |
+|-----------|---------|---------------|
+| `onPointerMove` | `{ x, y, meshType, cityIndex, worldPosition }` | Souris déplacée sur un mesh |
+| `onPointerDown` | `{ x, y, meshType, cityIndex, worldPosition }` | Clic sur un mesh |
 
-### 6.1 Charger un dataset et afficher l’année 2020
+`meshType` : `'city' | 'cone' | 'curve' | 'country' | null`
+
+## 7. Exemples
+
+### 7.1 Charger un dataset et afficher l’année 2020
 
 ```typescript
 const host = initPipelineHost({ engine, scene, host: el, profile: 'webgl2' });
 
 host.onRuntimeReady(() => console.log('viewport ready'));
 host.onReplayBoundary((b) => console.log('reboundary', b));
+host.onPointerDown((e) => console.log('picked', e.meshType, e.cityIndex));
 
 await host.loadData({
-  csvFiles: [citiesBuffer, networkBuffer],
+  csvFiles: [citiesBuffer, networkBuffer, modesBuffer, speedsBuffer, populationsBuffer],
   geojson: boundariesBuffer,
   onProgress: (e) => console.log(e.kind, e),
 });
@@ -188,13 +249,23 @@ await host.loadData({
 host.setYear(2020);
 ```
 
-### 6.2 Changer la précision angulaire (rebuild depuis staticTowns)
+### 7.2 Changer de profile à tout moment
 
 ```typescript
-host.setConeAngularPrecision(5); // invalide atlas alpha + fused-cones
+await host.selectProfile('webgpu'); // rebuild complet, scene préservée
 ```
 
-### 6.3 Changer la visibilité des courbes (pas de rebuild)
+### 7.3 Requêter les villes
+
+```typescript
+const result = host.queryCities({
+  filters: [{ fieldKey: 'population', comparator: '>', value: 100000 }],
+  logicalOperator: 'AND',
+});
+console.log(result.matchedCityIndexes);
+```
+
+### 7.4 Changer la visibilité des courbes (pas de rebuild)
 
 ```typescript
 host.setCurveVisible(false); // mesh property only
@@ -202,11 +273,12 @@ host.setCurveOpacity(0.5);   // mesh property only
 host.setCurveColor([1, 0, 0]); // mesh property only
 ```
 
-## 7. Règles de rebuild
+## 8. Règles de rebuild
 
 | Action | Rebuild nécessaire |
 |--------|-------------------|
 | `loadData` | Full sync |
+| `selectProfile` | Full |
 | `setYear` | Cônes + courbes |
 | `setProjectionStart/End/Percent` | Pays + cônes + courbes |
 | `setCountryExtrusionPercent` | Pays |
@@ -221,9 +293,8 @@ host.setCurveColor([1, 0, 0]); // mesh property only
 | `setCurveVisible/Opacity/Color` | Propriété mesh, pas de rebuild |
 | `setConeVisible` | Propriété mesh, pas de rebuild |
 | `setCountryMaterialOpacity` | Propriété matériau, pas de rebuild |
-| `selectProfile` | Full |
 
-## 8. Fichiers
+## 9. Fichiers
 
 | Fichier | Rôle |
 |---------|------|
