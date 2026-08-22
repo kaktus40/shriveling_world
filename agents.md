@@ -1014,6 +1014,7 @@ Le serveur génère un `SESSION_ID` unique au démarrage (`dbg-<timestamp>-<rand
 Le bundle IIFE (`debug/dist/pipeline.iife.js`) embarque les wrappers instrumentés :
 - `pipeline-entry.ts` — imports statiques (pas de `dynamic import()`)
 - `Engine` depuis `@babylonjs/core/Engines/engine` (direct, pas via `engine-factory.ts`)
+- Bibliothèque core : `src/lib/shrivelingCore/` (pas `src/lib/babylon/`)
 - `loadAppDataset` avec fetch proxy vers le serveur HTTP local
 - API exposée via `window.__DEBUG_PIPELINE__`
 
@@ -1256,10 +1257,10 @@ interiorPointSpacingDegrees | contourMaxSegmentDegrees
 
 #### Phase A — Extraire `AppBabylonViewport` vers une classe (sans changer l'UI)
 
-**Objectif** : créer `BabylonPipelineHost` et déplacer toute la logique de `AppBabylonViewport.svelte` vers cette classe, tout en gardant `AppBabylonViewport` comme wrapper passif.
+**Objectif** : créer `ShrivelingCoreHost` et déplacer toute la logique de `AppBabylonViewport.svelte` vers cette classe, tout en gardant `AppBabylonViewport` comme wrapper passif.
 
 1. **Créer le squelette** :
-   - `src/lib/babylon/pipeline-host.ts` : classe `BabylonPipelineHost`
+   - `src/lib/shrivelingCore/pipeline-host.ts` : classe `ShrivelingCoreHost`
    - Constructeur prend `(engine: Engine, scene: Scene, host: HTMLElement)`
    - Méthodes stubs : `loadDataset`, `setYear`, `setProjection`, `dispose`
    - Aucune dépendance Svelte
@@ -1270,10 +1271,10 @@ interiorPointSpacingDegrees | contourMaxSegmentDegrees
 
 3. **Extraire le replay coordinator** :
    - `createAppReplayCoordinator` dans `src/lib/application/app/replay.ts` : déjà indépendant ✅
-   - Le passer en méthode de `BabylonPipelineHost` au lieu d'une fonction standalone
+   - Le passer en méthode de `ShrivelingCoreHost` au lieu d'une fonction standalone
 
 4. **Extraire `syncViewport`, `applyReplayBoundary`, `buildOrRefreshConeLayer`, etc.** :
-   - Copier la logique de `AppBabylonViewport.svelte` vers `pipeline-host.ts`
+   - Copier la logique de `AppBabylonViewport.svelte` vers `src/lib/shrivelingCore/pipeline-host.ts`
    - Remplacer les `let` Svelte par des propriétés de classe
    - Remplacer les `$:` par des méthodes explicites
    - Remplacer `onMount` par des appels explicites depuis le constructeur ou `init()`
@@ -1303,7 +1304,7 @@ interiorPointSpacingDegrees | contourMaxSegmentDegrees
 
 | Fichier | Action |
 |---|---|
-| `src/lib/babylon/pipeline-host.ts` | **Créer** — classe principale |
+| `src/lib/shrivelingCore/pipeline-host.ts` | **Créer** — classe principale |
 | `src/lib/components/app/AppBabylonViewport.svelte` | **Simplifier** — wrapper passif |
 | `src/routes/app/+page.svelte` | **Simplifier** — appels directs à `host` |
 | `src/lib/application/app/shell-controller.ts` | **Supprimer** — absorbé par `host` |
@@ -1313,14 +1314,14 @@ interiorPointSpacingDegrees | contourMaxSegmentDegrees
 
 ### 24.7 Todo list détaillée
 
-- [ ] **T14 — Découpler Svelte du moteur de rendu**
-  - [ ] T14.1 — Créer `BabylonPipelineHost` (squelette, dépendances zéro Svelte)
-  - [ ] T14.2 — Extraire `buildOrRefreshConeLayer` vers `pipeline-host.ts`
-  - [ ] T14.3 — Extraire `buildOrRefreshCurveLayer` vers `pipeline-host.ts`
-  - [ ] T14.4 — Extraire `buildOrRefreshCountryLayer` vers `pipeline-host.ts`
-  - [ ] T14.5 — Extraire `syncViewport` + `applyReplayBoundary` vers `pipeline-host.ts`
-  - [ ] T14.6 — Migrer `createAppReplayCoordinator` vers méthode de `BabylonPipelineHost`
-  - [ ] T14.7 — Remplacer les `let` Svelte par propriétés de classe dans `pipeline-host.ts`
+   - [ ] **T14 — Découpler Svelte du moteur de rendu**
+   - [ ] T14.1 — Créer `ShrivelingCoreHost` (squelette, dépendances zéro Svelte)
+   - [ ] T14.2 — Extraire `buildOrRefreshConeLayer` vers `src/lib/shrivelingCore/pipeline-host.ts`
+   - [ ] T14.3 — Extraire `buildOrRefreshCurveLayer` vers `src/lib/shrivelingCore/pipeline-host.ts`
+   - [ ] T14.4 — Extraire `buildOrRefreshCountryLayer` vers `src/lib/shrivelingCore/pipeline-host.ts`
+   - [ ] T14.5 — Extraire `syncViewport` + `applyReplayBoundary` vers `src/lib/shrivelingCore/pipeline-host.ts`
+   - [ ] T14.6 — Migrer `createAppReplayCoordinator` vers méthode de `ShrivelingCoreHost`
+   - [ ] T14.7 — Remplacer les `let` Svelte par propriétés de classe dans `src/lib/shrivelingCore/pipeline-host.ts`
   - [ ] T14.8 — Créer wrapper `AppBabylonViewport` passif (canvas + host + callbacks)
   - [ ] T14.9 — Simplifier `+page.svelte` : appels directs à `host`, suppression `shellController`
   - [ ] T14.10 — Supprimer `shell-controller.ts` (absorbé par `host`)
@@ -1333,5 +1334,5 @@ interiorPointSpacingDegrees | contourMaxSegmentDegrees
 - `npm run test:units` : tous les tests passent (148+)
 - Debug harness fonctionne avec la nouvelle API
 - Benchmark `npm run benchmark:all` : résultats identiques
-- Aucune dépendance Svelte dans `src/lib/babylon/` et `src/lib/compute/backends/`
+- Aucune dépendance Svelte dans `src/lib/shrivelingCore/` et `src/lib/compute/backends/`
 

@@ -32,7 +32,7 @@ Le shell Svelte joue le rôle de **vue** : il conserve les fichiers bruts (CSV, 
 ## 2. Initialisation
 
 ```typescript
-import { initPipelineHost } from '$lib/babylon/pipeline-host';
+import { initPipelineHost } from '$lib/shrivelingCore/pipeline-host';
 
 const host = initPipelineHost({
   engine: babylonEngine,
@@ -303,7 +303,7 @@ host.setCurveColor([1, 0, 0]); // mesh property only
 
 | Fichier | Rôle |
 |---------|------|
-| `src/lib/babylon/pipeline-host-api.ts` | Contrat TypeScript de l’API publique |
+| `src/lib/shrivelingCore/pipeline-host-api.ts` | Contrat TypeScript de l’API publique |
 | `docs/api/pipeline-host-api.md` | Transcription développeur (ce fichier) |
-| `src/lib/babylon/pipeline-host.ts` | Implémentation de `PipelineHost` |
-| `src/lib/babylon/index.ts` | Point d’export public de la bibliothèque |
+| `src/lib/shrivelingCore/pipeline-host.ts` | Implémentation de `PipelineHost` |
+| `src/lib/shrivelingCore/index.ts` | Point d’export public de la bibliothèque |
