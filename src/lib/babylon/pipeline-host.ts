@@ -8,6 +8,7 @@ import type {
 	QueryResult,
 	PointerEventPayload,
 } from './pipeline-host-api';
+import { MeshType } from './pipeline-host-api';
 import type { ComputeReplayBoundary } from '$lib/compute/core';
 import type { PreparedAppDataset } from '$lib/application/app/dataset-loader';
 import { loadAppDataset } from '$lib/application/app/dataset-loader';
@@ -30,7 +31,7 @@ function createEventEmitter<T>(): { on: (fn: Listener<T>) => () => void; emit: (
 }
 
 export function initPipelineHost(init: PipelineHostInit): PipelineHost {
-	const { engine, scene, host: hostElement, profile: initProfile = 'webgl2' } = init;
+	const { engine, scene, host: hostElement, profile: initProfile = 'webgl2', pointerEventFilter } = init;
 
 	const computeSession = createComputeSession();
 	const runtimeReadyEmitter = createEventEmitter<void>();
@@ -69,6 +70,19 @@ export function initPipelineHost(init: PipelineHostInit): PipelineHost {
 
 	function ensureNotDisposed(): void {
 		if (disposed) throw new Error('PipelineHost is disposed');
+	}
+
+	function meshTypeFromName(name: string): MeshType {
+		if (name.startsWith('country-layer-')) return MeshType.Country;
+		if (name.startsWith('cone-layer-')) return MeshType.Cone;
+		if (name.startsWith('curve-layer-')) return MeshType.Curve;
+		if (name.startsWith('city-layer-')) return MeshType.City;
+		return MeshType.Country;
+	}
+
+	function shouldEmitPointer(meshType: MeshType): boolean {
+		if (!pointerEventFilter) return true;
+		return pointerEventFilter.has(meshType);
 	}
 
 	return {
@@ -275,11 +289,23 @@ export function initPipelineHost(init: PipelineHostInit): PipelineHost {
 		},
 
 		onPointerMove: (callback: (event: PointerEventPayload) => void) => {
-			return pointerMoveEmitter.on(callback);
+			return pointerMoveEmitter.on((payload) => {
+				const pickInfo = scene.pick(payload.x, payload.y);
+				const meshType = pickInfo?.hit && pickInfo.pickedMesh ? meshTypeFromName(pickInfo.pickedMesh.name) : MeshType.Country;
+				if (shouldEmitPointer(meshType)) {
+					callback({ ...payload, meshType });
+				}
+			});
 		},
 
 		onPointerDown: (callback: (event: PointerEventPayload) => void) => {
-			return pointerDownEmitter.on(callback);
+			return pointerDownEmitter.on((payload) => {
+				const pickInfo = scene.pick(payload.x, payload.y);
+				const meshType = pickInfo?.hit && pickInfo.pickedMesh ? meshTypeFromName(pickInfo.pickedMesh.name) : MeshType.Country;
+				if (shouldEmitPointer(meshType)) {
+					callback({ ...payload, meshType });
+				}
+			});
 		},
 
 		onRuntimeReady: (callback: () => void) => {

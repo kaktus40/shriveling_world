@@ -78,6 +78,8 @@ export interface PipelineHostInit {
 	readonly scene: import('@babylonjs/core/scene').Scene;
 	readonly host: HTMLElement;
 	readonly profile?: 'webgl2' | 'webgpu';
+	/** Optional filter restricting pointer events to specific mesh types. */
+	readonly pointerEventFilter?: Set<MeshType>;
 }
 
 // ---------------------------------------------------------------------------
@@ -126,6 +128,18 @@ export interface QueryResult {
 }
 
 // ---------------------------------------------------------------------------
+// Mesh type classification for pointer events.
+// ---------------------------------------------------------------------------
+
+/** Canonical mesh types produced by the pipeline host. */
+export enum MeshType {
+	Country = 'country',
+	Cone = 'cone',
+	Curve = 'curve',
+	City = 'city',
+}
+
+// ---------------------------------------------------------------------------
 // Pointer / picking types.
 // ---------------------------------------------------------------------------
 
@@ -133,6 +147,7 @@ export interface QueryResult {
 export interface PointerEventPayload {
 	readonly x: number;
 	readonly y: number;
+	readonly meshType: MeshType;
 }
 
 // ---------------------------------------------------------------------------

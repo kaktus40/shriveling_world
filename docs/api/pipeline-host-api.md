@@ -39,6 +39,7 @@ const host = initPipelineHost({
   scene: babylonScene,
   host: document.getElementById('viewport'),
   profile: 'webgl2', // ou 'webgpu'
+  pointerEventFilter: new Set(['cone', 'curve']), // optionnel, tous les types par défaut
 });
 ```
 
@@ -212,24 +213,24 @@ La requête de villes s’exécute sur les données chargées (y compris les CSV
 
 ```typescript
 host.onPointerMove((event) => {
-  const pickInfo = scene.pick(event.x, event.y);
-  if (pickInfo?.hit) {
-    console.log('Picked mesh:', pickInfo.pickedMesh?.name);
+  if (event.meshType === 'cone') {
+    console.log('Pointer over a cone mesh');
   }
 });
 
 host.onPointerDown((event) => {
-  const pickInfo = scene.pick(event.x, event.y);
-  if (pickInfo?.hit) {
-    console.log('Clicked mesh:', pickInfo.pickedMesh?.name);
+  if (event.meshType === 'city') {
+    console.log('Clicked on a city mesh');
   }
 });
 ```
 
 | Événement | Payload | Signification |
 |-----------|---------|---------------|
-| `onPointerMove` | `{ x, y }` | Souris déplacée (coordonnées canvas) |
-| `onPointerDown` | `{ x, y }` | Clic souris (coordonnées canvas) |
+| `onPointerMove` | `{ x, y, meshType }` | Souris déplacée (coordonnées canvas + type de mesh sous le curseur) |
+| `onPointerDown` | `{ x, y, meshType }` | Clic souris (coordonnées canvas + type de mesh cliqué) |
+
+`meshType` est l’un des types de mesh produits par le pipeline : `country`, `cone`, `curve`, `city`. Il est déterminé par le picking Babylon.js (`scene.pick`) et peut être filtré via `pointerEventFilter` lors de l’initialisation.
 
 Le shell UI est responsable du raycasting Babylon.js (`scene.pick(x, y)`) pour identifier le mesh sous le curseur.
 
@@ -242,7 +243,7 @@ const host = initPipelineHost({ engine, scene, host: el, profile: 'webgl2' });
 
 host.onRuntimeReady(() => console.log('viewport ready'));
 host.onReplayBoundary((b) => console.log('reboundary', b));
-host.onPointerDown((e) => console.log('picked', e.meshType, e.cityIndex));
+host.onPointerDown((e) => console.log('picked', e.meshType, e.x, e.y));
 
 await host.loadData({
   csvFiles: [citiesBuffer, networkBuffer, modesBuffer, speedsBuffer, populationsBuffer],
