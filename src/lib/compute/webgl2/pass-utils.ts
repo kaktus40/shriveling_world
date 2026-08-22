@@ -1,5 +1,40 @@
 import type { ProjectionSettingsUniformInput } from '../shared/projection-uniforms';
 
+/** Maps WebGL2 internal format constants to channel counts. */
+function getChannelCount(_gl: WebGL2RenderingContext, internalFormat: number): number {
+	switch (internalFormat) {
+		case 0x8236: // R32UI (33334)
+		case 0x8D70: // R32UI variant (36208)
+			return 1;
+		case 0x8230: // RG32F (33328)
+		case 0x823C: // RG32UI (33340)
+			return 2;
+		case 0x8814: // RGBA32F (34836)
+			return 4;
+		default:
+			return 4;
+	}
+}
+
+/** Returns bytes per channel for a WebGL2 typed array type. */
+function getBytesPerChannel(type: number): number {
+	switch (type) {
+		case 0x1406: // FLOAT
+		case 0x1405: // UNSIGNED_INT
+		case 0x1404: // UNSIGNED_SHORT
+		case 0x1403: // UNSIGNED_BYTE
+			return 4;
+		case 0x1402: // SHORT
+		case 0x1407: // HALF_FLOAT
+			return 2;
+		case 0x1401: // BYTE
+			return 1;
+		default:
+			return 4;
+	}
+}
+
+
 /** Canonical WebGL2 shader version directive. */
 export const WEBGL2_SHADER_VERSION = '#version 300 es';
 
@@ -251,6 +286,13 @@ export function createWebGl2Texture2D(
 	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
 	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
 	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+	const channelCount = getChannelCount(gl, internalFormat);
+	const bytesPerChannel = getBytesPerChannel(type);
+	const actualBytes = data ? data.byteLength : 0;
+	const expectedBytes = width * height * channelCount * bytesPerChannel;
+	if (actualBytes > 0 && actualBytes !== expectedBytes) {
+		console.warn(`[createWebGl2Texture2D] size mismatch: expected ${expectedBytes} bytes, got ${actualBytes} (w=${width} h=${height} ch=${channelCount} bpc=${bytesPerChannel})`);
+	}
 	gl.texImage2D(gl.TEXTURE_2D, 0, internalFormat, width, height, 0, format, type, data);
 	gl.bindTexture(gl.TEXTURE_2D, null);
 	gl.activeTexture(savedActiveUnit);

@@ -470,23 +470,35 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		const rawRimTextureDimensions = computeRawRimTextureDimensions(cityCount, raw.azimuthSampleCount, gl.getParameter(gl.MAX_TEXTURE_SIZE));
 
 		// ── Pass A: alpha + raw rim → rawRimTexture ─────────────────────────
+		const cityMatricesData = staticTown.cityNed2EcefMatrices.subarray(0, cityCount * 16);
 		gl.bindTexture(gl.TEXTURE_2D, raw.cityMatricesTexture);
 		gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, cityCount, 4, 0, gl.RGBA, gl.FLOAT, staticTown.cityNed2EcefMatrices.subarray(0, cityCount * 16));
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, cityCount, 4, 0, gl.RGBA, gl.FLOAT, cityMatricesData);
 		gl.bindTexture(gl.TEXTURE_2D, null);
 
 		const linkTexels = sortedLinks.terrestrialLinks.length;
+		const linkCount = linkTexels / 2;
+		const maxTexSize = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+		const linkTexWidth = Math.min(linkCount, maxTexSize);
+		const linkTexHeight = Math.max(1, Math.ceil(linkCount / linkTexWidth));
+		const linkTexCapacity = linkTexWidth * linkTexHeight;
 		gl.bindTexture(gl.TEXTURE_2D, raw.cityLinksTexture);
 		gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, linkTexels / 2, 1, 0, gl.RG, gl.FLOAT, sortedLinks.terrestrialLinks);
+		if (linkTexCapacity > linkCount) {
+			const padded = new Float32Array(linkTexCapacity * 2);
+			padded.set(sortedLinks.terrestrialLinks);
+			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, linkTexWidth, linkTexHeight, 0, gl.RG, gl.FLOAT, padded);
+		} else {
+			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, linkTexWidth, linkTexHeight, 0, gl.RG, gl.FLOAT, sortedLinks.terrestrialLinks);
+		}
 		gl.bindTexture(gl.TEXTURE_2D, null);
 
 		gl.bindTexture(gl.TEXTURE_2D, raw.cityLinkRangesTexture);

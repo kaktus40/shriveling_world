@@ -503,8 +503,17 @@ export function runEdgeAlphaPhaseWebGl2(
 	const modeDenseTexWidth = recordsTexWidth;
 	const modeDenseTexHeight = recordsTexHeight;
 
-	const recordsTexture = createWebGl2UintTexture2D(gl, gl.RGBA32UI, gl.RGBA_INTEGER, recordsTexWidth, recordsTexHeight, recordsPadded);
-	const modeDenseTexture = createWebGl2UintTexture2D(gl, gl.R32UI, gl.RED_INTEGER, modeDenseTexWidth, modeDenseTexHeight, modeDense);
+	const recordsPaddedFull = recordsPadded.length >= recordsTexWidth * recordsTexHeight * 4
+		? recordsPadded
+		: new Uint32Array(recordsTexWidth * recordsTexHeight * 4);
+	recordsPaddedFull.set(recordsPadded);
+	const modeDensePadded = modeDense.length >= modeDenseTexWidth * modeDenseTexHeight
+		? modeDense
+		: new Uint32Array(modeDenseTexWidth * modeDenseTexHeight);
+	modeDensePadded.set(modeDense);
+
+	const recordsTexture = createWebGl2UintTexture2D(gl, gl.RGBA32UI, gl.RGBA_INTEGER, recordsTexWidth, recordsTexHeight, recordsPaddedFull);
+	const modeDenseTexture = createWebGl2UintTexture2D(gl, gl.R32UI, gl.RED_INTEGER, modeDenseTexWidth, modeDenseTexHeight, modeDensePadded);
 	const yearsTexture = createWebGl2UintTexture2D(gl, gl.R32UI, gl.RED_INTEGER, yearCount, 1, years);
 
 	const alphaW = modeAlphaTable.denseModeCount;

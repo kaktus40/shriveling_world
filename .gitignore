@@ -14,3 +14,8 @@ agents.md
 
 # Generated benchmark datasets
 benchmark/synthetic-dataset/
+
+# Temporary debug scripts
+capture-all-logs.mjs
+capture-benchmark-logs.mjs
+check-gl-constants.mjs
