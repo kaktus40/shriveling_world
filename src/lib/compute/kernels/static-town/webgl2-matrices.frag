@@ -34,6 +34,7 @@ vec3 nedDown(float lon, float lat) {
 void main() {
 	int cityIndex = int(gl_FragCoord.x);
 	int row = int(gl_FragCoord.y);
+	float radius = u_uniforms.y;
 
 	if (cityIndex >= int(u_uniforms.x)) discard;
 
