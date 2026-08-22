@@ -2,17 +2,14 @@ uniform sampler2D u_depthList;
 uniform int u_sectorCount;
 uniform int u_depthLimit;
 uniform int u_maxNeighbors;
-uniform int u_stride;
 
 out float outValue;
 
 void main() {
-	int perOrigin = u_stride + 1;
-	int texelIndex = int(gl_FragCoord.x);
-	int i = texelIndex / perOrigin;
-	int k = texelIndex - i * perOrigin;
+	int i = int(gl_FragCoord.x);
+	int k = int(gl_FragCoord.y);
 
-	if (k == u_stride) {
+	if (k == u_maxNeighbors) {
 		float emitted = 0.0;
 		for (int slot = 0; slot < u_maxNeighbors; slot++) {
 			int sector = slot - (slot / u_sectorCount) * u_sectorCount;
