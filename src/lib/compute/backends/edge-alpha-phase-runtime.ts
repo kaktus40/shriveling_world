@@ -342,23 +342,39 @@ export function disposeFilterOutputBuffers(buffers: FilterOutputBuffers): void {
 export async function prepareFilterPhaseWebGpu(device: GPUDevice): Promise<PreparedFilterPhase> {
 	const shaderModule = device.createShaderModule({ label: 'filter-phase-webgpu', code: filterPhaseWebGpuSource });
 
+	const bindGroupLayout = device.createBindGroupLayout({
+		label: 'filter-phase-bind-group-layout',
+		entries: [
+			{ binding: 0, visibility: 0x20, buffer: { type: 'uniform' } },
+			{ binding: 1, visibility: 0x20, buffer: { type: 'read-only-storage' } },
+			{ binding: 2, visibility: 0x20, buffer: { type: 'read-only-storage' } },
+			{ binding: 3, visibility: 0x20, buffer: { type: 'storage' } },
+			{ binding: 4, visibility: 0x20, buffer: { type: 'storage' } },
+			{ binding: 5, visibility: 0x20, buffer: { type: 'storage' } },
+		],
+	});
+
+	const pipelineLayout = device.createPipelineLayout({
+		label: 'filter-phase-pipeline-layout',
+		bindGroupLayouts: [bindGroupLayout],
+	});
+
 	const countPipeline = await device.createComputePipelineAsync({
 		label: 'filter-phase-count',
-		layout: 'auto',
+		layout: pipelineLayout,
 		compute: { module: shaderModule, entryPoint: 'count_pass' },
 	});
 	const prefixSumPipeline = await device.createComputePipelineAsync({
 		label: 'filter-phase-prefix-sum',
-		layout: 'auto',
+		layout: pipelineLayout,
 		compute: { module: shaderModule, entryPoint: 'prefix_sum_pass' },
 	});
 	const scatterPipeline = await device.createComputePipelineAsync({
 		label: 'filter-phase-scatter',
-		layout: 'auto',
+		layout: pipelineLayout,
 		compute: { module: shaderModule, entryPoint: 'scatter_pass' },
 	});
 
-	const bindGroupLayout = countPipeline.getBindGroupLayout(0);
 	return { countPipeline, prefixSumPipeline, scatterPipeline, bindGroupLayout };
 }
 
