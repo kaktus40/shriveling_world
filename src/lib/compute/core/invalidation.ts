@@ -13,6 +13,9 @@ export interface ComputeInvalidationInput {
 	readonly restrictionModeChanged?: boolean;
 	readonly coneVisibilityChanged?: boolean;
 	readonly neighborLimitChanged?: boolean;
+	readonly sectorCountChanged?: boolean;
+	readonly curvePointsChanged?: boolean;
+	readonly curveTubeRadiusChanged?: boolean;
 }
 
 function buildBoundary(reason: ComputeReplayReason, stage: ComputeReplayBoundary['stage']): ComputeReplayBoundary {
@@ -42,8 +45,11 @@ export function resolveReplayBoundary(input: ComputeInvalidationInput): ComputeR
 	if (input.curveVisibilityChanged) {
 		return buildBoundary('display', 'final-curves-precompute');
 	}
-	if (input.neighborLimitChanged) {
+	if (input.neighborLimitChanged || input.sectorCountChanged) {
 		return buildBoundary('neighbor-limit', 'static-town-precompute');
+	}
+	if (input.curvePointsChanged || input.curveTubeRadiusChanged) {
+		return buildBoundary('display', 'final-curves-precompute');
 	}
 	if (input.restrictionModeChanged || input.coneVisibilityChanged) {
 		return buildBoundary('display', 'final-cones-precompute');

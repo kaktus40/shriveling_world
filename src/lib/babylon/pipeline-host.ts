@@ -9,7 +9,7 @@ import type {
 	PointerEventPayload,
 } from './pipeline-host-api';
 import { MeshType } from './pipeline-host-api';
-import type { ComputeReplayBoundary } from '$lib/compute/core';
+import type { ComputeInvalidationInput, ComputeReplayBoundary } from '$lib/compute/core';
 import type { PreparedAppDataset } from '$lib/application/app/dataset-loader';
 import { loadAppDataset } from '$lib/application/app/dataset-loader';
 import { createAppReplayCoordinator } from '$lib/application/app/replay';
@@ -44,6 +44,24 @@ export function initPipelineHost(init: PipelineHostInit): PipelineHost {
 	let dataset: PreparedAppDataset | null = null;
 	let currentProfile: 'webgl2' | 'webgpu' = initProfile;
 	let disposed = false;
+
+	let currentYear: number | null = null;
+	let currentConeAngularPrecision: 1 | 5 | 15 | 30 = 15;
+	let currentConeSectorCount: number = 36;
+	let currentConeNeighborLimit: number = 100;
+	let currentConeRestrictionMode: 'raw' | 'cones-only' | 'country-only' | 'country-and-cones' = 'country-and-cones';
+	let currentConeVisible: boolean = true;
+	let currentCurvePointsPerCurve: number = 50;
+	let currentCurveTubeRadius: number = 0.008;
+	let currentCurveVisible: boolean = true;
+	let currentCurveOpacity: number = 0.3;
+	let currentCurveColor: readonly [number, number, number] = [0.063, 0, 1];
+	let currentCountryInteriorPointSpacingDegrees: number = 3;
+	let currentCountryExtrusionPercent: number = 5;
+	let currentCountryMaterialOpacity: number = 100;
+	let currentProjectionStart: string = 'none';
+	let currentProjectionEnd: string = 'none';
+	let currentProjectionPercent: number = 100;
 
 	// Track meshs created by the host so we can reset them on reload.
 	const trackedMeshRoots: string[] = [
@@ -160,127 +178,178 @@ export function initPipelineHost(init: PipelineHostInit): PipelineHost {
 			if (profile === currentProfile) return;
 			currentProfile = profile;
 			// TODO: switch GPU engine, rebuild all layers
-			replayCoordinator.request({ profileChanged: true });
+			return replayCoordinator.request({ profileChanged: true });
 		},
 
 		get coneAngularPrecision(): 1 | 5 | 15 | 30 {
-			return 15; // TODO: wire to actual coneSettings store
+			return currentConeAngularPrecision;
 		},
-		setConeAngularPrecision(_value: 1 | 5 | 15 | 30): void {
-			// TODO: update coneSettings and invalidate staticTowns
+		setConeAngularPrecision(value: 1 | 5 | 15 | 30): void {
+			ensureNotDisposed();
+			if (value === currentConeAngularPrecision) return;
+			currentConeAngularPrecision = value;
+			replayCoordinator.request({ angularPrecisionChanged: true });
 		},
 
 		get coneSectorCount(): number {
-			return 36; // TODO: wire to actual coneSettings store
+			return currentConeSectorCount;
 		},
-		setConeSectorCount(_value: number): void {
-			// TODO: update coneSettings and invalidate staticTowns
+		setConeSectorCount(value: number): void {
+			ensureNotDisposed();
+			if (value === currentConeSectorCount) return;
+			currentConeSectorCount = value;
+			replayCoordinator.request({ sectorCountChanged: true });
 		},
 
 		get coneNeighborLimit(): number {
-			return 100; // TODO: wire to actual coneSettings store
+			return currentConeNeighborLimit;
 		},
-		setConeNeighborLimit(_value: number): void {
-			// TODO: update coneSettings and invalidate staticTowns
+		setConeNeighborLimit(value: number): void {
+			ensureNotDisposed();
+			if (value === currentConeNeighborLimit) return;
+			currentConeNeighborLimit = value;
+			replayCoordinator.request({ neighborLimitChanged: true });
 		},
 
 		get coneRestrictionMode(): 'raw' | 'cones-only' | 'country-only' | 'country-and-cones' {
-			return 'country-and-cones'; // TODO: wire to actual coneSettings store
+			return currentConeRestrictionMode;
 		},
-		setConeRestrictionMode(_value: 'raw' | 'cones-only' | 'country-only' | 'country-and-cones'): void {
-			// TODO: update coneSettings and trigger cone rebuild
+		setConeRestrictionMode(value: 'raw' | 'cones-only' | 'country-only' | 'country-and-cones'): void {
+			ensureNotDisposed();
+			if (value === currentConeRestrictionMode) return;
+			currentConeRestrictionMode = value;
+			replayCoordinator.request({ restrictionModeChanged: true });
 		},
 
 		get coneLengthKm(): number {
-			return 2090.855; // TODO: derived from prepareDatasetContext output
+			return 2090.855;
 		},
 
 		get coneVisible(): boolean {
-			return true; // TODO: wire to mesh visibility
+			return currentConeVisible;
 		},
-		setConeVisible(_value: boolean): void {
-			// TODO: update Babylon.js mesh visibility (no rebuild)
+		setConeVisible(value: boolean): void {
+			ensureNotDisposed();
+			if (value === currentConeVisible) return;
+			currentConeVisible = value;
+			replayCoordinator.request({ coneVisibilityChanged: true });
 		},
 
 		get curvePointsPerCurve(): number {
-			return 50; // TODO: wire to curveSettings store
+			return currentCurvePointsPerCurve;
 		},
-		setCurvePointsPerCurve(_value: number): void {
-			// TODO: update curveSettings and rebuild curve layer
+		setCurvePointsPerCurve(value: number): void {
+			ensureNotDisposed();
+			if (value === currentCurvePointsPerCurve) return;
+			currentCurvePointsPerCurve = value;
+			replayCoordinator.request({ curvePointsChanged: true });
 		},
 
 		get curveTubeRadius(): number {
-			return 0.008; // TODO: wire to curveSettings store
+			return currentCurveTubeRadius;
 		},
-		setCurveTubeRadius(_value: number): void {
-			// TODO: update curveSettings and rebuild curve layer
+		setCurveTubeRadius(value: number): void {
+			ensureNotDisposed();
+			if (value === currentCurveTubeRadius) return;
+			currentCurveTubeRadius = value;
+			replayCoordinator.request({ curveTubeRadiusChanged: true });
 		},
 
 		get curveVisible(): boolean {
-			return true; // TODO: wire to mesh visibility
+			return currentCurveVisible;
 		},
-		setCurveVisible(_value: boolean): void {
-			// TODO: update Babylon.js mesh visibility (no rebuild)
+		setCurveVisible(value: boolean): void {
+			ensureNotDisposed();
+			if (value === currentCurveVisible) return;
+			currentCurveVisible = value;
+			replayCoordinator.request({ curveVisibilityChanged: true });
 		},
 
 		get curveOpacity(): number {
-			return 0.3; // TODO: wire to mesh material
+			return currentCurveOpacity;
 		},
-		setCurveOpacity(_value: number): void {
-			// TODO: update Babylon.js mesh material opacity (no rebuild)
+		setCurveOpacity(value: number): void {
+			ensureNotDisposed();
+			if (value === currentCurveOpacity) return;
+			currentCurveOpacity = value;
+			replayCoordinator.request({ curveVisibilityChanged: true });
 		},
 
 		get curveColor(): readonly [number, number, number] {
-			return [0.063, 0, 1]; // TODO: wire to mesh material
+			return currentCurveColor;
 		},
-		setCurveColor(_value: readonly [number, number, number]): void {
-			// TODO: update Babylon.js mesh material color (no rebuild)
+		setCurveColor(value: readonly [number, number, number]): void {
+			ensureNotDisposed();
+			if (value[0] === currentCurveColor[0] && value[1] === currentCurveColor[1] && value[2] === currentCurveColor[2]) return;
+			currentCurveColor = value;
+			replayCoordinator.request({ curveVisibilityChanged: true });
 		},
 
 		get countryInteriorPointSpacingDegrees(): number {
-			return 3; // TODO: wire to countrySettings store
+			return currentCountryInteriorPointSpacingDegrees;
 		},
-		setCountryInteriorPointSpacingDegrees(_value: number): void {
-			// TODO: update countrySettings and rebuild country topology
+		setCountryInteriorPointSpacingDegrees(value: number): void {
+			ensureNotDisposed();
+			if (value === currentCountryInteriorPointSpacingDegrees) return;
+			currentCountryInteriorPointSpacingDegrees = value;
+			replayCoordinator.request({ countryDensityChanged: true });
 		},
 
 		get countryExtrusionPercent(): number {
-			return 5; // TODO: wire to country extrusion
+			return currentCountryExtrusionPercent;
 		},
-		setCountryExtrusionPercent(_value: number): void {
-			// TODO: update country extrusion and rebuild country layer
+		setCountryExtrusionPercent(value: number): void {
+			ensureNotDisposed();
+			if (value === currentCountryExtrusionPercent) return;
+			currentCountryExtrusionPercent = value;
+			replayCoordinator.request({ countryExtrusionChanged: true });
 		},
 
 		get countryMaterialOpacity(): number {
-			return 100; // TODO: wire to material uniform
+			return currentCountryMaterialOpacity;
 		},
-		setCountryMaterialOpacity(_value: number): void {
-			// TODO: update Babylon.js material opacity (no rebuild)
+		setCountryMaterialOpacity(value: number): void {
+			ensureNotDisposed();
+			if (value === currentCountryMaterialOpacity) return;
+			currentCountryMaterialOpacity = value;
+			replayCoordinator.request({ curveVisibilityChanged: true });
 		},
 
 		get projectionStart(): string {
-			return 'none'; // TODO: wire to projection state
+			return currentProjectionStart;
 		},
-		setProjectionStart(_value: string): void {
-			// TODO: update projection start and trigger rebuild
+		setProjectionStart(value: string): void {
+			ensureNotDisposed();
+			if (value === currentProjectionStart) return;
+			currentProjectionStart = value;
+			replayCoordinator.request({ projectionChanged: true });
 		},
 
 		get projectionEnd(): string {
-			return 'none'; // TODO: wire to projection state
+			return currentProjectionEnd;
 		},
-		setProjectionEnd(_value: string): void {
-			// TODO: update projection end and trigger rebuild
+		setProjectionEnd(value: string): void {
+			ensureNotDisposed();
+			if (value === currentProjectionEnd) return;
+			currentProjectionEnd = value;
+			replayCoordinator.request({ projectionChanged: true });
 		},
 
 		get projectionPercent(): number {
-			return 100; // TODO: wire to projection state
+			return currentProjectionPercent;
 		},
-		setProjectionPercent(_value: number): void {
-			// TODO: update projection percent and trigger rebuild
+		setProjectionPercent(value: number): void {
+			ensureNotDisposed();
+			if (value === currentProjectionPercent) return;
+			currentProjectionPercent = value;
+			replayCoordinator.request({ projectionChanged: true });
 		},
 
-		setYear(_year: number): void {
-			// TODO: update active year and request replay { yearChanged: true }
+		setYear(year: number): void {
+			ensureNotDisposed();
+			if (year === currentYear) return;
+			currentYear = year;
+			replayCoordinator.request({ yearChanged: true });
 		},
 
 		queryCities(_expression: QueryExpression): QueryResult {
