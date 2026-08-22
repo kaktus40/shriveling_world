@@ -62,13 +62,13 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
     const merged = mergeScientificDatasetFiles('synthetic-5000', args.syntheticFiles);
     const timeline = computeScientificTimeline(merged);
     const isParityBenchmark = args.benchmarkMode === 'parity';
-    const subsetCityLimit = args.debugCityLimit > 0 ? Math.min(args.debugCityLimit, merged.cities.length) : isParityBenchmark ? 200 : args.debugWebgpuOnly ? 150 : merged.cities.length;
+    const subsetCityLimit = args.debugCityLimit > 0 ? Math.min(args.debugCityLimit, merged.cities.length) : isParityBenchmark ? 200 : args.debugWebgpuOnly ? 150 : Math.min(5000, merged.cities.length);
     const selectedCities = merged.cities.slice(0, subsetCityLimit);
     const selectedCityCodes = new Set(selectedCities.map((city) => String(city.cityCode)));
     const selectedTransportNetwork = merged.transportNetwork.filter((edge) => selectedCityCodes.has(String(edge.cityCodeOri)) && selectedCityCodes.has(String(edge.cityCodeDes)));
     const yearlyRoadAlphaDegrees = Object.fromEntries(timeline.years.map((year) => [year, ((timeline.yearlyData.get(year)?.roadAlpha ?? 0) * 180) / Math.PI]));
     const sourceDataset = {
-        datasetKey: args.debugWebgpuOnly ? 'synthetic-150-debug' : 'synthetic-4000',
+        datasetKey: args.debugWebgpuOnly ? 'synthetic-150-debug' : 'synthetic-5000',
         cities: selectedCities.map((city) => ({
             code: String(city.cityCode),
             name: city.cityName,
