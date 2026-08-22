@@ -19,3 +19,8 @@ benchmark/synthetic-dataset/
 capture-all-logs.mjs
 capture-benchmark-logs.mjs
 check-gl-constants.mjs
+
+# Debug harness build artifacts and generated logs (source in debug/ IS tracked)
+debug/dist/
+debug/*.log
+*.log
