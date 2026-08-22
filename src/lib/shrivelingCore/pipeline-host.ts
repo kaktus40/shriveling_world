@@ -11,141 +11,22 @@ import type {
 import { MeshType } from './pipeline-host-api';
 import type { ComputeInvalidationInput, ComputeReplayBoundary } from '$lib/compute/core';
 import type { PreparedAppDataset } from '$lib/application/app/dataset-loader';
-import { createAppReplayCoordinator } from '$lib/application/app/replay';
+import { createReplayCoordinator } from './internal/replay/coordinator';
+import { loadRawDataset } from './internal/loaders/raw-dataset-loader';
+import { createLayerRuntime, buildLayerDescriptors, applyReplayBoundary, type LayerBuildContext, type LayerRuntimeState } from './internal/layers/controllers';
+import { createEventEmitter } from './internal/core';
 import { createComputeSession } from '$lib/compute/core/session';
-import {
-	identifyScientificDatasetFiles,
-	mergeScientificDatasetFiles,
-	computeScientificTimeline,
-	ingestDataset,
-	prepareDataset,
-	type SourceFile,
-	type SourceEdgeRecord,
-	type MergedScientificDataset,
-	type ScientificDatasetTimeline,
-} from '$lib/domain/data';
-import { prepareBoundaryPrecompute } from '$lib/domain/geojson/precompute';
-import type { BoundaryPrecompute } from '$lib/domain/geojson/types';
-import { pointInRing } from '$lib/domain/geojson/geometry';
-import type GeoJSON from 'geojson';
 
 type Listener<T> = (value: T) => void;
 
-function createEventEmitter<T>(): { on: (fn: Listener<T>) => () => void; emit: (value: T) => void } {
-	const listeners = new Set<Listener<T>>();
-	return {
-		on(fn: Listener<T>): () => void {
-			listeners.add(fn);
-			return () => { listeners.delete(fn); };
-		},
-		emit(value: T): void {
-			for (const fn of listeners) fn(value);
-		},
-	};
+export interface PipelineHostState {
+	readonly dataset: PreparedAppDataset | null;
+	readonly profile: 'webgl2' | 'webgpu';
+	readonly disposed: boolean;
+	readonly layerState: LayerRuntimeState | null;
 }
 
-function buildCityContourIndexes(
-	cities: ReadonlyArray<{ readonly longitudeRadians: number; readonly latitudeRadians: number }>,
-	contours: ReadonlyArray<{ readonly ring: readonly (readonly [number, number])[] }>,
-): Int32Array {
-	const indexes = new Int32Array(cities.length);
-	indexes.fill(-1);
-	for (let cityIndex = 0; cityIndex < cities.length; cityIndex += 1) {
-		const city = cities[cityIndex];
-		if (!city) continue;
-		for (let contourIndex = 0; contourIndex < contours.length; contourIndex += 1) {
-			const contour = contours[contourIndex];
-			if (contour && pointInRing([city.longitudeRadians, city.latitudeRadians], contour.ring)) {
-				indexes[cityIndex] = contourIndex;
-				break;
-			}
-		}
-	}
-	return indexes;
-}
-
-async function loadRawDataset(
-	csvFiles: ArrayBuffer[],
-	geojsonBuffer: ArrayBuffer,
-	onProgress?: (event: LoadDataProgressEvent) => void,
-): Promise<PreparedAppDataset> {
-	const decoder = new TextDecoder('utf-8');
-	const sourceFiles: SourceFile[] = csvFiles.map((buffer, index) => ({
-		name: `csv-${index}.csv`,
-		text: decoder.decode(buffer),
-	}));
-	if (geojsonBuffer.byteLength > 0) {
-		sourceFiles.push({
-			name: 'boundary.geojson',
-			text: decoder.decode(geojsonBuffer),
-		});
-	}
-
-	await onProgress?.({ kind: 'phase', phaseIndex: 0, phaseCount: 6, label: 'Identify dataset files' });
-	const manifest = identifyScientificDatasetFiles(sourceFiles);
-	for (const diagnostic of manifest.diagnostics) {
-		onProgress?.({ kind: 'issue', level: diagnostic.level, message: diagnostic.message, source: diagnostic.source });
-	}
-	if (!manifest.valid) {
-		throw new Error('Dataset files do not satisfy the scientific dataset file contract.');
-	}
-
-	const datasetKey = manifest.required.cities?.file.name ?? 'raw';
-	await onProgress?.({ kind: 'phase', phaseIndex: 1, phaseCount: 6, label: 'Merge dataset files' });
-	const merged = mergeScientificDatasetFiles(datasetKey, sourceFiles);
-	const timeline = computeScientificTimeline(merged);
-
-	await onProgress?.({ kind: 'phase', phaseIndex: 2, phaseCount: 6, label: 'Ingest dataset' });
-	const cities: SourceFile[] = [];
-	const edges: SourceEdgeRecord[] = [];
-	// Build source dataset from merged scientific data
-	const sourceDataset = {
-		datasetKey,
-		cities: merged.cities.map((city) => ({
-			code: String(city.cityCode),
-			name: city.cityName,
-			latitudeDegrees: city.latitude,
-			longitudeDegrees: city.longitude,
-			yearlyRoadAlphaDegrees: Object.fromEntries(
-				timeline.years.map((year) => [year, (timeline.yearlyData.get(year)?.roadAlpha ?? 0) * 180 / Math.PI]),
-			) as Record<number, number>,
-		})),
-		edges: merged.transportNetwork.map((edge) => ({
-			originCode: String(edge.cityCodeOri),
-			destinationCode: String(edge.cityCodeDes),
-		})),
-	};
-
-	await onProgress?.({ kind: 'phase', phaseIndex: 3, phaseCount: 6, label: 'Prepare dataset' });
-	const ingested = ingestDataset(sourceDataset);
-	const prepared = prepareDataset(ingested);
-
-	await onProgress?.({ kind: 'phase', phaseIndex: 4, phaseCount: 6, label: 'Load boundaries' });
-	const countryGeojson = JSON.parse(decoder.decode(geojsonBuffer)) as GeoJSON.FeatureCollection;
-	const boundary = await prepareBoundaryPrecompute(countryGeojson, {
-		countryExtrusionHeightMeters: 0.04,
-	});
-	const cityContourIndexes = buildCityContourIndexes(prepared.cities, boundary.contours);
-
-	await onProgress?.({ kind: 'phase', phaseIndex: 5, phaseCount: 6, label: 'Finalize dataset' });
-
-	return {
-		...prepared,
-		scientificTimeline: timeline,
-		scientificDataset: merged,
-		appDatasetKey: datasetKey,
-		countryGeometries: boundary.countryGeometries,
-		countryCount: boundary.countryGeometries.length,
-		countryGeojson,
-		countryContourBuffer: boundary.countryContourBuffer,
-		countryContourNVectorBuffer: boundary.countryContourNVectorBuffer,
-		countryContourOffsets: boundary.countryContourOffsets,
-		countryContourSizes: boundary.countryContourSizes,
-		cityContourIndexes,
-	};
-}
-
-export function initPipelineHost(init: PipelineHostInit): PipelineHost {
+export function createPipelineHost(init: PipelineHostInit): PipelineHost {
 	const { engine, scene, host: hostElement, profile: initProfile = 'webgl2', pointerEventFilter } = init;
 
 	const computeSession = createComputeSession();
@@ -159,6 +40,7 @@ export function initPipelineHost(init: PipelineHostInit): PipelineHost {
 	let dataset: PreparedAppDataset | null = null;
 	let currentProfile: 'webgl2' | 'webgpu' = initProfile;
 	let disposed = false;
+	let layerState: LayerRuntimeState | null = null;
 
 	let currentYear: number | null = null;
 	let currentConeAngularPrecision: 1 | 5 | 15 | 30 = 15;
@@ -178,24 +60,7 @@ export function initPipelineHost(init: PipelineHostInit): PipelineHost {
 	let currentProjectionEnd: string = 'none';
 	let currentProjectionPercent: number = 100;
 
-	// Track meshs created by the host so we can reset them on reload.
-	const trackedMeshRoots: string[] = [
-		'country-layer-',
-		'cone-layer-',
-		'curve-layer-',
-		'city-layer-',
-	];
-
-	function disposeTrackedMeshes(): void {
-		for (const root of trackedMeshRoots) {
-			const meshes = scene.meshes.filter((mesh) => mesh.name.startsWith(root));
-			for (const mesh of meshes) {
-				mesh.dispose();
-			}
-		}
-	}
-
-	const replayCoordinator = createAppReplayCoordinator(
+	const replayCoordinator = createReplayCoordinator(
 		computeSession,
 		(boundary) => replayBoundaryEmitter.emit(boundary),
 		(task) => setTimeout(task, 0),
@@ -203,6 +68,21 @@ export function initPipelineHost(init: PipelineHostInit): PipelineHost {
 
 	function ensureNotDisposed(): void {
 		if (disposed) throw new Error('PipelineHost is disposed');
+	}
+
+	function disposeTrackedMeshes(): void {
+		const trackedMeshRoots: string[] = [
+			'country-layer-',
+			'cone-layer-',
+			'curve-layer-',
+			'city-layer-',
+		];
+		for (const root of trackedMeshRoots) {
+			const meshes = scene.meshes.filter((mesh) => mesh.name.startsWith(root));
+			for (const mesh of meshes) {
+				mesh.dispose();
+			}
+		}
 	}
 
 	function meshTypeFromName(name: string): MeshType {
@@ -218,40 +98,107 @@ export function initPipelineHost(init: PipelineHostInit): PipelineHost {
 		return pointerEventFilter.has(meshType);
 	}
 
+	async function initializeLayers(): Promise<void> {
+		if (!dataset) return;
+		const context: LayerBuildContext = {
+			scene,
+			dataset,
+			projectionStart: currentProjectionStart as any,
+			projectionEnd: currentProjectionEnd as any,
+			projectionPercent: currentProjectionPercent,
+			projectionStartSettings: {} as any,
+			projectionEndSettings: {} as any,
+			countrySettings: {
+				interiorPointSpacingDegrees: currentCountryInteriorPointSpacingDegrees,
+				contourMaxSegmentDegrees: 5,
+			} as any,
+			countryExtrusionPercent: currentCountryExtrusionPercent,
+			countryMaterialOpacity: currentCountryMaterialOpacity,
+			citySettings: { visible: true } as any,
+			curveSettings: {
+				pointsPerCurve: currentCurvePointsPerCurve,
+				tubeRadius: currentCurveTubeRadius,
+				visible: currentCurveVisible,
+				opacity: currentCurveOpacity,
+				color: currentCurveColor,
+			} as any,
+			coneSettings: {
+				angularPrecisionDeg: currentConeAngularPrecision,
+				sectorCount: currentConeSectorCount,
+				neighborLimit: currentConeNeighborLimit,
+				restrictionMode: currentConeRestrictionMode,
+				coneLengthMeters: 2090.855,
+				visible: currentConeVisible,
+			},
+			coneGpuEngine: null,
+			curveKernel: null,
+		};
+		layerState = createLayerRuntime(context);
+	}
+
+	async function handleReplayBoundary(boundary: ComputeReplayBoundary): Promise<void> {
+		if (!dataset || !layerState) return;
+		const descriptors = buildLayerDescriptors(
+			{
+				scene,
+				dataset,
+				projectionStart: currentProjectionStart as any,
+				projectionEnd: currentProjectionEnd as any,
+				projectionPercent: currentProjectionPercent,
+				projectionStartSettings: {} as any,
+				projectionEndSettings: {} as any,
+				countrySettings: {
+					interiorPointSpacingDegrees: currentCountryInteriorPointSpacingDegrees,
+					contourMaxSegmentDegrees: 5,
+				} as any,
+				countryExtrusionPercent: currentCountryExtrusionPercent,
+				countryMaterialOpacity: currentCountryMaterialOpacity,
+				citySettings: { visible: true } as any,
+				curveSettings: {
+					pointsPerCurve: currentCurvePointsPerCurve,
+					tubeRadius: currentCurveTubeRadius,
+					visible: currentCurveVisible,
+					opacity: currentCurveOpacity,
+					color: currentCurveColor,
+				} as any,
+				coneSettings: {
+					angularPrecisionDeg: currentConeAngularPrecision,
+					sectorCount: currentConeSectorCount,
+					neighborLimit: currentConeNeighborLimit,
+					restrictionMode: currentConeRestrictionMode,
+					coneLengthMeters: 2090.855,
+					visible: currentConeVisible,
+				},
+				coneGpuEngine: null,
+				curveKernel: null,
+			},
+			currentYear,
+		);
+		await applyReplayBoundary(layerState, boundary, descriptors);
+	}
+
 	return {
 		async loadData(input: LoadDataInput): Promise<void> {
 			ensureNotDisposed();
 			const { csvFiles, geojson, profile: loadProfile, onProgress } = input;
 
-			// 1. Update profile if specified in loadData.
 			if (loadProfile && loadProfile !== currentProfile) {
 				currentProfile = loadProfile;
-				// TODO: switch GPU engine context if needed
 			}
 
-			// 2. Reset all existing Babylon.js meshs without destroying the scene.
 			disposeTrackedMeshes();
+			dataset = await loadRawDataset(csvFiles, geojson, { onProgress });
 
-			// 3. Parse raw files directly without a synthetic dataset key.
-			dataset = await loadRawDataset(csvFiles, geojson, (event) => {
-				progressEmitter.emit(event as LoadDataProgressEvent);
-				onProgress?.(event as LoadDataProgressEvent);
-			});
+			await initializeLayers();
 
-			// 4. Launch background cache preparation in the next microtask so
-			//    the initial replay can start immediately without waiting.
 			Promise.resolve()
 				.then(() => {
-					// Background caches: alpha atlas, curve invariants, fused-cone
-					// precompute, etc. These run after the first render so the UI
-					// stays responsive.
 					// TODO: wire to actual cache builders once extracted.
 				})
 				.catch(() => {
 					// Swallow background cache errors; they are non-blocking.
 				});
 
-			// 5. Trigger the initial replay to render the first year.
 			replayCoordinator.request({ datasetChanged: true });
 		},
 
@@ -284,7 +231,6 @@ export function initPipelineHost(init: PipelineHostInit): PipelineHost {
 			ensureNotDisposed();
 			if (profile === currentProfile) return;
 			currentProfile = profile;
-			// TODO: switch GPU engine, rebuild all layers
 			return replayCoordinator.request({ profileChanged: true });
 		},
 
@@ -460,7 +406,6 @@ export function initPipelineHost(init: PipelineHostInit): PipelineHost {
 		},
 
 		queryCities(_expression: QueryExpression): QueryResult {
-			// TODO: implement city query against loaded dataset
 			return { matchedCityIndexes: [], diagnostics: [] };
 		},
 
@@ -489,7 +434,9 @@ export function initPipelineHost(init: PipelineHostInit): PipelineHost {
 		},
 
 		onReplayBoundary: (callback: (boundary: ComputeReplayBoundary) => void) => {
-			return replayBoundaryEmitter.on(callback);
+			return replayBoundaryEmitter.on((boundary) => {
+				void handleReplayBoundary(boundary).then(() => callback(boundary));
+			});
 		},
 
 		onPipelineEvent: (callback: (event: { readonly type: string; readonly pending: boolean }) => void) => {
@@ -501,3 +448,4 @@ export function initPipelineHost(init: PipelineHostInit): PipelineHost {
 		},
 	};
 }
+
