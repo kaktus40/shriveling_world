@@ -78,13 +78,23 @@
 				stabilityLimits: [],
 				azimuthSampleCount: 360, sectorCount: 36, neighborLimit: 100, attenuationRadians: Math.PI / 12,
 				generatedAtIso: new Date().toISOString(), debugCityLimit: mode === 'performance' ? 0 : 20,
-				debugMaxRuns: 0, debugWebgpuFailures: false, debugWebgpuOnly: false, debugWebgpuTiming: false,
+				debugMaxRuns: 0, debugWebgpuFailures: false, debugWebgpuOnly: $page.url.searchParams.get('webgpuOnly') === '1', debugWebgl2Only: $page.url.searchParams.get('webgl2Only') === '1', debugWebgpuTiming: false,
 			};
 			
 			const wsPort = $page.url.searchParams.get('wsPort');
 			if (wsPort) {
 				try {
 					supervisorWs = new WebSocket(`ws://${location.hostname}:${wsPort}/benchmark?mode=${mode}`);
+					const forward = (level: string) => (...parts: unknown[]) => {
+						const line = parts.map((p) => (p instanceof Error ? `${p.message}\n${p.stack ?? ''}` : typeof p === 'string' ? p : JSON.stringify(p))).join(' ');
+						if (supervisorWs && supervisorWs.readyState === WebSocket.OPEN) supervisorWs.send(JSON.stringify({ type: 'console', level, message: line.slice(0, 4000) }));
+						const orig = level === 'error' ? (console as any)._origError : (console as any)._origWarn;
+						orig(line);
+					};
+					(console as any)._origWarn ??= console.warn.bind(console);
+					(console as any)._origError ??= console.error.bind(console);
+					console.warn = forward('warn');
+					console.error = forward('error');
 				} catch (e) {
 					console.warn('Canal de supervision WebSocket indisponible:', e);
 				}

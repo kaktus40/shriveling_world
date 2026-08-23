@@ -30,7 +30,20 @@ export async function createRawWebGpuConeEngine(options: {
 	}
 	const supportedFeatures = new Set(adapter.features);
 	const requestedFeatures = [...(options.requiredFeatures ?? [])].filter((feature) => supportedFeatures.has(feature));
-	const device = await adapter.requestDevice({ requiredFeatures: requestedFeatures });
+	// Request the adapter's maximum buffer limits: the pairwise table binds a single
+	// storage buffer of cityCount² × 8 bytes (200 MB at 5000 cities), far above the
+	// 128 MiB default maxStorageBufferBindingSize.
+	const requiredLimits: Record<string, number> = {};
+	if (adapter.limits.maxStorageBufferBindingSize > 134217728) {
+		requiredLimits.maxStorageBufferBindingSize = adapter.limits.maxStorageBufferBindingSize;
+	}
+	if (adapter.limits.maxBufferSize > 268435456) {
+		requiredLimits.maxBufferSize = adapter.limits.maxBufferSize;
+	}
+	const device = await adapter.requestDevice({ requiredFeatures: requestedFeatures, requiredLimits });
+	device.lost.then((info) => {
+		console.error(`[GPU-LOSS] WebGPU device lost — reason=${info.reason} message=${info.message || '(none)'}`);
+	});
 	const engine = new WebGpuRawConeEngine(new RawGpuDevice(device), {
 		rawCones: rawConesShaderSource,
 		tpays: tpaysShaderSource,

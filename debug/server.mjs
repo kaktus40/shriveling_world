@@ -11,9 +11,9 @@
  * Stale tabs from previous sessions are rejected with close code 4002.
  */
 import { createServer } from 'node:http';
-import { readFileSync, existsSync, statSync } from 'node:fs';
+import { readFileSync, existsSync, statSync, mkdirSync, appendFileSync } from 'node:fs';
 import { WebSocketServer, WebSocket } from 'ws';
-import { resolve, dirname, extname } from 'node:path';
+import { resolve, dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -38,6 +38,19 @@ const pendingResponses = new Map();
 
 const SESSION_ID = `dbg-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 console.log(`[server] session: ${SESSION_ID}`);
+
+// Persist every browser console line so late/async errors survive CLI exits.
+const LOGS_DIR = resolve(__dirname, 'logs');
+mkdirSync(LOGS_DIR, { recursive: true });
+const LOG_FILE = join(LOGS_DIR, `console-${SESSION_ID}.log`);
+appendFileSync(LOG_FILE, `=== session ${SESSION_ID} started ${new Date().toISOString()} ===\n`);
+console.log(`[server] console log: ${LOG_FILE}`);
+
+const CMD_TIMEOUT_MS = Number(process.env.DEBUG_CMD_TIMEOUT_MS || 300_000);
+
+function persistLog(level, text) {
+	appendFileSync(LOG_FILE, `${new Date().toISOString()} [${level}] ${text}\n`);
+}
 
 function shutdown() {
 	console.log('[server] shutting down...');
@@ -120,6 +133,7 @@ wss.on('connection', (ws, req) => {
 						pending.resolve(msg);
 					}
 				} else if (msg.type === 'browser-log') {
+					persistLog(msg.level ?? 'log', msg.text ?? JSON.stringify(msg.entry ?? ''));
 					for (const cli of cliClients) {
 						if (cli.readyState === WebSocket.OPEN) {
 							cli.send(JSON.stringify(msg));
@@ -189,10 +203,10 @@ function forwardToBrowser(msg) {
 		pendingResponses.delete(msg.id);
 		for (const cli of cliClients) {
 			if (cli.readyState === WebSocket.OPEN) {
-				cli.send(JSON.stringify({ type: 'cli-response', id: msg.id, ok: false, error: 'Command timed out (30s)' }));
+				cli.send(JSON.stringify({ type: 'cli-response', id: msg.id, ok: false, error: `Command timed out (${CMD_TIMEOUT_MS / 1000}s)` }));
 			}
 		}
-	}, 30_000);
+	}, CMD_TIMEOUT_MS);
 
 	pendingResponses.set(msg.id, {
 		resolve: (resp) => {

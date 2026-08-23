@@ -74,7 +74,14 @@ export async function runGpuAlphaChainParity(
 		if (!adapter) {
 			return { status: 'compute-unavailable', skipReason: 'No WebGPU adapter', cityCount, edgeCount, yearCount, timings: { cpuAtlasMs: 0, cpuModeTableMs: 0, cpuPhaseMs: 0, cpuTotalMs: 0, gpuPhaseMs: 0, gpuTotalMs: 0 }, parity: null };
 		}
-		const device = await adapter.requestDevice();
+		const requiredLimits: Record<string, number> = {};
+		if (adapter.limits.maxStorageBufferBindingSize > 134217728) {
+			requiredLimits.maxStorageBufferBindingSize = adapter.limits.maxStorageBufferBindingSize;
+		}
+		if (adapter.limits.maxBufferSize > 268435456) {
+			requiredLimits.maxBufferSize = adapter.limits.maxBufferSize;
+		}
+		const device = await adapter.requestDevice({ requiredLimits });
 
 		const t0 = performance.now();
 		const atlas = buildEdgeAlphaAtlas(merged, conePrepared, timeline);

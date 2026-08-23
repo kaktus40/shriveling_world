@@ -16,7 +16,7 @@ const action = process.argv[2];
 if (!action) {
 	console.error('Usage: node debug/cli.mjs <action> [jsonArgs]');
 	console.error('Actions: echo, open-app, close-app, reload-page, get-state, dispose,');
-	console.error('        init-engine, load-dataset, prepare-context, run-cones, close, shutdown');
+	console.error('        init-engine, load-dataset, prepare-context, run-cones, close, shutdown, listen');
 	process.exit(1);
 }
 let args = {};
@@ -31,6 +31,8 @@ if (process.argv[3]) {
 
 const id = `cmd-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 const ws = new WebSocket(`ws://localhost:${WS_PORT}?role=cli`);
+const CMD_TIMEOUT_MS = Number(process.env.DEBUG_CMD_TIMEOUT_MS || 300_000);
+const LISTEN_MODE = action === 'listen';
 
 function fail(message) {
 	console.error(message);
@@ -39,6 +41,10 @@ function fail(message) {
 }
 
 ws.on('open', () => {
+	if (LISTEN_MODE) {
+		console.error(`[listen] streaming browser logs — Ctrl+C to stop.`);
+		return;
+	}
 	if (action === 'close') {
 		// Ask the page to navigate away first (releases GPU resources), then stop the server.
 		ws.send(JSON.stringify({ type: 'cli-command', id: '__close__', action: 'close', args: {} }));
@@ -61,7 +67,7 @@ ws.on('message', (raw) => {
 		console.error('[browser]  ', msg.text ?? JSON.stringify(msg.entry));
 		return;
 	}
-	if (msg.type !== 'cli-response') return;
+	if (LISTEN_MODE || msg.type !== 'cli-response') return;
 
 	const isCloseAck = action === 'close' && msg.id === '__close__';
 	if (!isCloseAck && msg.id !== id) return;
@@ -84,6 +90,8 @@ ws.on('message', (raw) => {
 });
 
 // Hard cap so a lost response never hangs the shell forever.
-const guard = setTimeout(() => fail('Timed out waiting for browser response (35s)'), 35_000);
+const guard = LISTEN_MODE
+	? null
+	: setTimeout(() => fail(`Timed out waiting for browser response (${CMD_TIMEOUT_MS / 1000}s)`), CMD_TIMEOUT_MS);
 
 ws.on('error', (e) => fail(`Connection error: ${e.message}\nIs the debug server running? (npm run debug:start)`));

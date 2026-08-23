@@ -24,3 +24,4 @@ check-gl-constants.mjs
 debug/dist/
 debug/*.log
 *.log
+debug/logs/

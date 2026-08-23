@@ -65,6 +65,9 @@ export function createRawConesCache<T = RawConePrecompute>(
 			reject = rej;
 		});
 		const entry: PendingEntry<T> = { promise, resolve, reject };
+		// Prefetch entries may never get a consumer: mark the promise handled to avoid
+		// unhandledrejection spam while real consumers keep their own handlers.
+		promise.catch(() => { /* intentionally ignored */ });
 		pending.set(year, entry);
 		return entry;
 	}
@@ -76,6 +79,7 @@ export function createRawConesCache<T = RawConePrecompute>(
 	}
 
 	function rejectPending(year: number, reason: unknown): void {
+		console.warn(`[raw-cones-cache] year ${year} compute failed: ${reason instanceof Error ? reason.message : String(reason)}`);
 		const entry = pending.get(year);
 		entry?.reject(reason);
 		pending.delete(year);

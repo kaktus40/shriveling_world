@@ -543,8 +543,11 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, fusedTexture, 0);
 		gl.drawBuffers([gl.COLOR_ATTACHMENT0]);
 		if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+			const statusHex = `0x${gl.checkFramebufferStatus(gl.FRAMEBUFFER).toString(16)}`;
+			const glError = gl.getError();
+			const floatExt = !!gl.getExtension('EXT_color_buffer_float');
 			gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-			throw new Error('WebGL2: annual fused framebuffer incomplete');
+			throw new Error(`WebGL2: annual fused framebuffer incomplete (${statusHex}, glError=${glError}, extFloat=${floatExt}, dims=${inter.fusedTextureWidth}x${inter.fusedTextureHeight})`);
 		}
 		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 

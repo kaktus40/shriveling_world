@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { spawn, execSync } from 'node:child_process';
 import { resolve, join } from 'node:path';
-import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, statSync, mkdirSync, writeFileSync } from 'node:fs';
 import { platform } from 'node:os';
 import { WebSocketServer } from 'ws';
 
@@ -25,7 +25,16 @@ try {
         const client = { socket, mode, lastMessageMs: Date.now(), lastPongMs: Date.now() };
         wsClients.set(mode, client);
         console.log(`🔌 Client benchmark [${mode.toUpperCase()}] connecté au canal de supervision.`);
-        socket.on('message', () => { client.lastMessageMs = Date.now(); });
+        socket.on('message', (data) => {
+            client.lastMessageMs = Date.now();
+            try {
+                const msg = JSON.parse(data.toString());
+                if (msg.type === 'console') {
+                    const line = `[NAV-${msg.level.toUpperCase()}] ${msg.message}`;
+                    if (msg.level === 'error') console.error(line); else console.warn(line);
+                }
+            } catch { /* heartbeat/progress: ignoré */ }
+        });
         socket.on('pong', () => { client.lastPongMs = Date.now(); });
         socket.on('close', () => { if (wsClients.get(mode) === client) { wsClients.delete(mode); console.log(`🔌 Client [${mode.toUpperCase()}] déconnecté.`); } });
     });
@@ -118,7 +127,9 @@ async function runBenchmark(mode) {
     }
     execSync(`node scripts/generate-benchmark-dataset.mjs ${mode}`, { stdio: 'inherit' });
     
-    const url = `http://localhost:5173/benchmarks/${mode}?wsPort=${WS_PORT}`;
+    const webgpuOnly = process.env.BENCH_WEBGPU_ONLY ? '&webgpuOnly=1' : '';
+    const webgl2Only = process.env.BENCH_WEBGL2_ONLY ? '&webgl2Only=1' : '';
+    const url = `http://localhost:5173/benchmarks/${mode}?wsPort=${WS_PORT}${webgpuOnly}${webgl2Only}`;
     console.log(`\nAttente de disponibilité de ${url}...`);
     
     for(let i=0; i<10; i++) {
@@ -128,15 +139,42 @@ async function runBenchmark(mode) {
     const cmd = platform() === 'darwin' ? 'open' : platform() === 'win32' ? 'start' : 'xdg-open';
     if (platform() !== 'darwin' && platform() !== 'win32') {
         const bravePath = '/usr/bin/brave';
-        if (existsSync(bravePath)) {
-            const child = spawn(bravePath, [
-                '--ozone-platform=x11',
-                '--enable-unsafe-webgpu',
-                '--use-gl=angle',
-                '--use-angle=vulkan',
-                '--enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan',
-                url,
-            ], { detached: true, stdio: 'ignore' });
+        const firefoxPath = '/usr/bin/firefox';
+        const browser = process.env.BENCH_BROWSER ?? 'brave';
+        if (browser === 'firefox' && existsSync(firefoxPath)) {
+            // Profil dédié + WebGPU forcé. Par défaut on laisse le navigateur choisir son GPU
+            // (portable sur toutes les machines). Si BENCH_GPU_OFFLOAD=1, on force le GPU dédié
+            // (utile sur les portable hybrides où l'iGPU pilote l'affichage).
+            const ffProfile = resolve(process.env.BENCH_FF_PROFILE ?? '/tmp/bench-firefox-profile');
+            if (!existsSync(join(ffProfile, 'user.js'))) {
+                mkdirSync(ffProfile, { recursive: true });
+                writeFileSync(join(ffProfile, 'user.js'), [
+                    'user_pref("dom.webgpu.enabled", true);',
+                    'user_pref("browser.shell.checkDefaultBrowser", false);',
+                    'user_pref("browser.aboutwelcome.enabled", false);',
+                    'user_pref("datareporting.policy.firstRunURL", "");',
+                    '',
+                ].join('\n'));
+            }
+            const env = { ...process.env };
+            if (process.env.BENCH_GPU_OFFLOAD) {
+                env.__NV_PRIME_RENDER_OFFLOAD = '1';
+                env.__GLX_VENDOR_LIBRARY_NAME = 'nvidia';
+                env.VK_DRIVER_FILES = '/usr/share/vulkan/icd.d/nvidia_icd.json';
+                env.VK_ICD_FILENAMES = '/usr/share/vulkan/icd.d/nvidia_icd.json';
+                env.__EGL_VENDOR_LIBRARY_FILENAMES = '/usr/share/glvnd/egl_vendor.d/10_nvidia.json';
+            }
+            const child = spawn(firefoxPath, ['--profile', ffProfile, '--no-remote', '--new-window', url], {
+                detached: true,
+                stdio: 'ignore',
+                env,
+            });
+            child.unref();
+        } else if (existsSync(bravePath)) {
+            const angle = process.env.BENCH_ANGLE ?? 'vulkan';
+            const flags = ['--ozone-platform=x11', '--enable-unsafe-webgpu', `--use-angle=${angle}`];
+            if (angle === 'vulkan') flags.push('--use-gl=angle', '--enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan');
+            const child = spawn(bravePath, [...flags, url], { detached: true, stdio: 'ignore' });
             child.unref();
         } else {
             execSync(`${cmd} "${url}"`);

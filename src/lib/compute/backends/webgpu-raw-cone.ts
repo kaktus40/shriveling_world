@@ -58,6 +58,21 @@ const GPU_USAGE_COPY_DST = 0x8;       // GPUBufferUsage.COPY_DST = 8
 const GPU_USAGE_QUERY_RESOLVE = 0x200; // GPUBufferUsage.QUERY_RESOLVE = 512
 const GPU_MAP_MODE_READ = 1;          // GPUMapMode.READ = 1
 
+const GPU_WAIT_TIMEOUT_MS = 45000;
+
+function withGpuWatchdog<T>(promise: Promise<T>, label: string): Promise<T> {
+	return new Promise<T>((resolve, reject) => {
+		const timer = setTimeout(
+			() => reject(new Error(`WebGPU watchdog: '${label}' sans réponse après ${GPU_WAIT_TIMEOUT_MS}ms — GPU figé suspecté`)),
+			GPU_WAIT_TIMEOUT_MS,
+		);
+		promise.then(
+			(value) => { clearTimeout(timer); resolve(value); },
+			(error) => { clearTimeout(timer); reject(error); },
+		);
+	});
+}
+
 const STATIC_TOWN_EARTH_RADIUS_METERS = 6_371_000;
 const MAX_WEBGPU_WORKGROUPS_PER_DISPATCH = 65_535;
 
@@ -204,7 +219,7 @@ export class RawStorageBuffer {
 		const encoder = this.device.createCommandEncoder();
 		encoder.copyBufferToBuffer(this.buffer, offset, readback, 0, paddedSize);
 		this.device.queue.submit([encoder.finish()]);
-		await readback.mapAsync(1);
+		await withGpuWatchdog(readback.mapAsync(1), 'RawStorageBuffer.read mapAsync');
 		const range = readback.getMappedRange(0, size);
 		const result = new Uint8Array(range).slice();
 		readback.unmap();
@@ -354,7 +369,7 @@ export class WebGpuRawConeEngine implements ConeGpuEngine {
 		pass.dispatchWorkgroups(dispatchX, 1, 1);
 		pass.end();
 		device.queue.submit([encoder.finish()]);
-		await device.queue.onSubmittedWorkDone();
+		await withGpuWatchdog(device.queue.onSubmittedWorkDone(), 'static-town onSubmittedWorkDone');
 
 		const readback = device.createBuffer({
 			label: 'static-town-readback',
@@ -364,7 +379,7 @@ export class WebGpuRawConeEngine implements ConeGpuEngine {
 		const enc2 = device.createCommandEncoder();
 		enc2.copyBufferToBuffer(matrixBuffer, 0, readback, 0, Math.max(4, matrixFloats * 4));
 		device.queue.submit([enc2.finish()]);
-		await readback.mapAsync(GPU_MAP_MODE_READ);
+		await withGpuWatchdog(readback.mapAsync(GPU_MAP_MODE_READ), 'static-town matrices mapAsync');
 		const gpuMatrices = new Float32Array(readback.getMappedRange().slice(0, matrixFloats * 4));
 		readback.unmap();
 
@@ -431,11 +446,11 @@ export class WebGpuRawConeEngine implements ConeGpuEngine {
 	}
 
 	private async waitForGpuQueue(): Promise<void> {
-		await this.device.waitForGpuQueue();
+		await withGpuWatchdog(this.device.waitForGpuQueue(), 'waitForGpuQueue');
 	}
 
 	private async readTimestampBuffer(buffer: GPUBuffer, queryCount = 2): Promise<number | undefined> {
-		await buffer.mapAsync(GPU_MAP_MODE_READ);
+		await withGpuWatchdog(buffer.mapAsync(GPU_MAP_MODE_READ), 'timestamp mapAsync');
 		const array = new BigUint64Array(buffer.getMappedRange());
 		const beginTicks = Number(array[0]);
 		const endTicks = Number(array[queryCount - 1]);

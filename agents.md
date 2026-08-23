@@ -1336,3 +1336,238 @@ interiorPointSpacingDegrees | contourMaxSegmentDegrees
 - Benchmark `npm run benchmark:all` : résultats identiques
 - Aucune dépendance Svelte dans `src/lib/shrivelingCore/` et `src/lib/compute/backends/`
 
+
+## 25. Session 2026-08-22 — Benchmark performance : hang WebGPU diagnostiqué + instrumentation
+
+### 25.1 Symptômes observés
+
+- `npm run benchmark:all` : **parité OK** (rapport complet ~138KB), **performance sans aucun résultat WebGPU**.
+- Hier (21/08) : échec rapide WebGPU → `GPUPipelineError: A valid external Instance reference no longer exists.` dans
+  `prepareFilterPhaseWebGpu (edge-alpha-phase-runtime.ts)` ← `WebGpuRawConeEngine.prepareFusedCones` ← `runProfile (phase2-engine.ts)`.
+  Les 5 runs suivants skippés ; `CONTEXT_LOST_WEBGL` simultané.
+- Aujourd'hui (22/08) : la parité passe, le run WebGL2@2000 passe, puis **hang de 16+ min à 1/6 passes**
+  juste après `[SNIFFER] runFilterPhaseWebGpu yearIndex=0` — **sans aucune erreur, sans event `device.lost`**.
+
+### 25.2 Diagnostic (causes racines)
+
+1. **La mort du serveur Vite est NORMALE** : `scripts/run-all-benchmarks.mjs` fait `vite.kill()` en fin de run
+   (ligne `finally`). Le message "server connection lost" n'est pas un crash. De plus `pkill -f vite` au
+   démarrage du runner tue tout Vite existant (attention aux serveurs dev parallèles).
+2. **Le runner accepte un rapport même avec `skippedErrors`** (`waitForReport` ne rejette que `status==='error'`
+   ou timeout) → un benchmark "réussi" peut contenir zéro résultat WebGPU. À garder en tête pour valider les rapports.
+3. **Hang GPU environnemental** : sur ce poste virtualisé (`/dev/dri/renderD129`, Brave lancé avec
+   `--use-angle=vulkan --enable-features=Vulkan...`), le dispatch fused-cones à 4000 villes (rayCount = 4000×360
+   = 1.44M) **fige le GPU** : `mapAsync`/`onSubmittedWorkDone` ne se résolvent jamais et l'event
+   `device.lost` ne se déclenche pas. Ce n'est PAS une régression code : cohérent avec le bloqueur T9 documenté.
+4. **Faux positifs `[createWebGl2Texture2D] size mismatch`** : `getChannelCount` étiquetait `0x8D70`
+   (**RGBA32UI**, 36208) comme variante R32UI → ch=1 au lieu de 4 pour la texture `records`. L'upload était
+   correct ; seules les alertes étaient fausses. **Corrigé** (ajout R32F 0x812E→1, RGBA32UI 0x8D70→4).
+5. La ligne `[GPU-LOSS] ... reason=destroyed` vue dans les logs est la **destruction légitime** du device en fin
+   de parité (`disposeEngines()` → `device.destroy()`), interceptée par notre nouveau listener. Pas une panne.
+
+### 25.3 Instrumentation ajoutée (à conserver)
+
+| Où | Quoi |
+|---|---|
+| `raw-cone-runtime.ts` | Listener `device.lost` → `[GPU-LOSS] WebGPU device lost — reason=... message=...` |
+| `phase2-engine.ts` | Listener `webglcontextlost` sur les canvas benchmark → `[GPU-LOSS] WebGL2 context lost` |
+| `routes/benchmarks/[mode]/+page.svelte` | **Forward console warn/error vers le runner via WS** (`{type:'console',level,message}`) ; affiché côté node comme `[NAV-WARN]`/`[NAV-ERROR]` |
+| `pass-utils.ts` | Warning size-mismatch inclut désormais une stack trace courte (call site identifié) |
+| `webgpu-raw-cone.ts` | **Watchdog GPU 45 s** (`withGpuWatchdog`) sur : `RawStorageBuffer.read mapAsync`, static-town `onSubmittedWorkDone`, static-town matrices `mapAsync`, timestamp `mapAsync`, `waitForGpuQueue` → rejette avec erreur explicite au lieu de hang infini |
+| `run-all-benchmarks.mjs` | Override backend ANGLE via env `BENCH_ANGLE` (défaut `vulkan`, comportement inchangé ; ex. `BENCH_ANGLE=gl npm run benchmark:all`) |
+
+### 25.4 État T14 (⚠️ IMPORTANT — fichier inachevé)
+
+- `src/lib/shrivelingCore/pipeline-host.ts` a été **réécrit à moitié** (Partie 1 seulement : imports, contrats
+  `HostInputs/HostSnapshot/ShrivelingCoreHostOptions/ShrivelingCoreHost`, state, plumbing profils/détection,
+  signatures replay). **Il manque la Partie 2** : `switchProfile`, builders couches, `syncViewport`,
+  `applyReplayBoundary`, `bootstrap`, `update`, `getState`, `dispose`, return + accolade fermante.
+  → Le fichier **ne compile pas** en l'état. Limite outil : écrire par chunks <~15 Ko (write JSON >32Ko échoue).
+- Décisions verrouillées pour la Partie 2 : imports Babylon statiques (Scene/ArcRotateCamera/HemisphericLight/
+  Vector3/Color4), `update(inputs)` centralise les blocs `$:` du composant, `switchProfile` remplace
+  `await tick()` par `setTimeout(0)`, callback `onDerivedConeLength` remplace l'écriture directe du store
+  coneSettings, suivi `lastAppliedReplayNonce`, exposition `eventBus`.
+
+### 25.5 Environnement
+
+- `npm run validate` (svelte-check) est **cassé** dans cet env : svelte-check exige TS6+tsgo avec TS7
+  (`Error: TypeScript 7 support currently requires...--tsgo`). Validation rapide de repli :
+  `npx vite build --config vite.debug.config.js` (compile TS+Svelte, ~250 ms).
+
+### 25.6 Prochaines étapes
+
+1. Terminer `pipeline-host.ts` Partie 2 (chunks courts), puis build debug pour valider.
+2. Relancer `npm run benchmark:all` (sorties complètes, pas de grep trop filtrant) :
+   - soit résultats WebGPU (le hang d'aujourd'hui était peut-être transitoire),
+   - soit échec propre en ≤45 s/run grâce au watchdog → rapport avec erreurs documentées.
+3. Si hang reproductible : tester `BENCH_ANGLE=gl npm run benchmark:all` (backend ANGLE GL natif au lieu
+   de Vulkan) — suspect n°1 sur GPU virtualisé.
+4. Penser à fermer manuellement les anciens onglets `/benchmarks/*` restés ouverts (jamais tuer Brave).
+
+## 26. Session 2026-08-23 — Debug 5000 villes sur Firefox : limite WebGPU corrigée + incident WebGL2 documenté
+
+### 26.1 Dispositif
+
+- Dataset performance passé à **5000 villes** (`generate-benchmark-dataset.mjs` : `cityCountPerCountry = 1250` ×4).
+- Bundle `static/datasets/synthetic-5000` (5000 villes, 175 065 edges, années 2000–2020) déjà catalogué →
+  le harnais debug charge `{"key":"synthetic-5000"}` directement.
+- **Navigateur : Firefox 154** (profil isolé `/tmp/opencode/firefox-debug-profile`, `user.js` avec
+  `dom.webgpu.enabled=true`, lancé `--no-remote`) — WebGL2 + WebGPU OK nativement.
+- **Logs navigateur persistés** : `debug/server.mjs` écrit désormais chaque message `browser-log` dans
+  `debug/logs/console-<session>.log` (gitignoré). `debug/cli.mjs` : nouveau mode `listen` + timeouts
+  configurables via `DEBUG_CMD_TIMEOUT_MS` (défaut 300 s, serveur et client).
+
+### 26.2 Dépassement de capacité WebGPU identifié et corrigé (cause racine des échecs benchmark)
+
+- À 4000 villes la table pairwise = 4000²×8 o = 128 000 000 octets — juste sous la limite par défaut
+  `maxStorageBufferBindingSize = 134 217 728` (128 MiB).
+- À 5000 villes : 200 000 000 octets → erreur de validation explicite :
+  `Static-town selection GPU validation error: Buffer binding 0 range 200000000 exceeds max_*_buffer_binding_size limit 134217728`.
+- **Correctif** (`raw-cone-runtime.ts` et `benchmarks/gpu-alpha-chain-parity.ts`) : `requestDevice` demande
+  désormais `requiredLimits: { maxStorageBufferBindingSize, maxBufferSize }` aux maximums de l'adaptateur.
+- Après correctif, **tout le pipeline WebGPU passe à 5000 villes sur Firefox** :
+  prepare-context 3081 ms (`hasGpuResidentAlphaChain: true`), run-cones 4042/2024/2132 ms (années 2000/04/08),
+  descriptorCount 5000 à chaque année, zéro device.lost.
+
+### 26.3 Incident WebGL2 transitoire : « annual fused framebuffer incomplete »
+
+- Premier run WebGL2 à froid (Firefox) : **7 rejets asynchrones** pendant run-cones(2000), venant du
+  prefetch du cache fused-cones (`raw-cones-cache.ts` fenêtre glissante ≈7 ans) dont les promesses n'avaient
+  pas de consommateur → `unhandledrejection`. Les appels directs réussissaient (descriptors 5000 ✓).
+- Cause probable : échec d'allocation silencieux (texImage2D) sous pression mémoire lors de l'empilement
+  initial 7×(textures fused RGBA32F ~29 Mo + raw rim) ; **non reproduit** sur les 2 runs suivants.
+- Actions : throw enrichi (`webgl2-cone-runtime.ts:547` — status FBO, `gl.getError`, présence extension
+  float, dimensions) si ça réapparaît ; `raw-cones-cache.ts` journalise les rejets via
+  `console.warn([raw-cones-cache] year N compute failed...)` et marque les promesses gérées (fini le spam
+  unhandledrejection, signal conservé).
+
+### 26.4 Chronologies de référence (Firefox, synthetic-5000, sector 36 / neighbor 100 / azimuth 360)
+
+| Étape | WebGL2 | WebGPU |
+|---|---|---|
+| init-engine | ~1.0–1.2 s | 0.11–0.98 s |
+| load-dataset | 1.4–8.5 s* | 8.5 s |
+| prepare-context | 1867–1921 ms | 3081 ms |
+| run-cones 2000 | 392–2273 ms | 4042 ms |
+| run-cones 2004 | 209–1132 ms | 2024 ms |
+| run-cones 2008 | 166–1172 ms | 2132 ms |
+
+\* variable selon chaud/froid (prepare-boundary-precompute ~4 s incluse).
+
+### 26.5 Prochaines étapes
+
+1. Relancer `npm run benchmark:all` à 5000 villes : le correctif requiredLimits doit débloquer les runs
+   WebGPU en mode performance (même chemin de code `createRawWebGpuConeEngine`). Vérifier rapports complets
+   2 profils × 3 années + forward console `[NAV-*]` si incident.
+2. Si hang récurrent côté Brave/Vulkan : tenter `BENCH_ANGLE=gl npm run benchmark:all`.
+3. Surveiller `[raw-cones-cache] compute failed` / framebuffer incomplete dans les futurs logs.
+
+---
+
+## 27. Session 2026-08-23 (suite) — Diagnostic perf 5000 villes & robustesse multi-GPU
+
+### 27.1 Constat final sur les 25 s WebGPU (perf 5000)
+- `fusedConesGpuMs` (timestamp query) = ~25000 ms en mode `BENCH_BROWSER=firefox` AVEC `BENCH_GPU_OFFLOAD=1`
+  (WebGPU forcé sur RTX 5060 via offload). Reproductible 3/3 années → temps GPU réel, pas un stall CPU.
+- SANS offload (Firefox utilise l'iGPU Intel par défaut), `fusedConesMs` = **708–774 ms** (run webgpuOnly propre,
+  zéro skipped). → **Les 25 s étaient un artefact driver NVIDIA sur cette charge de travail**, PAS un bug code.
+- Cause machine : sur ce portable hybride, lancer webgl2 + webgpu ENSEMBLE sur le même iGPU Intel faible
+  provoque contention/instabilité → webgpu tombe à 18–20 s et webgl2 rate 2/3 années (framebuffer incomplete).
+  Chaque profil SEUL sur Intel est propre et rapide.
+
+### 27.2 Vérification du bug de table de liens (filtre GPU)
+- Diagnostic readback de `filterOutputs.cityLinkRanges` (temporaire, depuis retiré) : offsets cumulatifs corrects,
+  `edgePairIndexes = origin*cityCount + destination` (edge-alpha-phase-runtime.ts:94) → `origin = idx/cityCount` exact.
+  Table de liens SAINE. Le `count=20` uniforme observé une année est légitime (graphe régulier, moitié arêtes actives).
+- Le shader alpha-phase écrit `vec2(azimuth_radians, alpha)` (webgpu.wgsl:57) = sémantique attendue par le
+  raw-cones (`city_links[link*2]`=azimuth). Valeurs correctes.
+- La divergence de parité `MaxAbs 4e13` (webgl2 vs webgpu) venait du **webgl2 mort sur Intel** (contexte perdu →
+  sortie garbage comparée au webgpu valide), pas d'un bug webgpu.
+
+### 27.3 Correctifs appliqués (généraux, portables sur tous GPU)
+- `scripts/run-all-benchmarks.mjs` : support `BENCH_BROWSER=firefox` (profil isolé + `dom.webgpu.enabled`) ;
+  offload NVIDIA rendu **optionnel** via `BENCH_GPU_OFFLOAD=1` (défaut désactivé → marche partout).
+  Ajout `BENCH_WEBGPU_ONLY=1` (param `&webgpuOnly=1`) pour lancer webgpu seul à 5000 (diagnostic/perf propre).
+- `src/lib/benchmarks/phase2-engine.ts` :
+  - Garde anti-contexte-mort (`assertContextAlive`) → abort propre si webgl2 context lost.
+  - **Détection capacité WebGL2** : probe FBO RGBA32F renderable (`EXT_color_buffer_float` +
+    `checkFramebufferStatus`). Si non renderable → skip propre du profil webgl2 (note dans `skippedErrors`)
+    au lieu de produire des résultats corrompus. Généralisable à toute machine.
+- `src/lib/compute/backends/webgpu-raw-cone.ts` : instrumentation de diagnostic temporaire retirée.
+
+### 27.4 Résultats de référence (Firefox/Intel, webgpuOnly, synthetic-5000)
+- `fusedConesMs` = 708 / 742 / 774 ms ; `finalConesMs` ≈ 154–170 ms ; `gpuAlphaChainBuildMs` ≈ 313 ms ;
+  `totalMs` ≈ 1.26–1.39 s ; **0 skipped**. → WebGPU perf @ 5000 villes VALIDE et RAPIDE.
+- WebGL2 perf @ 5000 : fonctionne seul sur GPU capable (RGBA32F renderable) ; instable combiné à webgpu sur
+  iGPU faible. Pour des chiffres webgl2 propres, lancer webgl2 seul (ajouter `BENCH_WEBGL2_ONLY` si besoin).
+
+### 27.5 Prochaines étapes
+1. Chiffres WebGPU perf @ 5000 = validés (~750 ms fused). Rapport : `benchmark/reports/phase2-synthetic-cone-performance-*.json`.
+2. Si l'utilisateur veut les chiffres webgl2 aussi : ajouter `BENCH_WEBGL2_ONLY` (symétrique à `BENCH_WEBGPU_ONLY`)
+   pour isoler le profil et éviter la contention iGPU.
+3. Reprendre T14 (pipeline-host.ts Partie 2) quand le benchmark est stabilisé.
+
+---
+
+## 28. RACINE DU CRASH WebGL2 @ 5000 — FBO RGBA32F géant (correctif de §27)
+
+> **CORRECTION de §27** : la cause premiere n'est PAS la « contention en lançant webgl2+webgpu ensemble ».
+> C'est le **rejet par le driver iGPU de toute texture/FBO `RGBA32F` de taille `360 × cityCount`** (`360×5000` = 28,8 Mo).
+> Même lancé SEUL, webgl2 @ 5000 échoue sur iGPU (warnings `texImage2D: Requested size at this level is unsupported`
+> + `checkFramebufferStatus: FRAMEBUFFER_INCOMPLETE`). Le webgpu seul est propre (750 ms) car il écrit dans des **buffers**,
+> pas des FBO RGBA32F.
+
+### 28.1 Pourquoi ça passait il y a une semaine et plus maintenant ?
+- `git log -S` : `beginTransformFeedback` / `rawRimTexture` (FBO) apparaissent dans `webgl2-cone-runtime.ts`
+  **uniquement au commit T7 `24c9c426`** (« rename consistency »), il y a ~une semaine.
+- Avant T7, le pipeline de cones (raw + fused) utilisait un autre mécanisme — **probablement transform feedback → buffers**,
+  comme `final-cones` le fait ENCORE aujourd'hui (webgl2-cone-runtime.ts:838-866, TF POINTS → `geometryOutputBuffer`/`rimUvOutputBuffer`,
+  readback via buffer, AUCUN FBO RGBA32F).
+- `final-cones` fonctionne à 5000 → preuve que le **modèle buffer (TF)** n'a PAS la limite RGBA32F-FBO.
+- Le passage de **TF (buffer) à FBO (texture RGBA32F)** pour raw-cones + fused-cones (lors de T7) a introduit
+  la limite matérielle sur iGPU faible. Hypothèse validée : « passage de TF à FBO ».
+
+### 28.2 Les deux seuls FBO géants problématiques
+1. **raw-cones** : `prepareRawCones` crée `rawRimTexture` `360×cityCount` RGBA32F + FBO → rendu FBO.
+2. **fused-cones** : `prepareConeIntersections` crée `fusedTexture` `360×cityCount` RGBA32F + FBO → rendu FBO.
+   Le benchmark tourne en mode `native` → le fused est retourné comme **texture GPU unique** `360×5000` → rejetée.
+- raw-cones doit rester **complet** (intersection avec les voisins lit le raw rim de TOUS les voisins) → on ne peut PAS
+  le chunker en textures séparées. Et la texture fused native ne peut pas non plus être chunkée tout en restant
+  une texture GPU unique. → Le « calcul en deux passes pour réduire le FBO » **n'est PAS viable** pour garder WebGL2
+  sur iGPU faible.
+- Réduire en `RGBA16F` détruirait la précision ECEF (demi-précision ≈ km d'erreur sur des coordonnées ~6,7e6 m).
+
+### 28.3 Solutions possibles (et triage)
+- ❌ **Skip par run + `BENCH_WEBGL2_ONLY` / `BENCH_WEBGPU_ONLY`** (implémenté en diagnostic) : contourne le problème,
+  ne le règle pas. Rejeté par l'utilisateur (pas un vrai fix, nécessite un test 5000 et prive iGPU du profil webgl2).
+- ❌ **Chunk FBO + assemblage en texture CPU/géante** : la texture `360×5000` RGBA32F est rejetée au `texImage2D`
+  quel que soit le chunk du rendu → impossible.
+- ❌ **RGBA16F** : précision ECEF insuffisante.
+- ✅ **Solution retenue : unifier WebGL2 sur le modèle buffer (transform feedback), comme `final-cones` et WebGPU.**
+  - raw-cones : shader **point** (1 point / rayon) écrit le raw rim via TF dans un **buffer** indexé par `rayIndex`
+    (= `cityIndex*azimuthSampleCount + sampleIndex`). Plus de FBO RGBA32F.
+  - fused-cones : shader **point** TF écrit (rim xyz, distance) dans un buffer ; lit le raw rim depuis un
+    **buffer** (texelFetch sur `samplerBuffer` / buffer texture — PAS soumis à la limite RGBA32F-FBO renderable).
+  - raw-cones reste **complet** (chaque voisin recalculé/lu intégralement depuis le buffer) → exigence respectée.
+  - Sortie `native` = **buffer** (uniforme avec WebGPU `native` buffer) au lieu d'une texture → `pipeline-host` (T14)
+    consomme un buffer unique pour les deux profils.
+  - ✅ Aucun FBO RGBA32F géant → marche sur **tout GPU** (iGPU compris), **aucun test 5000 nécessaire**,
+    et la parité webgl2/webgpu est trivialement préservée (même math, même modèle buffer).
+
+### 28.4 Plan d'implémentation (à faire)
+1. `webgl2-cone-runtime.ts` :
+   - `prepareRawCones` : remplacer le FBO `rawRimTexture` par un **buffer** + VAO point ; shader `raw-cones` devient
+     un vertex/point shader (pas fragment) écrivant via TF.
+   - `dispatchFusedCones` Pass A/B : remplacer le rendu FBO par **TF point → buffer** ; lire le raw rim depuis le buffer.
+   - `native` retourne le buffer (pas une texture).
+2. `kernels/raw-cones/webgl2.{vert,frag}` et `kernels/cone-intersections/webgl2.{vert,frag}` :
+   réécrire en shaders point + varyings TF (au lieu de fragment + `out vec4` FBO).
+3. `pipeline-host.ts` (T14) : consommer un **buffer** natif uniforme webgl2/webgpu.
+4. Retirer le skip par run + `BENCH_WEBGL2_ONLY` (diagnostics) une fois la refactor TF validée.
+5. Valider : parité webgl2 vs webgpu vs CPU à 20 villes, puis perf @ 5000 sur iGPU (webgl2 doit passer sans skip).
+
+### 28.5 État actuel du code (diagnostic temporaire, à retirer)
+- `phase2-engine.ts` : isolation profil-externe (`disposeEngines()` entre profils — répond à « détruire le profil quitté »),
+  `buildAlphaChain` paresseux + purge des modules, probe `isWebgl2FloatFboRenderable(w,h)` paramétrique,
+  skip par run webgl2 (temporaire). `BENCH_WEBGL2_ONLY`/`BENCH_WEBGPU_ONLY` ajoutés au runner.
+- Ces éléments sont des **béquilles de diagnostic** en attendant la refactor TF (§28.4) qui règle la racine.
