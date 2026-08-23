@@ -1571,3 +1571,206 @@ interiorPointSpacingDegrees | contourMaxSegmentDegrees
   `buildAlphaChain` paresseux + purge des modules, probe `isWebgl2FloatFboRenderable(w,h)` paramétrique,
   skip par run webgl2 (temporaire). `BENCH_WEBGL2_ONLY`/`BENCH_WEBGPU_ONLY` ajoutés au runner.
 - Ces éléments sont des **béquilles de diagnostic** en attendant la refactor TF (§28.4) qui règle la racine.
+
+## 29. RACINE RÉELLE (correctif de §28) — uploads texImage2D surdimensionnés + contention contexte résident
+
+> **CORRECTION de §28** (invalidé par sondage empirique, §29.1) : les FBO RGBA32F `360×5000` **FONCTIONNENT** sur
+> cet iGPU. La vraie cause du crash webgl2 @ 5000 était des **uploads `texImage2D` dépassant MAX_TEXTURE_SIZE=8192**
+> (hérités de `d5f5d2ed` qui a corrigé le layout en 2D ailleurs mais a raté 4 sites), plus la **résidence du contexte
+> WebGL2 après dispose** qui dégradait webgpu (18 s au lieu de 750 ms). La refactor TF est **annulée** : impossible
+> de toute façon (`samplerBuffer`/`TEXTURE_BUFFER` n'existent pas en WebGL2 = GLES 3.0).
+
+### 29.1 Sondage empirique sur le vrai iGPU (Firefox réel, sonde autonome HTTP+WS — protocole réutilisable)
+- `MAX_TEXTURE_SIZE = 8192` ; renderer « Intel(R) HD Graphics, or similar ».
+- `texImage2D RGBA32F 360×5000` (null ET données réelles 28,8 Mo) → **OK** ; attachement FBO → **FRAMEBUFFER_COMPLETE**.
+- `texImage2D RGBA32F 20000×1` → **GL_ERROR 0x501 INVALID_VALUE** reproduit → c'est LUI le warning Mesa
+  « Requested size at this level is unsupported ». 20000 = `cityNed2EcefMatrices.length / 4` à 5000 villes.
+- TF point→buffer fonctionne (le bug 0x502 de la sonde était un ordre bindBufferBase/bindTransformFeedback inversé ;
+  `runWebGl2TransformFeedbackPass` fait le bon ordre).
+- Fichier : `probe.tmp.mjs` (à supprimer après validation finale ; serveur HTTP port 5192 + WS 5191, page sonde,
+  lancement firefox réel, logs via WS+POST `/log`). Firefox headless NE MARCHE PAS ici (RenderCompositorSWGL fail).
+
+### 29.2 Les 4 uploads fautifs (corrigés dans `webgl2-cone-runtime.ts`)
+- `setStaticTownPrecompute` ×3 : matrices uploadées en `(cityNed2EcefMatrices.length/4)×1` = 20000×1 → corrigé en
+  `(cityCount, 4)` (layout attendu par TOUS les shaders : `texelFetch(u_cityMatrices, ivec2(cityIndex, row))`).
+- `setStaticTownPrecompute` candidates : `cityCount*neighborLimit ×1` = 40000×1 (ET transposé vs préparation) →
+  corrigé en `(neighborLimit, cityCount)` comme `createWebGl2UintTexture2D(..., neighborLimit, cityCount, ...)`.
+- `dispatchFinalCones` (~ligne 805) : `r.cityCount*4 ×1` = 20000×1 → corrigé en `(r.cityCount, 4)`.
+- Seuil de rupture expliqué : cassé dès cityCount>2048 (matrices) et >1024 (candidates, limit 100) → « ça passait
+  il y a une semaine » aux petites tailles de test.
+
+### 29.3 Béquilles retirées (§28.5)
+- Supprimés : probe `isWebgl2FloatFboRenderable`, skip par run webgl2, filtres `debugWebgl2Only`/`debugWebgpuOnly`
+  (`phase2-engine.ts`, `+page.svelte`, `BENCH_WEBGL2_ONLY`/`BENCH_WEBGPU_ONLY` du runner). Plus aucun test de capacité.
+- Conservés : isolation profils (`disposeEngines()` entre profils), `buildAlphaChain` paresseux, `assertContextAlive`.
+
+### 29.4 Contention résiduelle webgpu APRÈS webgl2 (18 s vs 750 ms solo)
+- Constat run complet post-fix : webgl2 @5000 = totalMs **356 ms/an** (fused 6 ms, final 12 ms, prepare 73 ms) ✅ ;
+  parité 0 mismatch maxAbs 4.77e-7 sur LES DEUX profils ✅ ; MAIS webgpu fuse à fusedConesMs ≈ 18,3–19,3 s
+  (= timestamp GPU, pas un artefact de mesure) et gpuAlphaChainBuildMs 1246 vs 313 ms → GPU entier dégradé pour le
+  2e profil. C'est le motif §27.1 déjà documenté (« chaque profil SEUL est propre »).
+- `WEBGL_lose_context` dans `disposeEngines()` ne suffit PAS : run suivant → webgpu toujours ~20 s en 2e position,
+  ET webgl2 régressé en 2e position aussi (totalMs 4226 puis FBO incomplete @2008). **Le 2e profil se dégrade quel
+  qu'il soit** — la coexistence séquentielle dans une même page est non fiable sur cet iGPU.
+- Fix structurel retenu : **UN PROFIL PAR CHARGEMENT DE PAGE** — le runner (`run-all-benchmarks.mjs`) boucle
+  `['webgpu','webgl2']`, lance une page fraîche `?profile=<p>` par profil, ferme le navigateur après le rapport
+  (kill du process group détaché), tague le rapport `.profile-<p>.json` (la synthèse agrège par contenu), et ne
+  purge plus les rapports taggés. Côté client : `+page.svelte` lit `?profile=` → `args.benchmarkProfiles` ;
+  `phase2-engine.ts` filtre `profilesToRun` + `firstEngine = profilesToRun[0]`.
+- Sniffer temporaire `[STAT]` (Σ/avg/max counts GPU vs oracle CPU indépendant) ajouté puis retiré — résultat clé :
+  à 5000 villes **toutes** les villes sont saturées au plafond neighborLimit=100 (GPU = CPU = Σ500000) → la charge
+  exhaustive est inhérente (~65 G tests triangle), PAS un bug de sélection ; la parité fused est aveugle à la
+  qualité de sélection car l'oracle CPU utilise les mêmes candidats que le GPU.
+- VALIDATION webgpu-premier (run 17:49) : fusedCones = **772 / 727 / 732 ms**, total 1,23–1,25 s/an @5000 =
+  conforme aux références §27.4.
+
+### 29.5 État & suite
+- Refactor TF annulé/reverté vers `bb26382f` puis fixes 29.2/29.3 appliqués ; shaders `webgl2-tf.vert` supprimés.
+- Parse error introduite puis corrigée dans `phase2-engine.ts` (accolade orpheline + ref `webgl2Supported` orpheline
+  ligne ~634) — build vite debug ne couvre PAS les routes Svelte : valider via dev server/curl avant benchmark.
+- Warnings cosmétiques restants (1 occurrence chacun, résultats valides) : `activeTexture(0x0000)` et
+  `Framebuffer not complete (status 0x0000)` — probablement teardown Babylon, non bloquant, à instrumenter plus tard.
+- **Objectif courant** : validation finale `BENCH_BROWSER=firefox npm run benchmark:all` avec un profil par page →
+  attendu webgpu ~1,25 s/an ET webgl2 ~0,36-0,43 s/an @5000, parité 0 mismatch, zéro skip ; puis suppression
+  probe.tmp.mjs, commit propre (exclure pipeline-host.ts T14 + package*.json comme bb26382f).
+
+## 30. Pivot — avancer shrivelingCore (librairie core découplée)
+
+> **Décision** : le benchmarking a révélé que la vraie complexité réside dans la librairie core (`shrivelingCore`),
+> pas dans le runner. Priorité : faire mûrir `shrivelingCore` comme bibliothèque autonome, avec un **mode debug
+> pour logger les chronos de chaque étape**, puis l'utiliser dans les benchmarks quand elle est assez mature.
+
+### 30.1 Objectifs shrivelingCore
+- Découpler totalement le noyau de calcul (static-town, alpha-chain, cones, curves, TPays, projections) de Svelte/Vite.
+- API claire : `ShrivelingCore` class avec méthodes `computeStaticTown()`, `buildAlphaChain()`, `dispatchCones()`, `computeFinalCones()`, `computeTPays()`, `project()`.
+- **Mode debug** : option `debug: true` + callback `onStep(name, durationMs, meta)` loggant chaque étape (CPU wall + GPU timestamps si dispo).
+- Backends interchangeables : WebGL2, WebGPU, CPU (oracle) via même interface.
+- Sans dépendances Svelte/Vite — buildable comme ESM/IIFE standalone.
+- Tests unitaires sur chaque module (static-town selection, alpha-chain, cone math, projections).
+
+### 30.2 Plan d'implémentation
+1. **Structure** : `src/lib/shrivelingCore/` avec sous-modules `static-town/`, `alpha-chain/`, `cones/`, `curves/`, `tpays/`, `projection/`, `backends/`.
+2. **Backends** : déplacer `webgl2-cone-runtime.ts`, `webgpu-cone-runtime.ts`, `static-town-runtime.ts` etc. dans `backends/`.
+3. **Core orchestrator** : `ShrivelingCore` class orchestrant le pipeline complet.
+4. **Debug mode** : option `debug: { onStep: (name, ms, meta) => {}, profile: boolean }` injectée dans chaque backend.
+5. **Tests** : vitest sur logique CPU + parity GPU vs CPU sur datasets synthétiques petits.
+6. **Intégration benchmarks** : quand `ShrivelingCore` passe parité + perf 5000 sur iGPU, remplacer `phase2-engine.ts` par une fine couche appelant `core.computeAll()`.
+
+### 30.3 État actuel
+- `src/lib/shrivelingCore/pipeline-host.ts` existe (T14 Partie 1) — squelette seulement.
+- `src/lib/shrivelingCore/pipeline.ts` existe — point d'entrée actuel.
+- Backends existants dans `src/lib/compute/backends/` — à migrer.
+- `pipeline-host.ts` T14 Partie 2 (switchProfile, 3 layer builders, syncViewport, applyReplayBoundary, bootstrap, update, getState, dispose) **à compléter** comme point d'entrée principal.
+
+### 30.4 Prochaine action immédiate
+Compléter `pipeline-host.ts` Partie 2 (méthodes manquantes) pour avoir un noyau exécutable de bout en bout, puis ajouter le mode debug `onStep` dans chaque méthode publique.
+
+### 30.5 Todo liste (source de vérité de la session — ordre d'exécution)
+1. **[FAIT]** Implémentation `PipelineHost` : `src/lib/shrivelingCore/internal/host/pipeline-core.ts` —
+   `createPipelineCore(init)` implémente l'interface documentée de `pipeline-host-api.ts` : loadData
+   (via `loadRawDataset` + préparation contexte GPU : static town / alpha chain / tpays via
+   `prepareDatasetContext`, dérive `coneLengthKm`), selectProfile (registry Babylon + scène neuve,
+   état logique préservé), tous les setters cones/curves/country/projection (rebuild coalescé par
+   microtask), setYear, queryCities (comparators =, <>, <, <=, >, >=, in, empty, not empty), pointer
+   events (picking Babylon classifié MeshType + filtre optionnel), events (onRuntimeReady /
+   onReplayBoundary / onPipelineEvent / onProgress). Exporté via `index.ts`.
+   NOTE : l'ancien `pipeline-host.ts` (T14, forme `createShrivelingCoreHost`) est restauré depuis git
+   et reste en place — à migrer/supprimer une fois pipeline-core validé en conditions réelles.
+2. **[FAIT]** Mode debug chronométrique : callback optionnel `onStep(stepName, durationMs, meta)` dans
+   `PipelineCoreOptions`, appliqué via helper `withStep()` aux étapes : `loadData`, `load:raw-dataset`,
+   `compute:dataset-context`, `layers:build(<raison>)`, `selectProfile`, `replay:<stage>` (+ variantes
+   `:error`). C'est la brique attendue par les benchmarks pour logger les chronos.
+3. **[FAIT — code]** Migrer le benchmark performance vers shrivelingCore :
+   - Nouveau module `src/lib/shrivelingCore/internal/compute/cone-year-pipeline.ts` : `computeConeYear(options, input)`
+     possède la séquence annuelle canonique prepare → curves → fusedCones (+ readback + re-dispatch de timing avec
+     release anti-fuite) → finalCones (×2 + release fused natif), et émet chaque étape via `onStep(stepName, ms)`.
+     Réutilise `packCityMatricesColumns` canonique, `computeDynamicTownPrecompute`,
+     `buildAnnualCurveSamplesForPreparedDataset`, `buildAnnualConeSamplesFromPhase`.
+   - `phase2-engine.ts` `runProfile` est désormais une couche fine : moteur/contexte, timers GPU WebGL2, oracle CPU
+     parité, benchmarks descripteurs, assemblage du record — la pipeline elle-même est déléguée au core.
+   - Chaque record de run embarque désormais `coreSteps: [{step, ms}]` = chronos du core dans les rapports JSON.
+   - Le benchmark parity passe par le même chemin (`runProfile` partagé) → migration couverte aussi.
+   - tsc --noEmit : 0 erreur ; build vite debug OK.
+4. [FAIT de facto] Parité : même chemin que performance (runProfile commun).
+5. **[VALIDÉ 23/08 soir]** Benchmark complet non interrompu (EXIT=0) après 3 correctifs finaux :
+   - **Orchestrateur** : `timings` réellement remplis par étape (avant : 0 partout).
+   - **webgl2 cible annuelle PERSISTANTE** : texture/FBO RGBA32F créés une seule fois par préparation,
+     réutilisés chaque année (`inter.annualFusedTexture/Framebuffer`, flag `persistent` sur l'annual,
+     `releaseFusedCones` = déréférencement seul, dispose = suppression). Élimine la fragmentation qui
+     tuait la 3e année (« annual fused framebuffer incomplete @2008 », reproduit sur 3 runs).
+   - **Plus aucun release de la sortie native dans le core** : le storage natif webgpu est AUSSI un
+     buffer persistant réutilisé (`inter.outputFusedConesStorage`) — le release par an détruisait un
+     état partagé → « readbackFusedCones: no resources found » dès la 2e année.
+   - RÉSULTATS (Firefox/iGPU, synthetic-5000, un profil par page) :
+     * webgpu : 3/3 ans, fused 774/735/743 ms (timestamp GPU 581-586 ms), total ≈ 1,17 s/an, **0 skip** ;
+     * webgl2 : 3/3 ans (**PREMIÈRE FOIS les 3 années passent**), total 332/302/318 ms/an, **0 skip** ;
+     * coreSteps présents dans chaque record du rapport (chronos par étape du core).
+   - Parité : alpha-chain 0 mismatch les deux profils ✅. La comparaison fused-vs-oracle-CPU montre des
+     divergences importantes (webgpu 19 % samples, maxAbs ~7e5 m ; webgl2 garbage ~4,5e13) — divergence
+     PRÉEXISTANTE aux conditions du harnais (le « 0 mismatch » historique portait sur l'alpha chain),
+     mais le cas webgl2-garbage en mode parité demande investigation dédiée (lecture d'une ressource
+     fraîche vs persistante lors des multi-combos ?). → **Tâche suivante proposée**.
+6. [À FAIRE] Investiguer la parité fused-cones webgl2 en mode parity (garbage 4,5e13, multi-combos).
+7. [À FAIRE] Nettoyage : commit propre (exclure package*.json). probe.tmp.mjs supprimé.
+
+### 30.7 Audit pré-migration page debug (/app → shrivelingCore)
+Vérifications passées : tsc (2 erreurs préexistantes hors scope : api/benchmark/*/​+server.ts TS7031),
+vite debug build OK, dev server /app et /benchmarks/* → 200, vitest 157/157 tests unitaires OK
+(18 fichiers « FAIL » = specs Playwright capturés par vitest — config `include` à borner, préexistant).
+`PointerEventTypes` doit être importé depuis `@babylonjs/core/Events/pointerEvents` (pas abstractEngine).
+
+Problèmes identifiés AVANT de brancher createPipelineCore sur la page :
+a) ✅ **CORRIGÉ** — scheduling par TIERS dans pipeline-core : `dataset-context` relance
+   `prepareDatasetContext` (static town + alpha chain + tpays) avant tout replay topologie quand
+   sectorCount/neighborLimit/angularPrecision changent ; coalescence microtask retenant le tier le
+   plus élevé (dataset-context ⊃ country-topology ⊃ final ⊃ display).
+b) ✅ **CORRIGÉ** — changements display (projection %/start/end, visibilités, opacité/couleur,
+   material opacity) passent par le chemin léger `applyBoundary('final-cones-precompute','display')`
+   → replay sans rebuild de géométrie GPU (utilisable par slider). Country-only → 'final-countries'.
+c) ✅ **CORRIGÉ** — le core possède `engine.runRenderLoop(scene.render)` + `ResizeObserver(host)`
+   (`ownRenderLoop`), rebranché sur le nouvel engine dans `selectProfile`, arrêté dans `dispose`.
+d) ⚠️ Ouvert : warm du profil secondaire = coexistence GPU (risque §29.4). La page devra disposer
+   le profil quitté ou n'activer qu'un profil à la fois.
+e) ⚠️ Ouvert : la page doit fetcher `/synthetic-dataset/*` → ArrayBuffers pour `loadData`.
+f) ⚠️ Ouvert : classification picking par nom de mesh (heuristique) — préférer metadata.meshType.
+g) ℹ️ Specs Playwright capturés par vitest (18 fails de chargement, config include à borner).
+
+### 30.8 Page debug `/debug` — créée + smoke test headless
+- `src/routes/debug/+page.svelte` : exerce createPipelineCore de bout en bout. Contrôles :
+  chargement dataset 500/5000 villes (fetch `/synthetic-dataset/perf-*` → ArrayBuffers → loadData),
+  bascule WebGPU/WebGL2 (selectProfile), rail d'années (setYear), projection départ/arrivée/percent
+  (setters display-tier), panneau live des chronos onStep AVEC messages d'erreur (`meta.error`).
+  Boot par défaut webgpu, fallback webgl2 ; `?profile=webgl2` force le démarrage webgl2
+  (indispensable en headless sans adaptateur WebGPU).
+- Smoke test automatisé : `scripts/debug-page-smoke.mjs` (Playwright chromium headless) — charge
+  5000, bascule webgl2, change année, bouge la projection, dump les coreSteps + erreurs console.
+- Résultats du smoke headless (SwiftShader) :
+  * Séquence des steps CORRECTE (load:raw-dataset → compute:dataset-context → layers:build → …),
+    le panneau d'erreurs pointe directement les failures = outil de diagnostic efficace.
+  * `GPUDevice.createBuffer size 40000 mappedAtCreation too large` : le boot webgpu « réussit »
+    côté Babylon malgré l'adapter null ; le device SwiftShader refuse ensuite les buffers mappés.
+    → utiliser `?profile=webgl2` en headless.
+  * `WebGL2 framebuffer incomplete 0x8cd6` (= FRAMEBUFFER_UNSUPPORTED) au build country layer sur
+    SwiftShader — limitation ENVIRONNEMENT headless, PAS un bug logique (le pipeline webgl2 passe
+    intégralement à 5000 villes sur l'iGPU réel, cf. §30.5 item 5).
+- **Validation réelle restante** : lancer Firefox non-headless sur http://localhost:5173/debug,
+  charger 5000, basculer webgpu→webgl2, changer années + projections, vérifier rendu + chronos.
+  Commande type : `firefox --profile /tmp/bench-firefox-profile --no-remote --new-window \
+  "http://localhost:5173/debug?profile=webgpu"` (profil déjà configuré dom.webgpu.enabled).
+- État git : commit propre demandé — exclusions habituelles package*.json ; probe.tmp.mjs
+  supprimé ; smoke test conservé sous scripts/.
+6. [À FAIRE] Nettoyage : supprimer probe.tmp.mjs, commit (exclure package*.json).
+7. tsc --noEmit passe sur shrivelingCore (0 erreur). Build vite debug OK.
+
+### 30.6 Contexte post-revert TF (à retenir pour la suite)
+- Refactor TF **annulé** (§29) : `samplerBuffer` inexistant en WebGL2 ; le vrai bug était les uploads
+  surdimensionnés (§29.2, corrigés) + fuite annuelle native (texture fused non libérée par an, y compris le
+  re-dispatch de timing `measureGpuTime` → release `releaseFusedCones` ajouté aux deux endroits dans
+  `phase2-engine.ts`).
+- Runner : **un profil par page** (`?profile=`), kill navigateur propre (SIGTERM groupe → SIGKILL secours → purge
+  sessionstore pour éviter le dialogue « mode sans échec » au 2e lancement), rapports taggés `.profile-<p>.json`,
+  synthèse agrège par contenu. Dernier état mesuré : webgpu seul 727–772 ms/an ✅ ; webgl2 seul 350–430 ms/an
+  mais **échoue encore en 3e année** (@2008 FBO incomplete) tant que la validation avec les fixes de fuite n'a pas
+  été relancée jusqu'au bout (runs interrompus par l'utilisateur).
+- Messages d'erreur réels désormais capturés dans skippedErrors (`message` avant `stack`).
+

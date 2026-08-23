@@ -13,6 +13,7 @@ import { computeFusedConesReference, buildNeighborsByCity } from '$lib/compute/r
 import { mergeScientificDatasetFiles, computeScientificTimeline, ingestDataset, prepareDataset, type PreparedDatasetWithTimeline } from '$lib/domain/dataset';
 import * as helpers from '../../../tests/benchmarks/helpers/phase2-synthetic-cone';
 import { APP_DEFAULT_PROJECTION_SETTINGS } from '$lib/application/app/projection';
+import { computeConeYear } from '$lib/shrivelingCore/internal/compute/cone-year-pipeline';
 import { computeGpuAlphaChain, computeGpuAlphaChainDirect, type GpuAlphaChainResult } from '$lib/domain/cones/gpu-alpha';
 
 function buildStaticTownParityComparison(profile: string, gpu: any, cpu: any) {
@@ -62,7 +63,7 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
     const merged = mergeScientificDatasetFiles('synthetic-5000', args.syntheticFiles);
     const timeline = computeScientificTimeline(merged);
     const isParityBenchmark = args.benchmarkMode === 'parity';
-    const subsetCityLimit = args.debugCityLimit > 0 ? Math.min(args.debugCityLimit, merged.cities.length) : isParityBenchmark ? 200 : args.debugWebgpuOnly ? 5000 : Math.min(5000, merged.cities.length);
+    const subsetCityLimit = args.debugCityLimit > 0 ? Math.min(args.debugCityLimit, merged.cities.length) : isParityBenchmark ? 200 : Math.min(5000, merged.cities.length);
     const selectedCities = merged.cities.slice(0, subsetCityLimit);
     const selectedCityCodes = new Set(selectedCities.map((city) => String(city.cityCode)));
     const selectedTransportNetwork = merged.transportNetwork.filter((edge) => selectedCityCodes.has(String(edge.cityCodeOri)) && selectedCityCodes.has(String(edge.cityCodeDes)));
@@ -86,33 +87,6 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
     const edgeCount = preparedDataset.edges.length;
     const selectedYears = args.years.filter((year: number) => preparedDataset.yearValues.includes(year));
 
-    // Détection portable : le pipeline WebGL2 a besoin d'un FBO RGBA32F renderable pour
-    // les intersections. Si le GPU/context ne le permet pas (ex. iGPU Intel ancien), on
-    // saute proprement le profil webgl2 au lieu de produire des résultats corrompus.
-    const isWebgl2FloatFboRenderable = (width = 4, height = 4): boolean => {
-        try {
-            const probe = document.createElement('canvas');
-            probe.width = width; probe.height = height;
-            const gl = probe.getContext('webgl2');
-            if (!gl) return false;
-            const ext = gl.getExtension('EXT_color_buffer_float');
-            if (!ext) return false;
-            const tex = gl.createTexture();
-            gl.bindTexture(gl.TEXTURE_2D, tex);
-            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, width, height, 0, gl.RGBA, gl.FLOAT, null);
-            const fbo = gl.createFramebuffer();
-            gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
-            const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
-            return status === gl.FRAMEBUFFER_COMPLETE;
-        } catch {
-            return false;
-        }
-    };
-    const webgl2Supported = isWebgl2FloatFboRenderable();
-    if (!webgl2Supported) {
-        console.warn('[CAP] WebGL2 RGBA32F FBO non renderable sur ce GPU — profil webgl2 ignoré (résultats webgpu seuls).');
-    }
     const runs = [] as any[];
     const comparisons = [] as any[];
     const staticTownParity = [] as any[];
@@ -213,12 +187,34 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
             if (!entry) continue;
             try { entry.engine?.disposeResources?.(); } catch { /* ignore */ }
             try { entry.handle?.dispose?.(); } catch { /* ignore */ }
-            try { entry.canvas.remove(); } catch { /* ignore */ }
+            try {
+                // Retirer le canvas du DOM ne détruit PAS le contexte WebGL2 : il reste résident
+                // côté driver avec toutes ses textures, et dégrade le profil suivant sur iGPU
+                // (webgpu 708 ms seul → 18 s après webgl2). On force la libération explicite.
+                if (entry.gl && !entry.gl.isContextLost()) {
+                    entry.gl.getExtension('WEBGL_lose_context')?.loseContext();
+                }
+            } catch { /* ignore */ }
+            try {
+                entry.canvas.width = 1;
+                entry.canvas.height = 1;
+                entry.canvas.remove();
+            } catch { /* ignore */ }
         }
+        enginePool.webgl2 = undefined;
+        enginePool.webgpu = undefined;
     };
 
     // The cone length is fixed per dataset: derived from the preparation distances (static town).
-    const firstEngine: BackendName = args.debugWebgpuOnly ? 'webgpu' : args.debugWebgl2Only ? 'webgl2' : webgl2Supported ? 'webgl2' : 'webgpu';
+    // Un profil par page : le 2e profil dans la MÊME page se dégrade sur iGPU (webgpu 750 ms seul
+    // → ~20 s après webgl2, et réciproquement), même après loseContext. Le runner lance donc une
+    // page par profil via ?profile= ; sans paramètre, les deux profils tournent en page unique.
+    const requestedProfiles: string[] = Array.isArray(args.benchmarkProfiles) && args.benchmarkProfiles.length > 0
+        ? args.benchmarkProfiles
+        : ['webgl2', 'webgpu'];
+    const profilesToRun: ('webgl2' | 'webgpu')[] = requestedProfiles.filter((p) => p === 'webgl2' || p === 'webgpu');
+    const firstEngine: 'webgl2' | 'webgpu' = profilesToRun[0];
+    console.warn(`[PROF] benchmarkProfiles=${JSON.stringify(args.benchmarkProfiles)} → running=${JSON.stringify(profilesToRun)}`);
     await getEngine(firstEngine);
     args.coneLengths = [cachedStaticTown?.coneLengthMeters > 0 ? cachedStaticTown.coneLengthMeters : 3_000_000];
 
@@ -271,10 +267,9 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
         for (const _r of args.restrictionModes as string[]) {
             for (const _y of selectedYears) {
                 for (const _c of args.coneLengths as number[]) {
-                    for (const profile of ['webgl2', 'webgpu'] as const) {
-                        if (args.debugWebgpuOnly && profile === 'webgl2') continue;
-                        total += 1;
-                    }
+                    for (const profile of profilesToRun) {
+                    total += 1;
+                }
                     if (isParityBenchmark) total += 1; // run CPU profile (oracle)
                 }
             }
@@ -297,6 +292,11 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
     const measureMemory = () => ({ startBytes: memoryNow(), peakBytes: memoryNow(), endBytes: memoryNow(), deltaBytes: 0 });
 
     const runProfile = async (profile: 'webgl2' | 'webgpu', year: number, coneLengthMeters: number, restrictionMode: string) => {
+        // Chronos par étape émis par shrivelingCore (computeConeYear) — joints au rapport.
+        const coreSteps: { step: string; ms: number }[] = [];
+        const stepCallback = (stepName: string, durationMs: number) => {
+            coreSteps.push({ step: stepName, ms: Math.round(durationMs * 1000) / 1000 });
+        };
         const encodedRestrictionMode = encodeFinalConeRestrictionMode(restrictionMode as any);
         const { engine, gl } = await getEngine(profile);
         // Après une perte de contexte GL, chaque appel WebGL échoue en INVALID_OPERATION et
@@ -307,19 +307,11 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
             }
         };
         assertContextAlive();
-        // Capacité matérielle : un iGPU faible rejette le texImage2D/FBO RGBA32F 360×cityCount.
-        // On saute proprement le profil webgl2 pour ce run au lieu de produire un résultat corrompu
-        // (qui empoisonnerait la comparaison et déstabiliserait le device webgpu partagé).
-        if (profile === 'webgl2' && !isWebgl2FloatFboRenderable(args.azimuthSampleCount, cityCount)) {
-            throw new Error(`webgl2: RGBA32F FBO ${args.azimuthSampleCount}×${cityCount} non renderable sur ce GPU — run ignoré (bascule webgpu en production)`);
-        }
         try {
             const staticTown = cachedStaticTown;
             if (!staticTown) throw new Error(`No static town available for ${profile}`);
-            const cityMatrices = packCityMatricesColumns(staticTown, cityCount);
+            const memory = measureMemory();
 
-            const timings = { pipelinePrepareMs: 0, curvesMs: 0, fusedConesMs: 0, finalConesMs: 0, gpuAlphaChainBuildMs: gpuAlphaChainBuildMs[profile] ?? 0, totalMs: 0 };
-            const gpuTimings = { fusedConesGpuMs: -1, finalConesGpuMs: -1 };
             const gl2TimerExt = gl?.getExtension('EXT_disjoint_timer_query_webgl2') ?? null;
             const gl1TimerExt = gl2TimerExt ? null : (gl?.getExtension('EXT_disjoint_timer_query') ?? null);
             const timerApi = gl2TimerExt ?? gl1TimerExt;
@@ -356,49 +348,43 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
                 deleteTimerQuery(query);
                 return { result, gpuMs: gpuNs / 1e6 };
             };
-            const memory = measureMemory();
 
-            const pipelinePrepareStartedAt = performance.now();
-            await engine.prepareFusedCones(cityCount, args.azimuthSampleCount, args.neighborLimit, { includeDebugMetadata: true });
-            await engine.prepareFinalCones(cityCount, args.azimuthSampleCount);
+            // ── Pipeline annuel délégué à shrivelingCore ────────────────────
+            // Le core possède la séquence prepare → curves → fused (+readback) → final
+            // et émet les chronos par étape via onStep ; le benchmark reste une couche fine.
             const { atlas, phase } = getEdgeAlphaPhase(profile);
-            const dynamicTown = computeDynamicTownPrecompute(preparedDataset, staticTown, timeline, year).get(year);
-            if (!dynamicTown) throw new Error(`Missing dynamic town for year ${year}`);
-            timings.pipelinePrepareMs = Math.round(performance.now() - pipelinePrepareStartedAt);
-
-            const curvesStartedAt = performance.now();
-            buildAnnualCurveSamplesForPreparedDataset(preparedDatasetWithTimeline, staticTown, year);
-            timings.curvesMs = Math.round(performance.now() - curvesStartedAt);
-
-            const fusedStartedAt = performance.now();
-            const yearIndex = preparedDataset.yearValues.indexOf(year);
             const gpuResident = profile === 'webgpu' ? gpuAlphaChainResults.webgpu?.gpuResidentChain : undefined;
-            const annualCones = gpuResident || !phase ? undefined : buildAnnualConeSamplesFromPhase(atlas, phase, yearIndex, cityCount);
-            const fusedOutput = await engine.dispatchFusedCones(
-                staticTown,
-                dynamicTown,
-                coneLengthMeters,
-                annualCones,
-                args.attenuationRadians,
+            const yearIndexForAlpha = preparedDataset.yearValues.indexOf(year);
+            const annualConesHint = gpuResident || !phase ? undefined : buildAnnualConeSamplesFromPhase(atlas, phase, yearIndexForAlpha, cityCount);
+            void annualConesHint; // le core reconstruit depuis edgeAlpha ; hint conservé pour parité future
+
+            const pipelineResult = await computeConeYear(
+                { onStep: stepCallback, measureGpuTime, assertAlive: assertContextAlive },
                 {
-                    mode: 'native',
-                    ...(gpuResident ? { gpuResidentAlphaChain: gpuResident, yearIndex } : {}),
+                    engine,
+                    staticTown,
+                    preparedDataset: preparedDatasetWithTimeline,
+                    cityCount,
+                    azimuthSampleCount: args.azimuthSampleCount,
+                    neighborLimit: args.neighborLimit,
+                    attenuationRadians: args.attenuationRadians,
+                    year,
+                    coneLengthMeters,
+                    restrictionMode,
+                    edgeAlpha: phase ? { atlas, phase } : null,
+                    gpuResidentChain: gpuResident ?? null,
                 },
             );
-            timings.fusedConesMs = Math.round(performance.now() - fusedStartedAt);
-            assertContextAlive();
-
-            if (profile === 'webgpu') {
-                gpuTimings.fusedConesGpuMs = Math.round(fusedOutput.gpuTimingsMs ?? -1);
-            } else {
-                const { gpuMs: fusedConesGpuMs } = await measureGpuTime(() =>
-                    engine.dispatchFusedCones(staticTown, dynamicTown, coneLengthMeters, annualCones, args.attenuationRadians, { mode: 'native' }));
-                gpuTimings.fusedConesGpuMs = Math.round(fusedConesGpuMs);
-            }
-
-            const fusedConesData = fusedOutput.kind === 'native'
-                ? await engine.readbackFusedCones(fusedOutput.fusedCones, cityCount, args.azimuthSampleCount)
-                : fusedOutput.fusedCones;
+            const timings = {
+                pipelinePrepareMs: pipelineResult.timings.pipelinePrepareMs,
+                curvesMs: pipelineResult.timings.curvesMs,
+                fusedConesMs: pipelineResult.timings.fusedConesMs,
+                finalConesMs: pipelineResult.timings.finalConesMs,
+                gpuAlphaChainBuildMs: gpuAlphaChainBuildMs[profile] ?? 0,
+                totalMs: 0,
+            };
+            timings.totalMs = timings.pipelinePrepareMs + timings.curvesMs + timings.fusedConesMs + timings.finalConesMs + timings.gpuAlphaChainBuildMs;
+            const { fusedConesData, finalOutput } = pipelineResult;
 
             let cpuFusedCones: Float32Array | undefined;
             let cpuOracleMs = -1;
@@ -425,52 +411,6 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
                     cpuOracleCache.set(cpuKey, cpuFusedCones);
                     cpuOracleMs = Math.round(performance.now() - cpuOracleStartedAt);
                 }
-            }
-
-            const finalStartedAt = performance.now();
-            const finalOutput = await engine.dispatchFinalCones(
-                fusedOutput.kind === 'native' ? fusedOutput : (fusedConesData ? new Float32Array(fusedConesData) : undefined),
-                new Float32Array(cityCount * args.azimuthSampleCount).fill(Math.PI * EARTH_RADIUS_METERS),
-                cityMatrices,
-                {
-                    cityCount,
-                    azimuthSampleCount: args.azimuthSampleCount,
-                    restrictionMode: encodedRestrictionMode,
-                    coneLengthMeters,
-                    userScale: APP_GLOBE_RADIUS / EARTH_RADIUS_METERS,
-                    projectionStart: 'none',
-                    projectionEnd: 'none',
-                    projectionPercent: 0,
-                    projectionStartSettings: APP_DEFAULT_PROJECTION_SETTINGS,
-                    projectionEndSettings: APP_DEFAULT_PROJECTION_SETTINGS,
-                },
-                { mode: 'native' },
-            );
-            timings.finalConesMs = Math.round(performance.now() - finalStartedAt);
-            assertContextAlive();
-            if (profile === 'webgpu') {
-                gpuTimings.finalConesGpuMs = Math.round(finalOutput.gpuTimingsMs ?? -1);
-            } else {
-                const { gpuMs: finalConesGpuMs } = await measureGpuTime(() =>
-                    engine.dispatchFinalCones(
-                        fusedOutput.kind === 'native' ? fusedOutput : (fusedConesData ? new Float32Array(fusedConesData) : undefined),
-                        new Float32Array(cityCount * args.azimuthSampleCount).fill(Math.PI * EARTH_RADIUS_METERS),
-                        cityMatrices,
-                        {
-                            cityCount,
-                            azimuthSampleCount: args.azimuthSampleCount,
-                            restrictionMode: encodedRestrictionMode,
-                            coneLengthMeters,
-                            userScale: APP_GLOBE_RADIUS / EARTH_RADIUS_METERS,
-                            projectionStart: 'none',
-                            projectionEnd: 'none',
-                            projectionPercent: 0,
-                            projectionStartSettings: APP_DEFAULT_PROJECTION_SETTINGS,
-                            projectionEndSettings: APP_DEFAULT_PROJECTION_SETTINGS,
-                        },
-                        { mode: 'native' },
-                    ));
-                gpuTimings.finalConesGpuMs = Math.round(finalConesGpuMs);
             }
 
             let descriptorBuildFloat32Ms = -1;
@@ -528,8 +468,9 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
                     descriptorBuildNativeMs,
                     finalConesNativeMs: timings.finalConesMs,
                     cpuOracleMs,
-                    gpuTimings,
+                    gpuTimings: pipelineResult.gpuTimings,
                     memory,
+                    coreSteps: coreSteps.slice(),
                 },
                 fusedCones: fusedConesData,
                 finalOutput,
@@ -600,18 +541,6 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
         }
     }
 
-    const profilesToRun: ('webgl2' | 'webgpu')[] = (['webgl2', 'webgpu'] as const).filter((p) => {
-        if (args.debugWebgpuOnly && p === 'webgl2') return false;
-        if (args.debugWebgl2Only && p === 'webgpu') return false;
-        if (!webgl2Supported && p === 'webgl2') {
-            if (!skippedErrors.some((e) => e.startsWith('webgl2: skipped'))) {
-                skippedErrors.push('webgl2: skipped — RGBA32F FBO non renderable sur ce GPU (capacité matérielle)');
-            }
-            return false;
-        }
-        return true;
-    });
-
     // Profil externe : un profil à la fois, contexte GPU intégralement régénéré puis libéré.
     // Évite de maintenir WebGL2 + WebGPU simultanément (pression mémoire/contextuelle fatale sur iGPU).
     for (const profile of profilesToRun) {
@@ -631,11 +560,13 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
                         recordsByProfile[profile].set(`${restrictionMode}|${year}|${coneLengthMeters}`, { algorithm: 'exhaustive', stabilityLimit: 360, restrictionMode, fusedCones, finalOutput, cpuFusedCones, cpuTraceInputs });
                         if (args.debugMaxRuns > 0 && runs.length >= args.debugMaxRuns) stopEarly = true;
                     } catch (error) {
-                        const message = error instanceof Error ? (error.stack ?? error.message) : String(error);
+                        const errorMessage = error instanceof Error ? error.message : String(error);
+                        const stackHead = error instanceof Error ? (error.stack?.split('\n').slice(1, 3).join(' | ') ?? '') : '';
+                        const message = `${errorMessage} [${stackHead}]`;
                         const skipKey = `${profile}/exhaustive/SL360`;
                         // Déduplique les skips webgl2 (capacité matérielle) pour ne pas noyer le rapport.
                         if (profile === 'webgl2' && skippedErrors.some((e) => e.startsWith(skipKey))) {
-                            if (args.debugWebgpuFailures && profile === 'webgpu') throw error;
+                            if (args.debugWebgpuFailures && (profile as string) === 'webgpu') throw error;
                             continue;
                         }
                         skippedErrors.push(`${skipKey} @ ${year}: ${message}`);
@@ -675,7 +606,6 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
             const year = Number(yearStr);
             const coneLengthMeters = Number(coneLengthStr);
             for (const profile of ['webgl2', 'webgpu'] as const) {
-                if (!webgl2Supported && profile === 'webgl2') continue;
                 const profileRec = recordsByProfile[profile].get(comboKey);
                 const cpuRec = recordsByProfile.cpu.get(comboKey);
                 if (!profileRec || !cpuRec) continue;

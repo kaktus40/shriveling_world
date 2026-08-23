@@ -78,7 +78,8 @@
 				stabilityLimits: [],
 				azimuthSampleCount: 360, sectorCount: 36, neighborLimit: 100, attenuationRadians: Math.PI / 12,
 				generatedAtIso: new Date().toISOString(), debugCityLimit: mode === 'performance' ? 0 : 20,
-				debugMaxRuns: 0, debugWebgpuFailures: false, debugWebgpuOnly: $page.url.searchParams.get('webgpuOnly') === '1', debugWebgl2Only: $page.url.searchParams.get('webgl2Only') === '1', debugWebgpuTiming: false,
+				debugMaxRuns: 0, debugWebgpuFailures: false, debugWebgpuOnly: false, debugWebgl2Only: false, debugWebgpuTiming: false,
+				benchmarkProfiles: (() => { const p = $page.url.searchParams.get('profile'); return p === 'webgl2' || p === 'webgpu' ? [p] : null; })(),
 			};
 			
 			const wsPort = $page.url.searchParams.get('wsPort');

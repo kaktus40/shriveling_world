@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { spawn, execSync } from 'node:child_process';
 import { resolve, join } from 'node:path';
-import { existsSync, readdirSync, readFileSync, rmSync, statSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, renameSync, statSync, mkdirSync, writeFileSync } from 'node:fs';
 import { platform } from 'node:os';
 import { WebSocketServer } from 'ws';
 
@@ -59,8 +59,8 @@ function verifyClientAlive(mode, pingTimeoutMs) {
     });
 }
 
-async function waitForReport(mode) {
-    console.log(`\nAttente du rapport pour [${mode.toUpperCase()}]...`);
+async function waitForReport(mode, profile) {
+    console.log(`\nAttente du rapport pour [${mode.toUpperCase()}][${profile}]...`);
     const startTime = Date.now();
     const timeout = Number(process.env.BENCHMARK_TIMEOUT_MS ?? 1800000); // 30 minutes
     const heartbeatTimeout = Number(process.env.BENCHMARK_HEARTBEAT_TIMEOUT_MS ?? 300000); // 5 minutes sans heartbeat
@@ -98,7 +98,8 @@ async function waitForReport(mode) {
         }
 
         const files = readdirSync(REPORT_ROOT);
-        const match = files.find(f => f.includes(mode) && f.endsWith('.json') && !f.endsWith('.heartbeat.json'));
+        // Exclut les rapports déjà taggés par profil : chaque page ne valide que SON rapport fraîchement écrit.
+        const match = files.find(f => f.includes(mode) && f.endsWith('.json') && !f.endsWith('.heartbeat.json') && !f.includes('.profile-'));
         
         if (match) {
             const filepath = join(REPORT_ROOT, match);
@@ -109,7 +110,14 @@ async function waitForReport(mode) {
                     console.error(`\n❌ Erreur dans le benchmark [${mode.toUpperCase()}]: ${report.error}`);
                     return false;
                 }
-                console.log(`✅ Rapport détecté et validé: ${match}`);
+                // Tagge le rapport par profil pour que la synthèse agrège les deux profils
+                // et que la prochaine exécution ne re-matche pas ce fichier.
+                let tagged = match;
+                try {
+                    tagged = match.replace(/\.json$/, `.profile-${profile}.json`);
+                    if (tagged !== match) renameSync(filepath, join(REPORT_ROOT, tagged));
+                } catch { /* renommage best-effort */ }
+                console.log(`✅ Rapport détecté et validé: ${tagged}`);
                 return true;
             }
         }
@@ -119,19 +127,21 @@ async function waitForReport(mode) {
     return false;
 }
 
-async function runBenchmark(mode) {
-    console.log(`\n=== Préparation mode: ${mode.toUpperCase()} ===`);
+async function runBenchmark(mode, profile) {
+    let browserChild = null;
+    let browserKillPattern = null;
+    console.log(`\n=== Préparation mode: ${mode.toUpperCase()} [${profile}] ===`);
     if (existsSync(REPORT_ROOT)) {
         const files = readdirSync(REPORT_ROOT);
-        for (const f of files) if (f.includes(mode)) rmSync(join(REPORT_ROOT, f));
+        // On préserve les rapports déjà taggés par profil (agrégés ensuite par la synthèse).
+        for (const f of files) if (f.includes(mode) && !f.includes('.profile-')) rmSync(join(REPORT_ROOT, f));
     }
-    execSync(`node scripts/generate-benchmark-dataset.mjs ${mode}`, { stdio: 'inherit' });
-    
-    const webgpuOnly = process.env.BENCH_WEBGPU_ONLY ? '&webgpuOnly=1' : '';
-    const webgl2Only = process.env.BENCH_WEBGL2_ONLY ? '&webgl2Only=1' : '';
-    const url = `http://localhost:5173/benchmarks/${mode}?wsPort=${WS_PORT}${webgpuOnly}${webgl2Only}`;
+
+    // Un profil par page : le 2e profil dans la même page se dégrade sur iGPU
+    // (webgpu 750 ms seul → ~20 s après webgl2, et réciproquement).
+    const url = `http://localhost:5173/benchmarks/${mode}?wsPort=${WS_PORT}&profile=${profile}`;
     console.log(`\nAttente de disponibilité de ${url}...`);
-    
+
     for(let i=0; i<10; i++) {
         try { await fetch(url); break; } catch(e) { await new Promise(r => setTimeout(r, 2000)); }
     }
@@ -146,15 +156,23 @@ async function runBenchmark(mode) {
             // (portable sur toutes les machines). Si BENCH_GPU_OFFLOAD=1, on force le GPU dédié
             // (utile sur les portable hybrides où l'iGPU pilote l'affichage).
             const ffProfile = resolve(process.env.BENCH_FF_PROFILE ?? '/tmp/bench-firefox-profile');
-            if (!existsSync(join(ffProfile, 'user.js'))) {
-                mkdirSync(ffProfile, { recursive: true });
-                writeFileSync(join(ffProfile, 'user.js'), [
-                    'user_pref("dom.webgpu.enabled", true);',
-                    'user_pref("browser.shell.checkDefaultBrowser", false);',
-                    'user_pref("browser.aboutwelcome.enabled", false);',
-                    'user_pref("datareporting.policy.firstRunURL", "");',
-                    '',
-                ].join('\n'));
+            // user.js réécrit à CHAQUE lancement : après un kill du processus, Firefox propose sinon
+            // le « mode sans échec » au démarrage suivant sur ce profil (crashes cumulés).
+            mkdirSync(ffProfile, { recursive: true });
+            writeFileSync(join(ffProfile, 'user.js'), [
+                'user_pref("dom.webgpu.enabled", true);',
+                'user_pref("browser.shell.checkDefaultBrowser", false);',
+                'user_pref("browser.aboutwelcome.enabled", false);',
+                'user_pref("datareporting.policy.firstRunURL", "");',
+                'user_pref("browser.sessionstore.resume_from_crash", false);',
+                'user_pref("toolkit.startup.max_resumed_crashes", 1000000);',
+                'user_pref("browser.warnOnQuit", false);',
+                '',
+            ].join('\n'));
+            // Purge immédiate de l'état de session (cas d'un kill -9 d'une exécution précédente).
+            try { rmSync(join(ffProfile, 'sessionstore-backups'), { recursive: true, force: true }); } catch { /* ignore */ }
+            for (const f of ['sessionstore.json5', 'sessionstore-old.json5', 'sessionstore-recovery.json5']) {
+                try { rmSync(join(ffProfile, f), { force: true }); } catch { /* ignore */ }
             }
             const env = { ...process.env };
             if (process.env.BENCH_GPU_OFFLOAD) {
@@ -170,27 +188,66 @@ async function runBenchmark(mode) {
                 env,
             });
             child.unref();
+            browserChild = child;
+            browserKillPattern = ffProfile;
         } else if (existsSync(bravePath)) {
             const angle = process.env.BENCH_ANGLE ?? 'vulkan';
-            const flags = ['--ozone-platform=x11', '--enable-unsafe-webgpu', `--use-angle=${angle}`];
+            const flags = ['--ozone-platform=x11', '--enable-unsafe-webgpu', '--no-first-run', '--disable-session-crashed-bubble', '--hide-crash-restore-bubble', `--use-angle=${angle}`];
             if (angle === 'vulkan') flags.push('--use-gl=angle', '--enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan');
-            const child = spawn(bravePath, [...flags, url], { detached: true, stdio: 'ignore' });
+            const braveProfile = '/tmp/bench-brave-profile';
+            const child = spawn(bravePath, [...flags, `--user-data-dir=${braveProfile}`, url], { detached: true, stdio: 'ignore' });
             child.unref();
+            browserChild = child;
+            browserKillPattern = braveProfile;
         } else {
             execSync(`${cmd} "${url}"`);
         }
     } else {
         execSync(`${cmd} "${url}"`);
     }
-    return await waitForReport(mode);
+    const report = await waitForReport(mode, profile);
+    // Fermer le navigateur : chaque profil doit démarrer dans une page/neuve, sans contexte résident.
+    // Arrêt PROPRE d'abord (SIGTERM au groupe, attente de la sortie) puis SIGKILL en secours — un
+    // kill -9 direct fait proposer le « mode sans échec » au lancement Firefox suivant.
+    if (browserChild) {
+        try { process.kill(-browserChild.pid, 'SIGTERM'); } catch { /* déjà mort */ }
+        let exited = false;
+        for (let i = 0; i < 10; i += 1) {
+            await new Promise(r => setTimeout(r, 500));
+            try { process.kill(-browserChild.pid, 0); } catch { exited = true; break; }
+        }
+        if (!exited) { try { process.kill(-browserChild.pid, 'SIGKILL'); } catch { /* ignore */ } }
+        browserChild = null;
+    }
+    if (browserKillPattern) {
+        try { execSync(`pkill -9 -f "${browserKillPattern}"`, { stdio: 'ignore' }); } catch { /* rien à tuer */ }
+    }
+    // Purge de l'état de session : sans ça, Firefox réouvre sur le dialogue « démarrage inhabituel ».
+    if (browserKillPattern) {
+        try { rmSync(join(browserKillPattern, 'sessionstore-backups'), { recursive: true, force: true }); } catch { /* ignore */ }
+        for (const f of ['sessionstore.json5', 'sessionstore-old.json5', 'sessionstore-recovery.json5']) {
+            try { rmSync(join(browserKillPattern, f), { force: true }); } catch { /* ignore */ }
+        }
+    }
+    await new Promise(r => setTimeout(r, 2000));
+    return report;
 }
 
 try {
+    // Purge des fenêtres/navigateurs résiduels d'exécutions précédentes : des contextes GPU
+    // orphelins font perdre son contexte WebGL2 au static town 5000 du profil suivant.
+    try { execSync('pkill -9 -f "bench-firefox-profile"', { stdio: 'ignore' }); } catch { /* rien */ }
+    try { execSync('pkill -9 -f "bench-brave-profile"', { stdio: 'ignore' }); } catch { /* rien */ }
+
     await new Promise(r => vite.stdout.on('data', (d) => d.toString().includes('ready') && r()));
-    
+
     for (const mode of modes) {
-        const success = await runBenchmark(mode);
-        if (!success) process.exit(1);
+        execSync(`node scripts/generate-benchmark-dataset.mjs ${mode}`, { stdio: 'inherit' });
+        let success = true;
+        for (const profile of ['webgpu', 'webgl2']) {
+            success = await runBenchmark(mode, profile);
+            if (!success) process.exit(1);
+        }
     }
     console.log('\nTous les benchmarks sont terminés. Lancement de la synthèse...');
     execSync('node scripts/synthesize-benchmarks.mjs', { stdio: 'inherit' });

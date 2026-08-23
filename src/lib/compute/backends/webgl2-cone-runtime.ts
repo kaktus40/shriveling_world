@@ -91,6 +91,9 @@ interface WebGl2ConeIntersectionsResources {
 	cityCount: number;
 	azimuthSampleCount: number;
 	neighborLimit: number;
+	/** Persistent annual fused target (created lazily on first dispatch, reused every year). */
+	annualFusedTexture?: WebGLTexture;
+	annualFusedFramebuffer?: WebGLFramebuffer;
 }
 
 interface WebGl2FusedConesAnnualResources {
@@ -98,6 +101,8 @@ interface WebGl2FusedConesAnnualResources {
 	readonly framebuffer: WebGLFramebuffer;
 	readonly textureWidth: number;
 	readonly textureHeight: number;
+	/** Persistent annual target: reused across dispatches, never GL-deleted by releaseFusedCones. */
+	readonly persistent?: boolean;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -141,16 +146,16 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 			const gl = this.gl;
 			gl.bindTexture(gl.TEXTURE_2D, this.rawConesResources.cityMatricesTexture);
 			gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, staticTown.cityNed2EcefMatrices.length / 4, 1, 0, gl.RGBA, gl.FLOAT, staticTown.cityNed2EcefMatrices);
+			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, staticTown.cityCount, 4, 0, gl.RGBA, gl.FLOAT, staticTown.cityNed2EcefMatrices.subarray(0, staticTown.cityCount * 16));
 			gl.bindTexture(gl.TEXTURE_2D, null);
 		}
 		if (this.intersectionsResources) {
 			const gl = this.gl;
 			gl.bindTexture(gl.TEXTURE_2D, this.intersectionsResources.cityMatricesTexture);
 			gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, staticTown.cityNed2EcefMatrices.length / 4, 1, 0, gl.RGBA, gl.FLOAT, staticTown.cityNed2EcefMatrices);
+			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, staticTown.cityCount, 4, 0, gl.RGBA, gl.FLOAT, staticTown.cityNed2EcefMatrices.subarray(0, staticTown.cityCount * 16));
 			gl.bindTexture(gl.TEXTURE_2D, this.intersectionsResources.overlapCandidatesTexture);
-			gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32UI, staticTown.cityCount * staticTown.neighborLimit, 1, 0, gl.RED_INTEGER, gl.UNSIGNED_INT, staticTown.overlapCandidates);
+			gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32UI, staticTown.neighborLimit, staticTown.cityCount, 0, gl.RED_INTEGER, gl.UNSIGNED_INT, staticTown.overlapCandidates);
 			gl.bindTexture(gl.TEXTURE_2D, this.intersectionsResources.overlapCandidateCountsTexture);
 			gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32UI, staticTown.cityCount, 1, 0, gl.RED_INTEGER, gl.UNSIGNED_INT, staticTown.overlapCandidateCounts);
 			gl.bindTexture(gl.TEXTURE_2D, null);
@@ -159,7 +164,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 			const gl = this.gl;
 			gl.bindTexture(gl.TEXTURE_2D, this.combinedRawFinalResources.cityMatricesTexture);
 			gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, staticTown.cityNed2EcefMatrices.length / 4, 1, 0, gl.RGBA, gl.FLOAT, staticTown.cityNed2EcefMatrices);
+			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, staticTown.cityCount, 4, 0, gl.RGBA, gl.FLOAT, staticTown.cityNed2EcefMatrices.subarray(0, staticTown.cityCount * 16));
 			gl.bindTexture(gl.TEXTURE_2D, null);
 		}
 	}
@@ -536,20 +541,30 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
 		// ── Pass B: intersections → annual fused texture ────────────────────
-		const fusedTexture = createWebGl2Texture2D(gl, gl.RGBA32F, inter.fusedTextureWidth, inter.fusedTextureHeight, gl.RGBA, gl.FLOAT, null as unknown as Float32Array);
-		const fusedFramebuffer = gl.createFramebuffer();
-		if (!fusedFramebuffer) throw new Error('WebGL2: failed to create annual fused framebuffer');
-		gl.bindFramebuffer(gl.FRAMEBUFFER, fusedFramebuffer);
-		gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, fusedTexture, 0);
-		gl.drawBuffers([gl.COLOR_ATTACHMENT0]);
-		if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
-			const statusHex = `0x${gl.checkFramebufferStatus(gl.FRAMEBUFFER).toString(16)}`;
-			const glError = gl.getError();
-			const floatExt = !!gl.getExtension('EXT_color_buffer_float');
+		// Cible annuelle PERSISTANTE : créée une seule fois par préparation et réutilisée à
+		// chaque dispatch. Créer une texture RGBA32F 360×N + FBO par an fragmente l'iGPU et
+		// finit en « framebuffer incomplete » dès la 3e année (cf. §30 agents.md).
+		let fusedTexture = inter.annualFusedTexture ?? null;
+		let fusedFramebuffer = inter.annualFusedFramebuffer ?? null;
+		if (!fusedTexture || !fusedFramebuffer) {
+			fusedTexture = createWebGl2Texture2D(gl, gl.RGBA32F, inter.fusedTextureWidth, inter.fusedTextureHeight, gl.RGBA, gl.FLOAT, null as unknown as Float32Array);
+			fusedFramebuffer = gl.createFramebuffer();
+			if (!fusedFramebuffer) throw new Error('WebGL2: failed to create annual fused framebuffer');
+			gl.bindFramebuffer(gl.FRAMEBUFFER, fusedFramebuffer);
+			gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, fusedTexture, 0);
+			gl.drawBuffers([gl.COLOR_ATTACHMENT0]);
+			const fboStatus = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+			if (fboStatus !== gl.FRAMEBUFFER_COMPLETE) {
+				const statusHex = `0x${fboStatus.toString(16)}`;
+				const glError = gl.getError();
+				const floatExt = !!gl.getExtension('EXT_color_buffer_float');
+				gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+				throw new Error(`WebGL2: annual fused framebuffer incomplete (${statusHex}, glError=${glError}, extFloat=${floatExt}, dims=${inter.fusedTextureWidth}x${inter.fusedTextureHeight})`);
+			}
 			gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-			throw new Error(`WebGL2: annual fused framebuffer incomplete (${statusHex}, glError=${glError}, extFloat=${floatExt}, dims=${inter.fusedTextureWidth}x${inter.fusedTextureHeight})`);
+			inter.annualFusedTexture = fusedTexture;
+			inter.annualFusedFramebuffer = fusedFramebuffer;
 		}
-		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
 		const iloc = inter.uniformLocations;
 		gl.useProgram(inter.program);
@@ -576,8 +591,13 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.bindVertexArray(null);
 		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
-		const annual: WebGl2FusedConesAnnualResources = { texture: fusedTexture, framebuffer: fusedFramebuffer, textureWidth: inter.fusedTextureWidth, textureHeight: inter.fusedTextureHeight };
-		this.fusedAnnualResources.add(annual);
+		const annual: WebGl2FusedConesAnnualResources = { texture: fusedTexture, framebuffer: fusedFramebuffer, textureWidth: inter.fusedTextureWidth, textureHeight: inter.fusedTextureHeight, persistent: true };
+		// La cible est persistante : un seul objet annual par texture (pas de croissance par année).
+		let alreadyTracked = false;
+		for (const existing of this.fusedAnnualResources) {
+			if (existing.texture === fusedTexture) { alreadyTracked = true; break; }
+		}
+		if (!alreadyTracked) this.fusedAnnualResources.add(annual);
 		this.fusedHandleToResources.set(fusedTexture, annual);
 
 		if (options?.mode !== 'readback') {
@@ -606,11 +626,10 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 
 	releaseFusedCones(fusedCones: NativeConeRimHandle): void {
 		if (!('dataBuffer' in fusedCones) && fusedCones !== null) {
-			const gl = this.gl;
 			const annual = this.fusedHandleToResources.get(fusedCones as WebGLTexture);
 			if (annual) {
-				gl.deleteTexture(annual.texture);
-				gl.deleteFramebuffer(annual.framebuffer);
+				// Cible persistante : on dé-référence seulement — la texture/FBO est réutilisée
+				// par les dispatchs suivants et libérée par disposeConeIntersections().
 				this.fusedHandleToResources.delete(fusedCones as WebGLTexture);
 				this.fusedAnnualResources.delete(annual);
 			}
@@ -802,7 +821,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, r.cityCount * 4, 1, 0, gl.RGBA, gl.FLOAT, cityMatrices.subarray(0, r.cityCount * 16));
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, r.cityCount, 4, 0, gl.RGBA, gl.FLOAT, cityMatrices.subarray(0, r.cityCount * 16));
 		gl.bindTexture(gl.TEXTURE_2D, null);
 
 		const savedProgram = gl.getParameter(gl.CURRENT_PROGRAM);
@@ -901,6 +920,8 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.deleteVertexArray(r.vertexArray);
 		gl.deleteBuffer(r.fullscreenQuadBuffer);
 		gl.deleteTexture(r.fusedTexture);
+		if (r.annualFusedTexture) gl.deleteTexture(r.annualFusedTexture);
+		if (r.annualFusedFramebuffer) gl.deleteFramebuffer(r.annualFusedFramebuffer);
 		gl.deleteTexture(r.cityMatricesTexture);
 		gl.deleteTexture(r.overlapCandidatesTexture);
 		gl.deleteTexture(r.overlapCandidateCountsTexture);
