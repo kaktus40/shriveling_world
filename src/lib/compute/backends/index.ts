@@ -6,3 +6,4 @@ export * from './cone-compute-backend';
 export * from './raw-cone-runtime';
 export * from './webgpu-cone-runtime';
 export * from './webgl2-cone-runtime';
+export * from './pairwise-table-runtime';

@@ -1,5 +1,6 @@
 // Browser-only: requires Vite ?raw imports for WGSL/GLSL shader sources.
 import edgeAlphaPhaseWebGpuSource from '$lib/compute/kernels/edge-alpha-phase/webgpu.wgsl?raw';
+import edgeAlphaPhaseWebGpuFusedSource from '$lib/compute/kernels/edge-alpha-phase-fused/webgpu.wgsl?raw';
 import filterPhaseWebGpuSource from '$lib/compute/kernels/edge-alpha-phase/filter-phase.wgsl?raw';
 import edgeAlphaPhaseWebGl2Source from '$lib/compute/kernels/edge-alpha-phase/webgl2.vert?raw';
 import edgeAlphaPhaseWebGl2TfSource from '$lib/compute/kernels/edge-alpha-phase/webgl2-tf.vert?raw';
@@ -291,6 +292,157 @@ export async function runEdgeAlphaPhaseWebGpu(
 }
 
 export function disposeEdgeAlphaPhaseWebGpu(_prepared: PreparedEdgeAlphaPhase): void {
+	(_prepared.pipeline as { destroy?: () => void }).destroy?.();
+	cachedReadbackBuffer?.destroy();
+	cachedReadbackBuffer = null;
+	cachedReadbackSize = 0;
+}
+
+// ── Fused edge-alpha phase (pairwise table + atlas + phase in one dispatch) ─────────────────────────────────────
+
+export interface PreparedEdgeAlphaPhaseFused {
+	readonly pipeline: GPUComputePipeline;
+	readonly bindGroupLayout: GPUBindGroupLayout;
+}
+
+export async function prepareEdgeAlphaPhaseWebGpuFused(device: GPUDevice): Promise<PreparedEdgeAlphaPhaseFused> {
+	const shaderModule = device.createShaderModule({ label: 'edge-alpha-phase-webgpu-fused', code: edgeAlphaPhaseWebGpuFusedSource });
+	const pipeline = await device.createComputePipelineAsync({ label: 'edge-alpha-phase-webgpu-fused', layout: 'auto', compute: { module: shaderModule, entryPoint: 'main' } });
+	const bindGroupLayout = pipeline.getBindGroupLayout(0);
+	return { pipeline, bindGroupLayout };
+}
+
+export interface FusedEdgeAlphaPhaseInputs {
+	readonly pairwiseTable: {
+		readonly azimuthBits: Uint32Array;
+		readonly distanceRadians: Float32Array;
+	};
+	readonly atlas: EdgeAlphaAtlas;
+	readonly modeAlphaTable: ModeAlphaTable;
+	readonly timeline: ScientificDatasetTimeline;
+}
+
+export async function runEdgeAlphaPhaseWebGpuFused(
+	device: GPUDevice,
+	prepared: PreparedEdgeAlphaPhaseFused,
+	inputs: FusedEdgeAlphaPhaseInputs,
+	options?: { gpuResident?: boolean; skipReadback?: boolean },
+): Promise<EdgeAlphaPhaseResult> {
+	const { pairwiseTable, atlas, modeAlphaTable, timeline } = inputs;
+	const { edgePairIndexes, totalEdges } = atlas;
+	const yearCount = timeline.years.length;
+	const years = new Uint32Array(yearCount);
+	for (let yearIndex = 0; yearIndex < yearCount; yearIndex += 1) {
+		years[yearIndex] = timeline.years[yearIndex] ?? 0;
+	}
+
+	const pairwiseData = new Uint32Array(pairwiseTable.azimuthBits.length * 2);
+	for (let i = 0; i < pairwiseTable.azimuthBits.length; i += 1) {
+		pairwiseData[i * 2] = pairwiseTable.azimuthBits[i] ?? 0;
+		// distanceRadians stored as f32, but we pack it as u32 bits for storage buffer
+		const distBits = new Uint32Array(new Float32Array([pairwiseTable.distanceRadians[i] ?? 0]).buffer)[0];
+		pairwiseData[i * 2 + 1] = distBits;
+	}
+
+	const modeDense = new Uint32Array(totalEdges);
+	for (let edgeIndex = 0; edgeIndex < totalEdges; edgeIndex += 1) {
+		modeDense[edgeIndex] = atlas.modeDenseIndexes[edgeIndex] ?? 0;
+	}
+
+	const records = new Uint32Array(totalEdges * 3);
+	for (let edgeIndex = 0; edgeIndex < totalEdges; edgeIndex += 1) {
+		records[edgeIndex * 3] = atlas.records[edgeIndex * 3] ?? 0;
+		records[edgeIndex * 3 + 1] = atlas.records[edgeIndex * 3 + 1] ?? 0;
+		records[edgeIndex * 3 + 2] = atlas.records[edgeIndex * 3 + 2] ?? 0;
+	}
+
+	const yearsArr = new Uint32Array(timeline.years.length);
+	for (let yearIndex = 0; yearIndex < timeline.years.length; yearIndex += 1) {
+		yearsArr[yearIndex] = timeline.years[yearIndex] ?? 0;
+	}
+
+	const pairwiseBuffer = createBuffer(device, 'edge-alpha-phase-pairwise', pairwiseData, GPU_BUFFER_USAGE.STORAGE | GPU_BUFFER_USAGE.COPY_DST);
+	const edgePairIndexesBuffer = createBuffer(device, 'edge-alpha-phase-edge-pair-indexes', atlas.edgePairIndexes, GPU_BUFFER_USAGE.STORAGE | GPU_BUFFER_USAGE.COPY_DST);
+	const modeDenseBuffer = createBuffer(device, 'edge-alpha-phase-mode-dense', modeDense, GPU_BUFFER_USAGE.STORAGE | GPU_BUFFER_USAGE.COPY_DST);
+	const modeAlphaBuffer = createBuffer(device, 'edge-alpha-phase-mode-alpha', modeAlphaTable.table, GPU_BUFFER_USAGE.STORAGE | GPU_BUFFER_USAGE.COPY_DST);
+	const yearsBuffer = createBuffer(device, 'edge-alpha-phase-years', yearsArr, GPU_BUFFER_USAGE.STORAGE | GPU_BUFFER_USAGE.COPY_DST);
+	const recordsBuffer = createBuffer(device, 'edge-alpha-phase-records', records, GPU_BUFFER_USAGE.STORAGE | GPU_BUFFER_USAGE.COPY_DST);
+	const uniformBuffer = createBuffer(device, 'edge-alpha-phase-uniforms', new Uint32Array([yearCount, totalEdges, modeAlphaTable.denseModeCount, atlas.modes.terrestrialModeBits]), GPU_BUFFER_USAGE.STORAGE | GPU_BUFFER_USAGE.COPY_DST);
+	const total = yearCount * totalEdges;
+	const outputBuffer = createEmptyBuffer(device, 'edge-alpha-phase-output', total * 8);
+
+	const bindGroup = device.createBindGroup({
+		label: 'edge-alpha-phase-webgpu-fused',
+		layout: prepared.bindGroupLayout,
+		entries: [
+			{ binding: 0, resource: { buffer: uniformBuffer } },
+			{ binding: 1, resource: { buffer: pairwiseBuffer } },
+			{ binding: 2, resource: { buffer: edgePairIndexesBuffer } },
+			{ binding: 3, resource: { buffer: modeDenseBuffer } },
+			{ binding: 4, resource: { buffer: modeAlphaBuffer } },
+			{ binding: 5, resource: { buffer: yearsBuffer } },
+			{ binding: 6, resource: { buffer: recordsBuffer } },
+			{ binding: 7, resource: { buffer: outputBuffer } },
+		],
+	});
+
+	const totalWorkgroups = Math.ceil(total / PAIRWISE_TABLE_WEBGPU_WORKGROUP_SIZE);
+	const dispatchX = Math.min(totalWorkgroups, MAX_WEBGPU_WORKGROUPS_PER_DISPATCH);
+	const dispatchY = Math.ceil(totalWorkgroups / dispatchX);
+
+	const encoder = device.createCommandEncoder();
+	const pass = encoder.beginComputePass({ label: 'edge-alpha-phase-webgpu-fused' });
+	pass.setPipeline(prepared.pipeline);
+	pass.setBindGroup(0, bindGroup);
+	pass.dispatchWorkgroups(dispatchX, dispatchY, 1);
+	pass.end();
+	device.queue.submit([encoder.finish()]);
+
+	let gpuResidentChain: GpuResidentAlphaChain | undefined;
+	if (options?.gpuResident) {
+		const edgePairBuf = createBuffer(device, 'edge-alpha-phase-edge-pair-indexes', atlas.edgePairIndexes, GPU_BUFFER_USAGE.STORAGE | GPU_BUFFER_USAGE.COPY_DST);
+		gpuResidentChain = {
+			phaseBuffer: outputBuffer,
+			edgePairIndexesBuffer: edgePairBuf,
+			totalEdges,
+			cityCount: atlas.cityRanges.length / 2,
+			yearCount,
+		};
+	}
+
+	if (options?.skipReadback) {
+		for (const buffer of [pairwiseBuffer, edgePairIndexesBuffer, modeDenseBuffer, modeAlphaBuffer, yearsBuffer, recordsBuffer, uniformBuffer]) {
+			buffer.destroy();
+		}
+		return { gpuResidentChain };
+	}
+
+	const outputBytes = total * 8;
+	if (!cachedReadbackBuffer || cachedReadbackSize < outputBytes) {
+		cachedReadbackBuffer?.destroy();
+		cachedReadbackBuffer = device.createBuffer({ label: 'edge-alpha-phase-readback-persistent', size: outputBytes, usage: GPU_BUFFER_USAGE.COPY_DST | GPU_BUFFER_USAGE.MAP_READ });
+		cachedReadbackSize = outputBytes;
+	}
+	const readback = cachedReadbackBuffer;
+	const copyEncoder = device.createCommandEncoder();
+	copyEncoder.copyBufferToBuffer(outputBuffer, 0, readback, 0, outputBytes);
+	device.queue.submit([copyEncoder.finish()]);
+	await readback.mapAsync(GPU_MAP_MODE_READ);
+	const result = new Float32Array(readback.getMappedRange().slice(0, outputBytes));
+	readback.unmap();
+
+	for (const buffer of [pairwiseBuffer, edgePairIndexesBuffer, modeDenseBuffer, modeAlphaBuffer, yearsBuffer, recordsBuffer, uniformBuffer]) {
+		buffer.destroy();
+	}
+	if (!options?.gpuResident) {
+		outputBuffer.destroy();
+	}
+
+	const phase = assemblePhaseOutput(result, atlas, timeline);
+	return { phase, gpuResidentChain };
+}
+
+export function disposeEdgeAlphaPhaseWebGpuFused(_prepared: PreparedEdgeAlphaPhaseFused): void {
 	(_prepared.pipeline as { destroy?: () => void }).destroy?.();
 	cachedReadbackBuffer?.destroy();
 	cachedReadbackBuffer = null;

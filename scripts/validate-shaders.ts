@@ -28,6 +28,7 @@ const PIPELINE_TO_KERNEL_MAP: Record<string, string> = {
   neighbor_extraction: 'neighbor-extraction',
   atlas_extraction: 'atlas-extraction',
   edge_alpha_phase: 'edge-alpha-phase',
+  edge_alpha_phase_fused: 'edge-alpha-phase-fused',
 };
 
 const BACKEND_FILE_MAP: Record<string, string> = {
@@ -41,6 +42,7 @@ const BACKEND_FILE_MAP: Record<string, string> = {
   neighbor_extraction: 'neighbor-extraction-runtime.ts',
   atlas_extraction: 'atlas-extraction-runtime.ts',
   edge_alpha_phase: 'edge-alpha-phase-runtime.ts',
+  edge_alpha_phase_fused: 'edge-alpha-phase-runtime.ts',
 };
 
 /** 

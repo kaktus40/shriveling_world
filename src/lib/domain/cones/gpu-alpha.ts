@@ -9,6 +9,13 @@ import {
 	type GpuResidentAlphaChain,
 } from '$lib/compute/backends/edge-alpha-phase-runtime';
 import {
+	prepareEdgeAlphaPhaseWebGpuFused,
+	runEdgeAlphaPhaseWebGpuFused,
+	disposeEdgeAlphaPhaseWebGpuFused,
+	type FusedEdgeAlphaPhaseInputs,
+	type PreparedEdgeAlphaPhaseFused,
+} from '$lib/compute/backends/edge-alpha-phase-runtime';
+import {
 	buildEdgeAlphaAtlas,
 	buildModeAlphaTable,
 	type EdgeAlphaAtlas,
@@ -17,6 +24,7 @@ import {
 } from '$lib/domain/topology';
 import type { ScientificDatasetTimeline } from '$lib/domain/dataset';
 import type { ConePreparedDataset } from '$lib/domain/cones/types';
+import { runPairwiseTableWebGpu, preparePairwiseTableWebGpu, disposePairwiseTableWebGpu } from '$lib/compute/backends/pairwise-table-runtime';
 
 export interface GpuAlphaChainResult {
 	readonly atlas: EdgeAlphaAtlas;
@@ -58,27 +66,36 @@ export async function computeGpuAlphaChain(
 	const atlas = buildEdgeAlphaAtlas(merged, preparedDataset, timeline, pairwiseTable);
 
 	if (gpuEngine.profile === 'webgpu') {
-		return computeGpuAlphaChainWebGpu(gpuEngine, atlas, timeline);
+		return computeGpuAlphaChainWebGpu(gpuEngine, preparedDataset, atlas, timeline);
 	}
 	return computeGpuAlphaChainWebGl2(gpuEngine, atlas, timeline);
 }
 
 async function computeGpuAlphaChainWebGpu(
 	gpuEngine: ConeGpuEngine,
+	preparedDataset: ConePreparedDataset,
 	atlas: EdgeAlphaAtlas,
 	timeline: ScientificDatasetTimeline,
 ): Promise<GpuAlphaChainResult> {
 	const device = await extractWebGpuDevice(gpuEngine);
 
-	// ⑤: phase batchée — atlas CPU utilisé directement (pas de pairwise+atlas GPU)
+	// ⑤ FUSED: pairwise table + atlas + phase in one dispatch
 	const modeTable = buildModeAlphaTable(timeline, atlas.modes);
-	const phaseInputs: EdgeAlphaPhaseInputs = { atlas, modeAlphaTable: modeTable, timeline };
-	const phasePrepared = await prepareEdgeAlphaPhaseWebGpu(device);
+	const pairwisePrepared = await preparePairwiseTableWebGpu(device);
+	const pairwiseTable = await runPairwiseTableWebGpu(device, pairwisePrepared, preparedDataset);
 	try {
-		const result = await runEdgeAlphaPhaseWebGpu(device, phasePrepared, phaseInputs, { gpuResident: true, skipReadback: true });
+		const fusedInputs: FusedEdgeAlphaPhaseInputs = {
+			pairwiseTable: { azimuthBits: pairwiseTable.azimuthBits, distanceRadians: pairwiseTable.distanceRadians },
+			atlas,
+			modeAlphaTable: modeTable,
+			timeline,
+		};
+		const phasePrepared = await prepareEdgeAlphaPhaseWebGpuFused(device);
+		const result = await runEdgeAlphaPhaseWebGpuFused(device, phasePrepared, fusedInputs, { gpuResident: true, skipReadback: true });
 		return { atlas, modeTable, phase: result.phase, gpuResidentChain: result.gpuResidentChain };
 	} finally {
-		disposeEdgeAlphaPhaseWebGpu(phasePrepared);
+		disposeEdgeAlphaPhaseWebGpuFused(phasePrepared);
+		disposePairwiseTableWebGpu(pairwisePrepared);
 	}
 }
 

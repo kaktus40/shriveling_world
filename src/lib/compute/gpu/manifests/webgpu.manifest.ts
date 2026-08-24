@@ -71,4 +71,14 @@ export const WGPU_CONTRACTS = {
     years: 4,
     phase_values: 5,
   },
+  EDGE_ALPHA_PHASE_FUSED: {
+    uniforms: 0,
+    pairwise_table: 1,
+    edge_pair_indexes: 2,
+    mode_dense_indexes: 3,
+    mode_alpha_table: 4,
+    years: 5,
+    records: 6,
+    phase_values: 7,
+  },
 } as const;
