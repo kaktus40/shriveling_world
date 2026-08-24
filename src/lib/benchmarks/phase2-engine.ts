@@ -60,7 +60,8 @@ function buildStaticTownParityComparison(profile: string, gpu: any, cpu: any) {
 
 export async function runPhase2Engine(args: any, onProgress?: (run: any, progress?: { completedRuns: number; totalRuns: number }) => void): Promise<any> {
     const memoryNow = () => Number((performance as any).memory?.usedJSHeapSize ?? 0);
-    const merged = mergeScientificDatasetFiles('synthetic-5000', args.syntheticFiles);
+    const datasetKey = args.benchmarkMode === 'parity' ? 'synthetic-200' : 'synthetic-5000';
+    const merged = mergeScientificDatasetFiles(datasetKey, args.syntheticFiles);
     const timeline = computeScientificTimeline(merged);
     const isParityBenchmark = args.benchmarkMode === 'parity';
     const subsetCityLimit = args.debugCityLimit > 0 ? Math.min(args.debugCityLimit, merged.cities.length) : isParityBenchmark ? 200 : Math.min(5000, merged.cities.length);
@@ -69,7 +70,7 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
     const selectedTransportNetwork = merged.transportNetwork.filter((edge) => selectedCityCodes.has(String(edge.cityCodeOri)) && selectedCityCodes.has(String(edge.cityCodeDes)));
     const yearlyRoadAlphaDegrees = Object.fromEntries(timeline.years.map((year) => [year, ((timeline.yearlyData.get(year)?.roadAlpha ?? 0) * 180) / Math.PI]));
     const sourceDataset = {
-        datasetKey: 'synthetic-5000',
+        datasetKey,
         cities: selectedCities.map((city) => ({
             code: String(city.cityCode),
             name: city.cityName,

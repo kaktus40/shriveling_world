@@ -65,6 +65,31 @@ function dispatchZ(rayCount: number): number {
 	return 1;
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// WebGPU memory / device-loss instrumentation
+// ─────────────────────────────────────────────────────────────────────────────
+class WebGpuResourceTracker {
+	private bufferCount = 0;
+	private totalBytes = 0;
+
+	recordBuffer(byteLength: number, label: string): void {
+		this.bufferCount += 1;
+		this.totalBytes += byteLength;
+		console.log(`[WGPU-TRACK] buffer ${label} allocated ${(byteLength / 1024).toFixed(1)} KB (total buffers: ${this.bufferCount}, tracked: ${(this.totalBytes / 1024 / 1024).toFixed(1)} MB)`);
+	}
+
+	recordDeviceError(error: any, context: string): void {
+		console.error(`[WGPU-TRACK] device error in ${context}:`, error);
+	}
+
+	summary(): string {
+		return `WGPU resources: buffers=${this.bufferCount}, tracked=${(this.totalBytes / 1024 / 1024).toFixed(1)} MB`;
+	}
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Raw cones resources
+// ─────────────────────────────────────────────────────────────────────────────
 interface WebGpuRawConesResources {
 	readonly computeShader: ComputeShader;
 	readonly cityMatricesStorage: StorageBuffer;
@@ -120,8 +145,24 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 	private readonly fusedAnnualResources = new Set<WebGpuFusedConesAnnualResources>();
 	private fusedHandleToResources = new WeakMap<DataBuffer, WebGpuFusedConesAnnualResources>();
 	private staticTownPrecompute: StaticTownPrecompute | null = null;
+	private readonly tracker = new WebGpuResourceTracker();
 
-	constructor(private readonly engine: WebGPUEngine) {}
+	constructor(private readonly engine: WebGPUEngine) {
+		console.log(`[WGPU-TRACK] WebGpuConeGpuEngine constructed — ${this.tracker.summary()}`);
+		const device = (this.engine as any)._device as GPUDevice | undefined;
+		if (device) {
+			device.lost.then((info) => {
+				console.error(`[WGPU-TRACK] device lost: reason=${info.reason} message=${info.message}`);
+				this.tracker.recordDeviceError(info, 'device-lost');
+			});
+		} else {
+			console.warn('[WGPU-TRACK] no GPUDevice available at construction for lost listener');
+		}
+	}
+
+	dumpTrackerSummary(): void {
+		console.log(`[WGPU-TRACK] ${this.tracker.summary()}`);
+	}
 
 	private resetGpuTiming(cs: ComputeShader): void {
 		const counter = (cs as any).gpuTimeInFrame?.counter as { _fetchResult?: () => void; fetchNewFrame?: () => void } | undefined;
@@ -142,6 +183,35 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 		}
 		if (!any) return undefined;
 		return totalNs / 1e6;
+	}
+
+	private async dispatchWithErrorScope(cs: ComputeShader, label: string, dispatchFn: () => boolean): Promise<boolean> {
+		const device = (this.engine as any)._device as GPUDevice;
+		if (!device) {
+			console.error(`[WGPU-TRACK] ${label}: no GPUDevice available`);
+			return false;
+		}
+		device.pushErrorScope('validation');
+		device.pushErrorScope('out-of-memory');
+		device.pushErrorScope('internal');
+		try {
+			const ok = dispatchFn();
+			await this.waitForGpuQueue();
+			const validationErrors = await device.popErrorScope();
+			const oomErrors = await device.popErrorScope();
+			const internalErrors = await device.popErrorScope();
+			if (validationErrors) this.tracker.recordDeviceError(validationErrors, `${label}-validation`);
+			if (oomErrors) this.tracker.recordDeviceError(oomErrors, `${label}-oom`);
+			if (internalErrors) this.tracker.recordDeviceError(internalErrors, `${label}-internal`);
+			if (!ok) {
+				console.error(`[WGPU-TRACK] ${label}: dispatch returned false`);
+			}
+			return ok;
+		} catch (error) {
+			console.error(`[WGPU-TRACK] ${label}: dispatch threw`, error);
+			this.tracker.recordDeviceError(error, label);
+			return false;
+		}
 	}
 
 	async setStaticTownPrecompute(staticTown: StaticTownPrecompute): Promise<void> {
@@ -290,10 +360,11 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 			computeShader.setStorageBuffer('uniforms', uniformStorage);
 			computeShader.setStorageBuffer('output_t_pays', outputStorage);
 
-			await withTimeout('tpays:webgpu:shader-ready', shaderReadyPromise);
-			if (!await withTimeout('tpays:webgpu:dispatch', Promise.resolve(computeShader.dispatch(dispatchX64(rayCount), 1, 1)))) {
-				throw new Error('WebGPU Tpays dispatch failed');
-			}
+		await withTimeout('tpays:webgpu:shader-ready', shaderReadyPromise);
+		const dispatchOk = await withTimeout('tpays:webgpu:dispatch', this.dispatchWithErrorScope(computeShader, 'tpays', () => computeShader.dispatch(dispatchX64(rayCount), 1, 1)));
+		if (!dispatchOk) {
+			throw new Error('WebGPU Tpays dispatch failed');
+		}
 			await withTimeout('tpays:webgpu:gpu-queue', this.waitForGpuQueue());
 			const data = await withTimeout('tpays:webgpu:readback', this.readStorageBuffer(outputStorage, rayCount * Float32Array.BYTES_PER_ELEMENT));
 			return new Float32Array(data, 0, rayCount);
@@ -519,8 +590,9 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 
 		await raw.shaderReadyPromise;
 		this.resetGpuTiming(rawCs);
-		if (!rawCs.dispatch(dispatchX64(rayCount), 1, 1)) {
-			throw new Error('WebGPU fused-cones raw-cones dispatch failed');
+		const rawOk = await this.dispatchWithErrorScope(rawCs, 'raw-cones', () => rawCs.dispatch(dispatchX64(rayCount), 1, 1));
+		if (!rawOk) {
+			throw new Error('WebGPU raw-cones dispatch failed');
 		}
 
 		// ── Pass B: intersections → fusedConesOutput (vec4: xyz = raw rim, w = tCone) ──
@@ -553,7 +625,8 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 
 		await inter.shaderReadyPromise;
 		this.resetGpuTiming(interCs);
-		if (!interCs.dispatch(dispatchX128(rayCount), 1, 1)) {
+		const interOk = await this.dispatchWithErrorScope(interCs, 'cone-intersections', () => interCs.dispatch(dispatchX128(rayCount), 1, 1));
+		if (!interOk) {
 			throw new Error('WebGPU fused-cones intersections dispatch failed');
 		}
 
@@ -772,7 +845,8 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 		await r.shaderReadyPromise;
 
 		this.resetGpuTiming(cs);
-		if (!cs.dispatch(dispatchX64(rayCount), 1, 1)) {
+		const finalOk = await this.dispatchWithErrorScope(cs, 'final-cones', () => cs.dispatch(dispatchX64(rayCount), 1, 1));
+		if (!finalOk) {
 			throw new Error('WebGPU final-cones dispatch failed');
 		}
 
@@ -865,7 +939,7 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 		// WebGPU validation can require a larger binding size than the raw payload
 		// for small storage buffers, so keep every storage binding at least 32 bytes.
 		const paddedByteLength = Math.max(32, Math.ceil(byteLength / 4) * 4);
-		return new StorageBuffer(
+		const storage = new StorageBuffer(
 			this.engine,
 			paddedByteLength,
 			Constants.BUFFER_CREATIONFLAG_STORAGE |
@@ -873,6 +947,8 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 				(readable ? Constants.BUFFER_CREATIONFLAG_READ : 0),
 			name,
 		);
+		this.tracker.recordBuffer(paddedByteLength, name);
+		return storage;
 	}
 
 	private createAndUploadStorage(name: string, data: Float32Array | Uint32Array): StorageBuffer {

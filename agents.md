@@ -1938,3 +1938,37 @@ Cela garantit une fraîche création de moteur Babylon + shaders compilés pour 
 
 **Commit** : `8136938a feat(webgl2-alpha): migrate edge-alpha phase from FBO to Transform Feedback`
 
+### 31.13 Benchmarks — instrumentation mémoire/logs et fix dataset PARITY (2026-08-24)
+
+**Problèmes observés lors du run `benchmark:all`** :
+1. PARITY échoue avec `Dataset "synthetic-5000" does not satisfy the scientific dataset file contract` : le runner générait bien un dataset 200 villes pour PARITY, mais `phase2-engine.ts` forçait le `datasetKey` à `synthetic-5000`.
+2. PERFORMANCE WebGL2 : `WebGL2 context lost` dès 2000 villes.
+3. PERFORMANCE WebGPU : `WebGPU device lost — reason=destroyed` puis `mapAsync: A valid external Instance reference no longer exists`.
+
+**Fix dataset PARITY** (`src/lib/benchmarks/phase2-engine.ts`) :
+- Le `datasetKey` est maintenant dynamique : `synthetic-200` pour PARITY, `synthetic-5000` pour PERFORMANCE.
+- Cela aligne la clé de dataset sur le fichier généré par `scripts/generate-benchmark-dataset.mjs`.
+
+**Instrumentation WebGL2** (`src/lib/compute/backends/webgl2-cone-runtime.ts`) :
+- Nouvelle classe `WebGl2ResourceTracker` qui suit :
+  - buffers TF (outputBuffer, dummyBuffer) : comptage + taille
+  - textures (rawRimTexture, cityMatricesTexture, cityLinksTexture, cityLinkRangesTexture, fusedTexture, overlapCandidatesTexture, overlapCandidateCountsTexture) : comptage + taille
+  - transform feedbacks, programs, VAOs : comptage
+- Logs à la création de chaque ressource (`[GL2-TRACK]`)
+- Logs à la suppression dans `disposeRawCones` / `disposeConeIntersections`
+- `checkContextLost(gl)` appelé dans le constructeur, `dispose*`, et après chaque dispatch TF
+- `dumpTrackerSummary()` pour inspection rapide
+
+**Instrumentation WebGPU** (`src/lib/compute/backends/webgpu-cone-runtime.ts`) :
+- Nouvelle classe `WebGpuResourceTracker` qui suit les StorageBuffer alloués via `createStorageBuffer` : comptage + taille totale
+- `dispatchWithErrorScope` wrapper autour de chaque `computeShader.dispatch` :
+  - push/pop error scope (validation, out-of-memory, internal)
+  - Log des erreurs capturées par scope
+- `device.lost` listener dans le constructeur pour capturer la perte du device
+- `dumpTrackerSummary()` pour inspection rapide
+
+**Résultats bench (à rejouer)** :
+- PARITY : dataset key corrigé, devrait maintenant passer le contract de fichiers scientifiques
+- WebGL2 : les logs `[GL2-TRACK]` permettront de voir si c'est une fuite mémoire TF ou un driver qui tue le contexte
+- WebGPU : les logs `[WGPU-TRACK]` montreront l'erreur exacte (validation vs OOM vs internal) qui précède la destruction du device
+

@@ -60,6 +60,113 @@ import projectionGlsl from '$lib/compute/kernels/shared/projection/webgl2.glsl?r
 const TF_MINIMAL_FRAGMENT = `#version 300 es\nprecision highp float;\nvoid main() { discard; }`;
 
 // ─────────────────────────────────────────────────────────────────────────────
+// WebGL2 memory / context-loss instrumentation
+// ─────────────────────────────────────────────────────────────────────────────
+interface GpuResourceTrack {
+	readonly kind: 'buffer' | 'texture' | 'transform-feedback' | 'program' | 'framebuffer' | 'vertex-array';
+	readonly label: string;
+	readonly byteLength?: number;
+	readonly width?: number;
+	readonly height?: number;
+	deleted: boolean;
+}
+
+class WebGl2ResourceTracker {
+	private readonly resources = new Map<number, GpuResourceTrack>();
+	private bufferId = 0;
+	private textureId = 0;
+	private tfId = 0;
+	private programId = 0;
+	private fboId = 0;
+	private vaoId = 0;
+
+	trackBuffer(gl: WebGL2RenderingContext, buffer: WebGLBuffer, byteLength: number, label: string): void {
+		const id = ++this.bufferId;
+		this.resources.set(id, { kind: 'buffer', label: `${label}#${id}`, byteLength, deleted: false });
+		(this as any).resourceId = id;
+		console.log(`[GL2-TRACK] buffer ${label}#${id} allocated ${(byteLength / 1024).toFixed(1)} KB (total buffers: ${this.bufferCount()})`);
+	}
+
+	trackTexture(gl: WebGL2RenderingContext, texture: WebGLTexture, width: number, height: number, label: string): void {
+		const id = ++this.textureId;
+		const channels = 4;
+		const bpp = 4;
+		const bytes = width * height * channels * bpp;
+		this.resources.set(id, { kind: 'texture', label: `${label}#${id}`, byteLength: bytes, width, height, deleted: false });
+		(this as any).resourceId = id;
+		console.log(`[GL2-TRACK] texture ${label}#${id} allocated ${width}x${height} = ${(bytes / 1024).toFixed(1)} KB (total textures: ${this.textureCount()})`);
+	}
+
+	trackTransformFeedback(gl: WebGL2RenderingContext, tf: WebGLTransformFeedback, label: string): void {
+		const id = ++this.tfId;
+		this.resources.set(id, { kind: 'transform-feedback', label: `${label}#${id}`, deleted: false });
+		(this as any).resourceId = id;
+		console.log(`[GL2-TRACK] transform-feedback ${label}#${id} (total TF: ${this.tfCount()})`);
+	}
+
+	trackProgram(gl: WebGL2RenderingContext, program: WebGLProgram, label: string): void {
+		const id = ++this.programId;
+		this.resources.set(id, { kind: 'program', label: `${label}#${id}`, deleted: false });
+		(this as any).resourceId = id;
+		console.log(`[GL2-TRACK] program ${label}#${id} (total programs: ${this.programCount()})`);
+	}
+
+	trackFramebuffer(gl: WebGL2RenderingContext, fbo: WebGLFramebuffer, label: string): void {
+		const id = ++this.fboId;
+		this.resources.set(id, { kind: 'framebuffer', label: `${label}#${id}`, deleted: false });
+		(this as any).resourceId = id;
+		console.log(`[GL2-TRACK] framebuffer ${label}#${id} (total FBOs: ${this.fboCount()})`);
+	}
+
+	trackVertexArray(gl: WebGL2RenderingContext, vao: WebGLVertexArrayObject, label: string): void {
+		const id = ++this.vaoId;
+		this.resources.set(id, { kind: 'vertex-array', label: `${label}#${id}`, deleted: false });
+		(this as any).resourceId = id;
+		console.log(`[GL2-TRACK] vertex-array ${label}#${id} (total VAOs: ${this.vaoCount()})`);
+	}
+
+	markDeleted(id: number): void {
+		const track = this.resources.get(id);
+		if (track) {
+			track.deleted = true;
+			console.log(`[GL2-TRACK] ${track.label} deleted`);
+		}
+	}
+
+	checkContextLost(gl: WebGL2RenderingContext): boolean {
+		const lost = gl.isContextLost();
+		if (lost) {
+			console.error('[GL2-TRACK] WebGL2 context is LOST');
+		}
+		return lost;
+	}
+
+	bufferCount(): number { return [...this.resources.values()].filter(r => r.kind === 'buffer' && !r.deleted).length; }
+	textureCount(): number { return [...this.resources.values()].filter(r => r.kind === 'texture' && !r.deleted).length; }
+	tfCount(): number { return [...this.resources.values()].filter(r => r.kind === 'transform-feedback' && !r.deleted).length; }
+	programCount(): number { return [...this.resources.values()].filter(r => r.kind === 'program' && !r.deleted).length; }
+	fboCount(): number { return [...this.resources.values()].filter(r => r.kind === 'framebuffer' && !r.deleted).length; }
+	vaoCount(): number { return [...this.resources.values()].filter(r => r.kind === 'vertex-array' && !r.deleted).length; }
+
+	totalTrackedBytes(): number {
+		return [...this.resources.values()].filter(r => !r.deleted && r.byteLength).reduce((sum, r) => sum + (r.byteLength ?? 0), 0);
+	}
+
+	summary(): string {
+		const counts = {
+			buffer: this.bufferCount(),
+			texture: this.textureCount(),
+			'transform-feedback': this.tfCount(),
+			program: this.programCount(),
+			framebuffer: this.fboCount(),
+			'vertex-array': this.vaoCount(),
+		};
+		const totalMB = (this.totalTrackedBytes() / 1024 / 1024).toFixed(1);
+		return `GL2 resources: buffers=${counts.buffer}, textures=${counts.texture}, TF=${counts['transform-feedback']}, programs=${counts.program}, FBOs=${counts.framebuffer}, VAOs=${counts['vertex-array']} | tracked=${totalMB} MB`;
+	}
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Cone intersections resources
 // ─────────────────────────────────────────────────────────────────────────────
 interface WebGl2RawConesResources {
@@ -137,11 +244,19 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 	private staticTownPrecompute: StaticTownPrecompute | null = null;
 	private readonly fusedAnnualResources = new Set<WebGl2FusedConesAnnualResources>();
 	private fusedHandleToResources = new WeakMap<WebGLTexture, WebGl2FusedConesAnnualResources>();
+	private readonly tracker = new WebGl2ResourceTracker();
 
 	constructor(
 		private readonly engine: AbstractEngine,
 		private readonly gl: WebGL2RenderingContext,
-	) {}
+	) {
+		this.tracker.checkContextLost(gl);
+		console.log(`[GL2-TRACK] WebGl2ConeGpuEngine constructed — ${this.tracker.summary()}`);
+	}
+
+	dumpTrackerSummary(): void {
+		console.log(`[GL2-TRACK] ${this.tracker.summary()}`);
+	}
 
 	async setStaticTownPrecompute(staticTown: StaticTownPrecompute): Promise<void> {
 		this.staticTownPrecompute = staticTown;
@@ -203,6 +318,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 			composeWebGl2ShaderSourceWithVersion(TF_MINIMAL_FRAGMENT),
 			['outRawRimEcef'],
 		);
+		this.tracker.trackProgram(gl, program, 'raw-program');
 
 		const outputBuffer = gl.createBuffer();
 		if (!outputBuffer) throw new Error('WebGL2: failed to create raw-cones TF output buffer');
@@ -210,14 +326,18 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		const outputByteLength = rayCount * 4 * Float32Array.BYTES_PER_ELEMENT;
 		gl.bufferData(gl.ARRAY_BUFFER, outputByteLength, gl.DYNAMIC_DRAW);
 		gl.bindBuffer(gl.ARRAY_BUFFER, null);
+		this.tracker.trackBuffer(gl, outputBuffer, outputByteLength, 'raw-output');
 
 		const transformFeedback = gl.createTransformFeedback();
 		if (!transformFeedback) throw new Error('WebGL2: failed to create raw-cones transform feedback');
 		gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, transformFeedback);
 		gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, outputBuffer);
 		gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null);
+		this.tracker.trackTransformFeedback(gl, transformFeedback, 'raw-tf');
 
 		const dummyBuffer = createWebGl2Buffer(gl, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW, new Float32Array([0, 0, 0, 0]));
+		this.tracker.trackBuffer(gl, dummyBuffer, 16, 'raw-dummy');
+
 		const vertexArray = gl.createVertexArray();
 		if (!vertexArray) throw new Error('WebGL2: failed to create raw-cones VAO');
 		gl.bindVertexArray(vertexArray);
@@ -225,8 +345,10 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.enableVertexAttribArray(0);
 		gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
 		gl.bindVertexArray(null);
+		this.tracker.trackVertexArray(gl, vertexArray, 'raw-vao');
 
 		const rawRimTexture = createWebGl2Texture2D(gl, gl.RGBA32F, rawRimTextureWidth, rawRimTextureHeight, gl.RGBA, gl.FLOAT, null as unknown as Float32Array);
+		this.tracker.trackTexture(gl, rawRimTexture, rawRimTextureWidth, rawRimTextureHeight, 'raw-rim');
 
 		const cityMatricesTexture = createWebGl2Texture2D(
 			gl,
@@ -237,8 +359,12 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 			gl.FLOAT,
 			this.staticTownPrecompute?.cityNed2EcefMatrices.subarray(0, cityCount * 16) ?? (null as unknown as Float32Array),
 		);
+		this.tracker.trackTexture(gl, cityMatricesTexture, cityCount, 4, 'raw-city-mat');
+
 		const cityLinksTexture = gl.createTexture();
 		if (!cityLinksTexture) throw new Error('failed to create raw-cones cityLinks texture');
+		this.tracker.trackTexture(gl, cityLinksTexture, 1, 1, 'raw-city-links');
+
 		const cityLinkRangesTexture = createWebGl2UintTexture2D(
 			gl,
 			gl.RG32UI,
@@ -247,6 +373,9 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 			1,
 			new Uint32Array(cityCount * 2),
 		);
+		this.tracker.trackTexture(gl, cityLinkRangesTexture, cityCount, 1, 'raw-city-link-ranges');
+
+		console.log(`[GL2-TRACK] prepareRawCones done — ${this.tracker.summary()}`);
 
 		this.rawConesResources = {
 			program,
@@ -397,10 +526,12 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 			composeWebGl2ShaderSourceWithVersion(TF_MINIMAL_FRAGMENT),
 			['outFused'],
 		);
+		this.tracker.trackProgram(gl, program, 'inter-program');
 
 		const fusedTextureWidth = rawRimTextureDimensions.width;
 		const fusedTextureHeight = rawRimTextureDimensions.height;
 		const fusedTexture = createWebGl2Texture2D(gl, gl.RGBA32F, fusedTextureWidth, fusedTextureHeight, gl.RGBA, gl.FLOAT, null as unknown as Float32Array);
+		this.tracker.trackTexture(gl, fusedTexture, fusedTextureWidth, fusedTextureHeight, 'inter-fused');
 
 		const outputBuffer = gl.createBuffer();
 		if (!outputBuffer) throw new Error('WebGL2: failed to create intersections TF output buffer');
@@ -408,14 +539,18 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		const outputByteLength = rayCount * 4 * Float32Array.BYTES_PER_ELEMENT;
 		gl.bufferData(gl.ARRAY_BUFFER, outputByteLength, gl.DYNAMIC_DRAW);
 		gl.bindBuffer(gl.ARRAY_BUFFER, null);
+		this.tracker.trackBuffer(gl, outputBuffer, outputByteLength, 'inter-output');
 
 		const transformFeedback = gl.createTransformFeedback();
 		if (!transformFeedback) throw new Error('WebGL2: failed to create intersections transform feedback');
 		gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, transformFeedback);
 		gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, outputBuffer);
 		gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null);
+		this.tracker.trackTransformFeedback(gl, transformFeedback, 'inter-tf');
 
 		const dummyBuffer = createWebGl2Buffer(gl, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW, new Float32Array([0, 0, 0, 0]));
+		this.tracker.trackBuffer(gl, dummyBuffer, 16, 'inter-dummy');
+
 		const vertexArray = gl.createVertexArray();
 		if (!vertexArray) throw new Error('WebGL2: failed to create intersections VAO');
 		gl.bindVertexArray(vertexArray);
@@ -423,6 +558,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.enableVertexAttribArray(0);
 		gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
 		gl.bindVertexArray(null);
+		this.tracker.trackVertexArray(gl, vertexArray, 'inter-vao');
 
 		const uniformLocations = this.intersectionUniformLocations(program);
 
@@ -430,14 +566,21 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 			gl, gl.RGBA32F, cityCount, 4, gl.RGBA, gl.FLOAT,
 			this.staticTownPrecompute?.cityNed2EcefMatrices.subarray(0, cityCount * 16) ?? (null as unknown as Float32Array),
 		);
+		this.tracker.trackTexture(gl, cityMatricesTexture, cityCount, 4, 'inter-city-mat');
+
 		const overlapCandidatesTexture = createWebGl2UintTexture2D(
 			gl, gl.R32UI, gl.RED_INTEGER, neighborLimit, cityCount,
 			this.staticTownPrecompute?.overlapCandidates.subarray(0, cityCount * neighborLimit) ?? new Uint32Array(cityCount * neighborLimit),
 		);
+		this.tracker.trackTexture(gl, overlapCandidatesTexture, neighborLimit, cityCount, 'inter-overlap-candidates');
+
 		const overlapCandidateCountsTexture = createWebGl2UintTexture2D(
 			gl, gl.R32UI, gl.RED_INTEGER, cityCount, 1,
 			this.staticTownPrecompute?.overlapCandidateCounts.subarray(0, cityCount) ?? new Uint32Array(cityCount),
 		);
+		this.tracker.trackTexture(gl, overlapCandidateCountsTexture, cityCount, 1, 'inter-overlap-counts');
+
+		console.log(`[GL2-TRACK] prepareConeIntersections done — ${this.tracker.summary()}`);
 
 		this.intersectionsResources = {
 			program, transformFeedback, vertexArray, outputBuffer, dummyBuffer,
@@ -476,6 +619,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		if (!raw || !inter) throw new Error('Fused-cones GPU engine not prepared');
 
 		const gl = this.gl;
+		this.tracker.checkContextLost(gl);
 		const cityCount = Math.min(staticTown.cityNed2EcefMatrices.length / 16, Math.floor(dynamicTown.cityLinkRanges.length / 2));
 		const rayCount = cityCount * raw.azimuthSampleCount;
 		const sortedLinks = annualConeSamples
@@ -561,6 +705,8 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.drawArrays(gl.POINTS, 0, rayCount);
 		gl.endTransformFeedback();
 		gl.disable(gl.RASTERIZER_DISCARD);
+		this.tracker.checkContextLost(gl);
+		console.log(`[GL2-TRACK] dispatchFusedCones Pass A TF done — ${this.tracker.summary()}`);
 
 		gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null);
 		gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, savedTransformFeedback as WebGLTransformFeedback | null);
@@ -615,6 +761,8 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.drawArrays(gl.POINTS, 0, rayCount);
 		gl.endTransformFeedback();
 		gl.disable(gl.RASTERIZER_DISCARD);
+		this.tracker.checkContextLost(gl);
+		console.log(`[GL2-TRACK] dispatchFusedCones Pass B TF done — ${this.tracker.summary()}`);
 
 		gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null);
 		gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, savedTransformFeedbackB as WebGLTransformFeedback | null);
@@ -939,16 +1087,19 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 	// ═════════════════════════════════════════════════════════════════════════
 
 	dispose(): void {
+		console.log(`[GL2-TRACK] dispose() start — ${this.tracker.summary()}`);
 		this.disposeFusedAnnualResources();
 		this.disposeRawCones();
 		this.disposeConeIntersections();
 		this.disposeFinalCones();
+		console.log(`[GL2-TRACK] dispose() end — ${this.tracker.summary()}`);
 	}
 
 	private disposeRawCones(): void {
 		if (!this.rawConesResources) return;
 		const r = this.rawConesResources;
 		const gl = this.gl;
+		this.tracker.checkContextLost(gl);
 		gl.deleteTransformFeedback(r.transformFeedback);
 		gl.deleteVertexArray(r.vertexArray);
 		gl.deleteBuffer(r.outputBuffer);
@@ -958,6 +1109,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.deleteTexture(r.cityLinksTexture);
 		gl.deleteTexture(r.cityLinkRangesTexture);
 		gl.deleteProgram(r.program);
+		console.log(`[GL2-TRACK] disposeRawCones done — ${this.tracker.summary()}`);
 		this.rawConesResources = null;
 	}
 
@@ -965,6 +1117,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		if (!this.intersectionsResources) return;
 		const r = this.intersectionsResources;
 		const gl = this.gl;
+		this.tracker.checkContextLost(gl);
 		gl.deleteTransformFeedback(r.transformFeedback);
 		gl.deleteVertexArray(r.vertexArray);
 		gl.deleteBuffer(r.outputBuffer);
@@ -974,6 +1127,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.deleteTexture(r.overlapCandidatesTexture);
 		gl.deleteTexture(r.overlapCandidateCountsTexture);
 		gl.deleteProgram(r.program);
+		console.log(`[GL2-TRACK] disposeConeIntersections done — ${this.tracker.summary()}`);
 		this.intersectionsResources = null;
 	}
 
