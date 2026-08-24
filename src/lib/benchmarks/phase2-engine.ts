@@ -151,8 +151,10 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
         document.body.appendChild(canvas);
         const gl = profile === 'webgl2' ? canvas.getContext('webgl2', { antialias: false, alpha: false, desynchronized: true }) : null;
         if (profile === 'webgl2' && !gl) throw new Error('WebGL2 context unavailable');
+        const contextState = { lost: false };
         canvas.addEventListener('webglcontextlost', (event) => {
             event.preventDefault();
+            contextState.lost = true;
             console.error(`[GPU-LOSS] WebGL2 context lost sur canvas benchmark (${profile})`);
         });
         let handle: any;
@@ -178,7 +180,13 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
             staticTownParity.push(buildStaticTownParityComparison(profile, compared, cpuOracle));
         }
         await engine.setStaticTownPrecompute(staticTown);
-        const entry = { handle, engine, gl, canvas };
+        // Vérifie le contexte APRÈS computeStaticTown : le context lost arrive pendant
+        // le 1er dispatch GPU lourd (iGPU saturée), pas pendant les runs qui suivent.
+        if (profile === 'webgl2' && (contextState.lost || gl?.isContextLost())) {
+            contextState.lost = true;
+            console.error(`[GPU-LOSS] WebGL2 context lost pendant computeStaticTown (${profile})`);
+        }
+        const entry = { handle, engine, gl, canvas, contextState };
         enginePool[profile] = entry;
         return entry;
     };
@@ -298,11 +306,11 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
             coreSteps.push({ step: stepName, ms: Math.round(durationMs * 1000) / 1000 });
         };
         const encodedRestrictionMode = encodeFinalConeRestrictionMode(restrictionMode as any);
-        const { engine, gl } = await getEngine(profile);
+        const { engine, gl, contextState } = await getEngine(profile);
         // Après une perte de contexte GL, chaque appel WebGL échoue en INVALID_OPERATION et
         // produit des timings bidon : on abort immédiatement pour envoyer le run en skippedErrors.
         const assertContextAlive = () => {
-            if (profile === 'webgl2' && gl?.isContextLost()) {
+            if (profile === 'webgl2' && (contextState.lost || gl?.isContextLost())) {
                 throw new Error(`WebGL2 context lost pendant le run ${profile}@${year} — résultats invalides, run abandonné`);
             }
         };
@@ -385,6 +393,21 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
             };
             timings.totalMs = timings.pipelinePrepareMs + timings.curvesMs + timings.fusedConesMs + timings.finalConesMs + timings.gpuAlphaChainBuildMs;
             const { fusedConesData, finalOutput } = pipelineResult;
+
+            // Validation post-readback : détecte le garbage d'un context lost silencieux
+            // (gl.isContextLost() non fiable sur ce driver iGPU — le GPU produit des valeurs
+            // invalides sans lever d'erreur). ECEF valide ≈ [-7e6, 7e6] m (rayon Terre).
+            if (profile === 'webgl2' && fusedConesData && fusedConesData.length > 0) {
+                let invalidCount = 0;
+                const samples = Math.min(fusedConesData.length, 1000);
+                for (let i = 0; i < samples; i++) {
+                    const v = fusedConesData[i];
+                    if (v !== v || !isFinite(v) || Math.abs(v) > 1e8) invalidCount++; // NaN, Inf, ou >100000km
+                }
+                if (invalidCount > samples * 0.1) {
+                    throw new Error(`WebGL2 fused-cones garbage detecté (${invalidCount}/${samples} valeurs invalides) — context perdu silencieusement, run abandonné`);
+                }
+            }
 
             let cpuFusedCones: Float32Array | undefined;
             let cpuOracleMs = -1;

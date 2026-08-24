@@ -8,7 +8,8 @@
       "Exec(rm)",
       "Exec(curl)",
       "Exec(npx vite)",
-      "Exec(node)"
+      "Exec(node)",
+      "Exec(npx playwright)"
     ]
   }
 }

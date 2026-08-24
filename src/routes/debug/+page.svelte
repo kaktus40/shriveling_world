@@ -51,7 +51,7 @@
 	];
 
 	async function fetchDatasetBuffers(cityCount: 500 | 5000): Promise<{ csvFiles: ArrayBuffer[]; geojson: ArrayBuffer }> {
-		const prefix = cityCount === 5000 ? 'perf-' : '';
+		const prefix = cityCount === 5000 ? 'perf-' : ''; // No prefix for 500 (files are just cities.csv, etc.)
 		const buffers: ArrayBuffer[] = [];
 		let geojson = new ArrayBuffer(0);
 		for (const name of SYNTHETIC_FILES) {

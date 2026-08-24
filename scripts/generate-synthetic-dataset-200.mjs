@@ -1,13 +1,13 @@
 import { writeFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const DATA_ROOT = resolve(process.cwd(), 'benchmark', 'synthetic-dataset-200');
+const DATA_ROOT = resolve(process.cwd(), 'static', 'synthetic-dataset');
 mkdirSync(DATA_ROOT, { recursive: true });
 
-// Configuration pour 200 villes
-const CITY_COUNT = 200;
-const YEARS = [2000, 2004, 2008, 2012, 2016];
-const COUNTRY_COUNT = 10;
+// Configuration pour 500 villes (debug page expects this)
+const CITY_COUNT = 500;
+const YEARS = [2000, 2004, 2008];
+const COUNTRY_COUNT = 4;
 
 // Configuration des modes de transport selon le contrat scientifique
 const TRANSPORT_MODES = [
@@ -144,15 +144,15 @@ function generateTransportModeSpeeds() {
 	return header + rows.join('\n');
 }
 
-function generateTransportNetworkCsv(edges) {
-	const header = 'transportModeCode,cityCodeOri,cityCodeDes\n';
-	const rows = edges.map((e) => `${e.transportModeCode},${e.cityCodeOri},${e.cityCodeDes}`);
-	return header + rows.join('\n');
-}
-
 function generatePopulation(cities) {
 	const header = 'cityCode,population\n';
 	const rows = cities.map((city) => `${city.cityCode},${Math.floor(Math.random() * 1_000_000) + 50_000}`);
+	return header + rows.join('\n');
+}
+
+function generateTransportNetworkCsv(edges) {
+	const header = 'transportModeCode,cityCodeOri,cityCodeDes\n';
+	const rows = edges.map((e) => `${e.transportModeCode},${e.cityCodeOri},${e.cityCodeDes}`);
 	return header + rows.join('\n');
 }
 
@@ -173,15 +173,14 @@ writeFileSync(
 writeFileSync(resolve(DATA_ROOT, 'countries.geojson'), JSON.stringify(countries, null, 2), 'utf-8');
 
 writeFileSync(resolve(DATA_ROOT, 'transport_modes.csv'), generateTransportModes(), 'utf-8');
-
-writeFileSync(resolve(DATA_ROOT, 'transport_mode_speeds.csv'), generateTransportModeSpeeds(), 'utf-8');
-
+writeFileSync(resolve(DATA_ROOT, 'transport_mode_speed.csv'), generateTransportModeSpeeds(), 'utf-8');
 writeFileSync(resolve(DATA_ROOT, 'transport_network.csv'), generateTransportNetworkCsv(transportNetwork), 'utf-8');
-
 writeFileSync(resolve(DATA_ROOT, 'populations.csv'), generatePopulation(cities), 'utf-8');
 
-console.log(`✓ Generated ${CITY_COUNT} cities`);
+console.log('✓ Generated cities');
+console.log('✓ Generated transport network');
+console.log('✓ Generated countries');
 console.log(`✓ Generated ${transportNetwork.length} transport edges`);
 console.log(`✓ Generated ${COUNTRY_COUNT} countries`);
-console.log(`✓ Output directory: ${DATA_ROOT}`);
-console.log('\nDataset ready for benchmarking!');
+console.log('✓ Output directory:', DATA_ROOT);
+console.log('\nDataset ready for debug page!');
