@@ -16,6 +16,9 @@ import { loadRawDataset } from './internal/loaders/raw-dataset-loader';
 import { createLayerRuntime, buildLayerDescriptors, applyReplayBoundary, type LayerBuildContext, type LayerRuntimeState } from './internal/layers/controllers';
 import { createEventEmitter } from './internal/core';
 import { createComputeSession } from '$lib/compute/core/session';
+import { createGpuContext, destroyGpuContext, type GpuContext } from '$lib/compute/backends/gpu-context';
+import { createBabylonEngineOnContext, type BabylonEngineHandle } from '$lib/compute/backends/engine-factory';
+import { Engine, Scene, ArcRotateCamera, HemisphericLight, Vector3, Color4 } from '@babylonjs/core';
 
 type Listener<T> = (value: T) => void;
 
@@ -27,7 +30,56 @@ export interface PipelineHostState {
 }
 
 export function createPipelineHost(init: PipelineHostInit): PipelineHost {
-	const { engine, scene, host: hostElement, profile: initProfile = 'webgl2', pointerEventFilter } = init;
+	const { canvas, host: hostElement, profile: initProfile = 'webgl2', pointerEventFilter } = init;
+
+	// GPU context + Babylon engine managed by host
+	let gpuContext: GpuContext | null = null;
+	let babylonHandle: BabylonEngineHandle | null = null;
+	let engine: Engine | null = null;
+	let scene: Scene | null = null;
+
+	async function initializeEngineAndScene(profile: 'webgl2' | 'webgpu'): Promise<void> {
+		// Destroy previous context if any
+		if (gpuContext) {
+			await destroyGpuContext(gpuContext);
+		}
+
+		// Create new GPU context
+		gpuContext = await createGpuContext(profile, canvas, { requiredFeatures: ['timestamp-query'] });
+
+		// Create Babylon engine on external context
+		babylonHandle = await createBabylonEngineOnContext(profile, gpuContext);
+		engine = babylonHandle.engine as Engine;
+
+		// Create scene
+		scene = new Scene(engine);
+		scene.clearColor = new Color4(0, 0, 0, 0);
+
+		// Default camera
+		const camera = new ArcRotateCamera('camera', -Math.PI / 2, Math.PI / 2.5, 15, Vector3.Zero(), scene);
+		camera.attachControl(canvas, true);
+		camera.wheelPrecision = 50;
+		camera.minZ = 0.01;
+		camera.maxZ = 5000;
+
+		// Default light
+		new HemisphericLight('light', new Vector3(0, 1, 0), scene).intensity = 0.7;
+
+		// Render loop
+		engine.runRenderLoop(() => {
+			if (scene) scene.render();
+		});
+
+		// Resize observer
+		const resizeObserver = new ResizeObserver(() => engine.resize());
+		resizeObserver.observe(hostElement);
+
+		// Store cleanup
+		(engine as any).__resizeObserver = resizeObserver;
+	}
+
+	// Initialize on creation
+	await initializeEngineAndScene(initProfile);
 
 	const computeSession = createComputeSession();
 	const runtimeReadyEmitter = createEventEmitter<void>();
@@ -66,11 +118,21 @@ export function createPipelineHost(init: PipelineHostInit): PipelineHost {
 		(task) => setTimeout(task, 0),
 	);
 
+	// Emit runtime ready after first frame
+	engine.runRenderLoop(() => {
+		if (scene) {
+			scene.render();
+			runtimeReadyEmitter.emit();
+			engine.runRenderLoop(() => scene?.render());
+		}
+	});
+
 	function ensureNotDisposed(): void {
 		if (disposed) throw new Error('PipelineHost is disposed');
 	}
 
 	function disposeTrackedMeshes(): void {
+		if (!scene) return;
 		const trackedMeshRoots: string[] = [
 			'country-layer-',
 			'cone-layer-',
@@ -99,7 +161,7 @@ export function createPipelineHost(init: PipelineHostInit): PipelineHost {
 	}
 
 	async function initializeLayers(): Promise<void> {
-		if (!dataset) return;
+		if (!dataset || !scene) return;
 		const context: LayerBuildContext = {
 			scene,
 			dataset,
@@ -127,7 +189,7 @@ export function createPipelineHost(init: PipelineHostInit): PipelineHost {
 				sectorCount: currentConeSectorCount,
 				neighborLimit: currentConeNeighborLimit,
 				restrictionMode: currentConeRestrictionMode,
-				coneLengthMeters: 2090.855,
+				coneLengthMeters: 2090855, // 2090.855 km in meters
 				visible: currentConeVisible,
 			},
 			coneGpuEngine: null,
@@ -137,7 +199,7 @@ export function createPipelineHost(init: PipelineHostInit): PipelineHost {
 	}
 
 	async function handleReplayBoundary(boundary: ComputeReplayBoundary): Promise<void> {
-		if (!dataset || !layerState) return;
+		if (!dataset || !layerState || !scene) return;
 		const descriptors = buildLayerDescriptors(
 			{
 				scene,
@@ -166,7 +228,7 @@ export function createPipelineHost(init: PipelineHostInit): PipelineHost {
 					sectorCount: currentConeSectorCount,
 					neighborLimit: currentConeNeighborLimit,
 					restrictionMode: currentConeRestrictionMode,
-					coneLengthMeters: 2090.855,
+					coneLengthMeters: 2090855,
 					visible: currentConeVisible,
 				},
 				coneGpuEngine: null,
@@ -183,7 +245,7 @@ export function createPipelineHost(init: PipelineHostInit): PipelineHost {
 			const { csvFiles, geojson, profile: loadProfile, onProgress } = input;
 
 			if (loadProfile && loadProfile !== currentProfile) {
-				currentProfile = loadProfile;
+				await selectProfile(loadProfile);
 			}
 
 			disposeTrackedMeshes();
@@ -207,8 +269,20 @@ export function createPipelineHost(init: PipelineHostInit): PipelineHost {
 			disposed = true;
 			replayCoordinator.dispose();
 			computeSession.dispose();
-			engine.stopRenderLoop();
-			scene.dispose();
+			if (engine) {
+				(engine as any).__resizeObserver?.disconnect?.();
+				engine.stopRenderLoop();
+				engine.dispose();
+			}
+			if (babylonHandle) {
+				babylonHandle.dispose();
+			}
+			if (gpuContext) {
+				destroyGpuContext(gpuContext);
+			}
+			if (scene) {
+				scene.dispose();
+			}
 		},
 
 		get dataset(): DatasetDescriptor | null {
@@ -230,7 +304,17 @@ export function createPipelineHost(init: PipelineHostInit): PipelineHost {
 		async selectProfile(profile: 'webgl2' | 'webgpu'): Promise<void> {
 			ensureNotDisposed();
 			if (profile === currentProfile) return;
+
+			// Recreate engine + scene on new GPU context
+			await initializeEngineAndScene(profile);
 			currentProfile = profile;
+
+			// Rebuild layers with new engine
+			if (dataset) {
+				await initializeLayers();
+			}
+
+			// Trigger full rebuild via replay coordinator
 			return replayCoordinator.request({ profileChanged: true });
 		},
 
@@ -411,6 +495,7 @@ export function createPipelineHost(init: PipelineHostInit): PipelineHost {
 
 		onPointerMove: (callback: (event: PointerEventPayload) => void) => {
 			return pointerMoveEmitter.on((payload) => {
+				if (!scene) return;
 				const pickInfo = scene.pick(payload.x, payload.y);
 				const meshType = pickInfo?.hit && pickInfo.pickedMesh ? meshTypeFromName(pickInfo.pickedMesh.name) : MeshType.Country;
 				if (shouldEmitPointer(meshType)) {
@@ -421,6 +506,7 @@ export function createPipelineHost(init: PipelineHostInit): PipelineHost {
 
 		onPointerDown: (callback: (event: PointerEventPayload) => void) => {
 			return pointerDownEmitter.on((payload) => {
+				if (!scene) return;
 				const pickInfo = scene.pick(payload.x, payload.y);
 				const meshType = pickInfo?.hit && pickInfo.pickedMesh ? meshTypeFromName(pickInfo.pickedMesh.name) : MeshType.Country;
 				if (shouldEmitPointer(meshType)) {
@@ -448,4 +534,3 @@ export function createPipelineHost(init: PipelineHostInit): PipelineHost {
 		},
 	};
 }
-

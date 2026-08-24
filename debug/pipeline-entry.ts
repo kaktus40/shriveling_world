@@ -17,7 +17,10 @@ import { APP_DEFAULT_PROJECTION_SETTINGS, type ProjectionSettings } from '$lib/a
 import type { FinalConeRestrictionMode } from '$lib/domain/topology/types';
 import { createRawWebGpuConeEngine } from '$lib/compute/backends/raw-cone-runtime';
 import { WebGl2ConeGpuEngine } from '$lib/compute/backends/webgl2-cone-runtime';
-import { Engine } from '@babylonjs/core/Engines/engine';
+import { WebGpuConeGpuEngine } from '$lib/compute/backends/webgpu-cone-runtime';
+import { createGpuContext, destroyGpuContext, type GpuContext } from '$lib/compute/backends/gpu-context';
+import { createBabylonEngineOnContext, type BabylonEngineHandle } from '$lib/compute/backends/engine-factory';
+import { Engine, WebGPUEngine } from '@babylonjs/core/Engines';
 import type { ConeGpuEngine } from '$lib/compute/backends/cone-compute-backend';
 import type { DatasetComputeContext } from '$lib/domain/cones/types';
 import type { ConeFinalizationInput } from '$lib/application/app/cone-finalization';
@@ -25,7 +28,8 @@ import type { PreparedAppDataset } from '$lib/application/app/dataset-loader';
 import type { AppProjectionMode } from '$lib/application/app/projection';
 
 // ── State ────────────────────────────────────────────────────────────────
-let engineHandle: { profile: string; engine: unknown; dispose: () => void } | null = null;
+let gpuContext: GpuContext | null = null;
+let babylonHandle: BabylonEngineHandle | null = null;
 let gpuEngine: ConeGpuEngine | null = null;
 let canvas: HTMLCanvasElement | null = null;
 let preparedDataset: PreparedAppDataset | null = null;
@@ -54,9 +58,13 @@ export async function initEngine(profile: 'webgl2' | 'webgpu' = 'webgl2') {
 		try { (gpuEngine as { disposeResources?: () => void }).disposeResources?.(); } catch { /* ignore */ }
 		gpuEngine = null;
 	}
-	if (engineHandle) {
-		try { engineHandle.dispose(); } catch { /* ignore */ }
-		engineHandle = null;
+	if (babylonHandle) {
+		try { babylonHandle.dispose(); } catch { /* ignore */ }
+		babylonHandle = null;
+	}
+	if (gpuContext) {
+		await destroyGpuContext(gpuContext);
+		gpuContext = null;
 	}
 	if (canvas) {
 		canvas.remove();
@@ -76,25 +84,13 @@ export async function initEngine(profile: 'webgl2' | 'webgpu' = 'webgl2') {
 	canvas.style.pointerEvents = 'none';
 	document.body.appendChild(canvas);
 
+	gpuContext = await createGpuContext(profile, canvas, { requiredFeatures: ['timestamp-query'] });
+	babylonHandle = await createBabylonEngineOnContext(profile, gpuContext);
+
 	if (profile === 'webgpu') {
-		const rawHandle = await createRawWebGpuConeEngine();
-		engineHandle = { profile, engine: rawHandle.engine, dispose: () => rawHandle.dispose() };
-		gpuEngine = rawHandle.engine;
+		gpuEngine = new WebGpuConeGpuEngine(gpuContext.device!);
 	} else {
-		const gl = canvas.getContext('webgl2', {
-			antialias: false,
-			alpha: false,
-			desynchronized: true,
-		}) as WebGL2RenderingContext | null;
-		if (!gl) throw new Error('WebGL2 context unavailable');
-		const engine = new Engine(gl, true, {
-			preserveDrawingBuffer: true,
-			stencil: true,
-			antialias: true,
-			powerPreference: 'high-performance',
-		});
-		engineHandle = { profile, engine, dispose: () => engine.dispose() };
-		gpuEngine = new WebGl2ConeGpuEngine(engine, gl);
+		gpuEngine = new WebGl2ConeGpuEngine(babylonHandle.engine as Engine, gpuContext.gl!);
 	}
 
 	log('initEngine:DONE', { profile, ms: tm.stop() });
@@ -263,9 +259,13 @@ export function dispose() {
 		try { (gpuEngine as { disposeResources?: () => void }).disposeResources?.(); } catch { /* ignore */ }
 		gpuEngine = null;
 	}
-	if (engineHandle) {
-		try { engineHandle.dispose(); } catch { /* ignore */ }
-		engineHandle = null;
+	if (babylonHandle) {
+		try { babylonHandle.dispose(); } catch { /* ignore */ }
+		babylonHandle = null;
+	}
+	if (gpuContext) {
+		destroyGpuContext(gpuContext);
+		gpuContext = null;
 	}
 	if (canvas) {
 		canvas.remove();

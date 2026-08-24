@@ -191,10 +191,19 @@ async function runBenchmark(mode, profile) {
             browserChild = child;
             browserKillPattern = ffProfile;
         } else if (existsSync(bravePath)) {
-            const angle = process.env.BENCH_ANGLE ?? 'vulkan';
-            const flags = ['--ozone-platform=x11', '--enable-unsafe-webgpu', '--no-first-run', '--disable-session-crashed-bubble', '--hide-crash-restore-bubble', `--use-angle=${angle}`];
-            if (angle === 'vulkan') flags.push('--use-gl=angle', '--enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan');
-            const braveProfile = '/tmp/bench-brave-profile';
+            let flags;
+            let angle = process.env.BENCH_ANGLE ?? 'vulkan';
+            
+            if (profile === 'webgpu') {
+                // WebGPU profile: use Vulkan ANGLE backend
+                flags = ['--ozone-platform=x11', '--enable-unsafe-webgpu', '--no-first-run', '--disable-session-crashed-bubble', '--hide-crash-restore-bubble', `--use-angle=${angle}`];
+                if (angle === 'vulkan') flags.push('--use-gl=angle', '--enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan');
+            } else {
+                // WebGL2 profile: use native OpenGL (no WebGPU flags)
+                flags = ['--ozone-platform=x11', '--no-first-run', '--disable-session-crashed-bubble', '--hide-crash-restore-bubble'];
+            }
+            
+            const braveProfile = `/tmp/bench-brave-profile-${profile}`;
             const child = spawn(bravePath, [...flags, `--user-data-dir=${braveProfile}`, url], { detached: true, stdio: 'ignore' });
             child.unref();
             browserChild = child;
@@ -215,7 +224,8 @@ try {
     // Purge des fenêtres/navigateurs résiduels d'exécutions précédentes : des contextes GPU
     // orphelins font perdre son contexte WebGL2 au static town 5000 du profil suivant.
     try { execSync('pkill -9 -f "bench-firefox-profile"', { stdio: 'ignore' }); } catch { /* rien */ }
-    try { execSync('pkill -9 -f "bench-brave-profile"', { stdio: 'ignore' }); } catch { /* rien */ }
+    try { execSync('pkill -9 -f "bench-brave-profile-webgpu"', { stdio: 'ignore' }); } catch { /* rien */ }
+    try { execSync('pkill -9 -f "bench-brave-profile-webgl2"', { stdio: 'ignore' }); } catch { /* rien */ }
 
     await new Promise(r => vite.stdout.on('data', (d) => d.toString().includes('ready') && r()));
 

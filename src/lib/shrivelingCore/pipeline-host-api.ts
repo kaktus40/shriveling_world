@@ -70,12 +70,11 @@ export interface LoadDataInput {
 /**
  * Parameters required to bootstrap the pipeline host.
  *
- * The caller provides an already-created engine and scene, plus
- * the host element used for resize observation.
+ * The caller provides a canvas element. The host creates and manages
+ * the GPU context, Babylon engine, and scene internally.
  */
 export interface PipelineHostInit {
-	readonly engine: import('@babylonjs/core/Engines/abstractEngine').AbstractEngine;
-	readonly scene: import('@babylonjs/core/scene').Scene;
+	readonly canvas: HTMLCanvasElement;
 	readonly host: HTMLElement;
 	readonly profile?: 'webgl2' | 'webgpu';
 	/** Optional filter restricting pointer events to specific mesh types. */

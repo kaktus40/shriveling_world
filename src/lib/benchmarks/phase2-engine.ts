@@ -1,7 +1,9 @@
 // ... (imports inchangés)
-import { createBabylonEngine } from '$lib/compute/backends/engine-factory';
+import { createBabylonEngine, createBabylonEngineOnContext } from '$lib/compute/backends/engine-factory';
+import { createGpuContext, destroyGpuContext, type GpuContext } from '$lib/compute/backends/gpu-context';
 import { createRawWebGpuConeEngine } from '$lib/compute/backends/raw-cone-runtime';
 import { WebGl2ConeGpuEngine } from '$lib/compute/backends/webgl2-cone-runtime';
+import { WebGpuConeGpuEngine } from '$lib/compute/backends/webgpu-cone-runtime';
 import { packCityMatricesColumns } from '$lib/compute/shared/final-cone-geometry';
 import { encodeFinalConeRestrictionMode } from '$lib/compute/shared/final-cone-restriction';
 import { APP_GLOBE_RADIUS } from '$lib/application/app/geometry';
@@ -142,73 +144,83 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
         .filter((edge: any) => edge.originCityIndex >= 0 && edge.destinationCityIndex >= 0);
     let stopEarly = false;
 
-    const enginePool: Partial<Record<'webgl2' | 'webgpu', { handle: any; engine: any; gl: WebGL2RenderingContext | null; canvas: HTMLCanvasElement }>> = {};
+    const enginePool: Partial<Record<'webgl2' | 'webgpu', { handle: any; engine: any; context: GpuContext; canvas: HTMLCanvasElement; contextState: { lost: boolean } }>> = {};
+    const MAX_WEBGL2_RETRIES = 2;
     const getEngine = async (profile: 'webgl2' | 'webgpu') => {
         const existing = enginePool[profile];
         if (existing) return existing;
-        const canvas = document.createElement('canvas');
-        canvas.width = 64;
-        canvas.height = 64;
-        document.body.appendChild(canvas);
-        const gl = profile === 'webgl2' ? canvas.getContext('webgl2', { antialias: false, alpha: false, desynchronized: true }) : null;
-        if (profile === 'webgl2' && !gl) throw new Error('WebGL2 context unavailable');
-        const contextState = { lost: false };
-        canvas.addEventListener('webglcontextlost', (event) => {
-            event.preventDefault();
-            contextState.lost = true;
-            console.error(`[GPU-LOSS] WebGL2 context lost sur canvas benchmark (${profile})`);
-        });
-        let handle: any;
-        let engine: any;
-        if (profile === 'webgpu') {
-            const rawHandle = await createRawWebGpuConeEngine({ requiredFeatures: ['timestamp-query'] });
-            handle = { dispose: () => rawHandle.dispose() };
-            engine = rawHandle.engine;
-        } else {
-            handle = await createBabylonEngine(profile, canvas);
-            engine = new WebGl2ConeGpuEngine(handle.engine, gl!);
+        for (let attempt = 0; attempt <= MAX_WEBGL2_RETRIES; attempt += 1) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 64;
+            canvas.height = 64;
+            document.body.appendChild(canvas);
+            
+            // Create GPU context explicitly (WebGPU device or WebGL2 context)
+            const context = await createGpuContext(profile, canvas, { requiredFeatures: ['timestamp-query'] });
+            
+            const contextState = { lost: false };
+            const onContextLost = (event: Event) => {
+                (event as WebGLContextEvent).preventDefault();
+                contextState.lost = true;
+                console.error(`[GPU-LOSS] WebGL2 context lost sur canvas benchmark (${profile})`);
+            };
+            if (profile === 'webgl2') {
+                canvas.addEventListener('webglcontextlost', onContextLost);
+            }
+            
+            let handle: any;
+            let engine: any;
+            if (profile === 'webgpu') {
+                // Use raw WebGPU engine for compute (bypasses Babylon for compute)
+                const rawHandle = await createRawWebGpuConeEngine({ requiredFeatures: ['timestamp-query'] });
+                handle = { dispose: () => rawHandle.dispose() };
+                engine = rawHandle.engine;
+            } else {
+                // Use Babylon engine on EXTERNAL WebGL2 context
+                handle = await createBabylonEngineOnContext(profile, context);
+                engine = new WebGl2ConeGpuEngine(handle.engine, context.gl!);
+            }
+            const engineProvidedStaticTown = !cachedStaticTown;
+            const staticTown = cachedStaticTown ?? (await engine.computeStaticTown(preparedDataset, args.sectorCount, args.neighborLimit));
+            if (!cachedStaticTown) cachedStaticTown = staticTown;
+            if (args.benchmarkMode === 'parity') {
+                // Compare each GPU engine's static-town selection to the CPU oracle:
+                // parité candidats + counts + coneLength dérivé (principe dataset-fixed).
+                const compared = engineProvidedStaticTown
+                    ? staticTown
+                    : (await engine.computeStaticTown(preparedDataset, args.sectorCount, args.neighborLimit));
+                const cpuOracle = assembleStaticTownPrecompute(compared.datasetKey, compared.cityCount, args.sectorCount, args.neighborLimit, { cityNed2EcefMatrices: compared.cityNed2EcefMatrices });
+                staticTownParity.push(buildStaticTownParityComparison(profile, compared, cpuOracle));
+            }
+            await engine.setStaticTownPrecompute(staticTown);
+            // Vérifie le contexte APRÈS computeStaticTown : le context lost arrive pendant
+            // le 1er dispatch GPU lourd (iGPU saturée), pas pendant les runs qui suivent.
+            const contextLost = profile === 'webgl2' && (contextState.lost || context.gl?.isContextLost());
+            if (contextLost) {
+                console.error(`[GPU-LOSS] WebGL2 context lost pendant computeStaticTown (${profile}), attempt ${attempt + 1}/${MAX_WEBGL2_RETRIES + 1}`);
+                if (attempt < MAX_WEBGL2_RETRIES) {
+                    // Libère le contexte défectueux et tente de créer un nouveau contexte.
+                    handle?.dispose?.();
+                    canvas.removeEventListener('webglcontextlost', onContextLost);
+                    document.body.removeChild(canvas);
+                    await destroyGpuContext(context);
+                    continue;
+                }
+                contextState.lost = true;
+            }
+            const entry = { handle, engine, context, canvas, contextState };
+            enginePool[profile] = entry;
+            return entry;
         }
-        const engineProvidedStaticTown = !cachedStaticTown;
-        const staticTown = cachedStaticTown ?? (await engine.computeStaticTown(preparedDataset, args.sectorCount, args.neighborLimit));
-        if (!cachedStaticTown) cachedStaticTown = staticTown;
-        if (args.benchmarkMode === 'parity') {
-            // Compare each GPU engine's static-town selection to the CPU oracle:
-            // parité candidats + counts + coneLength dérivé (principe dataset-fixed).
-            const compared = engineProvidedStaticTown
-                ? staticTown
-                : (await engine.computeStaticTown(preparedDataset, args.sectorCount, args.neighborLimit));
-            const cpuOracle = assembleStaticTownPrecompute(compared.datasetKey, compared.cityCount, args.sectorCount, args.neighborLimit, { cityNed2EcefMatrices: compared.cityNed2EcefMatrices });
-            staticTownParity.push(buildStaticTownParityComparison(profile, compared, cpuOracle));
-        }
-        await engine.setStaticTownPrecompute(staticTown);
-        // Vérifie le contexte APRÈS computeStaticTown : le context lost arrive pendant
-        // le 1er dispatch GPU lourd (iGPU saturée), pas pendant les runs qui suivent.
-        if (profile === 'webgl2' && (contextState.lost || gl?.isContextLost())) {
-            contextState.lost = true;
-            console.error(`[GPU-LOSS] WebGL2 context lost pendant computeStaticTown (${profile})`);
-        }
-        const entry = { handle, engine, gl, canvas, contextState };
-        enginePool[profile] = entry;
-        return entry;
+        throw new Error(`WebGL2 context lost after ${MAX_WEBGL2_RETRIES + 1} attempts`);
     };
-    const disposeEngines = () => {
+    const destroyEngines = async () => {
         for (const entry of Object.values(enginePool)) {
             if (!entry) continue;
             try { entry.engine?.disposeResources?.(); } catch { /* ignore */ }
             try { entry.handle?.dispose?.(); } catch { /* ignore */ }
-            try {
-                // Retirer le canvas du DOM ne détruit PAS le contexte WebGL2 : il reste résident
-                // côté driver avec toutes ses textures, et dégrade le profil suivant sur iGPU
-                // (webgpu 708 ms seul → 18 s après webgl2). On force la libération explicite.
-                if (entry.gl && !entry.gl.isContextLost()) {
-                    entry.gl.getExtension('WEBGL_lose_context')?.loseContext();
-                }
-            } catch { /* ignore */ }
-            try {
-                entry.canvas.width = 1;
-                entry.canvas.height = 1;
-                entry.canvas.remove();
-            } catch { /* ignore */ }
+            // VRAIE destruction du contexte GPU (device.destroy / loseContext)
+            await destroyGpuContext(entry.context);
         }
         enginePool.webgl2 = undefined;
         enginePool.webgpu = undefined;
@@ -503,7 +515,7 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
                 cpuTraceInputs: args.benchmarkMode === 'parity' ? { cityMatrices: staticTown.cityNed2EcefMatrices, neighborsByCity } : undefined,
             };
         } finally {
-            // Moteur persistant : resources libérées par disposeEngines() à la fin du benchmark.
+            // Moteur persistant : resources libérées par destroyEngines() à la fin du benchmark.
         }
     };
 
@@ -604,7 +616,7 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
             if (stopEarly) break;
         }
         // Libère le contexte GPU de CE profil avant de passer à l'autre.
-        disposeEngines();
+        await destroyEngines();
     }
 
     for (const comboKey of comboKeys) {
@@ -774,7 +786,7 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
         gpuAlphaChainParity = Object.keys(parityRecord).length > 0 ? parityRecord as any : null;
     }
 
-    disposeEngines();
+    await destroyEngines();
 
     const report = {
         benchmarkMode: args.benchmarkMode,

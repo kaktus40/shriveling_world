@@ -1,5 +1,5 @@
-// Combined fused cone shader — WebGL2 transform feedback with TEXTURE_BUFFER
-// Reads the fused cones from a TEXTURE_BUFFER (xyz = raw rim ECEF, w = tCone restriction),
+// Combined fused cone shader — WebGL2 transform feedback with 2D texture
+// Reads the fused cones from a 2D RGBA32F texture (xyz = raw rim ECEF, w = tCone restriction),
 // plus tPays attribute, applies restriction, projects via project_display_from_ecef,
 // and outputs positions + per-ray rim UVs.
 
@@ -17,7 +17,8 @@ precision highp sampler2D;
 layout(location = 0) in float a_tPays;
 
 uniform sampler2D u_cityMatrices;
-uniform samplerBuffer u_fusedConesBuffer;
+uniform sampler2D u_fusedCones;
+uniform vec2 u_fusedConesTextureSize;
 uniform vec4 u_uniforms;
 uniform vec4 u_coneParams;
 uniform vec4 u_projection;
@@ -34,7 +35,10 @@ vec3 readCitySummit(int cityIndex) {
 }
 
 vec4 readFused(int rayIndex) {
-	return texelFetch(u_fusedConesBuffer, rayIndex);
+	int texWidth = int(u_fusedConesTextureSize.x);
+	int col = rayIndex % texWidth;
+	int row = rayIndex / texWidth;
+	return texelFetch(u_fusedCones, ivec2(col, row), 0);
 }
 
 vec2 ecefToUv(float x, float y, float z) {

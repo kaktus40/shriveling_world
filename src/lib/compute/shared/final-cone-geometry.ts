@@ -12,8 +12,19 @@ export function packCityMatricesColumns(
 	cityCount: number,
 ): Float32Array {
 	const m = staticTown.cityNed2EcefMatrices;
+	// cityNed2EcefMatrices is per-city: [north0, east0, down0, summit0, north1, ...]
+	// Texture expects row-major: [north0, north1, ..., east0, east1, ...]
 	const packed = new Float32Array(cityCount * 16);
-	packed.set(m.subarray(0, cityCount * 16), 0);
+	for (let cityIndex = 0; cityIndex < cityCount; cityIndex += 1) {
+		const srcBase = cityIndex * 16;
+		for (let row = 0; row < 4; row += 1) {
+			const dstBase = row * cityCount * 4 + cityIndex * 4;
+			packed[dstBase] = m[srcBase + row * 4];
+			packed[dstBase + 1] = m[srcBase + row * 4 + 1];
+			packed[dstBase + 2] = m[srcBase + row * 4 + 2];
+			packed[dstBase + 3] = m[srcBase + row * 4 + 3];
+		}
+	}
 	return packed;
 }
 

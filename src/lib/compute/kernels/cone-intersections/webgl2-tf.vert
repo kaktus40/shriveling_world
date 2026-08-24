@@ -34,8 +34,8 @@ vec2 readCityLatLon(int cityIndex) {
 
 vec3 readCityRim(int rimIndex) {
 	int texWidth = int(u_rawRimTextureSize.x);
-	int row = rimIndex / texWidth;
 	int col = rimIndex % texWidth;
+	int row = rimIndex / texWidth;
 	return vec3(texelFetch(u_rawRimEcef, ivec2(col, row), 0).xyz);
 }
 

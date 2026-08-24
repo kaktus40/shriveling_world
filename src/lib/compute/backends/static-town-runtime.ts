@@ -196,7 +196,21 @@ export function computeStaticTownPrecomputeWithWebGl2(
 	gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 	console.log('[SNIFFER] staticTown WebGL2: matrices draw DONE');
 
-	const gpuMatrices = readBackWebGl2Float32Texture(gl, framebuffer, 0, cityCount, matrixRows);
+	const gpuMatricesRowMajor = readBackWebGl2Float32Texture(gl, framebuffer, 0, cityCount, matrixRows);
+	// Transpose row-major (all norths, then easts, etc.) to per-city layout
+	// [north, east, down, summit] per city — matches WebGPU path and CPU reference convention.
+	const gpuMatrices = new Float32Array(cityCount * matrixRows * 4);
+	for (let cityIndex = 0; cityIndex < cityCount; cityIndex += 1) {
+		const srcRowStride = cityCount * 4;
+		const dstBase = cityIndex * 16;
+		for (let row = 0; row < matrixRows; row += 1) {
+			const srcBase = row * srcRowStride + cityIndex * 4;
+			gpuMatrices[dstBase + row * 4] = gpuMatricesRowMajor[srcBase];
+			gpuMatrices[dstBase + row * 4 + 1] = gpuMatricesRowMajor[srcBase + 1];
+			gpuMatrices[dstBase + row * 4 + 2] = gpuMatricesRowMajor[srcBase + 2];
+			gpuMatrices[dstBase + row * 4 + 3] = gpuMatricesRowMajor[srcBase + 3];
+		}
+	}
 
 	gl.bindVertexArray(null);
 	gl.deleteTexture(cityLonLatTexture);

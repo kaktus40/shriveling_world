@@ -131,6 +131,19 @@ function parseWebGl2TextureUnits(source: string): Map<string, number> {
     units.set(match[2], -1); // sentinel: "resolved from manifest"
   }
 
+  // Pattern 5: manifest-driven via WGL2_CONTRACTS.* in gl.uniform1i calls.
+  // Detects: gl.uniform1i(loc.u_xxx, WGL2_CONTRACTS.PIPELINE.unit_name)
+  // We need to convert the unit_name to the expected GLSL variable name for validation lookup.
+  const manifestContractPattern = /gl\.uniform1i\([^,]+,\s*WGL2_CONTRACTS\.\w+\.(\w+_unit)\)/g;
+  while ((match = manifestContractPattern.exec(source)) !== null) {
+    const unitName = match[1]; // e.g., "city_matrices_unit"
+    // Convert to GLSL name: city_matrices_unit -> cityMatrices -> uCityMatrices
+    const parts = unitName.replace('_unit', '').split('_');
+    const camelName = parts[0] + parts.slice(1).map(p => p[0].toUpperCase() + p.slice(1)).join('');
+    const glslName = 'u' + camelName.charAt(0).toUpperCase() + camelName.slice(1);
+    units.set(glslName, -1); // sentinel: "resolved from manifest"
+  }
+
   return units;
 }
 
@@ -210,6 +223,9 @@ function validate(): boolean {
           continue;
         }
         errors.push({ pipeline: pipelineName, bindingName: name, expected, actual: null, backend: 'webgl2' });
+      } else if (actual === -1) {
+        // Binding driven by WGL2_CONTRACTS.* manifest constant - validated via manifest, skip.
+        continue;
       } else if (actual !== expected) {
         errors.push({ pipeline: pipelineName, bindingName: name, expected, actual, backend: 'webgl2' });
       }

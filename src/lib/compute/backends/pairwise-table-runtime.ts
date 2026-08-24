@@ -1,23 +1,18 @@
 // Browser-only: requires Vite ?raw imports for WGSL/GLSL shader sources.
 import pairwiseTableWebGpuShaderSource from '$lib/compute/kernels/pairwise-table/webgpu.wgsl?raw';
-import pairwiseTableWebGl2FragmentSource from '$lib/compute/kernels/pairwise-table/webgl2.vert?raw';
+import pairwiseTableWebGl2TfVertexSource from '$lib/compute/kernels/pairwise-table/webgl2-tf.vert?raw';
 import type { PreparedDataset } from '$lib/domain/dataset';
 import {
 	AZIMUTH_CELL_COUNT,
 	buildModeDenseIndexTable,
 } from '$lib/domain/topology';
 import {
-	composeWebGl2FragmentShaderSource,
 	composeWebGl2ShaderSourceWithVersion,
 	createWebGl2FloatTexture2D,
-	createWebGl2FramebufferForTexture,
-	createWebGl2FullscreenQuadBuffer,
 	createWebGl2Program,
-	createWebGl2Texture2D,
-	createWebGl2VertexArray,
 	ensureWebGl2FloatRenderTargets,
-	readBackWebGl2Float32TextureRG,
-	WEBGL2_FULLSCREEN_VERTEX_SHADER_SOURCE,
+	readBackWebGl2Float32Buffer,
+	stripWebGl2VersionDirective,
 } from '$lib/compute/webgl2/pass-utils';
 import { PAIRWISE_TABLE_WEBGPU_WORKGROUP_SIZE } from '$lib/compute/shared';
 
@@ -142,19 +137,32 @@ export function disposePairwiseTableWebGpu(_prepared: PreparedPairwiseTable): vo
 	(_prepared.pipeline as { destroy?: () => void }).destroy?.();
 }
 
+const TF_MINIMAL_FRAGMENT = `#version 300 es\nprecision highp float;\nvoid main() { discard; }`;
+
 // ── WebGL2 prepare/run pattern ──────────────────────────────────────────────
 
 export interface PreparedPairwiseTableWebGl2 {
-	readonly _brand?: 'pairwise-table-webgl2';
+	readonly program: WebGLProgram;
+	readonly cityLonLatLocation: WebGLUniformLocation;
+	readonly uniformsLocation: WebGLUniformLocation;
 }
 
-export function preparePairwiseTableWebGl2(_gl: WebGL2RenderingContext): PreparedPairwiseTableWebGl2 {
-	return {};
+export function preparePairwiseTableWebGl2(gl: WebGL2RenderingContext): PreparedPairwiseTableWebGl2 {
+	const program = createWebGl2Program(
+		gl,
+		composeWebGl2ShaderSourceWithVersion(stripWebGl2VersionDirective(pairwiseTableWebGl2TfVertexSource)),
+		TF_MINIMAL_FRAGMENT,
+		['outPair'],
+	);
+	const cityLonLatLocation = gl.getUniformLocation(program, 'u_cityLonLat');
+	const uniformsLocation = gl.getUniformLocation(program, 'u_uniforms');
+	if (!cityLonLatLocation || !uniformsLocation) throw new Error('WebGL2: missing pairwise-table TF uniforms');
+	return { program, cityLonLatLocation, uniformsLocation };
 }
 
 export function runPairwiseTableWebGl2(
 	gl: WebGL2RenderingContext,
-	_prepared: PreparedPairwiseTableWebGl2,
+	prepared: PreparedPairwiseTableWebGl2,
 	preparedDataset: PreparedDataset,
 ): PairwiseTablePayload {
 	ensureWebGl2FloatRenderTargets(gl);
@@ -168,58 +176,52 @@ export function runPairwiseTableWebGl2(
 	}
 	const cityLonLatTexture = createWebGl2FloatTexture2D(gl, gl.RGBA32F, gl.RGBA, cityCount, 1, cityLonLat);
 
-	const pairTexture = createWebGl2Texture2D(gl, gl.RG32F, cityCount, cityCount, gl.RG, gl.FLOAT, null as unknown as Float32Array);
-	const pairFramebuffer = createWebGl2FramebufferForTexture(gl, pairTexture);
-	const program = createWebGl2Program(
-		gl,
-		composeWebGl2ShaderSourceWithVersion(WEBGL2_FULLSCREEN_VERTEX_SHADER_SOURCE),
-		composeWebGl2FragmentShaderSource(pairwiseTableWebGl2FragmentSource),
-	);
-	const quadBuffer = createWebGl2FullscreenQuadBuffer(gl);
-	const vertexArray = createWebGl2VertexArray(gl);
+	// TF-based pairwise table: writes to a buffer (not FBO texture) — avoids the
+	// 190 MB cityCount×cityCount RGBA32F texture that causes context loss on iGPU.
+	const outputBuffer = gl.createBuffer();
+	if (!outputBuffer) throw new Error('WebGL2: failed to create pairwise table buffer');
+	gl.bindBuffer(gl.ARRAY_BUFFER, outputBuffer);
+	gl.bufferData(gl.ARRAY_BUFFER, pairCount * 8, gl.STATIC_DRAW);
+	gl.bindBuffer(gl.ARRAY_BUFFER, null);
 
-	gl.useProgram(program);
-	const loc = {
-		u_uniforms: gl.getUniformLocation(program, 'u_uniforms'),
-		u_cityLonLat: gl.getUniformLocation(program, 'u_cityLonLat'),
-	};
-	if (!loc.u_uniforms || !loc.u_cityLonLat) throw new Error('WebGL2: missing pairwise-table uniforms');
-	gl.uniform4f(loc.u_uniforms, cityCount, AZIMUTH_CELL_COUNT, cityCount, 0);
+	const transformFeedback = gl.createTransformFeedback();
+	if (!transformFeedback) throw new Error('WebGL2: failed to create pairwise TF');
+	gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, transformFeedback);
+	gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, outputBuffer);
+	gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null);
+
+	gl.bindVertexArray(null);
+	gl.useProgram(prepared.program);
+	gl.uniform4f(prepared.uniformsLocation, cityCount, AZIMUTH_CELL_COUNT, 0, 0);
 	gl.activeTexture(gl.TEXTURE0);
 	gl.bindTexture(gl.TEXTURE_2D, cityLonLatTexture);
-	gl.uniform1i(loc.u_cityLonLat, 0);
-	gl.bindFramebuffer(gl.FRAMEBUFFER, pairFramebuffer);
-	gl.viewport(0, 0, cityCount, cityCount);
-	gl.bindVertexArray(vertexArray);
-	gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
-	gl.enableVertexAttribArray(0);
-	gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-	gl.drawArrays(gl.TRIANGLES, 0, 6);
-	gl.bindVertexArray(null);
-	gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+	gl.uniform1i(prepared.cityLonLatLocation, 0);
 
-	const pairData = readBackWebGl2Float32TextureRG(gl, pairFramebuffer, 0, cityCount, cityCount);
+	gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, transformFeedback);
+	gl.enable(gl.RASTERIZER_DISCARD);
+	gl.beginTransformFeedback(gl.POINTS);
+	gl.drawArrays(gl.POINTS, 0, pairCount);
+	gl.endTransformFeedback();
+	gl.disable(gl.RASTERIZER_DISCARD);
+	gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null);
+
+	const pairData = readBackWebGl2Float32Buffer(gl, gl.ARRAY_BUFFER, outputBuffer, pairCount * 2);
 	const azimuthBits = new Uint32Array(pairCount);
 	const distanceRadians = new Float32Array(pairCount);
 	for (let pairIndex = 0; pairIndex < pairCount; pairIndex += 1) {
-		const originIndex = Math.floor(pairIndex / cityCount);
-		const destinationIndex = pairIndex % cityCount;
-		const texelIndex = originIndex * cityCount + destinationIndex;
-		distanceRadians[pairIndex] = pairData[texelIndex * 2] ?? 0;
-		azimuthBits[pairIndex] = Math.round(pairData[texelIndex * 2 + 1] ?? 0);
+		azimuthBits[pairIndex] = Math.round(pairData[pairIndex * 2 + 1] ?? 0);
+		distanceRadians[pairIndex] = pairData[pairIndex * 2] ?? 0;
 	}
 
-	gl.deleteTexture(pairTexture);
+	gl.deleteBuffer(outputBuffer);
 	gl.deleteTexture(cityLonLatTexture);
-	gl.deleteFramebuffer(pairFramebuffer);
-	gl.deleteProgram(program);
-	gl.deleteBuffer(quadBuffer);
-	gl.deleteVertexArray(vertexArray);
+	gl.deleteTransformFeedback(transformFeedback);
+	gl.deleteProgram(prepared.program);
 
 	return { azimuthBits, distanceRadians };
 }
 
-export function disposePairwiseTableWebGl2(_prepared: PreparedPairwiseTableWebGl2): void {
+export function disposePairwiseTableWebGl2(prepared: PreparedPairwiseTableWebGl2): void {
 	// WebGL2 resources are released inside run(); nothing persistent to dispose.
 }
 
