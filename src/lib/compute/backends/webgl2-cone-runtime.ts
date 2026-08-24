@@ -205,16 +205,6 @@ interface WebGl2ConeIntersectionsResources {
 	neighborLimit: number;
 }
 
-interface WebGl2FusedConesAnnualResources {
-	readonly texture: WebGLTexture;
-	readonly outputBuffer?: WebGLBuffer;
-	readonly framebuffer?: WebGLFramebuffer;
-	readonly textureWidth: number;
-	readonly textureHeight: number;
-	/** Persistent annual target: reused across dispatches, never GL-deleted by releaseFusedCones. */
-	readonly persistent?: boolean;
-}
-
 // ─────────────────────────────────────────────────────────────────────────────
 	// Final cones resources
 // ─────────────────────────────────────────────────────────────────────────────
@@ -242,9 +232,8 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 	private intersectionsResources: WebGl2ConeIntersectionsResources | null = null;
 	private combinedRawFinalResources: WebGl2CombinedRawFinalResources | null = null;
 	private staticTownPrecompute: StaticTownPrecompute | null = null;
-	private readonly fusedAnnualResources = new Set<WebGl2FusedConesAnnualResources>();
-	private fusedHandleToResources = new WeakMap<WebGLTexture, WebGl2FusedConesAnnualResources>();
 	private readonly tracker = new WebGl2ResourceTracker();
+	private readonly readbackHandleMap = new WeakMap<WebGLTexture, { outputBuffer: WebGLBuffer; textureWidth: number; textureHeight: number }>();
 
 	constructor(
 		private readonly engine: AbstractEngine,
@@ -794,16 +783,12 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		}
 		gl.bindTexture(gl.TEXTURE_2D, null);
 
-		const annual: WebGl2FusedConesAnnualResources = { texture: inter.fusedTexture, outputBuffer: inter.outputBuffer, textureWidth: inter.fusedTextureWidth, textureHeight: inter.fusedTextureHeight, persistent: true };
-		// La cible est persistante : un seul objet annual par texture (pas de croissance par année).
-		let alreadyTracked = false;
-		for (const existing of this.fusedAnnualResources) {
-			if (existing.texture === inter.fusedTexture) { alreadyTracked = true; break; }
-		}
-		if (!alreadyTracked) this.fusedAnnualResources.add(annual);
-		this.fusedHandleToResources.set(inter.fusedTexture, annual);
-
 		if (!isReadback) {
+			this.readbackHandleMap.set(inter.fusedTexture, {
+				outputBuffer: inter.outputBuffer,
+				textureWidth: inter.fusedTextureWidth,
+				textureHeight: inter.fusedTextureHeight,
+			});
 			return {
 				kind: 'native',
 				cityCount,
@@ -826,49 +811,18 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		};
 	}
 
-	releaseFusedCones(fusedCones: NativeConeRimHandle): void {
-		if (!('dataBuffer' in fusedCones) && fusedCones !== null) {
-			const annual = this.fusedHandleToResources.get(fusedCones as WebGLTexture);
-			if (annual) {
-				// Cible persistante : on dé-référence seulement — la texture/FBO est réutilisée
-				// par les dispatchs suivants et libérée par disposeConeIntersections().
-				this.fusedHandleToResources.delete(fusedCones as WebGLTexture);
-				this.fusedAnnualResources.delete(annual);
-			}
-		}
-	}
-
 	async readbackFusedCones(handle: NativeConeRimHandle, cityCount: number, azimuthSampleCount: number): Promise<Float32Array> {
-		if ('dataBuffer' in handle) {
+		if (!(handle instanceof WebGLTexture)) {
 			throw new Error('readbackFusedCones: handle is not a WebGL2 native handle');
 		}
-		const annual = this.fusedHandleToResources.get(handle as WebGLTexture);
-		if (!annual) {
-			throw new Error('readbackFusedCones: no resources found for handle');
+		const meta = this.readbackHandleMap.get(handle);
+		if (!meta) {
+			throw new Error('readbackFusedCones: no output buffer found for handle');
 		}
 		const gl = this.gl;
 		const rayCount = cityCount * azimuthSampleCount;
-
-		if (annual.outputBuffer) {
-			const allData = readBackWebGl2Float32Buffer(gl, gl.ARRAY_BUFFER, annual.outputBuffer, rayCount * 4);
-			return rayCount * 4 <= allData.length ? allData.slice(0, rayCount * 4) : allData;
-		}
-
-		if (!annual.framebuffer) {
-			throw new Error('readbackFusedCones: no output buffer or framebuffer available');
-		}
-		const allData = readBackWebGl2Float32Texture(gl, annual.framebuffer, 0, annual.textureWidth, annual.textureHeight);
+		const allData = readBackWebGl2Float32Buffer(gl, gl.ARRAY_BUFFER, meta.outputBuffer, rayCount * 4);
 		return rayCount * 4 <= allData.length ? allData.slice(0, rayCount * 4) : allData;
-	}
-
-	private disposeFusedAnnualResources(): void {
-		const gl = this.gl;
-		for (const annual of this.fusedAnnualResources) {
-			gl.deleteTexture(annual.texture);
-			if (annual.outputBuffer) gl.deleteBuffer(annual.outputBuffer);
-		}
-		this.fusedAnnualResources.clear();
-		this.fusedHandleToResources = new WeakMap();
 	}
 
 	// ═════════════════════════════════════════════════════════════════════════
@@ -946,11 +900,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		if (fusedNative) {
 			const handle = (fusedCones as ConeGpuFusedConesNativeOutput).fusedCones;
 			if (handle instanceof WebGLTexture) return handle;
-			if ('dataBuffer' in handle) {
-				const annual = this.fusedHandleToResources.get(handle.dataBuffer as unknown as WebGLTexture);
-				if (annual) return annual.texture;
-			}
-			throw new Error('Final cones WebGL2 needs a native fused-cones texture handle');
+			throw new Error('Final cones WebGL2 needs a WebGLTexture fused-cones handle');
 		}
 
 		const sharedRawCones = (!fusedCones) && this.rawConesResources
@@ -1103,7 +1053,6 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 
 	dispose(): void {
 		console.log(`[GL2-TRACK] dispose() start — ${this.tracker.summary()}`);
-		this.disposeFusedAnnualResources();
 		this.disposeRawCones();
 		this.disposeConeIntersections();
 		this.disposeFinalCones();

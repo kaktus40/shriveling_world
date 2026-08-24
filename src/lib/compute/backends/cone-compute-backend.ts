@@ -70,9 +70,9 @@ export interface ConeIntersectionDispatchOptions {
 
 export type ComputeOutputMode = 'native' | 'readback';
 
-	export interface ConeGpuEngine {
-		readonly profile: 'webgpu' | 'webgl2';
-		setStaticTownPrecompute(staticTown: StaticTownPrecompute): Promise<void>;
+export interface ConeGpuEngine {
+	readonly profile: 'webgpu' | 'webgl2';
+	setStaticTownPrecompute(staticTown: StaticTownPrecompute): Promise<void>;
 
 	// ── Raw cones (GPU resident buffer shared by later stages) ────────────────
 	computeStaticTown(
@@ -120,8 +120,7 @@ export type ComputeOutputMode = 'native' | 'readback';
 
 	/**
 	 * Computes pass A (alpha + raw rim) and pass B (cone intersections) into a
-	 * fused vec4 per ray (xyz = rim ECEF, w = tCone). Each call allocates a
-	 * fresh GPU object (native mode) so annualized caches can hold one per year.
+	 * fused vec4 per ray (xyz = rim ECEF, w = tCone).
 	 */
 	dispatchFusedCones(
 		staticTown: StaticTownPrecompute,
@@ -136,14 +135,9 @@ export type ComputeOutputMode = 'native' | 'readback';
 		},
 	): Promise<ConeGpuFusedConesOutput>;
 
-	/** Releases a GPU object previously returned in native mode by dispatchFusedCones. */
-	releaseFusedCones(fusedCones: NativeConeRimHandle): void;
-
 	/**
 	 * Reads back fused-cones data from a GPU-resident native handle.
-	 * Use this after dispatching in native mode when you need the Float32Array
-	 * for parity comparison, without having paid the readback cost in the
-	 * dispatch timing.
+	 * Used for parity comparison in benchmark:parity.
 	 */
 	readbackFusedCones(handle: NativeConeRimHandle, cityCount: number, azimuthSampleCount: number): Promise<Float32Array>;
 

@@ -160,8 +160,6 @@ export async function computeConeYear(
 		gpuTimings.fusedConesGpuMs = Math.round(fusedOutput.gpuTimingsMs);
 	} else {
 		gpuTimings.fusedConesGpuMs = Math.round((await measureGpuTime(async () => {
-			// Le re-dispatch de timing réutilise la même cible annuelle persistante : aucune
-			// ressource à libérer (le release d'une cible persistante corrompt le run suivant).
 			return await dispatchFused();
 		})).gpuMs);
 	}
@@ -200,10 +198,6 @@ export async function computeConeYear(
 	} else {
 		gpuTimings.finalConesGpuMs = Math.round((await measureGpuTime(() => dispatchFinal())).gpuMs);
 	}
-
-	// NOTE : aucune libération de la sortie fused native ici — les deux backends exposent une
-	// CIBLE ANNUELLE PERSISTANTE (webgl2 : texture/FBO réutilisés ; webgpu : storage buffer réutilisé).
-	// Libérer cette ressource partagée corrompt l'année suivante (cf. §30 « no resources found »).
 
 	return { timings, gpuTimings, fusedConesData, finalOutput, dynamicTown, yearIndex };
 }

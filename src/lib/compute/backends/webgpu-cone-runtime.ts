@@ -117,10 +117,6 @@ interface WebGpuConeIntersectionsResources {
 	neighborLimit: number;
 }
 
-interface WebGpuFusedConesAnnualResources {
-	readonly outputFusedConesStorage: StorageBuffer;
-}
-
 interface WebGpuCombinedRawFinalResources {
 	readonly computeShader: ComputeShader;
 	readonly fusedStorage: StorageBuffer;
@@ -142,8 +138,6 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 	private rawConesResources: WebGpuRawConesResources | null = null;
 	private intersectionsResources: WebGpuConeIntersectionsResources | null = null;
 	private combinedResources: WebGpuCombinedRawFinalResources | null = null;
-	private readonly fusedAnnualResources = new Set<WebGpuFusedConesAnnualResources>();
-	private fusedHandleToResources = new WeakMap<DataBuffer, WebGpuFusedConesAnnualResources>();
 	private staticTownPrecompute: StaticTownPrecompute | null = null;
 	private readonly tracker = new WebGpuResourceTracker();
 
@@ -246,7 +240,6 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 		this.disposeRawCones();
 		this.disposeConeIntersections();
 		this.disposeFinalCones();
-		this.disposeFusedAnnualResources();
 		for (const shader of this.pipelineCache.values()) {
 			(shader as { dispose?: () => void }).dispose?.();
 		}
@@ -631,24 +624,21 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 		}
 
 		if (isNativeMode) {
-			const annual: WebGpuFusedConesAnnualResources = { outputFusedConesStorage: outputStorage };
-			this.fusedAnnualResources.add(annual);
-			const dataBuffer = outputStorage.getBuffer();
-			this.fusedHandleToResources.set(dataBuffer, annual);
-			const handle: NativeConeRimHandle = {
+			const handle: NativeConeRimHandle & { readonly storageBuffer?: StorageBuffer } = {
 				kind: 'native',
-				dataBuffer,
+				dataBuffer: outputStorage.getBuffer(),
 				vertexCount: rayCount * 4,
+				storageBuffer: outputStorage,
 			};
 			return {
 				kind: 'native',
 				cityCount,
 				azimuthSampleCount: raw.azimuthSampleCount,
-			coneLengthMeters,
-			attenuationRadians: attenuationRadians ?? 0.2617993878,
-			fusedCones: handle,
-			gpuTimingsMs: this.sumGpuTimingMs(rawCs, interCs),
-		};
+				coneLengthMeters,
+				attenuationRadians: attenuationRadians ?? 0.2617993878,
+				fusedCones: handle,
+				gpuTimingsMs: this.sumGpuTimingMs(rawCs, interCs),
+			};
 		}
 
 		const ciseledByteLength = computeCiseledConeBufferByteLength(cityCount, raw.azimuthSampleCount);
@@ -665,37 +655,18 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 		};
 	}
 
-	releaseFusedCones(fusedCones: NativeConeRimHandle): void {
-		if ('dataBuffer' in fusedCones) {
-			const annual = this.fusedHandleToResources.get(fusedCones.dataBuffer);
-			if (annual) {
-				annual.outputFusedConesStorage.dispose();
-				this.fusedHandleToResources.delete(fusedCones.dataBuffer);
-				this.fusedAnnualResources.delete(annual);
-			}
-		}
-	}
-
 	async readbackFusedCones(handle: NativeConeRimHandle, cityCount: number, azimuthSampleCount: number): Promise<Float32Array> {
 		if (!('dataBuffer' in handle)) {
 			throw new Error('readbackFusedCones: handle is not a WebGPU native handle');
 		}
-		const annual = this.fusedHandleToResources.get(handle.dataBuffer);
-		if (!annual) {
-			throw new Error('readbackFusedCones: no resources found for handle');
+		const storageBuffer = (handle as NativeConeRimHandle & { readonly storageBuffer?: StorageBuffer }).storageBuffer;
+		if (!storageBuffer) {
+			throw new Error('readbackFusedCones: no storage buffer found on handle');
 		}
 		const rayCount = cityCount * azimuthSampleCount;
 		const byteLength = rayCount * 4 * Float32Array.BYTES_PER_ELEMENT;
-		const data = await this.readStorageBuffer(annual.outputFusedConesStorage, byteLength);
+		const data = await this.readStorageBuffer(storageBuffer, byteLength);
 		return new Float32Array(data, 0, rayCount * 4);
-	}
-
-	private disposeFusedAnnualResources(): void {
-		for (const annual of this.fusedAnnualResources) {
-			annual.outputFusedConesStorage.dispose();
-		}
-		this.fusedAnnualResources.clear();
-		this.fusedHandleToResources = new WeakMap();
 	}
 
 	// ═════════════════════════════════════════════════════════════════════════
@@ -813,11 +784,8 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 		const fusedNative = !!fusedCones && typeof fusedCones === 'object' && 'kind' in fusedCones && fusedCones.kind === 'native';
 		const fusedStorage = fusedNative
 			? (() => {
-				const handle = (fusedCones as ConeGpuFusedConesNativeOutput).fusedCones;
-				if ('dataBuffer' in handle) {
-					const annual = this.fusedHandleToResources.get(handle.dataBuffer);
-					if (annual) return annual.outputFusedConesStorage;
-				}
+				const handle = (fusedCones as ConeGpuFusedConesNativeOutput).fusedCones as NativeConeRimHandle & { readonly storageBuffer?: StorageBuffer };
+				if (handle.storageBuffer) return handle.storageBuffer;
 				throw new Error('Final cones WebGPU needs a native fused-cones storage handle');
 			})()
 			: r.fusedStorage;
@@ -906,7 +874,6 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 		this.disposeRawCones();
 		this.disposeConeIntersections();
 		this.disposeFinalCones();
-		this.disposeFusedAnnualResources();
 	}
 
 	private disposeRawCones(): void {
