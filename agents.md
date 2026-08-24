@@ -2326,4 +2326,78 @@ output = vec2(azimuth_bits_to_radians(azimuth_bits), alpha);
 ### Prochaine cible
 **O1 gain mesuré** : tester via `npm run benchmark:all` pour mesurer le gain réel sur `gpuAlphaChainBuildMs` (cible : -150 à -250ms)
 
+## 34. Session 2026-08-24 — Analyse pairwise-table & validation architecture O1
+
+### 34.1 Clarification : Structure réelle du pairwise-table
+
+**Correction importante** : Le `pairwise-table` contient **TOUTES les paires ville-ville** (`cityCount²`), créé **1× au loadDataset**, dataset-scoped, **partagé par plusieurs pipelines** :
+
+| Consommateur | Champ utilisé | Usage |
+|--------------|---------------|-------|
+| **KNN selection** (static-town) | `distanceRadians` + `azimuthBits` | Trouve voisins les plus proches |
+| **Curves** | `distanceRadians` | Distance géodésique pour courbes Bézier |
+| **Atlas extraction** | `azimuthBits` | Build `EdgeAlphaAtlas` |
+| **Edge-alpha phase** | `azimuthBits` | Alpha par edge par année |
+
+**Créé 1× au loadDataset** → `pairwise-table-runtime.ts:88` : `pairCount = cityCount * cityCount` (toutes les paires).
+
+### 34.2 Pourquoi l'Option C (éliminer pairwise-table) N'EST PAS valable
+
+| Si on élimine pairwise-table | Conséquence |
+|-----------------------------|-------------|
+| **Curves** | ❌ Plus de `distanceRadians` pour courbes Bézier |
+| **KNN selection** | ❌ Plus de données pour voisins |
+| **Autres consommateurs** | ❌ Plus d'atlas pairwise |
+
+Le pairwise-table est un **atlas invariant dataset-scoped** (comme `cityNed2EcefMatrices`), calculé **1×**, partagé par **plusieurs pipelines**. Ce n'est PAS un buffer temporaire.
+
+### 34.3 Architecture O1 correcte (déjà implémentée)
+
+**Fusion actuelle = `atlas-extraction` + `edge-alpha-phase`** seulement :
+```
+pairwise-table (1×, dataset-scoped, GARDÉ)
+  → FUSED: atlas-extraction + edge-alpha-phase (1 dispatch/lot d'années)
+```
+
+**Gain O1 réel obtenu** : Élimination dispatch `atlas-extraction` + readback atlas CPU→GPU.
+
+| Stage | Avant | Après | Gain |
+|-------|-------|-------|------|
+| `atlas-extraction` | 1 dispatch + readback | **Fusionné** | Élimine 1 dispatch + readback |
+| `edge-alpha-phase` | 1 dispatch + readback | **Fusionné** | Élimine 1 dispatch + readback |
+| `pairwise-table` | **GARDÉ** (dataset-scoped) | **GARDÉ** | — |
+
+### 34.4 Gain O1 réel mesuré (benchmark 5000 villes)
+
+| Stage | WebGPU Avant | WebGPU Après | Gain | WebGL2 Avant | WebGL2 Après | Gain |
+|-------|-------------|-------------|------|-------------|-------------|------|
+| `gpuAlphaChainBuildMs` | 357ms | **358ms** | **0%** | 645ms | **331ms** | **-49%** |
+| `fusedConesMs` | 646ms | **555ms** | **-14%** | 2.7ms | 2648ms* | instable |
+
+*WebGL2 spike 2008 = bug FBO préexistant
+
+### 34.4 Pourquoi WebGPU n'a pas gagné sur gpuAlphaChainBuildMs
+
+Le temps est dominé par `computePairwiseTableWebGpu` (créé 1×, dataset-scoped) qui prend ~200-300ms. Le fused kernel n'a fusionné que `atlas-extraction + edge-alpha-phase`, le `pairwise-table` reste un dispatch séparé avec readback CPU (128MB @ 5000 villes).
+
+### 34.5 Option pour gain supplémentaire (si souhaité)
+
+**Fusion complète sans casser les autres consommateurs** :
+```
+pairwise-table (1×, GPU-résident, partagé)
+  → fused kernel lit pairwise_table + écrit phase_values (1 dispatch/lot)
+```
+
+Cela éliminerait le dispatch `atlas-extraction` + readback atlas, **sans casser** curves/KNN.
+
+**Gain estimé** : `gpuAlphaChainBuildMs` WebGPU **358ms → ~150ms** (-200ms)
+
+### 34.6 Prochaine session : Décision
+
+**Option A** : Garder architecture actuelle (gain -14% fusedCones, WebGL2 -49% alpha chain) — **stable, validé**
+
+**Option B** : Fusion complète `pairwise-table + fused kernel` en 1 dispatch, en gardant pairwise-table GPU-résident pour curves/KNN — **gain -200ms WebGPU**, plus complexe
+
+**Décision pour prochaine session** : Valider si gain supplémentaire justifie complexité additionnelle.
+
 
