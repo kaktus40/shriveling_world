@@ -1902,3 +1902,30 @@ Cela garantit une fraîche création de moteur Babylon + shaders compilés pour 
 
 **Commit** : `7abf800c fix(viewport): dispose both profile engines from registry on switch`
 
+### 31.12 Alpha phase WebGL2 — retour à Transform Feedback (2026-08-24)
+
+**Contexte** : le calcul d’alpha par rayon de ville (`edge-alpha-phase`) était implémenté en FBO sur WebGL2 : fullscreen quad + texture RG32F + readback `readBackWebGl2Float32TextureRG`. Sur iGPU/dGPU, cela générait des `texImage2D: width or height out of range` et des `CONTEXT_LOST_WEBGL` dès 4000+ villes.
+
+**Décision** : revenir à **Transform Feedback** pour ce noyau uniquement. Les noyaux **raw-cones** et **fused-cones** restent en FBO (leurs shaders écrivent déjà dans des textures RGBA32F + TF pour la géométrie finale).
+
+**Implémentation** :
+- Nouveau shader vertex TF : `src/lib/compute/kernels/edge-alpha-phase/webgl2-tf.vert`
+  - Utilise `gl_VertexID` pour itérer `yearIndex × totalEdges`
+  - Déclare `out vec4 outPhase`
+  - Supprime le fragment shader (remplacé par un dummy minimal)
+- `runEdgeAlphaPhaseWebGl2` dans `edge-alpha-phase-runtime.ts` :
+  - Crée un buffer TF de sortie (`totalEdges × yearCount × 4 × sizeof(float)`)
+  - Crée un VAO + dummy buffer pour alimenter `gl_VertexID`
+  - Lie le buffer via `bindBufferBase(TRANSFORM_FEEDBACK_BUFFER, 0, outputBuffer)`
+  - Dessine avec `beginTransformFeedback(POINTS)` / `endTransformFeedback()`
+  - Readback via `readBackWebGl2Float32Buffer` (plus de FBO ni de `readBackWebGl2Float32TextureRG`)
+  - Extrait `azimuth` et `alpha` depuis les 2 premiers floats du vec4 TF
+
+**Avantages** :
+- Plus de limite `MAX_TEXTURE_SIZE` sur la sortie alpha
+- Pas de création/destruction de FBO par tile
+- Readback buffer direct, pas de conversion texture→buffer
+- Cohérent avec l’approche TF déjà utilisée pour raw/fused cones
+
+**WebGPU** : inchangé (compute shaders + storage buffers), déjà hors FBO.
+
