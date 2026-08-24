@@ -2173,4 +2173,95 @@ Le fix de layout matriciel a éliminé **85% des mismatches**. Les valeurs astro
 **Les benchmarks fonctionnent** ✅ — Architecture T15 validée, correction WebGL2 validée, manifest-driven bindings validés.
 **Prochaine cible** : **O1 fusion kernel WebGPU** pour ramener fusedCones de 646ms → ~100ms.
 
+## 32. Session 2026-08-24 — O1 Fusion Kernel (edge-alpha phase) + city_lon_lat removal
+
+### 32.1 Contexte : O1 cible l'edge-alpha phase (atlas α), PAS fused-cones
+
+**Correction importante** : O1 ne fusionne PAS fused-cones (intersection). O1 fusionne **toute la chaîne edge-alpha** qui alimente fused-cones :
+
+```
+pairwise-table (1 dispatch, dataset-scoped, déjà fait)
+  → atlas-extraction + edge-alpha-phase (FUSIONNÉS en 1 dispatch par lot d'années)
+```
+
+**Sortie** : `GpuResidentAlphaChain` = `phaseBuffer` (azimuth_rad + alpha par edge×année) + `edgePairIndexesBuffer` — **identique** à ce que consomme `dispatchFusedCones`. Fused-cones **inchangé**.
+
+### 32.2 L'azimuth est déjà dans pairwise-table — pas de recalcul
+
+Le `pairwise-table` GPU (créé 1× au loadDataset) contient déjà `azimuthBits` pour **toutes** les paires ville-ville. Le kernel fused lit cet azimuth au lieu de le recalculer.
+
+**Architecture fusionnée** (1 dispatch par lot d'années) :
+
+| Entrée (déjà résidente GPU) | Binding | Contenu |
+|---|---|---|
+| `pairwise_table` | 0 | `azimuthBits` + `distanceRadians` pour TOUTES les paires |
+| `edge_pair_indexes` | 1 | `origin * cityCount + dest` par edge |
+| `mode_dense_indexes` | 2 | Dense mode index par edge |
+| `records` | 2 | `[dest, modeDenseIndex, yearsPacked]` × totalEdges |
+| `mode_alpha_table` | 3 | `yearCount × denseModeCount` |
+| `years` | 4 | Liste années (ex: `[2000, 2004, 2008]`) |
+| `uniforms` | 5 | `(yearCount, totalEdges, denseModeCount, terrestrialModeBits)` |
+
+**Logique par thread** (1 thread = 1 edge × 1 année du lot) :
+```wgsl
+// 1. Read azimuthBits from pairwise table
+let pair = edge_pair_indexes[edge_index];
+let azimuth_bits = pairwise_table[pair].azimuthBits;  // DÉJÀ CALCULÉ
+
+// 2. Year filter from records
+let years_packed = records[edge_index * 3 + 2];
+let year = years[year_index];
+if (year < unpack_begin(years_packed) || year > unpack_end(years_packed)) {
+  output = vec2(0, -1); return;
+}
+
+// 3. Terrestrial check
+let dense_mode = mode_dense_indexes[edge_index];
+if (((terrestrial_mode_bits >> dense_mode) & 1u) == 0u) {
+  output = vec2(0, -1); return;
+}
+
+// 4. Alpha lookup
+let alpha = mode_alpha_table[year_index * denseModeCount + dense_mode];
+
+// 5. Output: azimuth (depuis pairwise) + alpha
+output = vec2(azimuth_bits_to_radians(azimuth_bits), alpha);
+```
+
+**Gain** : Élimine dispatch `atlas-extraction` + readback atlas CPU → GPU. Garde `pairwise-table` (déjà optimal).
+
+### 32.3 WebGL2 : même architecture, même fusion
+
+| Stage | WebGPU | WebGL2 |
+|---|---|---|
+| `pairwise-table` | Compute shader → buffer | TF → buffer |
+| `atlas-extraction` | Compute shader → buffer | TF vertex shader → buffer |
+| `edge-alpha-phase` | Compute shader → buffer | TF vertex shader → buffer |
+
+**Fusion possible pour les deux** : 1 dispatch fusionné lit `pairwise_table` + écrit `phase_values`.
+
+### 32.4 city_lon_lat — suppression après static town
+
+**Problème** : `city_lon_lat` (lon/lat en radians) n'est utilisé que pour créer `cityNed2EcefMatrices`. Après `setStaticTownPrecompute()`, il reste en mémoire GPU.
+
+**Solution** : Détruire `city_lon_lat` après `setStaticTownPrecompute()` (dans `computeStaticTownPrecomputeWithWebGpu` / `WithWebGl2`). Les positions ECEF sont déjà dans `cityNed2EcefMatrices` (colonne 3 = Summit).
+
+**TODO** : Ajouter `city_lon_lat.destroy()` dans `static-town-runtime.ts` après upload des matrices.
+
+### 32.5 Précision : ce qu'on fusionne = edge-alpha phase (⑤), PAS fused-cones
+
+| Pipeline | Ce qu'on fusionne (O1) | Ce qui reste inchangé |
+|---|---|---|
+| `pairwise-table` | 1 dispatch (dataset-scoped) | ✅ |
+| `atlas-extraction` + `edge-alpha-phase` | **1 dispatch fusionné par lot** | ❌ |
+| `fused-cones` (intersection) | — | ✅ (consomme `GpuResidentAlphaChain`) |
+| `final-cones` (projection) | — | ✅ |
+
+### 32.6 Prochaine étape O1
+
+1. **Kernel WebGPU** : `edge-alpha-phase/webgpu.wgsl` entry point `main_fused` (lit `pairwise_table`, écrit `phase_values`)
+2. **Runtime** : `runEdgeAlphaPhaseWebGpuFused(device, pairwiseTable, lotYears)` dans `edge-alpha-phase-runtime.ts`
+3. **Pipeline** : `gpu-alpha-pipeline.ts` appelle fused au lieu de `runPairwiseAndExtractAtlasWebGpu` + `runEdgeAlphaPhaseWebGpu`
+4. **WebGL2** : Même fusion via TF vertex shader dans `edge-alpha-phase-runtime.ts`
+
 
