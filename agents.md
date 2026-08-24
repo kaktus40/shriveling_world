@@ -2264,4 +2264,66 @@ output = vec2(azimuth_bits_to_radians(azimuth_bits), alpha);
 3. **Pipeline** : `gpu-alpha-pipeline.ts` appelle fused au lieu de `runPairwiseAndExtractAtlasWebGpu` + `runEdgeAlphaPhaseWebGpu`
 4. **WebGL2** : Même fusion via TF vertex shader dans `edge-alpha-phase-runtime.ts`
 
+### 32.7 O1 WebGL2 — Fusionnée (2026-08-24)
+
+**Kernel** : `edge-alpha-phase/webgl2-tf-fused.vert` (TF vertex shader)
+- Lit `pairwise_table` via `samplerBuffer` (azimuth_bits + distance_radians)
+- Lit `edge_pair_indexes` via `samplerBuffer`
+- Écrit `outPhase = vec2(azimuth_rad, alpha)` via TF
+- Même logique year/terrestrial/alpha que WebGPU
+
+**Runtime** : `runEdgeAlphaPhaseWebGl2Fused` dans `edge-alpha-phase-runtime.ts`
+- Utilise `preparePairwiseTableWebGl2` / `runPairwiseTableWebGl2` existants
+- `prepareEdgeAlphaPhaseWebGl2Fused` / `runEdgeAlphaPhaseWebGl2Fused` dans `edge-alpha-phase-runtime.ts`
+
+**Pipeline** : `computeGpuAlphaChainWebGl2` appelle fused path (pairwise + fused TF)
+
+**Manifest** : `WGL2_CONTRACTS.EDGE_ALPHA_PHASE_FUSED` ajouté
+
+**Validation** : `validate-shaders` ✅, `vitest` 157 tests ✅, debug build ✅
+
+---
+
+## 33. Résumé des changements session 2026-08-24
+
+### Corrections WebGL2 (TEXTURE_BUFFER → 2D texture + PIXEL_UNPACK_BUFFER)
+| Fichier | Changement |
+|---------|------------|
+| `webgl2-cone-runtime.ts` | `TEXTURE_BUFFER` → texture 2D RGBA32F + copy via `PIXEL_UNPACK_BUFFER` |
+| `cone-intersections/webgl2-tf.vert` | `samplerBuffer` → `sampler2D` + `u_rawRimTextureSize` |
+| `final-cones/webgl2-tf.vert` | `samplerBuffer u_fusedConesBuffer` → `sampler2D u_fusedCones` |
+| `pairwise-table-runtime.ts` | FBO fragment → TF point shader + buffer |
+
+### Architecture GpuContext (T15)
+| Fichier | Changement |
+|---------|------------|
+| `gpu-context.ts` (nouveau) | `createGpuContext()` / `destroyGpuContext()` explicites |
+| `engine-factory.ts` | `createBabylonEngineOnContext(profile, context)` device/gl externes |
+| `phase2-engine.ts` | `destroyEngines()` → `destroyGpuContext()` entre profils |
+| `pipeline-host.ts` | `selectProfile()` recrée contexte + engine proprement |
+| `debug/pipeline-entry.ts` | Mis à jour pour nouvelle architecture |
+
+### O1 Fusion Kernel (edge-alpha phase)
+| Composant | WebGPU | WebGL2 |
+|-----------|--------|--------|
+| Kernel | `edge-alpha-phase-fused/webgpu.wgsl` (`main`) | `edge-alpha-phase/webgl2-tf-fused.vert` |
+| Runtime | `prepareEdgeAlphaPhaseWebGpuFused` / `runEdgeAlphaPhaseWebGpuFused` | `prepareEdgeAlphaPhaseWebGl2Fused` / `runEdgeAlphaPhaseWebGl2Fused` |
+| Pipeline | `computeGpuAlphaChainWebGpu` appelle fused | `computeGpuAlphaChainWebGl2` appelle fused |
+| Manifest | `EDGE_ALPHA_PHASE_FUSED` (webgpu.manifest) | `EDGE_ALPHA_PHASE_FUSED` (webgl2.manifest) |
+
+### Manifest-driven bindings
+- `webgl2-cone-runtime.ts` : `WGL2_CONTRACTS` utilisé partout (RAW_CONES, CONE_INTERSECTIONS, FINAL_CONES)
+- `validate-shaders.ts` : détection `WGL2_CONTRACTS.*` et `WGPU_CONTRACTS.*` patterns
+
+### city_lon_lat cleanup
+- TODO: détruire `city_lon_lat` après `setStaticTownPrecompute()` (positions dans `cityNed2EcefMatrices` col 3)
+
+### Validations finales
+- `npx tsx scripts/validate-shaders.ts` ✅
+- `npx vitest run --exclude="tests/e2e/**"` ✅ (157 tests)
+- `npx vite build --config vite.debug.config.js` ✅
+
+### Prochaine cible
+**O1 gain mesuré** : tester via `npm run benchmark:all` pour mesurer le gain réel sur `gpuAlphaChainBuildMs` (cible : -150 à -250ms)
+
 

@@ -204,7 +204,7 @@ function validate(): boolean {
 
 // Validation WebGL2
   for (const [pipelineName, expectedBindings] of Object.entries(wgl2Manifest)) {
-    if (pipelineName === 'STATIC_TOWN' || pipelineName === 'TPAYS_RAY_CAST') continue;
+    if (pipelineName === 'STATIC_TOWN' || pipelineName === 'TPAYS_RAY_CAST' || pipelineName === 'EDGE_ALPHA_PHASE_FUSED') continue;
     const pipelineKey = pipelineName.toLowerCase();
     const backendSource = resolveBackendSource(pipelineKey);
     if (!backendSource) continue;

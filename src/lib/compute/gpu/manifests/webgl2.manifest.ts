@@ -45,4 +45,12 @@ export const WGL2_CONTRACTS = {
     years_unit: 2,
     mode_alpha_table_unit: 3,
   },
+  EDGE_ALPHA_PHASE_FUSED: {
+    records_unit: 0,
+    mode_dense_indexes_unit: 1,
+    years_unit: 2,
+    mode_alpha_table_unit: 3,
+    pairwise_table_unit: 4,
+    edge_pair_indexes_unit: 5,
+  },
 } as const;

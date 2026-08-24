@@ -760,6 +760,187 @@ export function disposeEdgeAlphaPhaseWebGl2(_prepared: PreparedEdgeAlphaPhaseWeb
 	// WebGL2 resources are released inside run(); nothing persistent to dispose.
 }
 
+// ── Fused WebGL2 edge-alpha phase (pairwise table + atlas + phase in one TF pass) ────────────────
+
+import edgeAlphaPhaseWebGl2FusedTfSource from '$lib/compute/kernels/edge-alpha-phase/webgl2-tf-fused.vert?raw';
+
+export interface PreparedEdgeAlphaPhaseWebGl2Fused {
+	readonly _brand?: 'edge-alpha-phase-webgl2-fused';
+}
+
+export function prepareEdgeAlphaPhaseWebGl2Fused(_gl: WebGL2RenderingContext): PreparedEdgeAlphaPhaseWebGl2Fused {
+	return {};
+}
+
+export interface FusedEdgeAlphaPhaseInputsWebGl2 {
+	readonly pairwiseTable: {
+		readonly azimuthBits: Uint32Array;
+		readonly distanceRadians: Float32Array;
+	};
+	readonly edgePairIndexes: Uint32Array;
+	readonly atlas: EdgeAlphaAtlas;
+	readonly modeAlphaTable: ModeAlphaTable;
+	readonly timeline: ScientificDatasetTimeline;
+}
+
+export function runEdgeAlphaPhaseWebGl2Fused(
+	gl: WebGL2RenderingContext,
+	_prepared: PreparedEdgeAlphaPhaseWebGl2Fused,
+	inputs: FusedEdgeAlphaPhaseInputsWebGl2,
+): EdgeAlphaPhaseOutput {
+	const { pairwiseTable, edgePairIndexes, atlas, modeAlphaTable, timeline } = inputs;
+	const { records, modeDenseIndexes, totalEdges } = atlas;
+	const yearCount = timeline.years.length;
+	const years = new Uint32Array(yearCount);
+	for (let yearIndex = 0; yearIndex < yearCount; yearIndex += 1) {
+		years[yearIndex] = timeline.years[yearIndex] ?? 0;
+	}
+
+	const recordsPadded = new Uint32Array(totalEdges * 4);
+	for (let edgeIndex = 0; edgeIndex < totalEdges; edgeIndex += 1) {
+		recordsPadded[edgeIndex * 4] = records[edgeIndex * 3] ?? 0;
+		recordsPadded[edgeIndex * 4 + 1] = records[edgeIndex * 3 + 1] ?? 0;
+		recordsPadded[edgeIndex * 4 + 2] = records[edgeIndex * 3 + 2] ?? 0;
+	}
+	const modeDense = new Uint32Array(totalEdges);
+	for (let edgeIndex = 0; edgeIndex < totalEdges; edgeIndex += 1) {
+		modeDense[edgeIndex] = modeDenseIndexes[edgeIndex] ?? 0;
+	}
+
+	const maxTexSize: number = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+	const recordsTexWidth = Math.min(totalEdges, maxTexSize);
+	const recordsTexHeight = Math.max(1, Math.ceil(totalEdges / recordsTexWidth));
+	const modeDenseTexWidth = recordsTexWidth;
+	const modeDenseTexHeight = recordsTexHeight;
+
+	const recordsPaddedFull = recordsPadded.length >= recordsTexWidth * recordsTexHeight * 4
+		? recordsPadded
+		: new Uint32Array(recordsTexWidth * recordsTexHeight * 4);
+	recordsPaddedFull.set(recordsPadded);
+	const modeDensePadded = modeDense.length >= modeDenseTexWidth * modeDenseTexHeight
+		? modeDense
+		: new Uint32Array(modeDenseTexWidth * modeDenseTexHeight);
+	modeDensePadded.set(modeDense);
+
+	const recordsTexture = createWebGl2UintTexture2D(gl, gl.RGBA32UI, gl.RGBA_INTEGER, recordsTexWidth, recordsTexHeight, recordsPaddedFull);
+	const modeDenseTexture = createWebGl2UintTexture2D(gl, gl.R32UI, gl.RED_INTEGER, modeDenseTexWidth, modeDenseTexHeight, modeDensePadded);
+	const yearsTexture = createWebGl2UintTexture2D(gl, gl.R32UI, gl.RED_INTEGER, yearCount, 1, years);
+
+	const alphaW = modeAlphaTable.denseModeCount;
+	const alphaH = yearCount;
+	const modeAlphaDataUint = new Uint32Array(alphaW * alphaH);
+	for (let i = 0; i < alphaW * alphaH; i += 1) {
+		modeAlphaDataUint[i] = new Uint32Array(new Float32Array([modeAlphaTable.table[i]]).buffer)[0];
+	}
+	const modeAlphaTexture = createWebGl2UintTexture2D(gl, gl.R32UI, gl.RED_INTEGER, alphaW, alphaH, modeAlphaDataUint);
+
+	// Pairwise table buffer texture (azimuth_bits, distance_radians_as_u32)
+	const pairwiseData = new Uint32Array(pairwiseTable.azimuthBits.length * 2);
+	for (let i = 0; i < pairwiseTable.azimuthBits.length; i += 1) {
+		pairwiseData[i * 2] = pairwiseTable.azimuthBits[i] ?? 0;
+		const distBits = new Uint32Array(new Float32Array([pairwiseTable.distanceRadians[i] ?? 0]).buffer)[0];
+		pairwiseData[i * 2 + 1] = distBits;
+	}
+	const pairwiseTexture = createWebGl2UintTexture2D(gl, gl.R32UI, gl.RED_INTEGER, pairwiseTable.azimuthBits.length, 2, pairwiseData);
+
+	// Edge pair indexes buffer texture
+	const edgePairIndexesTexture = createWebGl2UintTexture2D(gl, gl.R32UI, gl.RED_INTEGER, edgePairIndexes.length, 1, edgePairIndexes);
+
+	const vertSrc = composeWebGl2ShaderSourceWithVersion(edgeAlphaPhaseWebGl2FusedTfSource);
+	const fragSrc = composeWebGl2ShaderSourceWithVersion(
+		'#version 300 es\nprecision highp float;\nout vec4 dummy;\nvoid main() { dummy = vec4(0.0); }\n',
+	);
+	const program = createWebGl2Program(gl, vertSrc, fragSrc, ['outPhase']);
+
+	const dummyBuffer = createWebGl2Buffer(gl, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW, new Float32Array([0, 0, 0, 0]));
+	const vertexArray = createWebGl2VertexArray(gl);
+	const transformFeedback = gl.createTransformFeedback();
+	if (!transformFeedback) throw new Error('WebGL2: failed to create transform feedback object');
+
+	const outputBuffer = gl.createBuffer();
+	if (!outputBuffer) throw new Error('WebGL2: failed to create TF output buffer');
+	gl.bindBuffer(gl.ARRAY_BUFFER, outputBuffer);
+	const outputByteLength = totalEdges * yearCount * 4 * Float32Array.BYTES_PER_ELEMENT;
+	gl.bufferData(gl.ARRAY_BUFFER, outputByteLength, gl.DYNAMIC_DRAW);
+	gl.bindBuffer(gl.ARRAY_BUFFER, null);
+
+	gl.useProgram(program);
+	const uRecords = gl.getUniformLocation(program, 'u_records');
+	const uModeDenseIndexes = gl.getUniformLocation(program, 'u_modeDenseIndexes');
+	const uYears = gl.getUniformLocation(program, 'u_years');
+	const uModeAlphaTable = gl.getUniformLocation(program, 'u_modeAlphaTable');
+	const uUniforms = gl.getUniformLocation(program, 'u_uniforms');
+	const uTexSize = gl.getUniformLocation(program, 'u_texSize');
+	const uPairwiseTable = gl.getUniformLocation(program, 'u_pairwiseTable');
+	const uEdgePairIndexes = gl.getUniformLocation(program, 'u_edgePairIndexes');
+	if (!uRecords || !uModeDenseIndexes || !uYears || !uModeAlphaTable || !uUniforms || !uTexSize || !uPairwiseTable || !uEdgePairIndexes) {
+		throw new Error('WebGL2: missing fused edge-alpha-phase uniforms');
+	}
+	gl.uniform4f(uUniforms, totalEdges, yearCount, modeAlphaTable.denseModeCount, atlas.modes.terrestrialModeBits);
+	gl.uniform4f(uTexSize, recordsTexWidth, recordsTexHeight, recordsTexWidth, recordsTexHeight);
+
+	// Use manifest constants for texture units
+	const C = WGL2_CONTRACTS.EDGE_ALPHA_PHASE; // reuse existing units for shared textures
+	const textureBindings: WebGl2TextureSamplerBinding[] = [
+		{ unit: 0, texture: recordsTexture, uniformLocation: uRecords },
+		{ unit: 1, texture: modeDenseTexture, uniformLocation: uModeDenseIndexes },
+		{ unit: 2, texture: yearsTexture, uniformLocation: uYears },
+		{ unit: 3, texture: modeAlphaTexture, uniformLocation: uModeAlphaTable },
+		{ unit: 4, texture: pairwiseTexture, uniformLocation: uPairwiseTable }, // new unit for pairwise table
+		{ unit: 5, texture: edgePairIndexesTexture, uniformLocation: uEdgePairIndexes }, // new unit for edge pair indexes
+	];
+	bindWebGl2TextureSamplers(gl, textureBindings);
+
+	const phaseValues = new Float32Array(yearCount * totalEdges * 2);
+
+	const savedProgram = gl.getParameter(gl.CURRENT_PROGRAM);
+	const savedVertexArray = gl.getParameter(gl.VERTEX_ARRAY_BINDING);
+	const savedTransformFeedback = gl.getParameter(gl.TRANSFORM_FEEDBACK_BINDING);
+
+	gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, transformFeedback);
+	gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, outputBuffer);
+
+	gl.bindVertexArray(vertexArray);
+	gl.bindBuffer(gl.ARRAY_BUFFER, dummyBuffer);
+	gl.enableVertexAttribArray(0);
+	gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
+
+	gl.enable(gl.RASTERIZER_DISCARD);
+	gl.beginTransformFeedback(gl.POINTS);
+	gl.drawArrays(gl.POINTS, 0, totalEdges * yearCount);
+	gl.endTransformFeedback();
+	gl.disable(gl.RASTERIZER_DISCARD);
+
+	gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null);
+	gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, savedTransformFeedback as WebGLTransformFeedback | null);
+	gl.useProgram(savedProgram as WebGLProgram | null);
+	gl.bindVertexArray(savedVertexArray as WebGLVertexArrayObject | null);
+
+	const outputData = readBackWebGl2Float32Buffer(gl, gl.ARRAY_BUFFER, outputBuffer, totalEdges * yearCount * 4);
+	for (let i = 0; i < totalEdges * yearCount; i += 1) {
+		phaseValues[i * 2] = outputData[i * 4];
+		phaseValues[i * 2 + 1] = outputData[i * 4 + 1];
+	}
+
+	gl.deleteTransformFeedback(transformFeedback);
+	gl.deleteBuffer(outputBuffer);
+	gl.deleteBuffer(dummyBuffer);
+	gl.deleteVertexArray(vertexArray);
+	gl.deleteTexture(recordsTexture);
+	gl.deleteTexture(modeDenseTexture);
+	gl.deleteTexture(yearsTexture);
+	gl.deleteTexture(modeAlphaTexture);
+	gl.deleteTexture(pairwiseTexture);
+	gl.deleteTexture(edgePairIndexesTexture);
+	gl.deleteProgram(program);
+
+	return assemblePhaseOutput(phaseValues, atlas, timeline);
+}
+
+export function disposeEdgeAlphaPhaseWebGl2Fused(_prepared: PreparedEdgeAlphaPhaseWebGl2Fused): void {
+	// WebGL2 resources are released inside run(); nothing persistent to dispose.
+}
+
 // ── Backward-compatible one-shot wrappers ───────────────────────────────────
 
 export async function extractEdgeAlphaPhaseWithWebGpu(
