@@ -1774,3 +1774,120 @@ g) ℹ️ Specs Playwright capturés par vitest (18 fails de chargement, config 
   été relancée jusqu'au bout (runs interrompus par l'utilisateur).
 - Messages d'erreur réels désormais capturés dans skippedErrors (`message` avant `stack`).
 
+## 31. Session 2026-08-24 — Benchmark re-run + debug page + investigation parité WebGL2
+
+### 31.1 Re-lancement benchmark (Firefox, un profil par page)
+
+- **Commande** : `BENCH_BROWSER=firefox npm run benchmark:all`
+- **Runner** : `scripts/run-all-benchmarks.mjs` tue le navigateur entre profils (SIGTERM → SIGKILL, purge sessionstore) → chaque profil démarre dans un processus frais.
+- **Résultats** :
+
+| Profil | Mode | CityCount | fusedCones | finalCones | gpuAlphaChain | total/an | skip |
+|---|---|---|---|---|---|---|---|
+| WebGPU | parity (20v) | 200 | 187 ms | 200 ms | 100 ms | 489 ms | 0 |
+| WebGL2 | parity (20v) | 200 | 0–1 ms | 0–1 ms | 3–8 ms | 5–10 ms | 0* |
+| WebGPU | perf (5000v) | 5000 | 750–811 ms | 173 ms | 184–290 ms | 1.16–1.34 s | 0 |
+| WebGL2 | perf (5000v) | 5000 | 2.7–3.7 ms | 9.3–11.3 ms | 222–235 ms | 306–327 ms | 0 |
+
+*\* Les runs WebGL2 parité "complets" mais produisent du garbage — voir §31.3.*
+
+- **GPU alpha-chain parity** : **0 mismatch** les deux profils (maxAbs 4.77e-7, 1833 samples) ✅
+- **Performance WebGL2** : timing sains, count 7.2M, données valides ✅
+
+### 31.2 Debug page `/debug`
+
+- Page fonctionnelle sur Firefox (`?profile=webgl2` et `?profile=webgpu`).
+- Smoke test headless Playwright/SwiftShader : limitations attendues (pas WebGPU natif, FBO unsupported) — **non représentatif**.
+- Validation réelle à faire sur Firefox non-headless (voir §30.8 item 6).
+
+### 31.3 🚨 Problème ouvert : garbage WebGL2 en mode parité
+
+**Symptôme** : la comparaison fused-cones CPU vs WebGL2 en mode parité montre du garbage systématique :
+- `maxAbs = 4.54e13`, **57600/57600 mismatches (100%)**
+- Tous les runs parité WebGL2 complètent en 1–5 ms (suspect : contexte déjà mort)
+- `[NAV-ERROR] [GPU-LOSS] WebGL2 context lost` à chaque run WebGL2
+
+**Important** : le mode performance WebGL2 (même code, même profil) ne compare pas → ne révèle pas le garbage, mais ses compteurs sont sains (count=7.2M, timing normal).
+
+### 31.4 Investigations et correctifs tentés
+
+#### Fix 1 — `contextLostFlag` booléen
+- **Approche** : flag booléen dans `getEngine`, check dans `assertContextAlive`.
+- **Résultat** : **Échec** — booléen primitif copié par valeur dans l'entry, pas par référence. Le listener modifie la variable originale mais l'entry garde l'ancienne valeur → `contextLostFlag is not defined` au run.
+- **Leçon** : utiliser un wrapper objet `{ lost: boolean }` pour les mutables partagés entre closures.
+
+#### Fix 2 — `contextState = { lost: false }` + check post-`computeStaticTown`
+- **Approche** : objet wrapper + vérification immédiatement après `computeStaticTown` (phase où le context lost arrive sur iGPU).
+- **Résultat** : **Partiel** — le flag est bien propagé, mais l'event `webglcontextlost` fire **après** que les runs se terminent (2s dans le benchmark, runs complétés en 1–5ms). Le garbage est déjà produit quand le flag se lève.
+- **Leçon** : l'event listener n'est pas suffisant — le driver iGPU peut perdre le contexte silencieusement sans lever l'event (ou lève l'event trop tard).
+
+#### Fix 3 — Validation post-readback (NaN/Inf/|v|>1e8)
+- **Approche** : valider les 1000 premiers échantillons de `fusedConesData` après le run, skipper si >10% invalides.
+- **Résultat** : **N'a pas capté le garbage** — les données lues à ce stade semblent valides ; le garbage (4.5e13) apparaît lors du readback de comparaison ultérieur (contexte perdu entre-temps).
+- **Leçon** : le garbage n'est pas dans `fusedConesData` immédiatement après le run ; il est introduit par la perte de contexte entre le run et la comparaison.
+
+### 31.5 Analyse : le profil est-il déchargé entre webgl2 et webgpu ?
+
+**Réponse : OUI, le runner tue le navigateur entre profils.**
+
+Le code de `run-all-benchmarks.mjs` (lignes 212–224) :
+- `process.kill(-browserChild.pid, 'SIGTERM')` → arrêt propre
+- Attente 5s, puis `SIGKILL` si nécessaire
+- Purge sessionstore Firefox
+- `pkill -9 -f "bench-firefox-profile"` au démarrage de chaque benchmark
+
+Chaque profil (`?profile=webgpu` ou `?profile=webgl2`) s'exécute donc dans un **processus navigateur frais**. Aucune résiduité GPU possible entre profils au niveau OS/driver.
+
+**Conséquence pour l'option (b) — inverser l'ordre (WebGL2 d'abord)** :
+- **Ne résoudra PAS le problème** : le garbage WebGL2 en parité n'est PAS causé par une contamination de WebGPU vers WebGL2 (les profils sont isolés par kill navigateur).
+- **Risque** : si le driver iGPU dégrade le 2e profil quel qu'il soit (agents.md §29.4), inverser l'ordre dégraderait WebGPU au lieu de WebGL2 → les performances WebGPU passeraient de 750ms à ~18s.
+- **Verdict** : option (b) rejetée. Le problème est intrinsèque au contexte WebGL2 sur cet iGPU, pas à l'ordre d'exécution.
+
+### 31.6 Cause racine probable
+
+Le driver iGPU (Intel HD Graphics, `MAX_TEXTURE_SIZE=8192`) perd le contexte WebGL2 **silencieusement** pendant `computeStaticTown` ou le premier dispatch fused-cones. `gl.isContextLost()` ne le détecte pas (retourne `false` même quand le contexte est mort). L'event `webglcontextlost` fire trop tard ou pas du tout.
+
+**Preuves** :
+1. Performance WebGL2 (5000 villes, 3 ans) : données valides, timing sains → contexte WebGL2 seul = OK
+2. Parité WebGL2 (200 villes) : garbage 4.5e13, fused=0ms → contexte perdu silencieusement
+3. `WEBGL_lose_context` dans `disposeEngines()` ne suffit pas sur iGPU (agents.md §29.4)
+4. Le runner tue le navigateur entre profils → pas de contamination
+
+### 31.7 Recommandations
+
+#### Court terme (pour ce benchmark)
+- **Option A — Validation au moment de la comparaison** : ajouter un check `maxAbs > 1e6 m` dans la boucle de comparaison (ligne ~622), et skipper le run si garbage détecté. C'est là que le problème est visible.
+- **Option B — Documenter comme limitation iGPU** : la parité fused-cones WebGL2 n'est pas fiable sur cette machine. Se fier à :
+  - Parité alpha-chain (0 mismatch, bit-exact)
+  - Performance WebGL2 (timings sains, count correct)
+  - Performance WebGPU (timings sains)
+
+#### Moyen terme (pour la robustesse)
+- Forcer `gl.finish()` + `gl.getError()` après chaque dispatch WebGL2 critique (fused-cones, final-cones).
+- Ajouter un watchdog GPU côté WebGL2 (similaire au `withGpuWatchdog` WebGPU) qui abort le run si `mapAsync`/readback ne se résout pas dans un délai donné.
+
+### 31.8 Fichiers modifiés dans cette session
+
+| Fichier | Changement |
+|---|---|
+| `src/lib/benchmarks/phase2-engine.ts` | 3 tentatives de fix context-lost (contextState objet, check post-computeStaticTown, validation post-readback) |
+| `src/routes/debug/+page.svelte` | Commentaire explicatif sur le prefix dataset |
+| `scripts/generate-synthetic-dataset-200.mjs` | Adaptation pour static/synthetic-dataset/ (chemins, 500 villes) |
+| `scripts/debug-page-automated.mjs` | Nouveau — automation debug page |
+| `scripts/test-debug-interaction.mjs` | Nouveau — tests interaction debug page |
+| `scripts/test-debug-page.mjs` | Nouveau — smoke test debug page |
+
+### 31.9 Remarque utilisateur (2026-08-24)
+
+> « je ne veux pas qu'on kill le browser mais le contexte gpu uniquement en passant de webgl2 à webgpu et inversement »
+
+Cette remarque est notée pour la phase de nettoyage du runner (§31.10). Actuellement le runner tue le navigateur entier entre profils — c'est plus radical que nécessaire. L'idée serait de ne libérer que les ressources GPU (contexte WebGL2 + device WebGPU) sans tuer le processus navigateur. Cela suppose que `disposeEngines()` soit suffisant pour libérer le GPU, ce qui n'est PAS le cas sur iGPU (§29.4) — il faudrait d'abord résoudre le problème de résiduité driver avant de pouvoir supprimer le kill navigateur.
+
+### 31.10 Todo — nettoyage runner (à faire)
+
+- [ ] Supprimer le kill navigateur entre profils une fois que `disposeEngines()` libère effectivement le GPU sur iGPU (dépend de la résolution du §31.7).
+- [ ] Ajouter validation des données GPU au moment de la comparaison (option A §31.7).
+- [ ] Documenter la limitation iGPU dans `docs/lots/lot-aa-gpu-timing-and-webgpu-backend-perf.md`.
+- [ ] Supprimer `probe.tmp.mjs` (déjà supprimé dans session précédente, à vérifier).
+- [ ] Nettoyer les 3 tentatives de fix context-lost dans `phase2-engine.ts` (garder la plus robuste, supprimer les autres).
+
