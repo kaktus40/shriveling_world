@@ -769,14 +769,29 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.useProgram(savedProgramB as WebGLProgram | null);
 		gl.bindVertexArray(savedVertexArrayB as WebGLVertexArrayObject | null);
 
-		const fusedData = readBackWebGl2Float32Buffer(gl, gl.ARRAY_BUFFER, inter.outputBuffer, rayCount * 4);
+		const isReadback = options?.mode === 'readback';
+		let fusedData: Float32Array | null = null;
+		if (isReadback) {
+			fusedData = readBackWebGl2Float32Buffer(gl, gl.ARRAY_BUFFER, inter.outputBuffer, rayCount * 4);
+		}
+
 		gl.bindTexture(gl.TEXTURE_2D, inter.fusedTexture);
 		gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, inter.fusedTextureWidth, inter.fusedTextureHeight, 0, gl.RGBA, gl.FLOAT, fusedData);
+
+		if (isReadback) {
+			const texelCount = inter.fusedTextureWidth * inter.fusedTextureHeight;
+			const readbackData = fusedData!;
+			const padded = readbackData.length === texelCount * 4 ? readbackData : (() => { const p = new Float32Array(texelCount * 4); p.set(readbackData); return p; })();
+			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, inter.fusedTextureWidth, inter.fusedTextureHeight, 0, gl.RGBA, gl.FLOAT, padded);
+		} else {
+			gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, inter.outputBuffer);
+			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, inter.fusedTextureWidth, inter.fusedTextureHeight, 0, gl.RGBA, gl.FLOAT, 0);
+			gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null);
+		}
 		gl.bindTexture(gl.TEXTURE_2D, null);
 
 		const annual: WebGl2FusedConesAnnualResources = { texture: inter.fusedTexture, outputBuffer: inter.outputBuffer, textureWidth: inter.fusedTextureWidth, textureHeight: inter.fusedTextureHeight, persistent: true };
@@ -788,7 +803,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		if (!alreadyTracked) this.fusedAnnualResources.add(annual);
 		this.fusedHandleToResources.set(inter.fusedTexture, annual);
 
-		if (options?.mode !== 'readback') {
+		if (!isReadback) {
 			return {
 				kind: 'native',
 				cityCount,
@@ -799,7 +814,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 			};
 		}
 
-		const sliced = fusedData.slice(0, rayCount * 4);
+		const sliced = fusedData!.slice(0, rayCount * 4);
 
 		return {
 			kind: 'readback',

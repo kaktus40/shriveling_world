@@ -1974,15 +1974,21 @@ Cela garantit une fraîche création de moteur Babylon + shaders compilés pour 
 
 ### 31.14 Conclusions readback / BabylonJS (2026-08-24)
 
-**Observation** : le crash WebGL2 en performance ne vient pas des dispatches TF, mais du readback CPU intermédiaire à 772 dans `dispatchFusedCones` : `readBackWebGl2Float32Buffer` + `texImage2D` sur un buffer de ~45 MB/an, qui déclenche un `GPU stall due to ReadPixels` puis `CONTEXT_LOST_KHR` sur ANGLE/Vulkan.
+**Observation** : le crash WebGL2 en performance ne vient pas des dispatches TF, mais du readback CPU intermédiaire dans `dispatchFusedCones` : `readBackWebGl2Float32Buffer` + `texImage2D` sur un buffer de ~45 MB/an, qui déclenche un `GPU stall due to ReadPixels` puis `CONTEXT_LOST_KHR` sur ANGLE/Vulkan.
 
-**Fix** : ajout de `readbackFusedCones?: boolean` dans `ConeYearPipelineInput`. Quand `false`, `computeConeYear` saute le readback de `fusedConesData`. Le benchmark `performance` passe ce flag à `false`, seul `benchmark:parity` le garde à `true` (car la comparaison CPU/GPU nécessite les données en RAM).
+**Fix interface fused-cones → final-cones** :
+- Ajout de `readbackFusedCones?: boolean` dans `ConeYearPipelineInput`. Quand `false`, `computeConeYear` saute le readback de `fusedConesData`. Le benchmark `performance` passe ce flag à `false`, seul `benchmark:parity` le garde à `true`.
+- Dans `dispatchFusedCones` (native path) : le buffer TF est uploadé vers la texture via `PIXEL_UNPACK_BUFFER` + `texImage2D` offset 0, sans `getBufferSubData` CPU. Les données restent intégralement sur le GPU.
+- Le readback CPU `getBufferSubData` est conservé uniquement pour le mode `readback` explicitement demandé.
+
+**Réponse à la question BabylonJS** :
+- **WebGL2** : `dispatchFinalCones` retourne des `WebGLDataBuffer` (wrappers BabylonJS autour des `WebGLBuffer` TF). Ces buffers peuvent être attachés directement aux meshes BabylonJS sans readback CPU. L'interface `fusedCones` → `finalCones` passe maintenant par une texture RGBA32F alimentée par `PIXEL_UNPACK_BUFFER` (GPU-only), plus par `getBufferSubData` (CPU) seulement en mode readback explicite.
+- **WebGPU** : BabylonJS supporte nativement `StorageBuffer` comme vertex buffers. Le backend WebGPU retourne déjà des handles natifs (`DataBuffer`) sans readback. C'est la voie préférée pour un rendu 0-copy.
+
+**Voie future** : pour supprimer également la copie GPU buffer→texture, faire évoluer le shader `final-cones` pour lire les fused-cones depuis un `TEXTURE_BUFFER` (`samplerBuffer`) au lieu de `sampler2D`, sous réserve que `MAX_TEXTURE_BUFFER_SIZE` couvre le payload (`cityCount × azimuthSampleCount`).
 
 **Commits** :
 - `9a613dee fix(benchmarks): dynamic dataset key + GL2/WGPU resource tracking`
-- (à venir) `fix(cone-year-pipeline): skip fused-cones readback in native mode when not needed`
-
-**Réponse à la question BabylonJS** :
-- **WebGL2** : `dispatchFinalCones` retourne des `WebGLDataBuffer` (wrappers BabylonJS autour des `WebGLBuffer` TF). Ces buffers peuvent être attachés directement aux meshes BabylonJS sans readback CPU. En revanche, l'interface actuelle `fusedCones` → `finalCones` utilise une texture `sampler2D`, ce qui impose un readback intermédiaire du buffer TF vers la texture. Pour supprimer ce readback, il faudrait refondre les shaders pour lire les fused-cones depuis un buffer TF au lieu d'une texture, puis modifier l'interface du pipeline.
-- **WebGPU** : BabylonJS supporte nativement `StorageBuffer` comme vertex buffers. Le backend WebGPU retourne déjà des handles natifs (`DataBuffer`) sans readback. C'est la voie préférée pour un rendu 0-copy.
+- `650805b8 fix(benchmarks): skip fused-cones readback in performance mode`
+- `??? fix(webgl2-cone-runtime): upload TF buffer to texture via PIXEL_UNPACK_BUFFER`
 

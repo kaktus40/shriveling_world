@@ -279,6 +279,8 @@ Correspondance code actuelle:
 - `tPays` est branché comme entrée réelle du pipeline cônes GPU.
 - `rim_ecef` est calculé à partir d'un contrat partagé entre T2Bis et T3.
 - la projection finale est mutualisée via `shared/projection/` et consommée par les pipelines cônes, pays et courbes.
+- **Interface fused-cones → final-cones** : le passage `cone-intersections` → `final-cones` ne fait plus de readback CPU en mode `native`. Les données passent par `PIXEL_UNPACK_BUFFER` (buffer TF → texture RGBA32F) sans copie par le CPU. Le readback reste activé uniquement pour `benchmark:parity` afin de valider la parité CPU/GPU.
+- **WebGPU** : les `StorageBuffer` sont consommés directement par les shaders ; BabylonJS peut lier un `DataBuffer` Babylon à un `StorageBuffer` WebGPU sans copie.
 
 ## Schéma Synthétique
 
@@ -307,6 +309,33 @@ flowchart TD
 - les profils GPU utilisent l'algorithme bidirectionnel.
 - la projection finale est mutualisée entre pays, cônes et courbes.
 - les chemins historiques multiples ont convergé vers cette cartographie.
+
+## Interface Fused-Cones → Final-Cones (31.14)
+
+### Contrat
+
+L'interface entre l'étape `cone-intersections` (fused-cones) et l'étape `final-cones` ne doit **pas** imposer de readback CPU en mode `native`.
+
+### Implémentation WebGL2
+
+- **Pass A (`raw-cones`)** : Transform Feedback → buffer TF (`outputBuffer`)
+- **Pass B (`cone-intersections`)** : Transform Feedback → buffer TF (`outputBuffer`)
+- **Upload vers texture finale** : `PIXEL_UNPACK_BUFFER` + `texImage2D` avec offset 0
+  - Élimine le `getBufferSubData` (CPU readback) qui causait des `CONTEXT_LOST_WEBGL` sur ANGLE/Vulkan
+  - Le données restent intégralement sur le GPU : TF buffer → texture RGBA32F → shader final-cones
+- **Mode `readback`** (benchmark parity uniquement) : conserve le `getBufferSubData` + `texImage2D` avec données CPU pour validation
+
+### Implémentation WebGPU
+
+- Les `StorageBuffer` sont consommés directement par les shaders de calcul ;
+- BabylonJS peut lier un `DataBuffer` Babylon à un `StorageBuffer` WebGPU sans copie ;
+- pas de readback nécessaire entre `cone-intersections` et `final-cones`.
+
+### Décision d'architecture
+
+Le readback CPU entre fused-cones et final-cones est supprimé pour le mode `performance`. Il est conservé uniquement pour `benchmark:parity` qui nécessite les données en RAM pour la comparaison CPU/GPU.
+
+La voie future pour supprimer également la copie GPU buffer→texture serait d'utiliser un `TEXTURE_BUFFER` (`samplerBuffer`) dans le shader final-cones, sous réserve que `MAX_TEXTURE_BUFFER_SIZE` couvre le payload (`cityCount × azimuthSampleCount`).
 
 ## Validation Et Benchmarks (T0)
 

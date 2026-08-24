@@ -34,6 +34,10 @@ The Babylon.js renderer is a passive consumer of ready-to-display geometry and d
 
 A direct, zero-copy compute→mesh binding is blocked today because Babylon renders in WebGL while compute runs on a separate WebGPU device / WebGL2 context (no shared GPU resource). Lot R removes that wall by hosting compute on the renderer's own engine, one engine per profile (`WebGPUEngine` + `ComputeShader` + `StorageBuffer` for webgpu, `WebGL Engine` + transform-feedback for webgl2), with a local per-profile `ComputeBackend`. Specification: `docs/lot-r-specification.md`.
 
+### Zero-copy fused-cones → final-cones (WebGL2)
+
+Le passage `cone-intersections` → `final-cones` ne fait plus de readback CPU en mode `native`. Les données passent par `PIXEL_UNPACK_BUFFER` (buffer TF → texture RGBA32F) sans copie par le CPU. Le readback reste activé uniquement pour `benchmark:parity` afin de valider la parité CPU/GPU.
+
 ## 5. Getting Started
 1. Install dependencies: `npm install`
 2. Run development: `npm run dev`
