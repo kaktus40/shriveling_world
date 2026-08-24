@@ -206,29 +206,7 @@ async function runBenchmark(mode, profile) {
         execSync(`${cmd} "${url}"`);
     }
     const report = await waitForReport(mode, profile);
-    // Fermer le navigateur : chaque profil doit démarrer dans une page/neuve, sans contexte résident.
-    // Arrêt PROPRE d'abord (SIGTERM au groupe, attente de la sortie) puis SIGKILL en secours — un
-    // kill -9 direct fait proposer le « mode sans échec » au lancement Firefox suivant.
-    if (browserChild) {
-        try { process.kill(-browserChild.pid, 'SIGTERM'); } catch { /* déjà mort */ }
-        let exited = false;
-        for (let i = 0; i < 10; i += 1) {
-            await new Promise(r => setTimeout(r, 500));
-            try { process.kill(-browserChild.pid, 0); } catch { exited = true; break; }
-        }
-        if (!exited) { try { process.kill(-browserChild.pid, 'SIGKILL'); } catch { /* ignore */ } }
-        browserChild = null;
-    }
-    if (browserKillPattern) {
-        try { execSync(`pkill -9 -f "${browserKillPattern}"`, { stdio: 'ignore' }); } catch { /* rien à tuer */ }
-    }
-    // Purge de l'état de session : sans ça, Firefox réouvre sur le dialogue « démarrage inhabituel ».
-    if (browserKillPattern) {
-        try { rmSync(join(browserKillPattern, 'sessionstore-backups'), { recursive: true, force: true }); } catch { /* ignore */ }
-        for (const f of ['sessionstore.json5', 'sessionstore-old.json5', 'sessionstore-recovery.json5']) {
-            try { rmSync(join(browserKillPattern, f), { force: true }); } catch { /* ignore */ }
-        }
-    }
+    console.log(`\n🛑 Navigateur laissé ouvert pour inspection manuelle (${url}). Fermez-le quand vous voulez.`);
     await new Promise(r => setTimeout(r, 2000));
     return report;
 }
