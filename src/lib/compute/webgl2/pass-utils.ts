@@ -301,6 +301,25 @@ export function createWebGl2Texture2D(
 	return texture;
 }
 
+/** Creates a TEXTURE_BUFFER from a WebGLBuffer for 1D texel fetch. */
+export function createWebGl2TextureBuffer(
+	gl: WebGL2RenderingContext,
+	internalFormat: number,
+	buffer: WebGLBuffer,
+	byteLength: number,
+): WebGLTexture {
+	const texture = gl.createTexture();
+	if (!texture) {
+		throw new Error('WebGL2 texture buffer allocation failed');
+	}
+	const glAny = gl as any;
+	glAny.bindTexture(glAny.TEXTURE_BUFFER, texture);
+	glAny.texBuffer(glAny.TEXTURE_BUFFER, internalFormat, buffer);
+	glAny.bindTexture(glAny.TEXTURE_BUFFER, null);
+	(texture as WebGLTexture & { __byteLength?: number }).__byteLength = byteLength;
+	return texture;
+}
+
 /** Creates a framebuffer attached to the provided texture. */
 export function createWebGl2FramebufferForTexture(
 	gl: WebGL2RenderingContext,

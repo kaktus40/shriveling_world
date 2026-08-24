@@ -1990,5 +1990,25 @@ Cela garantit une fraîche création de moteur Babylon + shaders compilés pour 
 **Commits** :
 - `9a613dee fix(benchmarks): dynamic dataset key + GL2/WGPU resource tracking`
 - `650805b8 fix(benchmarks): skip fused-cones readback in performance mode`
-- `??? fix(webgl2-cone-runtime): upload TF buffer to texture via PIXEL_UNPACK_BUFFER`
+- `3286de5a feat(webgl2-cones): eliminate CPU readback between fused-cones and final-cones`
+- `ebc1dab2 refactor(cones): remove annual fused-cones cache from WebGL2 and WebGPU`
+
+### 31.15 Todo — améliorations performances/stabilité (2026-08-24)
+
+Contexte : après `benchmark:all`, WebGL2 passe la performance 5000 villes sans crash, mais WebGPU souffre de device lost intermittent. Le pipeline WebGL2 tient toujours une copie GPU buffer→texture via `texImage2D` + RGBA32F. Les suggestions suivantes viennent de l'analyse des logs et des benchmarks.
+
+- [ ] **TEXTURE_BUFFER / samplerBuffer** (`webgl2-cone-runtime.ts` + `final-cones/webgl2.vert`)  
+  Remplacer la texture 2D RGBA32F finale par un `TEXTURE_BUFFER` (`samplerBuffer`) consommé directement par le shader `final-cones`. Supprime le dernier `texImage2D` et rend le pipeline 100% 0-copy sur WebGL2. Contrainte : vérifier `MAX_TEXTURE_BUFFER_SIZE` pour `cityCount × azimuthSampleCount × 4 × sizeof(float)` (5000×360×16 ≈ 115 MB). Si la limite est dépassée, splitter en plusieurs buffers. Point d'entrée : `dispatchFinalCones` dans `webgl2-cone-runtime.ts` et `resolveFusedInput`.
+
+- [ ] **Réduire la pression mémoire au startup WebGPU** (`webgpu-cone-runtime.ts`)  
+  Contexe : le device WebGPU est souvent perdu très tôt (`reason=destroyed`) avant même le premier dispatch utile. Probablement causé par trop de `StorageBuffer` créés d'un coup lors de `prepareRawCones` / `prepareConeIntersections`. Pister les allocations via `[WGPU-TRACK]` et réduire le batch initial (créer les buffers à la demande plutôt que tous au startup).
+
+- [ ] **Retry WebGPU avec `requestAdapter` fallback** (`webgpu-cone-runtime.ts`)  
+  Contexte : le device lost est intermittent (~50% des runs). Ajouter un retry : si `device.lost` reason ≠ `destroyed`, tenter une nouvelle requête d'adapter/device avec un fallback (ex: `adapter.requestDevice()` avec des contraintes réduites). Si le reason est `destroyed`, ne pas retry (c'est une suppression explicite).
+
+- [ ] **Réduire le nombre d'edges traités en alpha** (`edge-alpha-phase-runtime.ts`)  
+  Contexte : `GPU alpha chain` prend ~234ms en WebGL2 contre ~184ms en WebGPU. C'est le goulot de la phase performance. Filtrer les paires non pertinentes plus tôt dans `prepareEdgeAlphaInputs` ou dans le shader alpha pour réduire le nombre d'invocations.
+
+- [ ] **Tiler le compute alpha** (`edge-alpha-phase-runtime.ts`)  
+  Contexte : sur iGPU, `MAX_TEXTURE_SIZE` peut être atteint avec 5000 villes et beaucoup d'edges. Actuellement le compute alpha utilise une texture par edge. Tiler le dispatch en plusieurs passes de taille fixe (ex: 1024 edges par tile) pour rester sous la limite et réduire la pression mémoire.
 
