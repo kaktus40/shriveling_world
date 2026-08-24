@@ -1891,3 +1891,14 @@ Cette remarque est notée pour la phase de nettoyage du runner (§31.10). Actuel
 - [ ] Supprimer `probe.tmp.mjs` (déjà supprimé dans session précédente, à vérifier).
 - [ ] Nettoyer les 3 tentatives de fix context-lost dans `phase2-engine.ts` (garder la plus robuste, supprimer les autres).
 
+### 31.11 Fix profil — recompilation shaders au changement de profil (2026-08-24)
+
+**Problème** : au changement de profil (WebGL2 ↔ WebGPU), les vieux shaders compilés restaient dans `BabylonEngineRegistry`. Si le nouveau profil récupérait le même handle/canvas sans régénération, Babylon tentait d'utiliser des programmes invalides → `useProgram: attempt to use a deleted object`, puis `CONTEXT_LOST_WEBGL`.
+
+**Fix** : dans `switchProfile` (`AppBabylonViewport.svelte`), ajouter explicitement :
+- `disposeProfileRuntime(currentProfile)` + `engineRegistry.dispose(currentProfile)` avant activation
+- `disposeProfileRuntime(targetProfile)` + `engineRegistry.dispose(targetProfile)` avant activation
+Cela garantit une fraîche création de moteur Babylon + shaders compilés pour le profil demandé.
+
+**Commit** : `7abf800c fix(viewport): dispose both profile engines from registry on switch`
+
