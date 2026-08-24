@@ -382,6 +382,7 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
                     restrictionMode,
                     edgeAlpha: phase ? { atlas, phase } : null,
                     gpuResidentChain: gpuResident ?? null,
+                    readbackFusedCones: args.benchmarkMode === 'parity',
                 },
             );
             const timings = {

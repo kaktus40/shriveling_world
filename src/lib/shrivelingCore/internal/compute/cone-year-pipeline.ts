@@ -53,6 +53,8 @@ export interface ConeYearPipelineInput {
 	readonly edgeAlpha?: { atlas: EdgeAlphaAtlas; phase: EdgeAlphaPhaseOutput } | null;
 	/** GPU-resident alpha chain (webgpu path) — replaces CPU-built annual cone samples. */
 	readonly gpuResidentChain?: GpuResidentAlphaChain | null;
+	/** When false, skip the fused-cones CPU readback entirely. Defaults to true for parity. */
+	readonly readbackFusedCones?: boolean;
 }
 
 export interface ConeYearStageTimings {
@@ -164,10 +166,12 @@ export async function computeConeYear(
 		})).gpuMs);
 	}
 
-	const fusedConesData = fusedOutput.kind === 'native'
+	const fusedConesData = fusedOutput.kind === 'native' && input.readbackFusedCones !== false
 		? await step(onStep, 'fusedReadback', () =>
 			engine.readbackFusedCones(fusedOutput.fusedCones as Parameters<ConeGpuEngine['readbackFusedCones']>[0], input.cityCount, input.azimuthSampleCount))
-		: fusedOutput.fusedCones;
+		: fusedOutput.kind === 'readback'
+			? fusedOutput.fusedCones
+			: undefined;
 	// ── Final cones ─────────────────────────────────────────────────────
 	const tPaysFill = new Float32Array(input.cityCount * input.azimuthSampleCount).fill(Math.PI * EARTH_RADIUS_METERS);
 	const finalUniforms: CombinedRawFinalInputUniforms = {
