@@ -457,6 +457,13 @@ pipelineEventBus.on((event) => {
 
 			await tick();
 
+			if (currentProfile) {
+				disposeProfileRuntime(currentProfile);
+				engineRegistry.dispose(currentProfile);
+			}
+			disposeProfileRuntime(targetProfile);
+			engineRegistry.dispose(targetProfile);
+
 			if (!(await activateProfile(targetProfile))) {
 				return;
 			}
