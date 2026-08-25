@@ -2569,4 +2569,25 @@ Il n'y a **qu'une seule** pairwise-table physique (`cityCount²`). Deux vues log
 - `src/lib/compute/backends/static-town-selection-webgl2.ts` — retirer `gl.finish()`, logs debug
 - `src/routes/benchmarks/[mode]/+page.svelte` — activation debug
 
+### 34.12 Résultats parité après fix ECEF + logs debug retirés (2026-08-25 22:15)
+
+**Résultats :**
+- **WebGPU** : counts **0%** mismatch, candidates **0%** mismatch → parfaitement fixé
+- **WebGL2** : counts **100%** mismatch, candidates **93%** mismatch → problème persisté
+
+**Interprétation :**
+- Le fix ECEF a résolu la parité WebGPU (confirmé par `963aa3ff` qui a ajouté `pairwiseTable` manquant dans `WebGpuRawConeEngine.computeStaticTown`)
+- Le WebGL2 reste à 100% mismatch malgré l'utilisation du même algorithme ECEF dans `buildPairwiseTableFromMatrices`
+- Les logs debug ont été retirés (`99666001`) pour éviter le bruit dans les benchmarks
+
+**Hypothèses restantes pour WebGL2 :**
+1. **Matrices ECEF différentes** : le shader WebGL2 `webgl2-matrices.frag` produit des `gpuMatrices` potentiellement différents du shader WebGPU `staticTown` → même si l'algorithme ECEF est identique, les entrées diffèrent
+2. **Transposition matrice** : la transposition ligne 210-220 de `static-town-runtime.ts` pourrait être incorrecte (layout row-major vs per-city)
+3. **Shader Pass A** : le shader `SECTOR_FRAGMENT_SHADER_SOURCE` utilise `u_pairTable` mais l'indexation `texelFetch(u_pairTable, ivec2(j, i), 0)` pourrait être transposée par rapport au layout de la texture
+
+**Prochaines étapes :**
+1. Comparer `gpuMatrices` WebGL2 vs WebGPU via readback direct
+2. Vérifier le layout de la texture `pairTableTexture` (dimensions, format RG32F, orientation)
+3. Si matrices identiques, investiguer le shader Pass A pour une éventuelle inversion d'indexation
+
 
