@@ -452,21 +452,21 @@ export function runStaticTownSelectionWebGl2CpuFallback(
 	const depthLimit = Math.max(1, Math.min(MAX_DEPTH, Math.ceil(maxNeighbors / sectorCount) * 5));
 	const overlapCandidates = new Uint32Array(cityCount * stride);
 	const overlapCandidateCounts = new Uint32Array(cityCount);
-	let coneLengthMeters = 0;
+	let maxDistanceRadians = 0;
 
 	for (let origin = 0; origin < cityCount; origin++) {
-		const sectors: { distance: number; destination: number }[][] = Array.from({ length: sectorCount }, () => []);
+		const sectors: { distance: number; destination: number; azimuth: number }[][] = Array.from({ length: sectorCount }, () => []);
 		for (let dest = 0; dest < cityCount; dest++) {
 			if (dest === origin) continue;
 			const pairIndex = origin * cityCount + dest;
 			const distance = pairwiseTable.distanceRadians[pairIndex] ?? 0;
 			const azimuthBits = pairwiseTable.azimuthBits[pairIndex] ?? 0;
 			const sector = sectorOfAzimuthBits(azimuthBits, sectorCount);
-			sectors[sector].push({ distance, destination: dest });
-			if (distance > coneLengthMeters) coneLengthMeters = distance;
+			sectors[sector].push({ distance, destination: dest, azimuth: azimuthBits });
+			if (distance > maxDistanceRadians) maxDistanceRadians = distance;
 		}
 		for (const sector of sectors) {
-			sector.sort((a, b) => a.distance - b.distance || a.destination - b.destination);
+			sector.sort((a, b) => a.distance - b.distance || a.azimuth - b.azimuth || a.destination - b.destination);
 		}
 		const selected: number[] = [];
 		let depth = 0;
@@ -488,6 +488,7 @@ export function runStaticTownSelectionWebGl2CpuFallback(
 		}
 	}
 
+	const coneLengthMeters = maxDistanceRadians * EARTH_RADIUS_METERS;
 	return { overlapCandidates, overlapCandidateCounts, coneLengthMeters, fallbackUsed: true };
 }
 
