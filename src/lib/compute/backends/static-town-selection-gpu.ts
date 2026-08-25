@@ -252,6 +252,11 @@ export async function createStaticTownSelectionGpuRunner(device: GPUDevice): Pro
 		pairwiseTable: PairwiseTablePayload,
 		neighborLimit: number,
 	): Promise<StaticTownSelectionGpuResult>;
+	runWithGpuBuffer(
+		staticTown: Pick<StaticTownPrecompute, 'cityCount' | 'sectorCount'>,
+		pairwiseBuffer: GPUBuffer,
+		neighborLimit: number,
+	): Promise<StaticTownSelectionGpuResult>;
 	dispatch(
 		staticTown: Pick<StaticTownPrecompute, 'cityCount' | 'sectorCount'>,
 		pairwiseTable: PairwiseTablePayload,
@@ -466,6 +471,88 @@ export async function createStaticTownSelectionGpuRunner(device: GPUDevice): Pro
 		return { cityCount, maxNeighbors, stride, sectorCount, depthLimit };
 	}
 
+	async function dispatchWithGpuBuffer(
+		staticTown: Pick<StaticTownPrecompute, 'cityCount' | 'sectorCount'>,
+		pairwiseBuffer: GPUBuffer,
+		neighborLimit: number,
+	): Promise<{ cityCount: number; maxNeighbors: number; stride: number; sectorCount: number; depthLimit: number }> {
+		const cityCount = staticTown.cityCount;
+		const sectorCount = Math.max(1, Math.min(MAX_SECTORS, staticTown.sectorCount));
+		const maxNeighbors = Math.min(Math.max(cityCount - 1, 0), Math.max(0, neighborLimit));
+		const stride = Math.max(0, neighborLimit);
+		const depthLimit = Math.max(1, Math.min(MAX_DEPTH, Math.ceil(maxNeighbors / sectorCount)));
+		if (cityCount === 0) {
+			return { cityCount, maxNeighbors, stride, sectorCount, depthLimit };
+		}
+
+		const sectorOverlapCandidatesByteLength = Math.max(4, cityCount * sectorCount * depthLimit * Uint32Array.BYTES_PER_ELEMENT);
+		const sectorOverlapCandidateCountsByteLength = Math.max(4, cityCount * sectorCount * Uint32Array.BYTES_PER_ELEMENT);
+		const overlapCandidatesByteLength = Math.max(4, cityCount * stride * Uint32Array.BYTES_PER_ELEMENT);
+		const overlapCandidateCountsByteLength = Math.max(4, cityCount * Uint32Array.BYTES_PER_ELEMENT);
+		const uniformByteLength = 9 * Uint32Array.BYTES_PER_ELEMENT;
+
+		pairTableBuffer = pairwiseBuffer;
+		sectorOverlapCandidatesBuffer = ensureBuffer(sectorOverlapCandidatesBuffer, 'static-town-selection-sector-overlap-candidates', sectorOverlapCandidatesByteLength, 128 | 4);
+		sectorOverlapCandidateCountsBuffer = ensureBuffer(sectorOverlapCandidateCountsBuffer, 'static-town-selection-sector-overlap-counts', sectorOverlapCandidateCountsByteLength, 128 | 4);
+		overlapCandidatesBuffer = ensureBuffer(overlapCandidatesBuffer, 'static-town-selection-overlap-candidates', overlapCandidatesByteLength, 128 | 4);
+		overlapCandidateCountsBuffer = ensureBuffer(overlapCandidateCountsBuffer, 'static-town-selection-overlap-counts', overlapCandidateCountsByteLength, 128 | 4);
+		uniformBuffer = ensureBuffer(uniformBuffer, 'static-town-selection-uniforms', uniformByteLength, 64 | 8);
+		maxDistanceBitsBuffer = ensureBuffer(maxDistanceBitsBuffer, 'static-town-selection-max-distance-bits', Uint32Array.BYTES_PER_ELEMENT, 128 | 8);
+		coneLengthBuffer = ensureBuffer(coneLengthBuffer, 'static-town-selection-cone-length', Float32Array.BYTES_PER_ELEMENT, 128 | 4);
+		sectorBindGroup = null;
+		composeBindGroup = null;
+		deriveBindGroup = null;
+
+		device.queue.writeBuffer(uniformBuffer, 0, new Uint32Array([cityCount, sectorCount, maxNeighbors, depthLimit, stride, 0, 0, 0, 0]));
+		device.queue.writeBuffer(maxDistanceBitsBuffer, 0, new Uint32Array([0]));
+
+		device.pushErrorScope('validation');
+		const workgroupCount = Math.max(1, Math.ceil(cityCount / 64));
+		const encoder = device.createCommandEncoder();
+		{
+			const pass = encoder.beginComputePass({ label: 'static-town-selection-sector-gpu-resident' });
+			pass.setPipeline(pipeline);
+			pass.setBindGroup(0, ensureSectorBindGroup());
+			pass.dispatchWorkgroups(workgroupCount, sectorCount, 1);
+			pass.end();
+		}
+		if (maxNeighbors > 0) {
+			const pass = encoder.beginComputePass({ label: 'static-town-selection-compose-gpu-resident' });
+			pass.setPipeline(composePipeline);
+			pass.setBindGroup(0, ensureComposeBindGroup());
+			pass.dispatchWorkgroups(workgroupCount, 1, 1);
+			pass.end();
+		}
+		{
+			const pass = encoder.beginComputePass({ label: 'static-town-selection-derive-gpu-resident' });
+			pass.setPipeline(derivePipeline);
+			pass.setBindGroup(0, ensureDeriveBindGroup());
+			pass.dispatchWorkgroups(1, 1, 1);
+			pass.end();
+		}
+		device.queue.submit([encoder.finish()]);
+		await device.queue.onSubmittedWorkDone();
+		const deviceLost = await Promise.race([
+			device.lost.then((info) => info),
+			new Promise<null>((resolve) => setTimeout(() => resolve(null), 0)),
+		]);
+		if (deviceLost) {
+			throw new Error(`Static-town selection GPU device lost: ${deviceLost.reason}`);
+		}
+		const gpuError = await device.popErrorScope();
+		if (gpuError) {
+			throw new Error(`Static-town selection GPU validation error: ${gpuError.message}`);
+		}
+
+		readbackCandidatesBuffer = ensureReadbackBuffer(readbackCandidatesBuffer, 'static-town-selection-readback-candidates', overlapCandidatesByteLength);
+		readbackCountsBuffer = ensureReadbackBuffer(readbackCountsBuffer, 'static-town-selection-readback-counts', overlapCandidateCountsByteLength);
+		cachedCityCount = cityCount;
+		cachedSectorCount = sectorCount;
+		cachedMaxNeighbors = maxNeighbors;
+		cachedDepthLimit = depthLimit;
+		return { cityCount, maxNeighbors, stride, sectorCount, depthLimit };
+	}
+
 	return {
 		async run(
 			staticTown: Pick<StaticTownPrecompute, 'cityCount' | 'sectorCount'>,
@@ -505,6 +592,38 @@ export async function createStaticTownSelectionGpuRunner(device: GPUDevice): Pro
 			neighborLimit: number,
 		): Promise<void> {
 			return dispatch(staticTown, pairwiseTable, neighborLimit).then(() => undefined);
+		},
+		async runWithGpuBuffer(
+			staticTown: Pick<StaticTownPrecompute, 'cityCount' | 'sectorCount'>,
+			pairwiseBuffer: GPUBuffer,
+			neighborLimit: number,
+		): Promise<{ overlapCandidates: Uint32Array; overlapCandidateCounts: Uint32Array; coneLengthMeters: number }> {
+			const { cityCount, maxNeighbors, stride } = await dispatchWithGpuBuffer(staticTown, pairwiseBuffer, neighborLimit);
+			if (cityCount === 0) {
+				return { overlapCandidates: new Uint32Array(0), overlapCandidateCounts: new Uint32Array(0), coneLengthMeters: 0 };
+			}
+			const coneLengthReadback = readbackConeLengthBuffer = ensureReadbackBuffer(readbackConeLengthBuffer, 'static-town-selection-readback-cone-length', Float32Array.BYTES_PER_ELEMENT);
+			const coneLengthMeters = new Float32Array(await readBuffer(device, coneLengthBuffer!, coneLengthReadback, Float32Array.BYTES_PER_ELEMENT))[0] ?? 0;
+			if (maxNeighbors === 0) {
+				return { overlapCandidates: new Uint32Array(0), overlapCandidateCounts: new Uint32Array(cityCount), coneLengthMeters };
+			}
+			const overlapCandidatesByteLength = Math.max(4, cityCount * stride * Uint32Array.BYTES_PER_ELEMENT);
+			const overlapCandidateCountsByteLength = Math.max(4, cityCount * Uint32Array.BYTES_PER_ELEMENT);
+			const candidatesBuffer = overlapCandidatesBuffer;
+			const countsBuffer = overlapCandidateCountsBuffer;
+			if (!candidatesBuffer || !countsBuffer) {
+				throw new Error('Static-town selection GPU buffers are not initialized after dispatch');
+			}
+			const candidatesReadback = readbackCandidatesBuffer = ensureReadbackBuffer(readbackCandidatesBuffer, 'static-town-selection-readback-candidates', overlapCandidatesByteLength);
+			const countsReadback = readbackCountsBuffer = ensureReadbackBuffer(readbackCountsBuffer, 'static-town-selection-readback-counts', overlapCandidateCountsByteLength);
+			const overlapCandidates = new Uint32Array(await readBuffer(device, candidatesBuffer, candidatesReadback, overlapCandidatesByteLength));
+			const overlapCandidateCounts = new Uint32Array(await readBuffer(device, countsBuffer, countsReadback, overlapCandidateCountsByteLength));
+
+			return {
+				overlapCandidates: overlapCandidates.subarray(0, cityCount * stride),
+				overlapCandidateCounts: overlapCandidateCounts.subarray(0, cityCount),
+				coneLengthMeters,
+			};
 		},
 		dispose(): void {
 			pairTableBuffer?.destroy();

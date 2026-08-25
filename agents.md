@@ -2240,13 +2240,16 @@ output = vec2(azimuth_bits_to_radians(azimuth_bits), alpha);
 
 **Fusion possible pour les deux** : 1 dispatch fusionné lit `pairwise_table` + écrit `phase_values`.
 
-### 32.4 city_lon_lat — suppression après static town
+### 32.4 city_lon_lat — suppression après static town — VÉRIFIÉ OK (2026-08-24)
 
-**Problème** : `city_lon_lat` (lon/lat en radians) n'est utilisé que pour créer `cityNed2EcefMatrices`. Après `setStaticTownPrecompute()`, il reste en mémoire GPU.
+**Vérification** : `city_lon_lat` GPU **déjà détruit** après usage — pas persistant. Preuves :
+- `static-town-runtime.ts:83` buffer créé, `116:116` `destroy()` WebGPU; `171` texture, `216:216` `deleteTexture` WebGL2
+- `pairwise-table-runtime.ts:90` / `129` WebGPU, `177` / `217` WebGL2
+- `webgpu-raw-cone.ts:344` / `386` WebGPU
 
-**Solution** : Détruire `city_lon_lat` après `setStaticTownPrecompute()` (dans `computeStaticTownPrecomputeWithWebGpu` / `WithWebGl2`). Les positions ECEF sont déjà dans `cityNed2EcefMatrices` (colonne 3 = Summit).
+CPU `PreparedDataset.cityLonLatRadians` (`types.ts:164`, `preparation.ts:43`) persiste (40 KB @5000) — intentionnel, réutilisé pour pairwise. Après `prepareDatasetContext` il n'est plus lu; GC si dataset jeté. **Aucun TODO.**
 
-**TODO** : Ajouter `city_lon_lat.destroy()` dans `static-town-runtime.ts` après upload des matrices.
+**Pairwise GPU-résident (implémenté 2026-08-24)** : `pairwise-table-runtime.ts` ajoute `runPairwiseTableWebGpuGpuResident` / `runPairwiseTableWebGl2GpuResident` retournant `GPUBuffer/WebGLBuffer` sans `readBuffer` (128 MB reste GPU). `static-town-runtime.ts:121` utilise `runWithGpuBuffer` (`static-town-selection-gpu.ts:dispatchWithGpuBuffer`) évitant `buildPairTableWords` + `queue.writeBuffer`. `buildCurveInvariantAtlas` garde CPU payload via `readbackPairwiseTableGpuBuffer` (one-shot 800 KB pour courbes filtrées) — futur : GPU kernel courbes.
 
 ### 32.5 Précision : ce qu'on fusionne = edge-alpha phase (⑤), PAS fused-cones
 
@@ -2315,8 +2318,8 @@ output = vec2(azimuth_bits_to_radians(azimuth_bits), alpha);
 - `webgl2-cone-runtime.ts` : `WGL2_CONTRACTS` utilisé partout (RAW_CONES, CONE_INTERSECTIONS, FINAL_CONES)
 - `validate-shaders.ts` : détection `WGL2_CONTRACTS.*` et `WGPU_CONTRACTS.*` patterns
 
-### city_lon_lat cleanup
-- TODO: détruire `city_lon_lat` après `setStaticTownPrecompute()` (positions dans `cityNed2EcefMatrices` col 3)
+### city_lon_lat cleanup — VÉRIFIÉ (pas de TODO)
+- GPU `city_lon_lat` déjà détruit après `static-town` + `pairwise` (preuves §32.4); CPU `PreparedDataset.cityLonLatRadians` 40KB intentionnel
 
 ### Validations finales
 - `npx tsx scripts/validate-shaders.ts` ✅
@@ -2399,5 +2402,25 @@ Cela éliminerait le dispatch `atlas-extraction` + readback atlas, **sans casser
 **Option B** : Fusion complète `pairwise-table + fused kernel` en 1 dispatch, en gardant pairwise-table GPU-résident pour curves/KNN — **gain -200ms WebGPU**, plus complexe
 
 **Décision pour prochaine session** : Valider si gain supplémentaire justifie complexité additionnelle.
+
+### 34.7 Implémentation pairwise GPU-résident (2026-08-24) — livrée
+
+**WebGPU** `pairwise-table-runtime.ts` : `runPairwiseTableWebGpuGpuResident(device, prepared)` → `PairwiseGpuBufferWebGpu { buffer: GPUBuffer, cityCount, pairCount }` sans `readBuffer` (128 MB reste GPU). + `readbackPairwiseTableGpuBuffer(device, gpuBuffer) -> PairwiseTablePayload` pour courbes (one-shot filtré).
+
+**WebGL2** : `runPairwiseTableWebGl2GpuResident(gl, prepared)` → `PairwiseGpuBufferWebGl2 { buffer: WebGLBuffer }` TF point→buffer, `gl.deleteTexture(cityLonLatTexture)` mais `outputBuffer` conservé.
+
+**Selection** `static-town-selection-gpu.ts` : `createStaticTownSelectionGpuRunner` ajoute `runWithGpuBuffer(staticTown, pairwiseBuffer, neighborLimit)` + `dispatchWithGpuBuffer` (réutilise `pairTableBuffer = pairwiseBuffer` sans `buildPairTableWords` + `queue.writeBuffer`). `static-town-runtime.ts:121` appelle `runWithGpuBuffer` quand `pairwiseGpuBuffer` présent, `finally: pairwiseGpuBuffer?.buffer.destroy()`.
+
+**Validation** : `validate-shaders` ✅, `vitest` 157 ✅, `debug build` ✅. Benchmark à relancer pour mesurer gain réel (suppression `buildPairTableWords` alloc + `writeBuffer` 128MB).
+
+### 34.8 Pairwise pour courbes vs cones — clarification
+
+Il n'y a **qu'une seule** pairwise-table physique (`cityCount²`). Deux vues logiques filtrées :
+- **Courbes** : `distanceRadians` lu par `buildCurveInvariantAtlas` `curve-invariant-atlas.ts:73` `pairwiseTable.distanceRadians[pairIndex]` pour `edgeCount` arêtes aériennes (~40k @5k) → `curveControlPointsEcef` 16 floats/edge. Actuellement CPU via `PairwiseTablePayload` (readback one-shot).
+- **Cones** : `azimuthBits` lu par `edge-alpha-phase` + `distanceRadians` lu par KNN `static-town-selection-gpu.ts:65` `pair_table[pairIndex]`.
+
+**Readback CPU reste nécessaire pour courbes** tant que `buildCurveInvariantAtlas` est CPU. Futur : GPU kernel courbes `distanceRadians` → Bezier direct GPU-résident (zéro readback).
+
+**Pairwise cones = même table, pas deux tables.** `pairwiseTable` n'a besoin d'être readback qu'une fois pour courbes; pour intersections/alpha il peut rester GPU-résident.
 
 

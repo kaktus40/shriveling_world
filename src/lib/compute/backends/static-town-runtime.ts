@@ -8,6 +8,8 @@ import { buildCurveInvariantAtlas } from '$lib/domain/topology/curve-invariants/
 import {
 	preparePairwiseTableWebGpu,
 	runPairwiseTableWebGpu,
+	runPairwiseTableWebGpuGpuResident,
+	readbackPairwiseTableGpuBuffer,
 	disposePairwiseTableWebGpu,
 	preparePairwiseTableWebGl2,
 	runPairwiseTableWebGl2,
@@ -117,11 +119,13 @@ export async function computeStaticTownPrecomputeWithWebGpu(
 		buffer.destroy();
 	}
 
-	console.log('[SNIFFER] staticTown WebGPU: pairwise table START');
+	console.log('[SNIFFER] staticTown WebGPU: pairwise table START (GPU-resident)');
 	const pairwisePrepared = await preparePairwiseTableWebGpu(device);
 	let pairwiseTable: Awaited<ReturnType<typeof runPairwiseTableWebGpu>> | undefined;
+	let pairwiseGpuBuffer: Awaited<ReturnType<typeof runPairwiseTableWebGpuGpuResident>> | undefined;
 	try {
-		pairwiseTable = await runPairwiseTableWebGpu(device, pairwisePrepared, preparedDataset);
+		pairwiseGpuBuffer = await runPairwiseTableWebGpuGpuResident(device, pairwisePrepared, preparedDataset);
+		pairwiseTable = await readbackPairwiseTableGpuBuffer(device, pairwiseGpuBuffer);
 	} finally {
 		disposePairwiseTableWebGpu(pairwisePrepared);
 	}
@@ -132,10 +136,13 @@ export async function computeStaticTownPrecomputeWithWebGpu(
 		? buildCurveInvariantAtlas(pairwiseTable, preparedDataset, scientificDataset)
 		: undefined;
 
-	console.log('[SNIFFER] staticTown WebGPU: selection START');
+	console.log('[SNIFFER] staticTown WebGPU: selection START (GPU buffer)');
 	const selectionRunner = await createStaticTownSelectionGpuRunner(device);
+	let selection: Awaited<ReturnType<typeof selectionRunner.run>>;
 	try {
-		const selection = await selectionRunner.run({ cityCount, sectorCount }, pairwiseTable, neighborLimit);
+		selection = pairwiseGpuBuffer
+			? await selectionRunner.runWithGpuBuffer({ cityCount, sectorCount }, pairwiseGpuBuffer.buffer, neighborLimit)
+			: await selectionRunner.run({ cityCount, sectorCount }, pairwiseTable!, neighborLimit);
 		console.log('[SNIFFER] staticTown WebGPU: selection DONE');
 		return {
 			datasetKey: preparedDataset.datasetKey,
@@ -151,6 +158,7 @@ export async function computeStaticTownPrecomputeWithWebGpu(
 		};
 	} finally {
 		selectionRunner.dispose();
+		pairwiseGpuBuffer?.buffer.destroy();
 	}
 }
 

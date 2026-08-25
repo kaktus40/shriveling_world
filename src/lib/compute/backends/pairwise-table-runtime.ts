@@ -137,6 +137,71 @@ export function disposePairwiseTableWebGpu(_prepared: PreparedPairwiseTable): vo
 	(_prepared.pipeline as { destroy?: () => void }).destroy?.();
 }
 
+export interface PairwiseGpuBufferWebGpu {
+	readonly buffer: GPUBuffer;
+	readonly cityCount: number;
+	readonly pairCount: number;
+}
+
+export async function readbackPairwiseTableGpuBuffer(
+	device: GPUDevice,
+	gpuBuffer: PairwiseGpuBufferWebGpu,
+): Promise<PairwiseTablePayload> {
+	const pairBytes = await readBuffer(device, gpuBuffer.buffer, gpuBuffer.pairCount * 8);
+	const pairWords = new Uint32Array(pairBytes);
+	const azimuthBits = new Uint32Array(gpuBuffer.pairCount);
+	const distanceRadians = new Float32Array(gpuBuffer.pairCount);
+	const distanceWords = new Uint32Array(gpuBuffer.pairCount);
+	for (let pairIndex = 0; pairIndex < gpuBuffer.pairCount; pairIndex += 1) {
+		azimuthBits[pairIndex] = pairWords[pairIndex * 2] ?? 0;
+		distanceWords[pairIndex] = pairWords[pairIndex * 2 + 1] ?? 0;
+	}
+	distanceRadians.set(new Float32Array(distanceWords.buffer));
+	return { azimuthBits, distanceRadians };
+}
+
+export async function runPairwiseTableWebGpuGpuResident(
+	device: GPUDevice,
+	prepared: PreparedPairwiseTable,
+	preparedDataset: PreparedDataset,
+): Promise<PairwiseGpuBufferWebGpu> {
+	const cityCount = preparedDataset.cities.length;
+	const pairCount = cityCount * cityCount;
+
+	const cityLonLatBuffer = createBuffer(device, 'pairwise-table-city-lon-lat', buildCityLonLat(preparedDataset), GPU_BUFFER_USAGE.STORAGE | GPU_BUFFER_USAGE.COPY_DST);
+	const uniformBuffer = createBuffer(device, 'pairwise-table-uniforms', new Uint32Array([cityCount, AZIMUTH_CELL_COUNT, 0, 0]), GPU_BUFFER_USAGE.STORAGE | GPU_BUFFER_USAGE.COPY_DST);
+	const pairTableBuffer = createEmptyBuffer(device, 'pairwise-table-pairs-gpu-resident', pairCount * 8);
+	const bindGroup = device.createBindGroup({
+		label: 'pairwise-table-webgpu-gpu-resident',
+		layout: prepared.bindGroupLayout,
+		entries: [
+			{ binding: 0, resource: { buffer: cityLonLatBuffer } },
+			{ binding: 1, resource: { buffer: uniformBuffer } },
+			{ binding: 2, resource: { buffer: pairTableBuffer } },
+		],
+	});
+
+	const totalWorkgroups = Math.ceil(pairCount / PAIRWISE_TABLE_WEBGPU_WORKGROUP_SIZE);
+	const dispatchX = Math.min(totalWorkgroups, MAX_WEBGPU_WORKGROUPS_PER_DISPATCH);
+	const dispatchY = Math.ceil(totalWorkgroups / dispatchX);
+	const dispatchStride = dispatchX * PAIRWISE_TABLE_WEBGPU_WORKGROUP_SIZE;
+	device.queue.writeBuffer(uniformBuffer, 0, new Uint32Array([cityCount, AZIMUTH_CELL_COUNT, dispatchStride, 0]));
+
+	const encoder = device.createCommandEncoder();
+	const pass = encoder.beginComputePass({ label: 'pairwise-table-webgpu-gpu-resident' });
+	pass.setPipeline(prepared.pipeline);
+	pass.setBindGroup(0, bindGroup);
+	pass.dispatchWorkgroups(dispatchX, dispatchY, 1);
+	pass.end();
+	device.queue.submit([encoder.finish()]);
+	await device.queue.onSubmittedWorkDone();
+
+	cityLonLatBuffer.destroy();
+	uniformBuffer.destroy();
+
+	return { buffer: pairTableBuffer, cityCount, pairCount };
+}
+
 const TF_MINIMAL_FRAGMENT = `#version 300 es\nprecision highp float;\nvoid main() { discard; }`;
 
 // ── WebGL2 prepare/run pattern ──────────────────────────────────────────────
@@ -223,6 +288,61 @@ export function runPairwiseTableWebGl2(
 
 export function disposePairwiseTableWebGl2(prepared: PreparedPairwiseTableWebGl2): void {
 	// WebGL2 resources are released inside run(); nothing persistent to dispose.
+}
+
+export interface PairwiseGpuBufferWebGl2 {
+	readonly buffer: WebGLBuffer;
+	readonly cityCount: number;
+	readonly pairCount: number;
+}
+
+export function runPairwiseTableWebGl2GpuResident(
+	gl: WebGL2RenderingContext,
+	prepared: PreparedPairwiseTableWebGl2,
+	preparedDataset: PreparedDataset,
+): PairwiseGpuBufferWebGl2 {
+	ensureWebGl2FloatRenderTargets(gl);
+	const cityCount = preparedDataset.cities.length;
+	const pairCount = cityCount * cityCount;
+
+	const cityLonLat = new Float32Array(cityCount * 4);
+	for (const city of preparedDataset.cities) {
+		cityLonLat[city.cityIndex * 4 + 0] = city.longitudeRadians;
+		cityLonLat[city.cityIndex * 4 + 1] = city.latitudeRadians;
+	}
+	const cityLonLatTexture = createWebGl2FloatTexture2D(gl, gl.RGBA32F, gl.RGBA, cityCount, 1, cityLonLat);
+
+	const outputBuffer = gl.createBuffer();
+	if (!outputBuffer) throw new Error('WebGL2: failed to create pairwise table buffer');
+	gl.bindBuffer(gl.ARRAY_BUFFER, outputBuffer);
+	gl.bufferData(gl.ARRAY_BUFFER, pairCount * 8, gl.STATIC_DRAW);
+	gl.bindBuffer(gl.ARRAY_BUFFER, null);
+
+	const transformFeedback = gl.createTransformFeedback();
+	if (!transformFeedback) throw new Error('WebGL2: failed to create pairwise TF');
+	gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, transformFeedback);
+	gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, outputBuffer);
+	gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null);
+
+	gl.bindVertexArray(null);
+	gl.useProgram(prepared.program);
+	gl.uniform4f(prepared.uniformsLocation, cityCount, AZIMUTH_CELL_COUNT, 0, 0);
+	gl.activeTexture(gl.TEXTURE0);
+	gl.bindTexture(gl.TEXTURE_2D, cityLonLatTexture);
+	gl.uniform1i(prepared.cityLonLatLocation, 0);
+
+	gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, transformFeedback);
+	gl.enable(gl.RASTERIZER_DISCARD);
+	gl.beginTransformFeedback(gl.POINTS);
+	gl.drawArrays(gl.POINTS, 0, pairCount);
+	gl.endTransformFeedback();
+	gl.disable(gl.RASTERIZER_DISCARD);
+	gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null);
+
+	gl.deleteTexture(cityLonLatTexture);
+	gl.deleteTransformFeedback(transformFeedback);
+
+	return { buffer: outputBuffer, cityCount, pairCount };
 }
 
 // ── Backward-compatible one-shot wrappers (used by tests) ───────────────────
