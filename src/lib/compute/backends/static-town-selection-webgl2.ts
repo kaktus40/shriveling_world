@@ -180,7 +180,17 @@ export function createStaticTownSelectionWebGl2Runner(gl: WebGL2RenderingContext
 } {
 	return {
 		run(staticTown, pairwiseTable, neighborLimit) {
-			return runStaticTownSelectionWebGl2(gl, staticTown, pairwiseTable, neighborLimit);
+			try {
+				return runStaticTownSelectionWebGl2(gl, staticTown, pairwiseTable, neighborLimit);
+			} catch (error) {
+				console.warn('[WebGL2] static-town selection GPU fallback to CPU:', error);
+				return runStaticTownSelectionWebGl2CpuFallback(
+					staticTown.cityCount,
+					Math.max(1, Math.min(MAX_SECTORS, staticTown.sectorCount)),
+					neighborLimit,
+					pairwiseTable,
+				);
+			}
 		},
 		dispose(): void {
 			// WebGL2 passes are synchronous; per-run resources are released inside run().
@@ -405,4 +415,114 @@ function runStaticTownSelectionWebGl2(
 		gl.deleteProgram(reduceProgram);
 		gl.deleteProgram(selectProgram);
 	}
+}
+
+function sectorOfAzimuthBits(azimuthBits: number, sectorCount: number): number {
+	const AZIMUTH_CELL_COUNT = 36000;
+	return Math.min(sectorCount - 1, Math.floor((azimuthBits * sectorCount) / AZIMUTH_CELL_COUNT));
+}
+
+export function runStaticTownSelectionWebGl2CpuFallback(
+	cityCount: number,
+	sectorCount: number,
+	neighborLimit: number,
+	pairwiseTable: PairwiseTablePayload,
+): { overlapCandidates: Uint32Array; overlapCandidateCounts: Uint32Array; coneLengthMeters: number } {
+	const maxNeighbors = Math.min(Math.max(cityCount - 1, 0), Math.max(0, neighborLimit));
+	const stride = Math.max(0, neighborLimit);
+	const depthLimit = Math.max(1, Math.min(MAX_DEPTH, Math.ceil(maxNeighbors / sectorCount) * 5));
+	const overlapCandidates = new Uint32Array(cityCount * stride);
+	const overlapCandidateCounts = new Uint32Array(cityCount);
+	let coneLengthMeters = 0;
+
+	for (let origin = 0; origin < cityCount; origin++) {
+		const sectors: { distance: number; destination: number }[][] = Array.from({ length: sectorCount }, () => []);
+		for (let dest = 0; dest < cityCount; dest++) {
+			if (dest === origin) continue;
+			const pairIndex = origin * cityCount + dest;
+			const distance = pairwiseTable.distanceRadians[pairIndex] ?? 0;
+			const azimuthBits = pairwiseTable.azimuthBits[pairIndex] ?? 0;
+			const sector = sectorOfAzimuthBits(azimuthBits, sectorCount);
+			sectors[sector].push({ distance, destination: dest });
+			if (distance > coneLengthMeters) coneLengthMeters = distance;
+		}
+		for (const sector of sectors) {
+			sector.sort((a, b) => a.distance - b.distance || a.destination - b.destination);
+		}
+		const selected: number[] = [];
+		let depth = 0;
+		while (selected.length < maxNeighbors) {
+			let addedAtDepth = false;
+			for (let s = 0; s < sectorCount && selected.length < maxNeighbors; s++) {
+				const candidate = sectors[s]?.[depth];
+				if (candidate !== undefined) {
+					selected.push(candidate.destination);
+					addedAtDepth = true;
+				}
+			}
+			if (!addedAtDepth) break;
+			depth++;
+		}
+		overlapCandidateCounts[origin] = selected.length;
+		for (let k = 0; k < stride; k++) {
+			overlapCandidates[origin * stride + k] = selected[k] ?? 0;
+		}
+	}
+
+	return { overlapCandidates, overlapCandidateCounts, coneLengthMeters };
+}
+
+function sectorOfAzimuthBits(azimuthBits: number, sectorCount: number): number {
+	const AZIMUTH_CELL_COUNT = 36000;
+	return Math.min(sectorCount - 1, Math.floor((azimuthBits * sectorCount) / AZIMUTH_CELL_COUNT));
+}
+
+function runStaticTownSelectionWebGl2CpuFallback(
+	cityCount: number,
+	sectorCount: number,
+	neighborLimit: number,
+	pairwiseTable: PairwiseTablePayload,
+): { overlapCandidates: Uint32Array; overlapCandidateCounts: Uint32Array; coneLengthMeters: number } {
+	const maxNeighbors = Math.min(Math.max(cityCount - 1, 0), Math.max(0, neighborLimit));
+	const stride = Math.max(0, neighborLimit);
+	const depthLimit = Math.max(1, Math.min(MAX_DEPTH, Math.ceil(maxNeighbors / sectorCount) * 5));
+	const overlapCandidates = new Uint32Array(cityCount * stride);
+	const overlapCandidateCounts = new Uint32Array(cityCount);
+	let coneLengthMeters = 0;
+
+	for (let origin = 0; origin < cityCount; origin++) {
+		const sectors: { distance: number; destination: number }[][] = Array.from({ length: sectorCount }, () => []);
+		for (let dest = 0; dest < cityCount; dest++) {
+			if (dest === origin) continue;
+			const pairIndex = origin * cityCount + dest;
+			const distance = pairwiseTable.distanceRadians[pairIndex] ?? 0;
+			const azimuthBits = pairwiseTable.azimuthBits[pairIndex] ?? 0;
+			const sector = sectorOfAzimuthBits(azimuthBits, sectorCount);
+			sectors[sector].push({ distance, destination: dest });
+			if (distance > coneLengthMeters) coneLengthMeters = distance;
+		}
+		for (const sector of sectors) {
+			sector.sort((a, b) => a.distance - b.distance || a.destination - b.destination);
+		}
+		const selected: number[] = [];
+		let depth = 0;
+		while (selected.length < maxNeighbors) {
+			let addedAtDepth = false;
+			for (let s = 0; s < sectorCount && selected.length < maxNeighbors; s++) {
+				const candidate = sectors[s]?.[depth];
+				if (candidate !== undefined) {
+					selected.push(candidate.destination);
+					addedAtDepth = true;
+				}
+			}
+			if (!addedAtDepth) break;
+			depth++;
+		}
+		overlapCandidateCounts[origin] = selected.length;
+		for (let k = 0; k < stride; k++) {
+			overlapCandidates[origin * stride + k] = selected[k] ?? 0;
+		}
+	}
+
+	return { overlapCandidates, overlapCandidateCounts, coneLengthMeters };
 }
