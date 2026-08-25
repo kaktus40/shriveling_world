@@ -31,7 +31,7 @@ uniform int u_cityCount;
 uniform int u_sectorCount;
 uniform int u_depthLimit;
 
-const int MAX_DEPTH = 34;
+const int MAX_DEPTH = ${MAX_DEPTH};
 const float AZIMUTH_CELL_COUNT = 36000.0;
 
 out vec4 outValue;
