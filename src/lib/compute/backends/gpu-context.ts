@@ -20,9 +20,17 @@ async function createWebGpuContext(
 	canvas: HTMLCanvasElement | OffscreenCanvas,
 	options: CreateGpuContextOptions = {}
 ): Promise<GpuContext> {
-	const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+	let adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
 	if (!adapter) {
-		throw new Error('createWebGpuContext: no WebGPU adapter available');
+		console.warn('[GPU-CONTEXT] WebGPU adapter unavailable, retrying in 2s...');
+		await new Promise(r => setTimeout(r, 2000));
+		adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+	}
+	if (!adapter) {
+		adapter = await navigator.gpu.requestAdapter({ powerPreference: 'low-power' });
+	}
+	if (!adapter) {
+		throw new Error('createWebGpuContext: no WebGPU adapter available (tried high-performance + low-power, after retry)');
 	}
 
 	const supportedFeatures = new Set(adapter.features);

@@ -232,7 +232,7 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
     // page par profil via ?profile= ; sans paramètre, les deux profils tournent en page unique.
     const requestedProfiles: string[] = Array.isArray(args.benchmarkProfiles) && args.benchmarkProfiles.length > 0
         ? args.benchmarkProfiles
-        : ['webgl2', 'webgpu'];
+        : ['webgpu', 'webgl2'];
     const profilesToRun: ('webgl2' | 'webgpu')[] = requestedProfiles.filter((p) => p === 'webgl2' || p === 'webgpu');
     console.warn(`[PROF] benchmarkProfiles=${JSON.stringify(args.benchmarkProfiles)} → running=${JSON.stringify(profilesToRun)}`);
     for (const p of profilesToRun) {
@@ -586,6 +586,8 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
     // Évite de maintenir WebGL2 + WebGPU simultanément (pression mémoire/contextuelle fatale sur iGPU).
     for (const profile of profilesToRun) {
         if (stopEarly) break;
+        // Délai entre profils pour laisser le GPU récupérer après destroy du profil précédent (même page)
+        if (profile !== profilesToRun[0]) await new Promise(r => setTimeout(r, 3000));
         await buildAlphaChain(profile);
         for (const restrictionMode of args.restrictionModes as string[]) {
             if (stopEarly) break;
