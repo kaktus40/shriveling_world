@@ -1,4 +1,8 @@
+import { AZIMUTH_CELL_COUNT } from '$lib/domain/topology';
+import type { PairwiseTablePayload } from '$lib/compute/backends/pairwise-table-runtime';
+
 const TWO_PI = Math.PI * 2;
+const RAD_TO_DEG = 180 / Math.PI;
 
 function clamp(value: number, minValue: number, maxValue: number): number {
 	return Math.min(maxValue, Math.max(minValue, value));
@@ -88,4 +92,32 @@ export function buildNeighborCandidateDataFromMatrices(
 		sectorIndexes.push(Math.min(sectorCount - 1, Math.floor((pair.forwardAzimuthRadians * sectorCount) / TWO_PI)));
 	}
 	return { destinationIndexes, azimuths, distances, sectorIndexes };
+}
+
+export function buildPairwiseTableFromMatrices(
+	cityNed2EcefMatrices: Float32Array,
+	cityCount: number,
+): PairwiseTablePayload {
+	const pairCount = cityCount * cityCount;
+	const azimuthBits = new Uint32Array(pairCount);
+	const distanceRadians = new Float32Array(pairCount);
+
+	for (let originCityIndex = 0; originCityIndex < cityCount; originCityIndex += 1) {
+		for (let destinationCityIndex = 0; destinationCityIndex < cityCount; destinationCityIndex += 1) {
+			const pairIndex = originCityIndex * cityCount + destinationCityIndex;
+			if (originCityIndex === destinationCityIndex) {
+				azimuthBits[pairIndex] = 0;
+				distanceRadians[pairIndex] = 0;
+				continue;
+			}
+			const pair = computePairDistanceAndAzimuthFromMatrices(cityNed2EcefMatrices, originCityIndex, destinationCityIndex);
+			distanceRadians[pairIndex] = pair.distanceRadians;
+			azimuthBits[pairIndex] = Math.min(
+				AZIMUTH_CELL_COUNT - 1,
+				Math.round(pair.forwardAzimuthRadians * RAD_TO_DEG * 100),
+			);
+		}
+	}
+
+	return { azimuthBits, distanceRadians };
 }

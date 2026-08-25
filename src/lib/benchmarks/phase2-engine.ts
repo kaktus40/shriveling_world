@@ -187,10 +187,11 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
             if (args.benchmarkMode === 'parity') {
                 // Compare each GPU engine's static-town selection to the CPU oracle:
                 // parité candidats + counts + coneLength dérivé (principe dataset-fixed).
+                // Use the same pairwiseTable as the GPU to ensure parity (same algorithm: ECEF cross/dot products).
                 const compared = engineProvidedStaticTown
                     ? staticTown
                     : (await engine.computeStaticTown(preparedDataset, args.sectorCount, args.neighborLimit));
-                const cpuOracle = assembleStaticTownPrecompute(compared.datasetKey, compared.cityCount, args.sectorCount, args.neighborLimit, { cityNed2EcefMatrices: compared.cityNed2EcefMatrices });
+                const cpuOracle = assembleStaticTownPrecompute(compared.datasetKey, compared.cityCount, args.sectorCount, args.neighborLimit, { pairwiseTable: compared.pairwiseTable });
                 staticTownParity.push(buildStaticTownParityComparison(profile, compared, cpuOracle));
             }
             await engine.setStaticTownPrecompute(staticTown);

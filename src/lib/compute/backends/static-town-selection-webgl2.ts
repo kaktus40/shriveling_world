@@ -301,8 +301,6 @@ function runStaticTownSelectionWebGl2(
 		gl.drawArrays(gl.TRIANGLES, 0, 6);
 		gl.bindVertexArray(null);
 		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-		gl.finish();
-
 		if (typeof localStorage !== 'undefined' && localStorage.getItem('DEBUG_STATIC_TOWN') === '1') {
 			const depthListData = readBackWebGl2Float32Texture(gl, depthListFramebuffer, 0, depthListWidth, depthListHeight);
 			let totalCandidates = 0;
@@ -472,19 +470,21 @@ function runStaticTownSelectionWebGl2(
 				}
 			}
 			console.warn(`[DEBUG_STATIC_TOWN]   viewport: cityCount=${cityCount}, perOrigin=${perOrigin}, stride=${stride}, depthLimit=${depthLimit}, sectorCount=${sectorCount}, maxNeighbors=${maxNeighbors}`);
-			for (let slot = 0; slot < Math.min(maxNeighbors, 5); slot++) {
-				const sector = slot % sectorCount;
-				const depth = Math.floor(slot / sectorCount);
-				const readY = sector * depthLimit + depth;
-				const idx = (readY * depthListWidth + 0) * 4;
-				const dist = depthListAfterPassB[idx];
-				console.warn(`[DEBUG_STATIC_TOWN]   PassB slot=${slot}: sector=${sector}, depth=${depth}, readY=${readY}, distance=${dist}`);
+			let slot = 0;
+			for (let depth = 0; depth < depthLimit; depth++) {
+				for (let s = 0; s < Math.min(sectorCount, 5); s++) {
+					const readY = s * depthLimit + depth;
+					const idx = (readY * depthListWidth + 0) * 4;
+					const dist = depthListAfterPassB[idx];
+					console.warn(`[DEBUG_STATIC_TOWN]   PassB slot=${slot}: sector=${s}, depth=${depth}, readY=${readY}, distance=${dist}`);
+					slot++;
+				}
 			}
-			const selectionDebug = readBackWebGl2Float32Texture(gl, selectionFramebuffer, 0, cityCount, perOrigin);
-			for (let k = 0; k < Math.min(maxNeighbors + 1, 5); k++) {
-				const idx = (0 * perOrigin + k) * 4;
-				console.warn(`[DEBUG_STATIC_TOWN]   selection[city=0, k=${k}]: value=${selectionDebug[idx]}`);
-			}
+		const selectionDebug = readBackWebGl2Float32Texture(gl, selectionFramebuffer, 0, cityCount, perOrigin);
+		for (let k = 0; k < Math.min(maxNeighbors + 1, 5); k++) {
+			const idx = (0 * perOrigin + k) * 4;
+			console.warn(`[DEBUG_STATIC_TOWN]   selection[city=0, k=${k}]: destination=${selectionDebug[idx]}, debugFlag=${selectionDebug[idx + 1]}, normalizedDepth=${selectionDebug[idx + 2]}`);
+		}
 		}
 
 		return { overlapCandidates, overlapCandidateCounts, coneLengthMeters, fallbackUsed: false };

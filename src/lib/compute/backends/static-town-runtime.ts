@@ -5,15 +5,13 @@ import staticTownWebGl2MatricesFragSource from '$lib/compute/kernels/static-town
 import type { PreparedDataset, PreparedDatasetWithTimeline } from '$lib/domain/dataset';
 import type { StaticTownPrecompute } from '$lib/domain/topology';
 import { buildCurveInvariantAtlas } from '$lib/domain/topology/curve-invariants/curve-invariant-atlas';
+import { buildPairwiseTableFromMatrices } from '$lib/domain/topology/static-town/pair-metrics';
 import {
 	preparePairwiseTableWebGpu,
 	runPairwiseTableWebGpu,
 	runPairwiseTableWebGpuGpuResident,
 	readbackPairwiseTableGpuBuffer,
 	disposePairwiseTableWebGpu,
-	preparePairwiseTableWebGl2,
-	runPairwiseTableWebGl2,
-	disposePairwiseTableWebGl2,
 } from '$lib/compute/backends/pairwise-table-runtime';
 import {
 	composeWebGl2FragmentShaderSource,
@@ -228,14 +226,8 @@ export function computeStaticTownPrecomputeWithWebGl2(
 	gl.deleteVertexArray(vertexArray);
 	gl.deleteProgram(program);
 
-	console.log('[SNIFFER] staticTown WebGL2: pairwise table START');
-	const pairwisePrepared = preparePairwiseTableWebGl2(gl);
-	let pairwiseTable: ReturnType<typeof runPairwiseTableWebGl2> | undefined;
-	try {
-		pairwiseTable = runPairwiseTableWebGl2(gl, pairwisePrepared, preparedDataset);
-	} finally {
-		disposePairwiseTableWebGl2(pairwisePrepared);
-	}
+	console.log('[SNIFFER] staticTown WebGL2: pairwise table START (from ECEF matrices)');
+	const pairwiseTable = buildPairwiseTableFromMatrices(gpuMatrices, cityCount);
 	console.log('[SNIFFER] staticTown WebGL2: pairwise table DONE');
 
 	const scientificDataset = (preparedDataset as PreparedDatasetWithTimeline).scientificDataset;
