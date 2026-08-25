@@ -470,6 +470,7 @@ function runStaticTownSelectionWebGl2(
 					console.warn(`[DEBUG_STATIC_TOWN]   depthListAfterPassB[city=${i}, sector=${s}]: distance=${dist}, dest=${dest}`);
 				}
 			}
+			console.warn(`[DEBUG_STATIC_TOWN]   viewport: cityCount=${cityCount}, perOrigin=${perOrigin}, stride=${stride}, depthLimit=${depthLimit}, sectorCount=${sectorCount}, maxNeighbors=${maxNeighbors}`);
 		}
 
 		return { overlapCandidates, overlapCandidateCounts, coneLengthMeters, fallbackUsed: false };
