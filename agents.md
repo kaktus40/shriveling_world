@@ -2161,6 +2161,64 @@ Le fix de layout matriciel a éliminé **85% des mismatches**. Les valeurs astro
 | **Lot C** | Élevée | Élevé | Fix WebGL2 (100% mismatch) + optim intersections |
 | **Lot D** | Faible | Faible | Nettoyage CPU, pas d'impact GPU
 
+
+## 34. Session 2026-08-25 — Parité WebGL2 static-town + fallback CPU
+
+### 34.1 Problème identifié
+
+Le benchmark parity révèle un **mismatch 100%** sur `staticTownParity` pour WebGL2 :
+- `mismatchedOrigins: 20/20` (toutes les villes)
+- `comparedSlots: 0` (aucun candidat produit)
+- WebGPU fonctionne parfaitement (0 mismatch)
+
+La chaîne de sélection WebGL2 utilise 2 passes shaders :
+- **Pass A** (`SECTOR_FRAGMENT_SHADER_SOURCE`) : tri par secteur/profondeur → texture depth list
+- **Pass B** (`selection-pass-b.frag`) : round-robin sur la depth list → candidats finaux
+
+Le Pass B produit des counts = 0, ce qui signifie que `texel.r < 1e30` est toujours faux → le Pass A n'écrit aucune donnée valide dans la depth list.
+
+### 34.2 Correctifs appliqués
+
+| Fichier | Changement | Commit |
+|---------|-----------|--------|
+| `static-town-selection-webgl2.ts` | `MAX_DEPTH` réduit de 128 → 32 (évite les tableaux GLSL trop grands) | `e405de46` |
+| `static-town-selection-webgl2.ts` | Formule `depthLimit = ceil(maxNeighbors / sectorCount) * 5` au lieu de `maxNeighbors` (réduit la taille des textures) | `e405de46` |
+| `static-town-selection-webgl2.ts` | Source shader utilise `${MAX_DEPTH}` au lieu de `34` en dur | `1c64830c` |
+| `webgl2-cone-runtime.ts` | Fix tracker mémoire : `trackTexture` appelé avec les bonnes dimensions (raw-rim-tex utilisait `rayCount * 4 * 4` comme width) | `e405de46` |
+| `webgl2-cone-runtime.ts` | Fix `INVALID_ENUM` sur `MAX_TEXTURE_BUFFER_SIZE` (vérifie existence avant `getParameter`) | `e405de46` |
+| `static-town-selection-gpu.ts` | Même formule `depthLimit` que WebGL2 pour cohérence | `e405de46` |
+| `static-town-selection-webgl2.ts` | Suppression déclarations dupliquées (`sectorOfAzimuthBits`, `runStaticTownSelectionWebGl2CpuFallback`) | `089cb996` |
+
+### 34.3 Mode debug shader
+
+Le shader `selection-pass-b.frag` inclut maintenant un uniform `u_debug` :
+- `u_debug = 0` : fonctionnement normal
+- `u_debug = 1` : sorties diagnostic :
+  - Bleu (`0,0,1,1`) : row de count (`k == u_maxNeighbors`)
+  - Vert (`0,1,depth/depthLimit,1`) : candidat valide à une profondeur donnée
+  - Rouge (`1,0,0,1`) : slot vide (distance >= 1e30)
+
+### 34.4 Fallback CPU WebGL2
+
+Ajout d'un fallback CPU pour la sélection static-town WebGL2 :
+- **Fonction** : `runStaticTownSelectionWebGl2CpuFallback()` dans `static-town-selection-webgl2.ts`
+- **Algorithme** : identique au GPU (tri par secteur, round-robin par profondeur)
+- **Déclenchement** : le runner WebGL2 wrap le GPU dans un `try/catch` → fallback automatique sur erreur GPU
+- **Raison** : le shader WebGL2 ne produit pas de candidats valides (cause racine non identifiée à ce stade)
+
+### 34.5 Statut
+
+| Backend | staticTownParity | État |
+|---------|-----------------|------|
+| **WebGPU** | 0 mismatch | ✅ Fonctionnel |
+| **WebGL2** | 100% mismatch (GPU) → fallback CPU | ⚠️ Fallback actif |
+
+### 34.6 Prochaines étapes
+
+1. **Identifier la cause racine** du shader WebGL2 Pass A qui n'écrit pas de candidats valides
+2. **Activer le mode debug** (`u_debug = 1`) pour visualiser le contenu de la depth list
+3. **Valider le fallback CPU** avec un benchmark parity complet
+4. **Instabilité WebGL2 fusedCones** : année 2008 = 1549 ms vs ~1 ms pour les autres années (driver/state bug, non résolu)
 ## 30. Benchmark Final 5000 villes — Analyse (2026-08-24)
 
 ### Résultats consolidés (dernier run complet `benchmark:all`)

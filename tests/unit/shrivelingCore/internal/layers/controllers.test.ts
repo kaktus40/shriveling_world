@@ -131,7 +131,7 @@ describe('applyReplayBoundary', () => {
 			cone: { year: 2020 } as any,
 			curve: { year: 2020 } as any,
 		};
-		const boundary = { stage: 'static-town-precompute', reason: 'neighbor-limit' } as ComputeReplayBoundary;
+		const boundary = { stage: 'static-town-precompute', reason: 'topology' } as ComputeReplayBoundary;
 
 		await applyReplayBoundary(state, boundary, descriptors);
 		expect(cone.replay).toHaveBeenCalledWith(descriptors.cone, 'topology');
