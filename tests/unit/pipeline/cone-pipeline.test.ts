@@ -5,6 +5,7 @@ import { prepareDatasetContext, type DatasetComputeContext } from '$lib/domain/c
 import type { ConeGpuEngine, ConeGpuFusedConesOutput } from '$lib/compute/backends/cone-compute-backend';
 import type { CombinedRawFinalInputUniforms } from '$lib/compute/shared/final-cone-geometry';
 import type { StaticTownPrecompute } from '$lib/domain/topology';
+import { angularPrecisionDegToAzimuthSampleCount } from '$lib/compute/shared/angular-precision';
 
 function buildTimeline(years: readonly number[]): ScientificDatasetTimeline {
 	const yearlyData = new Map(years.map((year) => [year, {
@@ -148,7 +149,7 @@ describe('cone pipeline cache lifecycle', () => {
 		const input = {
 			preparedDataset: dataset,
 			year: 2024,
-			angularPrecisionDeg: 15,
+			azimuthSampleCount: angularPrecisionDegToAzimuthSampleCount(15),
 			neighborLimit: 32,
 			restrictionMode: 'raw' as const,
 			coneLengthMeters: 400_000,
@@ -182,7 +183,7 @@ describe('cone pipeline cache lifecycle', () => {
 		const input = {
 			preparedDataset: dataset,
 			year: 2024,
-			angularPrecisionDeg: 15,
+			azimuthSampleCount: angularPrecisionDegToAzimuthSampleCount(15),
 			neighborLimit: 32,
 			restrictionMode: 'raw' as const,
 			coneLengthMeters: 400_000,
@@ -268,7 +269,7 @@ describe('cone pipeline cache lifecycle', () => {
 		const baseInput = {
 			preparedDataset: dataset,
 			year: 2024,
-			angularPrecisionDeg: 15,
+			azimuthSampleCount: angularPrecisionDegToAzimuthSampleCount(15),
 			neighborLimit: 16,
 			sectorCount: 8,
 			restrictionMode: 'raw' as const,

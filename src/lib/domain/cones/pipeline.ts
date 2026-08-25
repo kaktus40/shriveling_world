@@ -112,7 +112,7 @@ export function createConePipeline(eventBus?: PipelineEventBus): ConePipeline {
 		if (!ctx) {
 			throw new Error('Cone pipeline requires a DatasetComputeContext');
 		}
-		const { preparedDataset, year, angularPrecisionDeg } = input;
+		const { preparedDataset, year, azimuthSampleCount } = input;
 		const neighborLimit = input.neighborLimit ?? 64;
 		const attenuationRadians = input.attenuationRadians ?? 0.2617993878;
 		if (!gpuEngine) {
@@ -137,7 +137,6 @@ export function createConePipeline(eventBus?: PipelineEventBus): ConePipeline {
 		if (disposed) {
 			return { kind: 'float32', finalConeGeometry: new Float32Array(0), finalConeUvs: new Float32Array(0) };
 		}
-		const azimuthSampleCount = Math.max(3, Math.round(360 / angularPrecisionDeg));
 		const cityCount = ctx.cityCount;
 
 		await ensureGpuPreparation(gpuEngine, cityCount, azimuthSampleCount, neighborLimit);

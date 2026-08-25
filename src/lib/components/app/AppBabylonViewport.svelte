@@ -28,6 +28,7 @@
 	import { WebGpuCurveComputeBackend, WebGl2CurveComputeBackend } from '$lib/compute/backends/curve-compute-backend';
 	import type { ComputeReplayBoundary } from '$lib/compute/core';
 	import { coneSettings } from '$lib/application/app/cone-settings';
+	import { angularPrecisionDegToAzimuthSampleCount } from '$lib/compute/shared/angular-precision';
 import { prepareDatasetContext, type DatasetComputeContext } from '$lib/domain/cones';
 import { citySettings } from '$lib/application/app/city-settings';
 import { createPipelineEventStore } from '$lib/application/app/pipeline-event-store';
@@ -788,7 +789,7 @@ pipelineEventBus.on((event) => {
 					$coneSettings.sectorCount ?? 36,
 					$coneSettings.neighborLimit ?? 100,
 					resolvedConeGpuEngine,
-					Math.max(3, Math.round(360 / ($coneSettings.angularPrecision ?? 1))),
+					angularPrecisionDegToAzimuthSampleCount($coneSettings.angularPrecision ?? 1),
 				);
 					console.log('[SNIFFER] syncViewport: Phase 1b — prepareDatasetContext DONE');
 					// The cone length is fixed per dataset: derive the default from the preparation distances.
@@ -869,7 +870,7 @@ pipelineEventBus.on((event) => {
 		}
 
 		if (
-			boundary.reason === 'neighbor-limit' ||
+			boundary.reason === 'topology' ||
 			boundary.stage === 'raw-cones-precompute' ||
 			boundary.stage === 'cone-intersections-precompute' ||
 			boundary.stage === 'final-cones-precompute'

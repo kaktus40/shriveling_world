@@ -50,6 +50,7 @@ import type { CountryComputeKernel } from '$lib/compute/backends/compute-backend
 import { WebGpuConeGpuEngine } from '$lib/compute/backends/webgpu-cone-runtime';
 import { WebGl2ConeGpuEngine } from '$lib/compute/backends/webgl2-cone-runtime';
 import type { ComputeReplayBoundary } from '$lib/compute/core';
+import { angularPrecisionDegToAzimuthSampleCount } from '$lib/compute/shared/angular-precision';
 import { prepareDatasetContext, type DatasetComputeContext } from '$lib/domain/cones';
 import type { FinalConeRestrictionMode } from '$lib/domain/topology';
 import type { PreparedAppDataset } from '$lib/application/app/dataset-loader';
@@ -622,25 +623,29 @@ export function createPipelineCore(init: PipelineCoreOptions): PipelineHost {
 	};
 
 	// ------------------------------------------------------------------
-	// Rebuild scheduling — TIERED (fix a + b)
+	// Rebuild scheduling — TIERED (Lot B: DATASET / TOPOLOGY / ANNUEL)
 	//
 	// display            : replay léger de toutes les couches (projection, visibilité,
 	//                      opacité/couleur, année, restriction) — pas de rebuild GPU topologie.
-	// country-topology   : replay topologie pays uniquement (extrusion/espacement).
+	// country-topology   : replay topologie pays uniquement (interior-spacing, extrusion).
+	// topology           : replay topologie uniquement (sectorCount, neighborLimit,
+	//                      azimuthSampleCount, transport_network) — invalide caches TOPOLOGY.
 	// dataset-context    : recalcul du contexte canonique (static town + alpha chain + tpays)
-	//                      puis replay topologie complet — requis quand sectorCount /
-	//                      neighborLimit / angularPrecision changent.
+	//                      puis replay topologie complet — requis quand angularPrecision
+	//                      changent.
 	// Les demandes sont coalescées par microtask en retenant le tier LE PLUS élevé
-	// (dataset-context ⊃ topology ⊃ final ⊃ display).
+	// (dataset-context ⊃ topology ⊃ country-topology ⊃ final ⊃ display).
 	// ------------------------------------------------------------------
-	type RebuildTier = 'display' | 'final' | 'country-topology' | 'dataset-context';
-	const TIER_RANK: Record<RebuildTier, number> = { display: 0, final: 1, 'country-topology': 2, 'dataset-context': 3 };
+	type RebuildTier = 'display' | 'final' | 'country-topology' | 'topology' | 'dataset-context';
+	const TIER_RANK: Record<RebuildTier, number> = { display: 0, final: 1, 'country-topology': 2, topology: 3, 'dataset-context': 4 };
 	const REASON_TIER: Record<string, RebuildTier> = {
 		'cone-angular-precision': 'dataset-context',
-		'cone-sector-count': 'dataset-context',
-		'cone-neighbor-limit': 'dataset-context',
+		'cone-sector-count': 'topology',
+		'cone-neighbor-limit': 'topology',
+		'transport-network-changed': 'topology',
+		'azimuth-sample-count': 'topology',
 		'cone-restriction-mode': 'final',
-		year: 'final',
+		'year': 'final',
 		'cone-visible': 'display',
 		'curve-points-per-curve': 'display',
 		'curve-tube-radius': 'display',
@@ -675,9 +680,6 @@ export function createPipelineCore(init: PipelineCoreOptions): PipelineHost {
 		if (disposed || !tier || !dataset) return;
 
 		if (tier === 'dataset-context') {
-			// (fix a) Le contexte canonique doit être recalculé AVANT tout replay topologie :
-			// static town + alpha chain + tpays dépendent de sectorCount / neighborLimit /
-			// angularPrecision. Sans cela on rebuildait avec un staticTown périmé.
 			const coneEngine = getConeGpuEngineSync();
 			if (coneEngine) {
 				computeContext = await withStep('compute:dataset-context', () =>
@@ -694,6 +696,10 @@ export function createPipelineCore(init: PipelineCoreOptions): PipelineHost {
 			await applyBoundary('static-town-precompute', 'settings-change');
 			return;
 		}
+		if (tier === 'topology') {
+			await applyBoundary('static-town-precompute', 'topology-change');
+			return;
+		}
 		if (tier === 'country-topology') {
 			await applyBoundary('final-countries', 'country-settings');
 			return;
@@ -702,7 +708,6 @@ export function createPipelineCore(init: PipelineCoreOptions): PipelineHost {
 			await applyBoundary('final-cones-precompute', 'settings-change');
 			return;
 		}
-		// display : chemin léger — replay sans rebuild de géométrie GPU (utilisable par slider).
 		await applyBoundary('final-cones-precompute', 'display');
 	}
 
@@ -735,7 +740,7 @@ export function createPipelineCore(init: PipelineCoreOptions): PipelineHost {
 }
 
 function coneAngularPrecisionToSampleCount(precisionDeg: 1 | 5 | 15 | 30): number {
-	return Math.max(8, Math.round(360 / precisionDeg));
+	return angularPrecisionDegToAzimuthSampleCount(precisionDeg);
 }
 
 function evaluateFilter(city: Record<string, unknown>, filter: QueryExpression['filters'][number]): boolean {

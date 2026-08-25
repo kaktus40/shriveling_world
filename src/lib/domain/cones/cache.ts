@@ -264,6 +264,13 @@ export class AnnualCacheManager {
         return cache;
     }
 
+    invalidateTopology(): void {
+        this.edgeAlphaAtlas = null;
+        this.edgeAlphaModeTable = null;
+        this.edgeAlphaPhase = null;
+        this.edgeAlphaCacheKey = null;
+    }
+
     invalidateAll(): void {
         this.fusedConesCache?.dispose();
         this.fusedConesCache = null;
@@ -276,10 +283,7 @@ export class AnnualCacheManager {
         this.annualDynamicTown = null;
         this.annualEdgeSamples?.dispose();
         this.annualEdgeSamples = null;
-        this.edgeAlphaAtlas = null;
-        this.edgeAlphaModeTable = null;
-        this.edgeAlphaPhase = null;
-        this.edgeAlphaCacheKey = null;
+        this.invalidateTopology();
     }
 
     dispose(): void {

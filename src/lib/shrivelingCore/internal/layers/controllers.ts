@@ -140,7 +140,7 @@ export async function applyReplayBoundary(
 		return;
 	}
 
-	if (stage === 'static-town-precompute' || reason === 'neighbor-limit') {
+	if (stage === 'static-town-precompute' || reason === 'topology') {
 		if (cone) await cone.replay(descriptors.cone, 'topology');
 		if (curve) await curve.replay(descriptors.curve, 'topology');
 		if (country) await country.replay(descriptors.country, 'topology');

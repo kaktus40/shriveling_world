@@ -14,6 +14,8 @@ export interface ComputeInvalidationInput {
 	readonly coneVisibilityChanged?: boolean;
 	readonly neighborLimitChanged?: boolean;
 	readonly sectorCountChanged?: boolean;
+	readonly azimuthSampleCountChanged?: boolean;
+	readonly transportNetworkChanged?: boolean;
 	readonly curvePointsChanged?: boolean;
 	readonly curveTubeRadiusChanged?: boolean;
 }
@@ -30,11 +32,20 @@ export function resolveReplayBoundary(input: ComputeInvalidationInput): ComputeR
 	if (input.profileChanged) {
 		return buildBoundary('profile', 'ingestion');
 	}
+	if (input.angularPrecisionChanged) {
+		return buildBoundary('dataset', 'static-town-precompute');
+	}
+	if (input.transportNetworkChanged) {
+		return buildBoundary('topology', 'static-town-precompute');
+	}
+	if (input.neighborLimitChanged || input.sectorCountChanged) {
+		return buildBoundary('topology', 'static-town-precompute');
+	}
+	if (input.azimuthSampleCountChanged) {
+		return buildBoundary('topology', 'dynamic-town-precompute');
+	}
 	if (input.yearChanged) {
 		return buildBoundary('year', 'raw-cones-precompute');
-	}
-	if (input.angularPrecisionChanged) {
-		return buildBoundary('display', 'raw-cones-precompute');
 	}
 	if (input.projectionChanged || input.countryExtrusionChanged) {
 		return buildBoundary(input.countryExtrusionChanged ? 'country-extrusion' : 'projection', 'final-countries');
@@ -44,9 +55,6 @@ export function resolveReplayBoundary(input: ComputeInvalidationInput): ComputeR
 	}
 	if (input.curveVisibilityChanged) {
 		return buildBoundary('display', 'final-curves-precompute');
-	}
-	if (input.neighborLimitChanged || input.sectorCountChanged) {
-		return buildBoundary('neighbor-limit', 'static-town-precompute');
 	}
 	if (input.curvePointsChanged || input.curveTubeRadiusChanged) {
 		return buildBoundary('display', 'final-curves-precompute');

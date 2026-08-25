@@ -522,21 +522,21 @@ WebGL2 plus rapide pour la GPU alpha chain (fragment shader < compute sur ce dat
 
 #### 🔴 Haute priorité
 
-**O1 — Fusionner pairwise + atlas + edge-alpha-phase en un seul dispatch WebGPU**
-- Fichiers : `gpu-alpha-pipeline.ts:106-194` (`runPairwiseAndExtractAtlasWebGpu`), `edge-alpha-phase/webgpu.wgsl`, `edge-alpha-phase-runtime.ts` (`runEdgeAlphaPhaseWebGpu`)
-- Actuellement : 3 dispatches séparés, buffer intermédiaire pairwise table (16M × 8 bytes = 128 MB), 2 readbacks
-- Proposition : un seul kernel WGSL qui prend `city_lon_lat[]`, `edge_pair_indexes[]`, `mode_alpha_table` et écrit `phase_values[]` directement. Pour chaque (year, edge) : decode origin/dest → calcule azimuthBits inline (même trig que pairwise shader) → lookup alpha → écrit le résultat.
-- Élimine : pairwise table buffer, pairwise dispatch, atlas dispatch, atlas readback, `onSubmittedWorkDone` intermédiaire
-- **Gain estimé : -150-250 ms (4000 villes) / -100-150 ms (20 villes)**
-- Note : le shader pairwise actuel est dans `pairwise-table/webgpu.wgsl` (lignes 10-50), le shader atlas est dans `atlas-extraction/webgpu.wgsl` (lignes 11-21). Leur code trig est copiable dans le kernel fusionné.
+**O1 — Fusionner seulement les étapes annuelles (raw-cones + intersections + final-cones) en 1 dispatch WebGPU**
+- Fichiers : `webgl2-cone-runtime.ts` (`dispatchFusedCones`), `webgpu-cone-runtime.ts`
+- Actuellement : 3 dispatches séparées par année, readback raw rim GPU→CPU→GPU
+- Proposition : un seul kernel WGSL qui combine Pass A (raw-cones TF) + Pass B (intersections) + final-cones en une seule passe compute. Lit `cityNed2EcefMatrices` + `rawLinks` + `overlapCandidates` + `fusedConesBuffer` et écrit `finalConeGeometry` + `finalConeUvs` directement.
+- Élimine : raw rim texture, PIXEL_UNPACK_BUFFER copy, 2 readbacks intermédiaires
+- **Gain estimé : -100-200 ms (5000 villes)**
+- Note : NE PAS fusionner pairwise-table + atlas + edge-alpha-phase (dataset-scoped) avec raw-cones/intersections/final-cones (annuel). Les dataset-scoped persistent en GPU, les annuels sont recyclés chaque année.
 
-**O2 — Supprimer les `onSubmittedWorkDone()` redondants**
-- `gpu-alpha-pipeline.ts:144` : sync entre pairwise et atlas → inutile si même command encoder
-- `edge-alpha-phase-runtime.ts:226` : sync avant readback → inutile (`mapAsync` attend déjà le GPU)
-- **Gain : -10-30 ms par sync supprimée**
+**O2 — Fusionner raw-cones + intersections + final-cones en 1 dispatch annuel**
+- `webgl2-cone-runtime.ts` / `webgpu-cone-runtime.ts` : remplacer les 3 passes annuelles par 1 kernel compute
+- Élimine raw rim texture + PIXEL_UNPACK_BUFFER copy + 2 readbacks
+- **Gain : -100-200 ms (5000 villes)**
 
-**O3 — Un seul command encoder pour pairwise + atlas (si non fusionné en O1)**
-- `gpu-alpha-pipeline.ts:137, 167` : deux encoders séparés → un seul avec 2 compute passes + 1 submit
+**O3 — Un seul command encoder pour les passes annuelles**
+- `webgpu-cone-runtime.ts` : plusieurs encoders séparés → un seul avec N compute passes + 1 submit
 - **Gain : -2-5 ms**
 
 #### 🟡 Moyenne priorité
@@ -2110,28 +2110,56 @@ Le fix de layout matriciel a éliminé **85% des mismatches**. Les valeurs astro
 #### WebGL2 Performance (5000 villes)
 - Échec: `CONTEXT_LOST_WEBGL` — problème pré-existant lié au driver iGPU, non lié au fix.
 
-### Priorité Haute: Découpler création contexte WebGL2/WebGPU du moteur BabylonJS
+## 33. Cartographie kernels GPU et plan de lotissement
 
-**Contexte** : Les fils de discussion BabylonJS (https://forum.babylonjs.com/t/data-transfer-from-compute-shader-to-renderer/45576/5 et /t/compute-shaders-order-execution/41412/32) confirment que :
-1. Un `GPUBuffer` peut être lié directement en tant que `VertexBuffer` dans BabylonJS (Evgeni_Popov post #3)
-2. Les compute shaders sont implicitement synchronisés par l'ordre de dispatch — pas besoin de sync explicite (Evgeni_Popov post #5)
-3. Le flag `BUFFER_CREATIONFLAG_VERTEX` sur le buffer élimine tous les `CopyBufferRegion` GPU→GPU (Emmanuel post #32)
+### 33.1 Cartographie des données par scope
 
-**Objectif** : Créer un `RawWebGl2Context` qui gère le contexte WebGL2 directement (sans BabylonJS) pour la phase compute lourde, tout en gardant BabylonJS pour le rendu final. Cela permet :
-- Retry de contexte WebGL2 sur iGPU (création de canvas minimal, TEST de survie)
-- Buffers avec `STORAGE | VERTEX | COPY_SRC` usage → GPU-only data flow
-- Transform feedback shaders au lieu de FBO textures pour le pairwise table (190 MB → 40 MB)
-- `samplerBuffer` (TEXTURE_BUFFER) pour lire le raw rim directement depuis le TF buffer (zéro CPU readback, zéro texture mémoire)
-- Passer le `GPUBuffer` raw à `new VertexBuffer(engine, gpuBuffer, "position", ...)` pour le rendu thin-instance
+| Scope | Définition | Exemples | Taille (5000 villes) |
+|-------|------------|----------|----------------------|
+| **DATASET** | Généré 1× au loadDataset, persiste toute la session | `cityNed2EcefMatrices`, `pair_table` (subset edges+KNN), `edge_pair_indexes`, `atlas_extracted`, `contour_meta`, `contour_nvectors` | ~10 MB |
+| **TOPOLOGY** | Généré 1× par topologie, invalide si topologie change | `overlap_candidates`, `overlap_candidate_counts`, `city_links`, `city_link_ranges`, `output_t_pays` | ~20 MB |
+| **ANNUEL** | Généré par année, recyclé chaque année | `phase_values`, `fused_cones` (raw), `fused_cones_output`, `output_geometry`, `output_uvs` | ~100 MB |
 
-**Impact mémoire estimé** : 287 MB → 137 MB pour 5000 villes (pairwise table 190→40 MB, raw rim texture éliminée 27.5 MB, static town 70 MB buffer au lieu de texture)
+### 33.2 Règles de persistance
 
-**Étapes** :
-1. Créer `RawWebGl2Context` wrapper avec gestion context loss retry (inspiré de `phase2-engine.ts:getEngine`, mais autonome)
-2. Convertir `preparePairwiseTableWebGl2` pour utiliser TF buffer + `samplerBuffer` (shaders/webgl2-tf.vert déjà existants)
-3. Convertir `prepareRawCones`/`prepareConeIntersections` pour passer le raw rim buffer directement via `samplerBuffer` (déjà fait via texture buffer)
-4. Éliminer tous les readbacks GPU→CPU dans `dispatchFusedCones` (Pass A → Pass B via buffer, pas de texImage2D)
-5. Connecter le output buffer final de cone computation au vertex buffer BabylonJS pour le rendu
+- **DATASET** : buffer créé au loadDataset, détruit à la fermeture. `city_lon_lat` est **éliminé** après génération de `city_matrices`.
+- **TOPOLOGY** : buffer créé quand la topologie change (`transport_network`, `countries.geojson`). `output_t_pays` recalculé **uniquement si `azimuth_sample_count` change** (car dépend du nombre de rayons par cone).
+- **ANNUEL** : buffer recyclé chaque année. raw-cones → intersections → final-cones forment la chaîne annuelle.
+
+### 33.3 Plan de lotissement (correctifs à mener)
+
+**Lot A — Réorganiser les générations et éliminer `city_lon_lat`**
+1. Générer `city_matrices` AVANT `pair_table` (static-town d'abord)
+2. Modifier kernel `pairwise-table` pour utiliser `city_matrices` (positions ECEF aux offsets +12/+13/+14) au lieu de `city_lon_lat`
+   - Distance angulaire : `acos(clamp(dot(normalize(pos1), normalize(pos2)), -1.0, 1.0))`
+   - Azimuth : utiliser les vecteurs locaux `north`/`east` extraits des matrices NED→ECEF
+3. Supprimer `buildCityLonLat()` et `PreparedDataset.cityLonLatRadians`
+4. Mettre à jour manifests : `city_lon_lat_unit` → `city_matrices_unit` ou `city_ecef_unit`
+5. Extraire subset de `pair_table` : ne garder que edges (~200k) + KNN (~500k) = ~700k paires (5.6 MB) au lieu de `cityCount²`
+
+**Lot B — Reclassifier les buffers selon leur vraie durée de vie**
+1. `atlas_extracted` et `edge_pair_indexes` → DATASET (dépendent des positions géographiques, pas de la topologie)
+2. `contour_meta` et `contour_nvectors` → DATASET (dépendent uniquement des frontières GeoJSON)
+3. `output_t_pays` → TOPOLOGY (dépend de `contour_meta`/`contour_nvectors` + `azimuth_sample_count`, recalculé si `azimuth_sample_count` change)
+
+**Lot C — Optimisations GPU**
+1. O1 : fusion raw-cones + intersections + final-cones en 1 dispatch annuel → gain marginal (<1%), pas justifié
+2. RawWebGl2Context : wrapper contexte WebGL2 avec retry context loss
+3. Optimiser intersections : cible <200 ms (actuellement 555 ms)
+
+**Lot D — Nettoyage CPU**
+1. Supprimer tous les readbacks GPU→CPU inutiles
+2. Simplifier `assemblePhaseOutput` (3 passes → 1)
+3. `computeDynamicTownPrecompute` : ne calculer que l'année demandée
+
+### 33.4 Priorité d'exécution
+
+| Lot | Complexité | Gain | Justification |
+|-----|-----------|------|---------------|
+| **Lot A** | Moyenne | Moyen | Élimine `city_lon_lat` (40 KB), réduit `pair_table` de 190 MB → 5.6 MB |
+| **Lot B** | Faible | Faible | Correction de scoping, pas de gain timing direct |
+| **Lot C** | Élevée | Élevé | Fix WebGL2 (100% mismatch) + optim intersections |
+| **Lot D** | Faible | Faible | Nettoyage CPU, pas d'impact GPU
 
 ## 30. Benchmark Final 5000 villes — Analyse (2026-08-24)
 
@@ -2164,20 +2192,35 @@ Le fix de layout matriciel a éliminé **85% des mismatches**. Les valeurs astro
 | **WebGPU fusedCones = 646ms** | Compute shader bottleneck (vs 3ms WebGL2 TF) | Goulot principal WebGPU |
 | **WebGL2 variance énorme** | 884ms → 8212ms selon année | Imprévisible |
 
-#### 🎯 **Priorité O1 (fusion kernel) confirmée**
+#### 🎯 **Priorité O1 (fusion kernel annuel) confirmée**
 - WebGPU fusedCones = **646ms** vs WebGL2 **3ms** → **gain potentiel 640ms**
 - C'est le **seul gros goulot** restant côté WebGPU
-- O1 (fusion pairwise+atlas+phase5 en 1 dispatch) vise -150 à -250ms
+- O1 (fusion raw-cones + intersections + final-cones en 1 dispatch annuel) vise -100 à -200ms
+- NE PAS fusionner pairwise-table + atlas + edge-alpha-phase (dataset-scoped) : ces étapes sont déjà optimisées et persistent en GPU
 
 ### Verdict final
 **Les benchmarks fonctionnent** ✅ — Architecture T15 validée, correction WebGL2 validée, manifest-driven bindings validés.
 **Prochaine cible** : **O1 fusion kernel WebGPU** pour ramener fusedCones de 646ms → ~100ms.
 
-## 32. Session 2026-08-24 — O1 Fusion Kernel (edge-alpha phase) + city_lon_lat removal
+## 32. Session 2026-08-24 — Architecture dataset-scoped vs annuel + élimination city_lon_lat
 
-### 32.1 Contexte : O1 cible l'edge-alpha phase (atlas α), PAS fused-cones
+### 32.1 Contexte : séparer dataset-scoped et annuel
 
-**Correction importante** : O1 ne fusionne PAS fused-cones (intersection). O1 fusionne **toute la chaîne edge-alpha** qui alimente fused-cones :
+**Correction architecturale** : Il ne faut PAS fusionner ce qui est généré une fois pour tout le dataset avec ce qui change chaque année.
+
+| Scope | Généré | Persistance GPU | Exemples |
+|-------|--------|-----------------|----------|
+| **Dataset-scoped** | 1× au loadDataset | Persiste toute la session | `cityNed2EcefMatrices`, pairwise-table (distances+azimuths toutes paires), atlas alpha edge |
+| **Annuel** | Par année | Recyclé chaque année | alpha par edge pour année choisie, raw-cones, intersections, final-cones |
+
+**O1 fusion kernel** ne doit fusionner QUE les étapes annuelles (raw-cones + intersections + final-cones), PAS le dataset-scoped.
+
+**Éliminer `city_lon_lat`** :
+- `city_lon_lat` est créé CPU (`PreparedDataset.cityLonLatRadians`, `buildCityLonLat`) puis uploadé GPU (buffer WebGPU, texture WebGL2)
+- Il sert uniquement à calculer `cityNed2EcefMatrices` (matrices NED→ECEF) dans les kernels static-town
+- Une fois les matrices générées, `city_lon_lat` est redondant : la position ECEF est dans la matrice (offsets +12/+13/+14)
+- `computePairDistanceAndAzimuthFromMatrices` (CPU) calcule déjà distance+azimuth directement depuis les matrices, sans lon/lat
+- **Action** : supprimer `city_lon_lat` CPU + GPU, passer `cityNed2EcefMatrices` directement aux kernels
 
 ```
 pairwise-table (1 dispatch, dataset-scoped, déjà fait)

@@ -16,13 +16,13 @@ export type ComputeStageName =
 /** Reasons that can trigger a replay request. */
 export type ComputeReplayReason =
 	| 'dataset'
+	| 'topology'
 	| 'year'
 	| 'projection'
 	| 'country-extrusion'
 	| 'profile'
 	| 'display'
-	| 'background-warmup'
-	| 'neighbor-limit';
+	| 'background-warmup';
 
 /** Shared projection selection contract. */
 export interface ProjectionMixSelection {

@@ -16,7 +16,7 @@ import type { GpuResidentAlphaChain } from '$lib/compute/backends/edge-alpha-pha
 export interface ConePipelineInput {
 	readonly preparedDataset: ConePreparedDataset;
 	readonly year: number;
-	readonly angularPrecisionDeg: number;
+	readonly azimuthSampleCount: number;
 	readonly neighborLimit?: number;
 	readonly sectorCount?: number;
 	readonly restrictionMode: FinalConeRestrictionMode;
@@ -67,4 +67,11 @@ export interface DatasetComputeContext {
 	readonly edgeAlphaModeTable?: ModeAlphaTable;
 	readonly edgeAlphaPhase?: EdgeAlphaPhaseOutput;
 	readonly gpuResidentAlphaChain?: GpuResidentAlphaChain;
+	readonly topologyContext?: TopologyContext;
+}
+
+export interface TopologyContext {
+	readonly outputTpays: Float32Array;
+	readonly cityLinks: Float32Array;
+	readonly cityLinkRanges: Int32Array;
 }

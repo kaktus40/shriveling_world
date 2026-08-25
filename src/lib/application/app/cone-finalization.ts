@@ -7,6 +7,7 @@ import { projectAppGeographicPoint } from './projection';
 import { APP_GLOBE_RADIUS } from './geometry';
 import type { ConeMeshDescriptor } from './cone-layer-controller';
 import { EARTH_RADIUS_METERS } from '$lib/compute/shared/constants';
+import { angularPrecisionDegToAzimuthSampleCount } from '$lib/compute/shared/angular-precision';
 import { createConePipeline,
 	type ConePreparedDataset,
 	type ConePipelineInput,
@@ -184,10 +185,22 @@ export async function computeCones(
 	const cities = preparedDataset.cities;
 	if (cities.length === 0) return [];
 
+	const azimuthSampleCount = angularPrecisionDegToAzimuthSampleCount(angularPrecisionDeg);
+
 	const pipelineInput: ConePipelineInput = {
-		...input,
-		userScale: input.userScale ?? APP_GLOBE_RADIUS / EARTH_RADIUS_METERS,
+		preparedDataset: input.preparedDataset,
+		year: input.year,
+		azimuthSampleCount,
+		neighborLimit: input.neighborLimit,
 		sectorCount: input.sectorCount,
+		restrictionMode: input.restrictionMode,
+		coneLengthMeters: input.coneLengthMeters,
+		userScale: input.userScale ?? APP_GLOBE_RADIUS / EARTH_RADIUS_METERS,
+		projectionStart: input.projectionStart,
+		projectionEnd: input.projectionEnd,
+		projectionPercent: input.projectionPercent,
+		projectionStartSettings: input.projectionStartSettings,
+		projectionEndSettings: input.projectionEndSettings,
 	};
 
 	console.log('[SNIFFER] computeCones: pipeline.run START');
@@ -195,7 +208,6 @@ export async function computeCones(
 	console.log('[SNIFFER] computeCones: pipeline.run DONE, kind=', output.kind);
 	if (output.kind === 'float32' && output.finalConeGeometry.length === 0) return [];
 
-	const azimuthSampleCount = Math.max(3, Math.round(360 / angularPrecisionDeg));
 	const cityCount = cities.length;
 
 	if (output.kind === 'native') {
