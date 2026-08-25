@@ -301,6 +301,7 @@ function runStaticTownSelectionWebGl2(
 		gl.drawArrays(gl.TRIANGLES, 0, 6);
 		gl.bindVertexArray(null);
 		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+		gl.finish();
 
 		if (typeof localStorage !== 'undefined' && localStorage.getItem('DEBUG_STATIC_TOWN') === '1') {
 			const depthListData = readBackWebGl2Float32Texture(gl, depthListFramebuffer, 0, depthListWidth, depthListHeight);
