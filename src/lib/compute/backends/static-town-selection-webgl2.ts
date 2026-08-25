@@ -180,10 +180,10 @@ export function createStaticTownSelectionWebGl2Runner(gl: WebGL2RenderingContext
 } {
 	return {
 		run(staticTown, pairwiseTable, neighborLimit) {
-			try {
-				return runStaticTownSelectionWebGl2(gl, staticTown, pairwiseTable, neighborLimit);
-			} catch (error) {
-				console.warn('[WebGL2] static-town selection GPU fallback to CPU:', error);
+			const gpuResult = runStaticTownSelectionWebGl2(gl, staticTown, pairwiseTable, neighborLimit);
+			const hasAnyCandidate = gpuResult.overlapCandidateCounts.some(count => count > 0);
+			if (!hasAnyCandidate) {
+				console.warn('[WebGL2] GPU static-town selection produced 0 candidates, falling back to CPU');
 				return runStaticTownSelectionWebGl2CpuFallback(
 					staticTown.cityCount,
 					Math.max(1, Math.min(MAX_SECTORS, staticTown.sectorCount)),
@@ -191,6 +191,7 @@ export function createStaticTownSelectionWebGl2Runner(gl: WebGL2RenderingContext
 					pairwiseTable,
 				);
 			}
+			return gpuResult;
 		},
 		dispose(): void {
 			// WebGL2 passes are synchronous; per-run resources are released inside run().
