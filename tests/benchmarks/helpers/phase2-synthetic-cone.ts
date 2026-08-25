@@ -282,7 +282,7 @@ export function flattenDurations(runs: readonly RunSample[]): DurationMeasuremen
 }
 
 export function groupComparisons(comparisons: readonly ComparisonSample[]): AggregateComparisonRow[] {
-	const buckets = new Map<string, number[]>();
+	const buckets = new Map<string, { maxAbs: number[]; meanAbs: number[]; stdDevAbs: number[] }>();
 	const mismatchBuckets = new Map<string, number>();
 	const comparedBuckets = new Map<string, number>();
 	const meta = new Map<string, Omit<AggregateComparisonRow, 'minAbs' | 'maxAbs' | 'meanAbs' | 'stdDevAbs' | 'sampleCount' | 'comparedSamples' | 'mismatchCount'>>();
@@ -299,8 +299,10 @@ export function groupComparisons(comparisons: readonly ComparisonSample[]): Aggr
 			comparison.otherStabilityLimit,
 			comparison.coneLengthMeters,
 		].join('|');
-		const list = buckets.get(key) ?? [];
-		list.push(comparison.stats.maxAbs);
+		const list = buckets.get(key) ?? { maxAbs: [], meanAbs: [], stdDevAbs: [] };
+		list.maxAbs.push(comparison.stats.maxAbs);
+		list.meanAbs.push(comparison.stats.meanAbs);
+		list.stdDevAbs.push(comparison.stats.stdDevAbs);
 		buckets.set(key, list);
 		mismatchBuckets.set(key, (mismatchBuckets.get(key) ?? 0) + comparison.stats.mismatchCount);
 		comparedBuckets.set(key, (comparedBuckets.get(key) ?? 0) + comparison.stats.sampleCount);
@@ -321,11 +323,11 @@ export function groupComparisons(comparisons: readonly ComparisonSample[]): Aggr
 		const info = meta.get(key)!;
 		return {
 			...info,
-			minAbs: Math.min(...values),
-			maxAbs: Math.max(...values),
-			meanAbs: average(values),
-			stdDevAbs: stdDev(values),
-			sampleCount: values.length,
+			minAbs: Math.min(...values.maxAbs),
+			maxAbs: Math.max(...values.maxAbs),
+			meanAbs: average(values.meanAbs),
+			stdDevAbs: average(values.stdDevAbs),
+			sampleCount: values.maxAbs.length,
 			comparedSamples: comparedBuckets.get(key) ?? 0,
 			mismatchCount: mismatchBuckets.get(key) ?? 0,
 		};

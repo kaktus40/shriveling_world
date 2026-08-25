@@ -43,7 +43,10 @@
 					profile: c.otherProfile.toUpperCase(),
 					stage: c.stage,
 					maxAbs: c.maxAbs.toExponential(2),
-					mismatches: c.comparedSamples > 0 ? ((c.mismatchCount / c.comparedSamples) * 100).toFixed(2) + '%' : '0%'
+					meanAbs: c.meanAbs?.toExponential(2) ?? '-',
+					stdDevAbs: c.stdDevAbs?.toExponential(2) ?? '-',
+					mismatches: c.comparedSamples > 0 ? ((c.mismatchCount / c.comparedSamples) * 100).toFixed(2) + '%' : '0%',
+					samples: `${c.mismatchCount}/${c.comparedSamples}`
 				}))
 		};
 
@@ -196,16 +199,19 @@
 		</table>
 
         {#if mode === 'parity'}
-            <h2>Parité vs CPU Oracle (Divergences)</h2>
-            <table border="1" style="border-collapse: collapse; width: 60%; text-align: right;">
-                <thead><tr><th>Profil</th><th>Étape</th><th>MaxAbs</th><th>Mismatch %</th></tr></thead>
+            <h2>Parité vs CPU Oracle (Divergences, tolérance 1m)</h2>
+            <table border="1" style="border-collapse: collapse; width: 85%; text-align: right;">
+                <thead><tr><th>Profil</th><th>Étape</th><th>MaxAbs</th><th>MeanAbs</th><th>StdDev</th><th>Mismatch %</th><th>Échantillons</th></tr></thead>
                 <tbody>
                     {#each parityTable.rows as row}
                         <tr>
                             <td style="padding: 4px;">{row.profile}</td>
                             <td style="padding: 4px;">{row.stage}</td>
                             <td style="padding: 4px;">{row.maxAbs}</td>
+                            <td style="padding: 4px;">{row.meanAbs}</td>
+                            <td style="padding: 4px;">{row.stdDevAbs}</td>
                             <td style="padding: 4px;">{row.mismatches}</td>
+                            <td style="padding: 4px;">{row.samples}</td>
                         </tr>
                     {/each}
                 </tbody>

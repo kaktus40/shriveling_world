@@ -728,11 +728,11 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
     }
 
     // ── GPU alpha chain parity (②+④+⑤ vs CPU oracle, direct comparison) ──
-    let gpuAlphaChainParity: { webgpu?: { azimuthMismatches: number; alphaMismatches: number; destMismatches: number; maxAzimuthDiff: number; maxAlphaDiff: number; phaseLengthCpu: number; phaseLengthGpu: number }; webgl2?: { azimuthMismatches: number; alphaMismatches: number; destMismatches: number; maxAzimuthDiff: number; maxAlphaDiff: number; phaseLengthCpu: number; phaseLengthGpu: number } } | null = null;
+    let gpuAlphaChainParity: { webgpu?: { azimuthMismatches: number; alphaMismatches: number; destMismatches: number; maxAzimuthDiff: number; maxAlphaDiff: number; meanAbs: number; stdDevAbs: number; phaseLengthCpu: number; phaseLengthGpu: number }; webgl2?: { azimuthMismatches: number; alphaMismatches: number; destMismatches: number; maxAzimuthDiff: number; maxAlphaDiff: number; meanAbs: number; stdDevAbs: number; phaseLengthCpu: number; phaseLengthGpu: number } } | null = null;
     if (isParityBenchmark) {
         const cpuOracle = getEdgeAlphaPhase();
         if (!cpuOracle.phase) throw new Error('CPU oracle phase missing');
-        const parityRecord: Record<string, { azimuthMismatches: number; alphaMismatches: number; destMismatches: number; maxAzimuthDiff: number; maxAlphaDiff: number; phaseLengthCpu: number; phaseLengthGpu: number }> = {};
+        const parityRecord: Record<string, { azimuthMismatches: number; alphaMismatches: number; destMismatches: number; maxAzimuthDiff: number; maxAlphaDiff: number; meanAbs: number; stdDevAbs: number; phaseLengthCpu: number; phaseLengthGpu: number }> = {};
         for (const profile of ['webgpu', 'webgl2'] as const) {
             const gpuResult = gpuAlphaChainResults[profile];
             if (!gpuResult?.phase) continue;
@@ -744,6 +744,9 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
             let destMismatches = 0;
             let maxAzimuthDiff = 0;
             let maxAlphaDiff = 0;
+            let sumAbs = 0;
+            let sumSqAbs = 0;
+            let absCount = 0;
             for (let i = 0; i < len; i++) {
                 const aDiff = Math.abs((gpuResult.phase.edgeAzimuthRadians[i] ?? 0) - (cpuOracle.phase.edgeAzimuthRadians[i] ?? 0));
                 if (aDiff > 1e-4) azimuthMismatches++;
@@ -751,9 +754,16 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
                 const alphaDiff = Math.abs((gpuResult.phase.edgeAlphaRadians[i] ?? 0) - (cpuOracle.phase.edgeAlphaRadians[i] ?? 0));
                 if (alphaDiff > 1e-4) alphaMismatches++;
                 maxAlphaDiff = Math.max(maxAlphaDiff, alphaDiff);
+                const elementDiff = Math.max(aDiff, alphaDiff);
+                sumAbs += elementDiff;
+                sumSqAbs += elementDiff * elementDiff;
+                absCount += 1;
                 if ((gpuResult.phase.edgeDestinationCityIndexes[i] ?? 0) !== (cpuOracle.phase.edgeDestinationCityIndexes[i] ?? 0)) destMismatches++;
             }
-            parityRecord[profile] = { azimuthMismatches, alphaMismatches, destMismatches, maxAzimuthDiff, maxAlphaDiff, phaseLengthCpu: cpuLen, phaseLengthGpu: gpuLen };
+            const meanAbs = absCount > 0 ? sumAbs / absCount : 0;
+            const variance = absCount > 0 ? sumSqAbs / absCount - meanAbs * meanAbs : 0;
+            const stdDevAbs = Math.sqrt(Math.max(0, variance));
+            parityRecord[profile] = { azimuthMismatches, alphaMismatches, destMismatches, maxAzimuthDiff, maxAlphaDiff, meanAbs, stdDevAbs, phaseLengthCpu: cpuLen, phaseLengthGpu: gpuLen };
             // Diagnostic: dump first 10 mismatched alpha values into report
             const alphaSamples: Array<{i:number; cpuA:number; gpuA:number; cpuAz:number; gpuAz:number; diff:number}> = [];
             for (let i = 0; i < len && alphaSamples.length < 10; i++) {
@@ -786,7 +796,7 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
                 restrictionMode: 'all', profile: 'cpu', otherProfile: profile,
                 algorithm: 'alpha-chain', otherAlgorithm: 'alpha-chain',
                 stabilityLimit: 0, otherStabilityLimit: 0,
-                stats: { sampleCount: cpuLen, mismatchCount: azimuthMismatches + alphaMismatches + destMismatches, maxAbs: Math.max(maxAzimuthDiff, maxAlphaDiff), meanAbs: 0, stdDevAbs: 0, firstMismatchIndex: null },
+                stats: { sampleCount: cpuLen, mismatchCount: azimuthMismatches + alphaMismatches + destMismatches, maxAbs: Math.max(maxAzimuthDiff, maxAlphaDiff), meanAbs: parityRecord[profile]?.meanAbs ?? 0, stdDevAbs: parityRecord[profile]?.stdDevAbs ?? 0, firstMismatchIndex: null },
             });
         }
         gpuAlphaChainParity = Object.keys(parityRecord).length > 0 ? parityRecord as any : null;
