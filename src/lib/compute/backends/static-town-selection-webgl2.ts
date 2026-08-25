@@ -323,6 +323,14 @@ function runStaticTownSelectionWebGl2(
 				}
 			}
 			console.warn(`[DEBUG_STATIC_TOWN] Pass A: totalCandidates=${totalCandidates}, avgDistance=${sampleCount > 0 ? totalDistance / sampleCount : 0}`);
+			for (let i = 0; i < Math.min(cityCount, 3); i++) {
+				for (let s = 0; s < 3; s++) {
+					const idx = (s * depthLimit * depthListWidth + i) * 4;
+					const dist = depthListData[idx];
+					const dest = depthListData[idx + 1];
+					console.warn(`[DEBUG_STATIC_TOWN]   PassA[city=${i}, sector=${s}]: distance=${dist}, dest=${dest}`);
+				}
+			}
 		}
 
 		// ── Max bisection reduction over the pass-A max channel; derive last ──
