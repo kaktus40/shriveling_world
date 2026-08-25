@@ -2423,4 +2423,23 @@ Il n'y a **qu'une seule** pairwise-table physique (`cityCount²`). Deux vues log
 
 **Pairwise cones = même table, pas deux tables.** `pairwiseTable` n'a besoin d'être readback qu'une fois pour courbes; pour intersections/alpha il peut rester GPU-résident.
 
+### 34.9 Parité CPU 20 villes (run 2026-08-25 10:12, avant fix même-page)
+
+| Profil | `gpuAlphaChain` az/α/dest | `staticTown` counts | `staticTown` candidates | `fusedCones` vs CPU `28800` rays |
+|--------|---------------------------|---------------------|--------------------------|----------------------------------|
+| webgpu | **0/0/0** `maxAz 4.7e-07` | 20/20 `maxAbs 10` 100% | 0/259 0% | 2000: 11.9% `3431` `max 8.5e3` `mean 15.9`; 2004: 26% `7550` `max 7.1e5` `mean 43` |
+| webgl2 | **0/0/0** `maxAz 4.7e-07` | 20/20 `maxAbs 19` 100% | **0 slot** 0% | **100%** `28800` `max 6.5e6` `mean 1.5e6` garbage |
+
+**Interprétation :** `gpuAlphaChain` 0 mismatch = phase α bit-exacte. `staticTown` counts 100% = FMA tie-break distance (10-19). `fused` webgpu 12-26% = FMA discontinuité arête triangle @6.3M (attendu). `fused` webgl2 100% + `candidates` 0 = bug `samplerBuffer` WebGL2 `edge-alpha-phase/webgl2-tf-fused.vert:8` non supporté GLES3 → `rawRim` zéro → garbage.
+
+**Fix 2026-08-25 :** revert `computeGpuAlphaChainWebGl2` `gpu-alpha.ts:102` vers `extractEdgeAlphaPhaseWithWebGl2` CPU (supprime `samplerBuffer`).
+
+### 34.10 Benchmarks même page (2026-08-25)
+
+**Demande :** `performance` = `webgl2+webgpu` même page, `parity` = `webgl2+webgpu+cpu` même page (plus de `?profile=` séparé).
+
+**Modif `scripts/run-all-benchmarks.mjs` :** `waitForReport(mode)` + `runBenchmark(mode)` (URL sans `&profile=`), flags Brave unifiés `--enable-unsafe-webgpu --use-angle=vulkan` (supporte webgpu+webgl2 même page), boucle `for (mode of modes) await runBenchmark(mode)` (plus de `for (profile)`), `phase2-engine.ts:237` `destroyGpuContext` déjà séquentiel entre profils (stable @5000 : webgl2 492ms + webgpu 1152ms).
+
+**Validation :** `validate-shaders` ✅ `vitest` 157 ✅ `debug build` ✅. Prêt pour `npm run benchmark:all` même page.
+
 
