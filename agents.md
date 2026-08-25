@@ -2543,4 +2543,30 @@ Il n'y a **qu'une seule** pairwise-table physique (`cityCount²`). Deux vues log
 
 **Validation :** `validate-shaders` ✅ `vitest` 157 ✅ `debug build` ✅. Prêt pour `npm run benchmark:all` même page.
 
+### 34.11 Static-town pairwiseTable ECEF (2026-08-25)
+
+**Problème :** Le `pairwiseTable` (distanceRadians + azimuthBits) était calculé depuis **lon/lat** avec trigonométrie sphérique (formule `atan2` dans le shader WebGL2), tandis que le CPU oracle utilisait les **matrices ECEF** avec produits vectoriels/scalaires. Ces deux algorithmes produisent des secteurs différents près des frontières → mismatch de parité 95%.
+
+**Cause racine :**
+- GPU Phase A : `runPairwiseTableWebGl2` calcule `azimuthBits` depuis lon/lat via `atan2(sin(Δλ)·cos(φ₂), cos(φ₁)·sin(φ₂) − sin(φ₁)·cos(φ₂)·cos(Δλ))`
+- CPU oracle : `computePairDistanceAndAzimuthFromMatrices` calcule `forwardAzimuthRadians` depuis ECEF via NED frame (cross/dot products)
+
+**Fix (commit `1fb861c7`) :**
+1. `pair-metrics.ts` : ajout `buildPairwiseTableFromMatrices(cityNed2EcefMatrices, cityCount)` — calcule `distanceRadians` + `azimuthBits` depuis matrices ECEF avec cross/dot products (même algorithme que CPU oracle)
+2. `static-town-runtime.ts` : WebGL2 utilise maintenant `buildPairwiseTableFromMatrices(gpuMatrices, cityCount)` au lieu de `runPairwiseTableWebGl2` (lon/lat)
+3. `assembly.ts` : `assembleStaticTownPrecompute` accepte `{ pairwiseTable }` et utilise `buildNeighborCandidateDataFromPairwiseTable` pour lire distance + azimuthBits depuis le tableau
+4. `phase2-engine.ts` : parité utilise le même `pairwiseTable` pour GPU et CPU oracle
+5. `selection-pass-b.frag` : correction itération depth-major + debug mode (émet `texel.g` = destination)
+
+**Résultat attendu :** GPU Phase A et CPU oracle utilisent maintenant le même algorithme (ECEF cross/dot products) et les mêmes données (`pairwiseTable`) → parité static-town ~0%.
+
+**Fichiers modifiés :**
+- `src/lib/domain/topology/static-town/pair-metrics.ts` — `buildPairwiseTableFromMatrices()`
+- `src/lib/compute/backends/static-town-runtime.ts` — ECEF au lieu de lon/lat
+- `src/lib/domain/topology/static-town/assembly.ts` — accepte `pairwiseTable`
+- `src/lib/benchmarks/phase2-engine.ts` — parité avec `pairwiseTable`
+- `src/lib/compute/kernels/static-town/selection-pass-b.frag` — depth-major + debug
+- `src/lib/compute/backends/static-town-selection-webgl2.ts` — retirer `gl.finish()`, logs debug
+- `src/routes/benchmarks/[mode]/+page.svelte` — activation debug
+
 
