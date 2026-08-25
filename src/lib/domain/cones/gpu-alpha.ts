@@ -14,17 +14,7 @@ import {
 	disposeEdgeAlphaPhaseWebGpuFused,
 	type FusedEdgeAlphaPhaseInputs,
 	type PreparedEdgeAlphaPhaseFused,
-	runEdgeAlphaPhaseWebGl2Fused,
-	type FusedEdgeAlphaPhaseInputsWebGl2,
 } from '$lib/compute/backends/edge-alpha-phase-runtime';
-import {
-	prepareEdgeAlphaPhaseWebGl2,
-	type EdgeAlphaPhaseInputs as EdgeAlphaPhaseInputsWebGl2,
-} from '$lib/compute/backends/edge-alpha-phase-runtime';
-import {
-	preparePairwiseTableWebGl2,
-	runPairwiseTableWebGl2,
-} from '$lib/compute/backends/pairwise-table-runtime';
 import {
 	buildEdgeAlphaAtlas,
 	buildModeAlphaTable,
@@ -109,32 +99,17 @@ async function computeGpuAlphaChainWebGpu(
 	}
 }
 
-async function computeGpuAlphaChainWebGl2(
+function computeGpuAlphaChainWebGl2(
 	gpuEngine: ConeGpuEngine,
-	preparedDataset: ConePreparedDataset,
+	_preparedDataset: ConePreparedDataset,
 	atlas: EdgeAlphaAtlas,
 	timeline: ScientificDatasetTimeline,
 ): GpuAlphaChainResult {
 	const gl = extractWebGl2Context(gpuEngine);
-
-	// ⑤ FUSED: pairwise table + atlas + phase in one TF pass
 	const modeTable = buildModeAlphaTable(timeline, atlas.modes);
-	const pairwisePrepared = await preparePairwiseTableWebGl2(gl);
-	const pairwiseTable = await runPairwiseTableWebGl2(gl, pairwisePrepared, preparedDataset);
-	try {
-		const fusedInputs: FusedEdgeAlphaPhaseInputsWebGl2 = {
-			pairwiseTable: { azimuthBits: pairwiseTable.azimuthBits, distanceRadians: pairwiseTable.distanceRadians },
-			edgePairIndexes: atlas.edgePairIndexes,
-			atlas,
-			modeAlphaTable: modeTable,
-			timeline,
-		};
-		const phasePrepared = prepareEdgeAlphaPhaseWebGl2Fused(gl);
-		const phase = runEdgeAlphaPhaseWebGl2Fused(gl, phasePrepared, fusedInputs);
-		return { atlas, modeTable, phase };
-	} finally {
-		disposeEdgeAlphaPhaseWebGl2Fused(phasePrepared);
-	}
+	const inputs: EdgeAlphaPhaseInputs = { atlas, modeAlphaTable: modeTable, timeline };
+	const phase = extractEdgeAlphaPhaseWithWebGl2(gl, inputs);
+	return { atlas, modeTable, phase };
 }
 
 /** Build the full GPU alpha chain (⑤ only) using raw device/GL, bypassing the engine abstraction. */

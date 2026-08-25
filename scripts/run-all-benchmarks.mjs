@@ -14,8 +14,8 @@ try { execSync('pkill -f vite'); console.log('Processus Vite nettoyé.'); } catc
 console.log('--- Démarrage du serveur Vite ---');
 const vite = spawn('npx', ['vite', 'dev', '--port', '5173', '--strictPort'], { stdio: 'pipe', shell: true });
 
-// --- Serveur WebSocket: permet au serveur de vérifier activement que le client (page du benchmark) est vivant ---
-const wsClients = new Map(); // mode -> { socket, lastMessageMs, lastPongMs }
+// --- Serveur WebSocket ---
+const wsClients = new Map();
 let wsServer = null;
 try {
     wsServer = new WebSocketServer({ port: WS_PORT });
@@ -33,7 +33,7 @@ try {
                     const line = `[NAV-${msg.level.toUpperCase()}] ${msg.message}`;
                     if (msg.level === 'error') console.error(line); else console.warn(line);
                 }
-            } catch { /* heartbeat/progress: ignoré */ }
+            } catch { }
         });
         socket.on('pong', () => { client.lastPongMs = Date.now(); });
         socket.on('close', () => { if (wsClients.get(mode) === client) { wsClients.delete(mode); console.log(`🔌 Client [${mode.toUpperCase()}] déconnecté.`); } });
@@ -43,11 +43,9 @@ try {
     console.error(`Impossible de démarrer le canal WebSocket (port ${WS_PORT}): ${e.message}`);
 }
 
-// Vérifie que le client est toujours actif en lui envoyant un ping (le navigateur répond au pong
-// au niveau du protocole, même si son fil d'exécution JS est occupé).
 function verifyClientAlive(mode, pingTimeoutMs) {
     const client = wsClients.get(mode);
-    if (!client || client.socket.readyState !== 1 /* OPEN */) return Promise.resolve(false);
+    if (!client || client.socket.readyState !== 1) return Promise.resolve(false);
     return new Promise((resolve) => {
         let settled = false;
         const before = client.lastPongMs;
@@ -59,12 +57,12 @@ function verifyClientAlive(mode, pingTimeoutMs) {
     });
 }
 
-async function waitForReport(mode, profile) {
-    console.log(`\nAttente du rapport pour [${mode.toUpperCase()}][${profile}]...`);
+async function waitForReport(mode) {
+    console.log(`\nAttente du rapport pour [${mode.toUpperCase()}]...`);
     const startTime = Date.now();
-    const timeout = Number(process.env.BENCHMARK_TIMEOUT_MS ?? 1800000); // 30 minutes
-    const heartbeatTimeout = Number(process.env.BENCHMARK_HEARTBEAT_TIMEOUT_MS ?? 300000); // 5 minutes sans heartbeat
-    const pingTimeout = Number(process.env.BENCHMARK_PING_TIMEOUT_MS ?? 10000); // 10s pour répondre au ping
+    const timeout = Number(process.env.BENCHMARK_TIMEOUT_MS ?? 1800000);
+    const heartbeatTimeout = Number(process.env.BENCHMARK_HEARTBEAT_TIMEOUT_MS ?? 300000);
+    const pingTimeout = Number(process.env.BENCHMARK_PING_TIMEOUT_MS ?? 10000);
     const heartbeatPath = join(REPORT_ROOT, `${mode}.heartbeat.json`);
     let lastHeartbeatMs = 0;
 
@@ -77,7 +75,7 @@ async function waitForReport(mode, profile) {
                 try {
                     const hb = JSON.parse(readFileSync(heartbeatPath, 'utf8'));
                     if (Number.isFinite(hb.runsCompleted)) progress = ` — ${hb.runsCompleted}/${hb.totalRuns ?? '?'} passes (${hb.percent ?? 0}%)`;
-                } catch { /* heartbeat partiellement écrit : on ignore */ }
+                } catch { }
                 console.log(`💓 Heartbeat [${mode.toUpperCase()}]: ${((Date.now() - startTime)/1000).toFixed(0)}s écoulées${progress}`);
             }
             if (Date.now() - mtime > heartbeatTimeout) {
@@ -85,7 +83,7 @@ async function waitForReport(mode, profile) {
                 const alive = await verifyClientAlive(mode, pingTimeout);
                 if (alive) {
                     console.log(`✅ Client [${mode.toUpperCase()}] actif (pong reçu) — le benchmark continue, on prolonge l'attente.`);
-                    lastHeartbeatMs = Date.now(); // évite de re-sonder à chaque itération
+                    lastHeartbeatMs = Date.now();
                 } else {
                     console.error(`\n❌ Timeout heartbeat: navigateur injoignable depuis ${heartbeatTimeout/1000}s pour [${mode.toUpperCase()}]`);
                     return false;
@@ -98,7 +96,6 @@ async function waitForReport(mode, profile) {
         }
 
         const files = readdirSync(REPORT_ROOT);
-        // Exclut les rapports déjà taggés par profil : chaque page ne valide que SON rapport fraîchement écrit.
         const match = files.find(f => f.includes(mode) && f.endsWith('.json') && !f.endsWith('.heartbeat.json') && !f.includes('.profile-'));
         
         if (match) {
@@ -110,14 +107,7 @@ async function waitForReport(mode, profile) {
                     console.error(`\n❌ Erreur dans le benchmark [${mode.toUpperCase()}]: ${report.error}`);
                     return false;
                 }
-                // Tagge le rapport par profil pour que la synthèse agrège les deux profils
-                // et que la prochaine exécution ne re-matche pas ce fichier.
-                let tagged = match;
-                try {
-                    tagged = match.replace(/\.json$/, `.profile-${profile}.json`);
-                    if (tagged !== match) renameSync(filepath, join(REPORT_ROOT, tagged));
-                } catch { /* renommage best-effort */ }
-                console.log(`✅ Rapport détecté et validé: ${tagged}`);
+                console.log(`✅ Rapport détecté et validé: ${match} (${report.runs?.length ?? 0} runs)`);
                 return true;
             }
         }
@@ -127,19 +117,15 @@ async function waitForReport(mode, profile) {
     return false;
 }
 
-async function runBenchmark(mode, profile) {
-    let browserChild = null;
-    let browserKillPattern = null;
-    console.log(`\n=== Préparation mode: ${mode.toUpperCase()} [${profile}] ===`);
+async function runBenchmark(mode) {
+    console.log(`\n=== Préparation mode: ${mode.toUpperCase()} ===`);
     if (existsSync(REPORT_ROOT)) {
         const files = readdirSync(REPORT_ROOT);
-        // On préserve les rapports déjà taggés par profil (agrégés ensuite par la synthèse).
         for (const f of files) if (f.includes(mode) && !f.includes('.profile-')) rmSync(join(REPORT_ROOT, f));
     }
 
-    // Un profil par page : le 2e profil dans la même page se dégrade sur iGPU
-    // (webgpu 750 ms seul → ~20 s après webgl2, et réciproquement).
-    const url = `http://localhost:5173/benchmarks/${mode}?wsPort=${WS_PORT}&profile=${profile}`;
+    // Même page pour tous les profils : performance = webgl2+webgpu, parity = webgl2+webgpu+cpu
+    const url = `http://localhost:5173/benchmarks/${mode}?wsPort=${WS_PORT}`;
     console.log(`\nAttente de disponibilité de ${url}...`);
 
     for(let i=0; i<10; i++) {
@@ -152,12 +138,7 @@ async function runBenchmark(mode, profile) {
         const firefoxPath = '/usr/bin/firefox';
         const browser = process.env.BENCH_BROWSER ?? 'brave';
         if (browser === 'firefox' && existsSync(firefoxPath)) {
-            // Profil dédié + WebGPU forcé. Par défaut on laisse le navigateur choisir son GPU
-            // (portable sur toutes les machines). Si BENCH_GPU_OFFLOAD=1, on force le GPU dédié
-            // (utile sur les portable hybrides où l'iGPU pilote l'affichage).
             const ffProfile = resolve(process.env.BENCH_FF_PROFILE ?? '/tmp/bench-firefox-profile');
-            // user.js réécrit à CHAQUE lancement : après un kill du processus, Firefox propose sinon
-            // le « mode sans échec » au démarrage suivant sur ce profil (crashes cumulés).
             mkdirSync(ffProfile, { recursive: true });
             writeFileSync(join(ffProfile, 'user.js'), [
                 'user_pref("dom.webgpu.enabled", true);',
@@ -169,10 +150,9 @@ async function runBenchmark(mode, profile) {
                 'user_pref("browser.warnOnQuit", false);',
                 '',
             ].join('\n'));
-            // Purge immédiate de l'état de session (cas d'un kill -9 d'une exécution précédente).
-            try { rmSync(join(ffProfile, 'sessionstore-backups'), { recursive: true, force: true }); } catch { /* ignore */ }
+            try { rmSync(join(ffProfile, 'sessionstore-backups'), { recursive: true, force: true }); } catch { }
             for (const f of ['sessionstore.json5', 'sessionstore-old.json5', 'sessionstore-recovery.json5']) {
-                try { rmSync(join(ffProfile, f), { force: true }); } catch { /* ignore */ }
+                try { rmSync(join(ffProfile, f), { force: true }); } catch { }
             }
             const env = { ...process.env };
             if (process.env.BENCH_GPU_OFFLOAD) {
@@ -188,54 +168,35 @@ async function runBenchmark(mode, profile) {
                 env,
             });
             child.unref();
-            browserChild = child;
-            browserKillPattern = ffProfile;
         } else if (existsSync(bravePath)) {
-            let flags;
             let angle = process.env.BENCH_ANGLE ?? 'vulkan';
-            
-            if (profile === 'webgpu') {
-                // WebGPU profile: use Vulkan ANGLE backend
-                flags = ['--ozone-platform=x11', '--enable-unsafe-webgpu', '--no-first-run', '--disable-session-crashed-bubble', '--hide-crash-restore-bubble', `--use-angle=${angle}`];
-                if (angle === 'vulkan') flags.push('--use-gl=angle', '--enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan');
-            } else {
-                // WebGL2 profile: use native OpenGL (no WebGPU flags)
-                flags = ['--ozone-platform=x11', '--no-first-run', '--disable-session-crashed-bubble', '--hide-crash-restore-bubble'];
-            }
-            
-            const braveProfile = `/tmp/bench-brave-profile-${profile}`;
+            let flags = ['--ozone-platform=x11', '--enable-unsafe-webgpu', '--no-first-run', '--disable-session-crashed-bubble', '--hide-crash-restore-bubble', `--use-angle=${angle}`];
+            if (angle === 'vulkan') flags.push('--use-gl=angle', '--enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan');
+            const braveProfile = `/tmp/bench-brave-profile`;
             const child = spawn(bravePath, [...flags, `--user-data-dir=${braveProfile}`, url], { detached: true, stdio: 'ignore' });
             child.unref();
-            browserChild = child;
-            browserKillPattern = braveProfile;
         } else {
             execSync(`${cmd} "${url}"`);
         }
     } else {
         execSync(`${cmd} "${url}"`);
     }
-    const report = await waitForReport(mode, profile);
+    const report = await waitForReport(mode);
     console.log(`\n🛑 Navigateur laissé ouvert pour inspection manuelle (${url}). Fermez-le quand vous voulez.`);
     await new Promise(r => setTimeout(r, 2000));
     return report;
 }
 
 try {
-    // Purge des fenêtres/navigateurs résiduels d'exécutions précédentes : des contextes GPU
-    // orphelins font perdre son contexte WebGL2 au static town 5000 du profil suivant.
-    try { execSync('pkill -9 -f "bench-firefox-profile"', { stdio: 'ignore' }); } catch { /* rien */ }
-    try { execSync('pkill -9 -f "bench-brave-profile-webgpu"', { stdio: 'ignore' }); } catch { /* rien */ }
-    try { execSync('pkill -9 -f "bench-brave-profile-webgl2"', { stdio: 'ignore' }); } catch { /* rien */ }
+    try { execSync('pkill -9 -f "bench-firefox-profile"', { stdio: 'ignore' }); } catch { }
+    try { execSync('pkill -9 -f "bench-brave-profile"', { stdio: 'ignore' }); } catch { }
 
     await new Promise(r => vite.stdout.on('data', (d) => d.toString().includes('ready') && r()));
 
     for (const mode of modes) {
         execSync(`node scripts/generate-benchmark-dataset.mjs ${mode}`, { stdio: 'inherit' });
-        let success = true;
-        for (const profile of ['webgpu', 'webgl2']) {
-            success = await runBenchmark(mode, profile);
-            if (!success) process.exit(1);
-        }
+        const success = await runBenchmark(mode);
+        if (!success) process.exit(1);
     }
     console.log('\nTous les benchmarks sont terminés. Lancement de la synthèse...');
     execSync('node scripts/synthesize-benchmarks.mjs', { stdio: 'inherit' });
