@@ -30,6 +30,7 @@ uniform sampler2D u_pairTable;
 uniform int u_cityCount;
 uniform int u_sectorCount;
 uniform int u_depthLimit;
+uniform int u_debug;
 
 const int MAX_DEPTH = ${MAX_DEPTH};
 const float AZIMUTH_CELL_COUNT = 36000.0;
@@ -65,11 +66,15 @@ void main() {
 	}
 
 	float localMax = 0.0;
+	float distanceSum = 0.0;
+	int pairCount = 0;
 	for (int j = 0; j < u_cityCount; j++) {
 		if (j == i) continue;
 		vec2 pair = texelFetch(u_pairTable, ivec2(j, i), 0).rg;
 		float distance = pair.r;
 		float azimuthBits = pair.g;
+		distanceSum += distance;
+		pairCount++;
 		int destinationSector = sectorOfAzimuthBits(azimuthBits, sectorCount);
 		if (destinationSector != s) continue;
 		if (distance > localMax) localMax = distance;
@@ -116,6 +121,15 @@ void main() {
 				}
 			}
 		}
+	}
+
+	if (u_debug == 1) {
+		float normCandidateCount = depthLimit > 0 ? float(candidateCount) / float(depthLimit) : 0.0;
+		float normDistanceSum = pairCount > 0 ? distanceSum / float(pairCount) : 0.0;
+		float normOrigin = float(i) / float(u_cityCount);
+		float normSector = float(s) / float(sectorCount);
+		outValue = vec4(normCandidateCount, normDistanceSum, normOrigin, normSector);
+		return;
 	}
 
 	float outDistance = d < candidateCount ? bestDistances[d] : 1e30;
@@ -269,7 +283,8 @@ function runStaticTownSelectionWebGl2(
 		const uCityCount = gl.getUniformLocation(sectorProgram, 'u_cityCount');
 		const uSectorCount = gl.getUniformLocation(sectorProgram, 'u_sectorCount');
 		const uDepthLimit = gl.getUniformLocation(sectorProgram, 'u_depthLimit');
-		if (!uMatrices || !uCityCount || !uSectorCount || !uDepthLimit) {
+		const uDebug = gl.getUniformLocation(sectorProgram, 'u_debug');
+		if (!uMatrices || !uCityCount || !uSectorCount || !uDepthLimit || !uDebug) {
 			throw new Error('WebGL2: missing static-town selection sector uniforms');
 		}
 		gl.useProgram(sectorProgram);
@@ -279,6 +294,7 @@ function runStaticTownSelectionWebGl2(
 		gl.uniform1i(uCityCount, cityCount);
 		gl.uniform1i(uSectorCount, sectorCount);
 		gl.uniform1i(uDepthLimit, depthLimit);
+		gl.uniform1i(uDebug, 0);
 		gl.bindFramebuffer(gl.FRAMEBUFFER, depthListFramebuffer);
 		gl.viewport(0, 0, depthListWidth, depthListHeight);
 		gl.bindVertexArray(quadVertexArray);
@@ -473,4 +489,90 @@ export function runStaticTownSelectionWebGl2CpuFallback(
 	}
 
 	return { overlapCandidates, overlapCandidateCounts, coneLengthMeters, fallbackUsed: true };
+}
+
+export function runStaticTownSelectionWebGl2Debug(
+	gl: WebGL2RenderingContext,
+	staticTown: Pick<StaticTownPrecompute, 'cityCount' | 'sectorCount'>,
+	pairwiseTable: PairwiseTablePayload,
+	neighborLimit: number,
+): { debugData: Float32Array; width: number; height: number } {
+	const cityCount = staticTown.cityCount;
+	const sectorCount = Math.max(1, Math.min(MAX_SECTORS, staticTown.sectorCount));
+	const depthLimit = Math.max(1, Math.min(MAX_DEPTH, Math.ceil(neighborLimit / sectorCount) * 5));
+	if (cityCount === 0) {
+		return { debugData: new Float32Array(0), width: 0, height: 0 };
+	}
+
+	ensureWebGl2FloatRenderTargets(gl);
+
+	const savedProgram = gl.getParameter(gl.CURRENT_PROGRAM);
+	const savedVertexArray = gl.getParameter(gl.VERTEX_ARRAY_BINDING);
+	const savedFramebuffer = gl.getParameter(gl.FRAMEBUFFER_BINDING);
+	const savedViewport = gl.getParameter(gl.VIEWPORT);
+
+	const pairData = new Float32Array(cityCount * cityCount * 2);
+	for (let origin = 0; origin < cityCount; origin += 1) {
+		for (let dest = 0; dest < cityCount; dest += 1) {
+			const pairIndex = origin * cityCount + dest;
+			pairData[pairIndex * 2] = pairwiseTable.distanceRadians[pairIndex] ?? 0;
+			pairData[pairIndex * 2 + 1] = pairwiseTable.azimuthBits[pairIndex] ?? 0;
+		}
+	}
+	const pairTableTexture = createWebGl2FloatTexture2D(gl, gl.RG32F, gl.RG, cityCount, cityCount, pairData);
+	const depthListWidth = cityCount;
+	const depthListHeight = sectorCount * depthLimit;
+	const depthListTexture = createWebGl2Texture2D(gl, gl.RGBA32F, depthListWidth, depthListHeight, gl.RGBA, gl.FLOAT, null as unknown as Float32Array);
+	const quadBuffer = createWebGl2FullscreenQuadBuffer(gl);
+	const quadVertexArray = createWebGl2VertexArray(gl);
+	gl.bindVertexArray(quadVertexArray);
+	gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
+	gl.enableVertexAttribArray(0);
+	gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+	gl.bindVertexArray(null);
+
+	const sectorProgram = createWebGl2Program(
+		gl,
+		composeWebGl2ShaderSourceWithVersion(WEBGL2_FULLSCREEN_VERTEX_SHADER_SOURCE),
+		composeWebGl2FragmentShaderSource(SECTOR_FRAGMENT_SHADER_SOURCE),
+	);
+	const uMatrices = gl.getUniformLocation(sectorProgram, 'u_pairTable');
+	const uCityCount = gl.getUniformLocation(sectorProgram, 'u_cityCount');
+	const uSectorCount = gl.getUniformLocation(sectorProgram, 'u_sectorCount');
+	const uDepthLimit = gl.getUniformLocation(sectorProgram, 'u_depthLimit');
+	const uDebug = gl.getUniformLocation(sectorProgram, 'u_debug');
+	const depthListFramebuffer = createWebGl2FramebufferForTexture(gl, depthListTexture);
+
+	gl.useProgram(sectorProgram);
+	gl.activeTexture(gl.TEXTURE0);
+	gl.bindTexture(gl.TEXTURE_2D, pairTableTexture);
+	gl.uniform1i(uMatrices, 0);
+	gl.uniform1i(uCityCount, cityCount);
+	gl.uniform1i(uSectorCount, sectorCount);
+	gl.uniform1i(uDepthLimit, depthLimit);
+	gl.uniform1i(uDebug, 1);
+
+	gl.bindFramebuffer(gl.FRAMEBUFFER, depthListFramebuffer);
+	gl.viewport(0, 0, depthListWidth, depthListHeight);
+	gl.bindVertexArray(quadVertexArray);
+	gl.drawArrays(gl.TRIANGLES, 0, 6);
+	gl.bindVertexArray(null);
+	gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+	gl.useProgram(null);
+
+	const debugData = readBackWebGl2Float32Texture(gl, depthListFramebuffer, 0, depthListWidth, depthListHeight);
+
+	gl.deleteFramebuffer(depthListFramebuffer);
+	gl.deleteTexture(depthListTexture);
+	gl.deleteTexture(pairTableTexture);
+	gl.deleteBuffer(quadBuffer);
+	gl.deleteVertexArray(quadVertexArray);
+	gl.deleteProgram(sectorProgram);
+
+	gl.useProgram(savedProgram);
+	gl.bindVertexArray(savedVertexArray);
+	gl.bindFramebuffer(gl.FRAMEBUFFER, savedFramebuffer);
+	gl.viewport(savedViewport[0], savedViewport[1], savedViewport[2], savedViewport[3]);
+
+	return { debugData, width: depthListWidth, height: depthListHeight };
 }
