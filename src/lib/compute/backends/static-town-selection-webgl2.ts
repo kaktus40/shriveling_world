@@ -301,36 +301,6 @@ function runStaticTownSelectionWebGl2(
 		gl.drawArrays(gl.TRIANGLES, 0, 6);
 		gl.bindVertexArray(null);
 		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-		if (typeof localStorage !== 'undefined' && localStorage.getItem('DEBUG_STATIC_TOWN') === '1') {
-			const depthListData = readBackWebGl2Float32Texture(gl, depthListFramebuffer, 0, depthListWidth, depthListHeight);
-			let totalCandidates = 0;
-			let totalDistance = 0;
-			let sampleCount = 0;
-			for (let origin = 0; origin < Math.min(cityCount, 5); origin++) {
-				for (let sector = 0; sector < Math.min(sectorCount, 3); sector++) {
-					const x = origin;
-					const y = sector * depthLimit;
-					const idx = (y * depthListWidth + x) * 4;
-					const distance = depthListData[idx];
-					const destination = depthListData[idx + 1];
-					const localMax = depthListData[idx + 2];
-					if (distance < 1e30) {
-						totalCandidates++;
-						totalDistance += distance;
-					}
-					sampleCount++;
-				}
-			}
-			console.warn(`[DEBUG_STATIC_TOWN] Pass A: totalCandidates=${totalCandidates}, avgDistance=${sampleCount > 0 ? totalDistance / sampleCount : 0}`);
-			for (let i = 0; i < Math.min(cityCount, 3); i++) {
-				for (let s = 0; s < 3; s++) {
-					const idx = (s * depthLimit * depthListWidth + i) * 4;
-					const dist = depthListData[idx];
-					const dest = depthListData[idx + 1];
-					console.warn(`[DEBUG_STATIC_TOWN]   PassA[city=${i}, sector=${s}]: distance=${dist}, dest=${dest}`);
-				}
-			}
-		}
 
 		// ── Max bisection reduction over the pass-A max channel; derive last ──
 		reduceProgram = createWebGl2Program(
@@ -445,46 +415,6 @@ function runStaticTownSelectionWebGl2(
 				const candidateIdx = (i * perOrigin + k) * 4 + 0;
 				overlapCandidates[i * stride + k] = Math.round(selectionData[candidateIdx] ?? 0);
 			}
-		}
-
-		if (typeof localStorage !== 'undefined' && localStorage.getItem('DEBUG_STATIC_TOWN') === '1') {
-			let totalValid = 0;
-			for (let i = 0; i < cityCount; i++) {
-				if (overlapCandidateCounts[i] > 0) totalValid++;
-			}
-			console.warn(`[DEBUG_STATIC_TOWN] Pass B: citiesWithCandidates=${totalValid}/${cityCount}, countsSample=${Array.from(overlapCandidateCounts.slice(0, 5))}`);
-			for (let i = 0; i < Math.min(cityCount, 3); i++) {
-				const countIdx = (i * perOrigin + maxNeighbors) * 4 + 0;
-				const count = selectionData[countIdx];
-				const firstCandidateIdx = (i * perOrigin + 0) * 4 + 0;
-				const firstCandidate = selectionData[firstCandidateIdx];
-				console.warn(`[DEBUG_STATIC_TOWN]   city ${i}: count=${count}, firstCandidate=${firstCandidate}`);
-			}
-			const depthListAfterPassB = readBackWebGl2Float32Texture(gl, depthListFramebuffer, 0, depthListWidth, Math.min(depthListHeight, 3 * depthLimit));
-			for (let i = 0; i < Math.min(cityCount, 3); i++) {
-				for (let s = 0; s < 3; s++) {
-					const idx = (s * depthLimit * depthListWidth + i) * 4;
-					const dist = depthListAfterPassB[idx];
-					const dest = depthListAfterPassB[idx + 1];
-					console.warn(`[DEBUG_STATIC_TOWN]   depthListAfterPassB[city=${i}, sector=${s}]: distance=${dist}, dest=${dest}`);
-				}
-			}
-			console.warn(`[DEBUG_STATIC_TOWN]   viewport: cityCount=${cityCount}, perOrigin=${perOrigin}, stride=${stride}, depthLimit=${depthLimit}, sectorCount=${sectorCount}, maxNeighbors=${maxNeighbors}`);
-			let slot = 0;
-			for (let depth = 0; depth < depthLimit; depth++) {
-				for (let s = 0; s < Math.min(sectorCount, 5); s++) {
-					const readY = s * depthLimit + depth;
-					const idx = (readY * depthListWidth + 0) * 4;
-					const dist = depthListAfterPassB[idx];
-					console.warn(`[DEBUG_STATIC_TOWN]   PassB slot=${slot}: sector=${s}, depth=${depth}, readY=${readY}, distance=${dist}`);
-					slot++;
-				}
-			}
-		const selectionDebug = readBackWebGl2Float32Texture(gl, selectionFramebuffer, 0, cityCount, perOrigin);
-		for (let k = 0; k < Math.min(maxNeighbors + 1, 5); k++) {
-			const idx = (0 * perOrigin + k) * 4;
-			console.warn(`[DEBUG_STATIC_TOWN]   selection[city=0, k=${k}]: destination=${selectionDebug[idx]}, debugFlag=${selectionDebug[idx + 1]}, normalizedDepth=${selectionDebug[idx + 2]}`);
-		}
 		}
 
 		return { overlapCandidates, overlapCandidateCounts, coneLengthMeters, fallbackUsed: false };

@@ -67,7 +67,6 @@
 		let heartbeatInterval: ReturnType<typeof setInterval> | null = null;
 		let supervisorWs: WebSocket | null = null;
 		try {
-			if (typeof localStorage !== 'undefined') localStorage.setItem('DEBUG_STATIC_TOWN', '1');
 			if (mode !== 'parity' && mode !== 'performance') throw new Error(`Invalid benchmark mode: ${mode}`);
 			status = 'Loading dataset...';
 			const syntheticFiles = await loadDatasetFiles();
