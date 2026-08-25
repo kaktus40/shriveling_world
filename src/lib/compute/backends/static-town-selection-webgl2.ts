@@ -471,6 +471,14 @@ function runStaticTownSelectionWebGl2(
 				}
 			}
 			console.warn(`[DEBUG_STATIC_TOWN]   viewport: cityCount=${cityCount}, perOrigin=${perOrigin}, stride=${stride}, depthLimit=${depthLimit}, sectorCount=${sectorCount}, maxNeighbors=${maxNeighbors}`);
+			for (let slot = 0; slot < Math.min(maxNeighbors, 5); slot++) {
+				const sector = slot % sectorCount;
+				const depth = Math.floor(slot / sectorCount);
+				const readY = sector * depthLimit + depth;
+				const idx = (readY * depthListWidth + 0) * 4;
+				const dist = depthListAfterPassB[idx];
+				console.warn(`[DEBUG_STATIC_TOWN]   PassB slot=${slot}: sector=${sector}, depth=${depth}, readY=${readY}, distance=${dist}`);
+			}
 		}
 
 		return { overlapCandidates, overlapCandidateCounts, coneLengthMeters, fallbackUsed: false };
