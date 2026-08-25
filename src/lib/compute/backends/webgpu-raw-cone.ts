@@ -332,6 +332,7 @@ export class WebGpuRawConeEngine implements ConeGpuEngine {
 	}
 
 	async computeStaticTown(preparedDataset: PreparedDataset, sectorCount: number, neighborLimit: number): Promise<StaticTownPrecompute> {
+		console.log('[SNIFFER] staticTown WebGPU START, cities=', preparedDataset.cities.length);
 		const device = this.device.device;
 		const cityCount = preparedDataset.cities.length;
 		const cityLonLat = new Float32Array(cityCount * 2);
@@ -412,8 +413,10 @@ export class WebGpuRawConeEngine implements ConeGpuEngine {
 			overlapCandidates: selection.overlapCandidates,
 			overlapCandidateCounts: selection.overlapCandidateCounts,
 			coneLengthMeters: selection.coneLengthMeters,
+			pairwiseTable,
 		};
 		await this.setStaticTownPrecompute(this.staticTownPrecompute);
+		console.log('[SNIFFER] staticTown WebGPU: selection DONE');
 		return this.staticTownPrecompute;
 	}
 
