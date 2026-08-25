@@ -234,9 +234,13 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
         ? args.benchmarkProfiles
         : ['webgl2', 'webgpu'];
     const profilesToRun: ('webgl2' | 'webgpu')[] = requestedProfiles.filter((p) => p === 'webgl2' || p === 'webgpu');
-    const firstEngine: 'webgl2' | 'webgpu' = profilesToRun[0];
     console.warn(`[PROF] benchmarkProfiles=${JSON.stringify(args.benchmarkProfiles)} → running=${JSON.stringify(profilesToRun)}`);
-    await getEngine(firstEngine);
+    for (const p of profilesToRun) {
+        try { await getEngine(p); break; } catch (e) {
+            skippedErrors.push(`${p}/init: ${e instanceof Error ? e.message : String(e)}`);
+            console.warn(`[PROF] init ${p} failed, trying next:`, e);
+        }
+    }
     args.coneLengths = [cachedStaticTown?.coneLengthMeters > 0 ? cachedStaticTown.coneLengthMeters : 3_000_000];
 
     // Construit la chaîne alpha GPU pour UN profil, sur le contexte (neuf) de ce profil.

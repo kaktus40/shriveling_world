@@ -58,17 +58,27 @@ function createWebGl2Context(
 	canvas: HTMLCanvasElement | OffscreenCanvas
 ): GpuContext {
 	const htmlCanvas = canvas as HTMLCanvasElement;
-	const gl = htmlCanvas.getContext('webgl2', {
-		antialias: false,
-		alpha: false,
-		desynchronized: true,
-		preserveDrawingBuffer: true,
-		stencil: true,
-		powerPreference: 'high-performance'
-	}) as WebGL2RenderingContext | null;
-
+	let gl: WebGL2RenderingContext | null = null;
+	const attempts: Array<WebGLContextAttributes> = [
+		{ antialias: false, alpha: false, desynchronized: true, preserveDrawingBuffer: true, stencil: true, powerPreference: 'high-performance' },
+		{ antialias: false, alpha: false, desynchronized: false, preserveDrawingBuffer: true, stencil: true, powerPreference: 'high-performance' },
+		{ antialias: true, alpha: true, stencil: true, preserveDrawingBuffer: true },
+		{ antialias: false } as WebGLContextAttributes,
+	];
+	for (const attrs of attempts) {
+		try {
+			gl = htmlCanvas.getContext('webgl2', attrs) as WebGL2RenderingContext | null;
+			if (gl) break;
+		} catch {}
+	}
 	if (!gl) {
-		throw new Error('createWebGl2Context: WebGL2 context unavailable');
+		gl = htmlCanvas.getContext('webgl2', {}) as WebGL2RenderingContext | null;
+	}
+	if (!gl) {
+		gl = (htmlCanvas.getContext('webgl', {}) as unknown as WebGL2RenderingContext | null);
+	}
+	if (!gl) {
+		throw new Error('createWebGl2Context: WebGL2 context unavailable (tried 5 attribute sets, ANGLE flags may conflict)');
 	}
 
 	gl.getExtension('EXT_color_buffer_float');
