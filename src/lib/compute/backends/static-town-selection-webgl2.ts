@@ -480,6 +480,11 @@ function runStaticTownSelectionWebGl2(
 				const dist = depthListAfterPassB[idx];
 				console.warn(`[DEBUG_STATIC_TOWN]   PassB slot=${slot}: sector=${sector}, depth=${depth}, readY=${readY}, distance=${dist}`);
 			}
+			const selectionDebug = readBackWebGl2Float32Texture(gl, selectionFramebuffer, 0, cityCount, perOrigin);
+			for (let k = 0; k < Math.min(maxNeighbors + 1, 5); k++) {
+				const idx = (0 * perOrigin + k) * 4;
+				console.warn(`[DEBUG_STATIC_TOWN]   selection[city=0, k=${k}]: value=${selectionDebug[idx]}`);
+			}
 		}
 
 		return { overlapCandidates, overlapCandidateCounts, coneLengthMeters, fallbackUsed: false };
