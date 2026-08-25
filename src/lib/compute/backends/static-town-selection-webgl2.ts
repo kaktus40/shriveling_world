@@ -168,6 +168,7 @@ export interface StaticTownSelectionWebGl2Result {
 	readonly overlapCandidates: Uint32Array;
 	readonly overlapCandidateCounts: Uint32Array;
 	readonly coneLengthMeters: number;
+	readonly fallbackUsed: boolean;
 }
 
 export function createStaticTownSelectionWebGl2Runner(gl: WebGL2RenderingContext): {
@@ -184,14 +185,15 @@ export function createStaticTownSelectionWebGl2Runner(gl: WebGL2RenderingContext
 			const hasAnyCandidate = gpuResult.overlapCandidateCounts.some(count => count > 0);
 			if (!hasAnyCandidate) {
 				console.warn('[WebGL2] GPU static-town selection produced 0 candidates, falling back to CPU');
-				return runStaticTownSelectionWebGl2CpuFallback(
+				const cpuResult = runStaticTownSelectionWebGl2CpuFallback(
 					staticTown.cityCount,
 					Math.max(1, Math.min(MAX_SECTORS, staticTown.sectorCount)),
 					neighborLimit,
 					pairwiseTable,
 				);
+				return { ...cpuResult, fallbackUsed: true };
 			}
-			return gpuResult;
+			return { ...gpuResult, fallbackUsed: false };
 		},
 		dispose(): void {
 			// WebGL2 passes are synchronous; per-run resources are released inside run().
@@ -397,7 +399,7 @@ function runStaticTownSelectionWebGl2(
 			}
 		}
 
-		return { overlapCandidates, overlapCandidateCounts, coneLengthMeters };
+		return { overlapCandidates, overlapCandidateCounts, coneLengthMeters, fallbackUsed: false };
 	} finally {
 		gl.deleteFramebuffer(depthListFramebuffer);
 		gl.deleteFramebuffer(coneFramebuffer);
@@ -470,5 +472,5 @@ export function runStaticTownSelectionWebGl2CpuFallback(
 		}
 	}
 
-	return { overlapCandidates, overlapCandidateCounts, coneLengthMeters };
+	return { overlapCandidates, overlapCandidateCounts, coneLengthMeters, fallbackUsed: true };
 }

@@ -247,7 +247,7 @@ export function computeStaticTownPrecomputeWithWebGl2(
 	const selectionRunner = createStaticTownSelectionWebGl2Runner(gl);
 	try {
 		const selection = selectionRunner.run({ cityCount, sectorCount }, pairwiseTable, neighborLimit);
-		console.log('[SNIFFER] staticTown WebGL2: selection DONE');
+		console.log('[SNIFFER] staticTown WebGL2: selection DONE, fallbackUsed=', selection.fallbackUsed);
 		return {
 			datasetKey: preparedDataset.datasetKey,
 			cityCount,
@@ -257,6 +257,7 @@ export function computeStaticTownPrecomputeWithWebGl2(
 			overlapCandidates: selection.overlapCandidates,
 			overlapCandidateCounts: selection.overlapCandidateCounts,
 			coneLengthMeters: selection.coneLengthMeters,
+			fallbackUsed: selection.fallbackUsed,
 			pairwiseTable,
 			curveInvariantAtlas,
 		};

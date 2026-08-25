@@ -43,6 +43,7 @@ function buildStaticTownParityComparison(profile: string, gpu: any, cpu: any) {
     return {
         profile,
         cityCount: origins,
+        fallbackUsed: gpu.fallbackUsed ?? false,
         coneLengthGpuMeters: gpu.coneLengthMeters,
         coneLengthCpuMeters: cpu.coneLengthMeters,
         coneLengthDeltaMeters: Math.abs((gpu.coneLengthMeters ?? 0) - (cpu.coneLengthMeters ?? 0)),

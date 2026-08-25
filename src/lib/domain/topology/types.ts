@@ -19,6 +19,8 @@ export interface StaticTownPrecompute {
 	readonly pairwiseTable?: import('$lib/compute/backends/pairwise-table-runtime').PairwiseTablePayload;
 	/** Dataset-invariant curve geometry for air/sea edges (distance + Bezier controls). */
 	readonly curveInvariantAtlas?: import('./curve-invariants/curve-invariant-atlas').CurveInvariantAtlas;
+	/** Indicates whether the WebGL2 selection fell back to CPU (GPU produced 0 candidates). */
+	readonly fallbackUsed?: boolean;
 }
 
 /** Annual dynamic-town dictionary keyed by year. */
