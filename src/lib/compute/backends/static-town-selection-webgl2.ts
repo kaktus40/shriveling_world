@@ -446,6 +446,13 @@ function runStaticTownSelectionWebGl2(
 				if (overlapCandidateCounts[i] > 0) totalValid++;
 			}
 			console.warn(`[DEBUG_STATIC_TOWN] Pass B: citiesWithCandidates=${totalValid}/${cityCount}, countsSample=${Array.from(overlapCandidateCounts.slice(0, 5))}`);
+			for (let i = 0; i < Math.min(cityCount, 3); i++) {
+				const countIdx = (i * perOrigin + stride) * 4 + 0;
+				const count = selectionData[countIdx];
+				const firstCandidateIdx = (i * perOrigin + 0) * 4 + 0;
+				const firstCandidate = selectionData[firstCandidateIdx];
+				console.warn(`[DEBUG_STATIC_TOWN]   city ${i}: count=${count}, firstCandidate=${firstCandidate}`);
+			}
 		}
 
 		return { overlapCandidates, overlapCandidateCounts, coneLengthMeters, fallbackUsed: false };
