@@ -453,6 +453,15 @@ function runStaticTownSelectionWebGl2(
 				const firstCandidate = selectionData[firstCandidateIdx];
 				console.warn(`[DEBUG_STATIC_TOWN]   city ${i}: count=${count}, firstCandidate=${firstCandidate}`);
 			}
+			const depthListDebug = readBackWebGl2Float32Texture(gl, depthListFramebuffer, 0, depthListWidth, Math.min(depthListHeight, 3 * depthLimit));
+			for (let i = 0; i < Math.min(cityCount, 3); i++) {
+				for (let s = 0; s < 3; s++) {
+					const idx = (s * depthLimit * depthListWidth + i) * 4;
+					const dist = depthListDebug[idx];
+					const dest = depthListDebug[idx + 1];
+					console.warn(`[DEBUG_STATIC_TOWN]   depthList[city=${i}, sector=${s}, depth=0]: distance=${dist}, destination=${dest}`);
+				}
+			}
 		}
 
 		return { overlapCandidates, overlapCandidateCounts, coneLengthMeters, fallbackUsed: false };
