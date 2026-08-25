@@ -440,9 +440,9 @@ function runStaticTownSelectionWebGl2(
 		const overlapCandidates = new Uint32Array(cityCount * stride);
 		const overlapCandidateCounts = new Uint32Array(cityCount);
 		for (let i = 0; i < cityCount; i += 1) {
-			const countIdx = (i * perOrigin + stride) * 4 + 0;
+			const countIdx = (i * perOrigin + maxNeighbors) * 4 + 0;
 			overlapCandidateCounts[i] = Math.round(selectionData[countIdx] ?? 0);
-			for (let k = 0; k < stride; k += 1) {
+			for (let k = 0; k < maxNeighbors; k += 1) {
 				const candidateIdx = (i * perOrigin + k) * 4 + 0;
 				overlapCandidates[i * stride + k] = Math.round(selectionData[candidateIdx] ?? 0);
 			}
