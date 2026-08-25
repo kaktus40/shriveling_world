@@ -351,7 +351,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 			gl.FLOAT,
 			null,
 		);
-		this.tracker.trackTexture(gl, rawRimTexture, rayCount * 4 * Float32Array.BYTES_PER_ELEMENT, azimuthSampleCount, cityCount, 'raw-rim-tex');
+		this.tracker.trackTexture(gl, rawRimTexture, azimuthSampleCount, cityCount, 'raw-rim-tex');
 
 		const rawCityMatricesPacked = packCityMatricesColumns(this.staticTownPrecompute ?? ({ cityNed2EcefMatrices: new Float32Array(0) } as StaticTownPrecompute), cityCount);
 		const cityMatricesTexture = createWebGl2Texture2D(
@@ -543,7 +543,9 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		gl.bindBuffer(gl.ARRAY_BUFFER, null);
 		this.tracker.trackBuffer(gl, outputBuffer, outputByteLength, 'inter-output');
 
-		const maxTextureBufferSize = (gl as any).getParameter((gl as any).MAX_TEXTURE_BUFFER_SIZE);
+		const maxTextureBufferSize = (gl as any).MAX_TEXTURE_BUFFER_SIZE !== undefined
+			? (gl as any).getParameter((gl as any).MAX_TEXTURE_BUFFER_SIZE)
+			: 0;
 		const useTextureBuffer = maxTextureBufferSize >= outputByteLength;
 		let fusedTextureBuffer: WebGLTexture | undefined;
 		if (useTextureBuffer) {
