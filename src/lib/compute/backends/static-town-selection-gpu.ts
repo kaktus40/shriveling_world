@@ -2,7 +2,7 @@ import type { StaticTownPrecompute } from '$lib/domain/topology';
 import type { PairwiseTablePayload } from './pairwise-table-runtime';
 
 const MAX_SECTORS = 36;
-const MAX_DEPTH = 34;
+const MAX_DEPTH = 128;
 
 const SECTOR_SHADER_SOURCE = `
 struct Uniforms {
@@ -396,7 +396,7 @@ export async function createStaticTownSelectionGpuRunner(device: GPUDevice): Pro
 		const sectorCount = Math.max(1, Math.min(MAX_SECTORS, staticTown.sectorCount));
 		const maxNeighbors = Math.min(Math.max(cityCount - 1, 0), Math.max(0, neighborLimit));
 		const stride = Math.max(0, neighborLimit);
-		const depthLimit = Math.max(1, Math.min(MAX_DEPTH, Math.ceil(maxNeighbors / sectorCount)));
+		const depthLimit = Math.max(1, Math.min(MAX_DEPTH, maxNeighbors));
 		if (cityCount === 0) {
 			return { cityCount, maxNeighbors, stride, sectorCount, depthLimit };
 		}
@@ -480,7 +480,7 @@ export async function createStaticTownSelectionGpuRunner(device: GPUDevice): Pro
 		const sectorCount = Math.max(1, Math.min(MAX_SECTORS, staticTown.sectorCount));
 		const maxNeighbors = Math.min(Math.max(cityCount - 1, 0), Math.max(0, neighborLimit));
 		const stride = Math.max(0, neighborLimit);
-		const depthLimit = Math.max(1, Math.min(MAX_DEPTH, Math.ceil(maxNeighbors / sectorCount)));
+		const depthLimit = Math.max(1, Math.min(MAX_DEPTH, maxNeighbors));
 		if (cityCount === 0) {
 			return { cityCount, maxNeighbors, stride, sectorCount, depthLimit };
 		}

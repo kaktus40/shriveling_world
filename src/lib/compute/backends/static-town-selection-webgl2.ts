@@ -17,7 +17,7 @@ import {
 import selectionPassBFragSource from '$lib/compute/kernels/static-town/selection-pass-b.frag?raw';
 
 const MAX_SECTORS = 36;
-const MAX_DEPTH = 34;
+const MAX_DEPTH = 128;
 const EARTH_RADIUS_METERS = 6_371_000;
 
 // ── Pass A (render-to-texture): per (origin, sector) depth-sorted lists ─────
@@ -198,7 +198,7 @@ function runStaticTownSelectionWebGl2(
 	const sectorCount = Math.max(1, Math.min(MAX_SECTORS, staticTown.sectorCount));
 	const maxNeighbors = Math.min(Math.max(cityCount - 1, 0), Math.max(0, neighborLimit));
 	const stride = Math.max(0, neighborLimit);
-	const depthLimit = Math.max(1, Math.min(MAX_DEPTH, Math.ceil(maxNeighbors / sectorCount)));
+	const depthLimit = Math.max(1, Math.min(MAX_DEPTH, maxNeighbors));
 	if (cityCount === 0) {
 		return { overlapCandidates: new Uint32Array(0), overlapCandidateCounts: new Uint32Array(0), coneLengthMeters: 0 };
 	}
