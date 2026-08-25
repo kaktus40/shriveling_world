@@ -455,7 +455,7 @@ function runStaticTownSelectionWebGl2(
 			}
 			console.warn(`[DEBUG_STATIC_TOWN] Pass B: citiesWithCandidates=${totalValid}/${cityCount}, countsSample=${Array.from(overlapCandidateCounts.slice(0, 5))}`);
 			for (let i = 0; i < Math.min(cityCount, 3); i++) {
-				const countIdx = (i * perOrigin + stride) * 4 + 0;
+				const countIdx = (i * perOrigin + maxNeighbors) * 4 + 0;
 				const count = selectionData[countIdx];
 				const firstCandidateIdx = (i * perOrigin + 0) * 4 + 0;
 				const firstCandidate = selectionData[firstCandidateIdx];
