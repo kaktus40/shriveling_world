@@ -407,7 +407,8 @@ function runStaticTownSelectionWebGl2(
 		const uSelectSectorCount = gl.getUniformLocation(selectProgram, 'u_sectorCount');
 		const uSelectDepthLimit = gl.getUniformLocation(selectProgram, 'u_depthLimit');
 		const uMaxNeighbors = gl.getUniformLocation(selectProgram, 'u_maxNeighbors');
-		if (!uDepthList || !uSelectSectorCount || !uSelectDepthLimit || !uMaxNeighbors) {
+		const uDebugSelect = gl.getUniformLocation(selectProgram, 'u_debug');
+		if (!uDepthList || !uSelectSectorCount || !uSelectDepthLimit || !uMaxNeighbors || !uDebugSelect) {
 			throw new Error('WebGL2: missing static-town selection uniforms');
 		}
 		gl.useProgram(selectProgram);
@@ -417,6 +418,7 @@ function runStaticTownSelectionWebGl2(
 		gl.uniform1i(uSelectSectorCount, sectorCount);
 		gl.uniform1i(uSelectDepthLimit, depthLimit);
 		gl.uniform1i(uMaxNeighbors, maxNeighbors);
+		gl.uniform1i(uDebugSelect, typeof localStorage !== 'undefined' && localStorage.getItem('DEBUG_STATIC_TOWN') === '1' ? 1 : 0);
 
 		gl.bindFramebuffer(gl.FRAMEBUFFER, selectionFramebuffer);
 		gl.viewport(0, 0, cityCount, perOrigin);
@@ -436,6 +438,14 @@ function runStaticTownSelectionWebGl2(
 				const candidateIdx = (i * perOrigin + k) * 4 + 0;
 				overlapCandidates[i * stride + k] = Math.round(selectionData[candidateIdx] ?? 0);
 			}
+		}
+
+		if (typeof localStorage !== 'undefined' && localStorage.getItem('DEBUG_STATIC_TOWN') === '1') {
+			let totalValid = 0;
+			for (let i = 0; i < cityCount; i++) {
+				if (overlapCandidateCounts[i] > 0) totalValid++;
+			}
+			console.warn(`[DEBUG_STATIC_TOWN] Pass B: citiesWithCandidates=${totalValid}/${cityCount}, countsSample=${Array.from(overlapCandidateCounts.slice(0, 5))}`);
 		}
 
 		return { overlapCandidates, overlapCandidateCounts, coneLengthMeters, fallbackUsed: false };
