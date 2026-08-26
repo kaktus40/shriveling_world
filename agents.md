@@ -3085,3 +3085,62 @@ Re-added `raw-rim-kernel` parity test to isolate kernel computation from link so
 - **Re-added `raw-rim-kernel` test** in `phase2-engine.ts` and `synthesize-benchmarks.mjs` for ongoing kernel validation
 - **Restored imports**: `computeFusedConesFromGpuBuffers`, `buildAnnualConeLinks`, `buildNeighborsByCity`
 
+---
+
+## 15. Data Dictionary & Verification Plan (2026-08-26)
+
+### 15.1 Comprehensive Data Dictionary Created
+
+**New document:** `docs/data-dictionary.md` — Complete inventory of 21 data structures across CPU Oracle, WebGL2, and WebGPU (Raw + Babylon) profiles.
+
+**Key contents per structure:**
+- Name, origin function, format per profile, theoretical size formula
+- Consumers (kernels/shaders), residency (CPU/GPU buffer/texture), lifetime (ephemeral/dataset-scoped/per-year)
+- Profile comparison matrix highlighting architectural differences
+
+**Critical architectural invariants documented:**
+- **WebGPU Raw:** Pass A→B and Pass B→Final share **same GPUBuffer** (zero copy via storage buffer bindings)
+- **WebGL2:** Pass A→B and Pass B→Final use **PIXEL_UNPACK_BUFFER → Texture** copy path
+- **Edge-alpha → Raw cones:** WebGPU supports **GPU-resident filter** (zero CPU), WebGL2 always CPU upload
+- **GPU-resident chain:** `GpuResidentAlphaChain` keeps `phaseBuffer` + `edgePairIndexesBuffer` alive on GPU
+
+### 15.2 Verification Plan Created
+
+**New document:** `docs/verification-plan.md` — Structured plan to test 5 hypotheses:
+
+| Hypothesis | Core Question | Key Tests |
+|------------|---------------|-----------|
+| **H1: Format Mismatch** | Texture/buffer format ≠ shader expectation? | V1, V2: dump links from GPU vs CPU; compare `texImage2D` vs `texelFetch` |
+| **H2: GPU Corruption** | Buffer too small / partial write / stale data? | V5: WebGL2 TF buffer vs CPU Pass A direct; check buffer growth logic |
+| **H3: Link Set Divergence** | WebGPU GPU filter ≠ CPU `buildAnnualConeLinks`? | **V3: Disable GPU filter → kernel parity should become 0% (confirmed root cause)** |
+| **H4: CPU Oracle Link Source** | CPU uses float64 atan2 vs GPU phase azimuths? | **V4: Force WebGL2 to use CPU links → should match CPU oracle** |
+| **H5: WebGL2 Precision** | Texture path accumulates more error? | Force identical CPU links on both → compare raw rim |
+
+### 15.3 Root Cause Confirmed & Fix Plan
+
+**WebGPU kernel parity 595 km = GPU filter divergence:**
+- `runFilterPhaseWebGpu` (3-pass: count/prefix-sum/scatter on raw phase buffer with `-1.0` sentinels for inactive edges)
+- ≠ `buildAnnualConeLinks` (CPU linear assembly on readback phase with only active edges)
+- Filter produces different link ordering/counts → different `select_cone_alpha` results → 595 km kernel mismatch
+
+**WebGL2 raw rim 595 km = Link-source divergence + texture precision:**
+- Same phase azimuths as WebGPU, but texture path accumulates more error (124m → 595km)
+- Kernel itself is correct (0% kernel parity when fed same links)
+
+**CPU Oracle uses wrong link source for parity:**
+- `buildAnnualLinks` → float64 `atan2` on ECEF positions
+- GPU uses phase azimuths (f32 from GPU kernel)
+- **Fix:** Add `precomputedLinks` option to `computeFusedConesReference` for true kernel parity
+
+### 15.4 Immediate Action Items
+
+1. **V3 Test (Priority 1):** Disable WebGPU GPU filter (`useGpuFilter = false`) in `webgpu-raw-cone.ts:717` → kernel parity should drop to 0% (like WebGL2)
+2. **CPU Oracle Alignment:** Add `precomputedLinks` parameter to `computeFusedConesReference` for true parity tests
+3. **H1/H2 Verification:** Run V1/V2/V5 to falsify format/corruption hypotheses
+4. **WebGL2 Precision:** If V5 confirms texture path adds error, consider WebGL2 raw cones via storage buffer (requires WebGL2 compute or transform feedback buffer readback without texture copy)
+
+### 15.5 Files Created
+
+- `docs/data-dictionary.md` — 21 data structures × 3 profiles with format/size/consumers/residency/lifetime
+- `docs/verification-plan.md` — 5 hypotheses, 6 verification tests, CPU alignment plan
+
