@@ -2940,63 +2940,37 @@ Il n'y a **qu'une seule** pairwise-table physique (`cityCount²`). Deux vues log
 
 ---
 
-### 36. Instrumentation Parité par Étape - Plan (2026-08-26)
+### 36. Instrumentation Parité par Étape - Implémentée (2026-08-26)
 
 **But final** : Localiser précisément à quelle étape les données divergent entre CPU, WebGPU et WebGL2 pour comprendre pourquoi WebGL2 a 100% mismatch à fused-cones. Le haut score de mismatch à fused-cones est normal si les étapes d'avant ne sont pas bonnes.
 
 **Principe** : Le benchmark de parité doit capturer et comparer les résultats de **chaque étape intermédiaire** de la chaîne de traitement des cônes, et continuer jusqu'à la fin pour avoir une vue complète.
 
-**Étapes à instrumenter** :
+**Étapes instrumentées** :
 
-1. **StaticTown - Matrices** : `cityNed2EcefMatrices` (NED→ECEF par ville)
-2. **StaticTown - Voisins** : `overlapCandidates` + `overlapCandidateCounts` (plus proches voisins pour Pass B intersections)
-3. **Alpha chain** : `terrestrialLinks` + `cityLinkRanges` (α par edge et liens terrestres)
-4. **FusedCones Pass A** : `rawRimEcef` (sortie brute raw rim avant intersections)
-5. **FusedCones Pass B** : `fusedCones` (sortie finale après intersections - existant)
+1. **StaticTown - Matrices** : `cityNed2EcefMatrices` — ✅ déjà couvert par `staticTownParity` (assemblage CPU oracle vs GPU)
+2. **StaticTown - Voisins** : `overlapCandidates` + `overlapCandidateCounts` — ✅ déjà couvert par `staticTownParity` (comparaison candidates/counts)
+3. **Alpha chain** : `terrestrialLinks` + `cityLinkRanges` — ✅ déjà couvert par `gpuAlphaChainParity` (comparaison azimuth/alpha/destination par profil)
+4. **FusedCones Pass A** : `rawRimEcef` (sortie brute raw rim avant intersections) — ✅ **implémenté** (§36.1)
+5. **FusedCones Pass B** : `fusedCones` (sortie finale après intersections) — ✅ déjà existant
 
-**Plan d'implémentation** :
+#### §36.1 Implémentation Raw Rim Readback (commit XXX)
 
-**1. Ajouter les méthodes de readback dans les backends**
+**Fichiers modifiés** :
 
-WebGPU (`webgpu-cone-runtime.ts` et `webgpu-raw-cone.ts`) :
-- `readStaticTownMatrices()` : readback du storage buffer matrices
-- `readOverlapCandidates()` : readback des textures/buffers candidates
-- `readAlphaChainOutput()` : readback des buffers GPU-résidents
-- `readRawRimOutput()` : readback du Pass A output
+- `cone-compute-backend.ts` : ajouté `readbackRawRim(cityCount, azimuthSampleCount)` à l'interface `ConeGpuEngine`
+- `cone-year-pipeline.ts` : ajouté `readbackRawRim?: boolean` à `ConeYearPipelineInput`, `rawRimData?: Float32Array` à `ConeYearResult` ; readback déclenché entre fused-cones et final-cones
+- `phase2-engine.ts` : en mode parity, capture `rawRimData` via le pipeline, compare les xyz du GPU raw rim aux xyz du CPU oracle (premiers 3 composants de chaque vec4 fused-cones), ajoute `comparisons` avec `stage: 'raw-rim'`
 
-WebGL2 (`webgl2-cone-runtime.ts`) :
-- Méthodes équivalentes pour readback des textures/TF buffers
+**Données de vie du raw rim buffer** :
+- WebGPU : `rawConesResources.outputRawRimStorage` — écrit par Pass A, jamais disposé ni écrasé par Pass B ou final-cones (le pipeline utilise `mode: 'native'` donc le shared storage n'est pas modifié)
+- WebGL2 : `rawConesResources.outputBuffer` — écrit par TF Pass A, jamais touché par final-cones (texture fused séparée)
+- Les deux backends : **sûr** de lire après `computeConeYear()` tant que `disposeRawCones()` n'est pas appelé
 
-**2. Modifier `phase2-engine.ts`**
+**Comparaison CPU oracle** :
+- Le CPU oracle `computeFusedConesFromGpuBuffers` produit `Float32Array` de `rayCount * 4` : `[rimX, rimY, rimZ, tCone]` par rayon
+- Le GPU `readbackRawRim()` produit `Float32Array` de `rayCount * 4` : `[rimX, rimY, rimZ, 1]` par rayon
+- La comparaison extrait les xyz de chaque côté et utilise `compareNumericArrays` avec tolérance 1m absolue + 1e-6 relative
 
-Structure de rapport par étape :
-```typescript
-interface StageParityReport {
-  stage: string;
-  cpuVsWebgpu: ParityMetrics;
-  cpuVsWebgl2: ParityMetrics;
-}
-```
-
-Capturer après chaque étape en mode parity :
-- Après static-town (matrices)
-- Après static-town (voisins)
-- Après alpha-chain
-- Après fused Pass A
-- Après fused Pass B (existant)
-
-**3. Format de rapport étendu**
-
-```
-=== PARITY PAR ÉTAPE ===
-Stage | CPU vs WebGPU | CPU vs WebGL2
-------|---------------|---------------
-static-town-matrices | 0% mismatch | 0% mismatch
-static-town-neighbors | 0% mismatch | 5% mismatch  ← DIVERGENCE ICI
-alpha-chain | 0% mismatch | 5% mismatch
-fused-pass-a-raw-rim | 2% mismatch | 50% mismatch
-fused-pass-b-final | 12% mismatch | 100% mismatch
-```
-
-**Statut** : À implémenter.
+**Résultat** : Le tableau de parité dans l'UI affiche automatiquement les 5 étapes (static-town via table séparée, alpha-chain via section dédiée, raw-rim, fused-cones, final-cones) dans l'ordre du pipeline.
 

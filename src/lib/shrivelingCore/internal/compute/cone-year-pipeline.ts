@@ -55,6 +55,8 @@ export interface ConeYearPipelineInput {
 	readonly gpuResidentChain?: GpuResidentAlphaChain | null;
 	/** When false, skip the fused-cones CPU readback entirely. Defaults to true for parity. */
 	readonly readbackFusedCones?: boolean;
+	/** When true, read back the raw rim ECEF from pass A (before intersections) for parity. */
+	readonly readbackRawRim?: boolean;
 }
 
 export interface ConeYearStageTimings {
@@ -74,6 +76,8 @@ export interface ConeYearResult {
 	readonly gpuTimings: ConeYearGpuTimings;
 	/** Readback vec4 per ray: xyz = raw rim ECEF, w = fused distance. */
 	readonly fusedConesData: Float32Array | undefined;
+	/** Readback vec4 per ray from pass A: xyz = raw rim ECEF, w = 1. Only set when readbackRawRim=true. */
+	readonly rawRimData: Float32Array | undefined;
 	readonly finalOutput: ConeGpuOutput;
 	readonly dynamicTown: DynamicTownPrecompute;
 	readonly yearIndex: number;
@@ -170,7 +174,15 @@ export async function computeConeYear(
 		: fusedOutput.kind === 'readback'
 			? fusedOutput.fusedCones
 			: undefined;
-	// ── Final cones ─────────────────────────────────────────────────────
+
+	// ── Raw rim readback (pass A intermediate, for step-by-step parity) ──
+	let rawRimData: Float32Array | undefined;
+	if (input.readbackRawRim && fusedOutput.kind === 'native') {
+		rawRimData = await step(onStep, 'rawRimReadback', () =>
+			engine.readbackRawRim(input.cityCount, input.azimuthSampleCount));
+	}
+
+	// ── Final cones ──
 	const tPaysFill = new Float32Array(input.cityCount * input.azimuthSampleCount).fill(Math.PI * EARTH_RADIUS_METERS);
 	const finalUniforms: CombinedRawFinalInputUniforms = {
 		cityCount: input.cityCount,
@@ -199,5 +211,5 @@ export async function computeConeYear(
 		gpuTimings.finalConesGpuMs = Math.round((await measureGpuTime(() => dispatchFinal())).gpuMs);
 	}
 
-	return { timings, gpuTimings, fusedConesData, finalOutput, dynamicTown, yearIndex };
+	return { timings, gpuTimings, fusedConesData, rawRimData, finalOutput, dynamicTown, yearIndex };
 }

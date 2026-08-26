@@ -141,5 +141,12 @@ export interface ConeGpuEngine {
 	 */
 	readbackFusedCones(handle: NativeConeRimHandle, cityCount: number, azimuthSampleCount: number): Promise<Float32Array>;
 
+	/**
+	 * Reads back the raw rim ECEF output from pass A (before cone intersections).
+	 * vec4 per ray: xyz = raw rim ECEF, w = 1.
+	 * Buffer persists after dispatchFusedCones until the next prepareRawCones or dispose.
+	 */
+	readbackRawRim(cityCount: number, azimuthSampleCount: number): Promise<Float32Array>;
+
 	dispose(): void;
 }

@@ -401,6 +401,7 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
                     edgeAlpha: phase ? { atlas, phase } : null,
                     gpuResidentChain: gpuResident ?? null,
                     readbackFusedCones: args.benchmarkMode === 'parity',
+                    readbackRawRim: args.benchmarkMode === 'parity',
                 },
             );
             const timings = {
@@ -516,6 +517,7 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
                     coreSteps: coreSteps.slice(),
                 },
                 fusedCones: fusedConesData,
+                rawRimData: pipelineResult.rawRimData,
                 finalOutput,
                 cpuFusedCones,
                 cpuTraceInputs: args.benchmarkMode === 'parity' ? { cityMatrices: staticTown.cityNed2EcefMatrices, neighborsByCity } : undefined,
@@ -599,10 +601,10 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
                     if (stopEarly) break;
                     console.log(`Running ${args.benchmarkMode} benchmark: profile=${profile} restriction=${restrictionMode}, year=${year}, coneLength=${coneLengthMeters}`);
                     try {
-                        const { run, fusedCones, finalOutput, cpuFusedCones, cpuTraceInputs } = await runProfile(profile, year, coneLengthMeters, restrictionMode);
+                        const { run, fusedCones, rawRimData, finalOutput, cpuFusedCones, cpuTraceInputs } = await runProfile(profile, year, coneLengthMeters, restrictionMode);
                         runs.push(run);
                         emitProgress(); // <--- Heartbeat
-                        recordsByProfile[profile].set(`${restrictionMode}|${year}|${coneLengthMeters}`, { algorithm: 'exhaustive', stabilityLimit: 360, restrictionMode, fusedCones, finalOutput, cpuFusedCones, cpuTraceInputs });
+                        recordsByProfile[profile].set(`${restrictionMode}|${year}|${coneLengthMeters}`, { algorithm: 'exhaustive', stabilityLimit: 360, restrictionMode, fusedCones, rawRimData, finalOutput, cpuFusedCones, cpuTraceInputs });
                         if (args.debugMaxRuns > 0 && runs.length >= args.debugMaxRuns) stopEarly = true;
                     } catch (error) {
                         const errorMessage = error instanceof Error ? error.message : String(error);
@@ -719,12 +721,36 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
                     }
                 }
                 comparisons.push({ kind: 'cpu', stage: 'fused-cones', year, coneLengthMeters, restrictionMode, profile: 'cpu', otherProfile: profile, algorithm: 'exhaustive', otherAlgorithm: 'exhaustive', stabilityLimit: 360, otherStabilityLimit: 360, stats, debugParitySample, candidateTrace: (globalThis as any).__coneTrace ?? undefined });
+
+                // ── Raw rim parity (pass A intermediate, §36 step 4) ──
+                if (profileRec.rawRimData && cpuRec.cpuFusedCones) {
+                    const gpuRim = profileRec.rawRimData;
+                    const cpuFused = cpuRec.cpuFusedCones;
+                    const rayCount = Math.min(gpuRim.length / 4, cpuFused.length / 4);
+                    const cpuRimXyz = new Float32Array(rayCount * 3);
+                    for (let i = 0; i < rayCount; i += 1) {
+                        cpuRimXyz[i * 3] = cpuFused[i * 4] ?? 0;
+                        cpuRimXyz[i * 3 + 1] = cpuFused[i * 4 + 1] ?? 0;
+                        cpuRimXyz[i * 3 + 2] = cpuFused[i * 4 + 2] ?? 0;
+                    }
+                    const gpuRimXyz = new Float32Array(rayCount * 3);
+                    for (let i = 0; i < rayCount; i += 1) {
+                        gpuRimXyz[i * 3] = gpuRim[i * 4] ?? 0;
+                        gpuRimXyz[i * 3 + 1] = gpuRim[i * 4 + 1] ?? 0;
+                        gpuRimXyz[i * 3 + 2] = gpuRim[i * 4 + 2] ?? 0;
+                    }
+                    const rawRimStats = helpers.compareNumericArrays(cpuRimXyz, gpuRimXyz, CPU_ORACLE_ABSOLUTE_TOLERANCE_METERS, { relativeTolerance: 1e-6 });
+                    comparisons.push({ kind: 'cpu', stage: 'raw-rim', year, coneLengthMeters, restrictionMode, profile: 'cpu', otherProfile: profile, algorithm: 'exhaustive', otherAlgorithm: 'exhaustive', stabilityLimit: 360, otherStabilityLimit: 360, stats: rawRimStats });
+                }
             }
             const w = recordsByProfile.webgl2.get(comboKey);
             const g = recordsByProfile.webgpu.get(comboKey);
             if (w && g) {
                 comparisons.push({ kind: 'profile', stage: 'fused-cones', year, coneLengthMeters, restrictionMode, profile: 'webgl2', otherProfile: 'webgpu', algorithm: 'exhaustive', otherAlgorithm: 'exhaustive', stabilityLimit: 360, otherStabilityLimit: 360, stats: compareSharedPrefix(w.fusedCones, g.fusedCones) });
                 comparisons.push({ kind: 'profile', stage: 'final-cones', year, coneLengthMeters, restrictionMode, profile: 'webgl2', otherProfile: 'webgpu', algorithm: 'exhaustive', otherAlgorithm: 'exhaustive', stabilityLimit: 360, otherStabilityLimit: 360, stats: compareSharedPrefix(w.finalOutput?.finalConeGeometry, g.finalOutput?.finalConeGeometry) });
+                if (w.rawRimData && g.rawRimData) {
+                    comparisons.push({ kind: 'profile', stage: 'raw-rim', year, coneLengthMeters, restrictionMode, profile: 'webgl2', otherProfile: 'webgpu', algorithm: 'exhaustive', otherAlgorithm: 'exhaustive', stabilityLimit: 360, otherStabilityLimit: 360, stats: compareSharedPrefix(w.rawRimData, g.rawRimData) });
+                }
             }
         }
     }
