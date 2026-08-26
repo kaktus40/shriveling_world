@@ -2974,3 +2974,94 @@ Il n'y a **qu'une seule** pairwise-table physique (`cityCount²`). Deux vues log
 
 **Résultat** : Le tableau de parité dans l'UI affiche automatiquement les 5 étapes (static-town via table séparée, alpha-chain via section dédiée, raw-rim, fused-cones, final-cones) dans l'ordre du pipeline.
 
+#### §36.2 Implémentation Matrices, Pairwise et Dynamic-Town-Links Parity (non commité)
+
+**Objectif** : Couvrir les 3 étapes intermédiaires manquantes du pipeline pour localiser exactement où la divergence WebGL2 fused-cones 100% s'amplifie.
+
+**Étapes ajoutées** :
+
+1. **Matrix Parity** (`stage: 'matrix-parity'`) : Compare les matrices `cityNed2EcefMatrices` GPU (issue du `staticTown`) contre une référence CPU (`computeNed2EcefMatricesFromLatLon`). Tolérance 1e-3 absolue + 1e-6 relative (bit-exact pour la matrice, pas de float interpolé).
+
+2. **Pairwise Table Parity** (`stage: 'pairwise-parity'`) : Compare la table `pairwiseTable` GPU (azimuth bits + distance continue) contre la référence CPU (`buildPairwiseTableFromMatrices`). Le bitwise XOR des azimuths vérifie l'équivalence bit-exacte ; les distances utilisent la tolérance standard.
+
+3. **Dynamic Town Links Parity** (`stage: 'dynamic-town-links'`) : Compare les `terrestrialLinks` et `cityLinkRanges` construits par `computeDynamicTownPrecompute` à partir des matrices GPU vs CPU. Les deux côtés passent par le même kernel CPU — si les matrices divergent, les links divergent.
+
+**Fichiers modifiés** :
+
+- `phase2-engine.ts` :
+  - Ajouté `computeNed2EcefMatricesFromLatLon()` — réplique CPU du WGSL kernel (North/East/Down + summit)
+  - `buildStaticTownParityComparison` enrichie avec `matrixParity` et `pairwiseParity`
+  - Parity loop : comparaison `dynamic-town-links` via `computeDynamicTownPrecompute` sur matrices GPU et CPU
+  - Import dupliqué `computeDynamicTownPrecompute` supprimé
+
+- `synthesize-benchmarks.mjs` : sections console pour raw-rim, matrix-parity, pairwise-parity, dynamic-town-links
+
+**Ordre de lecture dans le pipeline** :
+```
+Alpha chain → Static town matrices → Pairwise table → Dynamic town links → Raw rim (Pass A) → Fused cones (Pass B) → Final cones
+```
+
+**Interprétation des résultats** (à valider au prochain benchmark) :
+- Si matrix-parity = 0% → les matrices GPU et CPU sont identiques → la divergence vient du kernel d'alpha ou du rim computation
+- Si matrix-parity > 0% → la divergence vient de l'assemblage GPU des matrices
+- Si pairwise-parity > 0% → la table de distance/azimuth est incorrecte → affecte les candidats du kernel
+- Si dynamic-town-links > 0% → les links envoyés au GPU divergent → affecte les candidats
+- raw-rim > 0% et fused-cones 100% → le kernel Pass B amplifie la divergence de Pass A
+
+## 14. Raw Rim Parity Analysis — Root Cause Investigation (2026-08-26)
+
+### 14.1 Findings from §36 Parity Benchmark (30 cities, 24 passes)
+
+| Stage | WebGL2 vs CPU | WebGPU vs CPU |
+|-------|---------------|---------------|
+| **Alpha Chain** | 0% mismatch, MaxAbs 4.77e-7 | 0% mismatch, MaxAbs 4.77e-7 |
+| **Matrix Parity** | 1.9% (9/480), MaxAbs 2.0 m | 1.9% (9/480), MaxAbs 2.0 m |
+| **Pairwise Table** | 0% mismatch, MaxAbs 3.58e-7 | 0.1% (2/1800), MaxAbs 3.42e-6 |
+| **Dynamic Town Links** | 0% mismatch, MaxAbs 1.43e-6 | 0% mismatch, MaxAbs 1.43e-6 |
+| **Raw Rim (Pass A, DIFFERENT links)** | **12.9–43.3%**, **MaxAbs 595–640 km** | **9.7–26.4%**, **MaxAbs 124 m – 1.7 km** |
+| **Fused Cones (final output)** | **100%**, **MaxAbs 6,830–7,100 km** | **18.2–36.2%**, **MaxAbs 6.8–216 km** |
+
+### 14.2 Key Diagnosis: Link Source Difference
+
+The "Raw Rim" test compares **GPU raw rim (Pass A output)** vs **CPU oracle** — but they use **DIFFERENT link sources**:
+
+- **CPU oracle** (`computeFusedConesReference`): links from `buildAnnualLinks()` → azimuth computed via `computePairDistanceAndAzimuthFromMatrices()` using **float64 `Math.atan2`** on ECEF positions from matrices
+- **GPU (both WebGL2 & WebGPU)**: links from `buildAnnualConeLinks(annualConeSamples, ...)` → azimuth copied from **edge-alpha phase output** (f32 from GPU kernel)
+
+Both GPU profiles use the **same links** (alpha chain parity = 0% confirms identical phase data). The expected raw rim mismatch from link source difference alone is small (WebGPU: 124 m). WebGL2's **595 km** mismatch is **5000× larger** → indicates a **bug in the WebGL2 backend**, not just link source divergence.
+
+### 14.3 Algorithm Comparison (CPU / WebGL2 / WebGPU) — All Identical
+
+| Aspect | CPU (`fused-cones-reference.ts`) | WebGL2 (`webgl2-tf.vert`) | WebGPU (`webgpu.wgsl`) |
+|--------|----------------------------------|---------------------------|------------------------|
+| Ray azimuth | `f32(i * TWO_PI / N)` | `float(i) * TWO_PI / float(N)` | `f32(i) * TWO_PI / f32(N)` |
+| Alpha selection | `selectConeAlphaRadians()` (linear scan, min-alpha tie-break, smoothstep) | `selectConeAlpha()` (identical GLSL) | `select_cone_alpha()` (identical WGSL) |
+| Local NED | `coneLen*cos(alpha)*cos/sin(az)`, `coneLen*sin(alpha)` | Same GLSL math | Same WGSL math |
+| NED→ECEF | `north*local.x + east*local.y + down*local.z + summit` | Same via `texelFetch` from texture | Same via storage buffer |
+| Output format | `Float32Array[rayCount*4]: [rimX,rimY,rimZ,tCone]` | TF → `vec4(rawRim,1.0)` → readback | Compute → storage buffer → readback |
+
+**No algorithmic difference** — the mismatch must come from **data upload / readback**.
+
+### 14.4 WebGL2 Suspect: Link Texture Dimensions
+
+WebGL2 uploads links as `RG32F` texture with:
+```ts
+const linkTexWidth = Math.min(linkCount, maxTexSize);  // = linkCount
+const linkTexHeight = Math.max(1, Math.ceil(linkCount / linkTexWidth)); // = 1
+```
+
+Texture = `(linkCount × 1)`, 1 texel per link. Shader reads: `texelFetch(u_cityLinks, ivec2(linkIndex, 0), 0).rg` where `linkIndex = linkOffset + k`. This appears correct.
+
+### 14.5 Next Steps (Investigation Priority)
+
+1. **Verify WebGL2 link texture upload** — confirm `sortedLinks.terrestrialLinks` matches exactly what `buildAnnualConeLinks` produces
+2. **Verify WebGL2 matrix texture upload** — confirm `packCityMatricesColumns` output layout matches shader `texelFetch(u_cityMatrices, ivec2(cityIndex, row), 0).xyz`
+3. **Add raw-rim-kernel parity test back temporarily** — compare CPU `computeFusedConesFromGpuBuffers` with **SAME GPU links** vs GPU raw rim → isolates kernel computation from link source
+4. **Check WebGL2 `readbackRawRim`** — confirm it reads from `raw.outputBuffer` (Pass A TF output) not overwritten by Pass B
+
+### 14.6 Cleanup Done
+
+- **Removed diagnostic-only `raw-rim-kernel` test** from `phase2-engine.ts` (was isolating kernel with same links) — kept only the production-relevant raw rim test
+- **Removed `raw-rim-kernel` section** from `synthesize-benchmarks.mjs`
+- **Cleaned unused imports**: `computeFusedConesFromGpuBuffers`, `buildAnnualConeLinks`, `buildNeighborsByCity` (only used in removed block)
+

@@ -17,8 +17,57 @@ import * as helpers from '../../../tests/benchmarks/helpers/phase2-synthetic-con
 import { APP_DEFAULT_PROJECTION_SETTINGS } from '$lib/application/app/projection';
 import { computeConeYear } from '$lib/shrivelingCore/internal/compute/cone-year-pipeline';
 import { computeGpuAlphaChain, computeGpuAlphaChainDirect, type GpuAlphaChainResult } from '$lib/domain/cones/gpu-alpha';
+import { buildPairwiseTableFromMatrices } from '$lib/domain/topology/static-town/pair-metrics';
 
-function buildStaticTownParityComparison(profile: string, gpu: any, cpu: any) {
+// ── CPU reference: NED→ECEF matrices from city lat/lon (mirrors WGSL kernel) ──
+function computeNed2EcefMatricesFromLatLon(
+    cities: readonly { longitudeRadians: number; latitudeRadians: number }[],
+    earthRadius: number,
+): Float32Array {
+    const cityCount = cities.length;
+    const matrices = new Float32Array(cityCount * 16);
+    for (let i = 0; i < cityCount; i += 1) {
+        const lon = cities[i].longitudeRadians;
+        const lat = cities[i].latitudeRadians;
+        const cosLat = Math.cos(lat);
+        const sinLat = Math.sin(lat);
+        const cosLon = Math.cos(lon);
+        const sinLon = Math.sin(lon);
+        const base = i * 16;
+        // North = normalize(vec3(-sin(lat)*cos(lon), -sin(lat)*sin(lon), cos(lat)))
+        const nnx = -sinLat * cosLon;
+        const nny = -sinLat * sinLon;
+        const nnz = cosLat;
+        const nLen = Math.hypot(nnx, nny, nnz) || 1e-10;
+        matrices[base + 0] = nnx / nLen;
+        matrices[base + 1] = nny / nLen;
+        matrices[base + 2] = nnz / nLen;
+        matrices[base + 3] = 0;
+        // East = normalize(vec3(-sin(lon), cos(lon), 0))
+        const eLen = Math.hypot(-sinLon, cosLon) || 1e-10;
+        matrices[base + 4] = -sinLon / eLen;
+        matrices[base + 5] = cosLon / eLen;
+        matrices[base + 6] = 0;
+        matrices[base + 7] = 0;
+        // Down = normalize(vec3(-cos(lat)*cos(lon), -cos(lat)*sin(lon), -sin(lat)))
+        const dnx = -cosLat * cosLon;
+        const dny = -cosLat * sinLon;
+        const dnz = -sinLat;
+        const dLen = Math.hypot(dnx, dny, dnz) || 1e-10;
+        matrices[base + 8] = dnx / dLen;
+        matrices[base + 9] = dny / dLen;
+        matrices[base + 10] = dnz / dLen;
+        matrices[base + 11] = 0;
+        // Summit = vec3(R*cos(lat)*cos(lon), R*sin(lat), R*cos(lat)*sin(lon))
+        matrices[base + 12] = earthRadius * cosLat * cosLon;
+        matrices[base + 13] = earthRadius * sinLat;
+        matrices[base + 14] = earthRadius * cosLat * sinLon;
+        matrices[base + 15] = 1;
+    }
+    return matrices;
+}
+
+function buildStaticTownParityComparison(profile: string, gpu: any, cpu: any, cpuRefMatrices?: Float32Array, cpuRefPairwise?: ReturnType<typeof buildPairwiseTableFromMatrices>) {
     const origins = Math.min(gpu.overlapCandidateCounts.length, cpu.overlapCandidateCounts.length);
     const gpuStride = origins > 0 ? Math.floor(gpu.overlapCandidates.length / origins) : 0;
     const cpuStride = origins > 0 ? Math.floor(cpu.overlapCandidates.length / origins) : 0;
@@ -40,6 +89,50 @@ function buildStaticTownParityComparison(profile: string, gpu: any, cpu: any) {
             }
         }
     }
+
+    // ── Matrix comparison: GPU vs CPU reference computed from lat/lon ──
+    let matrixParity: any = null;
+    if (cpuRefMatrices && gpu.cityNed2EcefMatrices) {
+        const gpuMat = gpu.cityNed2EcefMatrices;
+        const len = Math.min(gpuMat.length, cpuRefMatrices.length);
+        matrixParity = helpers.compareNumericArrays(
+            cpuRefMatrices.subarray(0, len),
+            gpuMat instanceof Float32Array ? gpuMat.subarray(0, len) : new Float32Array(gpuMat).subarray(0, len),
+            1e-3,
+            { relativeTolerance: 1e-6 },
+        );
+    }
+
+    // ── Pairwise table comparison: GPU vs CPU buildPairwiseTableFromMatrices ──
+    let pairwiseParity: any = null;
+    if (cpuRefPairwise && gpu.pairwiseTable) {
+        const gpuAz = gpu.pairwiseTable.azimuthBits;
+        const cpuAz = cpuRefPairwise.azimuthBits;
+        const azLen = Math.min(gpuAz.length, cpuAz.length);
+        let azMismatches = 0;
+        for (let i = 0; i < azLen; i += 1) {
+            if ((gpuAz[i] ?? 0) !== (cpuAz[i] ?? 0)) azMismatches += 1;
+        }
+        const gpuDist = gpu.pairwiseTable.distanceRadians;
+        const cpuDist = cpuRefPairwise.distanceRadians;
+        const distLen = Math.min(gpuDist.length, cpuDist.length);
+        const distStats = helpers.compareNumericArrays(
+            cpuDist.subarray(0, distLen),
+            gpuDist instanceof Float32Array ? gpuDist.subarray(0, distLen) : new Float32Array(gpuDist).subarray(0, distLen),
+            1e-5,
+            { relativeTolerance: 1e-6 },
+        );
+        pairwiseParity = {
+            azimuthMismatches: azMismatches,
+            azimuthSamples: azLen,
+            azimuthMismatchPercent: azLen > 0 ? (azMismatches / azLen) * 100 : 0,
+            distanceMaxAbs: distStats.maxAbs,
+            distanceMeanAbs: distStats.meanAbs,
+            distanceMismatches: distStats.mismatchCount,
+            distanceSamples: distStats.sampleCount,
+        };
+    }
+
     return {
         profile,
         cityCount: origins,
@@ -58,6 +151,8 @@ function buildStaticTownParityComparison(profile: string, gpu: any, cpu: any) {
             mismatchedSlots,
             mismatchPercent: comparedSlots > 0 ? (mismatchedSlots / comparedSlots) * 100 : 0,
         },
+        matrixParity,
+        pairwiseParity,
     };
 }
 
@@ -192,7 +287,39 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
                     ? staticTown
                     : (await engine.computeStaticTown(preparedDataset, args.sectorCount, args.neighborLimit));
                 const cpuOracle = assembleStaticTownPrecompute(compared.datasetKey, compared.cityCount, args.sectorCount, args.neighborLimit, { pairwiseTable: compared.pairwiseTable });
-                staticTownParity.push(buildStaticTownParityComparison(profile, compared, cpuOracle));
+                // CPU reference matrices computed independently from city lat/lon (mirrors WGSL kernel)
+                const cpuRefMatrices = computeNed2EcefMatricesFromLatLon(preparedDataset.cities, EARTH_RADIUS_METERS);
+                // CPU reference pairwise table computed from the CPU matrices
+                const cpuRefPairwise = buildPairwiseTableFromMatrices(cpuRefMatrices, compared.cityCount);
+                staticTownParity.push(buildStaticTownParityComparison(profile, compared, cpuOracle, cpuRefMatrices, cpuRefPairwise));
+                // Also push matrix + pairwise parity into comparisons for the main parity table
+                const stp = staticTownParity[staticTownParity.length - 1] as any;
+                if (stp.matrixParity) {
+                    comparisons.push({
+                        kind: 'cpu', stage: 'matrix-parity', year: 0, coneLengthMeters: 0, restrictionMode: '',
+                        profile: 'cpu', otherProfile: profile,
+                        algorithm: 'static-town', otherAlgorithm: 'static-town',
+                        stabilityLimit: 0, otherStabilityLimit: 0,
+                        stats: stp.matrixParity,
+                    });
+                }
+                if (stp.pairwiseParity) {
+                    const pp = stp.pairwiseParity;
+                    // Normalize to standard comparison stats shape (distance is the continuous part)
+                    comparisons.push({
+                        kind: 'cpu', stage: 'pairwise-parity', year: 0, coneLengthMeters: 0, restrictionMode: '',
+                        profile: 'cpu', otherProfile: profile,
+                        algorithm: 'static-town', otherAlgorithm: 'static-town',
+                        stabilityLimit: 0, otherStabilityLimit: 0,
+                        stats: {
+                            maxAbs: pp.distanceMaxAbs,
+                            meanAbs: pp.distanceMeanAbs,
+                            mismatchCount: pp.distanceMismatches + pp.azimuthMismatches,
+                            sampleCount: pp.distanceSamples + pp.azimuthSamples,
+                            stdDevAbs: 0,
+                        },
+                    });
+                }
             }
             await engine.setStaticTownPrecompute(staticTown);
             // Vérifie le contexte APRÈS computeStaticTown : le context lost arrive pendant
@@ -648,6 +775,8 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
     }
 
     if (args.benchmarkMode === 'parity') {
+        // CPU reference matrices for dynamic town comparison
+        const cpuRefMatricesForLinks = computeNed2EcefMatricesFromLatLon(preparedDataset.cities, EARTH_RADIUS_METERS);
         for (const comboKey of comboKeys) {
             const [restrictionMode, yearStr, coneLengthStr] = comboKey.split('|');
             const year = Number(yearStr);
@@ -657,6 +786,43 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
                 const cpuRec = recordsByProfile.cpu.get(comboKey);
                 if (!profileRec || !cpuRec) continue;
                 if (!cpuRec.cpuFusedCones) continue;
+
+                // ── Dynamic town links: compare GPU-path links vs CPU-ref links ──
+                // GPU static town matrices → CPU reference dynamic town
+                // vs CPU reference matrices → CPU reference dynamic town
+                if (cachedStaticTown) {
+                    const gpuDynTown = computeDynamicTownPrecompute(preparedDataset, cachedStaticTown, timeline, year).get(year);
+                    const cpuRefStaticTown = { ...cachedStaticTown, cityNed2EcefMatrices: cpuRefMatricesForLinks } as any;
+                    const cpuRefDynTown = computeDynamicTownPrecompute(preparedDataset, cpuRefStaticTown, timeline, year).get(year);
+                    if (gpuDynTown && cpuRefDynTown) {
+                        const gpuLinks = gpuDynTown.terrestrialLinks;
+                        const cpuLinks = cpuRefDynTown.terrestrialLinks;
+                        const linksLen = Math.min(gpuLinks.length, cpuLinks.length);
+                        const dynamicTownLinksStats = linksLen > 0
+                            ? helpers.compareNumericArrays(
+                                cpuLinks instanceof Float32Array ? cpuLinks.subarray(0, linksLen) : new Float32Array(cpuLinks).subarray(0, linksLen),
+                                gpuLinks instanceof Float32Array ? gpuLinks.subarray(0, linksLen) : new Float32Array(gpuLinks).subarray(0, linksLen),
+                                1e-5,
+                                { relativeTolerance: 1e-6 },
+                            )
+                            : { sampleCount: 0, mismatchCount: 0, maxAbs: 0, meanAbs: 0, stdDevAbs: 0, firstMismatchIndex: null };
+                        const gpuRanges = gpuDynTown.cityLinkRanges;
+                        const cpuRanges = cpuRefDynTown.cityLinkRanges;
+                        const rangesLen = Math.min(gpuRanges.length, cpuRanges.length);
+                        let rangeMismatches = 0;
+                        for (let i = 0; i < rangesLen; i++) {
+                            if ((gpuRanges[i] ?? 0) !== (cpuRanges[i] ?? 0)) rangeMismatches++;
+                        }
+                        comparisons.push({
+                            kind: 'cpu', stage: 'dynamic-town-links', year, coneLengthMeters, restrictionMode,
+                            profile: 'cpu', otherProfile: profile,
+                            algorithm: 'dynamic-town', otherAlgorithm: 'dynamic-town',
+                            stabilityLimit: 0, otherStabilityLimit: 0,
+                            stats: { ...dynamicTownLinksStats, mismatchCount: dynamicTownLinksStats.mismatchCount + rangeMismatches, sampleCount: linksLen + rangesLen },
+                        });
+                    }
+                }
+
                 const record = {
                     algorithm: 'exhaustive',
                     fusedCones: profileRec.fusedCones,

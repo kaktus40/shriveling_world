@@ -5,7 +5,7 @@ import { existsSync, readdirSync, readFileSync, rmSync, renameSync, statSync, mk
 import { platform } from 'node:os';
 import { WebSocketServer } from 'ws';
 
-const modes = ['parity', 'performance'];
+const modes = (process.env.BENCH_MODES ?? 'parity,performance').split(',').filter(Boolean);
 const REPORT_ROOT = resolve(process.cwd(), 'benchmark', 'reports');
 const WS_PORT = Number(process.env.BENCHMARK_WS_PORT ?? 5190);
 

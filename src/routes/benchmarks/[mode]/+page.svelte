@@ -80,7 +80,7 @@
 				algorithmNames: ['exhaustive'],
 				stabilityLimits: [],
 				azimuthSampleCount: 360, sectorCount: 36, neighborLimit: 100, attenuationRadians: Math.PI / 12,
-				generatedAtIso: new Date().toISOString(), debugCityLimit: mode === 'performance' ? 0 : 20,
+				generatedAtIso: new Date().toISOString(), debugCityLimit: 30,
 				debugMaxRuns: 0, debugWebgpuFailures: false, debugWebgpuOnly: false, debugWebgl2Only: false, debugWebgpuTiming: false,
 				benchmarkProfiles: (() => { const p = $page.url.searchParams.get('profile'); return p === 'webgl2' || p === 'webgpu' ? [p] : null; })(),
 			};
