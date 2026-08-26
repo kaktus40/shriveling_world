@@ -669,6 +669,17 @@ export class WebGpuConeGpuEngine implements ConeGpuEngine {
 		return new Float32Array(data, 0, rayCount * 4);
 	}
 
+	async readbackRawRim(cityCount: number, azimuthSampleCount: number): Promise<Float32Array> {
+		const raw = this.rawConesResources;
+		if (!raw) {
+			throw new Error('Raw cones not prepared - call prepareRawCones first');
+		}
+		const rayCount = cityCount * azimuthSampleCount;
+		const byteLength = rayCount * 4 * Float32Array.BYTES_PER_ELEMENT;
+		const data = await this.readStorageBuffer(raw.outputRawRimStorage, byteLength);
+		return new Float32Array(data, 0, rayCount * 4);
+	}
+
 	// ═════════════════════════════════════════════════════════════════════════
 	//  Final cones (fused texture reader)
 	// ═════════════════════════════════════════════════════════════════════════

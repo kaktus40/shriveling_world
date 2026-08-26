@@ -25,3 +25,4 @@ debug/dist/
 debug/*.log
 *.log
 debug/logs/
+.kilo/

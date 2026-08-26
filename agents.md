@@ -2051,6 +2051,264 @@ Contexte : le run `benchmark:all` du 2026-08-24 a révélé 4 blocages critiques
   - Vérifier que le shader compile bien sur ANGLE/Vulkan (certains drivers ne supportent pas `samplerBuffer`)  
   Point d'entrée : `prepareConeIntersections` et `dispatchFinalCones` dans `webgl2-cone-runtime.ts`.
 
+### 31.16 Cartographie complète de la chaîne de traitement des cones (2026-08-26)
+
+**Objectif** : Cartographier la chaîne de traitement des cones pour chaque profil (CPU, WebGPU, WebGL2) pour identifier les différences d'entrées/sorties et de logique qui pourraient expliquer le 100% mismatch WebGL2.
+
+---
+
+## 📊 Chaîne de traitement des cones - Vue d'ensemble
+
+```
+StaticTown (NED→ECEF matrices) → DynamicTown (alpha chain) → FusedCones (Pass A + Pass B) → FinalCones
+```
+
+---
+
+## 🔵 PROFIL WEBGPU
+
+### Étape 1: StaticTown (NED→ECEF matrices)
+**Fichier** : `src/lib/compute/backends/static-town-runtime.ts`
+**Fonction** : `computeStaticTownPrecomputeWithWebGpu`
+
+**Entrées** :
+- `preparedDataset.cities` → lon/lat en radians
+- `sectorCount`, `neighborLimit`
+
+**Processus** :
+1. Calcul CPU des matrices NED→ECEF identique à CPU oracle
+2. Upload dans storage buffer `city_lon_lat: array<vec2<f32>>`
+3. Dispatch compute shader `webgpu.wgsl` → matrices per-city layout
+4. Readback vers CPU `cityNed2EcefMatrices`
+
+**Sortie** :
+- `cityNed2EcefMatrices: Float32Array` (per-city layout: `[north, east, down, summit]` × 4 floats per city)
+- `pairwiseTable: PairwiseTablePayload`
+
+---
+
+### Étape 2: DynamicTown (alpha chain)
+**Fichier** : `src/lib/compute/backends/edge-alpha-phase-runtime.ts`
+**Fonction** : `runEdgeAlphaPhaseWebGpu`
+
+**Entrées** :
+- `staticTown.cityNed2EcefMatrices`
+- `preparedDataset` → road network
+- `sectorCount`, `neighborLimit`
+
+**Processus** :
+1. Compute shader WebGPU avec filtrage GPU-résident
+2. Output GPU-résident, readback optionnel
+
+**Sortie** :
+- `roadAlpha: Float32Array` (parité 0 mismatch ✅)
+- `terrestrialLinks`, `cityLinkRanges`
+
+---
+
+### Étape 3: FusedCones Pass A (alpha + raw rim)
+**Fichier** : `src/lib/compute/backends/webgpu-cone-runtime.ts`
+**Fonction** : `dispatchFusedCones` (Pass A)
+
+**Entrées** :
+- `staticTown.cityNed2EcefMatrices` → **upload direct dans storage buffer** (ligne 592)
+- `dynamicTown.roadAlpha`
+- `dynamicTown.terrestrialLinks`, `cityLinkRanges`
+- `coneLengthMeters`, `attenuationRadians`
+
+**Processus** :
+```typescript
+// Ligne 592 - UPLOAD DIRECT DES MATRICES
+inter.matricesStorage.update(staticTown.cityNed2EcefMatrices.subarray(0, cityCount * 16));
+
+// Ligne 578-582 - BINDING STORAGE BUFFERS
+rawCs.setStorageBuffer('city_matrices', raw.cityMatricesStorage);
+rawCs.setStorageBuffer('city_links', raw.cityLinksStorage);
+rawCs.setStorageBuffer('city_link_ranges', raw.cityLinkRangesStorage);
+rawCs.setStorageBuffer('fused_cones', raw.outputRawRimStorage);
+```
+
+**Shader** : `src/lib/compute/kernels/raw-cones/webgpu.wgsl`
+
+**Sortie** :
+- `raw.outputRawRimStorage` (GPU-résident, vec4 per ray: xyz = raw rim ECEF, w = tCone)
+
+---
+
+### Étape 4: FusedCones Pass B (intersections)
+**Fichier** : `src/lib/compute/backends/webgpu-cone-runtime.ts`
+**Fonction** : `dispatchFusedCones` (Pass B)
+
+**Entrées** :
+- `staticTown.cityNed2EcefMatrices` → **upload direct dans storage buffer** (ligne 592)
+- `raw.outputRawRimStorage` (sortie Pass A)
+- `staticTown.overlapCandidates`, `overlapCandidateCounts`
+
+**Processus** :
+```typescript
+// Ligne 592 - UPLOAD DIRECT DES MATRICES (identique Pass A)
+inter.matricesStorage.update(staticTown.cityNed2EcefMatrices.subarray(0, cityCount * 16));
+
+// Ligne 601-605 - BINDING STORAGE BUFFERS
+interCs.setStorageBuffer('city_matrices', inter.matricesStorage);
+interCs.setStorageBuffer('fused_cones', raw.outputRawRimStorage);
+interCs.setStorageBuffer('overlap_candidates', inter.candidatesStorage);
+interCs.setStorageBuffer('overlap_candidate_counts', inter.candidateCountsStorage);
+```
+
+**Shader** : `src/lib/compute/kernels/cone-intersections/webgpu.wgsl`
+
+**Sortie** :
+- `inter.outputFusedConesStorage` (GPU-résident ou readback selon mode)
+
+---
+
+## 🟢 PROFIL WEBGL2
+
+### Étape 1: StaticTown (NED→ECEF matrices)
+**Fichier** : `src/lib/compute/backends/static-town-runtime.ts`
+**Fonction** : `computeStaticTownPrecomputeWithWebGl2`
+
+**Entrées** :
+- `preparedDataset.cities` → lon/lat en radians
+- `sectorCount`, `neighborLimit`
+
+**Processus** :
+1. Upload lon/lat dans texture `u_cityLonLat` (Float32Array cityCount × 4)
+2. Dispatch fragment shader `webgl2-matrices.frag` → matrices row-major layout
+3. Readback texture → `gpuMatricesRowMajor`
+4. **Transposition row-major → per-city** (lignes 209-219) - **FIX APPLIÉ §29**
+5. Construction CPU `pairwiseTable` à partir des matrices transposées
+
+**Sortie** :
+- `cityNed2EcefMatrices: Float32Array` (per-city layout après transposition)
+- `pairwiseTable: PairwiseTablePayload`
+
+---
+
+### Étape 2: DynamicTown (alpha chain)
+**Fichier** : `src/lib/compute/backends/edge-alpha-phase-runtime.ts`
+**Fonction** : `runEdgeAlphaPhaseWebGl2`
+
+**Entrées** :
+- `staticTown.cityNed2EcefMatrices`
+- `preparedDataset` → road network
+- `sectorCount`, `neighborLimit`
+
+**Processus** :
+1. Transform Feedback WebGL2 avec filtrage
+2. Readback vers CPU
+
+**Sortie** :
+- `roadAlpha: Float32Array` (parité 0 mismatch ✅)
+- `terrestrialLinks`, `cityLinkRanges`
+
+---
+
+### Étape 3: FusedCones Pass A (alpha + raw rim)
+**Fichier** : `src/lib/compute/backends/webgl2-cone-runtime.ts`
+**Fonction** : `dispatchFusedCones` (Pass A)
+
+**Entrées** :
+- `staticTown.cityNed2EcefMatrices` → **transposition + upload texture** (ligne 643-650)
+- `dynamicTown.roadAlpha`
+- `dynamicTown.terrestrialLinks`, `cityLinkRanges`
+- `coneLengthMeters`, `attenuationRadians`
+
+**Processus** :
+```typescript
+// Ligne 643 - TRANSPOSITION + UPLOAD TEXTURE
+const cityMatricesData = packCityMatricesColumns(staticTown, cityCount);
+gl.bindTexture(gl.TEXTURE_2D, raw.cityMatricesTexture);
+gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, cityCount, 4, 0, gl.RGBA, gl.FLOAT, cityMatricesData);
+
+// Ligne 697-705 - BINDING TEXTURES
+gl.bindTexture(gl.TEXTURE_2D, raw.cityMatricesTexture);
+gl.uniform1i(rloc.u_cityMatrices, WGL2_CONTRACTS.RAW_CONES.city_matrices_unit);
+gl.bindTexture(gl.TEXTURE_2D, raw.cityLinksTexture);
+gl.uniform1i(rloc.u_cityLinks, WGL2_CONTRACTS.RAW_CONES.city_links_unit);
+gl.bindTexture(gl.TEXTURE_2D, raw.cityLinkRangesTexture);
+gl.uniform1i(rloc.u_cityLinkRanges, WGL2_CONTRACTS.RAW_CONES.city_link_ranges_unit);
+```
+
+**Shader** : `src/lib/compute/kernels/raw-cones/webgl2.frag` (ou TF version)
+
+**Sortie** :
+- `raw.outputBuffer` (Transform Feedback)
+- Copie vers texture `raw.rawRimTexture` via PIXEL_UNPACK_BUFFER (ligne 724-728)
+
+**Note expérimentale (2026-08-26)** : Une tentative d'unifier le layout de matrice WebGL2 avec WebGPU (per-city layout `cityCount*4 × 1` au lieu de row-major `cityCount × 4`) a été testée mais **n'a pas résolu le mismatch 100% WebGL2**. Après modification des 3 sites d'upload (prepare-time Pass A/Pass B/final) et des 3 shaders correspondants, le benchmark a montré : WebGL2 vs CPU toujours 100% mismatch (MaxAbs ~6.5e6), alors que WebGPU reste à 12-26% mismatch. La cause du problème WebGL2 n'est donc pas la transposition `packCityMatricesColumns`. L'hypothèse la plus probable est un problème dans Pass B (intersections) ou dans la chaîne de readback/copie de textures WebGL2.
+
+---
+
+### Étape 4: FusedCones Pass B (intersections)
+**Fichier** : `src/lib/compute/backends/webgl2-cone-runtime.ts`
+**Fonction** : `dispatchFusedCones` (Pass B)
+
+**Entrées** :
+- `staticTown.cityNed2EcefMatrices` → **transposition + upload texture** (lignes 748-749)
+- `raw.rawRimTexture` (sortie Pass A)
+- `staticTown.overlapCandidates`, `overlapCandidateCounts`
+
+**Processus** :
+```typescript
+// Ligne 748-749 - TRANSPOSITION + UPLOAD TEXTURE (identique Pass A)
+gl.bindTexture(gl.TEXTURE_2D, inter.cityMatricesTexture);
+gl.uniform1i(iloc.u_cityMatrices, WGL2_CONTRACTS.CONE_INTERSECTIONS.city_matrices_unit);
+
+// Ligne 751-759 - BINDING TEXTURES
+gl.bindTexture(gl.TEXTURE_2D, raw.rawRimTexture);
+gl.uniform1i(iloc.u_rawRimEcef, WGL2_CONTRACTS.CONE_INTERSECTIONS.raw_rim_ecef_unit);
+gl.bindTexture(gl.TEXTURE_2D, inter.overlapCandidatesTexture);
+gl.uniform1i(iloc.u_overlapCandidates, WGL2_CONTRACTS.CONE_INTERSECTIONS.overlap_candidates_unit);
+gl.bindTexture(gl.TEXTURE_2D, inter.overlapCandidateCountsTexture);
+gl.uniform1i(iloc.u_overlapCandidateCounts, WGL2_CONTRACTS.CONE_INTERSECTIONS.overlap_candidate_counts_unit);
+```
+
+**Shader** : `src/lib/compute/kernels/cone-intersections/webgl2.frag` (ou TF version)
+
+**Sortie** :
+- `inter.outputBuffer` (Transform Feedback)
+- Readback ou copie vers texture selon mode
+
+---
+
+## 🔴 PROBLÈME IDENTIFIÉ
+
+### 🔴 CRITIQUE : Double transposition WebGL2 des matrices NED→ECEF
+
+**WebGPU** :
+- Matrices NED→ECEF calculées **une seule fois** dans static-town (per-city layout)
+- Upload **direct** dans storage buffer sans modification
+- Pass A et Pass B utilisent les mêmes matrices non modifiées
+
+**WebGL2** :
+- Matrices NED→ECEF calculées dans static-town (per-city layout)
+- **Transposition #1** : per-city → row-major via `packCityMatricesColumns` (static-town) - **FIX APPLIÉ §29**
+- Transposition row-major → per-city via transposition inverse (static-town ligne 209-219) - **FIX APPLIÉ §29**
+- **Transposition #2** : per-city → row-major via `packCityMatricesColumns` (Pass A, ligne 643)
+- **Transposition #3** : per-city → row-major via `packCityMatricesColumns` (Pass B, ligne 748)
+
+**Impact** :
+- WebGL2 effectue **2 transpositions additionnelles** dans fused-cones (Pass A + Pass B) alors que le fix §29 a corrigé la transposition static-town
+- Chaque transposition introduit potentiellement des erreurs d'indexation
+- Les shaders WebGL2 lisent des matrices transposées différemment de WebGPU
+
+---
+
+## 🎯 DIAGNOSTIC PRÉCIS
+
+Le problème 100% mismatch WebGL2 dans fused-cones vient très probablement de la **double transposition** des matrices NED→ECEF dans fused-cones :
+
+1. **Transposition #1 fixée** (static-town) : per-city → row-major → per-city (corrigée §29)
+2. **Transposition #2** (Pass A) : per-city → row-major pour texture upload
+3. **Transposition #3** (Pass B) : per-city → row-major pour texture upload
+
+Alors que WebGPU :
+- **0 transposition** : upload direct per-city layout dans storage buffer
+
+**Solution** : WebGL2 devrait utiliser le même layout per-city que WebGPU et éviter les transpositions dans fused-cones.
+
 ## 29. Résolution du mismatch 100% WebGL2 fused-cones — Layout matriciel (2026-08-24)
 
 ### Problème
@@ -2489,10 +2747,56 @@ Le temps est dominé par `computePairwiseTableWebGpu` (créé 1×, dataset-scope
 **Fusion complète sans casser les autres consommateurs** :
 ```
 pairwise-table (1×, GPU-résident, partagé)
-  → fused kernel lit pairwise_table + écrit phase_values (1 dispatch/lot)
+
+---
+
+### 35. WebGL2 Fused-Cones Matrix Layout Experiment (2026-08-26)
+
+**Objectif** : Tester si la différence de layout de matrice NED→ECEF entre WebGL2 et WebGPU cause le mismatch 100% WebGL2.
+
+**Hypothèse** :
+- WebGPU utilise un layout per-city : `[north0, east0, down0, summit0, north1, east1, down1, summit1, ...]` dans un storage buffer
+- WebGL2 utilise un layout row-major via `packCityMatricesColumns()` : texture `cityCount × 4` où chaque ligne contient une composante de matrice pour toutes les villes
+- Cette double transposition pourrait introduire des erreurs dans WebGL2
+
+**Modifications testées** :
+
+1. **Backend uploads** (`src/lib/compute/backends/webgl2-cone-runtime.ts`) :
+   - Préparation Pass A (lignes 356-366) : texture dimensions `cityCount × 4` → `cityCount*4 × 1`, suppression de `packCityMatricesColumns()`
+   - Préparation Pass B (lignes 577-582) : même changement
+   - Préparation final-cones (lignes 903-907) : même changement
+   - Runtime Pass A (lignes 642-651) : suppression du re-upload runtime (déjà fait au prepare-time)
+
+2. **Shaders WebGL2** :
+   - `src/lib/compute/kernels/raw-cones/webgl2.frag` :
+     - `readCitySummit`: `texelFetch(u_cityMatrices, ivec2(cityIndex, 3), 0)` → `ivec2(cityIndex * 4 + 3, 0)`
+     - Lecture matrices: `texelFetch(u_cityMatrices, ivec2(cityIndex, row), 0)` → `ivec2(matrixBase + row, 0)`
+   - `src/lib/compute/kernels/cone-intersections/webgl2.frag` :
+     - `readCitySummit`: même changement d'indexing
+   - `src/lib/compute/kernels/final-cones/webgl2-tf.vert` :
+     - `readCitySummit`: même changement d'indexing
+
+**Résultats benchmark** (après modifications) :
+
+```
+--- DIVERGENCES (FusedCones vs CPU) ---
+  webgl2 vs CPU | y2000 | MaxAbs 6.52e+6 Mean 3.08e+6 StdDev 2.46e+6 | Mismatch 100.0% 28799/28800
+  webgpu vs CPU | y2000 | MaxAbs 8.55e+3 Mean 1.62e+1 StdDev 1.05e+2 | Mismatch 12.0% 3456/28800
 ```
 
-Cela éliminerait le dispatch `atlas-extraction` + readback atlas, **sans casser** curves/KNN.
+**Conclusion** :
+- **Le mismatch WebGL2 persiste à 100%** avec MaxAbs ~6.5e6
+- WebGPU reste à 12-26% mismatch (inchangé)
+- La chaîne alpha-chain a une parité parfaite sur les deux backends
+- **La différence de layout de matrice n'est PAS la cause du problème WebGL2**
+
+**Action** : Toutes les modifications ont été révertées. Le code revient à l'état original avec `packCityMatricesColumns()` et le layout row-major `cityCount × 4`.
+
+**Pistes futures à investiguer** :
+1. Pass B (cone-intersections) : vérifier la logique spécifique WebGL2 du shader d'intersections
+2. Chaîne de copie WebGL2 : vérifier les opérations PIXEL_UNPACK_BUFFER entre TF output et texture
+3. Comparaison directe Pass A uniquement : tester si raw-rim WebGL2 vs CPU est correct avant Pass B
+4. Diagnostic instrumentation : ajouter des logs temporaires pour comparer les valeurs intermédiaires WebGL2 vs WebGPU
 
 **Gain estimé** : `gpuAlphaChainBuildMs` WebGPU **358ms → ~150ms** (-200ms)
 
@@ -2583,11 +2887,116 @@ Il n'y a **qu'une seule** pairwise-table physique (`cityCount²`). Deux vues log
 **Hypothèses restantes pour WebGL2 :**
 1. **Matrices ECEF différentes** : le shader WebGL2 `webgl2-matrices.frag` produit des `gpuMatrices` potentiellement différents du shader WebGPU `staticTown` → même si l'algorithme ECEF est identique, les entrées diffèrent
 2. **Transposition matrice** : la transposition ligne 210-220 de `static-town-runtime.ts` pourrait être incorrecte (layout row-major vs per-city)
-3. **Shader Pass A** : le shader `SECTOR_FRAGMENT_SHADER_SOURCE` utilise `u_pairTable` mais l'indexation `texelFetch(u_pairTable, ivec2(j, i), 0)` pourrait être transposée par rapport au layout de la texture
 
-**Prochaines étapes :**
-1. Comparer `gpuMatrices` WebGL2 vs WebGPU via readback direct
-2. Vérifier le layout de la texture `pairTableTexture` (dimensions, format RG32F, orientation)
-3. Si matrices identiques, investiguer le shader Pass A pour une éventuelle inversion d'indexation
+---
 
+### 35. WebGL2 Fused-Cones Matrix Layout Experiment (2026-08-26)
+
+**Objectif** : Tester si la différence de layout de matrice NED→ECEF entre WebGL2 et WebGPU cause le mismatch 100% WebGL2 dans les fused-cones (distinct du problème static-town).
+
+**Hypothèse** :
+- WebGPU utilise un layout per-city : `[north0, east0, down0, summit0, north1, east1, down1, summit1, ...]` dans un storage buffer
+- WebGL2 utilise un layout row-major via `packCityMatricesColumns()` : texture `cityCount × 4` où chaque ligne contient une composante de matrice pour toutes les villes
+- Cette double transposition pourrait introduire des erreurs dans WebGL2 fused-cones
+
+**Modifications testées** :
+
+1. **Backend uploads** (`src/lib/compute/backends/webgl2-cone-runtime.ts`) :
+   - Préparation Pass A (lignes 356-366) : texture dimensions `cityCount × 4` → `cityCount*4 × 1`, suppression de `packCityMatricesColumns()`
+   - Préparation Pass B (lignes 577-582) : même changement
+   - Préparation final-cones (lignes 903-907) : même changement
+   - Runtime Pass A (lignes 642-651) : suppression du re-upload runtime (déjà fait au prepare-time)
+
+2. **Shaders WebGL2** :
+   - `src/lib/compute/kernels/raw-cones/webgl2.frag` :
+     - `readCitySummit`: `texelFetch(u_cityMatrices, ivec2(cityIndex, 3), 0)` → `ivec2(cityIndex * 4 + 3, 0)`
+     - Lecture matrices: `texelFetch(u_cityMatrices, ivec2(cityIndex, row), 0)` → `ivec2(matrixBase + row, 0)`
+   - `src/lib/compute/kernels/cone-intersections/webgl2.frag` :
+     - `readCitySummit`: même changement d'indexing
+   - `src/lib/compute/kernels/final-cones/webgl2-tf.vert` :
+     - `readCitySummit`: même changement d'indexing
+
+**Résultats benchmark** (après modifications) :
+
+```
+--- DIVERGENCES (FusedCones vs CPU) ---
+  webgl2 vs CPU | y2000 | MaxAbs 6.52e+6 Mean 3.08e+6 StdDev 2.46e+6 | Mismatch 100.0% 28799/28800
+  webgpu vs CPU | y2000 | MaxAbs 8.55e+3 Mean 1.62e+1 StdDev 1.05e+2 | Mismatch 12.0% 3456/28800
+```
+
+**Conclusion** :
+- **Le mismatch WebGL2 persiste à 100%** avec MaxAbs ~6.5e6
+- WebGPU reste à 12-26% mismatch (inchangé)
+- La chaîne alpha-chain a une parité parfaite sur les deux backends
+- **La différence de layout de matrice n'est PAS la cause du problème WebGL2 fused-cones**
+
+**Action** : Toutes les modifications ont été révertées. Le code revient à l'état original avec `packCityMatricesColumns()` et le layout row-major `cityCount × 4`.
+
+**Pistes futures à investiguer pour WebGL2 fused-cones** :
+1. Pass B (cone-intersections) : vérifier la logique spécifique WebGL2 du shader d'intersections
+2. Chaîne de copie WebGL2 : vérifier les opérations PIXEL_UNPACK_BUFFER entre TF output et texture
+3. Comparaison directe Pass A uniquement : tester si raw-rim WebGL2 vs CPU est correct avant Pass B
+4. Diagnostic instrumentation : ajouter des logs temporaires pour comparer les valeurs intermédiaires WebGL2 vs WebGPU
+
+---
+
+### 36. Instrumentation Parité par Étape - Plan (2026-08-26)
+
+**But final** : Localiser précisément à quelle étape les données divergent entre CPU, WebGPU et WebGL2 pour comprendre pourquoi WebGL2 a 100% mismatch à fused-cones. Le haut score de mismatch à fused-cones est normal si les étapes d'avant ne sont pas bonnes.
+
+**Principe** : Le benchmark de parité doit capturer et comparer les résultats de **chaque étape intermédiaire** de la chaîne de traitement des cônes, et continuer jusqu'à la fin pour avoir une vue complète.
+
+**Étapes à instrumenter** :
+
+1. **StaticTown - Matrices** : `cityNed2EcefMatrices` (NED→ECEF par ville)
+2. **StaticTown - Voisins** : `overlapCandidates` + `overlapCandidateCounts` (plus proches voisins pour Pass B intersections)
+3. **Alpha chain** : `terrestrialLinks` + `cityLinkRanges` (α par edge et liens terrestres)
+4. **FusedCones Pass A** : `rawRimEcef` (sortie brute raw rim avant intersections)
+5. **FusedCones Pass B** : `fusedCones` (sortie finale après intersections - existant)
+
+**Plan d'implémentation** :
+
+**1. Ajouter les méthodes de readback dans les backends**
+
+WebGPU (`webgpu-cone-runtime.ts` et `webgpu-raw-cone.ts`) :
+- `readStaticTownMatrices()` : readback du storage buffer matrices
+- `readOverlapCandidates()` : readback des textures/buffers candidates
+- `readAlphaChainOutput()` : readback des buffers GPU-résidents
+- `readRawRimOutput()` : readback du Pass A output
+
+WebGL2 (`webgl2-cone-runtime.ts`) :
+- Méthodes équivalentes pour readback des textures/TF buffers
+
+**2. Modifier `phase2-engine.ts`**
+
+Structure de rapport par étape :
+```typescript
+interface StageParityReport {
+  stage: string;
+  cpuVsWebgpu: ParityMetrics;
+  cpuVsWebgl2: ParityMetrics;
+}
+```
+
+Capturer après chaque étape en mode parity :
+- Après static-town (matrices)
+- Après static-town (voisins)
+- Après alpha-chain
+- Après fused Pass A
+- Après fused Pass B (existant)
+
+**3. Format de rapport étendu**
+
+```
+=== PARITY PAR ÉTAPE ===
+Stage | CPU vs WebGPU | CPU vs WebGL2
+------|---------------|---------------
+static-town-matrices | 0% mismatch | 0% mismatch
+static-town-neighbors | 0% mismatch | 5% mismatch  ← DIVERGENCE ICI
+alpha-chain | 0% mismatch | 5% mismatch
+fused-pass-a-raw-rim | 2% mismatch | 50% mismatch
+fused-pass-b-final | 12% mismatch | 100% mismatch
+```
+
+**Statut** : À implémenter.
 

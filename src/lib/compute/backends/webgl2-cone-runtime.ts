@@ -855,6 +855,17 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 		return rayCount * 4 <= allData.length ? allData.slice(0, rayCount * 4) : allData;
 	}
 
+	async readbackRawRim(cityCount: number, azimuthSampleCount: number): Promise<Float32Array> {
+		const raw = this.rawConesResources;
+		if (!raw) {
+			throw new Error('Raw cones not prepared - call prepareRawCones first');
+		}
+		const gl = this.gl;
+		const rayCount = cityCount * azimuthSampleCount;
+		const data = readBackWebGl2Float32Buffer(gl, gl.ARRAY_BUFFER, raw.outputBuffer, rayCount * 4);
+		return rayCount * 4 <= data.length ? data.slice(0, rayCount * 4) : data;
+	}
+
 	// ═════════════════════════════════════════════════════════════════════════
 	//  Final cones (fused texture reader)
 	// ═════════════════════════════════════════════════════════════════════════
