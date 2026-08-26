@@ -3144,3 +3144,41 @@ Re-added `raw-rim-kernel` parity test to isolate kernel computation from link so
 - `docs/data-dictionary.md` — 21 data structures × 3 profiles with format/size/consumers/residency/lifetime
 - `docs/verification-plan.md` — 5 hypotheses, 6 verification tests, CPU alignment plan
 
+### 34.13 État parité static-town après fix ECEF + nettoyage logs (2026-08-26)
+
+**Résultats :**
+- **WebGPU** : counts **0%**, candidates **0%** → parfaitement fixé
+- **WebGL2** : counts **100%**, candidates **93%** → problème persisté
+
+**Corrections appliquées :**
+1. `pairwiseTable` WebGL2 calculé depuis ECEF via `buildPairwiseTableFromMatrices` (cross/dot products) au lieu de lon/lat
+2. CPU oracle utilise le même `pairwiseTable` que le GPU (`assembly.ts` accepte `{ pairwiseTable }`)
+3. WebGPU `computeStaticTown` retourne maintenant `pairwiseTable` (manquant avant)
+4. Shader Pass B : itération depth-major + debug corrigé
+5. Logs `DEBUG_STATIC_TOWN` retirés du benchmark et de la page Svelte
+
+**Hypothèses WebGL2 restantes :**
+1. **Matrices ECEF différentes** : le shader WebGL2 `webgl2-matrices.frag` peut produire des `gpuMatrices` différents du shader WebGPU, donc même algorithme ECEF → entrées différentes
+2. **Transposition matrice** : conversion row-major → per-city dans `static-town-runtime.ts:210-220` peut être incorrecte
+3. **Indexation texture Pass A** : `texelFetch(u_pairTable, ivec2(j, i), 0)` peut être transposée par rapport au layout RG32F
+
+**Document data-dictionary.md (v2.0) :**
+- Restructuré par profil (H1) puis étape (H2) avec bullets
+- Corrigé : `pairwiseTable` est filtré (pas `cityCount² × 8B` en production)
+- Corrigé : Final Cones consomme **Fused Cones Output** (Raw Rim ECE + tCone), pas Raw Rim ECEF en readback
+- Corrigé : Final Cone Geometry/UVS et tPays sont **on-demand** (pas per-frame); recalculés uniquement sur événement explicite
+- Corrigé : tPays a durée de vie **topology-scoped** (dépend frontières pays + azimuthSampleCount)
+- Ajouté section kernels manquants : courbes + pays
+
+**Fichiers modifiés :**
+- `src/lib/domain/topology/static-town/pair-metrics.ts`
+- `src/lib/compute/backends/static-town-runtime.ts`
+- `src/lib/domain/topology/static-town/assembly.ts`
+- `src/lib/benchmarks/phase2-engine.ts`
+- `src/lib/compute/kernels/static-town/selection-pass-b.frag`
+- `src/lib/compute/backends/static-town-selection-webgl2.ts`
+- `src/lib/compute/backends/webgpu-raw-cone.ts`
+- `src/routes/benchmarks/[mode]/+page.svelte`
+- `docs/data-dictionary.md`
+- `agents.md`
+
