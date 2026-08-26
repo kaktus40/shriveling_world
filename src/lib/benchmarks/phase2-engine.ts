@@ -11,13 +11,14 @@ import { EARTH_RADIUS_METERS } from '$lib/compute/shared/constants';
 import { buildAnnualSamples, buildAnnualConeSamplesFromPhase, buildAnnualCurveSamplesForPreparedDataset, buildEdgeAlphaAtlas, buildModeAlphaTable, computeDynamicTownPrecompute, computeEdgeAlphaPhase, type AnnualSamples, type EdgeAlphaAtlas, type EdgeAlphaPhaseOutput, type ModeAlphaTable } from '$lib/domain/topology';
 import { assembleStaticTownPrecompute } from '$lib/domain/topology/static-town/assembly';
 import { buildConeMeshDescriptors as buildConeMeshDescriptorsFloat32, buildNativeConeMeshDescriptors } from '$lib/application/app/cone-finalization';
-import { computeFusedConesReference, buildNeighborsByCity } from '$lib/compute/reference/fused-cones-reference';
+import { computeFusedConesReference, computeFusedConesFromGpuBuffers, buildNeighborsByCity } from '$lib/compute/reference/fused-cones-reference';
 import { mergeScientificDatasetFiles, computeScientificTimeline, ingestDataset, prepareDataset, type PreparedDatasetWithTimeline } from '$lib/domain/dataset';
 import * as helpers from '../../../tests/benchmarks/helpers/phase2-synthetic-cone';
 import { APP_DEFAULT_PROJECTION_SETTINGS } from '$lib/application/app/projection';
 import { computeConeYear } from '$lib/shrivelingCore/internal/compute/cone-year-pipeline';
 import { computeGpuAlphaChain, computeGpuAlphaChainDirect, type GpuAlphaChainResult } from '$lib/domain/cones/gpu-alpha';
 import { buildPairwiseTableFromMatrices } from '$lib/domain/topology/static-town/pair-metrics';
+import { buildAnnualConeLinks } from '$lib/domain/topology/dynamic-town/lookups';
 
 // ── CPU reference: NED→ECEF matrices from city lat/lon (mirrors WGSL kernel) ──
 function computeNed2EcefMatricesFromLatLon(
@@ -907,6 +908,46 @@ export async function runPhase2Engine(args: any, onProgress?: (run: any, progres
                     }
                     const rawRimStats = helpers.compareNumericArrays(cpuRimXyz, gpuRimXyz, CPU_ORACLE_ABSOLUTE_TOLERANCE_METERS, { relativeTolerance: 1e-6 });
                     comparisons.push({ kind: 'cpu', stage: 'raw-rim', year, coneLengthMeters, restrictionMode, profile: 'cpu', otherProfile: profile, algorithm: 'exhaustive', otherAlgorithm: 'exhaustive', stabilityLimit: 360, otherStabilityLimit: 360, stats: rawRimStats });
+
+                    // ── Raw rim KERNEL parity: GPU raw rim vs CPU kernel with SAME GPU links ──
+                    // Isolates kernel computation from link source divergence (atlas-quantized vs float64 atan2).
+                    const { atlas: profAtlas, phase: profPhase } = getEdgeAlphaPhase(profile);
+                    const dynTown = computeDynamicTownPrecompute(preparedDataset, cachedStaticTown, timeline, year).get(year);
+                    if (profPhase && cachedStaticTown && dynTown) {
+                        const yearIdx = preparedDataset.yearValues.indexOf(year);
+                        const gpuAnnualCones = buildAnnualConeSamplesFromPhase(profAtlas, profPhase, yearIdx, cityCount);
+                        const gpuLinks = buildAnnualConeLinks(gpuAnnualCones, dynTown.roadAlpha);
+                        const neighborsByCityForKernel = buildNeighborsByCity(cachedStaticTown.overlapCandidates, cachedStaticTown.overlapCandidateCounts, args.neighborLimit);
+                        let neighborLimit = 0;
+                        for (const neighbors of neighborsByCityForKernel.values()) neighborLimit = Math.max(neighborLimit, neighbors.length);
+                        const overlapCandidates = new Uint32Array(cityCount * Math.max(neighborLimit, 1)).fill(0xFFFFFFFF);
+                        const overlapCandidateCounts = new Uint32Array(cityCount);
+                        for (const [ci, neighbors] of neighborsByCityForKernel) {
+                            overlapCandidateCounts[ci] = neighbors.length;
+                            for (let idx = 0; idx < neighbors.length; idx++) overlapCandidates[ci * neighborLimit + idx] = neighbors[idx] ?? 0xFFFFFFFF;
+                        }
+                        const cpuSameLinks = computeFusedConesFromGpuBuffers({
+                            cityMatrices: cachedStaticTown.cityNed2EcefMatrices,
+                            cityLinks: gpuLinks.terrestrialLinks,
+                            cityLinkRanges: gpuLinks.cityLinkRanges,
+                            overlapCandidates,
+                            overlapCandidateCounts,
+                            roadAlpha: dynTown.roadAlpha,
+                            coneLengthMeters,
+                            attenuationRadians: args.attenuationRadians,
+                            azimuthSampleCount: args.azimuthSampleCount,
+                            neighborLimit,
+                            algorithmMode: 1,
+                        });
+                        const cpuSameLinksRimXyz = new Float32Array(rayCount * 3);
+                        for (let i = 0; i < rayCount; i += 1) {
+                            cpuSameLinksRimXyz[i * 3] = cpuSameLinks[i * 4] ?? 0;
+                            cpuSameLinksRimXyz[i * 3 + 1] = cpuSameLinks[i * 4 + 1] ?? 0;
+                            cpuSameLinksRimXyz[i * 3 + 2] = cpuSameLinks[i * 4 + 2] ?? 0;
+                        }
+                        const kernelParityStats = helpers.compareNumericArrays(cpuSameLinksRimXyz, gpuRimXyz, CPU_ORACLE_ABSOLUTE_TOLERANCE_METERS, { relativeTolerance: 1e-6 });
+                        comparisons.push({ kind: 'cpu', stage: 'raw-rim-kernel', year, coneLengthMeters, restrictionMode, profile: 'cpu', otherProfile: profile, algorithm: 'same-links', otherAlgorithm: 'same-links', stabilityLimit: 360, otherStabilityLimit: 360, stats: kernelParityStats });
+                    }
                 }
             }
             const w = recordsByProfile.webgl2.get(comboKey);

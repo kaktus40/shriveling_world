@@ -107,6 +107,16 @@ if (rawRimParity.length > 0) {
     }
 }
 
+// Raw rim kernel parity (same links — isolates kernel computation)
+const rawRimKernelParity = parityComparisons.filter(c => c.kind === 'cpu' && c.stage === 'raw-rim-kernel');
+if (rawRimKernelParity.length > 0) {
+    console.log('\n--- RAW RIM KERNEL PARITY (CPU kernel with SAME GPU links — kernel-only test) ---');
+    for (const p of rawRimKernelParity) {
+        const pct = p.stats.sampleCount ? (p.stats.mismatchCount / p.stats.sampleCount * 100).toFixed(1) : '0.0';
+        console.log(`  ${p.otherProfile.padEnd(6)} vs CPU | y${p.year} | MaxAbs ${p.stats.maxAbs.toExponential(2)} Mean ${p.stats.meanAbs.toExponential(2)} StdDev ${p.stats.stdDevAbs.toExponential(2)} | Mismatch ${pct}% ${p.stats.mismatchCount}/${p.stats.sampleCount}`);
+    }
+}
+
 // Static town matrix parity
 const matrixParity = parityComparisons.filter(c => c.kind === 'cpu' && c.stage === 'matrix-parity');
 if (matrixParity.length > 0) {

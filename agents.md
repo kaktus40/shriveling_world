@@ -3059,9 +3059,29 @@ Texture = `(linkCount × 1)`, 1 texel per link. Shader reads: `texelFetch(u_city
 3. **Add raw-rim-kernel parity test back temporarily** — compare CPU `computeFusedConesFromGpuBuffers` with **SAME GPU links** vs GPU raw rim → isolates kernel computation from link source
 4. **Check WebGL2 `readbackRawRim`** — confirm it reads from `raw.outputBuffer` (Pass A TF output) not overwritten by Pass B
 
-### 14.6 Cleanup Done
+### 14.6 Kernel Parity Test Re-Added — Critical Finding
 
-- **Removed diagnostic-only `raw-rim-kernel` test** from `phase2-engine.ts` (was isolating kernel with same links) — kept only the production-relevant raw rim test
-- **Removed `raw-rim-kernel` section** from `synthesize-benchmarks.mjs`
-- **Cleaned unused imports**: `computeFusedConesFromGpuBuffers`, `buildAnnualConeLinks`, `buildNeighborsByCity` (only used in removed block)
+Re-added `raw-rim-kernel` parity test to isolate kernel computation from link source:
+
+| Profile | Kernel Parity (SAME links) | Raw Rim (DIFFERENT links) |
+|---------|----------------------------|---------------------------|
+| **WebGL2** | **0% mismatch, MaxAbs 1 m** ✅ | 595 km (link-source divergence) |
+| **WebGPU** | **12.9% mismatch, MaxAbs 595 km** ❌ | 124 m (link-source divergence) |
+
+**Key diagnosis**: 
+- **WebGL2 kernel is CORRECT** — when fed the same links as the GPU, CPU kernel matches GPU raw rim to 1m.
+- **WebGPU kernel DIVERGES** — GPU filter shader (`runFilterPhaseWebGpu`) produces different links than CPU `buildAnnualConeLinks` on readback phase, causing 595km kernel mismatch.
+- **Raw rim divergence**: WebGL2 595km vs WebGPU 124m vs CPU oracle — both use phase azimuths vs CPU's float64 atan2, but WebGL2's divergence is larger due to precision accumulation in texture path.
+
+### 14.7 Root Cause Summary
+
+1. **WebGL2 raw rim 595km**: Pure link-source divergence (CPU oracle: float64 atan2; GPU: phase azimuths). Kernel is bit-exact (kernel parity 0%).
+2. **WebGPU raw rim 124m**: Same link-source divergence but smaller — GPU filter path preserves phase azimuths better than WebGL2 texture path.
+3. **WebGPU kernel parity 595km**: `runFilterPhaseWebGpu` (GPU-side filter on raw phase buffer with -1.0 sentinels) ≠ `buildAnnualConeLinks` (CPU-side on readback phase with only active edges). The filter shader's 3-pass count/prefix-sum/scatter produces different link ordering/counts than CPU linear assembly.
+4. **Fused cones 100% WebGL2 / 18-36% WebGPU**: Downstream amplification of raw rim divergence + Pass B intersection sensitivity.
+
+### 14.8 Cleanup Done
+
+- **Re-added `raw-rim-kernel` test** in `phase2-engine.ts` and `synthesize-benchmarks.mjs` for ongoing kernel validation
+- **Restored imports**: `computeFusedConesFromGpuBuffers`, `buildAnnualConeLinks`, `buildNeighborsByCity`
 

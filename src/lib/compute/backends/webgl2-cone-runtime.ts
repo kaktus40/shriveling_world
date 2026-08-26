@@ -633,7 +633,7 @@ export class WebGl2ConeGpuEngine implements ConeGpuEngine {
 
 		const gl = this.gl;
 		this.tracker.checkContextLost(gl);
-		const cityCount = Math.min(staticTown.cityNed2EcefMatrices.length / 16, Math.floor(dynamicTown.cityLinkRanges.length / 2));
+		const cityCount = raw.cityCount;
 		const rayCount = cityCount * raw.azimuthSampleCount;
 		const sortedLinks = annualConeSamples
 			? buildAnnualConeLinks(annualConeSamples, dynamicTown.roadAlpha)
