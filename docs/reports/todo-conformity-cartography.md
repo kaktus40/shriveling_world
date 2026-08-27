@@ -159,3 +159,23 @@ parallel, then converge on the Babylon adapters together.
 
 - [x] **Validation par Contrats (Contract-Based Mocking)** :
     - Remplacement de l'émulation WGSL binaire (incompatible) par une validation des contrats de buffers (taille, usage, bindgroups) dans les tests d'intégration.
+
+---
+
+## Post-audit : sujets résiduels à étudier (dictionnaire / replay)
+
+### S1 — Taille de `Final Cone Geometry` (CORRIGÉ)
+- Le kernel GPU `final-cones/webgpu.wgsl` émet **1 vec4/rayon = 16 B/ray** (`output_geometry[global_id.x] = vec4(scaled, 1.0)`).
+- La référence CPU émet **3 vec4/rayon = 48 B/ray**.
+- Action déjà réalisée : le dictionnaire `docs/data-dictionary/data-dictionary.md` a été corrigé pour les profils WebGPU et WebGL2 (16 B/ray). La référence CPU garde 48 B/ray.
+- Ticket recommandé : vérifier que le maillage Babylon attend bien 1 position par rayon (et construit lui-même les triangles), ou, au contraire, compléter le kernel GPU pour émettre 3 vec4/ray afin de matcher la référence CPU.
+
+### L1 — Replay sur changement de projection (À ÉTUDIER)
+- `invalidation.ts` route `projectionChanged` → stage `final-countries` ; `applyReplayBoundary` ne rejoue **que country** sur ce stage.
+- Le doc déclare `Final Cone Geometry` / `Final Curve Positions` recalculés sur projection.
+- Action recommandée : tracer le chemin de production réel (`session.getDirtyStage()` / orchestrateur) pour confirmer si cônes et courbes sont bien rejoués sur projection. Si non, corriger la propagation du replay.
+
+### L2 — `azimuthSampleCount` change (À ÉTUDIER)
+- `invalidation.ts` produit le stage `dynamic-town-precompute` pour `azimuthSampleCountChanged`, mais `applyReplayBoundary` **ne traite pas** ce stage.
+- Conséquence potentielle : `tPays`, `Raw Rim ECEF`, `Final Cone UVs` (dont le `rayCount` dépend) ne se rafraîchiraient pas via ce chemin.
+- Action recommandée : vérifier si un autre chemin (ex. session dirty-stage) gère ce cas ; sinon, ajouter la branche `dynamic-town-precompute` dans `applyReplayBoundary` ou mapper l'invalidation vers un stage existant.

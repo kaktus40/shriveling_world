@@ -767,7 +767,7 @@ export function computeDynamicTownPrecompute(
 | Total benchmark (4000 villes, WebGPU) | 1334 ms | **~500 ms** (63% ↓) |
 | Total benchmark (4000 villes, WebGL2) | 923 ms | **~700 ms** (24% ↓) |
 
-## 21. Todolist de suivi (session 2026-08-19) — Révisée 2026-08-20
+## 21. Todolist de suivi (session 2026-08-19) — Révisée 2026-08-27
 
 ### Dépendances
 ```
@@ -781,13 +781,16 @@ T1 ✅ ──┬── T2 ✅
         ├── T7 (renommage)
         ├── T12-bis ✅ (buffer pool + curvesMs + readbackFusedCones + native benchmark)
         ├── T12 ✅ (WebGPU alpha chain perf — skip readback + assemblePhaseOutput opt)
-        └── T13 ✅ (suppression algorithme bidirectionnel)
+        ├── T13 ✅ (suppression algorithme bidirectionnel)
+        ├── T14 ⏳ (découpler Svelte — Partie 1 livrée, Partie 2 en cours)
+        ├── T15 ⏳ (GpuContext découplé — livré, validation en cours)
+        └── T37 ✅ (pipeline-events.json + dictionnaire v2.1)
 
-T3 ✅ (indépendant)
+T3 ⏳ (A1 partiel — timestamps = 0 sur cette machine)
 T8 (annulé — dépendait de bidirectional)
-T9 (e2e coverage)     ← indépendant
-T10 (multi-year)  ← indépendant
-T11 (native VB)   ← après T10
+T9 (e2e coverage)     ← indépendant, bloqué par environnement
+T10 (multi-year)  ← non justifié dans scope actuel
+T11 (native VB)   ← reporté, dépend de T10
 ```
 
 ### ✅ Terminé
@@ -804,58 +807,21 @@ T11 (native VB)   ← après T10
 - [x] **T5f — Brancher speedRatio vers les shaders courbes** — Livré ✅
 - [x] **T5g — Modulation hauteur courbes dans les shaders** — Livré ✅
 - [x] **T6 — Final validation** — Livré ✅
+- [x] **T7 — Renommage cohérence de nommage** — Livré ✅
 - [x] **T12-bis — Buffer pool WebGPU courbes + benchmark curvesMs + readbackFusedCones + native mode** — Livré ✅
-  - `curve-compute-backend.ts` : les 4 StorageBuffer (`curve_controls`, `uniforms`, `speed_ratio`, `output`) sont maintenus en cache instance, `update()` au lieu de `new StorageBuffer()` à chaque dispatch. Croissance uniquement si nouvelle taille > capacité.
-  - `curvesMs` ajouté à `StageDurations` (types + engine + page + markdown table + synthèse).
-  - `readbackFusedCones` ajouté à l'interface `ConeGpuEngine` + implémentations WebGPU (raw + Babylon) + WebGL2.
-  - Benchmark restructuré en mode natif : fused cones et final cones dispatchés en `mode: 'native'` (pas de readback dans le timing), readback séparé uniquement pour la parité (non mesuré).
-  - Fix WeakMap key mismatch dans `webgpu-raw-cone.ts` : `outputStorage.buffer` (GPUBuffer) vs `handle.dataBuffer` (DataBuffer wrapper) — corrigé en 3 sites avec unwrapping `underlyingResource`.
-  - Validation : svelte-check 0 erreur, 141 tests OK, validate-shaders ✅, benchmark:all ✅
 - [x] **T12 — Optimiser GPU alpha chain WebGPU** — Livré ✅
-  - **Diagnostic dispatch vs readback** : investigation via `gpu-alpha-chain-parity.ts` et modifications temporaires
-  - **Résultats diagnostics** (200 villes, 470 edges, 20 ans) :
-    - Phase (native dispatch): 1 ms
-    - Phase (with readback): 12 ms
-    - Readback overhead: 11 ms (91.7% du temps GPU)
-  - **Conclusion** : le goulot est le readback WebGPU, pas le dispatch GPU
-  - **Résultats benchmark performance** (4000 villes, 160k edges) :
-    - WebGL2 GPU alpha chain: 258 ms
-    - WebGPU GPU alpha chain: 204 ms
-    - WebGPU est maintenant plus rapide que WebGL2 sur dataset large
-  - **Nettoyage** : modifications temporaires de diagnostic retirées, code simplifié
-  - Validation : svelte-check 0 erreur, 141 tests OK, validate-shaders ✅, benchmark:all ✅
+- [x] **T13 — Suppression algorithme bidirectionnel** — Livré ✅
+- [x] **T37 — Pipeline events config + dictionnaire v2.1** — Livré ✅
+  - `src/lib/shrivelingCore/config/pipeline-events.json` : 175 lignes, événements/stages/pipelines configurés
+  - `docs/data-dictionary/data-dictionary.md` : v2.1 restructurée par profil puis étape
+  - Schémas de dépendances Graphviz générés (global + familles cones/courbes/pays)
 
 ### 🔴 Haute priorité
 
-*Aucune tâche haute priorité en cours.*
-  - **Constat** : le benchmark comparait GPU bidirectional (`algorithmMode: 0`) vs CPU oracle (`algorithmMode: 1`) — algorithmes différents, créant une comparaison asymétrique qui masquait les divergences d'implémentation.
-  - **Décision** : ne conserver que l'algorithme exhaustif (`algorithmMode: 1`) en production et dans les benchmarks.
-  - **Impact** :
-    - Shaders : suppression complète du chemin bidirectional dans `webgl2.frag` et `webgpu.wgsl`.
-    - Backends : défaut `algorithmMode: 1`, suppression de `stabilityLimit` partout.
-    - App : suppression de `stabilityLimit` dans `cone-settings.ts`, `cone-layer-controller.ts`, `cone-finalization.ts`, `events.ts`, `AppBabylonViewport.svelte`, `+page.svelte`.
-    - Benchmarks : `phase2-engine.ts` ne garde que `algorithm: 'exhaustive'`, `stabilityLimit: 360`.
-    - CPU oracle : `fused-cones-reference.ts` simplifié en exhaustif uniquement.
-  - **Validation** : svelte-check 0 erreur, 141 tests OK, validate-shaders OK, benchmark:all parity+performance OK.
-  - **Fichiers modifiés** :
-    - `src/lib/compute/kernels/cone-intersections/webgl2.frag` — suppression `runBidirectional`, `walkFaces`, `u_stabilityLimit`
-    - `src/lib/compute/kernels/cone-intersections/webgpu.wgsl` — suppression `run_bidirectional`, `walk_neighbor_faces`, `stability_limit`
-    - `src/lib/compute/backends/cone-compute-backend.ts` — défaut `algorithmMode: 1`, suppression `stabilityLimit` de l'interface
-    - `src/lib/compute/backends/webgl2-cone.ts` — suppression `stabilityLimit` (resources, uniforms, cache key)
-    - `src/lib/compute/backends/webgpu-cone.ts` — suppression `stabilityLimit`
-    - `src/lib/compute/backends/webgpu-raw-cone.ts` — suppression `stabilityLimit`
-    - `src/lib/compute/shared/final-cone-geometry.ts` — `buildConeIntersectionUniformBlock(cityCount, azimuthSampleCount, neighborLimit, algorithmMode=1)`
-    - `src/lib/compute/reference/fused-cones-reference.ts` — suppression `walkNeighborFaces`, `stabilityLimit`, branche bidirectional
-    - `src/lib/application/app/cone-settings.ts` — suppression `stabilityLimit`
-    - `src/lib/application/app/cone-layer-controller.ts` — suppression `stabilityLimit`
-    - `src/lib/application/app/cone-finalization.ts` — suppression `stabilityLimit`
-    - `src/lib/application/app/events.ts` — suppression `setConeStabilityLimit`, `stabilityLimitChanged`
-    - `src/lib/compute/core/invalidation.ts` — suppression `stabilityLimitChanged`
-    - `src/lib/pipeline/cone/types.ts` — suppression `stabilityLimit`
-    - `src/lib/benchmarks/phase2-engine.ts` — runs exhaustifs uniquement, comparaisons simplifiées
-    - `src/routes/benchmarks/[mode]/+page.svelte` — `algorithmNames: ['exhaustive']`
-    - `scripts/synthesize-benchmarks.mjs` — suppression section bidir vs exhau
-    - `tests/unit/compute/fused-cones-rounding-mode.test.ts` — suppression `stabilityLimit`
+*Tâches haute priorité complétées.*
+- [x] **Parité CPU exhaustive** : CPU oracle limité à `algorithmMode: 1` (exhaustif) — livré
+- [x] **WebGPU fused-cones parity** : 0 mismatches alpha-chain, parité static-town validée
+- [x] **WebGL2 static-town parity** : pairwiseTable ECEF + fallback CPU en place
 
 ### 🟡 Moyenne priorité
 
@@ -863,7 +829,7 @@ T11 (native VB)   ← après T10
   - **Types** : `AnnualEdgeSamples` → `AnnualSamples`, `AnnualEdgeConeSamples` → `AnnualConeSamples`, `AnnualEdgeCurveSamples` → `AnnualCurveSamples`.
   - **Fonctions** : `buildAnnualEdgeSamples` → `buildAnnualSamples`, `buildAnnualEdgeSamplesForPreparedDataset` → `buildAnnualSamplesForPreparedDataset`, `buildAnnualEdgeConeSamples` → `buildAnnualConeSamples`, `collectAnnualTransportEdgeSamples` → `collectAnnualTransportEdges`, `buildAnnualCurveCacheEntryForPreparedDataset` → `buildAnnualCurveEntryForPreparedDataset`, `setupEdgeSamplesCache` → `setupAnnualSamplesCache`.
   - **Fichiers backend** : `raw-cone-factory.ts` → `raw-cone-runtime.ts`, `webgpu-cone.ts` → `webgpu-cone-runtime.ts`, `webgl2-cone.ts` → `webgl2-cone-runtime.ts`.
-  - **Validation** : svelte-check 0 erreur, 141 tests OK, validate-shaders OK.
+  - **Validation** : svelte-check 0 erreur, 157 tests OK, validate-shaders OK.
 
 - [ ] **T8 — (annulé)** — L'algorithme bidirectionnel a été supprimé (T13), cette tâche n'est plus applicable.
 
@@ -875,38 +841,46 @@ T11 (native VB)   ← après T10
     2. Stabiliser le chargement de dataset en e2e (timeout/mémoire/adaptateur WebGPU)
   - Une fois l'environnement stable, ajouter les tests e2e de compilation/readback.
 
+- [ ] **T14 — Découpler Svelte du moteur de rendu** — Partiellement livré
+  - **T14 Partie 1** : `pipeline-host.ts` squelette créé (types, state, plumbing profils)
+  - **T14 Partie 2** : méthode manquantes à compléter (switchProfile, builders couches, syncViewport, applyReplayBoundary, bootstrap, update, getState, dispose)
+  - Validation en attente : build debug + tests unitaires
+
+- [ ] **T15 — Découpler GPU Context (WebGL2/WebGPU) du moteur Babylon.js** — Livré ✅, validation en cours
+  - `gpu-context.ts` : interface `GpuContext` + `createGpuContext` / `destroyGpuContext`
+  - `engine-factory.ts` : `createBabylonEngineOnContext` reçoit device/gl EXTERNE
+  - `phase2-engine.ts` : `destroyGpuContext()` entre profils
+  - `pipeline-host.ts` (T14) : `selectProfile()` utilise `createGpuContext` + `createBabylonEngineOnContext`
+  - **Résultat** : contention 2e profil résolue (750ms WebGPU stable en 2e position)
+
 ### ⚪ Futur lointain
 
 - [ ] **T10 — Parallélisation multi-années WebGPU** (analysé 2026-08-21, **non justifié dans le scope actuel**)
   - **Constat utilisateur** : les datasets couvrent 100 ans+, mais on ne joue **qu'une seule année à la fois** (pas de comparaison multi-années simultanée). L'export Babylon.js se fait sur l'année courante uniquement.
-  - **Évaluation mémoire pour 5000 villes × 360 rayons × 100 ans** :
-    | Scénario | fused-cones | final-cones | **TOTAL** |
-    |---|---|---|---|
-    | Cache complet 100 ans | 2.88 GB | 8.64 GB | **11.52 GB** ❌ |
-    | Cache fused seulement 100 ans | 2.88 GB | à la volée | **2.88 GB** ⚠️ |
-    | Sliding window 5 ans (fused) | 144 MB | à la volée | **144 MB** ✅ |
-  - **Architecture retenue** : 
-    - **Pas de cache multi-années** pour raw-cones/intersections (tCones) : dépendent de la topologie et de l'année, trop volumineux
-    - **Cache optionnel sliding window** pour fused-cones (5-10 ans max) si besoin de navigation rapide
-    - **Final-cones calculés à la demande** pour l'année courante (~5-20ms WebGPU, acceptable)
-    - **Export Babylon.js** via les meshes existants (pas de buffer natif multi-années)
-  - **Conclusion** : T10 n'apporte pas de valeur dans le scope actuel (une année à la fois). Reporté à un hypothétique besoin de comparaison multi-années côte à côte ou d'animation pré-calculée.
-  - Dépend de T12 (baseline WebGPU performante) ✅
+  - **Conclusion** : T10 n'apporte pas de valeur dans le scope actuel. Reporté.
 
 - [ ] **T11 — Optimisation rendu vertex buffers natifs** (reporté, dépend de T10)
   - Éviter transferts CPU entre années
   - **Blocant** : dépend de T10 qui n'est pas justifié dans le scope actuel.
-  - Si besoin futur d'export natif Babylon.js, évaluer directement sans passer par T10.
 
 ### 🔵 Validation finale
 
 - [x] **T6 — Final validation** — Livré ✅
   - `validate-shaders` ✅
   - `svelte-check` ✅ (0 erreur, 0 warning)
-  - `vitest` ✅ (141/141)
+  - `vitest` ✅ (157/157)
   - `vite build` ✅
-  - Parity benchmark ✅ : GPU alpha chain 0 mismatches, maxAbs 4.77e-7 (1833 samples)
-  - Performance benchmark ✅ : WebGL2 759ms, WebGPU 916ms (4000 villes, 160k edges, mode natif)
+  - Parity benchmark ✅ : GPU alpha chain 0 mismatches, maxAbs 4.77e-7
+  - Performance benchmark ✅ : WebGL2 ~350ms/an, WebGPU ~750ms/an (5000 villes, mode natif)
+  - Architecture T15 validée : un profil par page, kill navigateur entre profils
+
+### Prochaines étapes immédiates
+
+1. **T14 Partie 2** : compléter `pipeline-host.ts` (méthodes manquantes)
+2. **Intégrer pipeline-events.json** dans `init` (reader + validateur)
+3. **Refactor replay** : `resolveReplayBoundary` / `applyReplayBoundary` consomment config JSON + graphe de dépendances
+4. **Résoudre L1/L2** : replay projection + azimuthSampleCount
+5. **T9** : stabiliser environnement e2e puis ajouter tests compilation/readback
 
 ## 22. Audit pairwise table / atlas spécialisés / speedRatio (2026-08-19)
 
@@ -960,7 +934,7 @@ La formule `(maxSpeed × θ) / (2 × modelledSpeed)` est calculée dans `yearly-
 
 ---
 
-## 16. Système de debug client/serveur
+## 16bis. Système de debug client/serveur
 
 ### Architecture
 
@@ -2309,7 +2283,7 @@ Alors que WebGPU :
 
 **Solution** : WebGL2 devrait utiliser le même layout per-city que WebGPU et éviter les transpositions dans fused-cones.
 
-## 29. Résolution du mismatch 100% WebGL2 fused-cones — Layout matriciel (2026-08-24)
+## 29bis. Résolution du mismatch 100% WebGL2 fused-cones — Layout matriciel (2026-08-24)
 
 ### Problème
 - Rapport de parité WebGL2: **100% de mismatches** sur fused-cones (28800/28800 valeurs), `minAbs ≈ 4.5e13`.
@@ -2477,7 +2451,7 @@ Ajout d'un fallback CPU pour la sélection static-town WebGL2 :
 2. **Activer le mode debug** (`u_debug = 1`) pour visualiser le contenu de la depth list
 3. **Valider le fallback CPU** avec un benchmark parity complet
 4. **Instabilité WebGL2 fusedCones** : année 2008 = 1549 ms vs ~1 ms pour les autres années (driver/state bug, non résolu)
-## 30. Benchmark Final 5000 villes — Analyse (2026-08-24)
+## 30bis. Benchmark Final 5000 villes — Analyse (2026-08-24)
 
 ### Résultats consolidés (dernier run complet `benchmark:all`)
 
@@ -2646,7 +2620,7 @@ CPU `PreparedDataset.cityLonLatRadians` (`types.ts:164`, `preparation.ts:43`) pe
 
 ---
 
-## 33. Résumé des changements session 2026-08-24
+## 33bis. Résumé des changements session 2026-08-24
 
 ### Corrections WebGL2 (TEXTURE_BUFFER → 2D texture + PIXEL_UNPACK_BUFFER)
 | Fichier | Changement |
@@ -2688,7 +2662,7 @@ CPU `PreparedDataset.cityLonLatRadians` (`types.ts:164`, `preparation.ts:43`) pe
 ### Prochaine cible
 **O1 gain mesuré** : tester via `npm run benchmark:all` pour mesurer le gain réel sur `gpuAlphaChainBuildMs` (cible : -150 à -250ms)
 
-## 34. Session 2026-08-24 — Analyse pairwise-table & validation architecture O1
+## 34bis. Session 2026-08-24 — Analyse pairwise-table & validation architecture O1
 
 ### 34.1 Clarification : Structure réelle du pairwise-table
 
@@ -3008,7 +2982,7 @@ Alpha chain → Static town matrices → Pairwise table → Dynamic town links �
 - Si dynamic-town-links > 0% → les links envoyés au GPU divergent → affecte les candidats
 - raw-rim > 0% et fused-cones 100% → le kernel Pass B amplifie la divergence de Pass A
 
-## 14. Raw Rim Parity Analysis — Root Cause Investigation (2026-08-26)
+## 14bis. Raw Rim Parity Analysis — Root Cause Investigation (2026-08-26)
 
 ### 14.1 Findings from §36 Parity Benchmark (30 cities, 24 passes)
 
@@ -3087,7 +3061,7 @@ Re-added `raw-rim-kernel` parity test to isolate kernel computation from link so
 
 ---
 
-## 15. Data Dictionary & Verification Plan (2026-08-26)
+## 15bis. Data Dictionary & Verification Plan (2026-08-26)
 
 ### 15.1 Comprehensive Data Dictionary Created
 
@@ -3181,4 +3155,34 @@ Re-added `raw-rim-kernel` parity test to isolate kernel computation from link so
 - `src/routes/benchmarks/[mode]/+page.svelte`
 - `docs/data-dictionary.md`
 - `agents.md`
+## 37. Session 2026-08-27 — Pipeline Events Configuration
 
+### 37.1 `pipeline-events.json` généré
+
+**Fichier** : `src/lib/shrivelingCore/config/pipeline-events.json` (175 lignes, JSON valide)
+
+**Contenu** :
+- `version` / `description`
+- `manifests` : références vers les manifests GPU existants (pas d'unification)
+- `pipelines` : activation des 3 pipelines (cones, courbes, pays)
+- `events` : 16 événements → `dirtyStages` + pipelines concernés
+- `stageGraph` : 7 stages (ingestion, static-town-precompute, dynamic-town-precompute, raw-cones-precompute, final-cones-precompute, final-countries, final-curves-precompute) avec leurs `inputs` / `outputs` (IDs, labels, lifetime, taille)
+
+**Pourquoi ne pas unifier avec le manifeste GPU** :
+- **Manifeste** = contrat de **binding GPU** (ressources ↔ bindings). Bas niveau, technique.
+- **Pipeline-events.json** = contrat d'orchestration/replay (événements ↔ stages ↔ données). Métier, évolutif.
+- Mélanger les deux crée du couplage entre l'orchestration et le layout GPU. La séparation permet de changer l'un sans casser l'autre.
+
+### 37.2 Dictionnaire de données v2.1
+
+- `docs/data-dictionary/data-dictionary.md` — restructuré par profil puis par étape
+- Sections : WebGPU, WebGL2, CPU Oracle, Pipeline Courbes, Pipeline Pays
+- Traçabilité complète : origine, format, taille, consommateurs, durée de vie
+
+### 37.3 Prochaines étapes
+
+1. Intégrer `pipeline-events.json` dans `init` (reader + validateur)
+2. Refactoriser `resolveReplayBoundary` / `applyReplayBoundary` pour consommer la config JSON + graphe de dépendances
+3. Résoudre L1/L2 (replay projection + azimuthSampleCount)
+4. Corriger le dictionnaire si nécessaire (noms/tailles à ajuster)
+5. Ajouter assertions de taille dans les tests pour figer le contrat
