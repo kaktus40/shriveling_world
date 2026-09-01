@@ -242,17 +242,19 @@ directement depuis les colonnes de translation des matrices `cityNed2EcefMatrice
 **Construction:**
 
 ```
-A  = translation de cityNed2EcefMatrices[origine]     // ville origine (ECEF)
-B  = translation de cityNed2EcefMatrices[destination] // ville destination (ECEF)
-M  = midpointOnSphere(A, B)                           // milieu du grand cercle
-P  = midpointOnSphere(A, M)                           // 1/4 du grand cercle
-Q  = midpointOnSphere(M, B)                           // 3/4 du grand cercle
+A     = translation de cityNed2EcefMatrices[origine]      // ville origine (ECEF)
+B     = translation de cityNed2EcefMatrices[destination]  // ville destination (ECEF)
+AB    = B − A                                             // vecteur de la corde
+Ptemp = A + (1/4)·AB                                      // interpolation à 1/4 de la corde
+Qtemp = A + (3/4)·AB                                      // interpolation à 3/4 de la corde
+P     = projectToSphere(Ptemp)                            // projection sur la sphère
+Q     = projectToSphere(Qtemp)
 ```
 
-**midpointOnSphere:**
+**Projection sur la sphère:**
 
 ```
-midpointOnSphere(L, R) = normalize(L + R) × R_earth
+projectToSphere(V) = normalize(V) × R_earth
 ```
 
 **Variables:**
@@ -261,20 +263,26 @@ midpointOnSphere(L, R) = normalize(L + R) × R_earth
 |---------|------|-------|----------|
 | `A` | vecteur ℝ³ | mètres ECEF | position ville origine, lue depuis la colonne de translation de la matrice NED→ECEF (`\|A\| = R`) |
 | `B` | vecteur ℝ³ | mètres ECEF | position ville destination, lue depuis la colonne de translation de la matrice NED→ECEF (`\|B\| = R`) |
-| `M` | vecteur ℝ³ | mètres ECEF | milieu géodésique entre A et B (sur la sphère) |
-| `P` | vecteur ℝ³ | mètres ECEF | point de contrôle intermédiaire 1 (1/4 du grand cercle) |
-| `Q` | vecteur ℝ³ | mètres ECEF | point de contrôle intermédiaire 2 (3/4 du grand cercle) |
+| `AB` | vecteur ℝ³ | mètres ECEF | vecteur de la corde `B − A` |
+| `Ptemp` | vecteur ℝ³ | mètres | interpolation de la corde `A + AB/4` (à l'intérieur de la sphère) |
+| `Qtemp` | vecteur ℝ³ | mètres | interpolation de la corde `A + 3·AB/4` (à l'intérieur de la sphère) |
+| `P` | vecteur ℝ³ | mètres ECEF | point de contrôle intermédiaire 1 = `Ptemp` reprojeté sur la sphère |
+| `Q` | vecteur ℝ³ | mètres ECEF | point de contrôle intermédiaire 2 = `Qtemp` reprojeté sur la sphère |
 | `R` (R_earth) | scalaire | mètres | rayon terrestre moyen = 6 371 000 |
 
 **Observation:** les 4 points de contrôle sont **à la surface de la sphère**
-(`\|A\| = \|B\| = \|M\| = \|P\| = \|Q\| = R`). La courbe Bézier dépasse
-naturellement la sphère car l'interpolation linéaire en espace cartésien 3D
- produit une courbe qui s'éloigne de la surface sphérique.
+(`\|A\| = \|B\| = \|P\| = \|Q\| = R`). P et Q proviennent de l'interpolation
+de la corde AB (spatiale, vectorielle ECEF) reprojetée sur la sphère, sans
+calcul de milieu de grand cercle. La courbe Bézier dépasse naturellement la
+sphère car l'interpolation linéaire en espace cartésien 3D produit une courbe
+qui s'éloigne de la surface sphérique.
 
 **Code:** `src/lib/domain/topology/static-town/pair-metrics.ts:12`
-(`readCityPositionEcef`), `src/lib/compute/backends/curve-compute-backend.ts:37-151`,
-`src/lib/domain/topology/curve-invariants/curve-invariant-atlas.ts:7-88`,
+(`readCityPositionEcef`), `src/lib/domain/topology/curve-invariants/control-points.ts`
+(`buildCurveControlPointsEcef`), `src/lib/compute/backends/curve-compute-backend.ts:37-142`,
+`src/lib/domain/topology/curve-invariants/curve-invariant-atlas.ts:7-76`,
 `src/lib/domain/topology/yearly-edge-samples.ts`
+
 **Conformité:** ✅ Paper: "courbes au lieu de segments brisés". ✅ ECEF-first : les
 points de contrôle proviennent des données vectorielles (`cityNed2EcefMatrices`),
 non des coordonnées géodésiques lon/lat.
@@ -1177,8 +1185,8 @@ Les invariants statiques de la courbe sont:
 
 - `A` : ville de départ en ECEF mètres;
 - `B` : ville d'arrivée en ECEF mètres;
-- `P` : point au quart du grand cercle;
-- `Q` : point aux trois quarts du grand cercle;
+- `P` : contrôle intermédiaire = interpolation de la corde AB à 1/4, reprojetée sur la sphère;
+- `Q` : contrôle intermédiaire = interpolation de la corde AB à 3/4, reprojetée sur la sphère;
 - `theta` : distance angulaire entre A et B.
 
 Ils sont regroupés dans `curveControlPointsEcef` :

@@ -1,24 +1,7 @@
 import type { MergedScientificDataset, PreparedDataset } from '$lib/domain/dataset';
 import type { PairwiseTablePayload } from '$lib/compute/backends/pairwise-table-runtime';
 import { readCityPositionEcef } from '../static-town/pair-metrics';
-
-const EARTH_RADIUS_METERS = 6_371_000;
-
-function midpointOnSphere(
-	left: [number, number, number],
-	right: [number, number, number],
-	fallback: [number, number, number],
-): [number, number, number] {
-	const sumX = left[0] + right[0];
-	const sumY = left[1] + right[1];
-	const sumZ = left[2] + right[2];
-	const length = Math.hypot(sumX, sumY, sumZ);
-	if (length === 0) {
-		return fallback;
-	}
-	const scale = EARTH_RADIUS_METERS / length;
-	return [sumX * scale, sumY * scale, sumZ * scale];
-}
+import { buildCurveControlPointsEcef } from './control-points';
 
 /** Dataset-invariant curve geometry for air/sea edges, built once per dataset. */
 export interface CurveInvariantAtlas {
@@ -75,16 +58,8 @@ export function buildCurveInvariantAtlas(
 
 		const originPosition = readCityPositionEcef(cityNed2EcefMatrices, originCityIndex);
 		const destinationPosition = readCityPositionEcef(cityNed2EcefMatrices, destinationCityIndex);
-		const midpoint = originCityIndex === destinationCityIndex
-			? originPosition
-			: midpointOnSphere(originPosition, destinationPosition, originPosition);
-		const pointP = originCityIndex === destinationCityIndex
-			? originPosition
-			: midpointOnSphere(originPosition, midpoint, originPosition);
-		const pointQ = originCityIndex === destinationCityIndex
-			? destinationPosition
-			: midpointOnSphere(midpoint, destinationPosition, destinationPosition);
-		curveControlPointsEcef.set([...originPosition, 1, ...pointP, 1, ...pointQ, 1, ...destinationPosition, 1], edgeIndex * 16);
+		const [pointA, pointP, pointQ, pointB] = buildCurveControlPointsEcef(originPosition, destinationPosition);
+		curveControlPointsEcef.set([...pointA, 1, ...pointP, 1, ...pointQ, 1, ...pointB, 1], edgeIndex * 16);
 	}
 
 	return {

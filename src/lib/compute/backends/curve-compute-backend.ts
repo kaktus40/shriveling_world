@@ -9,6 +9,7 @@ import { WGPU_CONTRACTS, WGL2_CONTRACTS } from '../gpu/manifests';
 import type { PreparedDatasetWithTimeline } from '$lib/domain/dataset';
 import type { AnnualCurveCacheEntry } from '$lib/domain/topology';
 import { readCityPositionEcef } from '$lib/domain/topology/static-town/pair-metrics';
+import { buildCurveControlPointsEcef } from '$lib/domain/topology/curve-invariants/control-points';
 import { buildCurveUniformBlock } from '$lib/compute/shared/final-curve-geometry';
 import type { AppProjectionMode, ProjectionSettings } from '$lib/application/app/projection';
 import type { CurveSettings } from '$lib/application/app/curve-settings';
@@ -42,22 +43,6 @@ function sphericalToCartesian(longitudeRadians: number, latitudeRadians: number,
 		radius * Math.sin(latitudeRadians),
 		radius * cosLatitude * Math.sin(longitudeRadians),
 	];
-}
-
-function midpointOnSphere(
-	left: [number, number, number],
-	right: [number, number, number],
-	fallback: [number, number, number],
-): [number, number, number] {
-	const sumX = left[0] + right[0];
-	const sumY = left[1] + right[1];
-	const sumZ = left[2] + right[2];
-	const length = Math.hypot(sumX, sumY, sumZ);
-	if (length === 0) {
-		return fallback;
-	}
-	const scale = EARTH_RADIUS_METERS / length;
-	return [sumX * scale, sumY * scale, sumZ * scale];
 }
 
 export interface CurveComputeDispatchInput {
@@ -138,16 +123,8 @@ function buildCompactCurveControls(preparedDataset: PreparedDatasetWithTimeline,
 		const destinationPosition = cityMatrices
 			? readCityPositionEcef(cityMatrices, destinationCityIndex)
 			: sphericalToCartesian(destination.longitudeRadians, destination.latitudeRadians, EARTH_RADIUS_METERS);
-		const midpoint = originCityIndex === destinationCityIndex
-			? originPosition
-			: midpointOnSphere(originPosition, destinationPosition, originPosition);
-		const pointP = originCityIndex === destinationCityIndex
-			? originPosition
-			: midpointOnSphere(originPosition, midpoint, originPosition);
-		const pointQ = originCityIndex === destinationCityIndex
-			? destinationPosition
-			: midpointOnSphere(midpoint, destinationPosition, destinationPosition);
-		curveControls.set([...originPosition, 1, ...pointP, 1, ...pointQ, 1, ...destinationPosition, 1], controlOffset);
+		const [pointA, pointP, pointQ, pointB] = buildCurveControlPointsEcef(originPosition, destinationPosition);
+		curveControls.set([...pointA, 1, ...pointP, 1, ...pointQ, 1, ...pointB, 1], controlOffset);
 	}
 	return curveControls;
 }

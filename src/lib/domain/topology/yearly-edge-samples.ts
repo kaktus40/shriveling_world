@@ -2,33 +2,13 @@ import type { MergedScientificDataset, PreparedDataset, ScientificDatasetTimelin
 import { computePairDistanceAndAzimuthFromMatrices, readCityPositionEcef } from './static-town/pair-metrics';
 import { collectAnnualTransportEdges, type AnnualTransportEdgeSample } from './annual-transport-edge-scan';
 import { buildAnnualConeSamples } from './origin-link-buffers';
+import { buildCurveControlPointsEcef } from './curve-invariants/control-points';
 import type { AnnualCurveCacheEntry, AnnualCurveSamples, AnnualSamples, StaticTownPrecompute } from './types';
 
 type CurveEdge = {
 	readonly originCityIndex: number;
 	readonly destinationCityIndex: number;
 };
-
-function createVector(x: number, y: number, z: number): [number, number, number] {
-	return [x, y, z];
-}
-
-function normalize(vector: [number, number, number]): [number, number, number] {
-	const length = Math.hypot(vector[0], vector[1], vector[2]) || 1;
-	return [vector[0] / length, vector[1] / length, vector[2] / length];
-}
-
-function midpointOnSphere(
-	left: [number, number, number],
-	right: [number, number, number],
-	fallback: [number, number, number],
-): [number, number, number] {
-	const sum = createVector(left[0] + right[0], left[1] + right[1], left[2] + right[2]);
-	const length = Math.hypot(sum[0], sum[1], sum[2]);
-	if (length === 0) return fallback;
-	const unit = normalize(sum);
-	return [unit[0] * 6_371_000, unit[1] * 6_371_000, unit[2] * 6_371_000];
-}
 
 function edgeIsActive(edge: { readonly eYearBegin?: number; readonly eYearEnd?: number }, year: number): boolean {
 	if (edge.eYearBegin !== undefined && year < edge.eYearBegin) return false;
@@ -69,16 +49,8 @@ function buildAnnualCurveControlPoints(
 		if (originPosition[0] === 0 && originPosition[1] === 0 && originPosition[2] === 0) {
 			continue;
 		}
-		const midpoint = edge.originCityIndex === edge.destinationCityIndex
-			? originPosition
-			: midpointOnSphere(originPosition, destinationPosition, originPosition);
-		const pointP = edge.originCityIndex === edge.destinationCityIndex
-			? originPosition
-			: midpointOnSphere(originPosition, midpoint, originPosition);
-		const pointQ = edge.originCityIndex === edge.destinationCityIndex
-			? destinationPosition
-			: midpointOnSphere(midpoint, destinationPosition, destinationPosition);
-		curveControls.set([...originPosition, 1, ...pointP, 1, ...pointQ, 1, ...destinationPosition, 1], controlOffset);
+		const [pointA, pointP, pointQ, pointB] = buildCurveControlPointsEcef(originPosition, destinationPosition);
+		curveControls.set([...pointA, 1, ...pointP, 1, ...pointQ, 1, ...pointB, 1], controlOffset);
 	}
 	return curveControls;
 }
@@ -202,22 +174,14 @@ function buildCurveSamples(
 		if (!origin || !destination) continue;
 		const originPosition = readCityPositionEcef(staticTown.cityNed2EcefMatrices, edge.originCityIndex);
 		const destinationPosition = readCityPositionEcef(staticTown.cityNed2EcefMatrices, edge.destinationCityIndex);
-		const midpoint = edge.originCityIndex === edge.destinationCityIndex
-			? originPosition
-			: midpointOnSphere(originPosition, destinationPosition, originPosition);
-		const pointP = edge.originCityIndex === edge.destinationCityIndex
-			? originPosition
-			: midpointOnSphere(originPosition, midpoint, originPosition);
-		const pointQ = edge.originCityIndex === edge.destinationCityIndex
-			? destinationPosition
-			: midpointOnSphere(midpoint, destinationPosition, destinationPosition);
+		const [pointA, pointP, pointQ, pointB] = buildCurveControlPointsEcef(originPosition, destinationPosition);
 		curveEdgePairs[edgeIndex * 2] = edge.originCityIndex;
 		curveEdgePairs[edgeIndex * 2 + 1] = edge.destinationCityIndex;
 		curveTransportModeCodes[edgeIndex] = edge.transportModeCode;
 		const base = edgeIndex * 16;
-		curveControlPointsEcef[base] = originPosition[0];
-		curveControlPointsEcef[base + 1] = originPosition[1];
-		curveControlPointsEcef[base + 2] = originPosition[2];
+		curveControlPointsEcef[base] = pointA[0];
+		curveControlPointsEcef[base + 1] = pointA[1];
+		curveControlPointsEcef[base + 2] = pointA[2];
 		curveControlPointsEcef[base + 3] = 1;
 		curveControlPointsEcef[base + 4] = pointP[0];
 		curveControlPointsEcef[base + 5] = pointP[1];
@@ -227,9 +191,9 @@ function buildCurveSamples(
 		curveControlPointsEcef[base + 9] = pointQ[1];
 		curveControlPointsEcef[base + 10] = pointQ[2];
 		curveControlPointsEcef[base + 11] = 1;
-		curveControlPointsEcef[base + 12] = destinationPosition[0];
-		curveControlPointsEcef[base + 13] = destinationPosition[1];
-		curveControlPointsEcef[base + 14] = destinationPosition[2];
+		curveControlPointsEcef[base + 12] = pointB[0];
+		curveControlPointsEcef[base + 13] = pointB[1];
+		curveControlPointsEcef[base + 14] = pointB[2];
 		curveControlPointsEcef[base + 15] = 1;
 		thetaRadians[edgeIndex] = theta;
 		modelledSpeedKph[edgeIndex] = edge.modelledSpeedKph;

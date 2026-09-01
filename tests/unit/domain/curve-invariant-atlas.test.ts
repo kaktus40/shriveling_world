@@ -4,7 +4,7 @@ import { computeStaticTownPrecomputeOracle } from '../../helpers/static-town-ora
 import { computePairDistanceAndAzimuthFromMatrices } from '$lib/domain/topology/static-town/pair-metrics';
 import { buildCurveInvariantAtlas, type CurveInvariantAtlas } from '$lib/domain/topology/curve-invariants/curve-invariant-atlas';
 import type { PairwiseTablePayload } from '$lib/compute/backends/pairwise-table-runtime';
-import { sphericalToCartesian } from '$lib/compute/shared/geo';
+import { readCityPositionEcef } from '$lib/domain/topology/static-town/pair-metrics';
 
 function scientificDynamicFiles() {
 	return [
@@ -67,14 +67,36 @@ describe('curve invariant atlas', () => {
 		expect(atlas.distanceRadians[0]).toBeCloseTo(expected, 6);
 	});
 
-	it('builds cubic bezier control points in ECEF', () => {
+	it('builds cubic bezier control points in ECEF from the chord AB', () => {
 		const atlas = buildCurveInvariantAtlas(pairwiseTable, prepared, merged, cityNed2EcefMatrices);
 		expect(atlas.curveControlPointsEcef).toHaveLength(16);
-		const origin = sphericalToCartesian(prepared.cities[0].longitudeRadians, prepared.cities[0].latitudeRadians, 6_371_000);
-		const destination = sphericalToCartesian(prepared.cities[2].longitudeRadians, prepared.cities[2].latitudeRadians, 6_371_000);
+		const origin = readCityPositionEcef(cityNed2EcefMatrices, 0);
+		const destination = readCityPositionEcef(cityNed2EcefMatrices, 2);
+		const radius = 6_371_000;
 		for (let component = 0; component < 3; component += 1) {
 			expect(atlas.curveControlPointsEcef[component]).toBeCloseTo(origin[component], 0);
 			expect(atlas.curveControlPointsEcef[12 + component]).toBeCloseTo(destination[component], 0);
+		}
+		// P and Q re-project the chord interpolations (1/4 and 3/4 of AB) onto the sphere.
+		const ptemp = [
+			origin[0] + (destination[0] - origin[0]) / 4,
+			origin[1] + (destination[1] - origin[1]) / 4,
+			origin[2] + (destination[2] - origin[2]) / 4,
+		];
+		const qtemp = [
+			origin[0] + (3 * (destination[0] - origin[0])) / 4,
+			origin[1] + (3 * (destination[1] - origin[1])) / 4,
+			origin[2] + (3 * (destination[2] - origin[2])) / 4,
+		];
+		for (const [pointOffset, temp] of [
+			[4, ptemp],
+			[8, qtemp],
+		] as const) {
+			const length = Math.hypot(temp[0], temp[1], temp[2]);
+			expect(Math.hypot(atlas.curveControlPointsEcef[pointOffset], atlas.curveControlPointsEcef[pointOffset + 1], atlas.curveControlPointsEcef[pointOffset + 2])).toBeCloseTo(radius, 0);
+			for (let component = 0; component < 3; component += 1) {
+				expect(atlas.curveControlPointsEcef[pointOffset + component]).toBeCloseTo((temp[component] / length) * radius, 0);
+			}
 		}
 	});
 });
