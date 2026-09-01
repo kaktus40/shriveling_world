@@ -3342,3 +3342,46 @@ vec3 rawRim = (cityMatrix * vec4(local, 1.0)).xyz;
 le `mat4*vec4` en 4 dot products = ce que la forme scalaire produisait). Le
 changement est surtout un idiome plus propre et cohérent entre les 3 backends ;
 le gain réel est côté WebGPU où le pattern mat4 natif est mieux optimisé.
+
+### 38.9 Règle « ECEF-first » — points de contrôle des courbes depuis les matrices (2026-09-01)
+
+Directive : « Les points de contrôle doivent être calculés depuis les données
+vectorielles et non géodésiques. Hormis la matrice de passage NED→ECEF, tous
+les calculs doivent être produits depuis l'espace ECEF. »
+
+**Changement appliqué** — les positions A/B des points de contrôle Bézier sont
+désormais lues **directement depuis les colonnes de translation des matrices
+`cityNed2EcefMatrices`** (via `readCityPositionEcef`, `pair-metrics.ts:12`),
+et non plus dérivées des coordonnées géodésiques lon/lat via
+`sphericalToCartesian` :
+
+1. `pair-metrics.ts` : `readCityPosition` renommé **`readCityPositionEcef`**
+   (exporté) — lit la position ECEF aux offsets 12-14 de la matrice NED→ECEF.
+2. `yearly-edge-samples.ts` : `buildAnnualCurveControlPoints` prend désormais
+   `staticTown` et lit A/B via `readCityPositionEcef` ;
+   `buildAnnualCurveEntryForPreparedDataset` exige `staticTown`
+   (les deux appelants production — `curve-layer-controller.ts` et
+   `cone-cache` — le passaient déjà). `buildCurveSamples` idem.
+3. `curve-invariant-atlas.ts` : `buildCurveInvariantAtlas` prend
+   `cityNed2EcefMatrices` (passées par `static-town-runtime.ts` depuis
+   `gpuMatrices`).
+4. `curve-compute-backend.ts` (fallback) : `prepare(…)` accepte un 4e paramètre
+   optionnel `cityMatrices`, transmis à `buildCompactCurveControls` qui lit A/B
+   via `readCityPositionEcef` quand disponible (sinon repli `sphericalToCartesian`
+   pour les chemins sans matrices, ex. tests). `curve-layer-controller.ts` passe
+   `descriptor.staticTown?.cityNed2EcefMatrices`.
+
+**Documentation** :
+- `docs/domain/scientific-formulas-reference.md` : nouvelle règle « ECEF-first »
+  en introduction ; section 3.1 réécrite (A/B depuis colonne de translation des
+  matrices, non lon/lat).
+- `docs/data-dictionary/data-dictionary.md` **mis à jour** (origine des
+  `curveControlPointsEcef` = `cityNed2EcefMatrices`, `readCityPositionEcef`) et
+  `data-dictionary.html`/`.pdf` régénérés via
+  `node scripts/generate-data-dictionary-pdf.mjs`. (Fichiers data-dictionary
+  restent non commités — report volontaire.)
+
+**Validation** :
+- `npx tsx scripts/validate-shaders.ts` ✅
+- `npx vitest run --exclude="tests/e2e/**"` → 41 fichiers / 157 tests ✅
+- `npx vite build --config vite.debug.config.js` ✅

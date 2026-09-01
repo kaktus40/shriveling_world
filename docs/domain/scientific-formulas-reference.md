@@ -23,6 +23,21 @@ formule est qualifiée par:
 | Littérature classique | Snyder, J.P. *Map Projections—A Working Manual.* USGS Professional Paper 1395, 1987 |
 | Algorithmes | Möller, T.; Trumbore, B. *Fast, Minimum Storage Ray-Triangle Intersection.* JGT 1997 |
 
+### Règle « ECEF-first »
+
+Par convention, **tous les calculs géométriques du pipeline sont produits depuis
+l'espace ECEF** (Earth-Centered, Earth-Fixed, en mètres). La seule exception est
+la **matrice de passage NED→ECEF** (section 2.4 / 8) qui convertit les axes
+locaux d'une ville vers l'ECEF. En conséquence :
+
+- Les positions des villes qui alimentent les calculs (ex. points de contrôle des
+  courbes, section 3.1) sont lues **directement depuis les données vectorielles**
+  — plus précisément les colonnes de translation des matrices `cityNed2EcefMatrices`
+  — et **non** dérivées des coordonnées géodésiques lon/lat.
+- Les fonctions `readCityPositionEcef` (ECEF) sont la source de vérité vectorielle;
+  les conversions `sphericalToCartesian(lon, lat)` ne servent que de repli
+  (fallback) lorsqu'aucune matrice n'est disponible (ex. certains chemins de test).
+
 ---
 
 ## 2. Formules des Cônes
@@ -217,13 +232,18 @@ Les azimuts sont échantillonnés uniformément sur [0, 2π):
 ### 3.1 Points de Contrôle Bézier [A, P, Q, B]
 
 Les courbes reliant deux villes utilisent une Bézier cubique dont les points
-de contrôle sont calculés à partir des positions des villes sur la sphère.
+de contrôle sont calculés à partir des positions des villes **en espace ECEF**
+(conformément à la règle « ECEF-first » : les calculs sont produits depuis
+l'espace ECEF, à l'exception de la matrice de passage NED→ECEF). Les positions
+A et B ne sont **pas** dérivées des coordonnées géodésiques lon/lat, mais lues
+directement depuis les colonnes de translation des matrices `cityNed2EcefMatrices`
+(via `readCityPositionEcef`), c'est-à-dire les données vectorielles elles-mêmes.
 
 **Construction:**
 
 ```
-A  = sphericalToCartesian(lon_orig, lat_orig, R)     // ville origine
-B  = sphericalToCartesian(lon_dest, lat_dest, R)     // ville destination
+A  = translation de cityNed2EcefMatrices[origine]     // ville origine (ECEF)
+B  = translation de cityNed2EcefMatrices[destination] // ville destination (ECEF)
 M  = midpointOnSphere(A, B)                           // milieu du grand cercle
 P  = midpointOnSphere(A, M)                           // 1/4 du grand cercle
 Q  = midpointOnSphere(M, B)                           // 3/4 du grand cercle
@@ -239,8 +259,8 @@ midpointOnSphere(L, R) = normalize(L + R) × R_earth
 
 | Symbole | Type | Unité | Grandeur |
 |---------|------|-------|----------|
-| `A` | vecteur ℝ³ | mètres ECEF | position ville origine (sur la sphère, `\|A\| = R`) |
-| `B` | vecteur ℝ³ | mètres ECEF | position ville destination (sur la sphère, `\|B\| = R`) |
+| `A` | vecteur ℝ³ | mètres ECEF | position ville origine, lue depuis la colonne de translation de la matrice NED→ECEF (`\|A\| = R`) |
+| `B` | vecteur ℝ³ | mètres ECEF | position ville destination, lue depuis la colonne de translation de la matrice NED→ECEF (`\|B\| = R`) |
 | `M` | vecteur ℝ³ | mètres ECEF | milieu géodésique entre A et B (sur la sphère) |
 | `P` | vecteur ℝ³ | mètres ECEF | point de contrôle intermédiaire 1 (1/4 du grand cercle) |
 | `Q` | vecteur ℝ³ | mètres ECEF | point de contrôle intermédiaire 2 (3/4 du grand cercle) |
@@ -251,9 +271,13 @@ midpointOnSphere(L, R) = normalize(L + R) × R_earth
 naturellement la sphère car l'interpolation linéaire en espace cartésien 3D
  produit une courbe qui s'éloigne de la surface sphérique.
 
-**Code:** `src/lib/compute/backends/curve-compute-backend.ts:37-149`,
-`src/lib/domain/topology/curve-invariants/curve-invariant-atlas.ts:7-88`
-**Conformité:** ✅ Paper: "courbes au lieu de segments brisés".
+**Code:** `src/lib/domain/topology/static-town/pair-metrics.ts:12`
+(`readCityPositionEcef`), `src/lib/compute/backends/curve-compute-backend.ts:37-151`,
+`src/lib/domain/topology/curve-invariants/curve-invariant-atlas.ts:7-88`,
+`src/lib/domain/topology/yearly-edge-samples.ts`
+**Conformité:** ✅ Paper: "courbes au lieu de segments brisés". ✅ ECEF-first : les
+points de contrôle proviennent des données vectorielles (`cityNed2EcefMatrices`),
+non des coordonnées géodésiques lon/lat.
 
 ### 3.2 Équation Paramétrique Bézier
 

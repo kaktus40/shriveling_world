@@ -17,8 +17,10 @@ function scientificDynamicFiles() {
 	];
 }
 
-function buildPairwiseTable(prepared: ReturnType<typeof prepareDataset>): PairwiseTablePayload {
-	const staticTown = computeStaticTownPrecomputeOracle(prepared, { sectorCount: 8, neighborLimit: 2 });
+function buildPairwiseTable(
+	prepared: ReturnType<typeof prepareDataset>,
+	staticTown: ReturnType<typeof computeStaticTownPrecomputeOracle>,
+): PairwiseTablePayload {
 	const cityCount = prepared.cities.length;
 	const distanceRadians = new Float32Array(cityCount * cityCount);
 	for (let origin = 0; origin < cityCount; origin += 1) {
@@ -47,10 +49,12 @@ describe('curve invariant atlas', () => {
 			edges: [],
 		}),
 	);
-	const pairwiseTable = buildPairwiseTable(prepared);
+	const staticTown = computeStaticTownPrecomputeOracle(prepared, { sectorCount: 8, neighborLimit: 2 });
+	const pairwiseTable = buildPairwiseTable(prepared, staticTown);
+	const cityNed2EcefMatrices = staticTown.cityNed2EcefMatrices;
 
 	it('retains only non-terrestrial (air/sea) edges', () => {
-		const atlas = buildCurveInvariantAtlas(pairwiseTable, prepared, merged);
+		const atlas = buildCurveInvariantAtlas(pairwiseTable, prepared, merged, cityNed2EcefMatrices);
 		// Only the Air edge (code 3, A->C) is non-terrestrial.
 		expect(atlas.edgeCount).toBe(1);
 		expect(Array.from(atlas.edgeOriginIndexes)).toEqual([0]);
@@ -58,14 +62,13 @@ describe('curve invariant atlas', () => {
 	});
 
 	it('reads distance radians from the pairwise table', () => {
-		const atlas = buildCurveInvariantAtlas(pairwiseTable, prepared, merged);
-		const staticTown = computeStaticTownPrecomputeOracle(prepared, { sectorCount: 8, neighborLimit: 2 });
+		const atlas = buildCurveInvariantAtlas(pairwiseTable, prepared, merged, cityNed2EcefMatrices);
 		const expected = computePairDistanceAndAzimuthFromMatrices(staticTown.cityNed2EcefMatrices, 0, 2).distanceRadians;
 		expect(atlas.distanceRadians[0]).toBeCloseTo(expected, 6);
 	});
 
 	it('builds cubic bezier control points in ECEF', () => {
-		const atlas = buildCurveInvariantAtlas(pairwiseTable, prepared, merged);
+		const atlas = buildCurveInvariantAtlas(pairwiseTable, prepared, merged, cityNed2EcefMatrices);
 		expect(atlas.curveControlPointsEcef).toHaveLength(16);
 		const origin = sphericalToCartesian(prepared.cities[0].longitudeRadians, prepared.cities[0].latitudeRadians, 6_371_000);
 		const destination = sphericalToCartesian(prepared.cities[2].longitudeRadians, prepared.cities[2].latitudeRadians, 6_371_000);

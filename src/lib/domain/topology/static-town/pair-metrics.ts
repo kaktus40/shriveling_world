@@ -8,7 +8,8 @@ function clamp(value: number, minValue: number, maxValue: number): number {
 	return Math.min(maxValue, Math.max(minValue, value));
 }
 
-function readCityPosition(cityNed2EcefMatrices: Float32Array, cityIndex: number): [number, number, number] {
+/** Reads a city's ECEF position (meters) from the translation column (offset 12-14) of cityNed2EcefMatrices. */
+export function readCityPositionEcef(cityNed2EcefMatrices: Float32Array, cityIndex: number): [number, number, number] {
 	const offset = cityIndex * 16;
 	return [
 		cityNed2EcefMatrices[offset + 12] ?? 0,
@@ -29,8 +30,8 @@ export function computePairDistanceAndAzimuthFromMatrices(
 	originCityIndex: number,
 	destinationCityIndex: number,
 ): { readonly distanceRadians: number; readonly forwardAzimuthRadians: number } {
-	const [ox, oy, oz] = readCityPosition(cityNed2EcefMatrices, originCityIndex);
-	const [dx, dy, dz] = readCityPosition(cityNed2EcefMatrices, destinationCityIndex);
+	const [ox, oy, oz] = readCityPositionEcef(cityNed2EcefMatrices, originCityIndex);
+	const [dx, dy, dz] = readCityPositionEcef(cityNed2EcefMatrices, destinationCityIndex);
 
 	const oLen = Math.hypot(ox, oy, oz) || 1;
 	const dLen = Math.hypot(dx, dy, dz) || 1;

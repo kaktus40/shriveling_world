@@ -1,6 +1,6 @@
 import type { MergedScientificDataset, PreparedDataset } from '$lib/domain/dataset';
 import type { PairwiseTablePayload } from '$lib/compute/backends/pairwise-table-runtime';
-import { sphericalToCartesian } from '$lib/compute/shared/geo';
+import { readCityPositionEcef } from '../static-town/pair-metrics';
 
 const EARTH_RADIUS_METERS = 6_371_000;
 
@@ -40,6 +40,7 @@ export function buildCurveInvariantAtlas(
 	pairwiseTable: PairwiseTablePayload,
 	preparedDataset: PreparedDataset,
 	merged: MergedScientificDataset,
+	cityNed2EcefMatrices: Float32Array,
 ): CurveInvariantAtlas {
 	const cityCount = preparedDataset.cities.length;
 	const terrestrialModeCodes = new Set(
@@ -72,10 +73,8 @@ export function buildCurveInvariantAtlas(
 		const pairIndex = originCityIndex * cityCount + destinationCityIndex;
 		distanceRadians[edgeIndex] = pairwiseTable.distanceRadians[pairIndex] ?? 0;
 
-		const origin = preparedDataset.cities[originCityIndex];
-		const destination = preparedDataset.cities[destinationCityIndex];
-		const originPosition = sphericalToCartesian(origin.longitudeRadians, origin.latitudeRadians, EARTH_RADIUS_METERS);
-		const destinationPosition = sphericalToCartesian(destination.longitudeRadians, destination.latitudeRadians, EARTH_RADIUS_METERS);
+		const originPosition = readCityPositionEcef(cityNed2EcefMatrices, originCityIndex);
+		const destinationPosition = readCityPositionEcef(cityNed2EcefMatrices, destinationCityIndex);
 		const midpoint = originCityIndex === destinationCityIndex
 			? originPosition
 			: midpointOnSphere(originPosition, destinationPosition, originPosition);

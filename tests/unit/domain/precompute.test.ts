@@ -404,10 +404,11 @@ describe('domain precompute', () => {
 			...prepared,
 			scientificTimeline: buildRoadAlphaTimeline(2024, 8 * Math.PI / 180),
 		};
-		const entry = buildAnnualCurveEntryForPreparedDataset(preparedWithTimeline, 2024);
+		const staticTown = computeStaticTownPrecomputeOracle(prepared, { sectorCount: 8, neighborLimit: 1 });
+		const entry = buildAnnualCurveEntryForPreparedDataset(preparedWithTimeline, 2024, staticTown);
 
 		expect(entry.curveControlPointsEcef).toHaveLength(32);
-		// speedRatio is optional and may be undefined without staticTown
+		// speedRatio is optional and may be undefined when no matching yearly data
 		expect(entry.speedRatio).toBeUndefined();
 	});
 

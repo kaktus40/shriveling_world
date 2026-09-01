@@ -1,6 +1,5 @@
 import type { MergedScientificDataset, PreparedDataset, ScientificDatasetTimeline, PreparedDatasetWithTimeline } from '../dataset';
-import { sphericalToCartesian } from '$lib/compute/shared/geo';
-import { computePairDistanceAndAzimuthFromMatrices } from './static-town/pair-metrics';
+import { computePairDistanceAndAzimuthFromMatrices, readCityPositionEcef } from './static-town/pair-metrics';
 import { collectAnnualTransportEdges, type AnnualTransportEdgeSample } from './annual-transport-edge-scan';
 import { buildAnnualConeSamples } from './origin-link-buffers';
 import type { AnnualCurveCacheEntry, AnnualCurveSamples, AnnualSamples, StaticTownPrecompute } from './types';
@@ -57,19 +56,19 @@ function buildAnnualCurveEdges(preparedDataset: PreparedDatasetWithTimeline, yea
 	}));
 }
 
-function buildAnnualCurveControlPoints(preparedDataset: PreparedDatasetWithTimeline, activeEdges: readonly CurveEdge[]): Float32Array {
+function buildAnnualCurveControlPoints(
+	staticTown: StaticTownPrecompute,
+	activeEdges: readonly CurveEdge[],
+): Float32Array {
 	const curveControls = new Float32Array(activeEdges.length * 16);
-	const cityRadius = 6_371_000;
 	for (let edgeIndex = 0; edgeIndex < activeEdges.length; edgeIndex += 1) {
 		const edge = activeEdges[edgeIndex];
 		const controlOffset = edgeIndex * 16;
-		const origin = preparedDataset.cities[edge.originCityIndex];
-		const destination = preparedDataset.cities[edge.destinationCityIndex];
-		if (!origin || !destination) {
+		const originPosition = readCityPositionEcef(staticTown.cityNed2EcefMatrices, edge.originCityIndex);
+		const destinationPosition = readCityPositionEcef(staticTown.cityNed2EcefMatrices, edge.destinationCityIndex);
+		if (originPosition[0] === 0 && originPosition[1] === 0 && originPosition[2] === 0) {
 			continue;
 		}
-		const originPosition = sphericalToCartesian(origin.longitudeRadians, origin.latitudeRadians, cityRadius);
-		const destinationPosition = sphericalToCartesian(destination.longitudeRadians, destination.latitudeRadians, cityRadius);
 		const midpoint = edge.originCityIndex === edge.destinationCityIndex
 			? originPosition
 			: midpointOnSphere(originPosition, destinationPosition, originPosition);
@@ -88,14 +87,14 @@ function buildAnnualCurveControlPoints(preparedDataset: PreparedDatasetWithTimel
 export function buildAnnualCurveEntryForPreparedDataset(
 	preparedDataset: PreparedDatasetWithTimeline,
 	year: number,
-	staticTown?: StaticTownPrecompute,
+	staticTown: StaticTownPrecompute,
 ): AnnualCurveCacheEntry {
 	const activeEdges = buildAnnualCurveEdges(preparedDataset, year);
-	const curveControlPointsEcef = buildAnnualCurveControlPoints(preparedDataset, activeEdges);
+	const curveControlPointsEcef = buildAnnualCurveControlPoints(staticTown, activeEdges);
 
 	// Build speedRatio for curve modulation (same logic as buildCurveSamples)
 	let speedRatio: Float32Array | undefined;
-	if (preparedDataset.scientificDataset && preparedDataset.scientificTimeline && staticTown) {
+	if (preparedDataset.scientificDataset && preparedDataset.scientificTimeline) {
 		const yearlyData = preparedDataset.scientificTimeline.yearlyData.get(year);
 		if (yearlyData) {
 			const allEdges = collectAnnualTransportEdges(
@@ -201,8 +200,8 @@ function buildCurveSamples(
 		const origin = preparedDataset.cities[edge.originCityIndex];
 		const destination = preparedDataset.cities[edge.destinationCityIndex];
 		if (!origin || !destination) continue;
-		const originPosition = sphericalToCartesian(origin.longitudeRadians, origin.latitudeRadians, 6_371_000);
-		const destinationPosition = sphericalToCartesian(destination.longitudeRadians, destination.latitudeRadians, 6_371_000);
+		const originPosition = readCityPositionEcef(staticTown.cityNed2EcefMatrices, edge.originCityIndex);
+		const destinationPosition = readCityPositionEcef(staticTown.cityNed2EcefMatrices, edge.destinationCityIndex);
 		const midpoint = edge.originCityIndex === edge.destinationCityIndex
 			? originPosition
 			: midpointOnSphere(originPosition, destinationPosition, originPosition);

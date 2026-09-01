@@ -8,6 +8,7 @@ import { ReplayCoordinator } from '$lib/compute/core/replay-coordinator';
 import { WGPU_CONTRACTS, WGL2_CONTRACTS } from '../gpu/manifests';
 import type { PreparedDatasetWithTimeline } from '$lib/domain/dataset';
 import type { AnnualCurveCacheEntry } from '$lib/domain/topology';
+import { readCityPositionEcef } from '$lib/domain/topology/static-town/pair-metrics';
 import { buildCurveUniformBlock } from '$lib/compute/shared/final-curve-geometry';
 import type { AppProjectionMode, ProjectionSettings } from '$lib/application/app/projection';
 import type { CurveSettings } from '$lib/application/app/curve-settings';
@@ -81,7 +82,7 @@ export type CurveComputeDispatchResult = Float32Array;
 
 export interface CurveComputeKernel {
 	readonly profile: 'webgl2' | 'webgpu';
-	prepare(preparedDataset: PreparedDatasetWithTimeline, year: number | null, annualCacheEntry?: AnnualCurveCacheEntry | null): CurveComputeContext | null;
+	prepare(preparedDataset: PreparedDatasetWithTimeline, year: number | null, annualCacheEntry?: AnnualCurveCacheEntry | null, cityMatrices?: Float32Array): CurveComputeContext | null;
 	dispatch(context: CurveComputeContext, input: CurveComputeDispatchInput): Promise<CurveComputeDispatchResult>;
 	dispose(context: CurveComputeContext): void;
 	disposeResources?(): void;
@@ -119,9 +120,8 @@ function buildActiveCurveEdges(preparedDataset: PreparedDatasetWithTimeline, yea
 	}));
 }
 
-function buildCompactCurveControls(preparedDataset: PreparedDatasetWithTimeline, activeEdges: readonly CurveEdge[]): Float32Array {
+function buildCompactCurveControls(preparedDataset: PreparedDatasetWithTimeline, activeEdges: readonly CurveEdge[], cityMatrices?: Float32Array): Float32Array {
 	const curveControls = new Float32Array(activeEdges.length * 16);
-	const cityRadius = EARTH_RADIUS_METERS;
 	for (let edgeIndex = 0; edgeIndex < activeEdges.length; edgeIndex += 1) {
 		const edge = activeEdges[edgeIndex];
 		const controlOffset = edgeIndex * 16;
@@ -132,8 +132,12 @@ function buildCompactCurveControls(preparedDataset: PreparedDatasetWithTimeline,
 		if (!origin || !destination) {
 			continue;
 		}
-		const originPosition = sphericalToCartesian(origin.longitudeRadians, origin.latitudeRadians, cityRadius);
-		const destinationPosition = sphericalToCartesian(destination.longitudeRadians, destination.latitudeRadians, cityRadius);
+		const originPosition = cityMatrices
+			? readCityPositionEcef(cityMatrices, originCityIndex)
+			: sphericalToCartesian(origin.longitudeRadians, origin.latitudeRadians, EARTH_RADIUS_METERS);
+		const destinationPosition = cityMatrices
+			? readCityPositionEcef(cityMatrices, destinationCityIndex)
+			: sphericalToCartesian(destination.longitudeRadians, destination.latitudeRadians, EARTH_RADIUS_METERS);
 		const midpoint = originCityIndex === destinationCityIndex
 			? originPosition
 			: midpointOnSphere(originPosition, destinationPosition, originPosition);
@@ -189,7 +193,7 @@ export class WebGpuCurveComputeBackend implements CurveComputeKernel {
 		this.cachedOutput = null;
 	}
 
-	prepare(preparedDataset: PreparedDatasetWithTimeline, year: number | null, annualCacheEntry?: AnnualCurveCacheEntry | null): CurveComputeContext | null {
+	prepare(preparedDataset: PreparedDatasetWithTimeline, year: number | null, annualCacheEntry?: AnnualCurveCacheEntry | null, cityMatrices?: Float32Array): CurveComputeContext | null {
 		if (preparedDataset.edges.length === 0) {
 			return null;
 		}
@@ -197,7 +201,7 @@ export class WebGpuCurveComputeBackend implements CurveComputeKernel {
 			return buildCurveContextFromAnnualCache(annualCacheEntry);
 		}
 		const activeEdges = buildActiveCurveEdges(preparedDataset, year);
-		const curveControls = buildCompactCurveControls(preparedDataset, activeEdges);
+		const curveControls = buildCompactCurveControls(preparedDataset, activeEdges, cityMatrices);
 		return {
 			curveCount: activeEdges.length,
 			curveControls,
@@ -325,7 +329,7 @@ export class WebGl2CurveComputeBackend implements CurveComputeKernel {
 
 	constructor(private readonly engine: AbstractEngine, private readonly gl: WebGL2RenderingContext) {}
 
-	prepare(preparedDataset: PreparedDatasetWithTimeline, year: number | null, annualCacheEntry?: AnnualCurveCacheEntry | null): CurveComputeContext | null {
+	prepare(preparedDataset: PreparedDatasetWithTimeline, year: number | null, annualCacheEntry?: AnnualCurveCacheEntry | null, cityMatrices?: Float32Array): CurveComputeContext | null {
 		if (preparedDataset.edges.length === 0) {
 			return null;
 		}
@@ -335,7 +339,7 @@ export class WebGl2CurveComputeBackend implements CurveComputeKernel {
 		const activeEdges = buildActiveCurveEdges(preparedDataset, year);
 		return {
 			curveCount: activeEdges.length,
-			curveControls: buildCompactCurveControls(preparedDataset, activeEdges),
+			curveControls: buildCompactCurveControls(preparedDataset, activeEdges, cityMatrices),
 		};
 	}
 

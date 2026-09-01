@@ -208,7 +208,7 @@ export function createCurveLayerController(): CurveLayerController {
 		);
 		annualCurveCache.schedule(descriptor.preparedDataset.yearValues, descriptor.year);
 		const annualCurveCacheEntry = descriptor.year === null ? null : await annualCurveCache.get(descriptor.year);
-		const context = kernel.prepare(descriptor.preparedDataset, descriptor.year, annualCurveCacheEntry);
+		const context = kernel.prepare(descriptor.preparedDataset, descriptor.year, annualCurveCacheEntry, descriptor.staticTown?.cityNed2EcefMatrices);
 		if (!context) {
 			annualCurveCache.dispose();
 			return;

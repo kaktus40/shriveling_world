@@ -131,7 +131,7 @@ export async function computeStaticTownPrecomputeWithWebGpu(
 
 	const scientificDataset = (preparedDataset as PreparedDatasetWithTimeline).scientificDataset;
 	const curveInvariantAtlas = scientificDataset
-		? buildCurveInvariantAtlas(pairwiseTable, preparedDataset, scientificDataset)
+		? buildCurveInvariantAtlas(pairwiseTable, preparedDataset, scientificDataset, gpuMatrices)
 		: undefined;
 
 	console.log('[SNIFFER] staticTown WebGPU: selection START (GPU buffer)');
@@ -232,7 +232,7 @@ export function computeStaticTownPrecomputeWithWebGl2(
 
 	const scientificDataset = (preparedDataset as PreparedDatasetWithTimeline).scientificDataset;
 	const curveInvariantAtlas = scientificDataset
-		? buildCurveInvariantAtlas(pairwiseTable, preparedDataset, scientificDataset)
+		? buildCurveInvariantAtlas(pairwiseTable, preparedDataset, scientificDataset, gpuMatrices)
 		: undefined;
 
 	console.log('[SNIFFER] staticTown WebGL2: selection START');

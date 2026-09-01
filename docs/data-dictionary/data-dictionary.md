@@ -63,8 +63,8 @@ Chaque entrée documente désormais, en plus de l’origine / format / taille / 
   - Consumers : final cones (courbes)
   - Residency : CPU arrays
   - Lifetime : dataset-scoped
-  - Constituée à partir de : `pairwiseTable` (distanceRadians), `transportNetwork` (edges air/mer non terrestres), `preparedDataset.cities` (positions)
-  - Résumé de constitution : Filtre les edges non terrestres ; pour chacun : origine/dest (u32), distance (f32 depuis pairwiseTable), et 4 points de controle Bezier A/P/Q/B en ECEF (16 f32). 76 B/edge.
+  - Constituée à partir de : `pairwiseTable` (distanceRadians), `transportNetwork` (edges air/mer non terrestres), `cityNed2EcefMatrices` (positions ECEF vectorielles)
+  - Résumé de constitution : Filtre les edges non terrestres ; pour chacun : origine/dest (u32), distance (f32 depuis pairwiseTable), et 4 points de controle Bezier A/P/Q/B en ECEF (16 f32), A/B lus depuis les colonnes de translation des matrices NED->ECEF (`readCityPositionEcef`), non depuis lon/lat. 76 B/edge.
 
 ### Edge-Alpha Phase (topology-scoped)
 
@@ -290,8 +290,8 @@ Chaque entrée documente désormais, en plus de l’origine / format / taille / 
   - Consumers : final cones (courbes)
   - Residency : CPU arrays
   - Lifetime : dataset-scoped
-  - Constituée à partir de : `pairwiseTable` (distanceRadians), `transportNetwork` (edges air/mer non terrestres), `preparedDataset.cities` (positions)
-  - Résumé de constitution : Filtre les edges non terrestres ; pour chacun : origine/dest (u32), distance (f32 depuis pairwiseTable), et 4 points de controle Bezier A/P/Q/B en ECEF (16 f32). 76 B/edge.
+  - Constituée à partir de : `pairwiseTable` (distanceRadians), `transportNetwork` (edges air/mer non terrestres), `cityNed2EcefMatrices` (positions ECEF vectorielles)
+  - Résumé de constitution : Filtre les edges non terrestres ; pour chacun : origine/dest (u32), distance (f32 depuis pairwiseTable), et 4 points de controle Bezier A/P/Q/B en ECEF (16 f32), A/B lus depuis les colonnes de translation des matrices NED->ECEF (`readCityPositionEcef`), non depuis lon/lat. 76 B/edge.
 
 ### Edge-Alpha Phase (topology-scoped)
 
@@ -493,8 +493,8 @@ Chaque entrée documente désormais, en plus de l’origine / format / taille / 
   - Consumers : final cones (courbes)
   - Residency : CPU arrays
   - Lifetime : dataset-scoped
-  - Constituée à partir de : `pairwiseTable` (distanceRadians), `transportNetwork` (edges air/mer non terrestres), `preparedDataset.cities` (positions)
-  - Résumé de constitution : Filtre les edges non terrestres ; pour chacun : origine/dest (u32), distance (f32 depuis pairwiseTable), et 4 points de controle Bezier A/P/Q/B en ECEF (16 f32). 76 B/edge.
+  - Constituée à partir de : `pairwiseTable` (distanceRadians), `transportNetwork` (edges air/mer non terrestres), `cityNed2EcefMatrices` (positions ECEF vectorielles)
+  - Résumé de constitution : Filtre les edges non terrestres ; pour chacun : origine/dest (u32), distance (f32 depuis pairwiseTable), et 4 points de controle Bezier A/P/Q/B en ECEF (16 f32), A/B lus depuis les colonnes de translation des matrices NED->ECEF (`readCityPositionEcef`), non depuis lon/lat. 76 B/edge.
 
 ### Edge-Alpha Phase (topology-scoped)
 
