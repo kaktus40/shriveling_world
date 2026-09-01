@@ -128,21 +128,42 @@ puis transformé en ECEF.
 **Repère local NED (North-East-Down):**
 
 ```
-north_x = L × cos(α) × cos(θ)
-north_y = L × cos(α) × sin(θ)
-north_z = L × sin(α)
+v_ned = ( L × cos(α) × cos(θ),
+          L × cos(α) × sin(θ),
+          L × sin(α) )
 ```
 
 où `L = coneLengthMeters` (longueur oblique du cône).
 
-**Transformation vers ECEF:**
+**Transformation vers ECEF — produit matriciel 4×4:**
+
+La matrice `cityNed2EcefMatrices` est une matrice 4×4 au format colonne-major
+(3 colonnes d'axes + 1 colonne de translation). La position du sommet ECF est
+la colonne de translation. La transformation du point local vers ECEF se fait
+directement par :
 
 ```
-rim_ecef = N × north_x + E × north_y + D × north_z + summit
+rim_ecef = M_ned2ecef × (v_ned.x, v_ned.y, v_ned.z, 1)
 ```
 
-où `N, E, D` sont les colonnes de la matrice `cityNed2EcefMatrices` et
-`summit` est la position ECEF de la ville (colonne de translation).
+soit, en coordonnées homogènes :
+
+```
+┌ north.x  east.x  down.x  summit.x ┐   ┌ v_ned.x ┐   ┌ rim_ecef.x ┐
+│ north.y  east.y  down.y  summit.y │ × │ v_ned.y │ = │ rim_ecef.y │
+│ north.z  east.z  down.z  summit.z │   │ v_ned.z │   │ rim_ecef.z │
+└    0        0       0       1     ┘   └    1    ┘   └     1      ┘
+```
+
+Le code GPU actuel (`webgpu.wgsl:136`) évalue cette matrice comme une somme
+de produits scalaires-colonne (équivalent mathématique exact) :
+
+```
+raw_rim = N×v_ned.x + E×v_ned.y + D×v_ned.z + summit
+```
+
+Cette forme scalaire est une écriture du produit matriciel, pas une formule
+distincte ; les deux formulations sont rigoureusement équivalentes.
 
 **Variables:**
 
@@ -151,8 +172,10 @@ où `N, E, D` sont les colonnes de la matrice `cityNed2EcefMatrices` et
 | `L` (coneLengthMeters) | scalaire | mètres | longueur oblique maximale du cône |
 | `α` | scalaire | radians | angle de pente (section 2.1) |
 | `θ` (theta) | scalaire | radians | azimut échantillonné `θ = i × 2π / N` |
-| `N, E, D` | vecteur ℝ³ | sans unité (directions unitaires) | axes du repère local NED de la ville |
-| `summit` | vecteur ℝ³ | mètres ECEF | position de la ville sur la sphère |
+| `v_ned` | vecteur ℝ³ | mètres | position locale dans le repère NED |
+| `N, E, D` | vecteur ℝ³ | sans unité (directions unitaires) | colonnes axes de `M_ned2ecef` |
+| `summit` | vecteur ℝ³ | mètres ECEF | colonne de translation de `M_ned2ecef` |
+| `M_ned2ecef` | matrice 4×4 ℝ⁴ | — (axes sans unité, translation en m) | matrice NED→ECEF de la ville |
 | `rim_ecef` | vecteur ℝ³ | mètres ECEF | point du bord du cône |
 
 **Code:** `src/lib/compute/kernels/raw-cones/webgpu.wgsl:42-53,130-137`,
@@ -1101,10 +1124,11 @@ east  = coneLengthMeters * cos(alpha) * sin(azimuth)
 down  = coneLengthMeters * sin(alpha)
 ```
 
-Le vecteur local est ensuite transformé en ECEF mètres par la matrice
-`cityNed2EcefMatrices` de la ville. Le buffer `rawConeRimEcef` ne contient que
-le bord du cône. Le sommet n'est pas dupliqué puisqu'il est déjà disponible
-dans la colonne de translation de la matrice NED vers ECEF.
+Le vecteur local est ensuite transformé en ECEF mètres par le produit
+matriciel `M_ned2ecef × (v_ned, 1)` avec la matrice `cityNed2EcefMatrices` de
+la ville. Le buffer `rawConeRimEcef` ne contient que le bord du cône. Le sommet
+n'est pas dupliqué puisqu'il est déjà disponible dans la colonne de translation
+de la matrice NED vers ECEF.
 
 Les profils WebGL2 et WebGPU consomment le même contrat compact que la
 référence de calcul : `roadAlpha`, `terrestrialLinks` et `cityLinkRanges`. Les
