@@ -3186,3 +3186,51 @@ Re-added `raw-rim-kernel` parity test to isolate kernel computation from link so
 3. Résoudre L1/L2 (replay projection + azimuthSampleCount)
 4. Corriger le dictionnaire si nécessaire (noms/tailles à ajuster)
 5. Ajouter assertions de taille dans les tests pour figer le contrat
+
+## 38. Session 2026-09-01 — Référence des Formules Scientifiques
+
+### 38.1 Document produit
+
+**Fichier** : `docs/domain/scientific-formulas-reference.md`
+
+Recense toutes les formules scientifiques du pipeline (cônes + courbes) avec:
+- Symbole, type, unité, grandeur représentée, plage de valeurs
+- Localisation dans le code (fichier:ligne)
+- Source de vérité et statut de conformité
+
+### 38.2 Formules documentées
+
+| Section | Nombre | Exemples |
+|---------|--------|----------|
+| 2. Cones | 7 | alpha, smoothstep, NED→ECEF, sampleAzimuth |
+| 3. Courbes | 9 | Bézier, arc length, theta, speedRatio, écart paper/code |
+| 4. tCones | 2 | Möller–Trumbore, marche exhaustive |
+| 5. tPays | 4 | Grand cercle, ndistance, intersection n-vector |
+| 6. Restriction | 2 | t_effectif, final_rim |
+| 7. Projections | 8 | Equirect, Mercator, Winkel, Eckert VI, Van der Grinten, Conic |
+| 8. Matrice NED | 4 | summit, north, east, down |
+| 9. Azimuth | 2 | forward, reverse |
+
+### 38.3 Écart identifié — Courbes (section 3.8-3.9)
+
+**Intention du paper:** les courbes plus lentes doivent être physiquement plus
+longues que le grand cercle (longueur géométrique).
+
+**Code actuel:** les 4 points de contrôle Bézier sont tous à la surface de la
+sphère (R = 6 371 km). La longueur d'arc Bézier n'est pas calculée (intégrale
+sans forme close). La modulation visuelle `speedRatio` agit en sortie shader
+(`output = projected × (1 + (speedRatio - 1) × roadFactor)`), pas en entrée
+géométrique.
+
+**Proposition de réconciliation (section 3.9):**
+1. Fonction `bezierArcLength` (intégration Gauss-Legendre, précalcul)
+2. Ajustement de hauteur de P et Q via recherche binaire: `P' = normalize(P) × (R + h)`
+3. Cible: `L_target = θ × R × speedRatio`
+4. Impact: `buildCompactCurveControls`, `curve-invariant-atlas`, shader `final-curves`
+
+### 38.4 Validation
+
+Toutes les formules sont conformes aux sources de vérité sauf l'écart courbes
+noté ci-dessus. Aucune anomalie dans les formules elles-mêmes — la seule
+divergence connue reste la source des azimuts (float64 atan2 CPU vs phase
+azimuths GPU), qui est un problème de données en entrée, pas de formule.
