@@ -155,15 +155,24 @@ soit, en coordonnées homogènes :
 └    0        0       0       1     ┘   └    1    ┘   └     1      ┘
 ```
 
-Le code GPU actuel (`webgpu.wgsl:136`) évalue cette matrice comme une somme
-de produits scalaires-colonne (équivalent mathématique exact) :
+Le code GPU actuel construit la matrice à partir des 4 colonnes (layout
+colonne-major) puis applique le produit matriciel nativement. En WGSL
+(`webgpu.wgsl:130-138`) :
 
 ```
-raw_rim = N×v_ned.x + E×v_ned.y + D×v_ned.z + summit
+let M = mat4x4<f32>(city_matrices[base+0],   // colonne N
+                    city_matrices[base+1],   // colonne E
+                    city_matrices[base+2],   // colonne D
+                    city_matrices[base+3]);  // colonne translation
+raw_rim = (M * vec4<f32>(local, 1.0)).xyz;
 ```
 
-Cette forme scalaire est une écriture du produit matriciel, pas une formule
-distincte ; les deux formulations sont rigoureusement équivalentes.
+En GLSL (`webgl2-tf.vert:124-131`, `webgl2.frag:136-143`) la même construction
+se fait via `mat4(...)` avec 4 `texelFetch`. `M * vec4` correspond exactement à
+`N·x + E·y + D·z + T` (produit colonne-major : chaque colonne est multipliée par
+sa coordonnée), c'est donc mathématiquement identique à la somme scalaire
+d'origine, mais exprimé avec le type natif `mat4` que le shader compiler et le
+GPU reconnaissent comme pattern d'instruction dot-product optimisé.
 
 **Variables:**
 

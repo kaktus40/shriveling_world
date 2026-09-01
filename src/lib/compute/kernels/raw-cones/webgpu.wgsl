@@ -11,11 +11,6 @@ struct RawConeUniforms {
 @group(0) @binding(3) var<storage, read> city_link_ranges: array<u32>;
 @group(0) @binding(4) var<storage, read_write> fused_cones: array<vec4<f32>>;
 
-fn read_city_summit(city_index: u32) -> vec3<f32> {
-	let base = city_index * 4u;
-	return city_matrices[base + 3u].xyz;
-}
-
 fn positive_mod(value: f32, modulus: f32) -> f32 {
 	var r = value % modulus;
 	if (r < 0.0) {
@@ -128,11 +123,13 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 	let local = build_raw_cone_local_ned_direction(azimuth_radians, alpha_radians, cone_length_meters);
 
 	let matrix_base = city_index * 4u;
-	let city_matrix_north = city_matrices[matrix_base + 0u].xyz;
-	let city_matrix_east = city_matrices[matrix_base + 1u].xyz;
-	let city_matrix_down = city_matrices[matrix_base + 2u].xyz;
-	let city_summit = city_matrices[matrix_base + 3u].xyz;
+	let city_matrix = mat4x4<f32>(
+		city_matrices[matrix_base + 0u],
+		city_matrices[matrix_base + 1u],
+		city_matrices[matrix_base + 2u],
+		city_matrices[matrix_base + 3u],
+	);
 
-	let raw_rim = city_matrix_north * local.x + city_matrix_east * local.y + city_matrix_down * local.z + city_summit;
+	let raw_rim = (city_matrix * vec4<f32>(local, 1.0)).xyz;
 	fused_cones[global_id.x] = vec4<f32>(raw_rim, 1.0);
 }

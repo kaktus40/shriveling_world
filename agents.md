@@ -3285,3 +3285,60 @@ cette année. Exemple vérifié : `{1998:100, 2002:150}` → `S(2000)=125 km/h`
 À noter : l'extrapolation au-delà de `yₙ` est linéaire (et non constante) —
 comportement conforme au historique `toBabylon`, sans borne haute. Un point à
 assumer dans les tests.
+
+### 38.7 Audit "forme matricielle" dans les shaders
+
+**Question posée** : les shaders ont-ils du code optimisé pour les produits
+matriciels `mat4` ? Réponse : oui — type natif, pattern dot-product (MAD)
+reconnu par le compiler GPU.
+
+**Audit des 8 kernels (WebGPU + WebGL2)** pour savoir où un produit matriciel
+est pertinent :
+
+| Kernel | Opération NED→ECEF | Produit matriciel possible ? |
+|--------|--------------------|------------------------------|
+| `raw-cones` | **produit complet** `N·x+E·y+D·z+T` (3 backends) | ✅ **SEUL candidat** |
+| `final-cones` | lit colonne translation `summit` seulement | ❌ (pas de produit) |
+| `cone-intersections` | lit `summit` seulement | ❌ |
+| `static-town` | **écrit** les 4 colonnes (reconstruction) | ❌ (écriture, pas produit) |
+| `country-ray-cast` | normaux n-vector, pas de matrice NED | ❌ |
+| `final-countries` | projection only | ❌ |
+| `final-curves` | Bézier + projection | ❌ |
+| `shared/projection`, `shared/math` | pas de matrice NED | ❌ |
+
+**Conclusion** : seul `raw-cones` effectue réellement une transformation
+vectorielle via la matrice NED→ECEF, dans les 3 backends
+(`webgpu.wgsl:130-138`, `webgl2-tf.vert:124-131`, `webgl2.frag:136-143`).
+
+### 38.8 Implémentation de la forme matricielle (raw-cones)
+
+Migré la forme scalaire `N·x + E·y + D·z + T` vers le type natif:
+
+```wgsl
+// WGSL (colonne-major)
+let M = mat4x4<f32>(col0, col1, col2, col3);
+raw_rim = (M * vec4<f32>(local, 1.0)).xyz;
+```
+
+```glsl
+// GLSL
+mat4 cityMatrix = mat4(t0, t1, t2, t3);
+vec3 rawRim = (cityMatrix * vec4(local, 1.0)).xyz;
+```
+
+- Le layout colonne-major de `mat4` correspond exactement à l'ordre de
+  stockage `[N, E, D, summit]` : `M * vec4(local,1)` = `N·x+E·y+D·z+T`.
+- **Équivalence mathématique stricte** — résultat numérique identique, vérifié
+  par les tests de parité.
+- Supprimé le helper maintenant inutilisé `read_city_summit` / `readCitySummit`
+  (la translation est fournie par la 4e colonne).
+
+**Validation** :
+- `npx tsx scripts/validate-shaders.ts` ✅
+- `npx vitest run --exclude="tests/e2e/**"` → 41 fichiers / 157 tests ✅
+- `npx vite build --config vite.debug.config.js` ✅
+
+**Note WebGL2** : le gain ALU y est quasi nul (le compiler GLSL décompose déjà
+le `mat4*vec4` en 4 dot products = ce que la forme scalaire produisait). Le
+changement est surtout un idiome plus propre et cohérent entre les 3 backends ;
+le gain réel est côté WebGPU où le pattern mat4 natif est mieux optimisé.

@@ -13,10 +13,6 @@ uniform vec4 u_coneParams;
 
 out vec4 outRawRimEcef;
 
-vec3 readCitySummit(int cityIndex) {
-	return texelFetch(u_cityMatrices, ivec2(cityIndex, 3), 0).xyz;
-}
-
 float readCityLinkAzimuth(int linkIndex) {
 	return texelFetch(u_cityLinks, ivec2(linkIndex, 0), 0).r;
 }
@@ -121,11 +117,13 @@ void main() {
 	float azimuthRadians = getRawConeAzimuthRadians(sampleIndex, azimuthSampleCount);
 	float alphaRadians = selectConeAlpha(cityIndex, sampleIndex, azimuthRadians, roadAlpha, attenuationRadians);
 	vec3 local = buildRawConeLocalNedDirection(azimuthRadians, alphaRadians, coneLengthMeters);
-	vec3 summit = readCitySummit(cityIndex);
-	vec3 cityMatrixNorth = texelFetch(u_cityMatrices, ivec2(cityIndex, 0), 0).xyz;
-	vec3 cityMatrixEast = texelFetch(u_cityMatrices, ivec2(cityIndex, 1), 0).xyz;
-	vec3 cityMatrixDown = texelFetch(u_cityMatrices, ivec2(cityIndex, 2), 0).xyz;
-	vec3 rawRim = cityMatrixNorth * local.x + cityMatrixEast * local.y + cityMatrixDown * local.z + summit;
+	mat4 cityMatrix = mat4(
+		texelFetch(u_cityMatrices, ivec2(cityIndex, 0), 0),
+		texelFetch(u_cityMatrices, ivec2(cityIndex, 1), 0),
+		texelFetch(u_cityMatrices, ivec2(cityIndex, 2), 0),
+		texelFetch(u_cityMatrices, ivec2(cityIndex, 3), 0)
+	);
+	vec3 rawRim = (cityMatrix * vec4(local, 1.0)).xyz;
 
 	outRawRimEcef = vec4(rawRim, 1.0);
 }
