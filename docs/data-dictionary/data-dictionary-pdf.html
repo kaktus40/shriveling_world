@@ -1,0 +1,2301 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.11" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <meta name="dcterms.date" content="2026-09-01" />
+  <title>data-dictionary</title>
+  <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    html {
+      font-size: 9pt;
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      white-space: pre-wrap;
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid #1a1a1a;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: 1.5em;}
+    div.column{flex: auto;}
+    @media screen {
+    div.columns{gap: min(4vw, 1.5em);}
+    div.column{overflow-x: auto;}
+    }
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+  </style>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Inter:wght@300;400;500;600&display=swap');
+
+@page {
+  size: A4;
+  margin: 1.5cm 2cm;
+  @bottom-center {
+    content: counter(page);
+    font-size: 8pt;
+    color: #888;
+  }
+}
+
+body {
+  font-family: 'Inter', 'DejaVu Sans', sans-serif;
+  font-size: 9pt;
+  line-height: 1.5;
+  color: #2c2c2c;
+  margin: 0;
+  padding: 0;
+}
+
+h1 {
+  font-size: 18pt;
+  font-weight: 600;
+  color: #1a1a1a;
+  border-bottom: 2px solid #2563eb;
+  padding-bottom: 8px;
+  margin: 0 0 20px 0;
+  page-break-after: avoid;
+}
+
+h2 {
+  font-size: 13pt;
+  font-weight: 600;
+  color: #1e40af;
+  margin: 24px 0 8px 0;
+  page-break-after: avoid;
+}
+
+h3 {
+  font-size: 10.5pt;
+  font-weight: 500;
+  color: #374151;
+  margin: 16px 0 6px 0;
+  page-break-after: avoid;
+}
+
+h4 {
+  font-size: 9.5pt;
+  font-weight: 500;
+  color: #4b5563;
+  margin: 12px 0 4px 0;
+  page-break-after: avoid;
+}
+
+p {
+  margin: 0 0 8px 0;
+  orphans: 3;
+  widows: 3;
+}
+
+ul, ol {
+  margin: 6px 0 10px 0;
+  padding-left: 20px;
+}
+
+li {
+  margin-bottom: 3px;
+  line-height: 1.4;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 12px 0;
+  font-size: 8.5pt;
+  page-break-inside: avoid;
+}
+
+th {
+  background: #f1f5f9;
+  font-weight: 600;
+  text-align: left;
+  padding: 5px 8px;
+  border: 1px solid #cbd5e1;
+  font-size: 8pt;
+}
+
+td {
+  padding: 4px 8px;
+  border: 1px solid #e2e8f0;
+  vertical-align: top;
+}
+
+tr:nth-child(even) {
+  background: #fafafa;
+}
+
+code {
+  font-family: 'JetBrains Mono', 'DejaVu Sans Mono', monospace;
+  font-size: 8pt;
+  background: #f1f5f9;
+  padding: 1px 4px;
+  border-radius: 3px;
+  color: #475569;
+}
+
+pre {
+  font-family: 'JetBrains Mono', 'DejaVu Sans Mono', monospace;
+  font-size: 7.5pt;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  padding: 10px;
+  overflow-x: auto;
+  margin: 10px 0;
+  line-height: 1.4;
+}
+
+pre code {
+  background: none;
+  padding: 0;
+  font-size: inherit;
+}
+
+blockquote {
+  border-left: 3px solid #93c5fd;
+  margin: 10px 0;
+  padding: 6px 12px;
+  background: #f0f9ff;
+  font-style: italic;
+}
+
+hr {
+  border: none;
+  border-top: 1px solid #e2e8f0;
+  margin: 16px 0;
+}
+
+strong {
+  font-weight: 600;
+  color: #1f2937;
+}
+
+em {
+  font-style: italic;
+}
+
+/* TOC styling */
+.toc {
+  background: #fafafa;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  padding: 12px 16px;
+  margin: 16px 0;
+  page-break-after: always;
+}
+
+.toc h2 {
+  margin: 0 0 10px 0;
+  font-size: 11pt;
+}
+
+.toc ul {
+  margin: 0;
+  padding-left: 16px;
+}
+
+.toc li {
+  margin-bottom: 4px;
+}
+
+.toc a {
+  color: #2563eb;
+  text-decoration: none;
+}
+
+/* Section headers with icons */
+h2::before {
+  content: '';
+  display: inline-block;
+  width: 4px;
+  height: 14px;
+  background: #2563eb;
+  margin-right: 8px;
+  border-radius: 2px;
+  vertical-align: middle;
+}
+
+/* Code blocks in tables */
+td code {
+  font-size: 7.5pt;
+}
+
+/* Links */
+a {
+  color: #2563eb;
+  text-decoration: none;
+}
+
+/* Page breaks */
+.page-break {
+  page-break-before: always;
+}
+
+/* Lists in tables */
+td ul, td ol {
+  margin: 2px 0;
+  padding-left: 14px;
+}
+
+td li {
+  margin-bottom: 1px;
+}
+</style><style>
+@import url(https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Inter:wght@300;400;500;600&display=swap);
+
+@page { size: A4; margin: 1.5cm 2cm; }
+@page:first { margin: 2cm 2cm 1.5cm 2cm; }
+
+body {
+  font-family: Inter, DejaVu Sans, sans-serif;
+  font-size: 9pt;
+  line-height: 1.5;
+  color: #2c2c2c;
+  margin: 0; padding: 0;
+}
+
+h1 {
+  font-size: 18pt; font-weight: 600;
+  color: #1a1a1a;
+  border-bottom: 2px solid #2563eb;
+  padding-bottom: 8px; margin: 0 0 20px 0;
+}
+
+h2 {
+  font-size: 13pt; font-weight: 600; color: #1e40af;
+  margin: 24px 0 8px 0;
+  border-left: 4px solid #2563eb;
+  padding-left: 8px;
+}
+
+h3 { font-size: 10.5pt; font-weight: 500; color: #374151; margin: 16px 0 6px 0; }
+h4 { font-size: 9.5pt; font-weight: 500; color: #4b5563; margin: 12px 0 4px 0; }
+
+p { margin: 0 0 8px 0; }
+ul, ol { margin: 6px 0 10px 0; padding-left: 20px; }
+li { margin-bottom: 3px; line-height: 1.4; }
+
+table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 8.5pt; }
+th { background: #f1f5f9; font-weight: 600; text-align: left; padding: 5px 8px; border: 1px solid #cbd5e1; }
+td { padding: 4px 8px; border: 1px solid #e2e8f0; vertical-align: top; }
+tr:nth-child(even) { background: #fafafa; }
+
+code { font-family: monospace; font-size: 8pt; background: #f1f5f9; padding: 1px 4px; border-radius: 3px; }
+pre { font-family: monospace; font-size: 7.5pt; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 4px; padding: 10px; margin: 10px 0; }
+pre code { background: none; padding: 0; }
+blockquote { border-left: 3px solid #93c5fd; margin: 10px 0; padding: 6px 12px; background: #f0f9ff; }
+hr { border: none; border-top: 1px solid #e2e8f0; margin: 16px 0; }
+strong { font-weight: 600; }
+a { color: #2563eb; text-decoration: none; }
+</style></head>
+<body>
+<nav id="TOC" role="doc-toc">
+<ul>
+<li><a href="#data-dictionary-shriveling-world-fluidity-rebuild"
+id="toc-data-dictionary-shriveling-world-fluidity-rebuild">Data
+Dictionary — Shriveling World Fluidity Rebuild</a>
+<ul>
+<li><a href="#webgpu-raw-native" id="toc-webgpu-raw-native">WebGPU (Raw
+/ Native)</a>
+<ul>
+<li><a href="#static-town-precompute-dataset-scoped"
+id="toc-static-town-precompute-dataset-scoped">Static Town — Precompute
+(dataset-scoped)</a></li>
+<li><a href="#edge-alpha-phase-topology-scoped"
+id="toc-edge-alpha-phase-topology-scoped">Edge-Alpha Phase
+(topology-scoped)</a></li>
+<li><a href="#annual-cone-samples-per-year-ephemeral"
+id="toc-annual-cone-samples-per-year-ephemeral">Annual Cone Samples
+(per-year, ephemeral)</a></li>
+<li><a href="#cone-links-per-year" id="toc-cone-links-per-year">Cone
+Links (per-year)</a></li>
+<li><a href="#raw-cones-pass-a-per-dispatch"
+id="toc-raw-cones-pass-a-per-dispatch">Raw Cones — Pass A
+(per-dispatch)</a></li>
+<li><a href="#cone-intersections-pass-b-per-dispatch"
+id="toc-cone-intersections-pass-b-per-dispatch">Cone Intersections —
+Pass B (per-dispatch)</a></li>
+<li><a href="#final-cones-on-demand"
+id="toc-final-cones-on-demand">Final Cones (on-demand)</a></li>
+<li><a href="#gpu-filter-phase-webgpu-only-per-year"
+id="toc-gpu-filter-phase-webgpu-only-per-year">GPU Filter Phase — WebGPU
+Only (per-year)</a></li>
+</ul></li>
+<li><a href="#webgl2-babylon-transform-feedback-fallback"
+id="toc-webgl2-babylon-transform-feedback-fallback">WebGL2 (Babylon +
+Transform Feedback fallback)</a>
+<ul>
+<li><a href="#static-town-precompute-dataset-scoped-1"
+id="toc-static-town-precompute-dataset-scoped-1">Static Town —
+Precompute (dataset-scoped)</a></li>
+<li><a href="#edge-alpha-phase-topology-scoped-1"
+id="toc-edge-alpha-phase-topology-scoped-1">Edge-Alpha Phase
+(topology-scoped)</a></li>
+<li><a href="#annual-cone-samples-per-year-ephemeral-1"
+id="toc-annual-cone-samples-per-year-ephemeral-1">Annual Cone Samples
+(per-year, ephemeral)</a></li>
+<li><a href="#cone-links-per-year-1" id="toc-cone-links-per-year-1">Cone
+Links (per-year)</a></li>
+<li><a href="#raw-cones-pass-a-per-dispatch-1"
+id="toc-raw-cones-pass-a-per-dispatch-1">Raw Cones — Pass A
+(per-dispatch)</a></li>
+<li><a href="#cone-intersections-pass-b-per-dispatch-1"
+id="toc-cone-intersections-pass-b-per-dispatch-1">Cone Intersections —
+Pass B (per-dispatch)</a></li>
+<li><a href="#final-cones-on-demand-1"
+id="toc-final-cones-on-demand-1">Final Cones (on-demand)</a></li>
+</ul></li>
+<li><a href="#cpu-oracle-reference" id="toc-cpu-oracle-reference">CPU
+Oracle (Reference)</a>
+<ul>
+<li><a href="#static-town-precompute-dataset-scoped-2"
+id="toc-static-town-precompute-dataset-scoped-2">Static Town —
+Precompute (dataset-scoped)</a></li>
+<li><a href="#edge-alpha-phase-topology-scoped-2"
+id="toc-edge-alpha-phase-topology-scoped-2">Edge-Alpha Phase
+(topology-scoped)</a></li>
+<li><a href="#annual-cone-samples-per-year-ephemeral-2"
+id="toc-annual-cone-samples-per-year-ephemeral-2">Annual Cone Samples
+(per-year, ephemeral)</a></li>
+<li><a href="#cone-links-per-year-2" id="toc-cone-links-per-year-2">Cone
+Links (per-year)</a></li>
+<li><a href="#raw-cones-cpu-reference-per-dispatch"
+id="toc-raw-cones-cpu-reference-per-dispatch">Raw Cones — CPU Reference
+(per-dispatch)</a></li>
+<li><a href="#cone-intersections-cpu-reference-per-dispatch"
+id="toc-cone-intersections-cpu-reference-per-dispatch">Cone
+Intersections — CPU Reference (per-dispatch)</a></li>
+<li><a href="#final-cones-cpu-reference-on-demand"
+id="toc-final-cones-cpu-reference-on-demand">Final Cones — CPU Reference
+(on-demand)</a></li>
+</ul></li>
+<li><a
+href="#pipeline-courbes-final-curves-kernel-existant-webgpu-webgl2"
+id="toc-pipeline-courbes-final-curves-kernel-existant-webgpu-webgl2">Pipeline
+Courbes (final-curves) — kernel existant (WebGPU + WebGL2)</a>
+<ul>
+<li><a href="#cache-annuel-des-courbes-dataset-year-scoped"
+id="toc-cache-annuel-des-courbes-dataset-year-scoped">Cache annuel des
+courbes (dataset / year-scoped)</a></li>
+<li><a href="#height-kernel-curve_height_kernel-gpu-compute-2026-09-01"
+id="toc-height-kernel-curve_height_kernel-gpu-compute-2026-09-01">Height
+Kernel (CURVE_HEIGHT_KERNEL) — GPU Compute (2026-09-01)</a></li>
+</ul></li>
+<li><a
+href="#pipeline-pays-country-ray-cast-final-countries-kernels-existants-webgpu-webgl2"
+id="toc-pipeline-pays-country-ray-cast-final-countries-kernels-existants-webgpu-webgl2">Pipeline
+Pays (country-ray-cast + final-countries) — kernels existants (WebGPU +
+WebGL2)</a>
+<ul>
+<li><a href="#country-ray-cast-tpays-gpu-natif"
+id="toc-country-ray-cast-tpays-gpu-natif">Country Ray Cast (tPays GPU
+natif)</a></li>
+<li><a href="#contour-precompute-dataset-scoped"
+id="toc-contour-precompute-dataset-scoped">Contour Precompute
+(dataset-scoped)</a></li>
+<li><a href="#final-countries-final-countries-gpu-natif"
+id="toc-final-countries-final-countries-gpu-natif">Final Countries
+(final-countries GPU natif)</a></li>
+<li><a href="#géométrie-de-rendu-pays-topology-scoped"
+id="toc-géométrie-de-rendu-pays-topology-scoped">Géométrie de rendu pays
+(topology-scoped)</a></li>
+</ul></li>
+<li><a href="#notes-de-conception" id="toc-notes-de-conception">Notes de
+conception</a></li>
+</ul></li>
+</ul>
+</nav>
+<h1 id="data-dictionary-shriveling-world-fluidity-rebuild">Data
+Dictionary — Shriveling World Fluidity Rebuild</h1>
+<p><strong>Version:</strong> 2.2 (2026-09-01) <strong>Purpose:</strong>
+Complete inventory of all data structures generated, transformed, and
+consumed across CPU Oracle, WebGL2, and WebGPU profiles. Complements
+binding manifests in <code>src/lib/compute/gpu/manifests/</code>.</p>
+<p><strong>Schéma du chaînage des données</strong> : <a
+href="data-dictionary-flow.png"><code>data-dictionary-flow.png</code></a>
+représente l’arbre des dépendances (couleurs = durée de vie : bleu =
+dataset, vert = topology, orange = per-year, jaune = per-dispatch, rose
+= on-demand, gris = sources externes). Chaque arête <code>A → B</code>
+signifie « B est constituée à partir de A ».</p>
+<p>Schémas par famille (avec tailles/sources sur chaque nœud) : <a
+href="flow-cones.png">Cones</a>, <a href="flow-courbes.png">Courbes</a>,
+<a href="flow-pays.png">Pays</a>.</p>
+<p>Chaque entrée documente désormais, en plus de l’origine / format /
+taille / consommateurs / durée de vie, deux champs de traçabilité : -
+<strong>Constituée à partir de</strong> : les données sources dont elle
+dérive. - <strong>Résumé de constitution</strong> : comment elle est
+construite depuis ses sources déclarées (enchaînement des
+transformations).</p>
+<blockquote class="pdf-blockquote">
+<p><strong>Lifetime glossary</strong> - <strong>Dataset-scoped</strong>
+: durée de vie du dataset/topologie, recalculé uniquement si la
+topologie change. - <strong>Topology-scoped</strong> : dépend de la
+topologie et d’<code>azimuthSampleCount</code>; recalculé si la
+topologie ou le sampling change. - <strong>On-demand</strong> :
+recalculé uniquement sur événement explicite (changement d’année, de
+topologie, de projection), <strong>pas</strong> au mouvement de caméra.
+- <strong>Per-dispatch</strong> : recalculé à chaque lancement de
+compute/dispatch annuel. - <strong>Per-frame</strong> : recalculé chaque
+frame (seulement ce qui est vraiment dépendant de la vue).</p>
+</blockquote>
+<hr />
+<h2 id="webgpu-raw-native">WebGPU (Raw / Native)</h2>
+<h3 id="static-town-precompute-dataset-scoped">Static Town — Precompute
+(dataset-scoped)</h3>
+<ul>
+<li><strong>cityNed2EcefMatrices</strong>
+<ul>
+<li>Origin : <code>computeStaticTownPrecomputeWithWebGpu</code></li>
+<li>Format : <code>StorageBuffer</code>
+<code>array&lt;vec4&lt;f32&gt;&gt;</code></li>
+<li>Size : <code>cityCount × 64 B</code></li>
+<li>Constitution : par ville, matrice 4×4 NED→ECEF = 16 f32 (rotation
+3×3 + translation ECEF en m). 16 × 4 B = 64 B/ville.</li>
+<li>Consumers : raw cones (Pass A/B), cone intersections, final
+cones</li>
+<li>Residency : GPU buffer</li>
+<li>Lifetime : dataset-scoped</li>
+<li>Constituée à partir de : <code>preparedDataset.cities</code>
+(longitude/latitude radians), <code>EARTH_RADIUS_METERS</code></li>
+<li>Résumé de constitution : Pour chaque ville : lon/lat -&gt; position
+ECEF, puis matrice 4x4 NED-&gt;ECEF (rotation 3x3 + translation). 16
+f32/ville.</li>
+</ul></li>
+<li><strong>overlapCandidates / overlapCandidateCounts</strong>
+<ul>
+<li>Origin : <code>createStaticTownSelectionGpuRunner.run</code></li>
+<li>Format : <code>StorageBuffer</code>
+<code>array&lt;u32&gt;</code></li>
+<li>Size : <code>cityCount × neighborLimit × 4 B</code> +
+<code>cityCount × 4 B</code></li>
+<li>Constitution : <code>overlapCandidates</code> = cityCount ×
+neighborLimit u32 (index du candidat voisin, 4 B/case) ;
+<code>overlapCandidateCounts</code> = cityCount u32 (nombre de candidats
+valides par ville, 4 B/ville).</li>
+<li>Consumers : cone intersections (Pass B)</li>
+<li>Residency : GPU buffer</li>
+<li>Lifetime : dataset-scoped</li>
+</ul></li>
+<li><strong>pairwiseTable</strong>
+<ul>
+<li>Origin : <code>runPairwiseTableWebGpu</code> /
+<code>runPairwiseTableWebGpuGpuResident</code></li>
+<li>Format : <code>GPUBuffer</code> packed <code>u32</code> pairs
+(distance + azimuthBits)</li>
+<li>Size : ne doit pas être <code>cityCount² × 8 B</code> en production;
+seules les paires utiles (villes liées par un edge ou plus proches
+voisins) sont conservées</li>
+<li>Constitution : 2 tableaux de longueur = paires utiles :
+<code>azimuthBits</code> u32 (azimuth quantifié sur AZIMUTH_CELL_COUNT,
+4 B) + <code>distanceRadians</code> f32 (distance grand-cercle en
+radians, 4 B) = 8 B/paire.</li>
+<li>Consumers : edge-alpha phase (azimuth atlas), CPU oracle
+reference</li>
+<li>Residency : GPU buffer</li>
+<li>Lifetime : dataset-scoped</li>
+<li>Constituée à partir de : <code>cityNed2EcefMatrices</code>
+(cross/dot ECEF), <code>preparedDataset</code> (paires utiles : edges +
+plus-proches-voisins)</li>
+<li>Résumé de constitution : Pour chaque paire utile : azimuth quantifie
+(<code>azimuthBits</code>) + distance grand-cercle
+(<code>distanceRadians</code>) depuis les matrices NED-&gt;ECEF. 2
+tableaux (u32 + f32).</li>
+</ul></li>
+<li><strong>curveInvariantAtlas</strong>
+<ul>
+<li>Origin : <code>computeStaticTownPrecomputeWithWebGpu</code> — points
+de contrôle GPU : kernel <code>curve-control-points</code>
+(<code>curve-control-points-runtime.ts</code>) ; assemblage atlas :
+<code>buildCurveInvariantAtlas</code></li>
+<li>Format : CPU arrays (4 arrays)</li>
+<li>Size : <code>curveCount × 76 B</code> (corrigé : le document
+indiquait 48 B, erroné)</li>
+<li>Constitution : 4 tableaux par edge courbe (hors terrestre) :
+<code>edgeOriginIndexes</code> u32 (4 B), <code>edgeDestIndexes</code>
+u32 (4 B), <code>distanceRadians</code> f32 (4 B),
+<code>curveControlPointsEcef</code> 16 f32 (A,P,Q,B en ECEF m, 64 B) =
+76 B/edge.</li>
+<li>Consumers : final cones (courbes)</li>
+<li>Residency : CPU arrays</li>
+<li>Lifetime : dataset-scoped</li>
+<li>Constituée à partir de : <code>pairwiseTable</code>
+(distanceRadians), <code>transportNetwork</code> (edges air/mer non
+terrestres), <code>cityNed2EcefMatrices</code> (positions ECEF
+vectorielles)</li>
+<li>Résumé de constitution : Filtre les edges non terrestres (même
+contrat d’ordre <code>collectCurveInvariantEdges</code>) ; pour chacun :
+origine/dest (u32), distance (f32 depuis pairwiseTable). Les 4 points de
+controle Bezier A/P/Q/B (16 f32) sont calculés <strong>sur GPU</strong>
+par le kernel <code>curve-control-points</code> puis injectés tels quels
+: A/B = colonnes de translation des matrices NED-&gt;ECEF (jamais depuis
+lon/lat), P/Q = quart et trois-quarts de la corde AB
+(<code>A+AB/4</code>, <code>A+3·AB/4</code>) reprojetés sur la sphère de
+rayon 6 371 000 m. 76 B/edge.</li>
+</ul></li>
+<li><strong>curveControlPointsEcef</strong> (sortie du kernel
+<code>curve-control-points</code> — WebGPU, dataset-scoped)
+<ul>
+<li>Origin : kernel <code>CURVE_CONTROL_POINTS</code>
+(<code>curve-control-points/webgpu.wgsl</code> +
+<code>curve-control-points-runtime.ts</code>)</li>
+<li>Format : <code>StorageBuffer</code>
+<code>array&lt;vec4&lt;f32&gt;&gt;</code> (readback →
+<code>Float32Array</code> CPU) ; remonte à la CPU et alimente
+<code>buildCurveInvariantAtlas</code> (qui ne les recalcule pas)</li>
+<li>Size : <code>edgeCount × 64 B</code> (16 f32 = [A, P, Q, B], chaque
+point = (x, y, z, w=1))</li>
+<li>Bindings WebGPU (voir <code>webgpu.manifest.ts</code>) :
+<code>city_matrices</code> (0, 4 vec4/ville col-major, translation =
+colonne 3), <code>edge_pairs</code> (1,
+<code>array&lt;vec2&lt;u32&gt;&gt;</code> interleaved (origine, dest)),
+<code>uniforms</code> (2, <code>vec4&lt;u32&gt;</code> = edgeCount,
+radiusBits, dispatchStride, unused), <code>curve_controls</code> (3,
+read_write)</li>
+<li>Consumers : <code>buildCurveInvariantAtlas</code></li>
+<li>Residency : GPU buffer → readback CPU</li>
+<li>Lifetime : dataset-scoped</li>
+<li>Constituée à partir de : <code>cityNed2EcefMatrices</code>
+(positions ECEF), <code>buildCurveControlPointEdgePairs</code> (paires
+(origine,dest) non terrestres, même ordre que l’atlas),
+<code>EARTH_RADIUS_METERS</code></li>
+<li>Résumé de constitution : Par edge (1 invocation, workgroup 64) : A =
+translation ville origine, B = translation ville dest ; Ptemp = A +
+(B−A)/4, Qtemp = A + 3(B−A)/4 ; P/Q = <code>project_to_sphere</code>
+(normaliser × rayon) ; <code>curve_controls[edgeIndex*4 + (0..3)]</code>
+= A, P, Q, B (w=1). Aucune construction great-circle
+(<code>midpointOnSphere</code> supprimé) : tout est vectoriel ECEF.</li>
+</ul></li>
+</ul>
+<h3 id="edge-alpha-phase-topology-scoped">Edge-Alpha Phase
+(topology-scoped)</h3>
+<ul>
+<li><strong>EdgeAlphaAtlas</strong>
+<ul>
+<li>Origin : <code>buildEdgeAlphaAtlas</code></li>
+<li>Format : CPU arrays</li>
+<li>Size : <code>totalEdges × 16 B + cityCount × 8 B</code></li>
+<li>Constitution : par edge, <code>records</code> = 3 u32 (dest 4 B +
+azimuthBits 4 B + yearsPacked 4 B = 12 B) +
+<code>modeDenseIndexes</code> u8 (1 B, étendu/aligné à 4 B sur GPU) = 16
+B/edge ; <code>edgePairIndexes</code> u32 (4 B/edge, index de travail
+séparé) ; <code>cityRanges</code> = cityCount × 2 u32 (offset+count, 8
+B/ville).</li>
+<li>Consumers : <code>computeEdgeAlphaPhase</code>, GPU edge-alpha
+kernels</li>
+<li>Residency : CPU arrays</li>
+<li>Lifetime : topology-scoped</li>
+<li>Constituée à partir de : <code>transportNetwork</code> (edges
+terrestres), <code>pairwiseTable</code> (azimuthBits),
+<code>timeline</code> (annees), <code>transportModes</code>
+(modeDenseIndex)</li>
+<li>Résumé de constitution : Par edge terrestre : compacte dest +
+azimuthBits + yearsPacked (u32x3), modeDenseIndex (u8), index de paire,
+et plages par ville (<code>cityRanges</code>). 16 B/edge + 8
+B/ville.</li>
+</ul></li>
+<li><strong>ModeAlphaTable</strong>
+<ul>
+<li>Origin : <code>buildModeAlphaTable</code></li>
+<li>Format : <code>StorageBuffer</code>
+<code>array&lt;f32&gt;</code></li>
+<li>Size : <code>yearCount × denseModeCount × 4 B</code></li>
+<li>Constitution : <code>table</code> f32[yearCount × denseModeCount] =
+alpha (radians) par (année, mode dense). 4 B/cellule.</li>
+<li>Consumers : edge-alpha phase, raw cones (roadAlpha fallback)</li>
+<li>Residency : GPU buffer</li>
+<li>Lifetime : topology-scoped</li>
+<li>Constituée à partir de : <code>timeline.yearlyData</code> (alpha par
+mode/annee), <code>transportModes</code> (codes -&gt; denseIndex)</li>
+<li>Résumé de constitution : Table f32[yearCount x denseModeCount] =
+alpha (radians) de chaque mode dense pour chaque annee.</li>
+</ul></li>
+<li><strong>EdgeAlphaPhaseOutput</strong>
+<ul>
+<li>Origin : <code>runEdgeAlphaPhaseWebGpu</code> /
+<code>runEdgeAlphaPhaseWebGpuFused</code></li>
+<li>Format : GPU-resident <code>phaseBuffer</code>
+(<code>vec2&lt;f32&gt;[yearCount*totalEdges]</code>) +
+<code>edgePairIndexesBuffer</code></li>
+<li>Size : <code>yearCount × totalEdges × 8 B</code> (+ indices)</li>
+<li>Constitution (borne sup) : <code>yearOffsets</code> u32[yearCount+1]
+(4 B), <code>cityRanges</code> u32[yearCount × cityCount × 2] (8
+B/ville/année), <code>edgeAzimuthRadians</code> f32[annualEdges] (4 B),
+<code>edgeAlphaRadians</code> f32[annualEdges] (4 B),
+<code>edgeDestinationCityIndexes</code> u32[annualEdges] (4 B),
+<code>edgeTransportModeCodes</code> u32[annualEdges] (4 B). Le coût réel
+par année ≃ cityCount×8 B + annualEdges×20 B (annualEdges = edges
+terrestres actifs, ≤ totalEdges).</li>
+<li>Consumers : <code>buildAnnualConeSamplesFromPhase</code>,
+<code>runFilterPhaseWebGpu</code></li>
+<li>Residency : GPU buffers</li>
+<li>Lifetime : topology-scoped (conservé tant que la topologie ne change
+pas)</li>
+<li>Constituée à partir de : <code>EdgeAlphaAtlas</code>,
+<code>ModeAlphaTable</code>, <code>timeline</code></li>
+<li>Résumé de constitution : Par annee, projette les edges terrestres
+actifs groupes par ville : azimuth (depuis records), alpha (depuis
+ModeAlphaTable), dest, mode, + <code>cityRanges</code> par (annee,
+ville). Borne sup yearCount x totalEdges x 8 B.</li>
+</ul></li>
+</ul>
+<h3 id="annual-cone-samples-per-year-ephemeral">Annual Cone Samples
+(per-year, ephemeral)</h3>
+<ul>
+<li><strong>AnnualConeSamples</strong>
+<ul>
+<li>Origin : <code>buildAnnualConeSamplesFromPhase</code></li>
+<li>Format : CPU arrays</li>
+<li>Size : <code>linkCount × 16 B + cityCount × 8 B</code> (corrigé : le
+document indiquait 20 B, la phase produit 4 tableaux de linkCount = 16
+B)</li>
+<li>Constitution : <code>cityEdgeOffsets</code> u32[cityCount] (4
+B/ville) + <code>cityEdgeCounts</code> u32[cityCount] (4 B/ville) =
+cityCount×8 B ; <code>edgeAzimuthRadians</code> f32[linkCount],
+<code>edgeAlphaRadians</code> f32[linkCount],
+<code>edgeDestinationCityIndexes</code> u32[linkCount],
+<code>edgeTransportModeCodes</code> u32[linkCount] = linkCount×16
+B.</li>
+<li>Consumers : <code>buildAnnualConeLinks</code> (CPU path only)</li>
+<li>Residency : CPU arrays</li>
+<li>Lifetime : per-year (ephemeral)</li>
+<li>Constituée à partir de : <code>EdgeAlphaPhaseOutput</code> (tranche
+d’une annee), <code>cityCount</code></li>
+<li>Résumé de constitution : Decoupe la phase d’une annee en
+echantillons par lien : az/alpha/dest/mode (4 tableaux x linkCount) +
+plages par ville (2 x cityCount). 16 B/link + 8 B/ville.</li>
+</ul></li>
+</ul>
+<h3 id="cone-links-per-year">Cone Links (per-year)</h3>
+<ul>
+<li><strong>ConeLinks</strong>
+<ul>
+<li>Origin : <code>buildAnnualConeLinks</code> (CPU) /
+<code>runFilterPhaseWebGpu</code> (GPU filter)</li>
+<li>Format : <code>StorageBuffer</code> <code>array&lt;f32&gt;</code> +
+<code>array&lt;u32&gt;</code> <strong>ou</strong>
+<code>FilterOutputBuffers</code> (3 GPU buffers)</li>
+<li>Size : <code>linkCount × 8 B + cityCount × 8 B</code></li>
+<li>Constitution : <code>links</code> = linkCount × vec2 (azimuth source
++ alpha, 8 B/link) ; <code>cityLinkRanges</code> = cityCount × 2 u32
+(offset+count, 8 B/ville). Total = linkCount×8 B + cityCount×8 B.</li>
+<li>Consumers : raw cones kernel (<code>select_cone_alpha</code>)</li>
+<li>Residency : GPU buffers</li>
+<li>Lifetime : per-year (reconstruit à chaque dispatch annuel)</li>
+<li>Constituée à partir de : <code>AnnualConeSamples</code></li>
+<li>Résumé de constitution : Reformate les echantillons en
+<code>links</code> = vec2 (azimuth, alpha) par lien (8 B/link) +
+<code>cityLinkRanges</code> = 2 u32/ville (8 B/ville).</li>
+</ul></li>
+</ul>
+<h3 id="raw-cones-pass-a-per-dispatch">Raw Cones — Pass A
+(per-dispatch)</h3>
+<ul>
+<li><strong>Raw Rim ECEF</strong>
+<ul>
+<li>Origin : raw cones kernel (<code>raw-cones/webgpu.wgsl</code>)</li>
+<li>Format : <code>GPUBuffer</code> STORAGE
+<code>array&lt;vec4&lt;f32&gt;&gt;[rayCount]</code></li>
+<li>Size : <code>rayCount × 16 B</code></li>
+<li>Constitution : 1 vec4 par rayon = position ECEF du bord de cône (x,
+y, z, w = padding/flag). 16 B/rayon.</li>
+<li>Consumers : cone intersections (Pass B)</li>
+<li>Residency : GPU buffer</li>
+<li>Lifetime : per-dispatch (éphémère au sein de fused cones)</li>
+<li>Constituée à partir de : <code>cityNed2EcefMatrices</code> (sommet +
+base NED), <code>ConeLinks</code> (alpha interpole via
+<code>select_cone_alpha</code>), <code>Raw Cones Uniforms</code>
+(coneLength, attenuation)</li>
+<li>Résumé de constitution : Par rayon (ville, azimuth) : interpolation
+de l’alpha depuis les liens, puis direction cone locale NED -&gt;
+position ECEF du bord (<code>raw_rim</code>). 1 vec4/rayon.</li>
+</ul></li>
+<li><strong>Raw Cones Uniforms</strong>
+<ul>
+<li>Origin : <code>buildConeRawUniformBlock</code></li>
+<li>Format : <code>StorageBuffer</code>
+<code>RawConeUniforms { values: vec4, cone_params: vec4 }</code> <span
+class="citation" data-cites="binding">@binding</span>(0)</li>
+<li>Size : 32 B</li>
+<li>Constitution : <code>values</code> vec4 (rayCount, cityCount,
+azimuthSampleCount, roadAlpha) + <code>cone_params</code> vec4
+(paramètres de cone). 32 B = 2×16 B.</li>
+<li>Consumers : raw cones kernel</li>
+<li>Residency : GPU buffer</li>
+<li>Lifetime : per-dispatch</li>
+<li>Constituée à partir de : parametres runtime (cityCount,
+azimuthSampleCount, roadAlpha, coneLengthMeters, attenuation, rim
+texture dims)</li>
+<li>Résumé de constitution : Bloc 2 vec4 = (totalRays, cityCount,
+azimuthSampleCount, roadAlpha) + (coneLength, attenuation, rimW,
+rimH).</li>
+</ul></li>
+</ul>
+<h3 id="cone-intersections-pass-b-per-dispatch">Cone Intersections —
+Pass B (per-dispatch)</h3>
+<ul>
+<li><strong>Fused Cones Output</strong> (xyz + tCone)
+<ul>
+<li>Origin : intersections kernel
+(<code>cone-intersections/webgpu.wgsl</code>)</li>
+<li>Format : <code>GPUBuffer</code> STORAGE
+<code>array&lt;vec4&lt;f32&gt;&gt;[rayCount]</code></li>
+<li>Size : <code>rayCount × 16 B</code></li>
+<li>Constitution : 1 vec4 par rayon = (x, y, z = position
+d’intersection, w = tCone distance normalisée). 16 B/rayon.</li>
+<li>Consumers : final cones, CPU readback</li>
+<li>Residency : GPU buffer</li>
+<li>Lifetime : per-year (ephemeral per annual dispatch)</li>
+<li>Constituée à partir de : <code>Raw Rim ECEF</code>,
+<code>cityNed2EcefMatrices</code> (sommet),
+<code>Cone Intersection Uniforms</code></li>
+<li>Résumé de constitution : Intersection des rayons cones (Pass B) :
+<code>xyz</code> = bord ECEF + <code>tCone</code> distance normalisee. 1
+vec4/rayon.</li>
+</ul></li>
+<li><strong>Cone Intersection Uniforms</strong>
+<ul>
+<li>Origin : <code>buildConeIntersectionUniformBlock</code></li>
+<li>Format : <code>StorageBuffer</code>
+<code>ConeIntersectionUniforms</code> <span class="citation"
+data-cites="binding">@binding</span>(4)</li>
+<li>Size : 32 B</li>
+<li>Constitution : vec4 (rayCount, cityCount, azimuthSampleCount, param)
++ float (padding aligné à 32 B). 32 B.</li>
+<li>Consumers : cone intersections kernel</li>
+<li>Residency : GPU buffer</li>
+<li>Lifetime : per-dispatch</li>
+<li>Constituée à partir de : parametres runtime (cityCount,
+azimuthSampleCount, neighborLimit, algorithmMode)</li>
+<li>Résumé de constitution : Bloc 2 vec4 (8 f32) : totalRays, cityCount,
+azimuthSampleCount, neighborLimit, 360, algorithmMode, pad, pad.</li>
+</ul></li>
+</ul>
+<h3 id="final-cones-on-demand">Final Cones (on-demand)</h3>
+<ul>
+<li><strong>Final Cone Geometry</strong>
+<ul>
+<li>Origin : final cones kernel</li>
+<li>Format : <code>GPUBuffer</code> STORAGE
+<code>array&lt;vec4&lt;f32&gt;&gt;</code> <span class="citation"
+data-cites="binding">@binding</span>(4)</li>
+<li>Size : <code>rayCount × 16 B</code></li>
+<li>Constitution : 1 vec4 par rayon = position projetée du cône final
+(x, y, z, w=1). 16 B/rayon. (La référence CPU émet 3 vec4/rayon = 48 B ;
+le kernel GPU natif n’émet que la position finale.)</li>
+<li>Consumers : rendering (Babylon mesh)</li>
+<li>Residency : GPU buffer</li>
+<li>Lifetime : on-demand (recalculé sur événement : changement d’année,
+topologie, projection; <strong>pas</strong> au mouvement de caméra)</li>
+<li>Constituée à partir de : <code>Fused Cones Output</code> (xyz rim +
+tCone), <code>tPays</code> (restriction mode 2/3),
+<code>cityNed2EcefMatrices</code> (sommet),
+<code>Combined Raw+Final Uniforms</code> (projection)</li>
+<li>Résumé de constitution : Calcule t_effectif (min cone/tPays selon
+restriction), position finale = sommet + dir x t, puis projection
+affichee. 1 vec4/rayon (GPU) / 3 vec4 (ref CPU).</li>
+</ul></li>
+<li><strong>Final Cone UVs</strong>
+<ul>
+<li>Origin : final cones kernel</li>
+<li>Format : <code>GPUBuffer</code> STORAGE
+<code>array&lt;f32&gt;</code> <span class="citation"
+data-cites="binding">@binding</span>(5)</li>
+<li>Size : <code>cityCount × (azimuthSampleCount+1) × 8 B</code></li>
+<li>Constitution : par (ville, échantillon azimuthal+1), vec2 (u, v) de
+coords texture ; 8 B/échantillon. Total =
+cityCount×(azimuthSampleCount+1)×8 B.</li>
+<li>Consumers : rendering (texture coords)</li>
+<li>Residency : GPU buffer</li>
+<li>Lifetime : on-demand</li>
+<li>Constituée à partir de : <code>Fused Cones Output</code> (rim ECEF
+final), <code>azimuthSampleCount</code>, <code>cityCount</code></li>
+<li>Résumé de constitution : Convertit chaque rim ECEF final en
+coordonnees UV (lon/lat -&gt; [0,1]) ; inclut l’apex par ville.
+(cityCount x (azimuthSampleCount+1)) x 2 f32.</li>
+</ul></li>
+<li><strong>tPays</strong> (country ray cast)
+<ul>
+<li>Origin : <code>dispatchTpays</code></li>
+<li>Format : <code>GPUBuffer</code> STORAGE
+<code>array&lt;f32&gt;</code> <span class="citation"
+data-cites="binding">@binding</span>(3)</li>
+<li>Size : <code>rayCount × 4 B</code></li>
+<li>Constitution : 1 f32 par rayon = distance grand-cercle minimale (m)
+au contour pays (restriction mode 2/3) ; <code>+Inf</code> hors contour.
+4 B/rayon.</li>
+<li>Consumers : final cones (restriction mode 2/3)</li>
+<li>Residency : GPU buffer</li>
+<li>Lifetime : topology-scoped (dépend des frontières de pays et
+d’<code>azimuthSampleCount</code>)</li>
+<li>Constituée à partir de : <code>cityContourIndexes</code>,
+<code>countryContourNVectorBuffer</code>,
+<code>countryContourOffsets/Sizes</code>,
+<code>azimuthSampleCount</code>, <code>cityCount</code></li>
+<li>Résumé de constitution : Par rayon (ville, azimuth), distance
+grand-cercle minimale jusqu’au contour du pays (n-vectors). +Inf hors
+contour. 1 f32/rayon.</li>
+</ul></li>
+<li><strong>Combined Raw+Final Uniforms</strong>
+<ul>
+<li>Origin : <code>buildCombinedRawFinalUniformBlock</code></li>
+<li>Format : <code>StorageBuffer</code>
+<code>CombinedRawFinalUniforms</code> <span class="citation"
+data-cites="binding">@binding</span>(0)</li>
+<li>Size : 112 B</li>
+<li>Constitution : 7 vec4 = paramètres de projection + cone (projection
+mode, percent, earthRadius, cone scale, etc.). 112 B = 7×16 B.</li>
+<li>Consumers : final cones kernel</li>
+<li>Residency : GPU buffer</li>
+<li>Lifetime : per-dispatch</li>
+<li>Constituée à partir de : parametres de projection (start/end mode,
+percent, settings), coneLength, userScale, EARTH_RADIUS</li>
+<li>Résumé de constitution : Bloc 7 vec4 (28 f32) regroupant projection
+duale + parametres cone ; consomme par final-cones.</li>
+</ul></li>
+</ul>
+<h3 id="gpu-filter-phase-webgpu-only-per-year">GPU Filter Phase — WebGPU
+Only (per-year)</h3>
+<ul>
+<li><strong>FilterOutputBuffers</strong>
+<ul>
+<li>Origin : <code>prepareFilterOutputBuffers</code></li>
+<li>Format : 3 GPU buffers (<code>terrestrialLinks</code>,
+<code>cityLinkRanges</code>, <code>counterBuffer</code>)</li>
+<li>Size : <code>linkCount*8 + cityCount*8 + 32 B</code></li>
+<li>Constitution : <code>terrestrialLinks</code> = linkCount × vec2 f32
+(8 B/link), <code>cityLinkRanges</code> = cityCount × 2 u32 (8 B/ville),
+<code>counterBuffer</code> u32 (32 B de padding/compteur).</li>
+<li>Consumers : raw cones kernel (Pass A)</li>
+<li>Residency : GPU buffers</li>
+<li>Lifetime : per-year (réutilisé entre dispatches si même
+topologie)</li>
+<li>Constituée à partir de :
+<code>AnnualConeSamples</code>/<code>ConeLinks</code> (filtrage par
+annee), <code>cityCount</code>, <code>linkCount</code></li>
+<li>Résumé de constitution : Sortie du filtre GPU =
+<code>terrestrialLinks</code> (vec2 f32/link),
+<code>cityLinkRanges</code> (2 u32/ville), <code>counterBuffer</code>
+(u32).</li>
+</ul></li>
+<li><strong>Filter Uniforms</strong>
+<ul>
+<li>Origin : <code>runFilterPhaseWebGpu</code></li>
+<li>Format : <code>GPUBuffer</code> UNIFORM
+<code>FilterUniforms</code></li>
+<li>Size : 16 B</li>
+<li>Constitution : vec4 = (année courante / yearIndex, linkCount,
+cityCount, param). 16 B.</li>
+<li>Consumers : filter kernel (3 passes)</li>
+<li>Residency : GPU buffer</li>
+<li>Lifetime : per-filter-dispatch</li>
+<li>Constituée à partir de : parametres runtime (annee courante,
+linkCount, cityCount)</li>
+<li>Résumé de constitution : 1 vec4 = (yearIndex, linkCount, cityCount,
+param).</li>
+</ul></li>
+</ul>
+<hr />
+<h2 id="webgl2-babylon-transform-feedback-fallback">WebGL2 (Babylon +
+Transform Feedback fallback)</h2>
+<h3 id="static-town-precompute-dataset-scoped-1">Static Town —
+Precompute (dataset-scoped)</h3>
+<ul>
+<li><strong>cityNed2EcefMatrices</strong>
+<ul>
+<li>Origin : <code>computeStaticTownPrecomputeWithWebGl2</code></li>
+<li>Format : <code>WebGLTexture</code> RGBA32F (cityCount×4) + readback
+CPU <code>Float32Array[cityCount*16]</code></li>
+<li>Size : <code>cityCount × 64 B</code></li>
+<li>Constitution : par ville, matrice 4×4 NED→ECEF = 16 f32 (rotation
+3×3 + translation ECEF en m). Texture RGBA32F = 4 f32/texel × cityCount
+texels = 64 B/ville.</li>
+<li>Consumers : raw cones (both passes), cone intersections, final
+cones</li>
+<li>Residency : GPU texture / CPU array</li>
+<li>Lifetime : dataset-scoped</li>
+<li>Constituée à partir de : <code>preparedDataset.cities</code>
+(longitude/latitude radians), <code>EARTH_RADIUS_METERS</code></li>
+<li>Résumé de constitution : Pour chaque ville : lon/lat -&gt; position
+ECEF, puis matrice 4x4 NED-&gt;ECEF (rotation 3x3 + translation). 16
+f32/ville.</li>
+</ul></li>
+<li><strong>overlapCandidates / overlapCandidateCounts</strong>
+<ul>
+<li>Origin : <code>runStaticTownSelectionWebGl2</code></li>
+<li>Format : <code>WebGLTexture</code> R32UI (neighborLimit×cityCount) +
+R32UI (cityCount×1) + readback CPU <code>Uint32Array</code></li>
+<li>Size : <code>cityCount × neighborLimit × 4 B</code> +
+<code>cityCount × 4 B</code></li>
+<li>Constitution : <code>overlapCandidates</code> = cityCount ×
+neighborLimit u32 (index du candidat voisin, 4 B/case, texture R32UI) ;
+<code>overlapCandidateCounts</code> = cityCount u32 (nombre de candidats
+valides par ville, 4 B/ville).</li>
+<li>Consumers : cone intersections (Pass B)</li>
+<li>Residency : GPU texture / CPU array</li>
+<li>Lifetime : dataset-scoped</li>
+</ul></li>
+<li><strong>pairwiseTable</strong>
+<ul>
+<li>Origin :
+<code>buildPairwiseTableFromMatrices(gpuMatrices, cityCount)</code>
+(ECEF cross/dot products, CPU fallback)</li>
+<li>Format : CPU arrays (<code>Uint32Array</code> +
+<code>Float32Array</code>), puis upload texture RG32F pour Pass A</li>
+<li>Size : ne doit pas être <code>cityCount² × 8 B</code> en production;
+seules les paires utiles sont conservées</li>
+<li>Constitution : 2 tableaux de longueur = paires utiles :
+<code>azimuthBits</code> u32 (4 B) + <code>distanceRadians</code> f32 (4
+B) = 8 B/paire ; uploadé en texture RG32F (1 texel = u32 + f32).</li>
+<li>Consumers : edge-alpha phase (azimuth atlas), CPU oracle
+reference</li>
+<li>Residency : CPU arrays</li>
+<li>Lifetime : dataset-scoped</li>
+<li>Constituée à partir de : <code>cityNed2EcefMatrices</code>
+(cross/dot ECEF), <code>preparedDataset</code> (paires utiles : edges +
+plus-proches-voisins)</li>
+<li>Résumé de constitution : Pour chaque paire utile : azimuth quantifie
+(<code>azimuthBits</code>) + distance grand-cercle
+(<code>distanceRadians</code>) depuis les matrices NED-&gt;ECEF. 2
+tableaux (u32 + f32).</li>
+</ul></li>
+<li><strong>curveInvariantAtlas</strong>
+<ul>
+<li>Origin : <code>computeStaticTownPrecomputeWithWebGl2</code> — points
+de contrôle GPU : kernel <code>curve-control-points</code> (transform
+feedback) ; assemblage atlas :
+<code>buildCurveInvariantAtlas</code></li>
+<li>Format : CPU arrays (4 arrays)</li>
+<li>Size : <code>curveCount × 76 B</code> (corrigé : le document
+indiquait 48 B, erroné)</li>
+<li>Constitution : 4 tableaux par edge courbe (hors terrestre) :
+<code>edgeOriginIndexes</code> u32 (4 B), <code>edgeDestIndexes</code>
+u32 (4 B), <code>distanceRadians</code> f32 (4 B),
+<code>curveControlPointsEcef</code> 16 f32 (A,P,Q,B en ECEF m, 64 B) =
+76 B/edge.</li>
+<li>Consumers : final cones (courbes)</li>
+<li>Residency : CPU arrays</li>
+<li>Lifetime : dataset-scoped</li>
+<li>Constituée à partir de : <code>pairwiseTable</code>
+(distanceRadians), <code>transportNetwork</code> (edges air/mer non
+terrestres), <code>cityNed2EcefMatrices</code> (positions ECEF
+vectorielles)</li>
+<li>Résumé de constitution : Filtre les edges non terrestres (même
+contrat d’ordre <code>collectCurveInvariantEdges</code>) ; pour chacun :
+origine/dest (u32), distance (f32 depuis pairwiseTable). Les 4 points de
+controle Bezier A/P/Q/B (16 f32) sont calculés <strong>sur GPU</strong>
+par le kernel <code>curve-control-points</code> puis injectés tels quels
+: A/B = colonnes de translation des matrices NED-&gt;ECEF (jamais depuis
+lon/lat), P/Q = quart et trois-quarts de la corde AB
+(<code>A+AB/4</code>, <code>A+3·AB/4</code>) reprojetés sur la sphère de
+rayon 6 371 000 m. 76 B/edge.</li>
+</ul></li>
+<li><strong>curveControlPointsEcef</strong> (sortie du kernel
+<code>curve-control-points</code> — WebGL2, dataset-scoped)
+<ul>
+<li>Origin : kernel <code>CURVE_CONTROL_POINTS</code>
+(<code>curve-control-points/webgl2-tf.vert</code> +
+<code>curve-control-points-runtime.ts</code>)</li>
+<li>Format : <code>TRANSFORM_FEEDBACK_BUFFER</code> (readback →
+<code>Float32Array</code> CPU) ; remonte à la CPU et alimente
+<code>buildCurveInvariantAtlas</code> (qui ne les recalcule pas)</li>
+<li>Size : <code>edgeCount × 64 B</code> (16 f32 = [A, P, Q, B], chaque
+point = (x, y, z, w=1))</li>
+<li>Bindings WebGL2 (voir <code>webgl2.manifest.ts</code>) :
+<code>u_cityMatrices</code> (<code>city_matrices_unit: 0</code>, texture
+RGBA32F width=cityCount height=4, ligne 3 = translation), attribut
+<code>a_edgePair</code> (vec2 (origine, dest) par vertex,
+<code>gl_VertexID</code> = edge), <code>u_uniforms</code> (edgeCount,
+EARTH_RADIUS_METERS, 0, 0), 4 varyings TF <code>outControlA/P/Q/B</code>
+(16 f32/vertex) ; RASTERIZER_DISCARD + triangulation POINTS</li>
+<li>Consumers : <code>buildCurveInvariantAtlas</code></li>
+<li>Residency : GPU buffer → readback CPU</li>
+<li>Lifetime : dataset-scoped</li>
+<li>Constituée à partir de : <code>cityNed2EcefMatrices</code>
+(positions ECEF), <code>buildCurveControlPointEdgePairs</code> (paires
+(origine,dest) non terrestres, même ordre que l’atlas),
+<code>EARTH_RADIUS_METERS</code></li>
+<li>Résumé de constitution : Par edge (1 vertex) : A = translation ville
+origine (texelFetch ligne 3), B = translation ville dest ; Ptemp = A +
+(B−A)/4, Qtemp = A + 3(B−A)/4 ; P/Q = <code>projectToSphere</code>
+(normaliser × rayon) ; capture TF = A, P, Q, B (w=1). Aucune
+construction great-circle (<code>midpointOnSphere</code> supprimé) :
+tout est vectoriel ECEF.</li>
+</ul></li>
+</ul>
+<h3 id="edge-alpha-phase-topology-scoped-1">Edge-Alpha Phase
+(topology-scoped)</h3>
+<ul>
+<li><strong>EdgeAlphaAtlas</strong>
+<ul>
+<li>Origin : <code>buildEdgeAlphaAtlas</code></li>
+<li>Format : CPU arrays</li>
+<li>Size : <code>totalEdges × 16 B + cityCount × 8 B</code></li>
+<li>Constitution : par edge, <code>records</code> = 3 u32 (dest 4 B +
+azimuthBits 4 B + yearsPacked 4 B = 12 B) +
+<code>modeDenseIndexes</code> u8 (1 B, étendu/aligné à 4 B sur GPU) = 16
+B/edge ; <code>edgePairIndexes</code> u32 (4 B/edge) ;
+<code>cityRanges</code> = cityCount × 2 u32 (offset+count, 8
+B/ville).</li>
+<li>Consumers : <code>computeEdgeAlphaPhase</code>, GPU edge-alpha
+kernels</li>
+<li>Residency : CPU arrays</li>
+<li>Lifetime : topology-scoped</li>
+<li>Constituée à partir de : <code>transportNetwork</code> (edges
+terrestres), <code>pairwiseTable</code> (azimuthBits),
+<code>timeline</code> (annees), <code>transportModes</code>
+(modeDenseIndex)</li>
+<li>Résumé de constitution : Par edge terrestre : compacte dest +
+azimuthBits + yearsPacked (u32x3), modeDenseIndex (u8), index de paire,
+et plages par ville (<code>cityRanges</code>). 16 B/edge + 8
+B/ville.</li>
+</ul></li>
+<li><strong>ModeAlphaTable</strong>
+<ul>
+<li>Origin : <code>buildModeAlphaTable</code></li>
+<li>Format : <code>WebGLTexture</code> R32F
+(denseModeCount×yearCount)</li>
+<li>Size : <code>yearCount × denseModeCount × 4 B</code></li>
+<li>Constitution : texture R32F = alpha (radians) par (année, mode
+dense), 1 f32/texel = 4 B/cellule.</li>
+<li>Consumers : edge-alpha phase, raw cones (roadAlpha fallback)</li>
+<li>Residency : GPU texture</li>
+<li>Lifetime : topology-scoped</li>
+<li>Constituée à partir de : <code>timeline.yearlyData</code> (alpha par
+mode/annee), <code>transportModes</code> (codes -&gt; denseIndex)</li>
+<li>Résumé de constitution : Table f32[yearCount x denseModeCount] =
+alpha (radians) de chaque mode dense pour chaque annee.</li>
+</ul></li>
+<li><strong>EdgeAlphaPhaseOutput</strong>
+<ul>
+<li>Origin : <code>computeEdgeAlphaPhase</code> (CPU) /
+<code>runEdgeAlphaPhaseWebGl2</code> (TF + readback)</li>
+<li>Format : CPU arrays (6 arrays) après readback TF</li>
+<li>Size : <code>yearCount × totalEdges × 8 B</code> (+ indices)</li>
+<li>Constitution (borne sup) : <code>yearOffsets</code> u32[yearCount+1]
+(4 B), <code>cityRanges</code> u32[yearCount × cityCount × 2] (8
+B/ville/année), <code>edgeAzimuthRadians</code> f32[annualEdges] (4 B),
+<code>edgeAlphaRadians</code> f32[annualEdges] (4 B),
+<code>edgeDestinationCityIndexes</code> u32[annualEdges] (4 B),
+<code>edgeTransportModeCodes</code> u32[annualEdges] (4 B). Coût réel ≃
+cityCount×8 B + annualEdges×20 B par année.</li>
+<li>Consumers : <code>buildAnnualConeSamplesFromPhase</code>,
+<code>runFilterPhaseWebGl2</code></li>
+<li>Residency : CPU arrays</li>
+<li>Lifetime : topology-scoped</li>
+<li>Constituée à partir de : <code>EdgeAlphaAtlas</code>,
+<code>ModeAlphaTable</code>, <code>timeline</code></li>
+<li>Résumé de constitution : Par annee, projette les edges terrestres
+actifs groupes par ville : azimuth (depuis records), alpha (depuis
+ModeAlphaTable), dest, mode, + <code>cityRanges</code> par (annee,
+ville). Borne sup yearCount x totalEdges x 8 B.</li>
+</ul></li>
+</ul>
+<h3 id="annual-cone-samples-per-year-ephemeral-1">Annual Cone Samples
+(per-year, ephemeral)</h3>
+<ul>
+<li><strong>AnnualConeSamples</strong>
+<ul>
+<li>Origin : <code>buildAnnualConeSamplesFromPhase</code></li>
+<li>Format : CPU arrays</li>
+<li>Size : <code>linkCount × 16 B + cityCount × 8 B</code> (corrigé : le
+document indiquait 20 B, la phase produit 4 tableaux de linkCount = 16
+B)</li>
+<li>Constitution : <code>cityEdgeOffsets</code> u32[cityCount] (4
+B/ville) + <code>cityEdgeCounts</code> u32[cityCount] (4 B/ville) =
+cityCount×8 B ; <code>edgeAzimuthRadians</code> f32[linkCount],
+<code>edgeAlphaRadians</code> f32[linkCount],
+<code>edgeDestinationCityIndexes</code> u32[linkCount],
+<code>edgeTransportModeCodes</code> u32[linkCount] = linkCount×16
+B.</li>
+<li>Consumers : <code>buildAnnualConeLinks</code> (CPU path only)</li>
+<li>Residency : CPU arrays</li>
+<li>Lifetime : per-year (ephemeral)</li>
+<li>Constituée à partir de : <code>EdgeAlphaPhaseOutput</code> (tranche
+d’une annee), <code>cityCount</code></li>
+<li>Résumé de constitution : Decoupe la phase d’une annee en
+echantillons par lien : az/alpha/dest/mode (4 tableaux x linkCount) +
+plages par ville (2 x cityCount). 16 B/link + 8 B/ville.</li>
+</ul></li>
+</ul>
+<h3 id="cone-links-per-year-1">Cone Links (per-year)</h3>
+<ul>
+<li><strong>ConeLinks</strong>
+<ul>
+<li>Origin : <code>buildAnnualConeLinks</code> (CPU) /
+<code>runFilterPhaseWebGl2</code> (GPU filter)</li>
+<li>Format : <code>WebGLTexture</code> RG32F (linkCount×1) +
+<code>WebGLTexture</code> RG32UI (cityCount×1)</li>
+<li>Size : <code>linkCount × 8 B + cityCount × 8 B</code></li>
+<li>Constitution : texture RG32F = linkCount × vec2 (azimuth source +
+alpha, 8 B/link) ; texture RG32UI = cityCount × 2 u32 (offset+count, 8
+B/ville).</li>
+<li>Consumers : raw cones kernel (<code>select_cone_alpha</code>)</li>
+<li>Residency : GPU textures</li>
+<li>Lifetime : per-year (reconstruit à chaque dispatch annuel)</li>
+<li>Constituée à partir de : <code>AnnualConeSamples</code></li>
+<li>Résumé de constitution : Reformate les echantillons en
+<code>links</code> = vec2 (azimuth, alpha) par lien (8 B/link) +
+<code>cityLinkRanges</code> = 2 u32/ville (8 B/ville).</li>
+</ul></li>
+</ul>
+<h3 id="raw-cones-pass-a-per-dispatch-1">Raw Cones — Pass A
+(per-dispatch)</h3>
+<ul>
+<li><strong>Raw Rim ECEF</strong>
+<ul>
+<li>Origin : raw cones kernel
+(<code>raw-cones/webgl2-tf.vert</code>)</li>
+<li>Format : <code>WebGLTexture</code> RGBA32F (azimuthSampleCount ×
+cityCount) via PIXEL_UNPACK_BUFFER from TF</li>
+<li>Size : <code>rayCount × 16 B</code></li>
+<li>Constitution : 1 vec4 par rayon = position ECEF du bord de cône (x,
+y, z, w = padding/flag) ; texture RGBA32F = 4 f32/texel. 16
+B/rayon.</li>
+<li>Consumers : cone intersections (Pass B)</li>
+<li>Residency : GPU texture</li>
+<li>Lifetime : per-dispatch (éphémère au sein de fused cones)</li>
+<li>Constituée à partir de : <code>cityNed2EcefMatrices</code> (sommet +
+base NED), <code>ConeLinks</code> (alpha interpole via
+<code>select_cone_alpha</code>), <code>Raw Cones Uniforms</code>
+(coneLength, attenuation)</li>
+<li>Résumé de constitution : Par rayon (ville, azimuth) : interpolation
+de l’alpha depuis les liens, puis direction cone locale NED -&gt;
+position ECEF du bord (<code>raw_rim</code>). 1 vec4/rayon.</li>
+</ul></li>
+<li><strong>Raw Cones Uniforms</strong>
+<ul>
+<li>Origin : <code>buildConeRawUniformBlock</code></li>
+<li>Format : 2× <code>uniform vec4</code></li>
+<li>Size : 32 B</li>
+<li>Constitution : <code>values</code> vec4 (rayCount, cityCount,
+azimuthSampleCount, roadAlpha) + <code>cone_params</code> vec4
+(paramètres de cone). 32 B = 2×16 B.</li>
+<li>Consumers : raw cones kernel</li>
+<li>Residency : GPU uniform</li>
+<li>Lifetime : per-dispatch</li>
+<li>Constituée à partir de : parametres runtime (cityCount,
+azimuthSampleCount, roadAlpha, coneLengthMeters, attenuation, rim
+texture dims)</li>
+<li>Résumé de constitution : Bloc 2 vec4 = (totalRays, cityCount,
+azimuthSampleCount, roadAlpha) + (coneLength, attenuation, rimW,
+rimH).</li>
+</ul></li>
+</ul>
+<h3 id="cone-intersections-pass-b-per-dispatch-1">Cone Intersections —
+Pass B (per-dispatch)</h3>
+<ul>
+<li><strong>Fused Cones Output</strong> (xyz + tCone)
+<ul>
+<li>Origin : intersections kernel
+(<code>cone-intersections/webgl2-tf.vert</code>)</li>
+<li>Format : <code>WebGLTexture</code> RGBA32F (padded) via
+PIXEL_UNPACK_BUFFER from TF</li>
+<li>Size : <code>rayCount × 16 B</code></li>
+<li>Constitution : 1 vec4 par rayon = (x, y, z = position
+d’intersection, w = tCone distance normalisée) ; texture RGBA32F = 4
+f32/texel. 16 B/rayon.</li>
+<li>Consumers : final cones, CPU readback</li>
+<li>Residency : GPU texture</li>
+<li>Lifetime : per-year (ephemeral per annual dispatch)</li>
+<li>Constituée à partir de : <code>Raw Rim ECEF</code>,
+<code>cityNed2EcefMatrices</code> (sommet),
+<code>Cone Intersection Uniforms</code></li>
+<li>Résumé de constitution : Intersection des rayons cones (Pass B) :
+<code>xyz</code> = bord ECEF + <code>tCone</code> distance normalisee. 1
+vec4/rayon.</li>
+</ul></li>
+<li><strong>Cone Intersection Uniforms</strong>
+<ul>
+<li>Origin : <code>buildConeIntersectionUniformBlock</code></li>
+<li>Format : <code>uniform vec4</code> + <code>uniform float</code></li>
+<li>Size : 32 B</li>
+<li>Constitution : vec4 (rayCount, cityCount, azimuthSampleCount, param)
++ float (padding aligné à 32 B). 32 B.</li>
+<li>Consumers : cone intersections kernel</li>
+<li>Residency : GPU uniform</li>
+<li>Lifetime : per-dispatch</li>
+<li>Constituée à partir de : parametres runtime (cityCount,
+azimuthSampleCount, neighborLimit, algorithmMode)</li>
+<li>Résumé de constitution : Bloc 2 vec4 (8 f32) : totalRays, cityCount,
+azimuthSampleCount, neighborLimit, 360, algorithmMode, pad, pad.</li>
+</ul></li>
+</ul>
+<h3 id="final-cones-on-demand-1">Final Cones (on-demand)</h3>
+<ul>
+<li><strong>Final Cone Geometry</strong>
+<ul>
+<li>Origin : final cones kernel</li>
+<li>Format : TF output buffer → <code>WebGLDataBuffer</code></li>
+<li>Size : <code>rayCount × 16 B</code></li>
+<li>Constitution : 1 vec4 par rayon = position projetée du cône final
+(x, y, z, w=1). 16 B/rayon. (La référence CPU émet 3 vec4/rayon = 48 B ;
+le kernel WebGL2/TF n’émet que la position finale.)</li>
+<li>Consumers : rendering (Babylon mesh)</li>
+<li>Residency : CPU array / GPU buffer</li>
+<li>Lifetime : on-demand (recalculé sur événement : changement d’année,
+topologie, projection; <strong>pas</strong> au mouvement de caméra)</li>
+<li>Constituée à partir de : <code>Fused Cones Output</code> (xyz rim +
+tCone), <code>tPays</code> (restriction mode 2/3),
+<code>cityNed2EcefMatrices</code> (sommet),
+<code>Combined Raw+Final Uniforms</code> (projection)</li>
+<li>Résumé de constitution : Calcule t_effectif (min cone/tPays selon
+restriction), position finale = sommet + dir x t, puis projection
+affichee. 1 vec4/rayon (GPU) / 3 vec4 (ref CPU).</li>
+</ul></li>
+<li><strong>Final Cone UVs</strong>
+<ul>
+<li>Origin : final cones kernel</li>
+<li>Format : TF output buffer → <code>WebGLDataBuffer</code></li>
+<li>Size : <code>cityCount × (azimuthSampleCount+1) × 8 B</code></li>
+<li>Constitution : par (ville, échantillon azimuthal+1), vec2 (u, v) de
+coords texture ; 8 B/échantillon. Total =
+cityCount×(azimuthSampleCount+1)×8 B.</li>
+<li>Consumers : rendering (texture coords)</li>
+<li>Residency : CPU array / GPU buffer</li>
+<li>Lifetime : on-demand</li>
+<li>Constituée à partir de : <code>Fused Cones Output</code> (rim ECEF
+final), <code>azimuthSampleCount</code>, <code>cityCount</code></li>
+<li>Résumé de constitution : Convertit chaque rim ECEF final en
+coordonnees UV (lon/lat -&gt; [0,1]) ; inclut l’apex par ville.
+(cityCount x (azimuthSampleCount+1)) x 2 f32.</li>
+</ul></li>
+<li><strong>tPays</strong> (country ray cast)
+<ul>
+<li>Origin : <code>dispatchTpays</code></li>
+<li>Format : <code>WebGLTexture</code> R32F (azimuthSampleCount ×
+cityCount)</li>
+<li>Size : <code>rayCount × 4 B</code></li>
+<li>Constitution : 1 f32 par rayon = distance grand-cercle minimale (m)
+au contour pays (restriction mode 2/3) ; <code>+Inf</code> hors contour.
+Texture R32F = 1 f32/texel. 4 B/rayon.</li>
+<li>Consumers : final cones (restriction mode 2/3)</li>
+<li>Residency : GPU texture</li>
+<li>Lifetime : topology-scoped (dépend des frontières de pays et
+d’<code>azimuthSampleCount</code>)</li>
+<li>Constituée à partir de : <code>cityContourIndexes</code>,
+<code>countryContourNVectorBuffer</code>,
+<code>countryContourOffsets/Sizes</code>,
+<code>azimuthSampleCount</code>, <code>cityCount</code></li>
+<li>Résumé de constitution : Par rayon (ville, azimuth), distance
+grand-cercle minimale jusqu’au contour du pays (n-vectors). +Inf hors
+contour. 1 f32/rayon.</li>
+</ul></li>
+<li><strong>Combined Raw+Final Uniforms</strong>
+<ul>
+<li>Origin : <code>buildCombinedRawFinalUniformBlock</code></li>
+<li>Format : 7× <code>uniform vec4</code></li>
+<li>Size : 112 B</li>
+<li>Constitution : 7 vec4 = paramètres de projection + cone (projection
+mode, percent, earthRadius, cone scale, etc.). 112 B = 7×16 B.</li>
+<li>Consumers : final cones kernel</li>
+<li>Residency : GPU uniform</li>
+<li>Lifetime : per-dispatch</li>
+<li>Constituée à partir de : parametres de projection (start/end mode,
+percent, settings), coneLength, userScale, EARTH_RADIUS</li>
+<li>Résumé de constitution : Bloc 7 vec4 (28 f32) regroupant projection
+duale + parametres cone ; consomme par final-cones.</li>
+</ul></li>
+</ul>
+<hr />
+<h2 id="cpu-oracle-reference">CPU Oracle (Reference)</h2>
+<h3 id="static-town-precompute-dataset-scoped-2">Static Town —
+Precompute (dataset-scoped)</h3>
+<ul>
+<li><strong>cityNed2EcefMatrices</strong>
+<ul>
+<li>Origin : <code>computeStaticTownPrecomputeWithWebGl2</code> readback
+/ <code>computeStaticTownPrecomputeWebGpu</code> readback</li>
+<li>Format : <code>Float32Array[cityCount*16]</code></li>
+<li>Size : <code>cityCount × 64 B</code></li>
+<li>Constitution : par ville, matrice 4×4 NED→ECEF = 16 f32 (rotation
+3×3 + translation ECEF en m). 16 × 4 B = 64 B/ville.</li>
+<li>Consumers : <code>assembleStaticTownPrecompute</code>,
+<code>buildNeighborCandidateDataFromMatrices</code></li>
+<li>Residency : CPU array</li>
+<li>Lifetime : dataset-scoped</li>
+<li>Constituée à partir de : <code>preparedDataset.cities</code>
+(longitude/latitude radians), <code>EARTH_RADIUS_METERS</code></li>
+<li>Résumé de constitution : Pour chaque ville : lon/lat -&gt; position
+ECEF, puis matrice 4x4 NED-&gt;ECEF (rotation 3x3 + translation). 16
+f32/ville.</li>
+</ul></li>
+<li><strong>overlapCandidates / overlapCandidateCounts</strong>
+<ul>
+<li>Origin : <code>assembleStaticTownPrecompute</code></li>
+<li>Format : <code>Uint32Array[cityCount*neighborLimit]</code> +
+<code>Uint32Array[cityCount]</code></li>
+<li>Size : <code>cityCount × neighborLimit × 4 B</code> +
+<code>cityCount × 4 B</code></li>
+<li>Constitution : <code>overlapCandidates</code> = cityCount ×
+neighborLimit u32 (index du candidat voisin, 4 B/case) ;
+<code>overlapCandidateCounts</code> = cityCount u32 (nombre de candidats
+valides par ville, 4 B/ville).</li>
+<li>Consumers : parity comparison, topology analysis</li>
+<li>Residency : CPU arrays</li>
+<li>Lifetime : dataset-scoped</li>
+</ul></li>
+<li><strong>pairwiseTable</strong>
+<ul>
+<li>Origin :
+<code>buildPairwiseTableFromMatrices(cityNed2EcefMatrices, cityCount)</code></li>
+<li>Format :
+<code>{ azimuthBits: Uint32Array, distanceRadians: Float32Array }</code></li>
+<li>Size : ne doit pas être <code>cityCount² × 8 B</code> en production;
+seules les paires utiles sont conservées</li>
+<li>Constitution : 2 tableaux de longueur = paires utiles :
+<code>azimuthBits</code> u32 (4 B) + <code>distanceRadians</code> f32 (4
+B) = 8 B/paire.</li>
+<li>Consumers : CPU oracle reference, edge-alpha phase (azimuth
+atlas)</li>
+<li>Residency : CPU arrays</li>
+<li>Lifetime : dataset-scoped</li>
+<li>Constituée à partir de : <code>cityNed2EcefMatrices</code>
+(cross/dot ECEF), <code>preparedDataset</code> (paires utiles : edges +
+plus-proches-voisins)</li>
+<li>Résumé de constitution : Pour chaque paire utile : azimuth quantifie
+(<code>azimuthBits</code>) + distance grand-cercle
+(<code>distanceRadians</code>) depuis les matrices NED-&gt;ECEF. 2
+tableaux (u32 + f32).</li>
+</ul></li>
+<li><strong>curveInvariantAtlas</strong>
+<ul>
+<li>Origin : <code>buildCurveInvariantAtlas</code> (fallback CPU,
+identique au kernel GPU — utilisé par l’oracle/tests)</li>
+<li>Format : CPU arrays (4 arrays)</li>
+<li>Size : <code>curveCount × 76 B</code> (corrigé : le document
+indiquait 48 B, erroné)</li>
+<li>Constitution : 4 tableaux par edge courbe (hors terrestre) :
+<code>edgeOriginIndexes</code> u32 (4 B), <code>edgeDestIndexes</code>
+u32 (4 B), <code>distanceRadians</code> f32 (4 B),
+<code>curveControlPointsEcef</code> 16 f32 (A,P,Q,B en ECEF m, 64 B) =
+76 B/edge.</li>
+<li>Consumers : final cones (courbes)</li>
+<li>Residency : CPU arrays</li>
+<li>Lifetime : dataset-scoped</li>
+<li>Constituée à partir de : <code>pairwiseTable</code>
+(distanceRadians), <code>transportNetwork</code> (edges air/mer non
+terrestres), <code>cityNed2EcefMatrices</code> (positions ECEF
+vectorielles)</li>
+<li>Résumé de constitution : Filtre les edges non terrestres ; pour
+chacun : origine/dest (u32), distance (f32 depuis pairwiseTable), et 4
+points de controle Bezier A/P/Q/B en ECEF (16 f32,
+<code>buildCurveControlPointsEcef</code>) : A/B = colonnes de
+translation des matrices NED-&gt;ECEF
+(<code>readCityPositionEcef</code>, jamais lon/lat), P/Q = quart et
+trois-quarts de la corde AB reprojetés sur la sphère (rayon 6 371 000
+m). 76 B/edge.</li>
+</ul></li>
+</ul>
+<h3 id="edge-alpha-phase-topology-scoped-2">Edge-Alpha Phase
+(topology-scoped)</h3>
+<ul>
+<li><strong>EdgeAlphaAtlas</strong>
+<ul>
+<li>Origin : <code>buildEdgeAlphaAtlas</code></li>
+<li>Format : CPU arrays</li>
+<li>Size : <code>totalEdges × 16 B + cityCount × 8 B</code></li>
+<li>Constitution : par edge, <code>records</code> = 3 u32 (dest 4 B +
+azimuthBits 4 B + yearsPacked 4 B = 12 B) +
+<code>modeDenseIndexes</code> u8 (1 B, étendu/aligné à 4 B sur GPU) = 16
+B/edge ; <code>edgePairIndexes</code> u32 (4 B/edge) ;
+<code>cityRanges</code> = cityCount × 2 u32 (offset+count, 8
+B/ville).</li>
+<li>Consumers : <code>computeEdgeAlphaPhase</code></li>
+<li>Residency : CPU arrays</li>
+<li>Lifetime : topology-scoped</li>
+<li>Constituée à partir de : <code>transportNetwork</code> (edges
+terrestres), <code>pairwiseTable</code> (azimuthBits),
+<code>timeline</code> (annees), <code>transportModes</code>
+(modeDenseIndex)</li>
+<li>Résumé de constitution : Par edge terrestre : compacte dest +
+azimuthBits + yearsPacked (u32x3), modeDenseIndex (u8), index de paire,
+et plages par ville (<code>cityRanges</code>). 16 B/edge + 8
+B/ville.</li>
+</ul></li>
+<li><strong>ModeAlphaTable</strong>
+<ul>
+<li>Origin : <code>buildModeAlphaTable</code></li>
+<li>Format : <code>Float32Array[yearCount*denseModeCount]</code></li>
+<li>Size : <code>yearCount × denseModeCount × 4 B</code></li>
+<li>Constitution : <code>table</code> f32[yearCount × denseModeCount] =
+alpha (radians) par (année, mode dense). 4 B/cellule.</li>
+<li>Consumers : edge-alpha phase</li>
+<li>Residency : CPU array</li>
+<li>Lifetime : topology-scoped</li>
+<li>Constituée à partir de : <code>timeline.yearlyData</code> (alpha par
+mode/annee), <code>transportModes</code> (codes -&gt; denseIndex)</li>
+<li>Résumé de constitution : Table f32[yearCount x denseModeCount] =
+alpha (radians) de chaque mode dense pour chaque annee.</li>
+</ul></li>
+<li><strong>EdgeAlphaPhaseOutput</strong>
+<ul>
+<li>Origin : <code>computeEdgeAlphaPhase</code> (CPU)</li>
+<li>Format : 6 CPU arrays (<code>yearOffsets</code>,
+<code>cityRanges</code>, <code>edgeAzimuthRadians</code>,
+<code>edgeAlphaRadians</code>, <code>edgeDestinationCityIndexes</code>,
+<code>edgeTransportModeCodes</code>)</li>
+<li>Size : <code>yearCount × totalEdges × 8 B</code> (+ indices)</li>
+<li>Constitution (borne sup) : <code>yearOffsets</code> u32[yearCount+1]
+(4 B), <code>cityRanges</code> u32[yearCount × cityCount × 2] (8
+B/ville/année), <code>edgeAzimuthRadians</code> f32[annualEdges] (4 B),
+<code>edgeAlphaRadians</code> f32[annualEdges] (4 B),
+<code>edgeDestinationCityIndexes</code> u32[annualEdges] (4 B),
+<code>edgeTransportModeCodes</code> u32[annualEdges] (4 B). Coût réel ≃
+cityCount×8 B + annualEdges×20 B par année.</li>
+<li>Consumers : <code>buildAnnualConeSamplesFromPhase</code></li>
+<li>Residency : CPU arrays</li>
+<li>Lifetime : topology-scoped</li>
+<li>Constituée à partir de : <code>EdgeAlphaAtlas</code>,
+<code>ModeAlphaTable</code>, <code>timeline</code></li>
+<li>Résumé de constitution : Par annee, projette les edges terrestres
+actifs groupes par ville : azimuth (depuis records), alpha (depuis
+ModeAlphaTable), dest, mode, + <code>cityRanges</code> par (annee,
+ville). Borne sup yearCount x totalEdges x 8 B.</li>
+</ul></li>
+</ul>
+<h3 id="annual-cone-samples-per-year-ephemeral-2">Annual Cone Samples
+(per-year, ephemeral)</h3>
+<ul>
+<li><strong>AnnualConeSamples</strong>
+<ul>
+<li>Origin : <code>buildAnnualConeSamplesFromPhase</code></li>
+<li>Format : CPU arrays</li>
+<li>Size : <code>linkCount × 16 B + cityCount × 8 B</code> (corrigé : le
+document indiquait 20 B, la phase produit 4 tableaux de linkCount = 16
+B)</li>
+<li>Constitution : <code>cityEdgeOffsets</code> u32[cityCount] (4
+B/ville) + <code>cityEdgeCounts</code> u32[cityCount] (4 B/ville) =
+cityCount×8 B ; <code>edgeAzimuthRadians</code> f32[linkCount],
+<code>edgeAlphaRadians</code> f32[linkCount],
+<code>edgeDestinationCityIndexes</code> u32[linkCount],
+<code>edgeTransportModeCodes</code> u32[linkCount] = linkCount×16
+B.</li>
+<li>Consumers : <code>buildAnnualConeLinks</code> (CPU path only)</li>
+<li>Residency : CPU arrays</li>
+<li>Lifetime : per-year (ephemeral)</li>
+<li>Constituée à partir de : <code>EdgeAlphaPhaseOutput</code> (tranche
+d’une annee), <code>cityCount</code></li>
+<li>Résumé de constitution : Decoupe la phase d’une annee en
+echantillons par lien : az/alpha/dest/mode (4 tableaux x linkCount) +
+plages par ville (2 x cityCount). 16 B/link + 8 B/ville.</li>
+</ul></li>
+</ul>
+<h3 id="cone-links-per-year-2">Cone Links (per-year)</h3>
+<ul>
+<li><strong>ConeLinks</strong>
+<ul>
+<li>Origin : <code>buildAnnualConeLinks</code> (CPU)</li>
+<li>Format : <code>Float32Array[linkCount*2]</code> +
+<code>Uint32Array[cityCount*2]</code></li>
+<li>Size : <code>linkCount × 8 B + cityCount × 8 B</code></li>
+<li>Constitution : <code>links</code> = linkCount × vec2 (azimuth source
++ alpha, 8 B/link) ; <code>cityLinkRanges</code> = cityCount × 2 u32
+(offset+count, 8 B/ville).</li>
+<li>Consumers : raw cones kernel (CPU path)</li>
+<li>Residency : CPU arrays</li>
+<li>Lifetime : per-year</li>
+<li>Constituée à partir de : <code>AnnualConeSamples</code></li>
+<li>Résumé de constitution : Reformate les echantillons en
+<code>links</code> = vec2 (azimuth, alpha) par lien (8 B/link) +
+<code>cityLinkRanges</code> = 2 u32/ville (8 B/ville).</li>
+</ul></li>
+</ul>
+<h3 id="raw-cones-cpu-reference-per-dispatch">Raw Cones — CPU Reference
+(per-dispatch)</h3>
+<ul>
+<li><strong>Raw Rim ECEF</strong>
+<ul>
+<li>Origin : CPU reference implementation</li>
+<li>Format : <code>Float32Array[rayCount*4]</code></li>
+<li>Size : <code>rayCount × 16 B</code></li>
+<li>Constitution : 1 vec4 par rayon = position ECEF du bord de cône (x,
+y, z, w = padding/flag). 4 f32/rayon = 16 B.</li>
+<li>Consumers : cone intersections (CPU reference), final cones (CPU
+reference)</li>
+<li>Residency : CPU array</li>
+<li>Lifetime : per-dispatch</li>
+<li>Constituée à partir de : <code>cityNed2EcefMatrices</code> (sommet +
+base NED), <code>ConeLinks</code> (alpha interpole via
+<code>select_cone_alpha</code>), <code>Raw Cones Uniforms</code>
+(coneLength, attenuation)</li>
+<li>Résumé de constitution : Par rayon (ville, azimuth) : interpolation
+de l’alpha depuis les liens, puis direction cone locale NED -&gt;
+position ECEF du bord (<code>raw_rim</code>). 1 vec4/rayon.</li>
+</ul></li>
+</ul>
+<h3 id="cone-intersections-cpu-reference-per-dispatch">Cone
+Intersections — CPU Reference (per-dispatch)</h3>
+<ul>
+<li><strong>Fused Cones Output</strong> (xyz + tCone)
+<ul>
+<li>Origin : CPU reference implementation</li>
+<li>Format : <code>Float32Array[rayCount*4]</code></li>
+<li>Size : <code>rayCount × 16 B</code></li>
+<li>Constitution : 1 vec4 par rayon = (x, y, z = position
+d’intersection, w = tCone distance normalisée). 4 f32/rayon = 16 B.</li>
+<li>Consumers : final cones (CPU reference), parity comparison</li>
+<li>Residency : CPU array</li>
+<li>Lifetime : per-year (ephemeral per annual dispatch)</li>
+<li>Constituée à partir de : <code>Raw Rim ECEF</code>,
+<code>cityNed2EcefMatrices</code> (sommet),
+<code>Cone Intersection Uniforms</code></li>
+<li>Résumé de constitution : Intersection des rayons cones (Pass B) :
+<code>xyz</code> = bord ECEF + <code>tCone</code> distance normalisee. 1
+vec4/rayon.</li>
+</ul></li>
+</ul>
+<h3 id="final-cones-cpu-reference-on-demand">Final Cones — CPU Reference
+(on-demand)</h3>
+<ul>
+<li><strong>Final Cone Geometry</strong>
+<ul>
+<li>Origin : CPU reference implementation</li>
+<li>Format : <code>Float32Array[rayCount*3*4]</code></li>
+<li>Size : <code>rayCount × 48 B</code></li>
+<li>Constitution : rayCount × 3 vec4 = sommets du cône final projeté
+(position xyz+pad, normale, paramètre). 48 B/rayon.</li>
+<li>Consumers : rendering (Babylon mesh, CPU fallback)</li>
+<li>Residency : CPU array</li>
+<li>Lifetime : on-demand (recalculé sur événement; pas au mouvement de
+caméra)</li>
+<li>Constituée à partir de : <code>Fused Cones Output</code> (xyz rim +
+tCone), <code>tPays</code> (restriction mode 2/3),
+<code>cityNed2EcefMatrices</code> (sommet),
+<code>Combined Raw+Final Uniforms</code> (projection)</li>
+<li>Résumé de constitution : Calcule t_effectif (min cone/tPays selon
+restriction), position finale = sommet + dir x t, puis projection
+affichee. 1 vec4/rayon (GPU) / 3 vec4 (ref CPU).</li>
+</ul></li>
+<li><strong>Final Cone UVs</strong>
+<ul>
+<li>Origin : CPU reference implementation</li>
+<li>Format :
+<code>Float32Array[cityCount*(azimuthSampleCount+1)*2]</code></li>
+<li>Size : <code>cityCount × (azimuthSampleCount+1) × 8 B</code></li>
+<li>Constitution : par (ville, échantillon azimuthal+1), vec2 (u, v) de
+coords texture ; 8 B/échantillon.</li>
+<li>Consumers : rendering (texture coords)</li>
+<li>Residency : CPU array</li>
+<li>Lifetime : on-demand</li>
+<li>Constituée à partir de : <code>Fused Cones Output</code> (rim ECEF
+final), <code>azimuthSampleCount</code>, <code>cityCount</code></li>
+<li>Résumé de constitution : Convertit chaque rim ECEF final en
+coordonnees UV (lon/lat -&gt; [0,1]) ; inclut l’apex par ville.
+(cityCount x (azimuthSampleCount+1)) x 2 f32.</li>
+</ul></li>
+<li><strong>tPays</strong>
+<ul>
+<li>Origin : <code>dispatchTpays</code> (CPU fallback)</li>
+<li>Format : <code>Float32Array[rayCount]</code></li>
+<li>Size : <code>rayCount × 4 B</code></li>
+<li>Constitution : 1 f32 par rayon = distance grand-cercle minimale (m)
+au contour pays (restriction mode 2/3) ; <code>+Inf</code> hors contour.
+4 B/rayon.</li>
+<li>Consumers : final cones (restriction mode 2/3)</li>
+<li>Residency : CPU array</li>
+<li>Lifetime : topology-scoped</li>
+<li>Constituée à partir de : <code>cityContourIndexes</code>,
+<code>countryContourNVectorBuffer</code>,
+<code>countryContourOffsets/Sizes</code>,
+<code>azimuthSampleCount</code>, <code>cityCount</code></li>
+<li>Résumé de constitution : Par rayon (ville, azimuth), distance
+grand-cercle minimale jusqu’au contour du pays (n-vectors). +Inf hors
+contour. 1 f32/rayon.</li>
+</ul></li>
+</ul>
+<hr />
+<h2
+id="pipeline-courbes-final-curves-kernel-existant-webgpu-webgl2">Pipeline
+Courbes (final-curves) — kernel existant (WebGPU + WebGL2)</h2>
+<blockquote class="pdf-blockquote">
+<p>Les kernels <code>final-curves/webgpu.wgsl</code> et
+<code>final-curves/webgl2-fragment.frag</code> existent et sont câblés
+dans <code>curve-compute-backend.ts</code> (WebGPU + WebGL2). Ils
+transforment <code>curveInvariantAtlas</code> en géométrie de courbes
+projetée. Aucune implémentation n’est manquante.</p>
+</blockquote>
+<ul>
+<li><strong>curveControls</strong> (entrée <code>curve_controls</code>,
+binding 0)
+<ul>
+<li>Origin : <code>buildCompactCurveControls</code> /
+<code>buildCurveContextFromAnnualCache</code></li>
+<li>Format : <code>StorageBuffer</code>
+<code>array&lt;vec4&lt;f32&gt;&gt;</code></li>
+<li>Size : <code>curveCount × 64 B</code></li>
+<li>Constitution : 4 vec4 par courbe = points de contrôle de Bézier
+cubique (A, P, Q, B) en ECEF m, chaque vec4 = (x, y, z, 1). 16 f32 = 64
+B/courbe.</li>
+<li>Consumers : final-curves kernel</li>
+<li>Residency : GPU buffer</li>
+<li>Lifetime : per-year (reconstruit à chaque dispatch selon les edges
+actifs)</li>
+<li>Constituée à partir de :
+<code>AnnualCurveCacheEntry.curveControlPointsEcef</code> (=
+<code>curveInvariantAtlas.curveControlPointsEcef</code> par annee)</li>
+<li>Résumé de constitution : 4 vec4/courbe = A,P,Q,B ECEF (depuis cache
+annuel). 64 B/courbe.</li>
+</ul></li>
+<li><strong>speedRatio</strong> (entrée <code>speed_ratio</code>,
+binding 2)
+<ul>
+<li>Origin : <code>CurveComputeContext.speedRatio</code> (annual cache)
+ou <code>[1.0]</code> en fallback</li>
+<li>Format : <code>StorageBuffer</code>
+<code>array&lt;f32&gt;</code></li>
+<li>Size : <code>curveCount × 4 B</code> (1 ratio par courbe ; 1 f32 si
+absent)</li>
+<li>Constitution : facteur de vitesse par edge courbe (rapport
+vitesse/route), multiplié par <code>roadAlpha</code> dans le kernel
+(<code>effective_speed_ratio</code>).</li>
+<li>Consumers : final-curves kernel</li>
+<li>Residency : GPU buffer</li>
+<li>Lifetime : per-year</li>
+<li>Constituée à partir de :
+<code>AnnualCurveCacheEntry.speedRatio</code> (= calcul depuis
+<code>pairwiseTable.distanceRadians</code> +
+<code>modelledSpeedKph</code> + <code>maxSpeed</code>)</li>
+<li>Résumé de constitution : 1 f32/courbe = rapport vitesse/route,
+modulant l’inflation selon roadAlpha.</li>
+</ul></li>
+<li><strong>CurveUniforms</strong> (<code>uniforms</code>, binding 1)
+<ul>
+<li>Origin : <code>buildCurveUniformBlock</code></li>
+<li>Format : <code>StorageBuffer</code> 6× <code>vec4&lt;f32&gt;</code>
+(values, projection, proj_start_a, proj_start_b, proj_end_a,
+proj_end_b)</li>
+<li>Size : 96 B</li>
+<li>Constitution : <code>values</code> = (totalSamples, curveCount,
+pointsPerCurve, roadAlpha) ; <code>projection</code>/<code>proj_*</code>
+= mode de projection affichée, percent et settings de début/fin.</li>
+<li>Consumers : final-curves kernel</li>
+<li>Residency : GPU buffer</li>
+<li>Lifetime : per-dispatch</li>
+<li>Constituée à partir de : parametres (curveCount, pointsPerCurve,
+roadAlpha, projection start/end/percent/settings)</li>
+<li>Résumé de constitution : 6 vec4 regroupant count/points/roadAlpha +
+dual projection.</li>
+</ul></li>
+<li><strong>Final Curve Positions</strong> (sortie
+<code>output_positions</code>, binding 3)
+<ul>
+<li>Origin : final-curves kernel (<code>final-curves/webgpu.wgsl</code>,
+<code>final-curves/webgl2-fragment.frag</code>)</li>
+<li>Format : <code>StorageBuffer</code>
+<code>array&lt;vec4&lt;f32&gt;&gt;</code> (readback →
+<code>Float32Array</code>)</li>
+<li>Size : <code>curveCount × pointsPerCurve × 16 B</code>
+(<code>pointsPerCurve</code> ∈ [5, 360])</li>
+<li>Constitution : 1 vec4 par échantillon de courbe = position projetée
+(x, y, z, w=1), avec inflation
+<code>w = 1 + (speedRatio-1)*roadFactor</code>. 16 B/échantillon.</li>
+<li>Consumers : rendu (maillage Babylon des courbes
+aériennes/maritimes)</li>
+<li>Residency : GPU buffer → readback CPU</li>
+<li>Lifetime : on-demand (recalculé sur événement
+année/topologie/projection ; pas au mouvement caméra)</li>
+<li>Constituée à partir de : <code>curveControls</code>,
+<code>speedRatio</code>, <code>CurveUniforms</code></li>
+<li>Résumé de constitution : Par echantillon de courbe (Bezier cubique),
+projection affichee avec inflation
+<code>w = 1 + (speedRatio-1)*roadFactor</code>. 1 vec4/echantillon.</li>
+</ul></li>
+</ul>
+<h3 id="cache-annuel-des-courbes-dataset-year-scoped">Cache annuel des
+courbes (dataset / year-scoped)</h3>
+<blockquote class="pdf-blockquote">
+<p>Données générées par
+<code>buildAnnualCurveEntryForPreparedDataset</code> /
+<code>buildAnnualCurveSamplesForPreparedDataset</code>
+(<code>yearly-edge-samples.ts</code>) et consommées par le kernel
+<code>final-curves</code> (via <code>CurveComputeContext</code> /
+<code>AnnualCurveCacheEntry</code>) et l’orchestrateur de courbes.
+Existant, non à implémenter.</p>
+</blockquote>
+<ul>
+<li><strong>AnnualCurveCacheEntry</strong>
+<ul>
+<li>Origin : <code>buildAnnualCurveEntryForPreparedDataset</code></li>
+<li>Format :
+<code>{ curveControlPointsEcef: Float32Array, speedRatio?: Float32Array }</code></li>
+<li>Size : <code>curveCount × 68 B</code> (corrigé : 64 B control points
++ 4 B speedRatio par edge)</li>
+<li>Constitution : <code>curveControlPointsEcef</code> = curveCount × 16
+f32 (A,P,Q,B en ECEF m, 64 B/edge) ; <code>speedRatio</code> = 1
+f32/edge (rapport vitesse/route, 4 B/edge). Entrée directe de
+<code>curve_controls</code> + <code>speed_ratio</code>.</li>
+<li>Consumers : final-curves kernel (via
+<code>buildCurveContextFromAnnualCache</code>)</li>
+<li>Residency : CPU array (annual cache)</li>
+<li>Lifetime : per-year (reconstruit à chaque changement d’année)</li>
+<li>Constituée à partir de :
+<code>curveInvariantAtlas</code>/<code>pairwiseTable</code>
+(distanceRadians), <code>transportNetwork</code> (edges air/mer),
+<code>preparedDataset.cities</code>,
+<code>modelledSpeedKph</code>/<code>maxSpeed</code> (timeline)</li>
+<li>Résumé de constitution : Par annee : control points ECEF (64 B/edge)
++ speedRatio (4 B/edge). Cache annuel pour final-curves.</li>
+</ul></li>
+<li><strong>AnnualCurveSamples</strong> (jeu de samples annuel complet)
+<ul>
+<li>Origin : <code>buildAnnualCurveSamplesForPreparedDataset</code> →
+<code>buildCurveSamples</code></li>
+<li>Format : 6 tableaux CPU</li>
+<li>Size : <code>curveCount × 88 B</code> (8 + 4 + 64 + 4 + 4 + 4
+B/edge)</li>
+<li>Constitution : <code>curveEdgePairs</code> Uint32[curveCount×2]
+(origine+dest, 8 B/edge) ; <code>curveTransportModeCodes</code>
+Uint32[curveCount] (4 B/edge) ; <code>curveControlPointsEcef</code>
+Float32[curveCount×16] (64 B/edge) ; <code>thetaRadians</code>
+f32[curveCount] (4 B/edge) ; <code>modelledSpeedKph</code>
+f32[curveCount] (4 B/edge) ; <code>speedRatio</code> f32[curveCount] (4
+B/edge).</li>
+<li>Consumers : edge-sample cache, rendu courbes</li>
+<li>Residency : CPU arrays</li>
+<li>Lifetime : per-year</li>
+<li>Constituée à partir de : <code>transportNetwork</code> (edges
+air/mer actifs), <code>pairwiseTable</code> (theta),
+<code>modelledSpeedKph</code>, <code>maxSpeed</code></li>
+<li>Résumé de constitution : 6 tableaux/edge = paires origine/dest,
+mode, control points ECEF, theta, modelledSpeed, speedRatio. 88
+B/edge.</li>
+</ul></li>
+</ul>
+<h3 id="height-kernel-curve_height_kernel-gpu-compute-2026-09-01">Height
+Kernel (CURVE_HEIGHT_KERNEL) — GPU Compute (2026-09-01)</h3>
+<p>Nouveau kernel fusionné (S2+S3) qui calcule <code>speedRatio</code>
+et recherche la hauteur optimale <code>h</code> pour les points de
+contrôle P et Q, selon section 3.9 du papier.</p>
+<ul>
+<li><strong>Inputs</strong> (bindings WebGPU)
+<ul>
+<li><code>curve_controls</code> (binding 0) :
+<code>array&lt;vec4&lt;f32&gt;&gt;</code> — 4 vec4/edge (A, P₀, Q₀, B),
+16 f32/edge, 64 B/edge</li>
+<li><code>u_Vmax</code> (binding 1) : <code>uniform f32</code> — vitesse
+max année (m/s, SI)</li>
+<li><code>u_theta</code> (binding 2) : <code>uniform f32</code> —
+distance angulaire θ (radians, SI)</li>
+<li><code>vmodeBuffer</code> (binding 3) : <code>array&lt;f32&gt;</code>
+— Vmode par edge (m/s, SI), 4 B/edge</li>
+<li></li>
+</ul></li>
+<li><strong>Output</strong> (binding 4)
+<ul>
+<li><code>hBuffer</code> : <code>array&lt;vec4&lt;f32&gt;&gt;</code> — 4
+vec4/edge (A, P_final, Q_final, B), 16 f32/edge, 64 B/edge</li>
+<li>P_final = normalize(P₀) × (R + h), Q_final = normalize(Q₀) × (R +
+h)</li>
+</ul></li>
+<li><strong>Processing</strong>
+<ul>
+<li>Calcule <code>Vmodel</code> selon règle section 3.9 (seuil 2000 km
+en unités SI)</li>
+<li>Calcule <code>speedRatio = (Vmax × θ) / (2 × Vmodel)</code> (section
+3.6)</li>
+<li>Calcule <code>L_target = θ × R × speedRatio</code></li>
+<li><strong>Méthode de la sécante</strong> : 2 points initiaux
+<code>h₀ = 0</code>,
+<code>h₁ = θ × R × max(1, speedRatio − 1) × 0.5</code> ; itération
+<code>h_next = h_curr − (L_curr − L_target) / slope</code> avec
+<code>slope = (L_curr − L_prev) / (h_curr − h_prev)</code>. Convergence
+super-linéaire (~ordre 1.618).</li>
+<li>Tolérance : 10 m, max 50 itérations, sortie anticipée si convergence
+ou si <code>|slope| &lt; 1e−6</code></li>
+<li>Intégration Gauss-Legendre 5 points pour calcul longueur d’arc</li>
+<li>Garde <code>speedRatio ≤ 1</code> → <code>h = 0</code> immédiat (pas
+de raccourcissement)</li>
+</ul></li>
+<li><strong>Size</strong> : <code>edgeCount × 64 B</code> (input) →
+<code>edgeCount × 64 B</code> (output)</li>
+<li><strong>Residency</strong> : GPU buffer (device-local)</li>
+<li><strong>Lifetime</strong> : per-year (re-calculé à chaque changement
+d’année avec nouveaux Vmax/Vmode)</li>
+<li><strong>Consumers</strong> : final-curves kernel (via
+<code>hBuffer</code> comme <code>curve_controls</code>)</li>
+<li><strong>Algorithm status</strong> : ✅ Validé — 8/8 tests unitaires
+passent (voir agents.md §6)</li>
+<li><strong>CPU parity</strong> : <code>findHeightForTargetLength</code>
+(runtime) utilise le même algorithme (sécante, garde, tolérance)</li>
+</ul>
+<h2
+id="pipeline-pays-country-ray-cast-final-countries-kernels-existants-webgpu-webgl2">Pipeline
+Pays (country-ray-cast + final-countries) — kernels existants (WebGPU +
+WebGL2)</h2>
+<blockquote class="pdf-blockquote">
+<p>Les kernels <code>country-ray-cast/webgpu.wgsl</code> (+
+<code>webgl2-fragment.frag</code>),
+<code>final-countries/webgpu.wgsl</code> (+
+<code>webgl2.vert</code>/<code>.frag</code>) existent et sont câblés
+(<code>webgpu-raw-cone.ts</code>, <code>webgpu-cone-runtime.ts</code>,
+<code>webgpu-backend.ts</code>, <code>webgl2-backend.ts</code>).
+L’équivalent GPU natif de <code>dispatchTpays</code> existe.</p>
+</blockquote>
+<h3 id="country-ray-cast-tpays-gpu-natif">Country Ray Cast (tPays GPU
+natif)</h3>
+<ul>
+<li><strong>Tpays City Data</strong> (<code>city_data</code>, binding 0)
+<ul>
+<li>Origin : <code>dispatchTpays</code> (<code>webgpu-raw-cone.ts</code>
+/ <code>webgpu-cone-runtime.ts</code>)</li>
+<li>Format : <code>StorageBuffer</code>
+<code>array&lt;vec4&lt;f32&gt;&gt;</code></li>
+<li>Size : <code>cityCount × 16 B</code></li>
+<li>Constitution : par ville, vec4 = (longitudeRadians, latitudeRadians,
+contourIndexArrondi, 0). 16 B/ville.</li>
+<li>Consumers : country-ray-cast kernel</li>
+<li>Residency : GPU buffer</li>
+<li>Lifetime : topology-scoped</li>
+<li>Constituée à partir de : <code>preparedDataset.cities</code>
+(lon/lat), <code>cityContourIndexes</code></li>
+<li>Résumé de constitution : Par ville : (lon, lat, contourIndex, pad).
+16 B/ville. Entree country-ray-cast.</li>
+</ul></li>
+<li><strong>Tpays Contour Meta</strong> (<code>contour_meta</code>,
+binding 1)
+<ul>
+<li>Origin : <code>dispatchTpays</code></li>
+<li>Format : <code>StorageBuffer</code>
+<code>array&lt;vec4&lt;f32&gt;&gt;</code></li>
+<li>Size : <code>contourCount × 16 B</code></li>
+<li>Constitution : par pays/contour, vec4 = (offsetDansNvectors,
+tailleContour, 0, 0). 16 B/contour.</li>
+<li>Consumers : country-ray-cast kernel</li>
+<li>Residency : GPU buffer</li>
+<li>Lifetime : topology-scoped</li>
+<li>Constituée à partir de : <code>countryContourOffsets</code>,
+<code>countryContourSizes</code></li>
+<li>Résumé de constitution : Par pays : (offset, size, 0, 0). 16
+B/pays.</li>
+</ul></li>
+<li><strong>Tpays Contour NVectors</strong>
+(<code>contour_nvectors</code>, binding 2)
+<ul>
+<li>Origin : <code>dispatchTpays</code> (depuis
+<code>countryContourNVectorBuffer</code>)</li>
+<li>Format : <code>StorageBuffer</code>
+<code>array&lt;vec4&lt;f32&gt;&gt;</code></li>
+<li>Size : <code>totalContourVertices × 16 B</code></li>
+<li>Constitution : par sommet de contour, vec4 = n-vector normalisé (x,
+y, z, inutilisé). 16 B/sommet.</li>
+<li>Consumers : country-ray-cast kernel</li>
+<li>Residency : GPU buffer</li>
+<li>Lifetime : topology-scoped</li>
+<li>Constituée à partir de :
+<code>countryContourNVectorBuffer</code></li>
+<li>Résumé de constitution : Meme buffer n-vector par sommet de contour.
+16 B/sommet.</li>
+</ul></li>
+<li><strong>Tpays Uniforms</strong> (<code>uniforms</code>, binding 3)
+<ul>
+<li>Origin : <code>dispatchTpays</code></li>
+<li>Format : <code>StorageBuffer</code>
+<code>vec4&lt;f32&gt;</code></li>
+<li>Size : 16 B</li>
+<li>Constitution : (azimuthSampleCount, cityCount, contourCount,
+0).</li>
+<li>Consumers : country-ray-cast kernel</li>
+<li>Residency : GPU buffer</li>
+<li>Lifetime : per-dispatch</li>
+<li>Constituée à partir de : parametres (azimuthSampleCount, cityCount,
+contourCount)</li>
+<li>Résumé de constitution : 1 vec4 = (azimuthSampleCount, cityCount,
+contourCount, 0).</li>
+</ul></li>
+<li><strong>Tpays Output</strong> (<code>output_t_pays</code>, binding
+4) — équivalent GPU natif de <code>dispatchTpays</code>
+<ul>
+<li>Origin : country-ray-cast kernel
+(<code>country-ray-cast/webgpu.wgsl</code>)</li>
+<li>Format : <code>StorageBuffer</code> <code>array&lt;f32&gt;</code>
+(readback → <code>Float32Array</code>)</li>
+<li>Size : <code>rayCount × 4 B</code> =
+<code>cityCount × azimuthSampleCount × 4 B</code></li>
+<li>Constitution : par rayon (ville, azimut), distance grand-cercle
+minimale (m) jusqu’au contour du pays ; <code>+Inf</code> si aucun
+contour valide. 4 B/rayon.</li>
+<li>Consumers : final cones (restriction mode 2/3)</li>
+<li>Residency : GPU buffer → readback CPU</li>
+<li>Lifetime : topology-scoped (dépend des frontières pays +
+<code>azimuthSampleCount</code>)</li>
+<li>Constituée à partir de : <code>Tpays City Data</code>,
+<code>Tpays Contour Meta</code>, <code>Tpays Contour NVectors</code>,
+<code>Tpays Uniforms</code></li>
+<li>Résumé de constitution : Par rayon : distance grand-cercle minimale
+au contour. 1 f32/rayon. (= <code>tPays</code>)</li>
+</ul></li>
+</ul>
+<h3 id="contour-precompute-dataset-scoped">Contour Precompute
+(dataset-scoped)</h3>
+<blockquote class="pdf-blockquote">
+<p>Données générées par <code>buildContourBuffers</code> /
+<code>buildDensifiedContourBuffers</code>
+(<code>domain/geography/precompute.ts</code>) puis propagées vers le
+kernel <code>country-ray-cast</code>. Existant, non à implémenter.</p>
+</blockquote>
+<ul>
+<li><strong>countryContourNVectorBuffer</strong> (source de
+<code>contour_nvectors</code>)
+<ul>
+<li>Origin : <code>buildContourBuffers</code> (via
+<code>prepareBoundaryPrecompute</code>)</li>
+<li>Format : <code>Float32Array</code> (stride 4 : nvector.xyz +
+pad)</li>
+<li>Size : <code>totalContourVertices × 16 B</code></li>
+<li>Constitution : par sommet de contour, n-vector normalisé (x, y, z,
+0). 16 B/sommet. Uploadé tel-quel dans
+<code>contour_nvectors</code>.</li>
+<li>Consumers : country-ray-cast kernel
+(<code>contour_nvectors</code>)</li>
+<li>Residency : CPU array</li>
+<li>Lifetime : dataset-scoped</li>
+<li>Constituée à partir de : <code>countryContours</code> (GeoJSON rings
+-&gt; n-vectors)</li>
+<li>Résumé de constitution : Tous sommets de tous contours aplatis en
+n-vectors normalises (x,y,z,0). 16 B/sommet.</li>
+</ul></li>
+<li><strong>countryContourOffsets / countryContourSizes</strong>
+<ul>
+<li>Origin : <code>buildContourBuffers</code></li>
+<li>Format : 2× <code>Int32Array[contourCount]</code></li>
+<li>Size : <code>contourCount × 4 B + contourCount × 4 B</code></li>
+<li>Constitution : <code>countryContourOffsets</code> = index de début
+du contour dans le buffer de n-vectors (4 B/pays) ;
+<code>countryContourSizes</code> = nombre de sommets du contour (4
+B/pays). Alimentent <code>contour_meta</code> (offset, size).</li>
+<li>Consumers : country-ray-cast kernel (<code>contour_meta</code>)</li>
+<li>Residency : CPU arrays</li>
+<li>Lifetime : dataset-scoped</li>
+</ul></li>
+<li><strong>countryContourBuffer</strong>
+<ul>
+<li>Origin : <code>buildContourBuffers</code></li>
+<li>Format : <code>Float32Array</code> (stride 2 : longitude,
+latitude)</li>
+<li>Size : <code>totalContourVertices × 8 B</code></li>
+<li>Constitution : par sommet de contour, (longitudeRadians,
+latitudeRadians). 8 B/sommet. (Précompute ; le kernel consomme la
+variante n-vector.)</li>
+<li>Consumers : précompute frontières</li>
+<li>Residency : CPU array</li>
+<li>Lifetime : dataset-scoped</li>
+<li>Constituée à partir de : <code>countryContours</code> (rings
+lon/lat)</li>
+<li>Résumé de constitution : Tous sommets aplatis en (lon, lat). 8
+B/sommet (precompute).</li>
+</ul></li>
+<li><strong>cityContourIndexes</strong>
+<ul>
+<li>Origin : <code>buildCityContourIndexes</code>
+(<code>dataset-loader.ts</code> / <code>raw-dataset-loader.ts</code> /
+<code>pipeline-host.ts</code>)</li>
+<li>Format : <code>Int32Array[cityCount]</code></li>
+<li>Size : <code>cityCount × 4 B</code></li>
+<li>Constitution : par ville, index du contour/pays auquel elle
+appartient (ou -1 si aucun). 4 B/ville. Copié dans
+<code>city_data.z</code> pour le kernel
+<code>country-ray-cast</code>.</li>
+<li>Consumers : country-ray-cast kernel (<code>city_data.z</code>)</li>
+<li>Residency : CPU array</li>
+<li>Lifetime : dataset-scoped</li>
+<li>Constituée à partir de : <code>preparedDataset.cities</code>,
+<code>countryContours</code> (association ville-&gt;pays)</li>
+<li>Résumé de constitution : Par ville : index du contour/pays (ou -1).
+4 B/ville.</li>
+</ul></li>
+</ul>
+<h3 id="final-countries-final-countries-gpu-natif">Final Countries
+(final-countries GPU natif)</h3>
+<ul>
+<li><strong>Final Countries Input</strong> (<code>input_vertices</code>,
+binding 0)
+<ul>
+<li>Origin : <code>prepareFinalCountries</code> (vertexPayload depuis
+géométries pays)</li>
+<li>Format : <code>StorageBuffer</code>
+<code>array&lt;vec4&lt;f32&gt;&gt;</code></li>
+<li>Size : <code>vertexCount × 16 B</code></li>
+<li>Constitution : par sommet, vec4 = (longitudeRadians,
+latitudeRadians, inutilisé, extrudeFlag). Si
+<code>extrudeFlag &gt; 0.5</code>, hauteur =
+<code>-uniforms.values.z</code> (extrusion pays). 16 B/sommet.</li>
+<li>Consumers : final-countries kernel</li>
+<li>Residency : GPU buffer</li>
+<li>Lifetime : topology-scoped</li>
+<li>Constituée à partir de : <code>countryGeometries</code> (vertices
+lon/lat + bottomVertexCount)</li>
+<li>Résumé de constitution : Par sommet : (lon, lat, z, isExtrudedFlag).
+16 B/sommet.</li>
+</ul></li>
+<li><strong>Final Countries Uniforms</strong> (<code>uniforms</code>,
+binding 1)
+<ul>
+<li>Origin : <code>buildCountryUniformBlock</code></li>
+<li>Format : <code>StorageBuffer</code> 6× <code>vec4&lt;f32&gt;</code>
+(values, projection, proj_start_a, proj_start_b, proj_end_a,
+proj_end_b)</li>
+<li>Size : 96 B</li>
+<li>Constitution : <code>values</code> = (vertexCount, earthRadius,
+countryHeightMeters, projectionValue) ;
+<code>projection</code>/<code>proj_*</code> = paramètres de projection
+affichée.</li>
+<li>Consumers : final-countries kernel</li>
+<li>Residency : GPU buffer</li>
+<li>Lifetime : per-dispatch</li>
+<li>Constituée à partir de : parametres (totalVertices, EARTH_RADIUS,
+extrusionHeight, projection duale)</li>
+<li>Résumé de constitution : 6 vec4 (24 f32) : values + dual projection
+(reference, std parallels, zCoeff start/end).</li>
+</ul></li>
+<li><strong>Final Countries Output</strong>
+(<code>output_vertices</code>, binding 2)
+<ul>
+<li>Origin : final-countries kernel
+(<code>final-countries/webgpu.wgsl</code>)</li>
+<li>Format : <code>StorageBuffer</code> <code>array&lt;f32&gt;</code> (3
+floats par sommet)</li>
+<li>Size : <code>vertexCount × 12 B</code></li>
+<li>Constitution : par sommet, 3 f32 = position projetée (x, y, z). 12
+B/sommet.</li>
+<li>Consumers : rendu (maillage Babylon des frontières pays)</li>
+<li>Residency : GPU buffer</li>
+<li>Lifetime : on-demand (recalculé sur événement projection/pays ; pas
+au mouvement caméra)</li>
+<li>Constituée à partir de : <code>Final Countries Input</code>,
+<code>Final Countries Uniforms</code></li>
+<li>Résumé de constitution : Par sommet : projection affichee (x,y,z)
+selon extrusion. 3 f32/sommet.</li>
+</ul></li>
+</ul>
+<h3 id="géométrie-de-rendu-pays-topology-scoped">Géométrie de rendu pays
+(topology-scoped)</h3>
+<blockquote class="pdf-blockquote">
+<p>Données générées par la préparation des géométries pays
+(<code>buildCountryVertexPayload</code>,
+<code>flattenCountryIndices</code>, <code>flattenCountryUvs</code> dans
+<code>compute/shared/final-country-geometry.ts</code>) et consommées par
+le kernel <code>final-countries</code> + le rendu Babylon. Existant, non
+à implémenter.</p>
+</blockquote>
+<ul>
+<li><strong>Country Vertex Payload</strong> (source de
+<code>input_vertices</code>)
+<ul>
+<li>Origin : <code>buildCountryVertexPayload</code> (depuis
+<code>countryGeometries</code>)</li>
+<li>Format : <code>Float32Array</code> (stride 4 : longitude, latitude,
+z, isExtruded)</li>
+<li>Size : <code>vertexCount × 16 B</code></li>
+<li>Constitution : par sommet, (longitudeRadians, latitudeRadians,
+zInutilisé, isExtrudedFlag). <code>isExtrudedFlag</code> = 1 si sommet
+supérieur (extrusion pays), 0 sinon. 16 B/sommet. Correspond exactement
+à <code>input_vertices</code> du kernel.</li>
+<li>Consumers : final-countries kernel
+(<code>input_vertices</code>)</li>
+<li>Residency : CPU array</li>
+<li>Lifetime : topology-scoped</li>
+<li>Constituée à partir de : <code>countryGeometries</code> (meme que
+Final Countries Input)</li>
+<li>Résumé de constitution : Meme contenu que Final Countries Input
+(stride 4). Source de <code>input_vertices</code>.</li>
+</ul></li>
+<li><strong>cachedCountryTriangleIndices</strong>
+<ul>
+<li>Origin : <code>flattenCountryIndices</code> (sur
+<code>countryGeometries</code>)</li>
+<li>Format : <code>Uint32Array</code></li>
+<li>Size : <code>totalIndexCount × 4 B</code></li>
+<li>Constitution : indices de triangles Babylon-ready, remappés par
+offset de sommet par pays. 4 B/index.</li>
+<li>Consumers : rendu (maillage Babylon des pays)</li>
+<li>Residency : CPU array</li>
+<li>Lifetime : topology-scoped</li>
+<li>Constituée à partir de : <code>countryGeometries.indexes</code>
+(remappes par offset de sommet/pays)</li>
+<li>Résumé de constitution : Indices de triangles Babylon-ready. 4
+B/index.</li>
+</ul></li>
+<li><strong>cachedCountryUvCoordinates</strong>
+<ul>
+<li>Origin : <code>flattenCountryUvs</code> (sur
+<code>countryGeometries</code>)</li>
+<li>Format : <code>Float32Array</code> (stride 2 : u, v)</li>
+<li>Size : <code>totalUvVertexCount × 8 B</code></li>
+<li>Constitution : par sommet de pays, coordonnées UV (2 f32). 8
+B/sommet.</li>
+<li>Consumers : rendu (texture pays)</li>
+<li>Residency : CPU array</li>
+<li>Lifetime : topology-scoped</li>
+<li>Constituée à partir de : <code>countryGeometries.uvs</code></li>
+<li>Résumé de constitution : UV par sommet aplatis. 8 B/sommet.</li>
+</ul></li>
+</ul>
+<hr />
+<h2 id="notes-de-conception">Notes de conception</h2>
+<ul>
+<li><strong>Raw Rim ECEF</strong> n’est <strong>pas</strong> consommé
+par final-cones en readback. Final-cones consomme <strong>Fused Cones
+Output</strong> (xyz + tCone), qui intègre déjà Raw Rim ECE +
+tCone.</li>
+<li><strong>Final Cone Geometry / UVS / tPays</strong> ont une durée de
+vie <strong>on-demand</strong>, pas per-frame. Ils ne sont recalculés
+que sur événement explicite (changement d’année, topologie, projection).
+Un mouvement de caméra ne déclenche pas leur recalcul.</li>
+<li><strong>tPays</strong> a la durée de vie de la topologie, car il
+dépend des frontières des pays et
+d’<code>azimuthSampleCount</code>.</li>
+<li><strong>pairwiseTable</strong> en production ne stocke pas
+<code>cityCount²</code> paires, mais seulement les paires utiles (villes
+liées par un edge ou plus proches voisins).</li>
+</ul>
+</body>
+</html>
