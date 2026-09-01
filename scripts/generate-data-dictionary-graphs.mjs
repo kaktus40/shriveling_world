@@ -1,6 +1,14 @@
 #!/usr/bin/env node
 /**
  * Generate flow diagrams from the catalog table in data-dictionary.md.
+ *
+ * ⚠️  IMPORTANT : pour que ce script fonctionne, le tableau « Catalogue
+ * centralisé (graph source) » de `data-dictionary.md` doit être maintenu à
+ * jour (colonnes : Buffer / Kernel | Scope | Family | Sources).
+ * Toute modification du graphe de dépendances (ajout, renommage, suppression
+ * d'un buffer ou d'un kernel) doit être reportée dans ce tableau,
+ * sinon les diagrammes PNG seront désynchronisés du code.
+ *
  * The table starts at the line after the header:
  * | Buffer / Kernel | Scope | Family | Sources |
  */
