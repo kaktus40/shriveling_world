@@ -462,7 +462,7 @@ function bezierArcLength(
   B: [number, number, number],  // point destination (m ECEF)
   segments: number = 32,         // nombre de segments pour Gauss-Legendre
 ): number {
-  // Dérivée B'(t) = 3(1-t)²(A-P) + 6(1-t)t(P-Q) + 3t²(Q-B)
+  // Dérivée B'(t) = 3(1-t)²(P-A) + 6(1-t)t(Q-P) + 3t²(B-Q)
   // Intégration Gauss-Legendre à `segments` points sur [0, 1]
   let length = 0;
   for (const { t, w } of gaussLegendreNodes(segments)) {
@@ -490,14 +490,29 @@ P' = normalize(P) × (R + h)
 Q' = normalize(Q) × (R + h)
 ```
 
-Recherche binaire sur `h ∈ [0, h_max]` pour que:
+**Méthode de la sécante** sur `h ∈ [0, h_max]` pour que:
 
 ```
 L(bezierArcLength(A, P', Q', B)) ≈ L_target
 ```
 
+Deux points initiaux :
+- `h₀ = 0` (L₀ calculé)
+- `h₁ = θ × R × max(1, speedRatio − 1) × 0.5`
+
+Itération :
+```
+slope = (L_curr − L_prev) / (h_curr − h_prev)
+h_next = h_curr − (L_curr − L_target) / slope
+```
+
+Convergence super-linéaire (ordre ~1.618), tolérance 10 m, max 50 itérations.
+Si `|slope| < 1e−6` ou si convergence, arrêt anticipé.
+
 avec `h_max = θ × R × (speedRatio − 1)` (hauteur maximale pour atteindre la
 longueur cible sans dépasser la linéarité).
+
+**Garde** : si `speedRatio ≤ 1`, retour immédiat `h = 0` (la longueur cible est atteinte ou dépassée par l'arc de grand cercle).
 
 #### Étape 3 : Impact sur le pipeline
 
@@ -515,7 +530,7 @@ longueur cible sans dépasser la linéarité).
 - `src/lib/domain/topology/yearly-edge-samples.ts` (construction annuelle)
 - `src/lib/compute/kernels/final-curves/webgpu.wgsl` (sortie shader)
 
-**Implémentation GPU (2026-09-01)** : La recherche binaire de `h` et le calcul de `speedRatio` sont désormais effectués entièrement dans un shader compute (`height-kernel.wgsl`). Le shader lit `Vmode` par edge depuis un buffer, applique la règle des 2000km pour déterminer `Vmodel`, calcule `speedRatio`, puis effectue une recherche binaire avec tolérance de 10m (max 100 itérations). Les points de contrôle finaux élevés (A, P, Q, B) sont écrits directement dans un buffer GPU de 16 f32/edge, éliminant tout transfert CPU/GPU pour cette étape. Voir `src/lib/compute/kernels/curve-control-points/height-kernel.wgsl` et la section correspondante dans `agents.md`.
+**Implémentation GPU (2026-09-01)** : La recherche de `h` par **méthode de la sécante** et le calcul de `speedRatio` sont désormais effectués entièrement dans un shader compute (`height-kernel.wgsl`). Le shader lit `Vmode` par edge depuis un buffer, applique la règle des 2000 km pour déterminer `Vmodel`, calcule `speedRatio`, puis effectue une recherche par méthode de la sécante (tolérance 10 m, max 50 itérations, convergence super-linéaire ~ordre 1.618). Les points de contrôle finaux élevés (A, P, Q, B) sont écrits directement dans un buffer GPU de 16 f32/edge, éliminant tout transfert CPU/GPU pour cette étape. Le même algorithme est implémenté en CPU (`findHeightForTargetLength` dans `curve-control-points-runtime.ts`) pour garantir la parité CPU/GPU. Voir `src/lib/compute/kernels/curve-control-points/height-kernel/webgpu.wgsl` et `agents.md` §6.
 
 ---
 

@@ -58,6 +58,11 @@ try {
 } catch (error) {
   console.error('\n❌ Error generating PDF:', error.message);
   console.error('\nMake sure pandoc and xelatex are installed:');
-  console.error('  sudo apt-get install pandoc texlive-xetex texlive-fonts-recommended');
+  console.error('\n  Debian/Ubuntu:');
+  console.error('    sudo apt-get install pandoc texlive-xetex texlive-fonts-recommended');
+  console.error('\n  Arch Linux (with paru):');
+  console.error('    paru -S pandoc texlive-xetex texlive-basic texlive-fonts-recommended texlive-latexrecommended');
+  console.error('    # or with pacman:');
+  console.error('    sudo pacman -S pandoc texlive-xetex texlive-basic texlive-fonts-recommended texlive-latexrecommended');
   process.exit(1);
 }

@@ -1,9 +1,36 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync, existsSync } from 'fs';
+import { fileURLToPath } from 'url';
+import { dirname, resolve } from 'path';
 import { bezierArcLength, findHeightForTargetLength, computeVmodel, computeSpeedRatio } from '$lib/compute/backends/curve-control-points-runtime';
 import { EARTH_RADIUS_METERS } from '$lib/compute/shared';
 import { buildCurveControlPointsEcef } from '$lib/domain/topology/curve-invariants/control-points';
 
 describe('height kernel', () => {
+	// =====================================================================
+	// Shader validation: verify the fused S2+S3 compute shader exists
+	// and contains required algorithm components
+	// =====================================================================
+	it('has height-kernel shader file with required bindings and loop', () => {
+		const __filename = fileURLToPath(import.meta.url);
+		const __dirname = dirname(__filename);
+		const shaderPath = resolve(__dirname, '../../../src/lib/compute/kernels/curve-control-points/height-kernel/webgpu.wgsl');
+		expect(existsSync(shaderPath)).toBe(true);
+		const source = readFileSync(shaderPath, 'utf-8');
+		expect(source).toContain('fn main');
+		expect(source).toContain('@workgroup_size(64, 1, 1)');
+		expect(source).toContain('var<uniform> u_Vmax');
+		expect(source).toContain('var<uniform> u_theta');
+		expect(source).toContain('var<storage, read> vmodeBuffer');
+		expect(source).toContain('var<storage, read_write> hBuffer');
+		expect(source).toContain('for (var iter = 0; iter < MAX_ITER');
+		expect(source).toContain('abs(L_next - L_target)');
+		expect(source).toContain('P_dir = P0 / len_P0');
+		expect(source).toContain('speedRatio = (Vmax * theta) / (2.0 * Vmodel)');
+		expect(source).toContain('Vmodel = (R_M * theta * Vmode) / DISTANCE_THRESHOLD_M');
+		expect(source).toContain('P_next = P_dir * (R_M + h_next)');
+	});
+
 	const R = EARTH_RADIUS_METERS;
 	const KM_H_TO_M_S = 1000.0 / 3600.0; // Conversion factor km/h to m/s
 	const DISTANCE_THRESHOLD_M = 2000000.0; // 2000 km in meters
@@ -76,11 +103,10 @@ describe('height kernel', () => {
 			const actualLength = bezierArcLength(A, P_elevated, Q_elevated, B);
 			
 			// Target: L_target = theta * R * speedRatio (dimensionless speedRatio)
-			// Note: Vmodel calculation must match the function's internal logic
-			const VmodelCalc = computeVmodel(theta, Vmode);
+			const VmodelCalc = computeVmodel(theta, 600 * KM_H_TO_M_S);
 			const speedRatio = computeSpeedRatio(Vmax, theta, VmodelCalc);
 			const L_target = theta * R * speedRatio;
-			
+
 			// Should be within tolerance (10 meters)
 			expect(Math.abs(actualLength - L_target)).toBeLessThanOrEqual(10);
 		});

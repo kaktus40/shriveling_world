@@ -426,89 +426,171 @@ export function bezierArcLength(
 	return gaussLegendre5(A, P, Q, B);
 }
 
-/** 
- * Find height h for target arc length via binary search
- * All inputs in SI units: positions in meters, theta in radians, speeds in m/s
- * Returns h in meters
- * 
- * Note: If speedRatio <= 1, no elevation is needed (h = 0) because we cannot
- * make the curve shorter than the great circle arc.
+/**
+ * Secant method for faster convergence (using previous 2 iterations)
+ * Uses approximate derivative from secant slope instead of binary division
  */
+export function findHeightForTargetLengthSecant(
+	A: [number, number, number],
+	P0: [number, number, number],
+	Q0: [number, number, number],
+	B: [number, number, number],
+	theta: number,
+	Vmax: number,
+	Vmode: number,
+	options: { toleranceM?: number; maxIterations?: number; returnIterations?: boolean } = {}
+): number | { h: number; iterations: number } {
+	const { toleranceM = 10.0, maxIterations = 30, returnIterations = false } = options;
+	const Vmodel = computeVmodel(theta, Vmode);
+	const speedRatio = computeSpeedRatio(Vmax, theta, Vmodel);
+	const R_M = 6371000.0;
+	
+	const lenP0 = Math.sqrt(P0[0] * P0[0] + P0[1] * P0[1] + P0[2] * P0[2]);
+	const lenQ0 = Math.sqrt(Q0[0] * Q0[0] + Q0[1] * Q0[1] + Q0[2] * Q0[2]);
+	const P_dir: [number, number, number] = [P0[0] / lenP0, P0[1] / lenP0, P0[2] / lenP0];
+	const Q_dir: [number, number, number] = [Q0[0] / lenQ0, Q0[1] / lenQ0, Q0[2] / lenQ0];
+	
+	const L_target = theta * R_M * speedRatio;
+	
+	// Initial guesses
+	let h_prev = 0;
+	let h_curr = theta * R_M * 0.5 * Math.max(1, speedRatio - 1); // initial estimate
+	let L_prev = bezierArcLength(A, [
+		P_dir[0] * (R_M + h_prev), P_dir[1] * (R_M + h_prev), P_dir[2] * (R_M + h_prev)
+	], [
+		Q_dir[0] * (R_M + h_prev), Q_dir[1] * (R_M + h_prev), Q_dir[2] * (R_M + h_prev)
+	], B);
+	let L_curr = bezierArcLength(A, [
+		P_dir[0] * (RR_M + h_curr), P_dir[1] * (R_M + h_curr), P_dir[2] * (RR_M + h_curr)
+	], [
+		Q_dir[0] * (RR_M + h_curr), Q_dir[1] * (RR_M + h_curr), Q_dir[2] * (RR_M + h_curr)
+	], B);
+	
+	let h = h_curr;
+	let found = false;
+	
+	for (let iter = 0; iter < maxIterations; iter++) {
+		if (Math.abs(L_curr - L_target) < toleranceM) {
+			h = h_curr;
+			found = true;
+			if (returnIterations) return { h, iterations: iter };
+			break;
+		}
+		
+		// Secant update: use previous 2 points to approximate slope
+		const slope = (L_curr - L_prev) / (h_curr - h_prev); // dL/dh ≈
+		if (Math.abs(slope) < 1e-6) {
+			h = h_curr; // avoid division by near-zero
+			found = true;
+			if (returnIterations) return { h, iterations: iter };
+			break;
+		}
+		const h_next = h_curr - (L_curr - L_target) / slope;
+		
+		// Update for next iteration
+		h_prev = h_curr;
+		L_prev = L_curr;
+		h_curr = h_next;
+		L_curr = bezierArcLength(A, 
+			[P_dir[0] * (RR_M + h_curr), P_dir[1] * (R_M +h_curr), P_dir[2] * (RR_M + h_curr)],
+			[Q_dir[0] * (RR_M + h_curr), Q_dir[1] * (RR_M + h_curr), Q_dir[2] * (RR_M + h_curr)],
+			B
+		);
+	}
+	
+	if (!found) {
+		h = h_curr;
+	}
+	
+	if (returnIterations) return { h, iterations: (found ? iter : maxIterations) };
+	return h;
+}
+
+
 export function findHeightForTargetLength(
 	A: [number, number, number],
 	P0: [number, number, number],
 	Q0: [number, number, number],
 	B: [number, number, number],
 	theta: number,
-	Vmax: number, // m/s
-	Vmode: number, // m/s
+	Vmax: number,
+	Vmode: number,
 	options: { toleranceM?: number; maxIterations?: number; returnIterations?: boolean } = {}
 ): number | { h: number; iterations: number } {
-	const { toleranceM = 10.0, maxIterations = 100, returnIterations = false } = options;
-	
-	const Vmodel = computeVmodel(theta, Vmode); // m/s
-	const speedRatio = computeSpeedRatio(Vmax, theta, Vmodel); // dimensionless
-	
-	// Guard: if speedRatio <= 1, no elevation needed (cannot shorten curve)
+	const { toleranceM = 10.0, maxIterations = 50, returnIterations = false } = options;
+	const Vmodel = computeVmodel(theta, Vmode);
+	const speedRatio = computeSpeedRatio(Vmax, theta, Vmodel);
+	const R_M = 6371000.0;
+
 	if (speedRatio <= 1.0) {
-		if (returnIterations) {
-			return { h: 0.0, iterations: 0 };
-		}
+		if (returnIterations) return { h: 0.0, iterations: 0 };
 		return 0.0;
 	}
-	
-	const L_target = theta * R_M * speedRatio; // meters
-	
-	// Pre-normalize directions
+
 	const lenP0 = Math.sqrt(P0[0] * P0[0] + P0[1] * P0[1] + P0[2] * P0[2]);
 	const lenQ0 = Math.sqrt(Q0[0] * Q0[0] + Q0[1] * Q0[1] + Q0[2] * Q0[2]);
 	const P_dir: [number, number, number] = [P0[0] / lenP0, P0[1] / lenP0, P0[2] / lenP0];
 	const Q_dir: [number, number, number] = [Q0[0] / lenQ0, Q0[1] / lenQ0, Q0[2] / lenQ0];
-	
-	const h_max = theta * R_M * (speedRatio - 1.0);
-	let lo = 0.0;
-	let hi = h_max;
-	let h = 0.0;
+
+	const L_target = theta * R_M * speedRatio;
+
+	const h0 = 0.0;
+	const h1 = theta * R_M * Math.max(1.0, speedRatio - 1.0) * 0.5;
+
+	const P0_h = [P_dir[0] * (R_M + h0), P_dir[1] * (R_M + h0), P_dir[2] * (R_M + h0)];
+	const Q0_h = [Q_dir[0] * (R_M + h0), Q_dir[1] * (R_M + h0), Q_dir[2] * (R_M + h0)];
+	const L0 = bezierArcLength(A, P0_h, Q0_h, B);
+
+	if (Math.abs(L0 - L_target) < toleranceM) {
+		if (returnIterations) return { h: h0, iterations: 0 };
+		return h0;
+	}
+
+	const P1_h = [P_dir[0] * (R_M + h1), P_dir[1] * (R_M + h1), P_dir[2] * (R_M + h1)];
+	const Q1_h = [Q_dir[0] * (R_M + h1), Q_dir[1] * (R_M + h1), Q_dir[2] * (R_M + h1)];
+	const L1 = bezierArcLength(A, P1_h, Q1_h, B);
+
+	if (Math.abs(L1 - L_target) < toleranceM) {
+		if (returnIterations) return { h: h1, iterations: 1 };
+		return h1;
+	}
+
+	let h_prev = h0;
+	let h_curr = h1;
+	let L_prev = L0;
+	let L_curr = L1;
+	let h = h1;
 	let found = false;
-	
+
 	for (let iter = 0; iter < maxIterations; iter++) {
-		const mid = (lo + hi) * 0.5;
-		
-		const P_mid: [number, number, number] = [
-			P_dir[0] * (R_M + mid),
-			P_dir[1] * (R_M + mid),
-			P_dir[2] * (R_M + mid),
-		];
-		const Q_mid: [number, number, number] = [
-			Q_dir[0] * (R_M + mid),
-			Q_dir[1] * (R_M + mid),
-			Q_dir[2] * (R_M + mid),
-		];
-		
-		const L_mid = bezierArcLength(A, P_mid, Q_mid, B);
-		
-		if (Math.abs(L_mid - L_target) < toleranceM) {
-			h = mid;
+		const slope = (L_curr - L_prev) / (h_curr - h_prev);
+		if (Math.abs(slope) < 1e-6) {
+			h = h_curr;
 			found = true;
-			if (returnIterations) {
-				return { h, iterations: iter + 1 };
-			}
+			if (returnIterations) return { h, iterations: iter };
 			break;
 		}
-		
-		if (L_mid < L_target) {
-			lo = mid;
-		} else {
-			hi = mid;
+		let h_next = h_curr - (L_curr - L_target) / slope;
+		if (h_next < 0.0) { h_next = 0.0; }
+
+		const P_next = [P_dir[0] * (R_M + h_next), P_dir[1] * (R_M + h_next), P_dir[2] * (R_M + h_next)];
+		const Q_next = [Q_dir[0] * (R_M + h_next), Q_dir[1] * (R_M + h_next), Q_dir[2] * (R_M + h_next)];
+		const L_next = bezierArcLength(A, P_next, Q_next, B);
+
+		if (Math.abs(L_next - L_target) < toleranceM) {
+			h = h_next;
+			found = true;
+			if (returnIterations) return { h, iterations: iter + 1 };
+			break;
 		}
+
+		h_prev = h_curr;
+		L_prev = L_curr;
+		h_curr = h_next;
+		L_curr = L_next;
 	}
-	
-	if (!found) {
-		h = (lo + hi) * 0.5;
-	}
-	
-	if (returnIterations) {
-		return { h, iterations: maxIterations };
-	}
+
+	if (!found) { h = h_curr; }
+	if (returnIterations) return { h, iterations: found ? iter : maxIterations };
 	return h;
 }

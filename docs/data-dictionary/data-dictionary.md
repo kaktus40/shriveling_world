@@ -734,15 +734,17 @@ Nouveau kernel fusionné (S2+S3) qui calcule `speedRatio` et recherche la hauteu
   - Calcule `Vmodel` selon règle section 3.9 (seuil 2000 km en unités SI)
   - Calcule `speedRatio = (Vmax × θ) / (2 × Vmodel)` (section 3.6)
   - Calcule `L_target = θ × R × speedRatio`
-  - Recherche binaire sur `h` pour que `L_bezier(A, P(h), Q(h), B) ≈ L_target`
-  - Tolérance : 10 m, max 100 itérations, sortie anticipée si convergence
+  - **Méthode de la sécante** : 2 points initiaux `h₀ = 0`, `h₁ = θ × R × max(1, speedRatio − 1) × 0.5` ; itération `h_next = h_curr − (L_curr − L_target) / slope` avec `slope = (L_curr − L_prev) / (h_curr − h_prev)`. Convergence super-linéaire (~ordre 1.618).
+  - Tolérance : 10 m, max 50 itérations, sortie anticipée si convergence ou si `|slope| < 1e−6`
   - Intégration Gauss-Legendre 5 points pour calcul longueur d'arc
+  - Garde `speedRatio ≤ 1` → `h = 0` immédiat (pas de raccourcissement)
 
 - **Size** : `edgeCount × 64 B` (input) → `edgeCount × 64 B` (output)
 - **Residency** : GPU buffer (device-local)
 - **Lifetime** : per-year (re-calculé à chaque changement d'année avec nouveaux Vmax/Vmode)
 - **Consumers** : final-curves kernel (via `hBuffer` comme `curve_controls`)
-- **Algorithm status** : ⚠️ Structure validée, algorithme de convergence à corriger (voir agents.md §6)
+- **Algorithm status** : ✅ Validé — 8/8 tests unitaires passent (voir agents.md §6)
+- **CPU parity** : `findHeightForTargetLength` (runtime) utilise le même algorithme (sécante, garde, tolérance)
 
 ## Pipeline Pays (country-ray-cast + final-countries) — kernels existants (WebGPU + WebGL2)
 
