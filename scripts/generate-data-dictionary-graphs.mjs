@@ -93,13 +93,14 @@ const NODES = [
 
   // ── On-demand ──
   ['Country Ray Cast',         'ondemand',  'pays'],
-  ['Tpays Output',             'ondemand',  'pays'],
-  ['CURVE_HEIGHT_KERNEL',      'ondemand',  'courbes'],
-  ['CURVE_CONTROL_POINTS',     'ondemand',  'courbes'],
-  ['Final Cone Geometry',       'ondemand',  'cones'],
-  ['Final Cone UVs',           'ondemand',  'cones'],
-  ['final-countries',          'ondemand',  'pays'],
-  ['final-curves',             'ondemand',  'courbes'],
+  ['Tpays Output',             'ondemand',  'all'],
+  ['CURVE_HEIGHT_KERNEL',      'ondemand',  'all'],
+  ['CURVE_CONTROL_POINTS',     'ondemand',  'all'],
+  ['Final Cone Geometry',       'ondemand',  'all'],
+  ['Final Cone UVs',           'ondemand',  'all'],
+  ['final-countries',          'ondemand',  'all'],
+  ['final-curves',             'ondemand',  'all'],
+  ['Babylon Mesh\n(rendering)', 'ondemand', 'all'],
 ];
 
 // ─── Edges ─────────────────────────────────────────────────────────────────
@@ -190,6 +191,12 @@ const EDGES = [
   ['Country Ray Cast',        'final-countries',           'country clip'],
   ['curveControls',           'final-curves',              'curveControls'],
   ['speedRatio',              'final-curves',              'speedRatio'],
+
+  // ── Final pipelines → mesh ──
+  ['Final Cone Geometry',     'Babylon Mesh\n(rendering)', 'cone mesh'],
+  ['Final Cone UVs',          'Babylon Mesh\n(rendering)', 'UVs'],
+  ['final-curves',            'Babylon Mesh\n(rendering)', 'curve mesh'],
+  ['final-countries',         'Babylon Mesh\n(rendering)', 'country mesh'],
 ];
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
