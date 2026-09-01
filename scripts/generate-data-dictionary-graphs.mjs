@@ -231,11 +231,10 @@ function generateDot(family, title) {
   }
 
   body += '\n  // ── Edges ──\n';
-  for (const [from, to, label] of edges) {
+  for (const [from, to] of edges) {
     const fid = nodeId(from);
     const tid = nodeId(to);
-    const labelAttr = label ? `xlabel="${label}" labelfontname=${FONT} labelfontsize=7` : '';
-    body += `  "${fid}" -> "${tid}" [color="#64748b" arrowsize=0.65 penwidth=1.2 ${labelAttr}];\n`;
+    body += `  "${fid}" -> "${tid}" [color="#64748b" arrowsize=0.65 penwidth=1.2];\n`;
   }
 
   return `digraph G {
