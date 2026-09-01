@@ -2,8 +2,8 @@
 // Fusionné S2+S3 : calcule speedRatio, recherche binaire de h, écrit P/Q élevés
 // Optimisé : L_target calculé une fois, directions normalisées pré-calculées, arrêt à 10m
 
-const f32 R_KM   = 6371.0;          // rayon Earth km
-const f32 R_M    = 6371000.0;       // rayon Earth m
+const f32 R_M    = 6371000.0;       // rayon Earth m (SI)
+const f32 DISTANCE_THRESHOLD_M = 2000000.0; // 2000 km in meters (SI)
 const i32 MAX_ITER = 100;           // sécurité boucle
 const f32 TOLERANCE_M = 10.0;       // 10 mètres
 
@@ -63,12 +63,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Calculs préliminaires (une seule fois)
     let Vmax = u_Vmax;
     let theta = u_theta;
-    let dist_km = R_KM * theta;
+    let dist_m = R_M * theta;
 
-    // Vmodel selon règle section 3.9 (distinction < / > 2000 km)
+    // Vmodel selon règle section 3.9 (distinction < / > 2000 km en unités SI)
     let Vmodel: f32;
-    if (dist_km <= 2000.0) {
-        Vmodel = R_KM * theta * Vmode / 2000.0;
+    if (dist_m <= DISTANCE_THRESHOLD_M) {
+        Vmodel = (R_M * theta * Vmode) / DISTANCE_THRESHOLD_M;
     } else {
         Vmodel = Vmode;
     }

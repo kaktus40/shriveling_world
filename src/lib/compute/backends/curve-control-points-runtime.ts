@@ -333,3 +333,168 @@ export async function runHeightKernelWebGpu(
 export function disposeHeightKernelWebGpu(_prepared: PreparedHeightKernelWebGpu): void {
 	(_prepared.pipeline as { destroy?: () => void }).destroy?.();
 }
+
+// ── CPU Reference implementations for testing ─────────────────────────────────
+
+const R_M = 6371000.0;
+const KM_TO_M = 1000.0;
+const DISTANCE_THRESHOLD_M = 2000.0 * KM_TO_M; // 2000 km in meters
+
+/** 
+ * Compute Vmodel according to section 3.9 (2000km rule)
+ * All inputs in SI units: Vmode in m/s, theta in radians
+ * Returns Vmodel in m/s
+ */
+export function computeVmodel(theta: number, Vmode: number): number {
+	const dist_m = R_M * theta; // arc length in meters
+	if (dist_m <= DISTANCE_THRESHOLD_M) {
+		return (R_M * theta * Vmode) / DISTANCE_THRESHOLD_M;
+	}
+	return Vmode;
+}
+
+/** 
+ * Compute speedRatio according to section 3.6
+ * All inputs in SI units: Vmax in m/s, Vmodel in m/s, theta in radians
+ * Returns dimensionless speedRatio
+ */
+export function computeSpeedRatio(Vmax: number, theta: number, Vmodel: number): number {
+	return (Vmax * theta) / (2.0 * Vmodel);
+}
+
+/** Bezier derivative at parameter t */
+function bezierDerivative(
+	A: [number, number, number],
+	P: [number, number, number],
+	Q: [number, number, number],
+	B: [number, number, number],
+	t: number
+): [number, number, number] {
+	const u = 1.0 - t;
+	const term1 = [
+		3 * u * u * (A[0] - P[0]),
+		3 * u * u * (A[1] - P[1]),
+		3 * u * u * (A[2] - P[2]),
+	];
+	const term2 = [
+		6 * u * t * (P[0] - Q[0]),
+		6 * u * t * (P[1] - Q[1]),
+		6 * u * t * (P[2] - Q[2]),
+	];
+	const term3 = [
+		3 * t * t * (Q[0] - B[0]),
+		3 * t * t * (Q[1] - B[1]),
+		3 * t * t * (Q[2] - B[2]),
+	];
+	return [
+		term1[0] + term2[0] + term3[0],
+		term1[1] + term2[1] + term3[1],
+		term1[2] + term2[2] + term3[2],
+	];
+}
+
+/** Gauss-Legendre 5-point integration for arc length */
+function gaussLegendre5(
+	A: [number, number, number],
+	P: [number, number, number],
+	Q: [number, number, number],
+	B: [number, number, number]
+): number {
+	const nodes = [0.046910077, 0.230765345, 0.5, 0.769234655, 0.953089923];
+	const weights = [0.118463443, 0.239314335, 0.284444444, 0.239314335, 0.118463443];
+	
+	let length = 0.0;
+	for (let i = 0; i < 5; i++) {
+		const t = nodes[i];
+		const w = weights[i];
+		const deriv = bezierDerivative(A, P, Q, B, t);
+		const derivLen = Math.sqrt(deriv[0] * deriv[0] + deriv[1] * deriv[1] + deriv[2] * deriv[2]);
+		length += w * derivLen;
+	}
+	return length;
+}
+
+/** Compute arc length of cubic Bezier curve */
+export function bezierArcLength(
+	A: [number, number, number],
+	P: [number, number, number],
+	Q: [number, number, number],
+	B: [number, number, number]
+): number {
+	return gaussLegendre5(A, P, Q, B);
+}
+
+/** 
+ * Find height h for target arc length via binary search
+ * All inputs in SI units: positions in meters, theta in radians, speeds in m/s
+ * Returns h in meters
+ */
+export function findHeightForTargetLength(
+	A: [number, number, number],
+	P0: [number, number, number],
+	Q0: [number, number, number],
+	B: [number, number, number],
+	theta: number,
+	Vmax: number, // m/s
+	Vmode: number, // m/s
+	options: { toleranceM?: number; maxIterations?: number; returnIterations?: boolean } = {}
+): number | { h: number; iterations: number } {
+	const { toleranceM = 10.0, maxIterations = 100, returnIterations = false } = options;
+	
+	const Vmodel = computeVmodel(theta, Vmode); // m/s
+	const speedRatio = computeSpeedRatio(Vmax, theta, Vmodel); // dimensionless
+	const L_target = theta * R_M * speedRatio; // meters
+	
+	// Pre-normalize directions
+	const lenP0 = Math.sqrt(P0[0] * P0[0] + P0[1] * P0[1] + P0[2] * P0[2]);
+	const lenQ0 = Math.sqrt(Q0[0] * Q0[0] + Q0[1] * Q0[1] + Q0[2] * Q0[2]);
+	const P_dir: [number, number, number] = [P0[0] / lenP0, P0[1] / lenP0, P0[2] / lenP0];
+	const Q_dir: [number, number, number] = [Q0[0] / lenQ0, Q0[1] / lenQ0, Q0[2] / lenQ0];
+	
+	const h_max = theta * R_M * (speedRatio - 1.0);
+	let lo = 0.0;
+	let hi = h_max;
+	let h = 0.0;
+	let found = false;
+	
+	for (let iter = 0; iter < maxIterations; iter++) {
+		const mid = (lo + hi) * 0.5;
+		
+		const P_mid: [number, number, number] = [
+			P_dir[0] * (R_M + mid),
+			P_dir[1] * (R_M + mid),
+			P_dir[2] * (R_M + mid),
+		];
+		const Q_mid: [number, number, number] = [
+			Q_dir[0] * (R_M + mid),
+			Q_dir[1] * (R_M + mid),
+			Q_dir[2] * (R_M + mid),
+		];
+		
+		const L_mid = bezierArcLength(A, P_mid, Q_mid, B);
+		
+		if (Math.abs(L_mid - L_target) < toleranceM) {
+			h = mid;
+			found = true;
+			if (returnIterations) {
+				return { h, iterations: iter + 1 };
+			}
+			break;
+		}
+		
+		if (L_mid < L_target) {
+			lo = mid;
+		} else {
+			hi = mid;
+		}
+	}
+	
+	if (!found) {
+		h = (lo + hi) * 0.5;
+	}
+	
+	if (returnIterations) {
+		return { h, iterations: maxIterations };
+	}
+	return h;
+}

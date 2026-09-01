@@ -716,6 +716,34 @@ Chaque entrée documente désormais, en plus de l’origine / format / taille / 
   - Constituée à partir de : `transportNetwork` (edges air/mer actifs), `pairwiseTable` (theta), `modelledSpeedKph`, `maxSpeed`
   - Résumé de constitution : 6 tableaux/edge = paires origine/dest, mode, control points ECEF, theta, modelledSpeed, speedRatio. 88 B/edge.
 
+### Height Kernel (CURVE_HEIGHT_KERNEL) — GPU Compute (2026-09-01)
+
+Nouveau kernel fusionné (S2+S3) qui calcule `speedRatio` et recherche la hauteur optimale `h` pour les points de contrôle P et Q, selon section 3.9 du papier.
+
+- **Inputs** (bindings WebGPU)
+  - `curve_controls` (binding 0) : `array<vec4<f32>>` — 4 vec4/edge (A, P₀, Q₀, B), 16 f32/edge, 64 B/edge
+  - `u_Vmax` (binding 1) : `uniform f32` — vitesse max année (m/s, SI)
+  - `u_theta` (binding 2) : `uniform f32` — distance angulaire θ (radians, SI)
+  - `vmodeBuffer` (binding 3) : `array<f32>` — Vmode par edge (m/s, SI), 4 B/edge
+  - 
+- **Output** (binding 4)
+  - `hBuffer` : `array<vec4<f32>>` — 4 vec4/edge (A, P_final, Q_final, B), 16 f32/edge, 64 B/edge
+  - P_final = normalize(P₀) × (R + h), Q_final = normalize(Q₀) × (R + h)
+
+- **Processing**
+  - Calcule `Vmodel` selon règle section 3.9 (seuil 2000 km en unités SI)
+  - Calcule `speedRatio = (Vmax × θ) / (2 × Vmodel)` (section 3.6)
+  - Calcule `L_target = θ × R × speedRatio`
+  - Recherche binaire sur `h` pour que `L_bezier(A, P(h), Q(h), B) ≈ L_target`
+  - Tolérance : 10 m, max 100 itérations, sortie anticipée si convergence
+  - Intégration Gauss-Legendre 5 points pour calcul longueur d'arc
+
+- **Size** : `edgeCount × 64 B` (input) → `edgeCount × 64 B` (output)
+- **Residency** : GPU buffer (device-local)
+- **Lifetime** : per-year (re-calculé à chaque changement d'année avec nouveaux Vmax/Vmode)
+- **Consumers** : final-curves kernel (via `hBuffer` comme `curve_controls`)
+- **Algorithm status** : ⚠️ Structure validée, algorithme de convergence à corriger (voir agents.md §6)
+
 ## Pipeline Pays (country-ray-cast + final-countries) — kernels existants (WebGPU + WebGL2)
 
 > Les kernels `country-ray-cast/webgpu.wgsl` (+ `webgl2-fragment.frag`), `final-countries/webgpu.wgsl` (+ `webgl2.vert`/`.frag`) existent et sont câblés (`webgpu-raw-cone.ts`, `webgpu-cone-runtime.ts`, `webgpu-backend.ts`, `webgl2-backend.ts`). L’équivalent GPU natif de `dispatchTpays` existe.

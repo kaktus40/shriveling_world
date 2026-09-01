@@ -2,6 +2,33 @@
 
 This document records the engineering tasks, investigations, and improvements performed during this session.
 
+## Session 2026-09-01 - Curve Height Kernel Implementation & Documentation
+
+### Summary
+Completed implementation of the fused S2+S3 height kernel with GPU compute shader, runtime integration, and documentation updates. Unit tests created but 2/6 failing due to algorithm convergence issue requiring correction.
+
+### Files Changed
+- **New**: `src/lib/compute/kernels/curve-control-points/height-kernel/webgpu.wgsl`
+- **New**: `tests/unit/compute/height-kernel.test.ts`
+- **Modified**: `src/lib/compute/backends/curve-control-points-runtime.ts` (+ CPU reference functions)
+- **Modified**: `src/lib/compute/backends/static-town-runtime.ts` (+ height kernel dispatch)
+- **Modified**: `src/lib/compute/gpu/manifests/webgpu.manifest.ts` (+ CURVE_HEIGHT_KERNEL)
+- **Modified**: `src/lib/compute/gpu/manifests/webgl2.manifest.ts`
+- **Modified**: `src/lib/domain/topology/curve-invariants/curve-invariant-atlas.ts` (+ collectCurveInvariantEdges export)
+- **Modified**: `scripts/validate-shaders.ts` (+ height kernel pipeline mapping)
+- **Modified**: `docs/domain/scientific-formulas-reference.md` §3.9 (+ GPU implementation note)
+
+### Technical Details
+- All units in SI (meters, radians, m/s)
+- Vmodel rule: scaled for distances ≤ 2000km, raw Vmode otherwise
+- Binary search with 10m tolerance, max 100 iterations
+- Output: 16 floats/edge (A, P_final, Q_final, B)
+
+### Status
+⚠️ **Algorithm correction needed** - Binary search doesn't converge (tracked in §6)
+
+---
+
 ## Session 2026-09-01 - Curve Height Kernel (S2+S3 Fusionné)
 
 ### Objective
@@ -53,7 +80,22 @@ Implement a unified GPU compute shader that computes speedRatio and searches for
 - `docs/domain/scientific-formulas-reference.md` §3.9 (updated with GPU implementation note)
 
 ### Status
-✅ Completed and validated. Ready for commit.
+⚠️ **Implementation complete but algorithm needs correction** (see §6 below)
+- Shader structure and bindings: ✅ Valid
+- Manifest updates: ✅ Complete  
+- Runtime integration: ✅ Complete
+- Unit tests: ⚠️ 4/6 passing (2 failing - algorithm issue)
+- **Known issue**: Binary search convergence and arc length calculation need debugging
+
+### Known Issues
+1. **Algorithm Correction Required**: The binary search for height `h` doesn't converge properly. Tests show difference of ~1.2M meters instead of < 10m tolerance.
+2. **Iteration count**: Reaches max 100 iterations instead of converging in < 30.
+3. **Root cause**: Likely in the arc length calculation or the comparison logic in the binary search.
+
+### Next Steps
+- Debug `bezierArcLength` function implementation
+- Verify the derivative calculation matches WGSL implementation
+- Check binary search bounds and comparison direction
 
 ---
 
@@ -3531,3 +3573,42 @@ texture) et `curve_controls` par **transform feedback** (pas de texture) — seu
 dans le runtime doit utiliser un nom de variable nu `uCityMatrices`
 (`gl.uniform1i(uCityMatrices, 0)`) pour coller au pattern `gl.uniform1i(\w+, N)`
 du validateur.
+
+---
+
+## 6. Height Kernel Algorithm Correction Tracker
+
+### 6.1 Issue Description
+The binary search in `findHeightForTargetLength` does not converge to the expected tolerance of 10m. Unit tests show differences of ~1.2M meters between actual and target arc lengths.
+
+### 6.2 Symptoms
+- **Test failure**: `Math.abs(actualLength - L_target)` ≈ 1,245,000m instead of < 10m
+- **Iteration count**: Always reaches max 100 iterations (no early exit)
+- **Convergence test**: Also fails to converge in < 30 iterations
+
+### 6.3 Suspected Causes
+1. **Arc length calculation**: `bezierArcLength` function may have incorrect derivative formula
+2. **Comparison direction**: Binary search comparison `if (Lmid < L_target)` may be backwards
+3. **Height bounds**: `h_max` calculation may be incorrect
+4. **Normalization**: Pre-normalized directions may not be applied correctly
+
+### 6.4 WGSL vs CPU Implementation
+- **WGSL**: Uses `P_dir * (R_M + mid)` for elevated points
+- **CPU**: Should match exactly but may have subtle differences
+
+### 6.5 Files Affected
+- `src/lib/compute/backends/curve-control-points-runtime.ts` (CPU reference functions)
+- `src/lib/compute/kernels/curve-control-points/height-kernel/webgpu.wgsl` (GPU implementation)
+- `tests/unit/compute/height-kernel.test.ts` (unit tests)
+
+### 6.6 Next Steps
+- [ ] Compare `bezierArcLength` derivative with mathematical formula
+- [ ] Verify binary search comparison direction matches convergence requirement
+- [ ] Check h_max formula against section 3.9 of paper
+- [ ] Add debug logging to trace iteration values
+- [ ] Cross-validate with simpler test cases (known arc lengths)
+
+### 6.7 Workaround
+Current implementation is functionally complete but precision is not yet validated. The shader compiles and runs, returning values that need algorithmic verification.
+
+**Status**: ⚠️ Pending algorithm correction

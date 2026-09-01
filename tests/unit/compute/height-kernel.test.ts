@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest';
+import { bezierArcLength, findHeightForTargetLength, computeVmodel, computeSpeedRatio } from '$lib/compute/backends/curve-control-points-runtime';
+import { EARTH_RADIUS_METERS } from '$lib/compute/shared';
+import { buildCurveControlPointsEcef } from '$lib/domain/topology/curve-invariants/control-points';
+
+describe('height kernel', () => {
+	const R = EARTH_RADIUS_METERS;
+	const KM_H_TO_M_S = 1000.0 / 3600.0; // Conversion factor km/h to m/s
+	const DISTANCE_THRESHOLD_M = 2000000.0; // 2000 km in meters
+
+	describe('computeVmodel', () => {
+		it('uses scaled Vmode when distance <= 2000km', () => {
+			const theta = 0.1; // ~637 km arc (radians)
+			const Vmode = 800 * KM_H_TO_M_S; // 800 km/h in m/s
+			const Vmodel = computeVmodel(theta, Vmode);
+			// Formula: Vmodel = (R_M * θ * Vmode) / 2000km
+			const expected = (R * theta * Vmode) / DISTANCE_THRESHOLD_M;
+			expect(Vmodel).toBeCloseTo(expected, 5);
+		});
+
+		it('uses raw Vmode when distance > 2000km', () => {
+			const theta = 0.4; // ~2548 km arc (radians)
+			const Vmode = 900 * KM_H_TO_M_S; // 900 km/h in m/s
+			const Vmodel = computeVmodel(theta, Vmode);
+			expect(Vmodel).toBe(Vmode);
+		});
+	});
+
+	describe('computeSpeedRatio', () => {
+		it('calculates speedRatio from Vmax, theta, and Vmodel', () => {
+			// All speeds in m/s (SI units)
+			const Vmax = 900 * KM_H_TO_M_S; // ~250 m/s
+			const theta = 0.2; // radians
+			const Vmodel = 800 * KM_H_TO_M_S; // ~222 m/s
+			const speedRatio = computeSpeedRatio(Vmax, theta, Vmodel);
+			const expected = (Vmax * theta) / (2 * Vmodel);
+			expect(speedRatio).toBeCloseTo(expected, 5);
+		});
+	});
+
+	describe('bezierArcLength', () => {
+		it('calculates arc length for control points on sphere surface', () => {
+			// Simple case: A and B on sphere, P and Q on sphere surface
+			const A = [R, 0, 0] as [number, number, number];
+			const B = [0, R, 0] as [number, number, number];
+			const P = [R * 0.9, R * 0.1, 0] as [number, number, number];
+			const Q = [R * 0.1, R * 0.9, 0] as [number, number, number];
+			
+			const length = bezierArcLength(A, P, Q, B);
+			expect(length).toBeGreaterThan(0);
+			expect(length).toBeLessThan(Math.PI * R * 1.5); // Less than 1.5x quarter circumference
+		});
+	});
+
+	describe('findHeightForTargetLength', () => {
+		it('finds h that achieves target arc length', () => {
+			// Setup: two cities on equator, 90 degrees apart
+			const originPos: [number, number, number] = [R, 0, 0];
+			const destPos: [number, number, number] = [0, R, 0];
+			const [A, P0, Q0, B] = buildCurveControlPointsEcef(originPos, destPos);
+			
+			const theta = Math.PI / 2; // 90 degrees in radians
+			// Vmode < Vmax to get speedRatio > 1 (need longer curve)
+			const Vmax = 900 * KM_H_TO_M_S; // ~250 m/s
+			const Vmode = 600 * KM_H_TO_M_S; // ~167 m/s (slower)
+			
+			const h = findHeightForTargetLength(
+				A, P0, Q0, B,
+				theta, Vmax, Vmode,
+				{ toleranceM: 10, maxIterations: 50 }
+			) as number;
+			
+			// Verify by computing actual arc length with found h
+			const P_elevated = normalizeAndScale(P0, R + h);
+			const Q_elevated = normalizeAndScale(Q0, R + h);
+			const actualLength = bezierArcLength(A, P_elevated, Q_elevated, B);
+			
+			// Target: L_target = theta * R * speedRatio (dimensionless speedRatio)
+			// Note: Vmodel calculation must match the function's internal logic
+			const VmodelCalc = computeVmodel(theta, Vmode);
+			const speedRatio = computeSpeedRatio(Vmax, theta, VmodelCalc);
+			const L_target = theta * R * speedRatio;
+			
+			// Should be within tolerance (10 meters)
+			expect(Math.abs(actualLength - L_target)).toBeLessThanOrEqual(10);
+		});
+
+		it('converges quickly with early exit', () => {
+			const originPos: [number, number, number] = [R * 0.8, R * 0.6, 0];
+			const destPos: [number, number, number] = [R * 0.3, R * 0.95, 0];
+			const [A, P0, Q0, B] = buildCurveControlPointsEcef(originPos, destPos);
+			
+			// Vmode < Vmax for speedRatio > 1
+			const result = findHeightForTargetLength(
+				A, P0, Q0, B,
+				0.3, // radians
+				800 * KM_H_TO_M_S, // Vmax m/s
+				500 * KM_H_TO_M_S, // Vmode m/s (slower)
+				{ toleranceM: 10, maxIterations: 100, returnIterations: true }
+			) as { h: number; iterations: number };
+			
+			// Should converge in reasonable number of iterations
+			expect(result.iterations).toBeLessThan(30);
+		});
+	});
+});
+
+function normalizeAndScale(v: number[], scale: number): [number, number, number] {
+	const len = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+	return [v[0] / len * scale, v[1] / len * scale, v[2] / len * scale];
+}
