@@ -3264,3 +3264,24 @@ sections 2-9) :**
 - `docs/project/source-code-structure.md:773`
 - `docs/lots/lot-u-remove-cpu-profile.md:260` (mention fusion)
 - références internes dans le doc fusionné (section 2.2)
+
+### 38.6 Règle de péréquation de la vitesse (ajoutée en 11.15)
+
+Sur demande, la règle de péréquation de la vitesse d'un mode pour une année
+**absente** des CSV (`speedTab`) a été documentée dans
+`docs/domain/scientific-formulas-reference.md` section 11.15. Règle exacte de
+`createSpeedInterpolator` (`scientific-precompute.ts:16-63`) :
+
+- `n = 1` : vitesse constante sur toute la période d'activité;
+- `y < y₁` : extrapolation constante (reprend la 1ère valeur);
+- `y > yₙ` : extrapolation linéaire sur la pente du dernier segment;
+- `yᵢ ≤ y ≤ yᵢ₊₁` : interpolation linéaire entre voisins (recherche binaire).
+
+Filtrée par la validité annuelle (`yearBegin ≤ y ≤ yearEnd`,
+`scientific-precompute.ts:145`) — un mode inactif n'a aucune vitesse/alpha
+cette année. Exemple vérifié : `{1998:100, 2002:150}` → `S(2000)=125 km/h`
+(`data.test.ts:228`). Ligne ajoutée à la table de validation (section 10).
+
+À noter : l'extrapolation au-delà de `yₙ` est linéaire (et non constante) —
+comportement conforme au historique `toBabylon`, sans borne haute. Un point à
+assumer dans les tests.

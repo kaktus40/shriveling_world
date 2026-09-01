@@ -927,6 +927,7 @@ Si `reverseAz < 0`: `reverseAz += 2π`
 | 7.7 | Conique équidistante | — | `shared/projection/webgpu.wgsl:89-101` | Snyder p.104 | ✅ |
 | 8.1-8.4 | NED local frame | — | `static-town/webgpu.wgsl:9-28` | Standard | ✅ |
 | 9.1-9.2 | Forward/reverse azimuth | — | `cone-intersections/webgpu.wgsl:100-118` | Vincenty 1975 | ✅ |
+| 11.15 | Péréquation vitesse année non renseignée | — | `scientific-precompute.ts:16-63,144-157` | historique toBabylon | ✅ |
 
 ### Résumé des écarts
 
@@ -1291,3 +1292,71 @@ Le renderer ne calcule pas alpha, mais le résultat visuel doit respecter:
   reste cohérente avec le rapport de vitesses du modèle.
 
 Ces invariants doivent être testés numériquement avant les tests visuels.
+
+### 11.15 Péréquation de la Vitesse pour une Année Non Renseignée
+
+Les fichiers CSV de vitesse d'un mode de transport ne fournissent qu'une liste
+échantillonnée d'années (`speedTab`). Pour une année `year` comprise dans la
+période d'activité du mode (`yearBegin ≤ year ≤ yearEnd`) mais **absente** de
+`speedTab`, la vitesse annualisée est péréquée par interpolation. Les points
+sont triés par année croissante puis la valeur est déterminée selon le cas.
+
+**Variables :**
+
+| Symbole | Type | Unité | Grandeur représentée | Plage |
+|---------|------|-------|----------------------|-------|
+| `year` | entier | année | année cible de la péréquation | `[yearBegin, yearEnd]`, entier |
+| `speedTab[i].year` | entier | année | année du i-ème point de vitesse fourni | entier |
+| `speedTab[i].speedKPH` | flottant | km/h | vitesse du mode au point i | `> 0` |
+| `n = len(speedTab)` | entier | — | nombre de points de vitesse fournis | `≥ 1` |
+| `y₁` `yₙ` | entier | année | année min / max de `speedTab` (trié) | `y₁ ≤ … ≤ yₙ` |
+| `S(y)` | flottant | km/h | vitesse annualisée péréquée du mode | `≥ 0` |
+
+**Règle (implémentation `createSpeedInterpolator`, `scientific-precompute.ts:16-63`):**
+
+1. Tri des points par année croissante.
+2. Un seul point (`n = 1`) : vitesse constante sur toute la période d'activité
+   ```text
+   S(y) = speedTab[0].speedKPH        pour tout y
+   ```
+3. Avant la première année renseignée (`y < y₁`) :
+   **extrapolation constante** (report de valeur, pas de dégradation)
+   ```text
+   S(y) = speedTab[0].speedKPH
+   ```
+4. Après la dernière année renseignée (`y > yₙ`) :
+   **extrapolation linéaire** avec la pente du dernier segment
+   `(yₙ₋₁, yₙ)` — la vitesse continue d'évoluer selon la tendance finale
+   ```text
+   S(y) = speed(yₙ₋₁) + ( (y − yₙ₋₁) / (yₙ − yₙ₋₁) ) × (speed(yₙ) − speed(yₙ₋₁))
+   ```
+   (si `yₙ − yₙ₋₁ = 0`, le ratio vaut 0 et `S(y) = speed(yₙ₋₁)`)
+5. Entre deux points renseignés (`yᵢ ≤ y ≤ yᵢ₊₁`) :
+   **interpolation linéaire** entre les deux voisins
+   ```text
+   ratio = (y − yᵢ) / (yᵢ₊₁ − yᵢ)
+   S(y)  = speed(yᵢ) + ratio × (speed(yᵢ₊₁) − speed(yᵢ))
+   ```
+   (recherche binaire des voisins consécutifs : `scientific-precompute.ts:42-54`)
+
+**Bornes d'application (section 11.3)**
+
+La péréquation n'est déclenchée que pour les modes dits *actifs* l'année `y`,
+c'est-à-dire vérifiant `yearBegin ≤ y ≤ yearEnd` (voir section 11.9) ; le
+filtre est fait à `scientific-precompute.ts:145`. Un mode inactif l'année `y`
+n'a **aucune** vitesse ni alpha pour cette année : il est exclu des calculs de
+cônes et de courbes.
+
+Un cas particulier concret (vérifié par `tests/unit/domain/data.test.ts:228`) :
+avec des points `speedTab = {1998: 100, 2002: 150}`, la péréquation linaire
+donne `S(2000) = 125 km/h`.
+
+**Conformité :** ✅ L'extrapolation constante par en-deçà et l'interpolation
+linéaire entre points reproduisent le comportement historique `toBabylon`.
+L'extrapolation linéaire au-delà de `yₙ` (pas d'extrapolation constante au
+sommet de la série) est un choix assumé à documenter dans les tests. Veiller à
+ce que `S(y > yₙ)` reste fini et plausible — aucune borne haute n'est imposée.
+
+**Localisation :** `src/lib/domain/dataset/scientific-precompute.ts:16-63`
+(`createSpeedInterpolator`), appliqué au calcul annuel à
+`scientific-precompute.ts:144-157`.
