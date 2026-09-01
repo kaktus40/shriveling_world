@@ -18,5 +18,8 @@ Start with the flow documents, then read the specialized contracts:
 5. [Dynamic Town Flow](dynamic-town-flow.md)
 6. [Cones Pipeline Specification](cones-pipeline-specification.md)
 7. [GPU Runtime Target Contract](gpu-runtime-target-contract.md)
+8. [Scientific Formulas Reference](scientific-formulas-reference.md)
 
-The scientific-model document remains the higher-level rationale for the alpha model.
+The [Scientific Formulas Reference](scientific-formulas-reference.md) is the
+higher-level scientific rationale and exhaustive formula + contract reference
+for the alpha model, cones, and curves.

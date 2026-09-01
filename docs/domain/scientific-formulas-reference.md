@@ -19,7 +19,7 @@ formule est qualifiée par:
 | Source | Référence |
 |--------|-----------|
 | Article scientifique | L'Hostis, A.; Abdou, F. *What is the Shape of Geographical Time-Space? A Three-Dimensional Model Made of Curves and Cones.* ISPRS Int. J. Geo-Inf. 2021, 10, 340. DOI:10.3390/ijgi10050340 |
-| Documentation interne | `docs/domain/scientific-model-alpha-and-dynamic-cones.md` |
+| Documentation interne | Présent document — section 11 « Modèle Scientifique et Contrats » |
 | Littérature classique | Snyder, J.P. *Map Projections—A Working Manual.* USGS Professional Paper 1395, 1987 |
 | Algorithmes | Möller, T.; Trumbore, B. *Fast, Minimum Storage Ray-Triangle Intersection.* JGT 1997 |
 
@@ -76,7 +76,7 @@ terrestre plus lent que `Vroad` est clampé à `Vroad` avant calcul.
 | `roadAlpha` | scalaire | radians | pente par défaut utilisée quand aucune liaison terrestre rapide n'influence la direction |
 | `Vroad` | scalaire | m/s | vitesse du mode Road (borne inférieure scientifique) |
 
-**Code:** `docs/domain/scientific-model-alpha-and-dynamic-cones.md:90-94`
+**Code:** section 11.6 « Loi Directionnelle Retenue Pour Le Cône Complexe » (référence contractuelle)
 **Conformité:** ✅ Le papier fixe Road comme borne inférieure.
 
 ### 2.3 Interpolation Directionnelle — selectConeAlpha
@@ -946,3 +946,348 @@ avec l'intention scientifique du paper. Cela nécessite:
 
 Cela ne change pas le comportement existant par défaut — c'est une amélioration
 optionnelle qui peut être activée par un flag.
+
+---
+
+## 11. Modèle Scientifique et Contrats
+
+> **Note de fusion** : cette section fusionne le contenu contractuel de
+> l'ancien document `scientific-model-alpha-and-dynamic-cones.md` avec la
+> présente référence de formules. Les formules (sections 2 à 9) et les
+> invariants scientifiques / contrats (cette section) sont désormais réunis
+> dans un document unique.
+
+### 11.1 Statut et Sources de Vérité
+
+Ce document définit le contrat scientifique retenu pour l'angle `alpha`, le
+précalcul dynamique annuel des cônes et les courbes reliant deux villes. Il
+constitue la référence à utiliser lors des implémentations de référence,
+WebGL2, WebGPU et du rendu final.
+
+Sources de vérité confrontées:
+
+- `markdown/usrdoc/create_dataset.md`;
+- `markdown/usrdoc/model_geometry.md`;
+- `markdown/usrdoc/basic_usage_tutorial.md`;
+- `markdown/devdoc/README_DEVDOC.md`;
+- blog TimeSpace : `https://timespace.hypotheses.org/121`;
+- article scientifique *What Is Geographical Time-Space? A Three-Dimensional
+  Model Made of Curves and Cones* (L'Hostis & Abdou 2021).
+
+### 11.2 Interprétation Géométrique de l'Alpha
+
+Dans le repère local NED d'une ville, une direction de cône est construite
+avec (voir aussi section 2.4):
+
+```
+x = cos(alpha) * cos(azimuth)
+y = cos(alpha) * sin(azimuth)
+z = sin(alpha)
+```
+
+Conséquences:
+
+- `alpha = 0` : surface localement plate et `ambientSpeed = maximumSpeed`;
+- `alpha` faible : vitesse terrestre locale élevée et cône plus plat;
+- `alpha` élevé : vitesse terrestre locale faible et cône plus pentu.
+
+Monotonie fondamentale :
+
+```
+speedA > speedB  =>  alphaA < alphaB
+```
+
+### 11.3 MaximumSpeed Et RoadAlpha
+
+`maximumSpeed` est calculé pour chaque année parmi les modes disponibles. Un
+mode non terrestre peut définir cette échelle commune sans définir directement
+la pente locale d'un cône.
+
+`Road` définit la vitesse terrestre banale et la surface par défaut :
+
+```
+roadAlpha = alpha(maximumSpeed, roadSpeed)
+```
+
+La vitesse `Road` est aussi la borne inférieure scientifique des vitesses
+terrestres de l'année considérée. Si un autre mode terrestre actif est plus
+lent que `Road`, le traitement doit:
+
+- émettre un diagnostic d'erreur dans le compte rendu de traitement;
+- remplacer la vitesse annuelle de ce mode par la vitesse `Road` avant le calcul
+  de `maximumSpeed` et des alphas.
+
+Toute direction sans influence d'une liaison terrestre plus rapide utilise
+`roadAlpha`. Après ce clamp de vitesse, une liaison terrestre ne peut donc pas
+rendre la surface plus lente que Road:
+
+```
+selectedAlpha = min(roadAlpha, candidateAlpha)
+```
+
+### 11.4 Alpha À Conserver Entre Plusieurs Modes
+
+Lorsque plusieurs modes terrestres actifs relient une ville à la même
+destination pendant une année, le modèle représente la meilleure vitesse
+terrestre disponible. Puisque la vitesse la plus élevée produit l'alpha le
+plus faible:
+
+```
+selectedAlpha = minimum(activeTerrestrialAlphas)
+```
+
+⚠️ Le code historique `toBabylon/prepareDynamicTownGeometry` conserve le plus
+grand alpha. Ce comportement sélectionne le mode le plus lent et contredit les
+sources de vérité. Il ne doit pas être reproduit dans la migration.
+
+### 11.5 Variantes De Cônes
+
+#### Cône Road
+- pente uniforme;
+- toutes les directions utilisent `roadAlpha`;
+- aucune liaison particulière n'est nécessaire.
+
+#### Cône Régulier Selon La Meilleure Connexion Terrestre
+- pente uniforme pour une ville et une année;
+- utilise le minimum entre `roadAlpha` et tous les alphas terrestres actifs
+  connectés à la ville;
+- représente la meilleure accessibilité terrestre de la ville dans toutes les
+  directions;
+- ignore volontairement l'effet tunnel.
+
+#### Cône Complexe
+- pente variable selon l'azimut;
+- pour chaque destination, conserve le minimum alpha parmi les modes terrestres
+  actifs reliant cette destination;
+- trie les influences par azimut;
+- interpole ou atténue entre ces influences et `roadAlpha`;
+- s'aplatit dans les directions des réseaux terrestres rapides.
+
+### 11.6 Loi Directionnelle Retenue Pour Le Cône Complexe
+
+La référence de calcul historique reprend l'intention du bloc commenté de
+`toBabylon/src/application/cone/shaders/rawCones.frag`. Pour chaque couple
+`(ville, azimut échantillonné)`:
+
+1. trouver circulairement le lien immédiatement inférieur;
+2. trouver circulairement le lien immédiatement supérieur;
+3. remplacer un côté situé au-delà de `attenuationRadians` par un point
+   artificiel portant `roadAlpha`;
+4. interpoler les deux alphas avec `smoothstep`.
+
+Si plusieurs destinations partagent le même azimut dans la tolérance Float32,
+la direction retient le minimum alpha, donc la vitesse terrestre la plus
+élevée.
+
+Avec un lien unique, chaque côté est traité indépendamment. L'influence
+complète peut donc s'étendre jusqu'à `2 * attenuationRadians` autour du lien,
+avec un retour progressif vers Road. Ce comportement historique est maintenant
+caractérisé par les tests et reproduit par les profils WebGL2 et WebGPU.
+
+Les comparaisons aux bornes utilisent
+`FLOAT32_ANGULAR_EPSILON_RADIANS = 1e-6` afin que la référence de calcul reste
+compatible avec la précision attendue des shaders Float32, notamment au
+passage `0/2π`.
+
+### 11.7 Génération Du Bord Brut
+
+Pour une longueur oblique `coneLengthMeters`, chaque échantillon est construit
+dans le repère local NED (voir section 2.4):
+
+```
+north = coneLengthMeters * cos(alpha) * cos(azimuth)
+east  = coneLengthMeters * cos(alpha) * sin(azimuth)
+down  = coneLengthMeters * sin(alpha)
+```
+
+Le vecteur local est ensuite transformé en ECEF mètres par la matrice
+`cityNed2EcefMatrices` de la ville. Le buffer `rawConeRimEcef` ne contient que
+le bord du cône. Le sommet n'est pas dupliqué puisqu'il est déjà disponible
+dans la colonne de translation de la matrice NED vers ECEF.
+
+Les profils WebGL2 et WebGPU consomment le même contrat compact que la
+référence de calcul : `roadAlpha`, `terrestrialLinks` et `cityLinkRanges`. Les
+preuves e2e comparent les sorties raw-cones GPU à la référence de calcul, y
+compris le passage circulaire `0/2π` et le cas d'une ville sans lien.
+
+### 11.8 Invariants Statiques Des Courbes
+
+Une arête du graphe est distincte de sa représentation graphique. Toute arête
+connue hors mode `Road` peut être représentée par une courbe.
+
+Les invariants statiques de la courbe sont:
+
+- `A` : ville de départ en ECEF mètres;
+- `B` : ville d'arrivée en ECEF mètres;
+- `P` : point au quart du grand cercle;
+- `Q` : point aux trois quarts du grand cercle;
+- `theta` : distance angulaire entre A et B.
+
+Ils sont regroupés dans `curveControlPointsEcef` :
+
+```
+[A, P, Q, B]
+```
+
+La géométrie finale de la courbe dépend ensuite:
+
+- de l'année;
+- de la vitesse du mode;
+- de `maximumSpeed`;
+- du modèle éventuel de vitesse des liaisons aériennes courtes;
+- du nombre de points demandé;
+- de la représentation choisie : droite, ligne brisée, géodésique ou Bézier.
+
+Les courbes ne définissent pas directement l'alpha local du cône lorsqu'elles
+représentent un mode non terrestre.
+
+Dans le contrat actuel, les contrôles `[A, P, Q, B]` sont reconstruits à partir
+des villes et du dataset préparé, sans atlas pairwise dense exposé au runtime.
+
+### 11.9 Arêtes Et Périodes Actives
+
+Une ligne du fichier réseau décrit un service ou une infrastructure
+bidirectionnelle. Le précalcul dynamique traite chaque arête résolue une seule
+fois, puis émet:
+
+```
+origin -> destination
+destination -> origin
+```
+
+Une arête influence une année uniquement si:
+
+- son mode possède une vitesse et un alpha pour cette année;
+- son mode est terrestre pour les calculs de cône;
+- `eYearBegin` est absent ou inférieur ou égal à l'année;
+- `eYearEnd` est absent ou supérieur ou égal à l'année.
+
+### 11.10 Algorithme Dynamique De Référence Validé
+
+Pour chaque année du span historique:
+
+1. Lire `roadAlpha`.
+2. Initialiser l'alpha régulier de chaque ville avec `roadAlpha`.
+3. Parcourir chaque arête préparée une seule fois.
+4. Ignorer les arêtes inactives pendant l'année.
+5. Ignorer les modes non terrestres pour la déformation des cônes.
+6. Émettre les deux directions de l'arête.
+7. Récupérer l'azimut directement depuis les matrices NED/ECEF des villes.
+8. Regrouper les influences par `(originCityIndex, destinationCityIndex)`.
+9. Conserver le minimum alpha pour chaque destination.
+10. Les vitesses terrestres plus lentes que Road ont déjà été signalées et
+    remplacées par la vitesse Road pendant le calcul annuel des alphas.
+11. Trier les influences de chaque ville par azimut.
+12. Produire les buffers compacts.
+13. Conserver pour chaque ville le minimum alpha terrestre connecté.
+
+### 11.11 Contrat De Buffers Cible
+
+Le format cible reprend la distinction `toBabylon`:
+
+- `roadAlpha` est un scalaire annuel issu du mode `Road`;
+- `terrestrialLinks` est un tableau compact de paires `(azimuthRadians, alphaRadians)`;
+- `cityLinkRanges` est le contrat GPU final, au format `Uint32Array` stride 2 `(offset, count)`;
+- `cityLinkOffsets` et `cityLinkCounts` restent une représentation interne de construction ou de test.
+
+```ts
+interface DynamicTownPrecompute {
+  year: number;
+  roadAlpha: number;
+
+  // Per-city compact ranges into terrestrialLinks, stride 2: (offset, count).
+  cityLinkRanges: Uint32Array;
+
+  // Construction-only helpers retained for validation and intermediate assembly.
+  cityLinkOffsets?: Uint32Array;
+  cityLinkCounts?: Uint32Array;
+
+  // Interleaved (azimuthRadians, alphaRadians) pairs.
+  terrestrialLinks: Float32Array;
+
+  cityFastestTerrestrialAlphaRadians: Float32Array;
+}
+```
+
+Lecture d'une liste:
+
+```ts
+const first = cityLinkRanges[cityIndex * 2];
+const count = cityLinkRanges[cityIndex * 2 + 1];
+
+if (count > 0) {
+  for (let index = first; index < first + count; index += 1) {
+    const azimuth = terrestrialLinks[index * 2];
+    const alpha = terrestrialLinks[index * 2 + 1];
+  }
+}
+```
+
+Les destinations sont conservées explicitement pour les tests, diagnostics,
+requêtes, interactions et futures évolutions algorithmiques.
+
+### 11.12 Erreur D'Offsets Historique
+
+`toBabylon/prepareDynamicTownGeometry` produit une borne de fin ressemblant à
+une borne exclusive, mais le shader historique la parcourt comme une borne
+inclusive. Il avance ensuite avec `oldPos = newPos + 1` sans insérer de valeur
+dans `terrestrialLinks`.
+
+Cela crée des lectures hors plage logique et des trous entre villes. Le bug est
+masqué dans `toBabylon` car le bloc consommant les liens est commenté dans
+`rawCones.frag`.
+
+La migration garde les noms internes `cityLinkOffsets` / `cityLinkCounts` pour
+l'assemblage, mais publie explicitement la représentation par ville via
+`cityLinkRanges` et `terrestrialLinks`:
+
+```ts
+offset = cursor;
+count = numberOfLinks;
+```
+
+Une ville sans liens utilise `count = 0` avec un offset stable.
+
+### 11.13 État De L'Implémentation De Référence
+
+Le chemin de référence est implémenté dans
+`src/lib/domain/precompute/dynamic-town.ts`.
+
+- `computeScientificTimeline` produit les vitesses/alphas annuels, signale les
+  modes terrestres plus lents que Road et les clamp à la vitesse Road;
+- `computeDynamicTownPrecompute` produit le paquet annuel scientifique à partir
+  du merge relationnel et de la timeline, puis expose les bornes par ville pour
+  le contrat GPU;
+- les arêtes scientifiques actives sont parcourues une seule fois par année et
+  émettent les deux sens;
+- les modes non terrestres sont exclus des liens de cône;
+- les doublons de destination retiennent le minimum alpha, équivalent à la
+  vitesse terrestre la plus élevée après clamp Road;
+- les listes sont triées par azimut puis compactées sans trou;
+- les benchmarks applicatifs mesurent maintenant les étapes de préparation
+  static-town, dynamic-town, raw-cones GPU, intersections GPU et final-cones.
+
+La passe suivante est maintenant test-only, via la fixture
+`tests/helpers/raw-cone-fixture.ts`:
+
+- `computeConeAlphaSamples` sélectionne les alphas directionnels;
+- les formes `road`, `fastest-terrestrial` et `complex` partagent le même
+  contrat;
+- `RawConeRimView` expose un échantillon sans recopier les buffers.
+
+### 11.14 Vérifications Nécessaires Lors Du Rendu Final
+
+Le renderer ne calcule pas alpha, mais le résultat visuel doit respecter:
+
+- une vitesse terrestre plus rapide produit un cône plus plat;
+- `maximumSpeed == ambientSpeed` produit `alpha == 0`;
+- une ville sans liaison terrestre rapide utilise `roadAlpha`;
+- le cône régulier rapide utilise le minimum alpha connecté;
+- le cône complexe s'aplatit dans les directions des liaisons rapides;
+- une liaison plus lente que Road ne rend jamais la surface plus pentue que
+  `roadAlpha`;
+- une légende respecte `maximumSpeed / ambientSpeed = 1 / cos(alpha)`;
+- les courbes relient les contrôles `[A, P, Q, B]` et leur longueur visuelle
+  reste cohérente avec le rapport de vitesses du modèle.
+
+Ces invariants doivent être testés numériquement avant les tests visuels.

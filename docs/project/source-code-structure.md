@@ -770,7 +770,7 @@ reellement present dans cette branche.
 | `pull_request_template.md` | Modèle de contribution. |
 | `query-controller-contract.md` | Contrat canonique du contrôleur de requête. |
 | `query-engine-architecture.md` | Architecture du moteur de requête. |
-| `scientific-model-alpha-and-dynamic-cones.md` | Modèle scientifique des alpha et des cones dynamiques. |
+| `scientific-formulas-reference.md` | Référence des formules scientifiques : cônes, courbes, contrats. |
 | `source-code-structure.md` | Ce document. |
 | `todo_conformity_cartography.md` | Liste des lots de reprise et de conformité. |
 

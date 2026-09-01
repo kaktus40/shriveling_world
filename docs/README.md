@@ -38,4 +38,4 @@ The active planning item is the cone pipeline rewrite.
 ## Completed
 
 - [Lot S — Scientific Dataset Enrichment Rewrite](lots/scientific-dataset-enrichment-todolist.md)
-- [Scientific Alpha And Dynamic Cones](domain/scientific-model-alpha-and-dynamic-cones.md)
+- [Scientific Formulas Reference (cônes, courbes, contrats)](domain/scientific-formulas-reference.md)

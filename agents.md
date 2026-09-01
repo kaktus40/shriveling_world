@@ -3234,3 +3234,33 @@ Toutes les formules sont conformes aux sources de vérité sauf l'écart courbes
 noté ci-dessus. Aucune anomalie dans les formules elles-mêmes — la seule
 divergence connue reste la source des azimuts (float64 atan2 CPU vs phase
 azimuths GPU), qui est un problème de données en entrée, pas de formule.
+
+### 38.5 Fusion des deux documents scientifiques
+
+`docs/domain/scientific-model-alpha-and-dynamic-cones.md` a été fusionné dans
+`docs/domain/scientific-formulas-reference.md` en une **section 11
+« Modèle Scientifique et Contrats »** (11.1 à 11.14).
+
+**Contenu contractuel transféré (non dupliqué, les formules étant déjà aux
+sections 2-9) :**
+- 11.1 Statut et sources de vérité
+- 11.2 Interprétation géométrique de l'alpha (x,y,z NED)
+- 11.3 maximumSpeed / roadAlpha, clamp Road
+- 11.4 Minimum alpha entre modes (⚠️ contraire à l'historique toBabylon)
+- 11.5 Variantes de cônes (Road, régulier, complexe)
+- 11.6 Loi directionnelle complexe (smoothstep, attenuationRadians)
+- 11.7 Génération du bord brut
+- 11.8 Invariants statiques des courbes [A,P,Q,B]
+- 11.9 Arêtes et périodes actives
+- 11.10 Algorithme dynamique de référence validé
+- 11.11 Contrat de buffers cible (roadAlpha, terrestrialLinks, cityLinkRanges)
+- 11.12 Erreur d'offsets historique (borne inclusive vs exclusive)
+- 11.13 État de l'implémentation de référence
+- 11.14 Vérifications nécessaires lors du rendu final
+
+**Ancien fichier supprimé.** Références mises à jour :
+- `docs/README.md` (complété → nouveau lien)
+- `docs/domain/README.md` (ajout du référentiel + entrée n°8)
+- `docs/project/source-code-structure.md:773`
+- `docs/lots/lot-u-remove-cpu-profile.md:260` (mention fusion)
+- références internes dans le doc fusionné (section 2.2)

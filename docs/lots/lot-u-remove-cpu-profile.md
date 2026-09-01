@@ -257,7 +257,7 @@ elles-mêmes devenir des compute shaders à terme :
 - [x] `docs/domain/dynamic-town-flow.md` : retirer la référence historique
 - [x] `docs/domain/final-cones-flow.md` : retirer la référence historique
 - [x] `docs/domain/final-curves-flow.md` : retirer la référence historique
-- [x] `docs/domain/scientific-model-alpha-and-dynamic-cones.md` : mettre à jour
+- [x] `docs/domain/scientific-model-alpha-and-dynamic-cones.md` : fusionné dans `docs/domain/scientific-formulas-reference.md` (section 11)
 
 ### U6.6 — Autres docs (faite)
 - [x] `docs/process/consignes.txt` : retirer la mention historique
