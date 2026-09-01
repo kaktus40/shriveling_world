@@ -3,6 +3,15 @@
 **Version:** 2.2 (2026-09-01)
 **Purpose:** Complete inventory of all data structures generated, transformed, and consumed across CPU Oracle, WebGL2, and WebGPU profiles. Complements binding manifests in `src/lib/compute/gpu/manifests/`.
 
+> ⚠️ **Maintenir le tableau « Catalogue centralisé » à jour** : ce tableau est la
+> source unique de vérité pour le script
+> `scripts/generate-data-dictionary-graphs.mjs` qui produit les diagrammes
+> `data-dictionary-flow.png`, `flow-cones.png`, `flow-courbes.png` et
+> `flow-pays.png` via Graphviz. Toute modification du graphe de dépendances
+> (ajout, renommage, suppression d'un buffer ou d'un kernel WebGPU) doit
+> être reportée dans ce tableau, sinon les diagrammes seront désynchronisés
+> du code.
+
 **Schéma du chaînage des données** : [`data-dictionary-flow.png`](data-dictionary-flow.png) représente l’arbre des dépendances (couleurs = durée de vie : bleu = dataset, vert = topology, orange = per-year, jaune = per-dispatch, rose = on-demand, gris = sources externes). Chaque arête `A → B` signifie « B est constituée à partir de A ».
 
 Schémas par famille (avec tailles/sources sur chaque nœud) : [Cones](flow-cones.png), [Courbes](flow-courbes.png), [Pays](flow-pays.png).
