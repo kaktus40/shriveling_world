@@ -933,3 +933,77 @@ Nouveau kernel fusionné (S2+S3) qui calcule `speedRatio` et recherche la hauteu
 - **Final Cone Geometry / UVS / tPays** ont une durée de vie **on-demand**, pas per-frame. Ils ne sont recalculés que sur événement explicite (changement d’année, topologie, projection). Un mouvement de caméra ne déclenche pas leur recalcul.
 - **tPays** a la durée de vie de la topologie, car il dépend des frontières des pays et d’`azimuthSampleCount`.
 - **pairwiseTable** en production ne stocke pas `cityCount²` paires, mais seulement les paires utiles (villes liées par un edge ou plus proches voisins).
+
+---
+
+## Catalogue centralisé (graph source)
+
+> **Source unique de vérité** pour le diagramme de flux `data-dictionary-flow.png`
+> et les 3 diagrammes par famille (`flow-cones.png`, `flow-courbes.png`,
+> `flow-pays.png`). Le script `scripts/generate-data-dictionary-graphs.mjs`
+> lit ce tableau et génère le `.dot` puis le `.png` via Graphviz.
+>
+> - Une ligne par buffer/kernel WebGPU (les profils WebGL2 et CPU sont décrits
+>   séparément ci-dessus mais **ne sont pas représentés** dans le graphe).
+> - Colonne `Scope` (couleur dans le diagramme) : `source` | `dataset` |
+>   `topology` | `per-year` | `per-dispatch` | `on-demand` | `kernel`.
+> - Colonne `Family` : `cone` | `courbe` | `pays` | `shared` (données communes).
+> - Colonne `Sources` : noms de buffers sources, séparés par des virgules.
+>   Une source non listée dans ce tableau est traitée comme une feuille externe
+>   (sources = datasets bruts).
+
+| Buffer / Kernel | Scope | Family | Sources |
+|---|---|---|---|
+| World Cities | source | shared | — |
+| World Edges | source | shared | — |
+| Geo Countries | source | shared | — |
+| Transport Network | source | shared | — |
+| Timeline | source | shared | — |
+| Transport Modes | source | shared | — |
+| cityNed2EcefMatrices | dataset | shared | World Cities |
+| pairwiseTable | dataset | shared | cityNed2EcefMatrices, World Edges |
+| overlapCandidates | dataset | shared | cityNed2EcefMatrices |
+| Country Contour Precompute | topology | pays | Geo Countries |
+| Tpays City Data | topology | pays | Country Contour Precompute, World Cities |
+| Tpays Contour Meta | topology | pays | Country Contour Precompute |
+| Tpays Contour NVectors | topology | pays | Country Contour Precompute |
+| Tpays Uniforms | per-dispatch | pays | — |
+| countryContourNVectorBuffer | dataset | pays | Country Contour Precompute |
+| countryContourOffsets | dataset | pays | Country Contour Precompute |
+| countryContourSizes | dataset | pays | Country Contour Precompute |
+| countryContourBuffer | dataset | pays | Country Contour Precompute |
+| cityContourIndexes | dataset | pays | World Cities, Country Contour Precompute |
+| Country Vertex Payload | topology | pays | countryContourNVectorBuffer |
+| EdgeAlphaAtlas | topology | courbe | Transport Network, pairwiseTable, Timeline, Transport Modes |
+| ModeAlphaTable | topology | courbe | Timeline, Transport Modes |
+| EdgeAlphaPhaseOutput | topology | shared | EdgeAlphaAtlas, ModeAlphaTable, Timeline |
+| AnnualConeSamples | per-year | cone | EdgeAlphaPhaseOutput |
+| AnnualCurveCacheEntry | per-year | courbe | pairwiseTable, Timeline, EdgeAlphaAtlas |
+| AnnualCurveSamples | per-year | courbe | Transport Network, pairwiseTable, Timeline, EdgeAlphaAtlas |
+| ConeLinks | per-year | cone | AnnualConeSamples |
+| FilterOutputBuffers | per-year | cone | EdgeAlphaPhaseOutput |
+| Filter Uniforms | per-dispatch | cone | — |
+| Raw Cones Uniforms | per-dispatch | cone | — |
+| Cone Intersection Uniforms | per-dispatch | cone | — |
+| Combined Raw+Final Uniforms | per-dispatch | cone | — |
+| Raw Rim ECEF | per-dispatch | cone | ConeLinks, FilterOutputBuffers, cityNed2EcefMatrices, Raw Cones Uniforms |
+| Fused Cones Output | per-dispatch | cone | Raw Rim ECEF, cityNed2EcefMatrices, Cone Intersection Uniforms |
+| tPays | on-demand | pays | Tpays City Data, Tpays Contour Meta, Tpays Contour NVectors, cityContourIndexes, Tpays Uniforms |
+| Tpays Output | on-demand | pays | tPays, Fused Cones Output |
+| Country Ray Cast | kernel | pays | Tpays City Data, Tpays Contour Meta, Tpays Contour NVectors, Tpays Uniforms |
+| Final Cone Geometry | on-demand | cone | Fused Cones Output, tPays, cityNed2EcefMatrices, Combined Raw+Final Uniforms |
+| Final Cone UVs | on-demand | cone | Fused Cones Output |
+| final-countries | on-demand | pays | Tpays Output, Country Ray Cast, Country Vertex Payload |
+| final-curves | on-demand | courbe | curveControls, speedRatio, CurveUniforms |
+| curveControls | per-year | courbe | curveInvariantAtlas |
+| speedRatio | per-year | courbe | AnnualCurveCacheEntry |
+| CurveUniforms | per-dispatch | courbe | — |
+| vmodeBuffer | per-year | courbe | — |
+| hBuffer | per-year | courbe | curveControls, vmodeBuffer |
+| yearlyEdgeSamples | per-year | courbe | curveInvariantAtlas, cityNed2EcefMatrices |
+| curveInvariantAtlas | dataset | courbe | pairwiseTable, Transport Network, cityNed2EcefMatrices |
+| curveControlPointsEcef | dataset | courbe | cityNed2EcefMatrices |
+| CURVE_CONTROL_POINTS | kernel | courbe | cityNed2EcefMatrices, curveControlPointsEcef |
+| CURVE_HEIGHT_KERNEL | kernel | courbe | curveControls, vmodeBuffer |
+| Babylon Mesh (rendering) | on-demand | shared | Final Cone Geometry, Final Cone UVs, final-countries, final-curves |
+
