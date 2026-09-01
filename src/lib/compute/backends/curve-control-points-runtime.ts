@@ -362,7 +362,9 @@ export function computeSpeedRatio(Vmax: number, theta: number, Vmodel: number): 
 	return (Vmax * theta) / (2.0 * Vmodel);
 }
 
-/** Bezier derivative at parameter t */
+/** Bezier derivative at parameter t - CORRECTED
+ * B'(t) = 3(1-t)²(P-A) + 6(1-t)t(Q-P) + 3t²(B-Q)
+ */
 function bezierDerivative(
 	A: [number, number, number],
 	P: [number, number, number],
@@ -372,19 +374,19 @@ function bezierDerivative(
 ): [number, number, number] {
 	const u = 1.0 - t;
 	const term1 = [
-		3 * u * u * (A[0] - P[0]),
-		3 * u * u * (A[1] - P[1]),
-		3 * u * u * (A[2] - P[2]),
+		3 * u * u * (P[0] - A[0]),
+		3 * u * u * (P[1] - A[1]),
+		3 * u * u * (P[2] - A[2]),
 	];
 	const term2 = [
-		6 * u * t * (P[0] - Q[0]),
-		6 * u * t * (P[1] - Q[1]),
-		6 * u * t * (P[2] - Q[2]),
+		6 * u * t * (Q[0] - P[0]),
+		6 * u * t * (Q[1] - P[1]),
+		6 * u * t * (Q[2] - P[2]),
 	];
 	const term3 = [
-		3 * t * t * (Q[0] - B[0]),
-		3 * t * t * (Q[1] - B[1]),
-		3 * t * t * (Q[2] - B[2]),
+		3 * t * t * (B[0] - Q[0]),
+		3 * t * t * (B[1] - Q[1]),
+		3 * t * t * (B[2] - Q[2]),
 	];
 	return [
 		term1[0] + term2[0] + term3[0],
@@ -428,6 +430,9 @@ export function bezierArcLength(
  * Find height h for target arc length via binary search
  * All inputs in SI units: positions in meters, theta in radians, speeds in m/s
  * Returns h in meters
+ * 
+ * Note: If speedRatio <= 1, no elevation is needed (h = 0) because we cannot
+ * make the curve shorter than the great circle arc.
  */
 export function findHeightForTargetLength(
 	A: [number, number, number],
@@ -443,6 +448,15 @@ export function findHeightForTargetLength(
 	
 	const Vmodel = computeVmodel(theta, Vmode); // m/s
 	const speedRatio = computeSpeedRatio(Vmax, theta, Vmodel); // dimensionless
+	
+	// Guard: if speedRatio <= 1, no elevation needed (cannot shorten curve)
+	if (speedRatio <= 1.0) {
+		if (returnIterations) {
+			return { h: 0.0, iterations: 0 };
+		}
+		return 0.0;
+	}
+	
 	const L_target = theta * R_M * speedRatio; // meters
 	
 	// Pre-normalize directions

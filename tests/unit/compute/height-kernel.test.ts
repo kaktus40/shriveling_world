@@ -85,23 +85,45 @@ describe('height kernel', () => {
 			expect(Math.abs(actualLength - L_target)).toBeLessThanOrEqual(10);
 		});
 
-		it('converges quickly with early exit', () => {
-			const originPos: [number, number, number] = [R * 0.8, R * 0.6, 0];
-			const destPos: [number, number, number] = [R * 0.3, R * 0.95, 0];
-			const [A, P0, Q0, B] = buildCurveControlPointsEcef(originPos, destPos);
-			
-			// Vmode < Vmax for speedRatio > 1
-			const result = findHeightForTargetLength(
-				A, P0, Q0, B,
-				0.3, // radians
-				800 * KM_H_TO_M_S, // Vmax m/s
-				500 * KM_H_TO_M_S, // Vmode m/s (slower)
-				{ toleranceM: 10, maxIterations: 100, returnIterations: true }
-			) as { h: number; iterations: number };
-			
-			// Should converge in reasonable number of iterations
-			expect(result.iterations).toBeLessThan(30);
-		});
+	it('converges quickly with early exit', () => {
+		const originPos: [number, number, number] = [R * 0.8, R * 0.6, 0];
+		const destPos: [number, number, number] = [R * 0.3, R * 0.95, 0];
+		const [A, P0, Q0, B] = buildCurveControlPointsEcef(originPos, destPos);
+		
+		// Need speedRatio > 1 for elevation to be needed
+		// speedRatio = (Vmax * theta) / (2 * Vmodel)
+		// With theta=1.0, Vmax=900, Vmodel=400: speedRatio = (250 * 1.0) / (2 * 111) = 1.12 > 1
+		const result = findHeightForTargetLength(
+			A, P0, Q0, B,
+			1.0, // radians - larger angle for speedRatio > 1
+			900 * KM_H_TO_M_S, // Vmax m/s
+			400 * KM_H_TO_M_S, // Vmode m/s (slower than Vmax)
+			{ toleranceM: 10, maxIterations: 100, returnIterations: true }
+		) as { h: number; iterations: number };
+		
+		// Should converge in reasonable number of iterations
+		expect(result.iterations).toBeLessThan(30);
+	});
+
+	it('returns h=0 when speedRatio <= 1 (no elevation needed)', () => {
+		const originPos: [number, number, number] = [R, 0, 0];
+		const destPos: [number, number, number] = [0, R, 0];
+		const [A, P0, Q0, B] = buildCurveControlPointsEcef(originPos, destPos);
+		
+		// Small angle with Vmax not much larger than Vmode gives speedRatio < 1
+		// theta=0.3, Vmax=800, Vmodel=500: speedRatio = (222 * 0.3) / (2 * 139) = 0.24 < 1
+		const result = findHeightForTargetLength(
+			A, P0, Q0, B,
+			0.3, // small radians
+			800 * KM_H_TO_M_S, // Vmax
+			500 * KM_H_TO_M_S, // Vmode close to Vmax
+			{ toleranceM: 10, maxIterations: 100, returnIterations: true }
+		) as { h: number; iterations: number };
+		
+		// Should return immediately with h=0
+		expect(result.h).toBe(0);
+		expect(result.iterations).toBe(0);
+	});
 	});
 });
 

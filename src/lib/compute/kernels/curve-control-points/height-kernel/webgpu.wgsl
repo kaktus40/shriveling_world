@@ -37,8 +37,8 @@ fn bezierArcLength(A: vec3<f32>, P: vec3<f32>, Q: vec3<f32>, B: vec3<f32>) -> f3
         let t = GL_NODES[i];
         let w = GL_WEIGHTS[i];
         let u = 1.0 - t;
-        // Dérivée B'(t) = 3(1-t)²(A-P) + 6(1-t)t(P-Q) + 3t²(Q-B)
-        let deriv = 3.0 * u * u * (A - P) + 6.0 * u * t * (P - Q) + 3.0 * t * t * (Q - B);
+        // Dérivée B'(t) = 3(1-t)²(P-A) + 6(1-t)t(Q-P) + 3t²(B-Q) - CORRECTED
+        let deriv = 3.0 * u * u * (P - A) + 6.0 * u * t * (Q - P) + 3.0 * t * t * (B - Q);
         length = length + w * length(deriv);
     }
     return length;

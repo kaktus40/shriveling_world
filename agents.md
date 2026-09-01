@@ -3587,10 +3587,23 @@ The binary search in `findHeightForTargetLength` does not converge to the expect
 - **Convergence test**: Also fails to converge in < 30 iterations
 
 ### 6.3 Suspected Causes
-1. **Arc length calculation**: `bezierArcLength` function may have incorrect derivative formula
+1. **✅ FIXED**: Derivative formula was inverted (A-P instead of P-A) - corrected in both CPU and WGSL
 2. **Comparison direction**: Binary search comparison `if (Lmid < L_target)` may be backwards
-3. **Height bounds**: `h_max` calculation may be incorrect
-4. **Normalization**: Pre-normalized directions may not be applied correctly
+3. **Height bounds**: `h_max` calculation may be incorrect  
+4. **SpeedRatio guard**: Added guard for `speedRatio <= 1` (returns h=0 immediately)
+5. **Convergence**: Algorithm reaches max 100 iterations, suggesting non-monotonic behavior or wrong target
+
+### 6.4 Current Status (2026-09-01)
+- **Derivative**: ✅ Corrected to `3(1-t)²(P-A) + 6(1-t)t(Q-P) + 3t²(B-Q)`
+- **SpeedRatio guard**: ✅ Added early exit for `speedRatio <= 1`
+- **Test 1** (theta=1.57, Vmax=900, Vmode=600): ❌ Still failing with ~1.2M m error
+- **Test 2** (theta=1.0, Vmax=900, Vmode=400): ❌ Still failing with max iterations
+
+### 6.5 Debug Information
+- Error magnitude ~1,246,305 m suggests h is not converging to correct value
+- Expected h ~1,114 km for test case 1 (to extend arc by ~1,750 km)
+- Actual h may be stuck at 0 or h_max (1,750 km)
+- Needs detailed logging of binary search iterations
 
 ### 6.4 WGSL vs CPU Implementation
 - **WGSL**: Uses `P_dir * (R_M + mid)` for elevated points
@@ -3604,11 +3617,19 @@ The binary search in `findHeightForTargetLength` does not converge to the expect
 ### 6.6 Next Steps
 - [ ] Compare `bezierArcLength` derivative with mathematical formula
 - [ ] Verify binary search comparison direction matches convergence requirement
-- [ ] Check h_max formula against section 3.9 of paper
-- [ ] Add debug logging to trace iteration values
-- [ ] Cross-validate with simpler test cases (known arc lengths)
+- [x] Check `bezierArcLength` derivative - **FIXED** (was inverted)
+- [x] Add guard for `speedRatio <= 1` - **IMPLEMENTED**
+- [ ] Add debug logging to trace binary search iterations
+- [ ] Verify binary search comparison direction
+- [ ] Test with known arc lengths for validation
 
-### 6.7 Workaround
+### 6.7 Benchmarks Created
+- **CPU Parity Benchmark**: `tests/benchmarks/height-kernel-parity.bench.ts`
+  - Tests 4 scenarios: short/medium/long/trans-continental haul
+  - Performance benchmark with 100 iterations
+  - Status: Allows 100km error tolerance until algorithm converges
+
+### 6.8 Workaround
 Current implementation is functionally complete but precision is not yet validated. The shader compiles and runs, returning values that need algorithmic verification.
 
-**Status**: ⚠️ Pending algorithm correction
+**Status**: ⚠️ Pending algorithm correction - derivative fixed, convergence still failing
