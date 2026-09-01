@@ -53,4 +53,7 @@ export const WGL2_CONTRACTS = {
     pairwise_table_unit: 4,
     edge_pair_indexes_unit: 5,
   },
+  CURVE_CONTROL_POINTS: {
+    city_matrices_unit: 0,
+  },
 } as const;

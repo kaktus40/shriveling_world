@@ -1,6 +1,6 @@
 # Data Dictionary — Shriveling World Fluidity Rebuild
 
-**Version:** 2.1 (2026-08-27)
+**Version:** 2.2 (2026-09-01)
 **Purpose:** Complete inventory of all data structures generated, transformed, and consumed across CPU Oracle, WebGL2, and WebGPU profiles. Complements binding manifests in `src/lib/compute/gpu/manifests/`.
 
 **Schéma du chaînage des données** : [`data-dictionary-flow.png`](data-dictionary-flow.png) représente l’arbre des dépendances (couleurs = durée de vie : bleu = dataset, vert = topology, orange = per-year, jaune = per-dispatch, rose = on-demand, gris = sources externes). Chaque arête `A → B` signifie « B est constituée à partir de A ».
@@ -56,7 +56,7 @@ Chaque entrée documente désormais, en plus de l’origine / format / taille / 
   - Résumé de constitution : Pour chaque paire utile : azimuth quantifie (`azimuthBits`) + distance grand-cercle (`distanceRadians`) depuis les matrices NED->ECEF. 2 tableaux (u32 + f32).
 
 - **curveInvariantAtlas**
-  - Origin : `buildCurveInvariantAtlas`
+  - Origin : `computeStaticTownPrecomputeWithWebGpu` — points de contrôle GPU : kernel `curve-control-points` (`curve-control-points-runtime.ts`) ; assemblage atlas : `buildCurveInvariantAtlas`
   - Format : CPU arrays (4 arrays)
   - Size : `curveCount × 76 B` (corrigé : le document indiquait 48 B, erroné)
   - Constitution : 4 tableaux par edge courbe (hors terrestre) : `edgeOriginIndexes` u32 (4 B), `edgeDestIndexes` u32 (4 B), `distanceRadians` f32 (4 B), `curveControlPointsEcef` 16 f32 (A,P,Q,B en ECEF m, 64 B) = 76 B/edge.
@@ -64,7 +64,18 @@ Chaque entrée documente désormais, en plus de l’origine / format / taille / 
   - Residency : CPU arrays
   - Lifetime : dataset-scoped
   - Constituée à partir de : `pairwiseTable` (distanceRadians), `transportNetwork` (edges air/mer non terrestres), `cityNed2EcefMatrices` (positions ECEF vectorielles)
-  - Résumé de constitution : Filtre les edges non terrestres ; pour chacun : origine/dest (u32), distance (f32 depuis pairwiseTable), et 4 points de controle Bezier A/P/Q/B en ECEF (16 f32), A/B lus depuis les colonnes de translation des matrices NED->ECEF (`readCityPositionEcef`), non depuis lon/lat. 76 B/edge.
+  - Résumé de constitution : Filtre les edges non terrestres (même contrat d’ordre `collectCurveInvariantEdges`) ; pour chacun : origine/dest (u32), distance (f32 depuis pairwiseTable). Les 4 points de controle Bezier A/P/Q/B (16 f32) sont calculés **sur GPU** par le kernel `curve-control-points` puis injectés tels quels : A/B = colonnes de translation des matrices NED->ECEF (jamais depuis lon/lat), P/Q = quart et trois-quarts de la corde AB (`A+AB/4`, `A+3·AB/4`) reprojetés sur la sphère de rayon 6 371 000 m. 76 B/edge.
+
+- **curveControlPointsEcef** (sortie du kernel `curve-control-points` — WebGPU, dataset-scoped)
+  - Origin : kernel `CURVE_CONTROL_POINTS` (`curve-control-points/webgpu.wgsl` + `curve-control-points-runtime.ts`)
+  - Format : `StorageBuffer` `array<vec4<f32>>` (readback → `Float32Array` CPU) ; remonte à la CPU et alimente `buildCurveInvariantAtlas` (qui ne les recalcule pas)
+  - Size : `edgeCount × 64 B` (16 f32 = [A, P, Q, B], chaque point = (x, y, z, w=1))
+  - Bindings WebGPU (voir `webgpu.manifest.ts`) : `city_matrices` (0, 4 vec4/ville col-major, translation = colonne 3), `edge_pairs` (1, `array<vec2<u32>>` interleaved (origine, dest)), `uniforms` (2, `vec4<u32>` = edgeCount, radiusBits, dispatchStride, unused), `curve_controls` (3, read_write)
+  - Consumers : `buildCurveInvariantAtlas`
+  - Residency : GPU buffer → readback CPU
+  - Lifetime : dataset-scoped
+  - Constituée à partir de : `cityNed2EcefMatrices` (positions ECEF), `buildCurveControlPointEdgePairs` (paires (origine,dest) non terrestres, même ordre que l’atlas), `EARTH_RADIUS_METERS`
+  - Résumé de constitution : Par edge (1 invocation, workgroup 64) : A = translation ville origine, B = translation ville dest ; Ptemp = A + (B−A)/4, Qtemp = A + 3(B−A)/4 ; P/Q = `project_to_sphere` (normaliser × rayon) ; `curve_controls[edgeIndex*4 + (0..3)]` = A, P, Q, B (w=1). Aucune construction great-circle (`midpointOnSphere` supprimé) : tout est vectoriel ECEF.
 
 ### Edge-Alpha Phase (topology-scoped)
 
@@ -283,7 +294,7 @@ Chaque entrée documente désormais, en plus de l’origine / format / taille / 
   - Résumé de constitution : Pour chaque paire utile : azimuth quantifie (`azimuthBits`) + distance grand-cercle (`distanceRadians`) depuis les matrices NED->ECEF. 2 tableaux (u32 + f32).
 
 - **curveInvariantAtlas**
-  - Origin : `buildCurveInvariantAtlas`
+  - Origin : `computeStaticTownPrecomputeWithWebGl2` — points de contrôle GPU : kernel `curve-control-points` (transform feedback) ; assemblage atlas : `buildCurveInvariantAtlas`
   - Format : CPU arrays (4 arrays)
   - Size : `curveCount × 76 B` (corrigé : le document indiquait 48 B, erroné)
   - Constitution : 4 tableaux par edge courbe (hors terrestre) : `edgeOriginIndexes` u32 (4 B), `edgeDestIndexes` u32 (4 B), `distanceRadians` f32 (4 B), `curveControlPointsEcef` 16 f32 (A,P,Q,B en ECEF m, 64 B) = 76 B/edge.
@@ -291,7 +302,18 @@ Chaque entrée documente désormais, en plus de l’origine / format / taille / 
   - Residency : CPU arrays
   - Lifetime : dataset-scoped
   - Constituée à partir de : `pairwiseTable` (distanceRadians), `transportNetwork` (edges air/mer non terrestres), `cityNed2EcefMatrices` (positions ECEF vectorielles)
-  - Résumé de constitution : Filtre les edges non terrestres ; pour chacun : origine/dest (u32), distance (f32 depuis pairwiseTable), et 4 points de controle Bezier A/P/Q/B en ECEF (16 f32), A/B lus depuis les colonnes de translation des matrices NED->ECEF (`readCityPositionEcef`), non depuis lon/lat. 76 B/edge.
+  - Résumé de constitution : Filtre les edges non terrestres (même contrat d’ordre `collectCurveInvariantEdges`) ; pour chacun : origine/dest (u32), distance (f32 depuis pairwiseTable). Les 4 points de controle Bezier A/P/Q/B (16 f32) sont calculés **sur GPU** par le kernel `curve-control-points` puis injectés tels quels : A/B = colonnes de translation des matrices NED->ECEF (jamais depuis lon/lat), P/Q = quart et trois-quarts de la corde AB (`A+AB/4`, `A+3·AB/4`) reprojetés sur la sphère de rayon 6 371 000 m. 76 B/edge.
+
+- **curveControlPointsEcef** (sortie du kernel `curve-control-points` — WebGL2, dataset-scoped)
+  - Origin : kernel `CURVE_CONTROL_POINTS` (`curve-control-points/webgl2-tf.vert` + `curve-control-points-runtime.ts`)
+  - Format : `TRANSFORM_FEEDBACK_BUFFER` (readback → `Float32Array` CPU) ; remonte à la CPU et alimente `buildCurveInvariantAtlas` (qui ne les recalcule pas)
+  - Size : `edgeCount × 64 B` (16 f32 = [A, P, Q, B], chaque point = (x, y, z, w=1))
+  - Bindings WebGL2 (voir `webgl2.manifest.ts`) : `u_cityMatrices` (`city_matrices_unit: 0`, texture RGBA32F width=cityCount height=4, ligne 3 = translation), attribut `a_edgePair` (vec2 (origine, dest) par vertex, `gl_VertexID` = edge), `u_uniforms` (edgeCount, EARTH_RADIUS_METERS, 0, 0), 4 varyings TF `outControlA/P/Q/B` (16 f32/vertex) ; RASTERIZER_DISCARD + triangulation POINTS
+  - Consumers : `buildCurveInvariantAtlas`
+  - Residency : GPU buffer → readback CPU
+  - Lifetime : dataset-scoped
+  - Constituée à partir de : `cityNed2EcefMatrices` (positions ECEF), `buildCurveControlPointEdgePairs` (paires (origine,dest) non terrestres, même ordre que l’atlas), `EARTH_RADIUS_METERS`
+  - Résumé de constitution : Par edge (1 vertex) : A = translation ville origine (texelFetch ligne 3), B = translation ville dest ; Ptemp = A + (B−A)/4, Qtemp = A + 3(B−A)/4 ; P/Q = `projectToSphere` (normaliser × rayon) ; capture TF = A, P, Q, B (w=1). Aucune construction great-circle (`midpointOnSphere` supprimé) : tout est vectoriel ECEF.
 
 ### Edge-Alpha Phase (topology-scoped)
 
@@ -486,7 +508,7 @@ Chaque entrée documente désormais, en plus de l’origine / format / taille / 
   - Résumé de constitution : Pour chaque paire utile : azimuth quantifie (`azimuthBits`) + distance grand-cercle (`distanceRadians`) depuis les matrices NED->ECEF. 2 tableaux (u32 + f32).
 
 - **curveInvariantAtlas**
-  - Origin : `buildCurveInvariantAtlas`
+  - Origin : `buildCurveInvariantAtlas` (fallback CPU, identique au kernel GPU — utilisé par l’oracle/tests)
   - Format : CPU arrays (4 arrays)
   - Size : `curveCount × 76 B` (corrigé : le document indiquait 48 B, erroné)
   - Constitution : 4 tableaux par edge courbe (hors terrestre) : `edgeOriginIndexes` u32 (4 B), `edgeDestIndexes` u32 (4 B), `distanceRadians` f32 (4 B), `curveControlPointsEcef` 16 f32 (A,P,Q,B en ECEF m, 64 B) = 76 B/edge.
@@ -494,7 +516,7 @@ Chaque entrée documente désormais, en plus de l’origine / format / taille / 
   - Residency : CPU arrays
   - Lifetime : dataset-scoped
   - Constituée à partir de : `pairwiseTable` (distanceRadians), `transportNetwork` (edges air/mer non terrestres), `cityNed2EcefMatrices` (positions ECEF vectorielles)
-  - Résumé de constitution : Filtre les edges non terrestres ; pour chacun : origine/dest (u32), distance (f32 depuis pairwiseTable), et 4 points de controle Bezier A/P/Q/B en ECEF (16 f32), A/B lus depuis les colonnes de translation des matrices NED->ECEF (`readCityPositionEcef`), non depuis lon/lat. 76 B/edge.
+  - Résumé de constitution : Filtre les edges non terrestres ; pour chacun : origine/dest (u32), distance (f32 depuis pairwiseTable), et 4 points de controle Bezier A/P/Q/B en ECEF (16 f32, `buildCurveControlPointsEcef`) : A/B = colonnes de translation des matrices NED->ECEF (`readCityPositionEcef`, jamais lon/lat), P/Q = quart et trois-quarts de la corde AB reprojetés sur la sphère (rayon 6 371 000 m). 76 B/edge.
 
 ### Edge-Alpha Phase (topology-scoped)
 

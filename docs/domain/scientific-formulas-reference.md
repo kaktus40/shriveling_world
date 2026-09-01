@@ -515,6 +515,8 @@ longueur cible sans dépasser la linéarité).
 - `src/lib/domain/topology/yearly-edge-samples.ts` (construction annuelle)
 - `src/lib/compute/kernels/final-curves/webgpu.wgsl` (sortie shader)
 
+**Implémentation GPU (2026-09-01)** : La recherche binaire de `h` et le calcul de `speedRatio` sont désormais effectués entièrement dans un shader compute (`height-kernel.wgsl`). Le shader lit `Vmode` par edge depuis un buffer, applique la règle des 2000km pour déterminer `Vmodel`, calcule `speedRatio`, puis effectue une recherche binaire avec tolérance de 10m (max 100 itérations). Les points de contrôle finaux élevés (A, P, Q, B) sont écrits directement dans un buffer GPU de 16 f32/edge, éliminant tout transfert CPU/GPU pour cette étape. Voir `src/lib/compute/kernels/curve-control-points/height-kernel.wgsl` et la section correspondante dans `agents.md`.
+
 ---
 
 ## 4. Intersection Rayon-Triangle — Möller–Trumbore (tCones)

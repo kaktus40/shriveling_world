@@ -81,4 +81,17 @@ export const WGPU_CONTRACTS = {
     records: 6,
     phase_values: 7,
   },
+  CURVE_CONTROL_POINTS: {
+    city_matrices: 0,
+    edge_pairs: 1,
+    uniforms: 2,
+    curve_controls: 3,
+  },
+  CURVE_HEIGHT_KERNEL: {
+    curve_controls: 0,
+    u_Vmax: 1,
+    u_theta: 2,
+    vmodeBuffer: 3,
+    hBuffer: 4,
+  },
 } as const;

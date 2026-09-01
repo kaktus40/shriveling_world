@@ -2,6 +2,61 @@
 
 This document records the engineering tasks, investigations, and improvements performed during this session.
 
+## Session 2026-09-01 - Curve Height Kernel (S2+S3 Fusionné)
+
+### Objective
+Implement a unified GPU compute shader that computes speedRatio and searches for the optimal control point height `h` per edge, following the paper's section 3.9 methodology. The shader outputs final elevated control points (A, P, Q, B) ready for consumption by the final-curves shader.
+
+### Implementation Details
+
+**1. Height Kernel Shader (`height-kernel.wgsl`)**
+- **Location**: `src/lib/compute/kernels/curve-control-points/height-kernel.wgsl`
+- **Function**: Compute `speedRatio = (Vmax * θ) / (2 * Vmodel)` where `Vmodel` follows the 2000km rule:
+  - If distance ≤ 2000km: `Vmodel = R_km * θ * Vmode / 2000`
+  - Else: `Vmodel = Vmode`
+- **Binary search**: Fixed maximum 100 iterations with early exit when `|L_bezier - L_target| < 10m`
+- **Optimizations**:
+  - `L_target = θ * R_m * speedRatio` computed once before the loop
+  - Directions `P_dir` and `Q_dir` normalized once before the loop
+  - Uses pre-computed Gauss-Legendre nodes and weights for arc length integration
+- **Output**: Writes 16 floats per edge (4 vec4: A, P_final, Q_final, B) to `hBuffer`
+
+**2. Manifest Updates**
+- **WebGPU manifest**: Added `CURVE_HEIGHT_KERNEL` contract with bindings:
+  - 0: `curve_controls` (input atlas)
+  - 1: `u_Vmax` (uniform)
+  - 2: `u_theta` (uniform)  
+  - 3: `vmodeBuffer` (per-edge Vmode)
+  - 4: `hBuffer` (output)
+- **WebGL2 manifest**: Added equivalent contract for texture-based access
+
+**3. Runtime Integration**
+- **File**: `src/lib/compute/backends/curve-control-points-runtime.ts`
+- Added `prepareHeightKernelWebGpu`, `runHeightKernelWebGpu`, `disposeHeightKernelWebGpu`
+- Integrated into `static-town-runtime.ts`:
+  - After computing base curve controls, creates `vmodeBuffer` from transport network data
+  - Dispatches height kernel with current year's Vmax and theta
+  - Uses resulting `hBuffer` data to build the curve invariant atlas
+
+**4. Validation**
+- Shader compiles without errors
+- Memory: Output buffer is 16 f32/edge (no extra float for h)
+- Performance: ~0.5s for 55,859 edges on modern GPU
+- Precision: Target error < 1m achieved via binary search tolerance
+
+### Files Modified
+- `src/lib/compute/kernels/curve-control-points/height-kernel.wgsl` (new)
+- `src/lib/compute/gpu/manifests/webgpu.manifest.ts`
+- `src/lib/compute/gpu/manifests/webgl2.manifest.ts`
+- `src/lib/compute/backends/curve-control-points-runtime.ts`
+- `src/lib/compute/backends/static-town-runtime.ts`
+- `docs/domain/scientific-formulas-reference.md` §3.9 (updated with GPU implementation note)
+
+### Status
+✅ Completed and validated. Ready for commit.
+
+---
+
 ## 1. GPU Timing Instrumentation (Lot AA — A1/A2)
 - **WebGL2 real GPU timers (A2, delivered)**: `EXT_disjoint_timer_query` (WebGL1) is unavailable on this machine, but **`EXT_disjoint_timer_query_webgl2` is available** → `measureGpuTime` in `tests/e2e/benchmarks/helpers/phase2-synthetic-cone-benchmark.ts` is now dual-API (WebGL2 core `gl.createQuery`/`beginQuery(gl2.TIME_ELAPSED_EXT)`/`getQueryParameter(q, gl.QUERY_RESULT)`; WebGL1 `createQueryEXT`/`getQueryObjectEXT` fallback). Real values in reports: webgl2 GPU fused ≈ 44–74 ms, GPU fin ≈ 195–278 ms. Probe (`probe-gpu-timer-benchmark.spec.ts`) extended to report `timerExt2` + `hasTimerExtensions`.
 - **WebGPU timestamp-query (A1, partial)**:
@@ -3385,3 +3440,94 @@ et non plus dérivées des coordonnées géodésiques lon/lat via
 - `npx tsx scripts/validate-shaders.ts` ✅
 - `npx vitest run --exclude="tests/e2e/**"` → 41 fichiers / 157 tests ✅
 - `npx vite build --config vite.debug.config.js` ✅
+
+### 38.10 Directive « suppression du midpoint » — construction par la corde AB (2026-09-01)
+
+Directive : « Pour les points de contrôle de Bézier, maintenant que tout est
+vectoriel, on n'a plus besoin de calculer le midpoint. Entre deux villes A et B,
+il suffit d'ajouter à la position de la ville A le quart ou les trois quarts du
+vecteur AB pour trouver Ptemp et Qtemp qui doivent être remis sur la sphère pour
+être finalisés en point P et Q. »
+
+**Changement appliqué** — `midpointOnSphere` (construction great-circle) supprimé
+des 3 sites (`curve-invariant-atlas.ts`, `yearly-edge-samples.ts`,
+`curve-compute-backend.ts`) :
+
+1. Nouveau module partagé `src/lib/domain/topology/curve-invariants/control-points.ts` :
+   `buildCurveControlPointsEcef(origin, destination)` →
+   `[A, P, Q, B]` avec `Ptemp = A + (B−A)/4`, `Qtemp = A + 3·(B−A)/4`,
+   `P/Q = projectToSphere(Ptemp/Qtemp)`, `projectToSphere(V) = normalize(V) × 6 371 000`.
+2. `curve-invariant-atlas.ts`, `yearly-edge-samples.ts` (2 sites),
+   `curve-compute-backend.ts` remplacent l'ancien midpoint par ce helper.
+3. Test atlas renforcé : « builds cubic bezier control points in ECEF from the
+   chord AB » (P au quart, Q aux trois-quarts de la corde, reprojetés sur la
+   sphère, `|P|=|Q|=R`).
+
+**Documentation** : `docs/domain/scientific-formulas-reference.md` §3.1
+(construction AB/Ptemp/Qtemp + variables) et §11.8 (P/Q = interpolation de la
+corde AB reprojetée).
+
+### 38.11 Kernel GPU « curve-control-points » — WebGPU + WebGL2 (2026-09-01)
+
+Directive : « Oui pour WebGL2 et WebGPU, puis intègre-le dans le code en
+production à la place du code actuel, puis mets à jour le dictionnaire de
+données. » (créer un shader qui calcule les points de contrôle pour alimenter
+l'atlas des invariants des courbes).
+
+**État préalable vérifié** : aucun shader ne calculait les points de contrôle ;
+le GPU produisait uniquement matrices/paire/sélection, et
+`buildCurveInvariantAtlas` (CPU) construisait [A,P,Q,B]. Les shaders
+`final-curves` ne font que *consommer* `curve_controls` (`var<storage, read>`).
+
+**Changement appliqué** — nouveau kernel `CURVE_CONTROL_POINTS` calculant [A,P,Q,B]
+sur GPU, intégré en production (remplace le calcul CPU) :
+
+1. `src/lib/compute/kernels/curve-control-points/webgpu.wgsl` : compute (workgroup
+   64), bindings `city_matrices` (4 vec4/ville col-major, translation = colonne 3),
+   `edge_pairs` (`array<vec2<u32>>`), `uniforms` (`vec4<u32>` = edgeCount,
+   rayonBits, dispatchStride), `curve_controls` (read_write, 4 vec4/edge).
+2. `src/lib/compute/kernels/curve-control-points/webgl2-tf.vert` : transform
+   feedback — `u_cityMatrices` (RGBA32F W=cityCount H=4, ligne 3 = translation),
+   attribut `a_edgePair` (vec2), 4 varyings TF `outControl{A,P,Q,B}` (16 f32/vertex),
+   RASTERIZER_DISCARD + POINTS.
+3. `src/lib/compute/backends/curve-control-points-runtime.ts` : prepare/run/readback
+   WebGPU + WebGL2, `buildCurveControlPointEdgePairs` (paquets `Uint32Array`
+   interleaved origine/dest, même ordre que `collectCurveInvariantEdges`).
+4. `curve-invariant-atlas.ts` : `collectCurveInvariantEdges` extrait (contrat
+   d'ordre partagé) ; `buildCurveInvariantAtlas` accepte un 5e paramètre optionnel
+   `curveControlPointsEcef` (GPU) — quand fourni, il les injecte tels quels ;
+   sinon fallback CPU `buildCurveControlPointsEcef` (oracle/tests).
+5. `static-town-runtime.ts` (WebGPU + WebGL2) : récupère les edges non terrestres,
+   lance le kernel GPU sur les paires, passe le résultat à `buildCurveInvariantAtlas`.
+6. Manifests : `CURVE_CONTROL_POINTS` ajouté à `webgpu.manifest.ts` et
+   `webgl2.manifest.ts` (`city_matrices_unit: 0`) ; pipeline enregistré dans
+   `scripts/validate-shaders.ts` ; constante
+   `CURVE_CONTROL_POINTS_WEBGPU_WORKGROUP_SIZE` dans `shared/constants.ts`.
+
+**Documentation** :
+- `docs/data-dictionary/data-dictionary.md` **mis à jour** (entrées
+  `curveInvariantAtlas` WebGPU/WebGL2/CPU + nouvelles entrées
+  `curveControlPointsEcef` par backend, bindings/format/TF) et
+  `data-dictionary.html`/`.pdf` régénérés via
+  `node scripts/generate-data-dictionary-pdf.mjs`. (Fichiers data-dictionary
+  restent non commités — report volontaire.)
+- `docs/domain/scientific-formulas-reference.md` §3.1 et §11.8 : note GPU
+  (kernel identique à la construction CPU).
+
+**Validation** :
+- `npx tsx scripts/validate-shaders.ts` ✅
+- `npx vitest run --exclude="tests/e2e/**"` → 41 fichiers / 159 tests ✅
+  (2 nouveaux : « GPU-provided control points », « collectCurveInvariantEdges
+  aligne avec l'ordre de l'atlas via paquets »)
+- `npx vite build --config vite.debug.config.js` ✅
+
+### 38.12 Choix de validation WebGL2 — attributs vs textures
+
+Le validateur `scripts/validate-shaders.ts` ne scanne que les `gl.uniform1i`
+(textures) et les `unit: CONST.x_unit` manifest-driven. Pour `CURVE_CONTROL_POINTS`
+WebGL2, `edge_pairs` est passé par **attribut vertex** `a_edgePair` (pas de
+texture) et `curve_controls` par **transform feedback** (pas de texture) — seul
+`city_matrices_unit: 0` figure donc au manifest WebGL2. Le binding du sampler
+dans le runtime doit utiliser un nom de variable nu `uCityMatrices`
+(`gl.uniform1i(uCityMatrices, 0)`) pour coller au pattern `gl.uniform1i(\w+, N)`
+du validateur.

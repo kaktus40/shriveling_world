@@ -29,6 +29,8 @@ const PIPELINE_TO_KERNEL_MAP: Record<string, string> = {
   atlas_extraction: 'atlas-extraction',
   edge_alpha_phase: 'edge-alpha-phase',
   edge_alpha_phase_fused: 'edge-alpha-phase-fused',
+  curve_control_points: 'curve-control-points',
+  curve_height_kernel: 'curve-control-points/height-kernel',
 };
 
 const BACKEND_FILE_MAP: Record<string, string> = {
@@ -43,6 +45,8 @@ const BACKEND_FILE_MAP: Record<string, string> = {
   atlas_extraction: 'atlas-extraction-runtime.ts',
   edge_alpha_phase: 'edge-alpha-phase-runtime.ts',
   edge_alpha_phase_fused: 'edge-alpha-phase-runtime.ts',
+  curve_control_points: 'curve-control-points-runtime.ts',
+  // curve_height_kernel is WebGPU-only (compute shader)
 };
 
 /** 

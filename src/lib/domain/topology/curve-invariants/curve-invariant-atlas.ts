@@ -15,17 +15,13 @@ export interface CurveInvariantAtlas {
 }
 
 /**
- * Builds the curve invariant atlas from the pairwise table and the scientific
- * transport network. Only non-terrestrial edges are retained (curves exclude
- * land transport). Distance and Bezier control points are dataset invariants.
+ * Collects the non-terrestrial edge indexes from the transport network.
+ * These are the edges that will have curves (air/sea transport).
  */
-export function buildCurveInvariantAtlas(
-	pairwiseTable: PairwiseTablePayload,
+export function collectCurveInvariantEdges(
 	preparedDataset: PreparedDataset,
 	merged: MergedScientificDataset,
-	cityNed2EcefMatrices: Float32Array,
-): CurveInvariantAtlas {
-	const cityCount = preparedDataset.cities.length;
+): { originIndexes: number[]; destIndexes: number[] } {
 	const terrestrialModeCodes = new Set(
 		merged.transportModes.filter((mode) => mode.terrestrial).map((mode) => mode.code),
 	);
@@ -40,6 +36,22 @@ export function buildCurveInvariantAtlas(
 		originIndexes.push(originCityIndex);
 		destIndexes.push(destinationCityIndex);
 	}
+	return { originIndexes, destIndexes };
+}
+
+/**
+ * Builds the curve invariant atlas from the pairwise table and the scientific
+ * transport network. Only non-terrestrial edges are retained (curves exclude
+ * land transport). Distance and Bezier control points are dataset invariants.
+ */
+export function buildCurveInvariantAtlas(
+	pairwiseTable: PairwiseTablePayload,
+	preparedDataset: PreparedDataset,
+	merged: MergedScientificDataset,
+	cityNed2EcefMatrices: Float32Array,
+): CurveInvariantAtlas {
+	const cityCount = preparedDataset.cities.length;
+	const { originIndexes, destIndexes } = collectCurveInvariantEdges(preparedDataset, merged);
 
 	const edgeCount = originIndexes.length;
 	const edgeOriginIndexes = new Uint32Array(edgeCount);

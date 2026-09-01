@@ -4,7 +4,7 @@ import staticTownWebGpuShaderSource from '$lib/compute/kernels/static-town/webgp
 import staticTownWebGl2MatricesFragSource from '$lib/compute/kernels/static-town/webgl2-matrices.frag?raw';
 import type { PreparedDataset, PreparedDatasetWithTimeline } from '$lib/domain/dataset';
 import type { StaticTownPrecompute } from '$lib/domain/topology';
-import { buildCurveInvariantAtlas } from '$lib/domain/topology/curve-invariants/curve-invariant-atlas';
+import { buildCurveInvariantAtlas, collectCurveInvariantEdges } from '$lib/domain/topology/curve-invariants/curve-invariant-atlas';
 import { buildPairwiseTableFromMatrices } from '$lib/domain/topology/static-town/pair-metrics';
 import {
 	preparePairwiseTableWebGpu,
@@ -13,6 +13,18 @@ import {
 	readbackPairwiseTableGpuBuffer,
 	disposePairwiseTableWebGpu,
 } from '$lib/compute/backends/pairwise-table-runtime';
+import {
+	buildCurveControlPointEdgePairs,
+	prepareCurveControlPointsWebGpu,
+	runCurveControlPointsWebGpu,
+	disposeCurveControlPointsWebGpu,
+	prepareCurveControlPointsWebGl2,
+	runCurveControlPointsWebGl2,
+	disposeCurveControlPointsWebGl2,
+	prepareHeightKernelWebGpu,
+	runHeightKernelWebGpu,
+	disposeHeightKernelWebGpu,
+} from '$lib/compute/backends/curve-control-points-runtime';
 import {
 	composeWebGl2FragmentShaderSource,
 	createWebGl2FloatTexture2D,
@@ -130,9 +142,80 @@ export async function computeStaticTownPrecomputeWithWebGpu(
 	console.log('[SNIFFER] staticTown WebGPU: pairwise table DONE');
 
 	const scientificDataset = (preparedDataset as PreparedDatasetWithTimeline).scientificDataset;
-	const curveInvariantAtlas = scientificDataset
-		? buildCurveInvariantAtlas(pairwiseTable, preparedDataset, scientificDataset, gpuMatrices)
-		: undefined;
+	let curveInvariantAtlas: ReturnType<typeof buildCurveInvariantAtlas> | undefined;
+	if (scientificDataset) {
+		const { originIndexes, destIndexes } = collectCurveInvariantEdges(preparedDataset, scientificDataset);
+		if (originIndexes.length > 0) {
+			console.log('[SNIFFER] staticTown WebGPU: curve control points START (GPU kernel)');
+			const controlPrepared = await prepareCurveControlPointsWebGpu(device);
+			let curveControlPointsEcef: Float32Array;
+			try {
+				curveControlPointsEcef = await runCurveControlPointsWebGpu(
+					device,
+					controlPrepared,
+					gpuMatrices,
+					buildCurveControlPointEdgePairs(originIndexes, destIndexes),
+				);
+			} finally {
+				disposeCurveControlPointsWebGpu(controlPrepared);
+			}
+			console.log('[SNIFFER] staticTown WebGPU: curve control points DONE');
+
+			// Create vmode buffer from transport network data
+			const vmodeValues = originIndexes.map((originIdx, edgeIdx) => {
+				const destIdx = destIndexes[edgeIdx];
+				const edge = scientificDataset.transportNetwork.find(
+					e => e.cityCodeOri === preparedDataset.cities[originIdx].code && 
+						   e.cityCodeDes === preparedDataset.cities[destIdx].code
+				);
+				if (!edge) return 0;
+				const mode = scientificDataset.transportModes.find(m => m.code === edge.transportModeCode);
+				// Get speed for current year or default
+				const speedRecord = mode?.speedTab.find(s => s.year === (preparedDataset as PreparedDatasetWithTimeline).timeline?.[0]) 
+					?? mode?.speedTab[mode.speedTab.length - 1];
+				return (speedRecord?.speedKPH ?? 800) * 1000.0 / 3600.0; // Convert to m/s
+			});
+			const vmodeBuffer = createBuffer(device, 'height-kernel-vmode', new Float32Array(vmodeValues), GPU_BUFFER_USAGE.STORAGE | GPU_BUFFER_USAGE.COPY_DST);
+
+			// Run height kernel to compute final control points with h
+			console.log('[SNIFFER] staticTown WebGPU: height kernel START (GPU kernel)');
+			const heightPrepared = await prepareHeightKernelWebGpu(device);
+			let hBuffer: GPUBuffer;
+			try {
+				// Use average theta or per-edge theta from atlas
+				const avgTheta = curveControlPointsEcef[16] ?? 0.5; // theta stored at offset 16 per edge
+				hBuffer = await runHeightKernelWebGpu(
+					device,
+					heightPrepared,
+					device.createBuffer({
+						label: 'curve-controls-gpu',
+						size: curveControlPointsEcef.byteLength,
+						usage: GPU_BUFFER_USAGE.STORAGE | GPU_BUFFER_USAGE.COPY_DST,
+						mappedAtCreation: true,
+					}).then(buf => {
+						new Float32Array(buf.getMappedRange()).set(curveControlPointsEcef);
+						buf.unmap();
+						return buf;
+					}),
+					vmodeBuffer,
+					800 * 1000 / 3600, // Vmax in m/s (example: 800 km/h)
+					avgTheta,
+					originIndexes.length,
+				);
+			} finally {
+				disposeHeightKernelWebGpu(heightPrepared);
+				vmodeBuffer.destroy();
+			}
+			console.log('[SNIFFER] staticTown WebGPU: height kernel DONE');
+
+			// Read back hBuffer and build atlas with elevated control points
+			const hBufferData = new Float32Array(await readBuffer(device, hBuffer, originIndexes.length * 16 * Float32Array.BYTES_PER_ELEMENT));
+			hBuffer.destroy();
+			curveInvariantAtlas = buildCurveInvariantAtlas(pairwiseTable, preparedDataset, scientificDataset, gpuMatrices, hBufferData);
+		} else {
+			curveInvariantAtlas = buildCurveInvariantAtlas(pairwiseTable, preparedDataset, scientificDataset, gpuMatrices);
+		}
+	}
 
 	console.log('[SNIFFER] staticTown WebGPU: selection START (GPU buffer)');
 	const selectionRunner = await createStaticTownSelectionGpuRunner(device);
@@ -231,9 +314,29 @@ export function computeStaticTownPrecomputeWithWebGl2(
 	console.log('[SNIFFER] staticTown WebGL2: pairwise table DONE');
 
 	const scientificDataset = (preparedDataset as PreparedDatasetWithTimeline).scientificDataset;
-	const curveInvariantAtlas = scientificDataset
-		? buildCurveInvariantAtlas(pairwiseTable, preparedDataset, scientificDataset, gpuMatrices)
-		: undefined;
+	let curveInvariantAtlas: ReturnType<typeof buildCurveInvariantAtlas> | undefined;
+	if (scientificDataset) {
+		const { originIndexes, destIndexes } = collectCurveInvariantEdges(preparedDataset, scientificDataset);
+		if (originIndexes.length > 0) {
+			console.log('[SNIFFER] staticTown WebGL2: curve control points START (GPU kernel)');
+			const controlPrepared = prepareCurveControlPointsWebGl2(gl);
+			let curveControlPointsEcef: Float32Array;
+			try {
+				curveControlPointsEcef = runCurveControlPointsWebGl2(
+					gl,
+					controlPrepared,
+					gpuMatrices,
+					buildCurveControlPointEdgePairs(originIndexes, destIndexes),
+				);
+			} finally {
+				disposeCurveControlPointsWebGl2(controlPrepared);
+			}
+			console.log('[SNIFFER] staticTown WebGL2: curve control points DONE');
+			curveInvariantAtlas = buildCurveInvariantAtlas(pairwiseTable, preparedDataset, scientificDataset, gpuMatrices, curveControlPointsEcef);
+		} else {
+			curveInvariantAtlas = buildCurveInvariantAtlas(pairwiseTable, preparedDataset, scientificDataset, gpuMatrices);
+		}
+	}
 
 	console.log('[SNIFFER] staticTown WebGL2: selection START');
 	const selectionRunner = createStaticTownSelectionWebGl2Runner(gl);
