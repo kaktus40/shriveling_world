@@ -26,6 +26,10 @@ Chaque entrée documente désormais, en plus de l’origine / format / taille / 
 > - **On-demand** : recalculé uniquement sur événement explicite (changement d’année, de topologie, de projection), **pas** au mouvement de caméra.
 > - **Per-dispatch** : recalculé à chaque lancement de compute/dispatch annuel.
 > - **Per-frame** : recalculé chaque frame (seulement ce qui est vraiment dépendant de la vue).
+>
+> 📖 Pour le détail **pseudo-code** des phases de préparation (profil WebGPU, ordre
+> d'exécution, entrées/sorties) : voir
+> [`dataset-preparation-phases.md`](./dataset-preparation-phases.md).
 
 ---
 

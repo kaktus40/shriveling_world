@@ -259,10 +259,9 @@ async function generatePdf() {
   writeFileSync(htmlPath, html);
   console.log(`  HTML: ${(readFileSync(htmlPath).length / 1024).toFixed(1)} KB`);
 
-  // Generate PDF with weasyprint
-  console.log('Step 2: Convert HTML → PDF...');
-  const { default: weasyprint } = await import('weasyprint');
-  await weasyprint(`file://${htmlPath}`).writePDF(pdfPath);
+  // Generate PDF with weasyprint (Python CLI — the npm 'weasyprint' package does not exist)
+  console.log('Step 2: Convert HTML → PDF (python3 -m weasyprint)...');
+  execSync(`python3 -m weasyprint "${htmlPath}" "${pdfPath}"`, { stdio: 'pipe', cwd: rootDir });
 
   const stats = statSync(pdfPath);
   console.log(`\n✅ PDF generated: ${(stats.size / 1024).toFixed(1)} KB`);

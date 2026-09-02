@@ -389,53 +389,6 @@ td ul, td ol {
 td li {
   margin-bottom: 1px;
 }
-</style><style>
-@import url(https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Inter:wght@300;400;500;600&display=swap);
-
-@page { size: A4; margin: 1.5cm 2cm; }
-@page:first { margin: 2cm 2cm 1.5cm 2cm; }
-
-body {
-  font-family: Inter, DejaVu Sans, sans-serif;
-  font-size: 9pt;
-  line-height: 1.5;
-  color: #2c2c2c;
-  margin: 0; padding: 0;
-}
-
-h1 {
-  font-size: 18pt; font-weight: 600;
-  color: #1a1a1a;
-  border-bottom: 2px solid #2563eb;
-  padding-bottom: 8px; margin: 0 0 20px 0;
-}
-
-h2 {
-  font-size: 13pt; font-weight: 600; color: #1e40af;
-  margin: 24px 0 8px 0;
-  border-left: 4px solid #2563eb;
-  padding-left: 8px;
-}
-
-h3 { font-size: 10.5pt; font-weight: 500; color: #374151; margin: 16px 0 6px 0; }
-h4 { font-size: 9.5pt; font-weight: 500; color: #4b5563; margin: 12px 0 4px 0; }
-
-p { margin: 0 0 8px 0; }
-ul, ol { margin: 6px 0 10px 0; padding-left: 20px; }
-li { margin-bottom: 3px; line-height: 1.4; }
-
-table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 8.5pt; }
-th { background: #f1f5f9; font-weight: 600; text-align: left; padding: 5px 8px; border: 1px solid #cbd5e1; }
-td { padding: 4px 8px; border: 1px solid #e2e8f0; vertical-align: top; }
-tr:nth-child(even) { background: #fafafa; }
-
-code { font-family: monospace; font-size: 8pt; background: #f1f5f9; padding: 1px 4px; border-radius: 3px; }
-pre { font-family: monospace; font-size: 7.5pt; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 4px; padding: 10px; margin: 10px 0; }
-pre code { background: none; padding: 0; }
-blockquote { border-left: 3px solid #93c5fd; margin: 10px 0; padding: 6px 12px; background: #f0f9ff; }
-hr { border: none; border-top: 1px solid #e2e8f0; margin: 16px 0; }
-strong { font-weight: 600; }
-a { color: #2563eb; text-decoration: none; }
 </style></head>
 <body>
 <nav id="TOC" role="doc-toc">
@@ -551,6 +504,9 @@ id="toc-géométrie-de-rendu-pays-topology-scoped">Géométrie de rendu pays
 </ul></li>
 <li><a href="#notes-de-conception" id="toc-notes-de-conception">Notes de
 conception</a></li>
+<li><a href="#catalogue-centralisé-graph-source"
+id="toc-catalogue-centralisé-graph-source">Catalogue centralisé (graph
+source)</a></li>
 </ul></li>
 </ul>
 </nav>
@@ -560,6 +516,17 @@ Dictionary — Shriveling World Fluidity Rebuild</h1>
 Complete inventory of all data structures generated, transformed, and
 consumed across CPU Oracle, WebGL2, and WebGPU profiles. Complements
 binding manifests in <code>src/lib/compute/gpu/manifests/</code>.</p>
+<blockquote class="pdf-blockquote">
+<p>⚠️ <strong>Maintenir le tableau « Catalogue centralisé » à
+jour</strong> : ce tableau est la source unique de vérité pour le script
+<code>scripts/generate-data-dictionary-graphs.mjs</code> qui produit les
+diagrammes <code>data-dictionary-flow.png</code>,
+<code>flow-cones.png</code>, <code>flow-courbes.png</code> et
+<code>flow-pays.png</code> via Graphviz. Toute modification du graphe de
+dépendances (ajout, renommage, suppression d’un buffer ou d’un kernel
+WebGPU) doit être reportée dans ce tableau, sinon les diagrammes seront
+désynchronisés du code.</p>
+</blockquote>
 <p><strong>Schéma du chaînage des données</strong> : <a
 href="data-dictionary-flow.png"><code>data-dictionary-flow.png</code></a>
 représente l’arbre des dépendances (couleurs = durée de vie : bleu =
@@ -586,6 +553,10 @@ topologie, de projection), <strong>pas</strong> au mouvement de caméra.
 - <strong>Per-dispatch</strong> : recalculé à chaque lancement de
 compute/dispatch annuel. - <strong>Per-frame</strong> : recalculé chaque
 frame (seulement ce qui est vraiment dépendant de la vue).</p>
+<p>📖 Pour le détail <strong>pseudo-code</strong> des phases de
+préparation (profil WebGPU, ordre d’exécution, entrées/sorties) : voir
+<a
+href="./dataset-preparation-phases.md"><code>dataset-preparation-phases.md</code></a>.</p>
 </blockquote>
 <hr />
 <h2 id="webgpu-raw-native">WebGPU (Raw / Native)</h2>
@@ -2297,5 +2268,367 @@ d’<code>azimuthSampleCount</code>.</li>
 <code>cityCount²</code> paires, mais seulement les paires utiles (villes
 liées par un edge ou plus proches voisins).</li>
 </ul>
+<hr />
+<h2 id="catalogue-centralisé-graph-source">Catalogue centralisé (graph
+source)</h2>
+<blockquote class="pdf-blockquote">
+<p><strong>Source unique de vérité</strong> pour le diagramme de flux
+<code>data-dictionary-flow.png</code> et les 3 diagrammes par famille
+(<code>flow-cones.png</code>, <code>flow-courbes.png</code>,
+<code>flow-pays.png</code>). Le script
+<code>scripts/generate-data-dictionary-graphs.mjs</code> lit ce tableau
+et génère le <code>.dot</code> puis le <code>.png</code> via
+Graphviz.</p>
+<ul>
+<li>Une ligne par buffer/kernel WebGPU (les profils WebGL2 et CPU sont
+décrits séparément ci-dessus mais <strong>ne sont pas
+représentés</strong> dans le graphe).</li>
+<li>Colonne <code>Scope</code> (couleur dans le diagramme) :
+<code>source</code> | <code>dataset</code> | <code>topology</code> |
+<code>per-year</code> | <code>per-dispatch</code> |
+<code>on-demand</code> | <code>kernel</code>.</li>
+<li>Colonne <code>Family</code> : <code>cone</code> |
+<code>courbe</code> | <code>pays</code> | <code>shared</code> (données
+communes).</li>
+<li>Colonne <code>Sources</code> : noms de buffers sources, séparés par
+des virgules. Une source non listée dans ce tableau est traitée comme
+une feuille externe (sources = datasets bruts).</li>
+</ul>
+</blockquote>
+<table class="pdf-table">
+<colgroup>
+<col  />
+<col  />
+<col  />
+<col  />
+</colgroup>
+<thead>
+<tr>
+<th>Buffer / Kernel</th>
+<th>Scope</th>
+<th>Family</th>
+<th>Sources</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>World Cities</td>
+<td>source</td>
+<td>shared</td>
+<td>—</td>
+</tr>
+<tr>
+<td>World Edges</td>
+<td>source</td>
+<td>shared</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Geo Countries</td>
+<td>source</td>
+<td>shared</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Transport Network</td>
+<td>source</td>
+<td>shared</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Timeline</td>
+<td>source</td>
+<td>shared</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Transport Modes</td>
+<td>source</td>
+<td>shared</td>
+<td>—</td>
+</tr>
+<tr>
+<td>cityNed2EcefMatrices</td>
+<td>dataset</td>
+<td>shared</td>
+<td>World Cities</td>
+</tr>
+<tr>
+<td>pairwiseTable</td>
+<td>dataset</td>
+<td>shared</td>
+<td>cityNed2EcefMatrices, World Edges</td>
+</tr>
+<tr>
+<td>overlapCandidates</td>
+<td>dataset</td>
+<td>shared</td>
+<td>cityNed2EcefMatrices</td>
+</tr>
+<tr>
+<td>Country Contour Precompute</td>
+<td>topology</td>
+<td>pays</td>
+<td>Geo Countries</td>
+</tr>
+<tr>
+<td>Tpays City Data</td>
+<td>topology</td>
+<td>pays</td>
+<td>Country Contour Precompute, World Cities</td>
+</tr>
+<tr>
+<td>Tpays Contour Meta</td>
+<td>topology</td>
+<td>pays</td>
+<td>Country Contour Precompute</td>
+</tr>
+<tr>
+<td>Tpays Contour NVectors</td>
+<td>topology</td>
+<td>pays</td>
+<td>Country Contour Precompute</td>
+</tr>
+<tr>
+<td>Tpays Uniforms</td>
+<td>per-dispatch</td>
+<td>pays</td>
+<td>—</td>
+</tr>
+<tr>
+<td>countryContourNVectorBuffer</td>
+<td>dataset</td>
+<td>pays</td>
+<td>Country Contour Precompute</td>
+</tr>
+<tr>
+<td>countryContourOffsets</td>
+<td>dataset</td>
+<td>pays</td>
+<td>Country Contour Precompute</td>
+</tr>
+<tr>
+<td>countryContourSizes</td>
+<td>dataset</td>
+<td>pays</td>
+<td>Country Contour Precompute</td>
+</tr>
+<tr>
+<td>countryContourBuffer</td>
+<td>dataset</td>
+<td>pays</td>
+<td>Country Contour Precompute</td>
+</tr>
+<tr>
+<td>cityContourIndexes</td>
+<td>dataset</td>
+<td>pays</td>
+<td>World Cities, Country Contour Precompute</td>
+</tr>
+<tr>
+<td>Country Vertex Payload</td>
+<td>topology</td>
+<td>pays</td>
+<td>countryContourNVectorBuffer</td>
+</tr>
+<tr>
+<td>EdgeAlphaAtlas</td>
+<td>topology</td>
+<td>courbe</td>
+<td>Transport Network, pairwiseTable, Timeline, Transport Modes</td>
+</tr>
+<tr>
+<td>ModeAlphaTable</td>
+<td>topology</td>
+<td>courbe</td>
+<td>Timeline, Transport Modes</td>
+</tr>
+<tr>
+<td>EdgeAlphaPhaseOutput</td>
+<td>topology</td>
+<td>shared</td>
+<td>EdgeAlphaAtlas, ModeAlphaTable, Timeline</td>
+</tr>
+<tr>
+<td>AnnualConeSamples</td>
+<td>per-year</td>
+<td>cone</td>
+<td>EdgeAlphaPhaseOutput</td>
+</tr>
+<tr>
+<td>AnnualCurveCacheEntry</td>
+<td>per-year</td>
+<td>courbe</td>
+<td>pairwiseTable, Timeline, EdgeAlphaAtlas</td>
+</tr>
+<tr>
+<td>AnnualCurveSamples</td>
+<td>per-year</td>
+<td>courbe</td>
+<td>Transport Network, pairwiseTable, Timeline, EdgeAlphaAtlas</td>
+</tr>
+<tr>
+<td>ConeLinks</td>
+<td>per-year</td>
+<td>cone</td>
+<td>AnnualConeSamples</td>
+</tr>
+<tr>
+<td>FilterOutputBuffers</td>
+<td>per-year</td>
+<td>cone</td>
+<td>EdgeAlphaPhaseOutput</td>
+</tr>
+<tr>
+<td>Filter Uniforms</td>
+<td>per-dispatch</td>
+<td>cone</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Raw Cones Uniforms</td>
+<td>per-dispatch</td>
+<td>cone</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Cone Intersection Uniforms</td>
+<td>per-dispatch</td>
+<td>cone</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Combined Raw+Final Uniforms</td>
+<td>per-dispatch</td>
+<td>cone</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Raw Rim ECEF</td>
+<td>per-dispatch</td>
+<td>cone</td>
+<td>ConeLinks, FilterOutputBuffers, cityNed2EcefMatrices, Raw Cones
+Uniforms</td>
+</tr>
+<tr>
+<td>Fused Cones Output</td>
+<td>per-dispatch</td>
+<td>cone</td>
+<td>Raw Rim ECEF, cityNed2EcefMatrices, Cone Intersection Uniforms</td>
+</tr>
+<tr>
+<td>tPays</td>
+<td>on-demand</td>
+<td>pays</td>
+<td>Tpays City Data, Tpays Contour Meta, Tpays Contour NVectors,
+cityContourIndexes, Tpays Uniforms</td>
+</tr>
+<tr>
+<td>Tpays Output</td>
+<td>on-demand</td>
+<td>pays</td>
+<td>tPays, Fused Cones Output</td>
+</tr>
+<tr>
+<td>Country Ray Cast</td>
+<td>kernel</td>
+<td>pays</td>
+<td>Tpays City Data, Tpays Contour Meta, Tpays Contour NVectors, Tpays
+Uniforms</td>
+</tr>
+<tr>
+<td>Final Cone Geometry</td>
+<td>on-demand</td>
+<td>cone</td>
+<td>Fused Cones Output, tPays, cityNed2EcefMatrices, Combined Raw+Final
+Uniforms</td>
+</tr>
+<tr>
+<td>Final Cone UVs</td>
+<td>on-demand</td>
+<td>cone</td>
+<td>Fused Cones Output</td>
+</tr>
+<tr>
+<td>final-countries</td>
+<td>on-demand</td>
+<td>pays</td>
+<td>Tpays Output, Country Ray Cast, Country Vertex Payload</td>
+</tr>
+<tr>
+<td>final-curves</td>
+<td>on-demand</td>
+<td>courbe</td>
+<td>curveControls, speedRatio, CurveUniforms</td>
+</tr>
+<tr>
+<td>curveControls</td>
+<td>per-year</td>
+<td>courbe</td>
+<td>curveInvariantAtlas</td>
+</tr>
+<tr>
+<td>speedRatio</td>
+<td>per-year</td>
+<td>courbe</td>
+<td>AnnualCurveCacheEntry</td>
+</tr>
+<tr>
+<td>CurveUniforms</td>
+<td>per-dispatch</td>
+<td>courbe</td>
+<td>—</td>
+</tr>
+<tr>
+<td>vmodeBuffer</td>
+<td>per-year</td>
+<td>courbe</td>
+<td>—</td>
+</tr>
+<tr>
+<td>hBuffer</td>
+<td>per-year</td>
+<td>courbe</td>
+<td>curveControls, vmodeBuffer</td>
+</tr>
+<tr>
+<td>yearlyEdgeSamples</td>
+<td>per-year</td>
+<td>courbe</td>
+<td>curveInvariantAtlas, cityNed2EcefMatrices</td>
+</tr>
+<tr>
+<td>curveInvariantAtlas</td>
+<td>dataset</td>
+<td>courbe</td>
+<td>pairwiseTable, Transport Network, cityNed2EcefMatrices</td>
+</tr>
+<tr>
+<td>curveControlPointsEcef</td>
+<td>dataset</td>
+<td>courbe</td>
+<td>cityNed2EcefMatrices</td>
+</tr>
+<tr>
+<td>CURVE_CONTROL_POINTS</td>
+<td>kernel</td>
+<td>courbe</td>
+<td>cityNed2EcefMatrices, curveControlPointsEcef</td>
+</tr>
+<tr>
+<td>CURVE_HEIGHT_KERNEL</td>
+<td>kernel</td>
+<td>courbe</td>
+<td>curveControls, vmodeBuffer</td>
+</tr>
+<tr>
+<td>Babylon Mesh (rendering)</td>
+<td>on-demand</td>
+<td>shared</td>
+<td>Final Cone Geometry, Final Cone UVs, final-countries,
+final-curves</td>
+</tr>
+</tbody>
+</table>
 </body>
 </html>
