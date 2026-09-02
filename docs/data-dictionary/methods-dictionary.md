@@ -1,13 +1,19 @@
 # Dictionnaire des méthodes/fonctions de transformation — profil WebGPU
 
-**Version:** 1.0 (2026-09-02)
-**Purpose:** Inventaire des fonctions qui transforment les données du dataset, du chargement brut jusqu'aux buffers consommés par les pipelines de rendu. Complète `data-dictionary.md` (quoi : les buffers) et `dataset-preparation-phases.md` (quand : l'ordre des phases) en documentant le **comment** (signatures, algorithmes) pour le profil **WebGPU**.
+**Version:** 1.1 (2026-09-02)
+**Purpose:** Inventaire des fonctions qui transforment les données du dataset, du chargement brut jusqu'aux buffers consommés par les pipelines de rendu. Complète `data-dictionary.md` (quoi : les buffers) et `dataset-preparation-phases.md` (quand : l'ordre des phases) en documentant le **comment** (signatures, algorithmes, pseudo-code) pour le profil **WebGPU**.
 
 > ⚠️ **À maintenir à jour (à compléter)** : chaque fonction renvoie à
 > `fichier:ligne` du code actuel. Toute modification de signature, de
 > comportement ou de pipeline doit être reportée ici, en miroir du catalogue
 > centralisé de `data-dictionary.md`. Les fonctions **per-year / dynamic-town**
 > sont identifiées mais pas encore détaillées (voir §12).
+>
+> ⚠️ Le tableau « Récapitulatif croisé (fonction → buffers du catalogue) » en
+> bas de page est la **source des diagrammes PNG** (`scripts/generate-methods-dictionary-graphs.mjs`,
+> colonnes Consomme | Fonction | Produit). Toute évolution d'une fonction
+> (ajout, renommage, suppression, changement de buffers consommés/produits)
+> doit y être reportée, sinon les graphes seront désynchronisés du code.
 
 ## Conventions
 
@@ -53,36 +59,80 @@ export async function loadAppDataset(
 ): Promise<PreparedAppDataset>
 ```
 - **Rôle** : charge l'archive compressée, parse les CSV, ingère, prépare, charge les frontières GeoJSON, exécute `prepareBoundaryPrecompute` et `buildCityContourIndexes`, assemble `PreparedAppDataset`.
-- **Enchaînement** : `loadBundledDatasetFiles` → `parseSourceDatasetFromBundle` → `ingestDataset` → `prepareDataset` → géographie.
-- **Type** : CPU (orchestrateur ; les sous-étapes GPU viennent après).
+- **Pseudo-code** :
+```
+FONCTION loadAppDataset(datasetKey, onProgress?, fetchFn, onTiming?, boundaryOptions):
+  fichiers   ← loadBundledDatasetFiles(fetchFn, datasetKey)      # fetch + inflate pako
+  source     ← parseSourceDatasetFromBundle(context, fichiers)    # CSV → SourceDataset + timeline
+  ingéré     ← ingestDataset(source)                              # validation + trim
+  prep       ← prepareDataset(ingéré)                             # tri villes, radians, index
+  geojson    ← loadCountryGeojson(fichiers)                       # frontières GeoJSON
+  boundary   ← prepareBoundaryPrecompute(geojson, boundaryOptions)# maillages + buffers contours
+  contourIdx ← buildCityContourIndexes(prep.cities, boundary.contours)
+  RENVOYER PreparedAppDataset{ prep, boundary, contourIdx, geojson, appDatasetKey }
+```
 
 ### `loadBundledDatasetFiles`
 - **Fichier** : `dataset-loader.ts:352`
 - **Signature** : `(fetchFn: typeof fetch, datasetKey: string): Promise<SourceFile[]>`
-- **Rôle** : fetch `/datasets/{key}`, inflate pako, JSON parse → `SourceFile[]` `{name, text}`.
-- **Type** : CPU (pas de transformation numérique).
+- **Pseudo-code** :
+```
+binaire ← fetch(`/datasets/{datasetKey}`)
+json    ← pako.inflate(binaire)
+RENVOYER [{ name, text } pour chaque entrée du bundle]
+```
 
 ### `parseSourceDatasetFromBundle`
 - **Fichier** : `dataset-loader.ts:226` (interne)
 - **Signature** : `(context: DatasetParseContext, files: readonly SourceFile[]): Promise<SourceDatasetWithTimeline>`
 - **Rôle** : identifie/fusionne les fichiers scientifiques (cities + transport), calcule la `scientificTimeline`, produit `SourceCityRecord[]` + `SourceEdgeRecord[]` (alphas routières annuelles en degrés).
+- **Pseudo-code** :
+```
+csvCities / csvTransport ← identifier les fichiers par en-têtes normalisés
+merge   ← fusionner les enregistrements sources (cities + transport network)
+timeline ← computeScientificTimeline(merge)      # années, alphas par mode
+RENVOYER { cities, edges, scientificTimeline, scientificDataset }
+```
 
 ### `ingestDataset`
 - **Fichier** : `ingestion.ts:10`
 - **Signature** : `(source: SourceDataset): IngestedDataset`
-- **Rôle** : valide (clés, codes uniques, edges référencent des villes connues) et normalise (trim des codes/noms).
-- **Algorithme** : invariant par `assert(condition, message)`, puis copie allégée.
+- **Pseudo-code** :
+```
+assert(datasetKey.nonVide)
+assert(≥ 1 ville)
+POUR CHAQUE ville : assert(code non vide ET code unique)
+POUR CHAQUE edge  : assert(origine ET destination ∈ codes connus)
+RENVOYER copie trimée (datasetKey, code, name, originCode, destinationCode)
+```
 
 ### `prepareDataset`
 - **Fichier** : `preparation.ts:18`
 - **Signature** : `(dataset: IngestedDataset): PreparedDataset`
-- **Rôle** : tri lexico des villes par code, `cityIndex` stable, degrés→radians, edges indexés, `cityIndexByCode`, `cityLonLatRadians` (Float32Array plat), `yearValues` triés.
-- **Helpers** : `degreesToRadians` (`preparation.ts:3`), `createYearValues` (`preparation.ts:7`).
+- **Pseudo-code** :
+```
+villesTriées ← trier(dataset.cities, par code lexicographique)
+POUR i = 0..n−1 :
+    cityIndexByCode[villes[i].code] ← i
+    villes[i] → PreparedCity{ cityIndex:i, lon,lat en radians via degreesToRadians,
+                              yearlyRoadAlphaDegrees }
+edges → { originCityIndex = map[originCode], destinationCityIndex = map[destCode] }
+cityLonLatRadians = Float32Array [lon_i, lat_i, ...]
+yearValues        = trier(union des années de yearlyRoadAlphaDegrees)
+```
 
 ### `buildCityContourIndexes`
 - **Fichier** : `dataset-loader.ts:117` (interne)
-- **Signature** : `(cities: ReadonlyArray<PreparedCity>, contours: ReadonlyArray<{ ring: readonly (readonly [number, number])[] }>): Int32Array`
-- **Rôle** : par ville, `pointInRing` contre chaque contour → index du contour contenant (ou −1).
+- **Signature** : `(cities: ReadonlyArray<PreparedCity>, contours: ReadonlyArray<{ ring }>): Int32Array`
+- **Pseudo-code** :
+```
+indexes ← Int32Array rempli de −1
+POUR CHAQUE ville :
+  POUR CHAQUE contour :
+    SI pointInRing((lonVille, latVille), contour.ring) :
+       indexes[ville] ← contour ; break        # premier contour contenant
+RENVOYER indexes
+```
 
 ---
 
@@ -93,37 +143,85 @@ Fichiers : `src/lib/domain/geography/precompute.ts`, `src/lib/domain/geography/g
 ### `prepareBoundaryPrecompute`
 - **Fichier** : `precompute.ts:226`
 - **Signature** : `(geojson: GeoJSON.FeatureCollection, options: Partial<BoundaryPrecomputeOptions> = {}): Promise<BoundaryPrecompute>`
-- **Rôle** : `extractCountryContours` → par contour `generateCountryGeometry` → `buildDensifiedContourBuffers`.
-- **Produits** : `countryContourBuffer`, `countryContourNVectorBuffer`, `countryContourOffsets`, `countryContourSizes`, `countryGeometries`.
+- **Pseudo-code** :
+```
+options ← normalizeOptions(defaults + options)
+contours ← extractCountryContours(geojson, diagnostics)
+POUR CHAQUE contour : countryGeometries ← push(generateCountryGeometry(contour, options)) ; await yieldToBrowser()
+{buffers} ← buildDensifiedContourBuffers(contours, options)
+RENVOYER BoundaryPrecompute{ contours, countryGeometries, countryContourBuffer,
+                             countryContourNVectorBuffer, countryContourOffsets,
+                             countryContourSizes, diagnostics }
+```
 
 ### `extractCountryContours`
 - **Fichier** : `precompute.ts:78`
 - **Signature** : `(geojson, diagnostics: BoundaryDiagnostic[] = []): CountryContour[]`
-- **Rôle** : anneaux externes de premier niveau (Polygon/MultiPolygon), en radians.
+- **Pseudo-code** :
+```
+SI geojson.type ≠ FeatureCollection → error, RENVOYER []
+RENVOYER flatMap(features, f → extractFeatureContours(f)) :
+  Polygon      → anneau externe = openRing(coordinates[0])      si ≥ 3 → CountryContour
+  MultiPolygon → chaque polygone → anneau externe openRing(...) si ≥ 3 → CountryContour
+  autre        → warning unsupported-geojson-geometry
+```
 
 ### `generateCountryGeometry`
 - **Fichier** : `precompute.ts:91`
-- **Signature** : `(contour: CountryContour, options: BoundaryPrecomputeOptions, diagnostics: BoundaryDiagnostic[] = []): CountryRenderPreGeometry`
-- **Algorithme** : densifie l'anneau → points intérieurs (treillis de Fibonacci filtré par `pointInRing`) → triangulation Delaunator → triangles dont le centroïde est dans l'anneau → verts/UVs/indexes + faces latérales.
+- **Signature** : `(contour: CountryContour, options, diagnostics = []): CountryRenderPreGeometry`
+- **Pseudo-code** :
+```
+densifié   ← densifyRing(contour.ring, contourMaxSegmentRadians)
+intérieurs ← generateInteriorPoints(densifié, interiorPointSpacingRadians)   # treillis + pointInRing
+points     ← densifié + intérieurs
+triangles  ← Delaunator(points).triangles
+indexes    ← []
+POUR CHAQUE triangle (ia, ib, ic) :
+    SI pointInRing(centroïde(ia,ib,ic), densifié) → indexes += (ia, ib, ic)  # garder
+# --- maillage bas + top extrudé ---
+vertsBas/uvs  ← (lon, lat, 0) + UV eqr par point
+vertsTop/uvs  ← (lon, lat, hauteurExtrusion) + UV       # mêmes indexes décalés de nBas
+POUR CHAQUE segment de l'anneau : indexes += (i, i+1, i+n, i+1, i+n+1, i+n)  # parois
+RENVOYER { vertices, uvs, indexes, extruded{begin, end}, bottomVertexCount }
+```
 
 ### `buildDensifiedContourBuffers`
 - **Fichier** : `precompute.ts:202` (interne)
 - **Signature** : `(contours, options): { buffer, nVectorBuffer, offsets, sizes }`
-- **Rôle** : `densifyRing` sur chaque anneau, puis délègue à `buildContourBuffers` (`precompute.ts:168`) pour le packing.
+- **Pseudo-code** : `RENVOYER buildContourBuffers(contours.map(ring → densifyRing(ring, contourMaxSegmentRadians)))`
+
+### `buildContourBuffers`
+- **Fichier** : `precompute.ts:168` (interne, non exporté)
+- **Signature** : `(contours: CountryContour[]): { buffer, nVectorBuffer, offsets, sizes }`
+- **Pseudo-code** :
+```
+tailleTotale ← Σ contour.ring.length
+POUR i, contour :
+    offsets[i] ← pointOffset ; sizes[i] ← contour.ring.length
+    POUR CHAQUE (lon, lat) de contour.ring :
+        buffer[coord++]=lon ; buffer[coord++]=lat
+        nVector ← buildNVectorBuffer du point → 4 f32 déposés à pointOffset*4  (x,y,z,0)
+        pointOffset++
+```
 
 ### `buildNVectorBuffer`
 - **Fichier** : `geometry.ts:134`
 - **Signature** : `(ring: readonly LonLatRadians[]): Float32Array`
-- **Formule** : par point `(lon, lat)` → `[cos(lat)·cos(lon), cos(lat)·sin(lon), sin(lat), 0]`.
+- **Pseudo-code** :
+```
+POUR CHAQUE (lon, lat) :
+  cl = cos(lat)
+  buffer[4p..4p+3] = [ cl·cos(lon), cl·sin(lon), sin(lat), 0 ]
+```
 
 ### Helpers de `geometry.ts`
-| Fonction | Fichier | Signature / rôle |
-|----------|---------|------------------|
-| `pointInRing` | `geometry.ts:96` | `(point: LonLatRadians, ring): boolean` — ray-casting point-in-polygon |
-| `densifyRing` | `geometry.ts:22` | `(ring, maxSegmentRadians) → LonLatRadians[]` — insère des points si segment > max |
-| `openRing` | `geometry.ts:9` | retire le sommet de fermeture dupliqué |
-| `fibonacciLattice` | `geometry.ts:42` | treillis à ratio d'or dans la bbox |
-| `generateInteriorPoints` | `geometry.ts:80` | treillis filtré par `pointInRing` |
+| Fonction | Fichier | Signature / pseudo-code |
+|----------|---------|-------------------------|
+| `pointInRing` | `geometry.ts:96` | `(point, ring): boolean` — ray-casting : `inside = false` ; pour chaque arête `(prev, curr)`, si `(currLat > pLat) ≠ (prevLat > pLat)` et `pLon < inter ⇒ toggler` |
+| `densifyRing` | `geometry.ts:22` | `(ring, maxSeg) → points` — `segmentCount = max(1, ceil(distanceRadians(start,end)/maxSeg))`, interpole `(1-t)·A + t·B` |
+| `openRing` | `geometry.ts:9` | retire le sommet dupliqué si `ring[0] == ring[last]` |
+| `fibonacciLattice` | `geometry.ts:42` | `numPoints = (2π/spacing)²/π` ; `lon = ((i/φ)·2π % 2π) − π`, `lat = acos(2i/n − 1) − π/2`, filtré par la bbox |
+| `generateInteriorPoints` | `geometry.ts:80` | `fibonacciLattice(spacing, bbox(ring)).filter(pointInRing)` ; `[]` si `ring.length < 3` |
 | `triangleCentroid` | `geometry.ts:118` | moyenne des 3 sommets |
 
 ---
@@ -144,11 +242,25 @@ export async function computeStaticTownPrecomputeWithWebGpu(
 ): Promise<StaticTownPrecompute>
 ```
 - **Rôle** : orchestre la préparation topology-scoped complète côté GPU : buffer lon/lat des villes → kernel `static-town` (matrices NED→ECEF) → table des paires (GPU-resident) → kernel `curve-control-points` → kernel `height-kernel` (lorsque les données scientifiques existent) → sélection des voisins (3 passes) → `StaticTownPrecompute`.
+- **Pseudo-code** :
+```
+cityLonLat ← Float32Array[ville × (lon, lat)]
+upload buffers : cityLonLat (binding 0) | uniforms cityCount|radius|sectorCount (1) | sortie (2)
+dispatch static-town : 1 workgroup/ville → matrice 4×4 (16 f32)      # NED col0/1/2 + ECEF col3
+readback → cityNed2EcefMatrices
+vmodeValues[edge] ← speedKPH(1ère année) × 1000/3600                  # m/s par edge
+pairwiseBuffer ← runPairwiseTableWebGpuGpuResident(device, ...)      # GPU-resident
+SI données scientifiques :
+    edgePairs ← buildCurveControlPointEdgePairs(origine[], dest[])
+    runCurveControlPointsWebGpu(...)  → curveControls (GPU)
+    SI transportModes.speedTab : runHeightKernelWebGpu(...) → hBuffer ; destroy(vmodeBuffer)
+selection ← createStaticTownSelectionGpuRunner(device) → run/runWithGpuBuffer(...)
+RENVOYER StaticTownPrecompute{ matrices, overlapCandidates, overlapCandidateCounts,
+                               coneLengthMeters, pairwise, atlas }
+```
 - **Détails clés** :
-  - `cityLonLatBuffer` = Float32Array `[lon, lat]` par ville ; uniform = `cityCount`, rayon m, `sectorCount`.
-  - le `vmodeBuffer` (`static-town-runtime.ts:165`) encode la vitesse par edge en **m/s** (`speedKPH * 1000/3600`), détruit après le kernel de hauteur.
-  - les matrices de sortie sont relues CPU (readback).
-- **Jumeau WebGL2** : `computeStaticTownPrecomputeWithWebGl2` (`static-town-runtime.ts:246`).
+  - le `vmodeBuffer` (`static-town-runtime.ts:165`) encode la vitesse par edge en **m/s**, détruit après le kernel de hauteur.
+  - **Jumeau WebGL2** : `computeStaticTownPrecomputeWithWebGl2` (`static-town-runtime.ts:246`).
 
 ---
 
@@ -158,32 +270,62 @@ Fichier : `src/lib/compute/backends/pairwise-table-runtime.ts`, kernel `src/lib/
 
 ### `preparePairwiseTableWebGpu`
 - **Fichier** : `pairwise-table-runtime.ts:75`
-- **Signature** : `(device: GPUDevice): Promise<PreparedPairwiseTable>` — compile le pipeline.
+- **Signature** : `(device: GPUDevice): Promise<PreparedPairwiseTable>` — compile le pipeline (`createComputePipelineAsync`).
 
 ### `runPairwiseTableWebGpu`
 - **Fichier** : `pairwise-table-runtime.ts:82`
-- **Signature** : `(device, prepared: PreparedPairwiseTable, preparedDataset): Promise<PairwiseTablePayload>` (`{ azimuthBits: Uint32Array, distanceRadians: Float32Array }`)
-- **Rôle** : dispatch sur `cityCount²` couples → quantisation azimut + distance grand-cercle, **readback** CPU.
-- **Formules** (kernel) :
+- **Signature** : `(device, prepared, preparedDataset): Promise<PairwiseTablePayload>` (`{ azimuthBits: Uint32Array, distanceRadians: Float32Array }`)
+- **Pseudo-code (kernel, 1 thread/paire)** :
 ```
 dLon = lon_dest − lon_origine
-distanceRadians = acos(sin(lat1)·sin(lat2) + cos(lat1)·cos(lat2)·cos(dLon))
+distanceRadians = acos(clamp(sin(lat1)·sin(lat2) + cos(lat1)·cos(lat2)·cos(dLon), −1, 1))
 bearing = atan2(sin(dLon)·cos(lat2), cos(lat1)·sin(lat2) − sin(lat1)·cos(lat2)·cos(dLon))
 azimuthBits = clamp(round(bearing°·100), 0, 35999)
+# lecture back : copie staging + mapAsync → azimuthBits / distanceRadians
 ```
 
 ### `runPairwiseTableWebGpuGpuResident`
 - **Fichier** : `pairwise-table-runtime.ts:163`
-- **Signature** : `(device, prepared, preparedDataset): Promise<PairwiseGpuBufferWebGpu>` — idem mais conserve le résultat **sur le GPU** (consommation par la sélection).
+- **Signature** : `(device, prepared, preparedDataset): Promise<PairwiseGpuBufferWebGpu>` (`{ buffer, cityCount, pairCount }`)
+- **Pseudo-code** : idem kernel, mais le résultat **reste sur le GPU** (aucun readback) ; consommé directement par la sélection.
 
 ### `readbackPairwiseTableGpuBuffer`
 - **Fichier** : `pairwise-table-runtime.ts:146`
-- **Signature** : `(device, gpuBuffer: PairwiseGpuBufferWebGpu): Promise<PairwiseTablePayload>` — copie staging, `mapAsync`, dépacke les mots u32 en `azimuthBits`/`distanceRadians`.
+- **Signature** : `(device, gpuBuffer): Promise<PairwiseTablePayload>`
+- **Pseudo-code** :
+```
+staging ← copyBufferToBuffer(gpuBuffer → staging MAP_READ) ; mapAsync(READ)
+POUR CHAQUE paire : mot u32 bas 32 → f32 distance ; mot haut → azimuthBits
+destroy(staging) ; RENVOYER { azimuthBits, distanceRadians }
+```
+
+### `computePairDistanceAndAzimuthFromMatrices` (référence CPU)
+- **Fichier** : `pair-metrics.ts:28`
+- **Signature** : `(cityNed2EcefMatrices, originCityIndex, destinationCityIndex): { distanceRadians, forwardAzimuthRadians }`
+- **Pseudo-code (dot/cross ECEF, positions à rayon uniforme)** :
+```
+(o) ← readCityPositionEcef(matrices, origine) ; (d) ← readCityPositionEcef(matrices, dest)
+u ← normaliser(o) ; v ← normaliser(d)
+distanceRadians  = acos(clamp(dot(u,v), −1, 1))
+north = normaliser(−uy, ux²+uz², −uz·uy)|x = −ux·uy/s, y = (ux²+uz²)/s, z = −uz·uy/s
+east  = u × north          (ux, uy, uz)  # (ex, ey, ez)
+t     = v − dot(u,v)·u     (composante tangentielle)
+forwardAzimuth = atan2(east·t, north·t) ≥ 0 ? v : v + 2π
+```
 
 ### `buildPairwiseTableFromMatrices` (référence CPU)
 - **Fichier** : `pair-metrics.ts:98`
-- **Signature** : `(cityNed2EcefMatrices: Float32Array, cityCount: number): PairwiseTablePayload` — distance + azimut par produit scalaire/vectoriel ECEF ; diagonale mise à zéro.
-- **Helper** : `computePairDistanceAndAzimuthFromMatrices` (`pair-metrics.ts:28`), `readCityPositionEcef` (`pair-metrics.ts:12`).
+- **Signature** : `(cityNed2EcefMatrices, cityCount): PairwiseTablePayload`
+- **Pseudo-code** :
+```
+POUR (origine, dest) :
+   idx ← origine·cityCount + dest
+   SI origine == dest : azimuthBits=0, distance=0      # diagonale
+   SINON : {dist, azim} ← computePairDistanceAndAzimuthFromMatrices(...)
+           distanceRadians[idx] = dist
+           azimuthBits[idx]     = min(35999, round(azim·180/π·100))
+```
+- **Helper** : `readCityPositionEcef` (`pair-metrics.ts:12`) — lit les colonnes 12-14 de la matrice.
 - **Wrapper** : `computePairwiseTableWithWebGpu` (`pairwise-table-runtime.ts:350`).
 
 ---
@@ -205,20 +347,40 @@ export async function createStaticTownSelectionGpuRunner(
   dispose(): void;
 }>
 ```
-- **Algorithme (3 passes)** :
+- **Pseudo-code (3 passes)** :
 ```
-PAS A (secteur)      : par (ville, secteur azimuthal), garder les neighborLimit
-                       plus proches via tri insertion + maj atomique distance max
-PAS B (compose)      : par ville, round-robin entre secteurs (profondeur 0,1,2…)
-                       → overlapCandidates[ville·stride+k], overlapCandidateCounts[ville]
-PAS C (derive_cone_length) : 1 thread → coneLengthMeters = R·min(0.99, 2·distanceMax)
+PAS A (secteur) — dispatch (⌈cityCount/64⌉, sectorCount) :
+    POUR CHAQUE (ville, secteurAzimuthal) :
+        garder les neighborLimit plus proches du secteur (tri insertion local)
+        maj atomique de la distance maximale globale
+PAS B (compose) — dispatch (⌈cityCount/64⌉, 1) :
+    POUR CHAQUE ville :
+        round-robin entre secteurs (profondeur 0,1,2…) → diversité angulaire
+        overlapCandidates[ville·stride + k] ← k-ième candidat ; overlapCandidateCounts[ville] ← nb
+PAS C (derive_cone_length) — 1 thread :
+    coneLengthMeters = R · min(0.99, 2 · distanceMax)
 ```
 
 ### Référence CPU
-- `assembleStaticTownPrecompute` (`assembly.ts:52`) — construit `StaticTownPrecompute` depuis matrices ou table des paires.
+- `assembleStaticTownPrecompute` (`assembly.ts:52`) — **pseudo-code** :
+```
+POUR CHAQUE ville origine :
+    candidats ← buildNeighborCandidateDataFromPairwiseTable(table, o, C, S)  # ou FromMatrices
+    maxPairDistanceRadians ← max(distances)
+    idxChoisis ← selectOverlapCandidateIndexes(candidats, S, neighborLimit)
+    overlapCandidateCounts[o] ← len ; overlapCandidates[o·limit + k] ← destIndexes[idx[k]]
+coneLengthMeters ← computeConeLengthMeters(maxPairDistanceRadians)   # R·min(0.99, 2·dMax)
+```
 - `computeConeLengthMeters` (`assembly.ts:48`) — `R·min(0.99, 2·dMax)`.
-- `selectOverlapCandidateIndexes` (`selection.ts:15`) — sélection round-robin par secteur (CPU).
-- `buildNeighborCandidateDataFromMatrices` (`pair-metrics.ts:72`) — candidats par origine depuis les matrices.
+- `selectOverlapCandidateIndexes` (`selection.ts:15`) — **pseudo-code** :
+```
+secteurs[s] ← liste des candidats par secteur ; trier chaque secteur (distance, azimut, dest)
+slotLimit ← min(neighborLimit, nbCandidats) ; depth ← 0
+TANT QUE sélectionné < slotLimit :
+    POUR CHAQUE secteur : prendre secteurs[s][depth] si existant
+    depth++
+```
+- `buildNeighborCandidateDataFromMatrices` (`pair-metrics.ts:72`) — candidats par origine, secteur = `floor(azimut·S/2π)`.
 
 ---
 
@@ -228,26 +390,36 @@ Fichier : `src/lib/compute/backends/curve-control-points-runtime.ts`, kernel `cu
 
 ### `buildCurveControlPointEdgePairs`
 - **Fichier** : `curve-control-points-runtime.ts:35`
-- **Signature** : `(originIndexes: readonly number[], destIndexes: readonly number[]): Uint32Array` — interleave `[origine, dest]` par edge (lève une erreur si longueurs différentes).
+- **Signature** : `(originIndexes, destIndexes): Uint32Array`
+- **Pseudo-code** :
+```
+assert(originIndexes.length == destIndexes.length)
+RENVOYER Uint32Array [origine[i], dest[i], ...]  # interleave 2×edgeCount
+```
 
 ### `prepareCurveControlPointsWebGpu`
-- **Fichier** : `curve-control-points-runtime.ts:87`
-- **Signature** : `(device): Promise<PreparedCurveControlPointsWebGpu>` — compile le pipeline.
+- **Fichier** : `curve-control-points-runtime.ts:87` — compile le pipeline `curve-control-points`.
 
 ### `runCurveControlPointsWebGpu`
 - **Fichier** : `curve-control-points-runtime.ts:99`
-- **Signature** : `(device, prepared, cityNed2EcefMatrices: Float32Array, edgePairs): Promise<Float32Array>` (16 f32/edge).
-- **Algorithme** :
+- **Signature** : `(device, prepared, cityNed2EcefMatrices, edgePairs): Promise<Float32Array>` (16 f32/edge)
+- **Pseudo-code (kernel)** :
 ```
-A = position ECEF origine ; B = position ECEF destination
+A ← translation ECEF origine (lecture col 12-14) ; B ← translation ECEF destination
 P_temp = A + (B−A)·0.25 ; Q_temp = A + (B−A)·0.75
-P = projeterSphère(P_temp) ; Q = projeterSphère(Q_temp)      # normaliser × R
-courbe[edge] = [A, P, Q, B]
+P = projeterSphère(P_temp) ; Q = projeterSphère(Q_temp)      # normaliser puis × R
+courbe[edge] ← [A.x,A.y,A.z,1, P.x,P.y,P.z,1, Q.x,Q.y,Q.z,1, B.x,B.y,B.z,1]
 ```
 
 ### `buildCurveControlPointsEcef` (référence CPU)
 - **Fichier** : `control-points.ts:22`
-- **Signature** : `(origin: EcefVector, destination: EcefVector): [EcefVector, EcefVector, EcefVector, EcefVector]`.
+- **Signature** : `(origin: EcefVector, destination: EcefVector): [EcefVector, EcefVector, EcefVector, EcefVector]`
+- **Pseudo-code** :
+```
+P ← projectToSphere(ax + (bx−ax)/4, ay + (by−ay)/4, az + (bz−az)/4)     # 1/4 de la corde
+Q ← projectToSphere(ax + 3(bx−ax)/4, ay + 3(by−ay)/4, az + 3(bz−az)/4)   # 3/4
+RENVOYER [origin, P, Q, destination]        # projectToSphere : scale = R / |v|
+```
 - **Helper** : `getCurveControlPointFloatCount` (`curve-control-points-runtime.ts:52`) → `edgeCount × 16`.
 
 ---
@@ -257,8 +429,7 @@ courbe[edge] = [A, P, Q, B]
 Fichier : `src/lib/compute/kernels/curve-control-points/height-kernel/webgpu.wgsl`, runtime `curve-control-points-runtime.ts`
 
 ### `prepareHeightKernelWebGpu`
-- **Fichier** : `curve-control-points-runtime.ts:271`
-- **Signature** : `(device): Promise<PreparedHeightKernelWebGpu>` — compile le pipeline (kernel S2+S3 fusionné).
+- **Fichier** : `curve-control-points-runtime.ts:271` — compile le pipeline (kernel S2+S3 fusionné).
 
 ### `runHeightKernelWebGpu`
 - **Fichier** : `curve-control-points-runtime.ts:283`
@@ -274,24 +445,35 @@ export async function runHeightKernelWebGpu(
   edgeCount: number,
 ): Promise<GPUBuffer>   // hBuffer, GPU-resident, edgeCount×16 f32
 ```
-- **Algorithme (méthode de la sécante — parité CPU/GPU)** :
+- **Pseudo-code (1 thread/edge, workgroup 64)** :
 ```
 Vmodel   = (R·θ ≤ 2 000 000 m) ? (R·θ·Vmode)/2e6 : Vmode
 speedRatio = (Vmax·θ)/(2·Vmodel) ; L_target = θ·R·speedRatio
 SI speedRatio ≤ 1 : h = 0
-SINON: h₀=0 ; h₁=θ·R·max(1, speedRatio−1)·0.5
-       itérer (≤ 50) : L[k]=longueurArcBézier(A,P_dir·(R+h),Q_dir·(R+h),B)   [Gauss-Legendre 5 pts]
-       |L[k]−L_target| ≤ 10 m → stop ; slope=(L[k]−L[k−1])/(h[k]−h[k−1]) ; |slope|<1e-6 → stop
-       h[k+1] = h[k] − (L[k]−L_target)/slope
-P_final = P_dir·(R+h) ; Q_final = Q_dir·(R+h) ; hBuffer[edge] = [A, P_final, Q_final, B]
+SINON :
+    h_prev = 0 ; h_curr = θ·R·0.5·max(1, speedRatio − 1)
+    L_prev = bezierArcLength(A, P_dir·(R+h_prev), Q_dir·(R+h_prev), B)
+    L_curr = bezierArcLength(A, P_dir·(R+h_curr), Q_dir·(R+h_curr), B)
+    iterer ≤ 50 :
+        |L_curr − L_target| ≤ 10 m → stop
+        slope = (L_curr − L_prev)/(h_curr − h_prev) ; |slope| < 1e-6 → stop
+        h_next = h_curr − (L_curr − L_target)/slope
+        h_prev←h_curr ; L_prev←L_curr ; h_curr←h_next ; L_curr←bezierArcLength(...)
+P_final = P_dir·(R+h) ; Q_final = Q_dir·(R+h)
+hBuffer[edge] ← [A, P_final, Q_final, B]
+```
+- **(détail CPU)** `bezierArcLength` = quadrature de Gauss-Legendre à 5 points :
+```
+B'(t) = 3(1−t)²(P−A) + 6(1−t)t(Q−P) + 3t²(B−Q)
+L ≈ Σ₅ wᵢ·|B'(tᵢ)|     nodes/weights : (0.046910077, 0.118463443) … (0.953089923, 0.118463443)
 ```
 
 ### Références CPU
-- `findHeightForTargetLength` (`curve-control-points-runtime.ts:510`) — solveur sécante complet, tolérance 10 m, max 50 itérations.
-- `findHeightForTargetLengthSecant` (`:433`) — variante sécante pure.
-- `computeVmodel` (`:348`) — règle 2000 km.
-- `computeSpeedRatio` (`:361`) — ratio de vitesse.
-- `bezierArcLength` (`:420`) — longueur d'arc Bézier (quadrature Gauss-Legendre).
+- `computeVmodel` (`curve-control-points-runtime.ts:348`) — `dist = R·θ ; dist ≤ 2e6 ? R·θ·Vmode/2e6 : Vmode`.
+- `computeSpeedRatio` (`:361`) — `(Vmax·θ)/(2·Vmodel)`.
+- `bezierArcLength` (`:420`) — vue ci-dessus.
+- `findHeightForTargetLengthSecant` (`:433`) — variante sécante, tolérance 10 m, max 30 itérations.
+- `findHeightForTargetLength` (`:510`) — solveur de référence complet (cpu mirror du kernel, tolérance 10 m, max 50 itérations).
 
 ---
 
@@ -301,13 +483,29 @@ Fichier : `src/lib/domain/topology/curve-invariants/curve-invariant-atlas.ts`
 
 ### `collectCurveInvariantEdges`
 - **Fichier** : `curve-invariant-atlas.ts:21`
-- **Signature** : `(preparedDataset: PreparedDataset, merged: MergedScientificDataset): { originIndexes: number[]; destIndexes: number[] }`
-- **Rôle** : collecte les edges **non terrestres** (air/mer) du réseau transport.
+- **Signature** : `(preparedDataset, merged): { originIndexes: number[]; destIndexes: number[] }`
+- **Pseudo-code** :
+```
+terrestres ← { code des modes terrestrial }
+POUR CHAQUE edge de transportNetwork :
+    SI edge.transportModeCode ∈ terrestres → suivre      # pas de courbe pour la terre
+    o ← map[cityCodeOri] ; d ← map[cityCodeDes]
+    SI o ≥ 0 ET d ≥ 0 : originIndexes.push(o) ; destIndexes.push(d)
+```
 
 ### `buildCurveInvariantAtlas`
 - **Fichier** : `curve-invariant-atlas.ts:47`
-- **Signature** : `(pairwiseTable: PairwiseTablePayload, preparedDataset: PreparedDataset, merged: MergedScientificDataset, cityNed2EcefMatrices: Float32Array): CurveInvariantAtlas`
-- **Rôle** : par edge non terrestre → `edgeOriginIndexes`, `edgeDestIndexes`, `distanceRadians` (depuis la table des paires), `curveControlPointsEcef` (16 f32 via `buildCurveControlPointsEcef`).
+- **Signature** : `(pairwiseTable, preparedDataset, merged, cityNed2EcefMatrices): CurveInvariantAtlas`
+- **Pseudo-code** :
+```
+{ o[], d[] } ← collectCurveInvariantEdges(...) ; N ← len
+POUR CHAQUE edge i :
+    edgeOriginIndexes[i] = o[i] ; edgeDestIndexes[i] = d[i]
+    distanceRadians[i]   = pairwiseTable.distanceRadians[o[i]·C + d[i]]
+    [A,P,Q,B] ← buildCurveControlPointsEcef(posECEF(o[i]), posECEF(d[i]))
+    curveControlPointsEcef[i] ← [A,1, P,1, Q,1, B,1]      # 16 f32
+RENVOYER CurveInvariantAtlas{ edgeCount:N, ... }
+```
 - **Note** : `static-town-runtime.ts` appelle cette fonction avec un 5ᵉ argument (`hBufferData`/points GPU) optionnellement ignoré par l'implémentation — écart signature/usage latent à surveiller.
 
 ---
@@ -318,24 +516,51 @@ Fichier : `src/lib/domain/topology/build-edge-alpha-atlas.ts`, helpers `src/lib/
 
 ### `buildEdgeAlphaAtlas`
 - **Fichier** : `build-edge-alpha-atlas.ts:16`
-- **Signature** : `(merged: MergedScientificDataset, preparedDataset: PreparedDataset, timeline: ScientificDatasetTimeline, pairwiseTable?: PairwiseTablePayload): EdgeAlphaAtlas`
-- **Rôle** : par edge, stocke `(destIndex, azimuthBits, yearsPacked)`, index de mode dense, index de paire ; tri par (origine, dest, mode) ; produit `records`/`modeDenseIndexes`/`cityRanges`/`edgePairIndexes`.
-- **Détail** : `azimuthBits` lus dans la table des paires si fournie, sinon calculés par `forwardAzimuthDegrees`.
+- **Signature** : `(merged, preparedDataset, timeline, pairwiseTable?): EdgeAlphaAtlas`
+- **Pseudo-code** :
+```
+modes ← buildModeDenseIndexTable(merged) ; C ← nb villes
+POUR CHAQUE edge de transportNetwork :
+    o ← map[cityCodeOri] ; d ← map[cityCodeDes] ; m ← modes.denseIndexByCode[code]
+    SI o/d/m absents → suivre
+    azimuthBits ← pairwiseTable ? table[o·C + d] : azimuthToBits(forwardAzimuthDegrees(lon/lat))
+    annéeDébut ← max(edge.eYearBegin ?? span.begin, span.begin)
+    annéeFin   ← min(edge.eYearEnd ?? span.end, span.end)
+    entrées.push({ origin:o, dest:d, azimuthBits, yearsPacked:packYears(début, fin), mode:m })
+trier entrées par (origin, dest, mode)
+# packing GPU :
+records[3i] = dest ; records[3i+1] = azimuthBits ; records[3i+2] = yearsPacked
+modeDenseIndexes[i] ; edgePairIndexes[i] = origin·C + dest
+# cityRanges : parcours trié → pour chaque ville, (cursor, count)
+```
 
 ### `buildModeDenseIndexTable`
 - **Fichier** : `build-edge-alpha-atlas.ts:96`
-- **Signature** : `(merged: MergedScientificDataset): ModeDenseIndexTable` — tri des modes par code, index denses, `terrestrialModeBits`.
+- **Signature** : `(merged): ModeDenseIndexTable`
+- **Pseudo-code** :
+```
+modes ← trier(transportModes, par code)
+POUR i, mode :
+    denseIndexByCode[code] = i ; codeByDenseIndex.push(code)
+    SI mode.terrestrial : terrestrialModeBits |= 1 << i
+```
 
 ### `forwardAzimuthDegrees`
 - **Fichier** : `build-edge-alpha-atlas.ts:116` (privé)
-- **Rôle** : azimut avant en degrés depuis lon/lat, mimant f32 (`Math.fround`) pour correspondre au kernel GPU. *C'est la seule occurrence de ce nom dans le code (pas dans `pair-metrics.ts`).*
+- **Pseudo-code (mime f32 via Math.fround pour matcher le kernel GPU)** :
+```
+Tout est arrondi f32 : dLon, sin/cos, produit…
+y = sin(dLon)·cos(latD)  ;  x = cos(latO)·sin(latD) − sin(latO)·cos(latD)·cos(dLon)
+angle = atan2(y, x) ; positif = angle ≥ 0 ? angle : angle + 2π ; RENVOYER positif·180/π
+```
+*C'est la seule occurrence de ce nom dans le code (pas dans `pair-metrics.ts`).*
 
 ### Helpers de `edge-alpha/atlas.ts`
-| Fonction | Fichier | Rôle |
-|----------|---------|------|
-| `azimuthToBits` | `atlas.ts:71` | `(azimuthDeg) → u32` clampé 0..35999 |
-| `packYears` | `atlas.ts:77` | `(yearBegin, yearEnd) → u32` (bas 16 = début, haut 16 = fin) |
-| `unpackYearBegin` / `unpackYearEnd` | `atlas.ts:82/87` | décodage des années |
+| Fonction | Fichier | Pseudo-code |
+|----------|---------|-------------|
+| `azimuthToBits` | `atlas.ts:71` | `clamp(round(deg/0.01), 0, 35999)` |
+| `packYears` | `atlas.ts:77` | `((yearEnd & 0xffff) << 16) \| (yearBegin & 0xffff)` |
+| `unpackYearBegin` / `unpackYearEnd` | `atlas.ts:82/87` | `yearsPacked & 0xffff` / `(yearsPacked >>> 16) & 0xffff` |
 
 ---
 
@@ -345,8 +570,17 @@ Fichier : `src/lib/domain/topology/edge-alpha/phase.ts`
 
 ### `buildModeAlphaTable`
 - **Fichier** : `phase.ts:24`
-- **Signature** : `(timeline: ScientificDatasetTimeline, modes: ModeDenseIndexTable): ModeAlphaTable`
-- **Rôle** : `table[année × modeDense] = alphaRadians` (défaut π/2). Helper `azimuthBitsToRadians` (`phase.ts:43`).
+- **Signature** : `(timeline, modes): ModeAlphaTable`
+- **Pseudo-code** :
+```
+table ← Float32Array(yearCount × denseModeCount)
+POUR annéeIndex, année :
+    yearData ← timeline.yearlyData[année]
+    POUR denseIndex :
+        code ← modes.codeByDenseIndex[denseIndex]
+        table[annéeIndex·M + denseIndex] ← yearData.modeAlphas.get(code) ?? π/2
+```
+Helper `azimuthBitsToRadians` (`phase.ts:43`) : `azimuthBits/36000·2π`.
 
 ---
 
@@ -355,33 +589,63 @@ Fichier : `src/lib/domain/topology/edge-alpha/phase.ts`
 Fichier : `src/lib/compute/backends/edge-alpha-phase-runtime.ts`, kernels `edge-alpha-phase/webgpu.wgsl`, `edge-alpha-phase-fused/webgpu.wgsl`, `filter-phase.wgsl`
 
 ### `prepareEdgeAlphaPhaseWebGpu`
-- **Fichier** : `edge-alpha-phase-runtime.ts:173`
-- **Signature** : `(device): Promise<PreparedEdgeAlphaPhase>` — compile le pipeline.
+- **Fichier** : `edge-alpha-phase-runtime.ts:173` — compile le pipeline standard.
 
 ### `runEdgeAlphaPhaseWebGpu`
 - **Fichier** : `edge-alpha-phase-runtime.ts:189`
 - **Signature** :
 ```ts
 export async function runEdgeAlphaPhaseWebGpu(
-  device: GPUDevice,
-  prepared: PreparedEdgeAlphaPhase,
-  inputs: { atlas: EdgeAlphaAtlas; modeAlphaTable: ModeAlphaTable; timeline: ScientificDatasetTimeline },
+  device, prepared,
+  inputs: { atlas; modeAlphaTable; timeline },
   options?: { gpuResident?: boolean; skipReadback?: boolean },
 ): Promise<{ phase?: EdgeAlphaPhaseOutput; gpuResidentChain?: GpuResidentAlphaChain }>
 ```
-- **Rôle** : thread par couple `(année, edge)` → `(edgeAzimuthRadians, edgeAlphaRadians)` ou `(0, −1)` si inactif/non terrestre ; lecture back optionnelle (`assemblePhaseOutput`, `edge-alpha-phase-runtime.ts:84`).
+- **Pseudo-code (kernel, 1 thread/(année, edge))** :
+```
+annéeActuelle ← année de l'indice
+years = unpack(records[edge].yearsPacked) ; modeDense = modeDenseIndexes[edge]
+active = yearsDébut ≤ annéeActuelle ≤ yearsFin ET terrestrialModeBits bit modeDense
+SI active :
+    edgeAzimuth → azimuthBitsToRadians(records[3e+1])
+    edgeAlpha   → modeAlphaTable[annéeIndex·M + modeDense]
+SINON : (0, −1)                      # inactif
+# optionnel : readback → assemblePhaseOutput (repack CPU, même structure)
+```
+
+### `assemblePhaseOutput`
+- **Fichier** : `edge-alpha-phase-runtime.ts:84` (interne) — repack des valeurs GPU relues en `EdgeAlphaPhaseOutput` :
+```
+origine[e] = edgePairIndexes[e] / cityCount
+# passe 1 : comptage actifs/année/ville → yearOffsets (préfixe) + allPerOriginCounts
+# passe 2 : positions → cityRanges (cursor par ville)
+# passe 3 : scatter → edgeAzimuthRadians, edgeAlphaRadians, edgeDestinationCityIndexes, edgeTransportModeCodes
+```
 
 ### Variante fusible
-- `prepareEdgeAlphaPhaseWebGpuFused` (`:308`) / `runEdgeAlphaPhaseWebGpuFused` (`:325`) : consomme table des paires + atlas + table alpha + timeline en **un seul dispatch**.
+- `prepareEdgeAlphaPhaseWebGpuFused` (`:308`) / `runEdgeAlphaPhaseWebGpuFused` (`:325`) : **un seul dispatch** consommant la table des paires (au lieu d'un buffer atlas prérempli) + atlas + table alpha + timeline. Kernel : lit `pairwiseTable[o·C+d]` pour produire l'azimut directement.
 
 ### Filtre GPU (3 passes)
 - `prepareFilterPhaseWebGpu` (`edge-alpha-phase-runtime.ts:491`) — compile 3 pipelines (`count_pass`, `prefix_sum_pass`, `scatter_pass`).
-- `runFilterPhaseWebGpu` (`:550`) — count → prefix-sum offsets → scatter `terrestrialLinks` + `cityLinkRanges`, tout GPU, pas de readback.
+- `runFilterPhaseWebGpu` (`:550`) — **pseudo-code** :
+```
+PAS A (count_pass)   : POUR CHAQUE (année? non — annéeIndex fixe) edge du buffer résident :
+                       SI alpha ≥ 0 → compter par ville origine (counterBuffer)
+PAS B (prefix_sum)   : sommme préfixe → offsets → cityLinkRanges
+PAS C (scatter_pass) : POUR CHAQUE edge actif : scatter → terrestrialLinks (azimut, alpha)
+                       + cityLinkRanges (offset, count) — tout GPU, aucun readback
+```
 - `prepareFilterOutputBuffers` (`:462`) / `disposeFilterOutputBuffers` (`:485`).
 
 ### Référence CPU
-- `computeEdgeAlphaPhase` (`edge-alpha/phase.ts:54`) — phase batched (batchSize 64) sans GPU.
-- `buildAnnualConeSamplesFromPhase` (`edge-alpha/phase.ts:140`), `phaseYearLinkCount` (`:181`).
+- `computeEdgeAlphaPhase` (`edge-alpha/phase.ts:54`) — même structure que `assemblePhaseOutput` mais calculée CPU par batches (batchSize 64) :
+```
+passe 1 : yearOffsets ← préfixe des (edge actif dans année ET terrestre)
+passe 2 : cityRanges par année/ville (cursor)
+passe 3 : scatter azimut/alpha/dest/mode dans les slots (nextSlot[origin]++)
+```
+- `buildAnnualConeSamplesFromPhase` (`edge-alpha/phase.ts:140`) — extrait une année du phase → `AnnualConeSamples` (cityEdgeOffsets/Counts + tableaux éléments).
+- `phaseYearLinkCount` (`:181`) — `yearOffsets[yearIndex+1] − yearOffsets[yearIndex]`.
 
 ---
 
