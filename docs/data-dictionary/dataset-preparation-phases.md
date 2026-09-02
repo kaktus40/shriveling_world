@@ -9,6 +9,9 @@
 >
 > Notebook d'entrée : `PreparedDataset` (produit par `prepareDataset`). Source
 > de vérité des scopes : tableau « Catalogue centralisé » de `data-dictionary.md`.
+>
+> Pour le détail des **fonctions** (signatures complètes, algorithmes, références
+> `fichier:ligne`) : voir [`methods-dictionary.md`](./methods-dictionary.md).
 
 ## Vue d'ensemble
 

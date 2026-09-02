@@ -30,6 +30,9 @@ Chaque entrée documente désormais, en plus de l’origine / format / taille / 
 > 📖 Pour le détail **pseudo-code** des phases de préparation (profil WebGPU, ordre
 > d'exécution, entrées/sorties) : voir
 > [`dataset-preparation-phases.md`](./dataset-preparation-phases.md).
+> Pour le **dictionnaire des fonctions** (signatures, algorithmes, références
+> `fichier:ligne`) qui produisent ces buffers : voir
+> [`methods-dictionary.md`](./methods-dictionary.md).
 
 ---
 
