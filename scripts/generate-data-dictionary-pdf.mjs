@@ -1,13 +1,19 @@
 #!/usr/bin/env node
 /**
- * Generate PDF from data-dictionary.md using weasyprint
- * Produces a clean, airy PDF with compact typography
+ * Generate PDF from data-dictionary.md using weasyprint (no pandoc).
+ * Pipeline:
+ *   1. markdown-it : MD  → HTML body (with TOC generation)
+ *   2. inline CSS  : style for an airy, compact A4 PDF
+ *   3. weasyprint  : HTML → PDF (python3 CLI; the npm 'weasyprint' doesn't exist)
+ *
+ * Requirements: python3 with weasyprint installed (pip install weasyprint).
  */
 
 import { execSync } from 'child_process';
-import { readFileSync, writeFileSync, readdirSync, statSync } from 'fs';
+import { readFileSync, writeFileSync, statSync } from 'fs';
 import { fileURLToPath } from 'url';
-import { dirname, join, basename } from 'path';
+import { dirname, join } from 'path';
+import MarkdownIt from 'markdown-it';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -16,7 +22,6 @@ const rootDir = join(__dirname, '..');
 const mdPath = join(rootDir, 'docs', 'data-dictionary', 'data-dictionary.md');
 const htmlPath = join(rootDir, 'docs', 'data-dictionary', 'data-dictionary-pdf.html');
 const pdfPath = join(rootDir, 'docs', 'data-dictionary', 'data-dictionary.pdf');
-const cssPath = join(rootDir, 'docs', 'data-dictionary', 'pdf-style.css');
 
 const css = `
 @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Inter:wght@300;400;500;600&display=swap');
@@ -136,6 +141,7 @@ pre {
   overflow-x: auto;
   margin: 10px 0;
   line-height: 1.4;
+  page-break-inside: avoid;
 }
 
 pre code {
@@ -149,7 +155,6 @@ blockquote {
   margin: 10px 0;
   padding: 6px 12px;
   background: #f0f9ff;
-  font-style: italic;
 }
 
 hr {
@@ -167,7 +172,6 @@ em {
   font-style: italic;
 }
 
-/* TOC styling */
 .toc {
   background: #fafafa;
   border: 1px solid #e2e8f0;
@@ -196,7 +200,6 @@ em {
   text-decoration: none;
 }
 
-/* Section headers with icons */
 h2::before {
   content: '';
   display: inline-block;
@@ -208,58 +211,76 @@ h2::before {
   vertical-align: middle;
 }
 
-/* Code blocks in tables */
-td code {
-  font-size: 7.5pt;
-}
-
-/* Links */
 a {
   color: #2563eb;
   text-decoration: none;
 }
-
-/* Page breaks */
-.page-break {
-  page-break-before: always;
-}
-
-/* Lists in tables */
-td ul, td ol {
-  margin: 2px 0;
-  padding-left: 14px;
-}
-
-td li {
-  margin-bottom: 1px;
-}
 `;
 
-async function generatePdf() {
-  console.log('Generating PDF with weasyprint (airy style)...');
+/**
+ * Convert markdown to standalone HTML with a TOC.
+ * Returns the full HTML document ready for weasyprint.
+ */
+function markdownToHtml(source, title) {
+  const md = new MarkdownIt({ html: true, linkify: true, typographer: false });
 
-  // Generate HTML from markdown using pandoc
-  console.log('Step 1: Convert MD → HTML...');
-  const htmlCmd = `pandoc "${mdPath}" -o "${htmlPath}" --standalone --toc --toc-depth=3 -V geometry:margin=1.5cm -V fontsize=9pt --metadata=date:"2026-09-01"`;
-  execSync(htmlCmd, { stdio: 'pipe', cwd: rootDir });
+  const tokens = md.parse(source, {});
+  const toc = [];
+  const counters = { 1: 0, 2: 0, 3: 0 };
 
-  // Read the generated HTML and inject our CSS
-  let html = readFileSync(htmlPath, 'utf-8');
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i];
+    if (token.type === 'heading_open' && ['h1', 'h2', 'h3'].includes(token.tag)) {
+      counters[token.tag[1]] += 1;
+      for (const level of [1, 2, 3]) {
+        if (level > Number(token.tag[1])) counters[level] = 0;
+      }
+      const id = Object.entries(counters)
+        .filter(([level]) => level <= token.tag[1])
+        .map(([, count]) => count)
+        .join('-');
+      token.attrSet('id', `sec-${id}`);
+      const inline = tokens[i + 1];
+      const text = inline && inline.type === 'inline' ? inline.content : '';
+      toc.push({ level: Number(token.tag[1]), id, text });
+    }
+  }
 
-  // Inject CSS before </head>
-  html = html.replace('</head>', `<style>${css}</style></head>`);
+  const body = md.renderer.render(tokens, md.options, {});
+  const tocHtml = `
+  <div class="toc">
+    <h2>Table des matières</h2>
+    <ul>
+      ${toc.map(({ level, id, text }) => `<li style="padding-left:${(level - 1) * 12}px"><a href="#${id}">${text}</a></li>`).join('\n      ')}
+    </ul>
+  </div>`;
 
-  // Remove inline styles that might conflict
-  html = html.replace(/style="[^"]*"/g, '');
+  return `<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>${title}</title>
+  <style>${css}</style>
+</head>
+<body>
+  ${tocHtml}
+  ${body}
+</body>
+</html>
+`;
+}
 
-  // Improve table structure
-  html = html.replace(/<table>/g, '<table class="pdf-table">');
-  html = html.replace(/<blockquote>/g, '<blockquote class="pdf-blockquote">');
+function generatePdf() {
+  console.log('Generating PDF with weasyprint (no pandoc)...');
 
+  console.log('Step 1: Convert MD → HTML (markdown-it)...');
+  const source = readFileSync(mdPath, 'utf-8');
+  const title = source.split('\n').find((line) => line.startsWith('# '))?.slice(2).trim() ?? 'data-dictionary';
+  const html = markdownToHtml(source, title);
   writeFileSync(htmlPath, html);
   console.log(`  HTML: ${(readFileSync(htmlPath).length / 1024).toFixed(1)} KB`);
 
-  // Generate PDF with weasyprint (Python CLI — the npm 'weasyprint' package does not exist)
   console.log('Step 2: Convert HTML → PDF (python3 -m weasyprint)...');
   execSync(`python3 -m weasyprint "${htmlPath}" "${pdfPath}"`, { stdio: 'pipe', cwd: rootDir });
 
@@ -268,7 +289,4 @@ async function generatePdf() {
   console.log(`Output: ${pdfPath}`);
 }
 
-generatePdf().catch(err => {
-  console.error('\n❌ Error:', err.message);
-  process.exit(1);
-});
+generatePdf();
