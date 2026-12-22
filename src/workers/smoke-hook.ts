@@ -13,6 +13,10 @@ import {
   compareConeIntersections,
 } from "../compute/benchmarks/cone-parity-bench.js";
 import { buildParity20Dataset } from "../compute/benchmarks/parity-20-campaign.js";
+import {
+  buildPerf5000Dataset,
+  summarizePerfProfile,
+} from "../compute/benchmarks/perf-5000-bench.js";
 import { computeBorderRaycastTpays } from "../compute/generators/border-raycast-tpays/generator.js";
 import tpaysWebGl2Frag from "../compute/generators/border-raycast-tpays/shaders/webgl2.frag?raw";
 import tpaysWebGpuWgsl from "../compute/generators/border-raycast-tpays/shaders/webgpu.wgsl?raw";
@@ -1662,6 +1666,253 @@ export function installDatasetSmokeHook(): void {
       webgl2CountryMaxErr,
       totalGpuMs,
       totalWebgl2Ms,
+    };
+  };
+  (
+    window as unknown as {
+      __swPerf5000Smoke: () => Promise<{
+        cityCount: number;
+        edgeCount: number;
+        sampledYearsCount: number;
+        webgpu: ReturnType<typeof summarizePerfProfile>;
+        webgl2: ReturnType<typeof summarizePerfProfile>;
+      }>;
+    }
+  ).__swPerf5000Smoke = async () => {
+    const ds = buildPerf5000Dataset(42);
+    const C = ds.cityCount;
+    const N = 72;
+    const kMax = 12;
+
+    const cityNedToEcef = buildStaticCityMatrices(
+      ds.cityLonLatRadians,
+      EARTH_RADIUS_METERS,
+    );
+    const matrices32 = new Float32Array(cityNedToEcef);
+    const knnK = new Int32Array(C * kMax);
+    for (let c = 0; c < C; c += 1) {
+      for (let k = 0; k < kMax; k += 1) {
+        knnK[c * kMax + k] = (c + k + 1) % C;
+      }
+    }
+
+    // Pre-build 1 representative rim buffer for 5000 cities (360k vec4s = 5.76 MB)
+    const rimBufData = new Float32Array(C * N * 4);
+    for (let c = 0; c < C; c += 1) {
+      const cx = matrices32[c * 16 + 12];
+      const cy = matrices32[c * 16 + 13];
+      const cz = matrices32[c * 16 + 14];
+      const nx = matrices32[c * 16 + 0];
+      const ny = matrices32[c * 16 + 1];
+      const nz = matrices32[c * 16 + 2];
+      const ex = matrices32[c * 16 + 4];
+      const ey = matrices32[c * 16 + 5];
+      const ez = matrices32[c * 16 + 6];
+      for (let a = 0; a < N; a += 1) {
+        const az = (a / N) * Math.PI * 2;
+        const ca = Math.cos(az);
+        const sa = Math.sin(az);
+        const idx = (c * N + a) * 4;
+        rimBufData[idx + 0] = cx + (nx * ca + ex * sa) * 50_000;
+        rimBufData[idx + 1] = cy + (ny * ca + ey * sa) * 50_000;
+        rimBufData[idx + 2] = cz + (nz * ca + ez * sa) * 50_000;
+        rimBufData[idx + 3] = 1;
+      }
+    }
+
+    let webgpuSummary = summarizePerfProfile(
+      "webgpu",
+      0,
+      [0, 0, 0, 0, 0],
+      false,
+    );
+    if ("gpu" in navigator) {
+      const adapter = await navigator.gpu.requestAdapter();
+      if (adapter) {
+        const device = await adapter.requestDevice();
+        const tCold0 = performance.now();
+        const matBuf = device.createBuffer({
+          size: matrices32.byteLength,
+          usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+        });
+        device.queue.writeBuffer(matBuf, 0, matrices32);
+        const rimBuf = device.createBuffer({
+          size: rimBufData.byteLength,
+          usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+        });
+        device.queue.writeBuffer(rimBuf, 0, rimBufData);
+        const knnBuf = device.createBuffer({
+          size: knnK.byteLength,
+          usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+        });
+        device.queue.writeBuffer(knnBuf, 0, knnK);
+        const tOutBuf = device.createBuffer({
+          size: C * N * 4,
+          usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
+        });
+        const o7Pipe = device.createComputePipeline({
+          layout: "auto",
+          compute: {
+            module: device.createShaderModule({ code: coneO7Wgsl }),
+            entryPoint: "main",
+          },
+        });
+        const o7Bg = device.createBindGroup({
+          layout: o7Pipe.getBindGroupLayout(0),
+          entries: [
+            { binding: 0, resource: { buffer: matBuf } },
+            { binding: 1, resource: { buffer: rimBuf } },
+            { binding: 2, resource: { buffer: knnBuf } },
+            { binding: 3, resource: { buffer: tOutBuf } },
+          ],
+        });
+
+        const dispatchOnce = async () => {
+          const enc = device.createCommandEncoder();
+          const pass = enc.beginComputePass();
+          pass.setPipeline(o7Pipe);
+          pass.setBindGroup(0, o7Bg);
+          pass.dispatchWorkgroups(Math.ceil((C * N) / 64));
+          pass.end();
+          device.queue.submit([enc.finish()]);
+          await device.queue.onSubmittedWorkDone();
+        };
+
+        await dispatchOnce();
+        const coldStartMs = performance.now() - tCold0;
+        await dispatchOnce(); // uncounted warmup
+
+        const runsMs: number[] = [];
+        for (let r = 0; r < 5; r += 1) {
+          const t0 = performance.now();
+          await dispatchOnce();
+          runsMs.push(performance.now() - t0);
+        }
+
+        matBuf.destroy();
+        rimBuf.destroy();
+        knnBuf.destroy();
+        tOutBuf.destroy();
+        webgpuSummary = summarizePerfProfile(
+          "webgpu",
+          coldStartMs,
+          runsMs,
+          true,
+        );
+      }
+    }
+
+    // WebGL2 benchmark (1 cold start, 1 warmup, 5 measured runs)
+    const canvas = document.createElement("canvas");
+    const gl = canvas.getContext("webgl2");
+    if (!gl) throw new Error("WebGL2 unavailable");
+    if (!gl.getExtension("EXT_color_buffer_float")) {
+      throw new Error("EXT_color_buffer_float unavailable");
+    }
+
+    const tGlCold0 = performance.now();
+    const makeTex = (
+      internalFmt: number,
+      w: number,
+      h: number,
+      fmt: number,
+      type: number,
+      data: ArrayBufferView | null,
+    ) => {
+      const t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texImage2D(gl.TEXTURE_2D, 0, internalFmt, w, h, 0, fmt, type, data);
+      return t;
+    };
+
+    const matTex = makeTex(gl.RGBA32F, 4, C, gl.RGBA, gl.FLOAT, matrices32);
+    const rimTex = makeTex(gl.RGBA32F, N, C, gl.RGBA, gl.FLOAT, rimBufData);
+    const knnTex = makeTex(gl.R32I, kMax, C, gl.RED_INTEGER, gl.INT, knnK);
+    const outTex = makeTex(gl.RGBA32F, N, C, gl.RGBA, gl.FLOAT, null);
+    const fbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(
+      gl.FRAMEBUFFER,
+      gl.COLOR_ATTACHMENT0,
+      gl.TEXTURE_2D,
+      outTex,
+      0,
+    );
+
+    const vs = gl.createShader(gl.VERTEX_SHADER);
+    const fs = gl.createShader(gl.FRAGMENT_SHADER);
+    const prog = gl.createProgram();
+    if (!vs || !fs || !prog) throw new Error("WebGL2 alloc failed");
+    gl.shaderSource(
+      vs,
+      `#version 300 es
+      const vec2 P[3] = vec2[3](vec2(-1.0, -1.0), vec2(3.0, -1.0), vec2(-1.0, 3.0));
+      void main() { gl_Position = vec4(P[gl_VertexID], 0.0, 1.0); }`,
+    );
+    gl.compileShader(vs);
+    gl.shaderSource(fs, coneO7Frag);
+    gl.compileShader(fs);
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
+    gl.linkProgram(prog);
+    gl.useProgram(prog);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, matTex);
+    gl.uniform1i(gl.getUniformLocation(prog, "u_cityMatrices"), 0);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, rimTex);
+    gl.uniform1i(gl.getUniformLocation(prog, "u_rawConeRimEcef"), 1);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, knnTex);
+    gl.uniform1i(gl.getUniformLocation(prog, "u_knnSelectedBySector"), 2);
+    gl.uniform1i(gl.getUniformLocation(prog, "u_cityCount"), C);
+    gl.uniform1i(gl.getUniformLocation(prog, "u_azimuthCount"), N);
+    gl.uniform1i(gl.getUniformLocation(prog, "u_neighborLimit"), kMax);
+    gl.viewport(0, 0, N, C);
+
+    const syncPixel = new Float32Array(4);
+    const runGlOnce = () => {
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, syncPixel);
+    };
+
+    runGlOnce();
+    const glColdStartMs = performance.now() - tGlCold0;
+    runGlOnce(); // uncounted warmup
+
+    const glRunsMs: number[] = [];
+    for (let r = 0; r < 5; r += 1) {
+      const t0 = performance.now();
+      runGlOnce();
+      glRunsMs.push(performance.now() - t0);
+    }
+
+    gl.deleteFramebuffer(fbo);
+    gl.deleteTexture(matTex);
+    gl.deleteTexture(rimTex);
+    gl.deleteTexture(knnTex);
+    gl.deleteTexture(outTex);
+    gl.deleteProgram(prog);
+    gl.deleteShader(vs);
+    gl.deleteShader(fs);
+
+    const webgl2Summary = summarizePerfProfile(
+      "webgl2",
+      glColdStartMs,
+      glRunsMs,
+      true,
+    );
+
+    return {
+      cityCount: C,
+      edgeCount: ds.edges.length,
+      sampledYearsCount: ds.sampledYears.length,
+      webgpu: webgpuSummary,
+      webgl2: webgl2Summary,
     };
   };
   (
