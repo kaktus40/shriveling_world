@@ -1,13 +1,14 @@
 # Developer guide
 
-## Status (`L3-REPLAY` complete)
+## Status (`L4-CSV` complete)
 
 The repository is restarting on the generator package architecture:
 
 - **`L1-CONTRACTS` (complete)**: `src/contracts/` defines the pure TypeScript and Valibot contract surface (`constants.ts`, `errors.ts`, `events.ts`, `manifest.ts`, `session.ts`, `index.ts`) with 100% test coverage in `tests/core/contracts.test.ts` and atomic `it.todo` placeholders for every `REQ-*` across `tests/core|data|orchestrator|gpu|ui/*.test.ts`.
 - **`L2-CORE-SESSION` (complete)**: `src/core/orchestrator/` implements `createShrivelingCore`, `manifest.json` folder discovery, bidirectional DAG validation, `ResourceRegistry`, `gpuFramework` binding reservation, and `CoreOrchestrator` (`init` in DAG order, reverse `dispose` on failure or teardown), verified by `tests/orchestrator/*.test.ts`.
 - **`L3-REPLAY` (complete)**: `src/core/orchestrator/replay.ts` implements `computeDirtySubgraph`, `executeReplaySubgraph` (staged atomic publication with rollback on error), and `ReplayScheduler` (10-frame coalescing + single in-flight GPU replay gate), wired into `CoreOrchestrator` with view-only isolation (`tests/orchestrator/replay.test.ts`).
-- Next lot: `L4-CSV` (canonical CSV parsing, dialect detection, and file/line/column/value diagnostics).
+- **`L4-CSV` (complete)**: `src/core/data/csv-parser.ts` implements Papa Parse ingestion, delimiter/dialect detection (`DATASET_AMBIGUOUS_DIALECT` + explicit override), ragged-row/header diagnostics (`file`, `line`, `column`, `value`), and dataset CSV classification (`cities` with optional `radius`, `transportModes`, `transportModeSpeeds`, `transportNetwork`, and `cityCode` enrichments), verified on `datasets/19` in `tests/data/csv-parse.test.ts`.
+- Next lot: `L5-VALIDATION` (strict structural/referential validation, `cityCode` uniqueness, network/speed/enrichment reference checks).
 
 ### `src/core/orchestrator/` (zero-prerequisite overview)
 
@@ -61,6 +62,10 @@ UI / Vue -> application orchestration -> core contracts -> domain/compute
 import Vue, DOM, or a renderer. Renderer adapters consume published outputs
 only and never perform scientific computation. Scene coordinate conversion
 belongs at the adapter boundary, never inside domain generators.
+
+### `src/core/data/` (zero-prerequisite overview)
+
+1. [`src/core/data/csv-parser.ts`](src/core/data/csv-parser.ts): `parseCsvText()` strips UTF-8 BOM, samples the first 10 non-empty lines in `O(1)` memory to detect delimiters (throwing `DATASET_AMBIGUOUS_DIALECT` when multiple delimiters produce consistent multi-column rows unless `CsvDialectOverride` is given), parses via Papa Parse, and rejects ragged rows with exact `file`, `line`, `column`, and `value` diagnostics. `classifyDatasetCsvs()` routes required domain CSVs (`cities`, `transportModes`, `transportModeSpeeds`, `transportNetwork`) and optional `cityCode`-indexed enrichment CSVs.
 
 ## Generator package rules (normative)
 

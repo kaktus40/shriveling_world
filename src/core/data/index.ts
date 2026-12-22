@@ -1,0 +1,6 @@
+/**
+ * @module src/core/data/index
+ * Public barrel for dataset CSV parsing, validation, and preparation modules.
+ */
+
+export * from "./csv-parser.js";

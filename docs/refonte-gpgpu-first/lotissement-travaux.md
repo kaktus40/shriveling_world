@@ -35,7 +35,7 @@ Every implementation lot below is unchecked and will be rebuilt in order.
 
 ## Phase 2 — Data (tests first)
 
-- [ ] L4-CSV — Canonical CSV parsing (`src/core/data/`: Papa Parse, dialect detection with explicit override, header checks, file/line/column/value diagnostics, no silent row dropping/coercion, dataset required/optional file classification: `radius` optional in `cities.csv`, unique case-insensitive `road` terrestrial=1, empty `eYearEnd`=open, optional enrichment CSVs requiring only `cityCode`).
+- [x] L4-CSV — Canonical CSV parsing (`src/core/data/`: Papa Parse, dialect detection with explicit override, header checks, file/line/column/value diagnostics, no silent row dropping/coercion, dataset required/optional file classification: `radius` optional in `cities.csv`, unique case-insensitive `road` terrestrial=1, empty `eYearEnd`=open, optional enrichment CSVs requiring only `cityCode`).
   - Tests: `tests/data/csv-parse.test.ts` (REQ-DATA-001/002/003/004 GREEN, including real `datasets/19` bundle smoke test).
 - [ ] L5-VALIDATION — Strict structural/referential dataset validation, no silent coercion, cityCode uniqueness and network/speed/enrichment reference checks.
   - Tests: `tests/data/validation.test.ts` (REQ-DATA-005/003/006/007 GREEN).

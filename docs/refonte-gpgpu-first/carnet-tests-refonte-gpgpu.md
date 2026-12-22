@@ -92,10 +92,10 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 | REQ-CORE-004 | I | T-REQ-CORE-004-I01 | DS-PARITY-20 | select/focus/search/inspection consistent | stable IDs | NOT RUN |
 | REQ-CORE-005 | U | T-REQ-CORE-005-U01 | N/A | Typed ordered events | order/payload match | NOT RUN |
 | REQ-CORE-006 | U | T-REQ-CORE-006-U01 | N/A | Read-only getters/facades on compact data; no mutable buffers or global snapshot | API type/contract | NOT RUN |
-| REQ-DATA-001 | U | T-REQ-DATA-001-U02 | manifest fixtures | Required CSVs (optional `radius`, unique `road` terrestrial=1, empty `eYearEnd`=open) + optional GeoJSON/enrichments (`cityCode` only) | valid schema | NOT RUN |
-| REQ-DATA-002 | U | T-REQ-DATA-002-U02 | CSV error fixtures | Structural error reports file/line/column/value | exact | NOT RUN |
-| REQ-DATA-003 | U | T-REQ-DATA-003-U02 | CSV fixtures | No silent structural coercion or row drop | 0 invalid rows accepted | NOT RUN |
-| REQ-DATA-004 | U | T-REQ-DATA-004-U03 | ambiguous CSV fixture | Ambiguous dialect blocks load + asks for explicit config | DATASET_AMBIGUOUS_DIALECT | NOT RUN |
+| REQ-DATA-001 | U | T-REQ-DATA-001-U02 | manifest fixtures | Required CSVs (optional `radius`, unique `road` terrestrial=1, empty `eYearEnd`=open) + optional GeoJSON/enrichments (`cityCode` only) | valid schema | PASS |
+| REQ-DATA-002 | U | T-REQ-DATA-002-U02 | CSV error fixtures | Structural error reports file/line/column/value | exact | PASS |
+| REQ-DATA-003 | U | T-REQ-DATA-003-U02 | CSV fixtures | No silent structural coercion or row drop | 0 invalid rows accepted | PASS |
+| REQ-DATA-004 | U | T-REQ-DATA-004-U03 | ambiguous CSV fixture | Ambiguous dialect blocks load + asks for explicit config | DATASET_AMBIGUOUS_DIALECT | PASS |
 | REQ-DATA-005 | U | T-REQ-DATA-005-U02 | CSV fixtures | Unique `cityCode` + resolved references | exact diagnostics | NOT RUN |
 | REQ-DATA-006 | U | T-REQ-DATA-006-U01 | FX-CSV-VALID | Deterministic `preparedData` normalization | identical outputs | NOT RUN |
 | REQ-DATA-007 | U | T-REQ-DATA-007-U01 | speed series fixture | Historical yearly speed equation | 1e-6 | NOT RUN |
@@ -198,3 +198,4 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 | 2026-12-22 | reset to L0 | N/A | N/A | N/A | Source code and tests removed; implementation restarts on generator package architecture |
 | 2026-12-22 | pending approval | ENV-NODE-ORACLE | `tests/core/contracts.test.ts` + 75 `it.todo` | PASS | `L1-CONTRACTS`: 7/7 passed, 75 `it.todo`, 100% coverage (Stmts/Branch/Funcs/Lines) on `src/contracts/` |
 | 2026-12-22 | pending approval | ENV-NODE-ORACLE | `tests/orchestrator/replay.test.ts` | PASS | `L3-REPLAY`: 25/25 passed (incl. 5 replay tests), 75 `it.todo`, 84.77% overall coverage (91.3% on `replay.ts`) |
+| 2026-12-22 | pending approval | ENV-NODE-ORACLE | `tests/data/csv-parse.test.ts` | PASS | `L4-CSV`: 32/32 passed (incl. 7 CSV tests + `datasets/19` smoke test), 75 `it.todo`, 86.21% overall coverage (92.5% on `csv-parser.ts`) |
