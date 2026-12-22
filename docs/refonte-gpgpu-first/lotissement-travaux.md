@@ -73,7 +73,7 @@ Every generator lot below creates one folder per generator under
 
 ## Phase 6 — Renderer sharing & scene adapters
 
-- [ ] L19-ZERO-COPY — Test zero-copy Babylon/Three sharing per profile; document fallback when unsupported.
+- [x] L19-ZERO-COPY — Test zero-copy Babylon/Three sharing per profile; document fallback when unsupported.
 - [ ] L20-SCENE-ADAPTERS — Babylon.js and Three.js adapters (consume published outputs only, picking metadata, no scientific computation).
 
 ## Phase 7 — UI / queryer / E2E

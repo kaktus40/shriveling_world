@@ -703,4 +703,8 @@ The following must be fully specified (no ambiguity) in the detailed spec before
 - query/filter schema and indexing behavior;
 - event model and error model;
 - benchmark thresholds and pass/fail criteria per profile;
-- zero-copy support matrix per renderer/profile and fallback behavior.
+- zero-copy support matrix per renderer/profile and fallback behavior (implemented in `src/scene/zero-copy.ts`):
+  - `babylon` + `webgpu`: zero-copy when sharing `GPUDevice` (`GPUBuffer` with `VERTEX | STORAGE`); fallback to staged transfer otherwise.
+  - `babylon` + `webgl2`: zero-copy when sharing `WebGL2RenderingContext`; fallback to staged upload otherwise.
+  - `three` + `webgl2`: zero-copy when sharing `WebGL2RenderingContext` (`{ canvas, context: gl }`); fallback to staged upload otherwise.
+  - `three` + `webgpu`: zero-copy only with `WebGPURenderer` sharing `GPUDevice`; `THREE.WebGLRenderer` uses documented cross-API staged fallback.

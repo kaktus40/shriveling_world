@@ -16,6 +16,11 @@ import {
   WEBGPU_WORKGROUP_SIZE,
 } from "../../src/compute/gpuFramework/webgpu/index.js";
 import type { GeneratorManifest } from "../../src/contracts/index.js";
+import {
+  createZeroCopyShareHandle,
+  probeZeroCopySupport,
+  ZERO_COPY_SUPPORT_MATRIX,
+} from "../../src/scene/zero-copy.js";
 
 function createMockWebGpuDevice() {
   let bufferSeq = 0;
@@ -463,9 +468,98 @@ describe("REQ-GPU-003", () => {
 });
 
 describe("REQ-GPU-004", () => {
-  it.todo(
-    "validates zero-copy GPU-to-renderer sharing per renderer/profile with documented fallback",
-  );
+  it("validates zero-copy GPU-to-renderer sharing per renderer/profile with documented fallback", () => {
+    expect(ZERO_COPY_SUPPORT_MATRIX.length).toBe(4);
+
+    const mockDevice = { id: "gpu-dev-1" };
+    const otherDevice = { id: "gpu-dev-2" };
+    const mockGl = { id: "gl-ctx-1" } as unknown as WebGL2RenderingContext;
+    const otherGl = { id: "gl-ctx-2" } as unknown as WebGL2RenderingContext;
+
+    // 1. Babylon + WebGPU: zero-copy when GPUDevice is shared, fallback otherwise
+    const babylonWgShared = probeZeroCopySupport({
+      renderer: "babylon",
+      profile: "webgpu",
+      sharedDevice: mockDevice,
+      rendererDevice: mockDevice,
+    });
+    expect(babylonWgShared.supported).toBe(true);
+    expect(babylonWgShared.mode).toBe("zero-copy");
+
+    const babylonWgMismatch = probeZeroCopySupport({
+      renderer: "babylon",
+      profile: "webgpu",
+      sharedDevice: mockDevice,
+      rendererDevice: otherDevice,
+    });
+    expect(babylonWgMismatch.supported).toBe(false);
+    expect(babylonWgMismatch.mode).toBe("fallback");
+    expect(babylonWgMismatch.fallbackReason).toBeTruthy();
+
+    // 2. Babylon + WebGL2: zero-copy when WebGL2RenderingContext is shared
+    const babylonGlShared = probeZeroCopySupport({
+      renderer: "babylon",
+      profile: "webgl2",
+      sharedGl: mockGl,
+      rendererGl: mockGl,
+    });
+    expect(babylonGlShared.supported).toBe(true);
+    expect(babylonGlShared.mode).toBe("zero-copy");
+
+    // 3. Three.js + WebGL2: zero-copy when WebGL2RenderingContext is shared, fallback otherwise
+    const threeGlShared = probeZeroCopySupport({
+      renderer: "three",
+      profile: "webgl2",
+      sharedGl: mockGl,
+      rendererGl: mockGl,
+    });
+    expect(threeGlShared.supported).toBe(true);
+    expect(threeGlShared.mode).toBe("zero-copy");
+
+    const threeGlMismatch = probeZeroCopySupport({
+      renderer: "three",
+      profile: "webgl2",
+      sharedGl: mockGl,
+      rendererGl: otherGl,
+    });
+    expect(threeGlMismatch.supported).toBe(false);
+    expect(threeGlMismatch.mode).toBe("fallback");
+
+    // 4. Three.js WebGLRenderer + WebGPU compute: cross-API fallback
+    const threeWgCrossApi = probeZeroCopySupport({
+      renderer: "three",
+      profile: "webgpu",
+      sharedDevice: mockDevice,
+      webgpuRendererAvailable: false,
+    });
+    expect(threeWgCrossApi.supported).toBe(false);
+    expect(threeWgCrossApi.mode).toBe("fallback");
+    expect(threeWgCrossApi.fallbackReason).toContain("WebGPURenderer");
+
+    // Share handle preserves contract in both zero-copy and fallback modes
+    const zeroCopyHandle = createZeroCopyShareHandle({
+      renderer: "three",
+      profile: "webgl2",
+      resourceId: "coneVertices",
+      byteLength: 256,
+      sharedGl: mockGl,
+      rendererGl: mockGl,
+      nativeBuffer: { glBuffer: true },
+    });
+    expect(zeroCopyHandle.mode).toBe("zero-copy");
+    expect(zeroCopyHandle.nativeBuffer).toEqual({ glBuffer: true });
+
+    const fallbackHandle = createZeroCopyShareHandle({
+      renderer: "three",
+      profile: "webgpu",
+      resourceId: "coneVertices",
+      byteLength: 256,
+      sharedDevice: mockDevice,
+      webgpuRendererAvailable: false,
+    });
+    expect(fallbackHandle.mode).toBe("fallback");
+    expect(fallbackHandle.fallbackReason).toBeTruthy();
+  });
 });
 
 describe("REQ-GPU-005", () => {

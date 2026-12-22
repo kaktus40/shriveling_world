@@ -118,7 +118,7 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 | REQ-GPU-001 | I | T-REQ-GPU-001-I01 | DS-PARITY-20 | WebGPU and WebGL2 satisfy same generator contracts | parity by tolerance | PASS |
 | REQ-GPU-002 | I | T-REQ-GPU-002-I01 | DS-PARITY-20 | No production render-data readback | instrumentation | PASS |
 | REQ-GPU-003 | U | T-REQ-GPU-003-U01 | DS-PARITY-20 | Test/debug readback hooks enabled by mode | mode-gated | PASS |
-| REQ-GPU-004 | I | T-REQ-GPU-004-I01 | DS-PARITY-20 | Zero-copy tested per renderer/profile; documented fallback | support matrix | NOT RUN |
+| REQ-GPU-004 | I + E2E | T-REQ-GPU-004-I01 | DS-PARITY-20 + Chromium | Zero-copy tested per renderer/profile; documented fallback | support matrix (`src/scene/zero-copy.ts`) | PASS |
 | REQ-GPU-005 | B | T-REQ-GPU-005-B01 | DS-PERF-5000 | Invariants + current annual payload only | bounded memory | NOT RUN |
 | REQ-GPU-006 | I | T-REQ-GPU-006-I01 | DS-PARITY-20 | Release on replacement/dispose/ephemeral completion | 0 critical leak | NOT RUN |
 | REQ-GPU-007 | U | T-REQ-GPU-007-U01 | manifest fixtures | Explicit resource location/ownership | validation | NOT RUN |
@@ -212,4 +212,5 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 | 2026-12-22 | `385ef3fa` | ENV-NODE-ORACLE | `tests/generators/cone-intersections-o7.test.ts`, `catalog.test.ts` | PASS | `L13-CONE-O7`: 83/83 Vitest passed (Disk-2D `[tEnter, tExit]` O7 matches exhaustive on irregular `alpha` `0..72.5 deg` & `k=0`), 69 `it.todo` |
 | 2026-12-22 | `cd83be38` | ENV-NODE-ORACLE + Chromium | `tests/gpu/cone-parity-bench.test.ts`, `tests/e2e/cone-parity-bench.spec.ts` | PASS | `L14-CONE-PARITY-BENCH`: 84/84 Vitest + 7/7 Playwright Chromium E2E passed (0 mismatches WebGPU & WebGL2, decision: `keep-o7`) |
 | 2026-12-22 | `91df3140` | ENV-NODE-ORACLE + Chromium | `tests/generators/curves.test.ts`, `catalog.test.ts`, `tests/e2e/curve-height-shader.spec.ts` | PASS | `L15-CURVES`: 86/86 Vitest + 8/8 Playwright Chromium E2E passed (incl. `curve-height-precompute` WGSL/GLSL parity), 69 `it.todo` |
-| 2026-12-22 | pending approval | ENV-NODE-ORACLE + Chromium | `tests/generators/countries.test.ts`, `catalog.test.ts`, `tests/e2e/country-shaders.spec.ts` | PASS | `L16-COUNTRIES`: 89/89 Vitest + 9/9 Playwright Chromium E2E passed (`country-extrusion` + `country-projection` WGSL/GLSL parity), 69 `it.todo` |
+| 2026-12-22 | `ed86ff01` | ENV-NODE-ORACLE + Chromium | `tests/generators/countries.test.ts`, `catalog.test.ts`, `tests/e2e/country-shaders.spec.ts` | PASS | `L16-COUNTRIES`: 89/89 Vitest + 9/9 Playwright Chromium E2E passed (`country-extrusion` + `country-projection` WGSL/GLSL parity), 69 `it.todo` |
+| 2026-12-22 | pending approval | ENV-NODE-ORACLE + Chromium | `tests/gpu/gpu-requirements.test.ts`, `tests/e2e/zero-copy.spec.ts` | PASS | `L19-ZERO-COPY`: 90/90 Vitest + 10/10 Playwright Chromium E2E passed (Babylon/Three WebGL2 shared-context zero-copy + WebGPU/cross-API fallback), 68 `it.todo` |

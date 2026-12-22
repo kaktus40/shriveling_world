@@ -4,6 +4,8 @@
  * module Worker `dataset.worker.ts` for Playwright E2E verification.
  */
 
+import { ThinEngine } from "@babylonjs/core/Engines/thinEngine.js";
+import { WebGLRenderer } from "three";
 import {
   buildSyntheticIrregularConeScenario,
   compareConeIntersections,
@@ -40,6 +42,7 @@ import { createWebGl2Framework } from "../compute/gpuFramework/webgl2/index.js";
 import { createWebGpuFramework } from "../compute/gpuFramework/webgpu/index.js";
 import type { GeneratorManifest } from "../contracts/index.js";
 import { buildContourNVectors } from "../geometry/spherical.js";
+import { createZeroCopyShareHandle } from "../scene/zero-copy.js";
 import {
   createBrowserWorkerDatasetClient,
   createDatasetController,
@@ -714,6 +717,89 @@ export function installDatasetSmokeHook(): void {
       ],
       gpuProjected,
       webgl2Projected,
+    };
+  };
+  (
+    window as unknown as {
+      __swZeroCopySmoke: () => Promise<{
+        threeWebgl2Mode: string;
+        babylonWebgl2Mode: string;
+        threeCrossApiFallbackMode: string;
+        webgpuSupported: boolean;
+        babylonWebgpuMode: string;
+      }>;
+    }
+  ).__swZeroCopySmoke = async () => {
+    // 1. Three.js WebGLRenderer sharing WebGL2RenderingContext
+    const threeCanvas = document.createElement("canvas");
+    const threeGl = threeCanvas.getContext("webgl2");
+    if (!threeGl) throw new Error("WebGL2 context unavailable for Three");
+    const threeRenderer = new WebGLRenderer({
+      canvas: threeCanvas,
+      context: threeGl,
+    });
+    const threeHandle = createZeroCopyShareHandle({
+      renderer: "three",
+      profile: "webgl2",
+      resourceId: "coneVertices",
+      byteLength: 256,
+      sharedGl: threeGl,
+      rendererGl: threeRenderer.getContext() as WebGL2RenderingContext,
+    });
+    threeRenderer.dispose();
+
+    // 2. Babylon.js ThinEngine sharing WebGL2RenderingContext
+    const babylonCanvas = document.createElement("canvas");
+    const babylonGl = babylonCanvas.getContext("webgl2");
+    if (!babylonGl) throw new Error("WebGL2 context unavailable for Babylon");
+    const babylonEngine = new ThinEngine(babylonGl, false);
+    const babylonHandle = createZeroCopyShareHandle({
+      renderer: "babylon",
+      profile: "webgl2",
+      resourceId: "coneVertices",
+      byteLength: 256,
+      sharedGl: babylonGl,
+      rendererGl: (babylonEngine as unknown as { _gl: WebGL2RenderingContext })
+        ._gl,
+    });
+    babylonEngine.dispose();
+
+    // 3. Cross-API fallback (Three WebGLRenderer + WebGPU compute)
+    const threeCrossApiHandle = createZeroCopyShareHandle({
+      renderer: "three",
+      profile: "webgpu",
+      resourceId: "coneVertices",
+      byteLength: 256,
+      sharedDevice: {},
+      webgpuRendererAvailable: false,
+    });
+
+    // 4. Babylon + WebGPU device sharing probe
+    let webgpuSupported = false;
+    let babylonWebgpuMode = "fallback";
+    if ("gpu" in navigator) {
+      const adapter = await navigator.gpu.requestAdapter();
+      if (adapter) {
+        const device = await adapter.requestDevice();
+        webgpuSupported = true;
+        const wgHandle = createZeroCopyShareHandle({
+          renderer: "babylon",
+          profile: "webgpu",
+          resourceId: "coneVertices",
+          byteLength: 256,
+          sharedDevice: device,
+          rendererDevice: device,
+        });
+        babylonWebgpuMode = wgHandle.mode;
+      }
+    }
+
+    return {
+      threeWebgl2Mode: threeHandle.mode,
+      babylonWebgl2Mode: babylonHandle.mode,
+      threeCrossApiFallbackMode: threeCrossApiHandle.mode,
+      webgpuSupported,
+      babylonWebgpuMode,
     };
   };
   (
