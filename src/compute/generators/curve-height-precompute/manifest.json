@@ -1,0 +1,99 @@
+{
+  "id": "curve-height-precompute",
+  "version": "1.0.0",
+  "kind": "gpu",
+  "ownerModule": "src/compute/generators/curve-height-precompute/index.ts",
+  "inputs": [
+    {
+      "name": "curveEdgesStatic",
+      "type": "CurveEdgesStatic",
+      "scope": "dataset",
+      "lifetime": "persistent",
+      "location": "shared",
+      "optional": false,
+      "publish": false
+    },
+    {
+      "name": "curveBaseControls",
+      "type": "Float32Array",
+      "scope": "dataset",
+      "lifetime": "persistent",
+      "location": "shared",
+      "optional": false,
+      "publish": false
+    },
+    {
+      "name": "annualGlobals",
+      "type": "Float32Array",
+      "scope": "dataset",
+      "lifetime": "persistent",
+      "location": "shared",
+      "optional": false,
+      "publish": false
+    },
+    {
+      "name": "modeSpeedMps",
+      "type": "Float32Array",
+      "scope": "dataset",
+      "lifetime": "persistent",
+      "location": "shared",
+      "optional": false,
+      "publish": false
+    }
+  ],
+  "outputs": [
+    {
+      "name": "curveHeightByEdgeYear",
+      "type": "Float32Array",
+      "scope": "dataset",
+      "lifetime": "persistent",
+      "location": "gpu",
+      "optional": false,
+      "publish": false
+    }
+  ],
+  "dependencies": [
+    "edge-transport-atlas",
+    "curve-base-controls",
+    "speed-alpha-table"
+  ],
+  "bindings": [
+    {
+      "name": "curveBaseControls",
+      "access": "read",
+      "format": "vec4<f32>",
+      "location": "gpu",
+      "bindingIndex": 0
+    },
+    {
+      "name": "curveHeightByEdgeYear",
+      "access": "write",
+      "format": "f32",
+      "location": "gpu",
+      "bindingIndex": 1
+    }
+  ],
+  "scopes": ["dataset"],
+  "sizePolicy": {
+    "mode": "fixedMax",
+    "owner": "gpuFramework",
+    "maxElementsFormula": "curveEdgeCount * yearCount"
+  },
+  "numeric": {
+    "units": "meters",
+    "precision": "f32",
+    "tolerance": 10.0
+  },
+  "triggers": ["dataset"],
+  "validation": [
+    {
+      "kind": "custom",
+      "target": "curveHeightByEdgeYear",
+      "description": "h < 0 if inactive, 0 if speedRatio <= 1, else arc-length error <= 10 m"
+    }
+  ],
+  "debug": {
+    "readbackSupported": true,
+    "timingLabel": "curve-height-precompute"
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "id": "curve-projection",
+  "version": "1.0.0",
+  "kind": "gpu",
+  "ownerModule": "src/compute/generators/curve-projection/index.ts",
+  "inputs": [
+    {
+      "name": "curveCenterlineEcef",
+      "type": "Float32Array",
+      "scope": "on-demand",
+      "lifetime": "persistent",
+      "location": "gpu",
+      "optional": false,
+      "publish": false
+    },
+    {
+      "name": "activeCurveCount",
+      "type": "u32",
+      "scope": "on-demand",
+      "lifetime": "persistent",
+      "location": "shared",
+      "optional": false,
+      "publish": false
+    }
+  ],
+  "outputs": [
+    {
+      "name": "curveVertices",
+      "type": "Float32Array",
+      "scope": "on-demand",
+      "lifetime": "persistent",
+      "location": "gpu",
+      "optional": false,
+      "publish": true
+    }
+  ],
+  "dependencies": ["curve-geometry"],
+  "bindings": [
+    {
+      "name": "curveCenterlineEcef",
+      "access": "read",
+      "format": "vec4<f32>",
+      "location": "gpu",
+      "bindingIndex": 0
+    },
+    {
+      "name": "curveVertices",
+      "access": "write",
+      "format": "f32",
+      "location": "gpu",
+      "bindingIndex": 1
+    }
+  ],
+  "scopes": ["on-demand"],
+  "sizePolicy": {
+    "mode": "fixedMax",
+    "owner": "gpuFramework",
+    "maxElementsFormula": "maxCurves * pointsPerCurve * 6"
+  },
+  "numeric": {
+    "units": "meters",
+    "precision": "f32",
+    "tolerance": 1e-4
+  },
+  "triggers": ["projection", "curveRenderMode", "curveTubeRadius", "curveCenterlineEcef"],
+  "validation": [
+    {
+      "kind": "finite",
+      "target": "curveVertices"
+    }
+  ],
+  "debug": {
+    "readbackSupported": true,
+    "timingLabel": "curve-projection"
+  }
+}

@@ -1,6 +1,6 @@
 # Developer guide
 
-## Status (`L14-CONE-PARITY-BENCH` complete)
+## Status (`L15-CURVES` complete)
 
 The repository is restarting on the generator package architecture:
 
@@ -19,7 +19,8 @@ The repository is restarting on the generator package architecture:
 - **`L12-CONE-EXHAUSTIVE` (complete)**: `src/compute/generators/cone-intersections-exhaustive/` implements the canonical Möller-Trumbore reference (`mollerTrumboreIntersect` + `computeConeIntersectionsExhaustive`, WGSL/GLSL shaders verified on Chromium WebGPU).
 - **`L13-CONE-O7` (complete)**: `src/compute/generators/cone-intersections-o7/` implements exact 2D horizontal-disk (`r_2d <= L`) `[tEnter, tExit]` azimuth-arc culling (`cross2d`-oriented) in neighbor local NED, guaranteeing 0-mismatch parity with `cone-intersections-exhaustive` even on irregular `alpha` (`0..89.8 deg`) while testing ~20% of triangles at `N = 360`.
 - **`L14-CONE-PARITY-BENCH` (complete)**: `src/compute/benchmarks/cone-parity-bench.ts` implements the parity-first + timing benchmark harness (`runConeParityBenchmark`, `compareConeIntersections`, `buildSyntheticIrregularConeScenario`) verified on Node CPU oracle (`tests/gpu/cone-parity-bench.test.ts`) and Chromium WebGPU + WebGL2 (`tests/e2e/cone-parity-bench.spec.ts`), confirming `keep-o7` with 0 mismatches.
-- Next lot: `L15-CURVES` (`curve-base-controls/`, `curve-height-precompute/`, `curve-topology/`, `curve-geometry/`, `curve-projection/`).
+- **`L15-CURVES` (complete)**: `src/compute/generators/curve-base-controls/` (`A_unit, B_unit, P0_hat, Q0_hat`), `curve-height-precompute/` (5-pt Gauss-Legendre + 50-iter secant `10 m` tol), `curve-topology/` (Bernstein weights + polyline/ribbon/tube indices, no UVs for polylines), `curve-geometry/` (active compaction + Bezier evaluation), and `curve-projection/` (projection-only emission).
+- Next lot: `L16-COUNTRIES` (`country-extrusion/`, `country-projection/`).
 
 ### `src/core/orchestrator/` (zero-prerequisite overview)
 

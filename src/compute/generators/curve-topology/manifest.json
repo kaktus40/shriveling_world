@@ -1,0 +1,57 @@
+{
+  "id": "curve-topology",
+  "version": "1.0.0",
+  "kind": "cpu",
+  "ownerModule": "src/compute/generators/curve-topology/index.ts",
+  "inputs": [
+    {
+      "name": "curveEdgesStatic",
+      "type": "CurveEdgesStatic",
+      "scope": "dataset",
+      "lifetime": "persistent",
+      "location": "shared",
+      "optional": false,
+      "publish": false
+    }
+  ],
+  "outputs": [
+    {
+      "name": "curveIndexBuffer",
+      "type": "Uint32Array",
+      "scope": "topology",
+      "lifetime": "persistent",
+      "location": "gpu",
+      "optional": false,
+      "publish": true
+    },
+    {
+      "name": "bernsteinWeights",
+      "type": "Float32Array",
+      "scope": "topology",
+      "lifetime": "persistent",
+      "location": "gpu",
+      "optional": false,
+      "publish": false
+    }
+  ],
+  "dependencies": ["edge-transport-atlas"],
+  "bindings": [],
+  "scopes": ["topology"],
+  "sizePolicy": {
+    "mode": "fixedMax",
+    "owner": "orchestrator",
+    "maxElementsFormula": "maxCurves * pointsPerCurve * radialSegments * 6"
+  },
+  "numeric": {
+    "units": "vertex_indices, bernstein_weights",
+    "precision": "f32",
+    "tolerance": 1e-6
+  },
+  "triggers": ["pointsPerCurve", "curveRenderMode", "dataset"],
+  "validation": [
+    {
+      "kind": "finite",
+      "target": "bernsteinWeights"
+    }
+  ]
+}

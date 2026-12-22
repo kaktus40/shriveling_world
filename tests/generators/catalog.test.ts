@@ -183,4 +183,34 @@ describe("REQ-GEN-004..006 & REQ-GEN-024: generator folder catalog & DAG", () =>
     expect(orch.profile).toBe("webgpu");
     await orch.dispose();
   });
+
+  it("discovers, validates, and initializes L15-CURVES generator folders in DAG order", async () => {
+    const mockDevice = {
+      createShaderModule: () => ({}),
+      createBindGroupLayout: () => ({}),
+      createPipelineLayout: () => ({}),
+      createComputePipeline: () => ({
+        getBindGroupLayout: () => ({}),
+      }),
+      createBindGroup: () => ({}),
+    } as unknown as GPUDevice;
+    const core = createShrivelingCore({ webgpuDevice: mockDevice });
+    const orch = await core.createOrchestrator({
+      sceneContext: { renderer: "babylon", scene: {} },
+      profile: "webgpu",
+      mode: "test",
+      generators: [
+        "curve-projection",
+        "curve-geometry",
+        "curve-topology",
+        "curve-height-precompute",
+        "curve-base-controls",
+        "edge-transport-atlas",
+        "speed-alpha-table",
+        "static-city-matrices",
+      ],
+    });
+    expect(orch.profile).toBe("webgpu");
+    await orch.dispose();
+  });
 });

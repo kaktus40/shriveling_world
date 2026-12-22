@@ -1,0 +1,98 @@
+{
+  "id": "curve-geometry",
+  "version": "1.0.0",
+  "kind": "gpu",
+  "ownerModule": "src/compute/generators/curve-geometry/index.ts",
+  "inputs": [
+    {
+      "name": "curveBaseControls",
+      "type": "Float32Array",
+      "scope": "dataset",
+      "lifetime": "persistent",
+      "location": "shared",
+      "optional": false,
+      "publish": false
+    },
+    {
+      "name": "curveHeightByEdgeYear",
+      "type": "Float32Array",
+      "scope": "dataset",
+      "lifetime": "persistent",
+      "location": "gpu",
+      "optional": false,
+      "publish": false
+    },
+    {
+      "name": "bernsteinWeights",
+      "type": "Float32Array",
+      "scope": "topology",
+      "lifetime": "persistent",
+      "location": "gpu",
+      "optional": false,
+      "publish": false
+    }
+  ],
+  "outputs": [
+    {
+      "name": "curveCenterlineEcef",
+      "type": "Float32Array",
+      "scope": "on-demand",
+      "lifetime": "persistent",
+      "location": "gpu",
+      "optional": false,
+      "publish": false
+    },
+    {
+      "name": "activeCurveCount",
+      "type": "u32",
+      "scope": "on-demand",
+      "lifetime": "persistent",
+      "location": "shared",
+      "optional": false,
+      "publish": true
+    }
+  ],
+  "dependencies": [
+    "curve-base-controls",
+    "curve-height-precompute",
+    "curve-topology"
+  ],
+  "bindings": [
+    {
+      "name": "curveBaseControls",
+      "access": "read",
+      "format": "vec4<f32>",
+      "location": "gpu",
+      "bindingIndex": 0
+    },
+    {
+      "name": "curveCenterlineEcef",
+      "access": "write",
+      "format": "vec4<f32>",
+      "location": "gpu",
+      "bindingIndex": 1
+    }
+  ],
+  "scopes": ["on-demand"],
+  "sizePolicy": {
+    "mode": "fixedMax",
+    "owner": "gpuFramework",
+    "maxElementsFormula": "curveEdgeCount * pointsPerCurve"
+  },
+  "numeric": {
+    "units": "meters",
+    "precision": "f32",
+    "tolerance": 1e-4
+  },
+  "triggers": ["year", "pointsPerCurve", "curveHeightByEdgeYear"],
+  "validation": [
+    {
+      "kind": "finite",
+      "target": "curveCenterlineEcef"
+    }
+  ],
+  "debug": {
+    "readbackSupported": true,
+    "timingLabel": "curve-geometry"
+  }
+}

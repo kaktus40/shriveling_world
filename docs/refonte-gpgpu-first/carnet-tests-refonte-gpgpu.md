@@ -158,11 +158,11 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 | REQ-GEN-016 | cone-intersections-o7 | T-REQ-GEN-016-U01 | U | CPU/TS | O7 respects exhaustive contract | contract | PASS |
 | REQ-GEN-016 | cone-intersections-o7 | T-REQ-GEN-016-I01 | I | CPU/WebGPU/WebGL2 vs exhaustive | Parity including wrap/edges/ties/k/empty sectors | 1e-4 m + identical tie-break | PASS |
 | REQ-GEN-016 | cone-intersections-o7 | T-REQ-GEN-016-B01 | B | WebGPU/WebGL2 | Measured gain vs exhaustive | signed report | PASS |
-| REQ-GEN-017 | cone-geometry + cone-projection | T-REQ-GEN-017-U01 | U | CPU/TS oracle | Split stages: `cone-geometry` (`VI` restriction + UVs) and `cone-projection` (projection-only replay) | 1e-5 m | NOT RUN |
-| REQ-GEN-018 | curve-base-controls | T-REQ-GEN-018-U01 | U | CPU/TS | Deterministic A/B/P0_hat/Q0_hat | 1e-6 | NOT RUN |
-| REQ-GEN-019 | curve-height-precompute | T-REQ-GEN-019-U01 | U | CPU/TS oracle | 5-pt Gauss-Legendre + 50-iter secant (`10 m` tol), `sr<=1 => h==0`, inactive `<0` | 1e-4 length / 10 m arc | NOT RUN |
-| REQ-GEN-020 | curve-topology | T-REQ-GEN-020-U01 | U | CPU/TS | Polyline/ribbon/tube topology + UVs + precomputed cubic Bernstein weights | exact | NOT RUN |
-| REQ-GEN-021 | curve-geometry + curve-projection | T-REQ-GEN-021-U01 | U | CPU/TS oracle | Split stages: `curve-geometry` (compacted ECEF) and `curve-projection` (polyline/ribbon/tube + projection-only replay) | 1e-5 m | NOT RUN |
+| REQ-GEN-017 | cone-geometry + cone-projection | T-REQ-GEN-017-U01 | U | CPU/TS oracle | Split stages: `cone-geometry` (`VI` restriction + UVs) and `cone-projection` (projection-only replay) | 1e-5 m | PASS |
+| REQ-GEN-018 | curve-base-controls | T-REQ-GEN-018-U01 | U | CPU/TS | Deterministic A/B/P0_hat/Q0_hat | 1e-6 | PASS |
+| REQ-GEN-019 | curve-height-precompute | T-REQ-GEN-019-U01 | U | CPU/TS oracle | 5-pt Gauss-Legendre + 50-iter secant (`10 m` tol), `sr<=1 => h==0`, inactive `<0` | 1e-4 length / 10 m arc | PASS |
+| REQ-GEN-020 | curve-topology | T-REQ-GEN-020-U01 | U | CPU/TS | Polyline/ribbon/tube topology + UVs + precomputed cubic Bernstein weights | exact | PASS |
+| REQ-GEN-021 | curve-geometry + curve-projection | T-REQ-GEN-021-U01 | U | CPU/TS oracle | Split stages: `curve-geometry` (compacted ECEF) and `curve-projection` (polyline/ribbon/tube + projection-only replay) | 1e-5 m | PASS |
 | REQ-GEN-022 | country-extrusion + country-projection | T-REQ-GEN-022-U01 | U | CPU/TS | Split stages: `country-extrusion` and `country-projection` (projection-only replay) | 1e-5 | NOT RUN |
 | REQ-GEN-023 | query-index-runtime | T-REQ-GEN-023-I01 | I | CPU worker | Deterministic search/inspection, no stale | functional | NOT RUN |
 | REQ-GEN-024 | generator package layout | T-REQ-GEN-024-U01 | U | Node fixture folders | One manifest + uniform `index.ts` per folder, shaders inside folder for gpu/hybrid | exact layout/validation | PASS |
@@ -210,4 +210,5 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 | 2026-12-22 | `0025f953` | ENV-NODE-ORACLE | `tests/generators/knn-regroup.test.ts`, `cone-topology.test.ts`, `raw-cones.test.ts`, `cone-geometry-projection.test.ts`, `catalog.test.ts` | PASS | `L11-CONE-BASE`: 78/78 Vitest passed, 69 `it.todo` |
 | 2026-12-22 | `bf135cdd` | ENV-NODE-ORACLE + Chromium | `tests/generators/cone-intersections-exhaustive.test.ts`, `catalog.test.ts`, `tests/e2e/cone-exhaustive-shader.spec.ts` | PASS | `L12-CONE-EXHAUSTIVE`: 79/79 Vitest + 6/6 Playwright Chromium E2E passed (incl. WGSL Moller-Trumbore parity), 69 `it.todo` |
 | 2026-12-22 | `385ef3fa` | ENV-NODE-ORACLE | `tests/generators/cone-intersections-o7.test.ts`, `catalog.test.ts` | PASS | `L13-CONE-O7`: 83/83 Vitest passed (Disk-2D `[tEnter, tExit]` O7 matches exhaustive on irregular `alpha` `0..72.5 deg` & `k=0`), 69 `it.todo` |
-| 2026-12-22 | pending approval | ENV-NODE-ORACLE + Chromium | `tests/gpu/cone-parity-bench.test.ts`, `tests/e2e/cone-parity-bench.spec.ts` | PASS | `L14-CONE-PARITY-BENCH`: 84/84 Vitest + 7/7 Playwright Chromium E2E passed (0 mismatches WebGPU & WebGL2, decision: `keep-o7`) |
+| 2026-12-22 | `cd83be38` | ENV-NODE-ORACLE + Chromium | `tests/gpu/cone-parity-bench.test.ts`, `tests/e2e/cone-parity-bench.spec.ts` | PASS | `L14-CONE-PARITY-BENCH`: 84/84 Vitest + 7/7 Playwright Chromium E2E passed (0 mismatches WebGPU & WebGL2, decision: `keep-o7`) |
+| 2026-12-22 | pending approval | ENV-NODE-ORACLE | `tests/generators/curves.test.ts`, `catalog.test.ts` | PASS | `L15-CURVES`: 85/85 Vitest passed (Gauss-Legendre 5-pt + secant 50-iter, Bernstein weights, polyline/ribbon/tube, split geometry/projection), 69 `it.todo` |

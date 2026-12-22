@@ -1,0 +1,57 @@
+{
+  "id": "curve-base-controls",
+  "version": "1.0.0",
+  "kind": "cpu",
+  "ownerModule": "src/compute/generators/curve-base-controls/index.ts",
+  "inputs": [
+    {
+      "name": "curveEdgesStatic",
+      "type": "CurveEdgesStatic",
+      "scope": "dataset",
+      "lifetime": "persistent",
+      "location": "shared",
+      "optional": false,
+      "publish": false
+    },
+    {
+      "name": "cityNedToEcef",
+      "type": "Float64Array",
+      "scope": "dataset",
+      "lifetime": "persistent",
+      "location": "shared",
+      "optional": false,
+      "publish": false
+    }
+  ],
+  "outputs": [
+    {
+      "name": "curveBaseControls",
+      "type": "Float32Array",
+      "scope": "dataset",
+      "lifetime": "persistent",
+      "location": "shared",
+      "optional": false,
+      "publish": false
+    }
+  ],
+  "dependencies": ["edge-transport-atlas", "static-city-matrices"],
+  "bindings": [],
+  "scopes": ["dataset"],
+  "sizePolicy": {
+    "mode": "fixedMax",
+    "owner": "orchestrator",
+    "maxElementsFormula": "curveEdgeCount * 16"
+  },
+  "numeric": {
+    "units": "unit ECEF",
+    "precision": "f32",
+    "tolerance": 1e-6
+  },
+  "triggers": ["dataset"],
+  "validation": [
+    {
+      "kind": "finite",
+      "target": "curveBaseControls"
+    }
+  ]
+}
