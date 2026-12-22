@@ -82,4 +82,47 @@ describe("REQ-GEN-004..006 & REQ-GEN-024: generator folder catalog & DAG", () =>
     expect(speedOrch.profile).toBe("webgpu");
     await speedOrch.dispose();
   });
+
+  it("discovers, validates, and initializes L11-CONE-BASE generator folders in DAG order", async () => {
+    const mockDevice = {
+      createShaderModule: () => ({}),
+      createBindGroupLayout: () => ({}),
+      createPipelineLayout: () => ({}),
+      createComputePipeline: () => ({
+        getBindGroupLayout: () => ({}),
+      }),
+      createBindGroup: () => ({}),
+    } as unknown as GPUDevice;
+    const core = createShrivelingCore({ webgpuDevice: mockDevice });
+    const orch = await core.createOrchestrator({
+      sceneContext: { renderer: "babylon", scene: {} },
+      profile: "webgpu",
+      mode: "test",
+      generators: [
+        "cone-projection",
+        "cone-geometry",
+        "raw-cones",
+        "knn-topology-regroup",
+        "cone-length-knn-base",
+        "edge-transport-atlas",
+        "speed-alpha-table",
+        "border-raycast-tpays",
+        "static-city-matrices",
+        "city-contour-index",
+        "contour-nvectors",
+      ],
+    });
+
+    expect(orch.profile).toBe("webgpu");
+    await orch.dispose();
+
+    const topoOrch = await core.createOrchestrator({
+      sceneContext: { renderer: "babylon", scene: {} },
+      profile: "webgpu",
+      mode: "test",
+      generators: ["cone-topology"],
+    });
+    expect(topoOrch.profile).toBe("webgpu");
+    await topoOrch.dispose();
+  });
 });

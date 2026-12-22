@@ -1,0 +1,133 @@
+{
+  "id": "raw-cones",
+  "version": "1.0.0",
+  "kind": "gpu",
+  "ownerModule": "src/compute/generators/raw-cones/index.ts",
+  "inputs": [
+    {
+      "name": "cityNedToEcef",
+      "type": "Float64Array",
+      "scope": "dataset",
+      "lifetime": "persistent",
+      "location": "shared",
+      "optional": false,
+      "publish": false
+    },
+    {
+      "name": "annualGlobals",
+      "type": "Float32Array",
+      "scope": "dataset",
+      "lifetime": "persistent",
+      "location": "shared",
+      "optional": false,
+      "publish": false
+    },
+    {
+      "name": "modeAlpha",
+      "type": "Float32Array",
+      "scope": "dataset",
+      "lifetime": "persistent",
+      "location": "shared",
+      "optional": false,
+      "publish": false
+    },
+    {
+      "name": "edgeAtlasStatic",
+      "type": "EdgeAtlasStatic",
+      "scope": "dataset",
+      "lifetime": "persistent",
+      "location": "shared",
+      "optional": false,
+      "publish": false
+    },
+    {
+      "name": "edgeRangesByCity",
+      "type": "Uint32Array",
+      "scope": "dataset",
+      "lifetime": "persistent",
+      "location": "shared",
+      "optional": false,
+      "publish": false
+    },
+    {
+      "name": "coneLengthMeters",
+      "type": "f32",
+      "scope": "dataset",
+      "lifetime": "persistent",
+      "location": "shared",
+      "optional": false,
+      "publish": false
+    }
+  ],
+  "outputs": [
+    {
+      "name": "rawConeRimEcef",
+      "type": "Float32Array",
+      "scope": "on-demand",
+      "lifetime": "persistent",
+      "location": "gpu",
+      "optional": false,
+      "publish": false
+    },
+    {
+      "name": "coneAlphaByRay",
+      "type": "Float32Array",
+      "scope": "on-demand",
+      "lifetime": "persistent",
+      "location": "gpu",
+      "optional": false,
+      "publish": false
+    }
+  ],
+  "dependencies": [
+    "static-city-matrices",
+    "speed-alpha-table",
+    "edge-transport-atlas",
+    "cone-length-knn-base"
+  ],
+  "bindings": [
+    {
+      "name": "cityNedToEcef",
+      "access": "read",
+      "format": "mat4x4<f32>",
+      "location": "gpu",
+      "bindingIndex": 0
+    },
+    {
+      "name": "rawConeRimEcef",
+      "access": "write",
+      "format": "vec4<f32>",
+      "location": "gpu",
+      "bindingIndex": 1
+    },
+    {
+      "name": "coneAlphaByRay",
+      "access": "write",
+      "format": "f32",
+      "location": "gpu",
+      "bindingIndex": 2
+    }
+  ],
+  "scopes": ["on-demand"],
+  "sizePolicy": {
+    "mode": "fixedMax",
+    "owner": "gpuFramework",
+    "maxElementsFormula": "cityCount * azimuthSampleCount"
+  },
+  "numeric": {
+    "units": "meters, radians",
+    "precision": "f32",
+    "tolerance": 1e-5
+  },
+  "triggers": ["year", "attenuationRadians", "coneAngularPrecision", "dataset"],
+  "validation": [
+    {
+      "kind": "finite",
+      "target": "rawConeRimEcef"
+    }
+  ],
+  "debug": {
+    "readbackSupported": true,
+    "timingLabel": "raw-cones"
+  }
+}

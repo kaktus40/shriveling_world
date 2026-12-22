@@ -1,0 +1,58 @@
+{
+  "id": "cone-topology",
+  "version": "1.0.0",
+  "kind": "cpu",
+  "ownerModule": "src/compute/generators/cone-topology/index.ts",
+  "inputs": [
+    {
+      "name": "preparedData",
+      "type": "PreparedDataset",
+      "scope": "dataset",
+      "lifetime": "persistent",
+      "location": "cpu",
+      "optional": false,
+      "publish": false
+    }
+  ],
+  "outputs": [
+    {
+      "name": "coneIndexBuffer",
+      "type": "Uint32Array",
+      "scope": "topology",
+      "lifetime": "persistent",
+      "location": "gpu",
+      "optional": false,
+      "publish": true
+    },
+    {
+      "name": "coneBaseUv",
+      "type": "Float32Array",
+      "scope": "topology",
+      "lifetime": "persistent",
+      "location": "gpu",
+      "optional": false,
+      "publish": true
+    }
+  ],
+  "dependencies": [],
+  "bindings": [],
+  "scopes": ["topology"],
+  "sizePolicy": {
+    "mode": "fixedMax",
+    "owner": "orchestrator",
+    "maxElementsFormula": "cityCount * azimuthSampleCount * 3"
+  },
+  "numeric": {
+    "units": "vertex_indices, uv",
+    "precision": "f32",
+    "tolerance": 0
+  },
+  "triggers": ["coneAngularPrecision", "dataset"],
+  "validation": [
+    {
+      "kind": "range",
+      "target": "coneIndexBuffer",
+      "description": "all vertex indices < cityCount * (azimuthSampleCount + 1)"
+    }
+  ]
+}

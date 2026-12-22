@@ -1,0 +1,69 @@
+{
+  "id": "knn-topology-regroup",
+  "version": "1.0.0",
+  "kind": "gpu",
+  "ownerModule": "src/compute/generators/knn-topology-regroup/index.ts",
+  "inputs": [
+    {
+      "name": "knnBasePool",
+      "type": "KnnBasePool",
+      "scope": "dataset",
+      "lifetime": "persistent",
+      "location": "gpu",
+      "optional": false,
+      "publish": false
+    }
+  ],
+  "outputs": [
+    {
+      "name": "knnSelectedBySector",
+      "type": "Uint32Array",
+      "scope": "topology",
+      "lifetime": "persistent",
+      "location": "gpu",
+      "optional": false,
+      "publish": false
+    }
+  ],
+  "dependencies": ["cone-length-knn-base"],
+  "bindings": [
+    {
+      "name": "knnBasePool",
+      "access": "read",
+      "format": "u32",
+      "location": "gpu",
+      "bindingIndex": 0
+    },
+    {
+      "name": "knnSelectedBySector",
+      "access": "write",
+      "format": "u32",
+      "location": "gpu",
+      "bindingIndex": 1
+    }
+  ],
+  "scopes": ["topology"],
+  "sizePolicy": {
+    "mode": "fixedMax",
+    "owner": "gpuFramework",
+    "maxElementsFormula": "cityCount * min(cityCount - 1, 100)"
+  },
+  "numeric": {
+    "units": "radians, uint32 azimuthBits",
+    "precision": "f32",
+    "tolerance": 0,
+    "tieBreak": "distanceRadians asc, azimuthBits asc, destIndex asc"
+  },
+  "triggers": ["coneSectorCount", "dataset"],
+  "validation": [
+    {
+      "kind": "custom",
+      "target": "knnSelectedBySector",
+      "description": "coneSectorCount is an integer factor of 36"
+    }
+  ],
+  "debug": {
+    "readbackSupported": true,
+    "timingLabel": "knn-topology-regroup"
+  }
+}

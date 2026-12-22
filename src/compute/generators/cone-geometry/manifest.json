@@ -1,0 +1,107 @@
+{
+  "id": "cone-geometry",
+  "version": "1.0.0",
+  "kind": "gpu",
+  "ownerModule": "src/compute/generators/cone-geometry/index.ts",
+  "inputs": [
+    {
+      "name": "cityNedToEcef",
+      "type": "Float64Array",
+      "scope": "dataset",
+      "lifetime": "persistent",
+      "location": "shared",
+      "optional": false,
+      "publish": false
+    },
+    {
+      "name": "rawConeRimEcef",
+      "type": "Float32Array",
+      "scope": "on-demand",
+      "lifetime": "persistent",
+      "location": "gpu",
+      "optional": false,
+      "publish": false
+    },
+    {
+      "name": "coneAlphaByRay",
+      "type": "Float32Array",
+      "scope": "on-demand",
+      "lifetime": "persistent",
+      "location": "gpu",
+      "optional": false,
+      "publish": false
+    },
+    {
+      "name": "tPaysRadians",
+      "type": "Float32Array",
+      "scope": "dataset",
+      "lifetime": "persistent",
+      "location": "gpu",
+      "optional": false,
+      "publish": false
+    }
+  ],
+  "outputs": [
+    {
+      "name": "coneFinalEcef",
+      "type": "Float32Array",
+      "scope": "on-demand",
+      "lifetime": "persistent",
+      "location": "gpu",
+      "optional": false,
+      "publish": false
+    },
+    {
+      "name": "coneUvs",
+      "type": "Float32Array",
+      "scope": "on-demand",
+      "lifetime": "persistent",
+      "location": "gpu",
+      "optional": false,
+      "publish": true
+    }
+  ],
+  "dependencies": [
+    "static-city-matrices",
+    "raw-cones",
+    "border-raycast-tpays"
+  ],
+  "bindings": [
+    {
+      "name": "rawConeRimEcef",
+      "access": "read",
+      "format": "vec4<f32>",
+      "location": "gpu",
+      "bindingIndex": 0
+    },
+    {
+      "name": "coneFinalEcef",
+      "access": "write",
+      "format": "vec4<f32>",
+      "location": "gpu",
+      "bindingIndex": 1
+    }
+  ],
+  "scopes": ["on-demand"],
+  "sizePolicy": {
+    "mode": "fixedMax",
+    "owner": "gpuFramework",
+    "maxElementsFormula": "cityCount * azimuthSampleCount"
+  },
+  "numeric": {
+    "units": "meters, uv",
+    "precision": "f32",
+    "tolerance": 1e-5
+  },
+  "triggers": ["year", "coneRestrictionMode", "rawConeRimEcef", "tPaysRadians"],
+  "validation": [
+    {
+      "kind": "finite",
+      "target": "coneFinalEcef"
+    }
+  ],
+  "debug": {
+    "readbackSupported": true,
+    "timingLabel": "cone-geometry"
+  }
+}
