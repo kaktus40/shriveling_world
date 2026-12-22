@@ -54,6 +54,8 @@ Every generator lot below creates one folder per generator under
   - Tests: folder manifests in the DAG, `tests/generators/contour-nvectors.test.ts`, `city-contour-index.test.ts`, `country-tessellation.test.ts`, `tests/generators/catalog.test.ts`.
 - [x] L9-STATIC-CITY — Generator folders `static-city-matrices/`, `cone-length-knn-base/` (REQ-GEN-007/008: Option A fused stream without persistent `C^2` table, `~2 MB` `knnBasePool`, tiled ephemeral intermediate workspace) with deterministic NED/ECEF matrices and spiral KNN base pool.
   - Tests: `tests/generators/static-city-matrices.test.ts`, `tests/generators/knn-base.test.ts`, catalog/DAG updated.
+- [x] L17-WEBGPU — WebGPU backend (`gpuFramework`, pre-allocated `BindGroup`s/uniforms with 0 allocs in `run()`, contiguous `city-major` ray layout with 64-thread workgroups, shader loading from generator folders, compute dispatch, published handles, timings excluding readback in `test`). (Moved before L10 so every GPU generator lot compiles and verifies its WGSL shaders immediately.)
+- [ ] L18-WEBGL2 — WebGL2 backend (transform feedback / render-to-texture as selected per generator, tiled/texture strategy for `cone-length-knn-base` to avoid register spilling, pre-allocated VAOs/uniforms, shader loading from generator folders), same contract. (Moved before L10 so every GPU generator lot compiles and verifies its GLSL shaders immediately.)
 - [ ] L10-ANNUAL-TABLES — Generator folders `speed-alpha-table/` (inactive `< 0`), `edge-transport-atlas/` (static city-ordered atlas, no separate annual filter pass), `border-raycast-tpays/` (fixed `N = 360` at `dataset` scope, subsampled by `360/N`) (REQ-GEN-010/011/012).
   - Tests: `tests/generators/speed-alpha-table.test.ts`, `tests/generators/edge-atlas.test.ts`, `tests/generators/tpays.test.ts`, catalog/DAG updated.
 
@@ -69,10 +71,8 @@ Every generator lot below creates one folder per generator under
 - [ ] L15-CURVES — Generator folders `curve-base-controls/`, `curve-height-precompute/` (5-pt Gauss-Legendre + 50-iter secant `10 m` tol), `curve-topology/` (Bernstein weights + polyline/ribbon/tube topology), `curve-geometry/` + `curve-projection/` (REQ-GEN-018..021 split ECEF vs projection-only).
 - [ ] L16-COUNTRIES — Generator folders `country-extrusion/` + `country-projection/` (REQ-GEN-022 split extrusion vs projection-only).
 
-## Phase 6 — GPU runtime / profiles / rendering
+## Phase 6 — Renderer sharing & scene adapters
 
-- [ ] L17-WEBGPU — WebGPU backend (`gpuFramework`, pre-allocated `BindGroup`s/uniforms with 0 allocs in `run()`, contiguous `city-major` ray layout with 64-thread workgroups, shader loading from generator folders, compute dispatch, published handles, timings excluding readback in `test`).
-- [ ] L18-WEBGL2 — WebGL2 backend (transform feedback / render-to-texture as selected per generator, tiled/texture strategy for `cone-length-knn-base` to avoid register spilling, pre-allocated VAOs/uniforms, shader loading from generator folders), same contract.
 - [ ] L19-ZERO-COPY — Test zero-copy Babylon/Three sharing per profile; document fallback when unsupported.
 - [ ] L20-SCENE-ADAPTERS — Babylon.js and Three.js adapters (consume published outputs only, picking metadata, no scientific computation).
 

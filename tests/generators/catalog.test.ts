@@ -27,7 +27,14 @@ describe("REQ-GEN-004..006 & REQ-GEN-024: generator folder catalog & DAG", () =>
   });
 
   it("discovers, validates, and initializes L9-STATIC-CITY generator folders in DAG order", async () => {
-    const core = createShrivelingCore();
+    const mockDevice = {
+      createShaderModule: () => ({}),
+      createComputePipeline: () => ({
+        getBindGroupLayout: () => ({}),
+      }),
+      createBindGroup: () => ({}),
+    } as unknown as GPUDevice;
+    const core = createShrivelingCore({ webgpuDevice: mockDevice });
     const orch = await core.createOrchestrator({
       sceneContext: { renderer: "babylon", scene: {} },
       profile: "webgpu",

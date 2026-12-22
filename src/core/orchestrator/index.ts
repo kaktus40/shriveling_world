@@ -6,6 +6,7 @@
 
 import { resolve } from "node:path";
 import * as v from "valibot";
+import { createGpuFrameworkService } from "../../compute/gpuFramework/index.js";
 import {
   type CoreError,
   type CreateOrchestratorConfig,
@@ -17,7 +18,6 @@ import {
   type ShrivelingCore,
 } from "../../contracts/index.js";
 import { buildAndValidateDag } from "./dag.js";
-import { createGpuFrameworkService } from "./gpu-framework-stub.js";
 import {
   discoverAndLoadGenerators,
   type GeneratorModuleLoader,
@@ -36,6 +36,7 @@ export { ResourceRegistry } from "./resource-registry.js";
 export interface ShrivelingCoreOptions {
   readonly generatorRoot?: string;
   readonly loadModule?: GeneratorModuleLoader;
+  readonly webgpuDevice?: GPUDevice;
   readonly onScenePrepare?: (
     sceneContext: SceneContext,
     textures?: SceneTexturesConfig,
@@ -83,7 +84,21 @@ export function createShrivelingCore(
         await options.onScenePrepare(config.sceneContext, config.textures);
       }
 
-      const gpuFramework = createGpuFrameworkService(config.profile, mode);
+      const gpuFramework = createGpuFrameworkService(config.profile, mode, {
+        webgpu: options.webgpuDevice
+          ? { device: options.webgpuDevice }
+          : undefined,
+      });
+      if (
+        config.profile === "webgpu" &&
+        !options.webgpuDevice &&
+        typeof navigator !== "undefined" &&
+        "gpu" in navigator &&
+        "initDevice" in gpuFramework &&
+        typeof gpuFramework.initDevice === "function"
+      ) {
+        await (gpuFramework.initDevice as () => Promise<GPUDevice>)();
+      }
       const moduleById = new Map(
         loadedModules.map((m) => [m.manifest.id, m] as const),
       );

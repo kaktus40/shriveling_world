@@ -116,15 +116,15 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 | REQ-ORCH-011 | U | T-REQ-ORCH-011-U01 | fake generator folders | Instantiate + init in DAG order before any run; init failure disposes reverse | recorded order / no partial session | PASS |
 | REQ-ORCH-012 | U | T-REQ-ORCH-012-U01 | generator folder fixtures | `production` source-to-sink check; `test`/`debug` explicit list (folder/relative URL), no isolated >2, timing excl. readback, `logger` | mode rules enforced | PASS |
 | REQ-GPU-001 | I | T-REQ-GPU-001-I01 | DS-PARITY-20 | WebGPU and WebGL2 satisfy same generator contracts | parity by tolerance | NOT RUN |
-| REQ-GPU-002 | I | T-REQ-GPU-002-I01 | DS-PARITY-20 | No production render-data readback | instrumentation | NOT RUN |
-| REQ-GPU-003 | U | T-REQ-GPU-003-U01 | DS-PARITY-20 | Test/debug readback hooks enabled by mode | mode-gated | NOT RUN |
+| REQ-GPU-002 | I | T-REQ-GPU-002-I01 | DS-PARITY-20 | No production render-data readback | instrumentation | PASS |
+| REQ-GPU-003 | U | T-REQ-GPU-003-U01 | DS-PARITY-20 | Test/debug readback hooks enabled by mode | mode-gated | PASS |
 | REQ-GPU-004 | I | T-REQ-GPU-004-I01 | DS-PARITY-20 | Zero-copy tested per renderer/profile; documented fallback | support matrix | NOT RUN |
 | REQ-GPU-005 | B | T-REQ-GPU-005-B01 | DS-PERF-5000 | Invariants + current annual payload only | bounded memory | NOT RUN |
 | REQ-GPU-006 | I | T-REQ-GPU-006-I01 | DS-PARITY-20 | Release on replacement/dispose/ephemeral completion | 0 critical leak | NOT RUN |
 | REQ-GPU-007 | U | T-REQ-GPU-007-U01 | manifest fixtures | Explicit resource location/ownership | validation | NOT RUN |
-| REQ-GPU-008 | I | T-REQ-GPU-008-I01 | DS-PARITY-20 | `gpuFramework` create/cache/dispatch/dispose per profile + pre-allocated `BindGroup`s/uniforms (0 anim allocations) | functional | NOT RUN |
-| REQ-GPU-009 | U | T-REQ-GPU-009-U01 | N/A | `gpuFramework` timing (excl. readback in `test`) and readback gated to `test`/`debug` | mode-gated | NOT RUN |
-| REQ-GPU-010 | I | T-REQ-GPU-010-I01 | N/A | `gpuFramework` recreated and old released on profile change | no leak | NOT RUN |
+| REQ-GPU-008 | I | T-REQ-GPU-008-I01 | DS-PARITY-20 | `gpuFramework` create/cache/dispatch/dispose per profile + pre-allocated `BindGroup`s/uniforms (0 anim allocations) | functional | PASS |
+| REQ-GPU-009 | U | T-REQ-GPU-009-U01 | N/A | `gpuFramework` timing (excl. readback in `test`) and readback gated to `test`/`debug` | mode-gated | PASS |
+| REQ-GPU-010 | I | T-REQ-GPU-010-I01 | N/A | `gpuFramework` recreated and old released on profile change | no leak | PASS |
 | REQ-UI-001 | E | T-REQ-UI-001-E01 | N/A | Explicit dataset/profile selection and load action | no autoload | NOT RUN |
 | REQ-UI-002 | E | T-REQ-UI-002-E01 | FX-CSV-INVALID | Grouped diagnostics with file/line/column/value | visible and exact | NOT RUN |
 | REQ-UI-003 | E | T-REQ-UI-003-E01 | DS-PARITY-20 | 3D globe + layers visible after load | visual/functional | NOT RUN |
@@ -203,4 +203,5 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 | 2026-12-22 | pending approval | ENV-NODE-ORACLE | `tests/data/prepared-data.test.ts`, `speed-equation.test.ts`, `enrichment-index.test.ts` | PASS | `L6-PREPARED`: 44/44 passed, 75 `it.todo`, 89.07% overall coverage (94.39% on `preparation.ts`, 96.77% on `enrichment-index.ts`) |
 | 2026-12-22 | pending approval | ENV-NODE-ORACLE + Chromium | `tests/integration/dataset-worker.test.ts`, `dataset-client.test.ts`, `tests/e2e/dataset-load.spec.ts` | PASS | `L7-WORKER-DATASET`: 50/50 Vitest passed + 1/1 Playwright Chromium E2E passed, 75 `it.todo`, 83.91% overall coverage |
 | 2026-12-22 | pending approval | ENV-NODE-ORACLE | `tests/generators/*.test.ts` | PASS | `L8-GEO`: 57/57 passed (incl. `datasets/19/19.geojson` + generator DAG catalog), 75 `it.todo`, 86.26% overall coverage (95.91% on `spherical.ts`) |
-| 2026-12-22 | pending approval | ENV-NODE-ORACLE | `tests/generators/static-city-matrices.test.ts`, `knn-base.test.ts`, `catalog.test.ts` | PASS | `L9-STATIC-CITY`: 63/63 passed, 75 `it.todo`, 87.67% overall coverage (100% lines on `static-city-matrices/generator.ts` & `cone-length-knn-base/generator.ts`) |
+| 2026-12-22 | `6f083909` | ENV-NODE-ORACLE | `tests/generators/static-city-matrices.test.ts`, `knn-base.test.ts`, `catalog.test.ts` | PASS | `L9-STATIC-CITY`: 63/63 passed, 75 `it.todo`, 87.67% overall coverage (100% lines on `static-city-matrices/generator.ts` & `cone-length-knn-base/generator.ts`) |
+| 2026-12-22 | pending approval | ENV-NODE-ORACLE + Chromium | `tests/gpu/gpu-requirements.test.ts`, `tests/e2e/webgpu-framework.spec.ts` | PASS | `L17-WEBGPU`: 68/68 Vitest passed + 2/2 Playwright Chromium E2E passed (incl. real WGSL compute & readback), 70 `it.todo` |

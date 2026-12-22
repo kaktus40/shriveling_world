@@ -1,6 +1,6 @@
 # Developer guide
 
-## Status (`L9-STATIC-CITY` complete)
+## Status (`L17-WEBGPU` complete)
 
 The repository is restarting on the generator package architecture:
 
@@ -13,7 +13,8 @@ The repository is restarting on the generator package architecture:
 - **`L7-WORKER-DATASET` (complete)**: `src/workers/` implements the two-phase (`validate` -> `prepare`) non-cancellable dataset worker boundary with `Transferable` typed-array buffers, inactivity timeout release, `DatasetController`, and browser module Worker E2E verification (`tests/integration/dataset-*.test.ts`, `tests/e2e/dataset-load.spec.ts`).
 - **`L8-GEO` (complete)**: `src/geometry/spherical.ts` and the generator folders `src/compute/generators/contour-nvectors/`, `city-contour-index/`, and `country-tessellation/` implement GeoJSON ring normalization, optional micro-segment simplification, great-circle densification, spherical-cap + winding point-in-ring, and Delaunator tessellation with hole exclusion (`tests/generators/*.test.ts`).
 - **`L9-STATIC-CITY` (complete)**: `src/compute/generators/static-city-matrices/` builds column-major `NED->ECEF` `Float64Array` (`stride 16`, `z = sin(lat)`, `north x east = down`, `R = 6,371,000 m`), and `src/compute/generators/cone-length-knn-base/` streams city pairs (Option A, no persistent `C^2` table) to compute `coneLengthMeters` and the 36-sector spiral `knnBasePool` (`neighborLimit = min(C - 1, 100)`, ascending `uint32` azimuth quantization, deterministic `(distanceRadians, azimuthBits, destIndex)` tie-breaking, WGSL/GLSL shaders included).
-- Next lot: `L10-ANNUAL-TABLES` (`annual-speed-tables/`, `active-transport-edges/`).
+- **`L17-WEBGPU` (complete, moved before `L10` for immediate GPU shader verification)**: `src/compute/gpuFramework/index.ts` and `src/compute/gpuFramework/webgpu/index.ts` implement the WebGPU `gpuFramework` backend with cached compute pipelines, pre-allocated `GPUBindGroup`s (zero `run()` allocations; buffer replacement invalidates only the affected bind group), 64-thread workgroups, contiguous `city-major` ray indexing, mode-gated readback (`test`/`debug` only), compute-only timing, and `dispose()` cleanup (`tests/gpu/gpu-requirements.test.ts`, `tests/e2e/webgpu-framework.spec.ts`).
+- Next lot: `L18-WEBGL2` (`src/compute/gpuFramework/webgl2/`), then `L10-ANNUAL-TABLES`.
 
 ### `src/core/orchestrator/` (zero-prerequisite overview)
 
