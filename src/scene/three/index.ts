@@ -6,7 +6,10 @@
  */
 
 import * as THREE from "three";
-import type { SceneTexturesConfig } from "../../contracts/index.js";
+import type {
+  ProjectionConfig,
+  SceneTexturesConfig,
+} from "../../contracts/index.js";
 import {
   ecefToSceneCoords,
   type PickingMetadata,
@@ -15,6 +18,10 @@ import {
   type SceneAdapter,
   type SceneApplySummary,
 } from "../adapter.js";
+import {
+  createProjectionShaderMaterial,
+  updateProjectionShaderUniforms,
+} from "./projection-shader.js";
 
 const MESH_NAMES = {
   countries: "sw-countries",
@@ -30,6 +37,11 @@ export function createThreeSceneAdapter(scene: THREE.Scene): SceneAdapter {
   const managedObjects = new Map<string, THREE.Object3D>();
   let lightsPrepared = false;
   let sharedTextures: SceneTexturesConfig = {};
+  let currentProjection: ProjectionConfig = {
+    start: "globe",
+    end: "globe",
+    percent: 0,
+  };
 
   function removeManagedObject(name: string): void {
     const obj = managedObjects.get(name);
@@ -59,16 +71,8 @@ export function createThreeSceneAdapter(scene: THREE.Scene): SceneAdapter {
     payload: PublishedMeshPayload,
   ): void {
     const name = MESH_NAMES[group];
-    removeManagedObject(name);
-
-    const geometry = new THREE.BufferGeometry();
-    const positions = ecefToSceneCoords(payload.vertices);
-    geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-    if (payload.uvs && payload.uvs.length > 0) {
-      geometry.setAttribute("uv", new THREE.BufferAttribute(payload.uvs, 2));
-    }
-    geometry.setIndex(new THREE.BufferAttribute(payload.indices, 1));
-
+    const isLine = group === "curves" && !payload.uvs;
+    const existing = managedObjects.get(name);
     const kind: PickingMetadata["kind"] =
       group === "countries" ? "country" : group === "cones" ? "cone" : "curve";
     const metadata: PickingMetadata = {
@@ -77,17 +81,84 @@ export function createThreeSceneAdapter(scene: THREE.Scene): SceneAdapter {
       entityCount: payload.entityCount,
     };
 
+    if (
+      existing &&
+      ((isLine && existing instanceof THREE.LineSegments) ||
+        (!isLine && existing instanceof THREE.Mesh))
+    ) {
+      const posAttr = existing.geometry.getAttribute("position");
+      const idxAttr = existing.geometry.getIndex();
+      if (
+        posAttr instanceof THREE.BufferAttribute &&
+        posAttr.array.length === payload.vertices.length &&
+        idxAttr &&
+        idxAttr.array.length === payload.indices.length
+      ) {
+        if (payload.gpuProjected) {
+          (posAttr.array as Float32Array).set(payload.vertices);
+        } else {
+          ecefToSceneCoords(payload.vertices, posAttr.array as Float32Array);
+        }
+        posAttr.needsUpdate = true;
+        existing.geometry.setDrawRange(
+          0,
+          payload.drawIndexCount ?? payload.indices.length,
+        );
+        existing.visible = true;
+        existing.userData = { ...metadata, textures: sharedTextures };
+        pickingMap.set(name, metadata);
+        return;
+      }
+    }
+
+    removeManagedObject(name);
+
+    const geometry = new THREE.BufferGeometry();
+    const positions = payload.gpuProjected
+      ? new Float32Array(payload.vertices)
+      : ecefToSceneCoords(payload.vertices);
+    geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    if (payload.uvs && payload.uvs.length > 0) {
+      geometry.setAttribute("uv", new THREE.BufferAttribute(payload.uvs, 2));
+    }
+    geometry.setIndex(new THREE.BufferAttribute(payload.indices, 1));
+    geometry.setDrawRange(0, payload.drawIndexCount ?? payload.indices.length);
+
     let obj: THREE.Object3D;
-    if (group === "curves" && !payload.uvs) {
-      const mat = new THREE.LineBasicMaterial({ color: 0x38bdf8 });
+    const color =
+      group === "countries"
+        ? 0x64748b
+        : group === "cones"
+          ? 0xf59e0b
+          : 0x38bdf8;
+    if (isLine) {
+      const mat = payload.gpuProjected
+        ? createProjectionShaderMaterial({
+            color,
+            isLonLat: Boolean(payload.isLonLat),
+          })
+        : new THREE.LineBasicMaterial({ color });
+      if (mat instanceof THREE.ShaderMaterial) {
+        updateProjectionShaderUniforms(mat, currentProjection);
+      }
       obj = new THREE.LineSegments(geometry, mat);
     } else {
-      geometry.computeVertexNormals();
-      const color = group === "countries" ? 0x64748b : 0xf59e0b;
-      const mat = new THREE.MeshStandardMaterial({
-        color,
-        side: THREE.DoubleSide,
-      });
+      if (!payload.gpuProjected) {
+        geometry.computeVertexNormals();
+      }
+      const mat = payload.gpuProjected
+        ? createProjectionShaderMaterial({
+            color,
+            isLonLat: Boolean(payload.isLonLat),
+            doubleSide: true,
+          })
+        : new THREE.MeshStandardMaterial({
+            color,
+            side: THREE.DoubleSide,
+          });
+      if (mat instanceof THREE.ShaderMaterial) {
+        updateProjectionShaderUniforms(mat, currentProjection);
+      }
       obj = new THREE.Mesh(geometry, mat);
     }
 
@@ -118,19 +189,29 @@ export function createThreeSceneAdapter(scene: THREE.Scene): SceneAdapter {
 
     applyPublishedOutputs(payload: PublishedScenePayload): SceneApplySummary {
       const appliedGroups: ("countries" | "cones" | "curves")[] = [];
-      if (payload.countries) {
-        upsertMeshGroup("countries", payload.countries);
-        appliedGroups.push("countries");
-      }
-      if (payload.cones) {
-        upsertMeshGroup("cones", payload.cones);
-        appliedGroups.push("cones");
-      }
-      if (payload.curves) {
-        upsertMeshGroup("curves", payload.curves);
-        appliedGroups.push("curves");
+      for (const group of ["countries", "cones", "curves"] as const) {
+        const item = payload[group];
+        if (item) {
+          upsertMeshGroup(group, item);
+          appliedGroups.push(group);
+        } else {
+          const existing = managedObjects.get(MESH_NAMES[group]);
+          if (existing) existing.visible = false;
+        }
       }
       return { renderer: "three", appliedGroups };
+    },
+
+    setProjection(projection: ProjectionConfig): void {
+      currentProjection = projection;
+      for (const obj of managedObjects.values()) {
+        if (
+          (obj instanceof THREE.Mesh || obj instanceof THREE.LineSegments) &&
+          obj.material instanceof THREE.ShaderMaterial
+        ) {
+          updateProjectionShaderUniforms(obj.material, projection);
+        }
+      }
     },
 
     getPickingMetadata(meshName: string): PickingMetadata | undefined {

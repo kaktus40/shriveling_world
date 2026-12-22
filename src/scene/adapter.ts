@@ -6,6 +6,7 @@
  */
 
 import type {
+  ProjectionConfig,
   SceneRendererKind,
   SceneTexturesConfig,
 } from "../contracts/index.js";
@@ -25,6 +26,14 @@ export interface PublishedMeshPayload {
   readonly uvs?: Float32Array;
   readonly shareHandle?: ZeroCopyShareHandle;
   readonly entityCount?: number;
+  /** When true, `vertices` are unprojected ECEF or lon-lat-h and projected in GPU vertex shader. */
+  readonly gpuProjected?: boolean;
+  /** When true with `gpuProjected`, `vertices` are `[lonRad, latRad, heightMeters]`. */
+  readonly isLonLat?: boolean;
+  /** When true for `curves`, render index pairs as line segments rather than triangles. */
+  readonly isLineList?: boolean;
+  /** Optional active index count for `setDrawRange` without reallocating buffers. */
+  readonly drawIndexCount?: number;
 }
 
 /** Published scene groups consumed by `SceneAdapter.applyPublishedOutputs`. */
@@ -45,6 +54,7 @@ export interface SceneAdapter {
   readonly renderer: SceneRendererKind;
   resetScene(textures?: SceneTexturesConfig): void;
   applyPublishedOutputs(payload: PublishedScenePayload): SceneApplySummary;
+  setProjection?(projection: ProjectionConfig): void;
   getPickingMetadata(meshName: string): PickingMetadata | undefined;
   clearPrimitives(): void;
   dispose(): void;

@@ -119,5 +119,20 @@ describe("REQ-GEN-022: country-extrusion + country-projection", () => {
         0,
       );
     }
+
+    for (const proj of [
+      "mercator",
+      "winkel",
+      "eckert",
+      "vanDerGrinten",
+      "conicEquidistant",
+    ] as const) {
+      const res = projectCountryVertices({
+        vertexCount: ext.vertexCount,
+        countryExtrudedLonLat: ext.countryExtrudedLonLat,
+        projection: { start: proj, end: proj, percent: 0 },
+      });
+      expect(res.countryVertices.every(Number.isFinite)).toBe(true);
+    }
   });
 });

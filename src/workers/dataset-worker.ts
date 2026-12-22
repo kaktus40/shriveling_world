@@ -158,9 +158,10 @@ export function createDatasetWorkerHandler(
           const classified: ClassifiedDatasetCsvs = classifyDatasetCsvs(
             req.source.csvFiles,
             req.dialectOverrides,
+            { lenient: true },
           );
           emitPhase("validate");
-          pendingValidated = validateDataset(classified);
+          pendingValidated = validateDataset(classified, { lenient: true });
           pendingRawCsv = req.source.csvFiles;
           scheduleTimeout();
           return { id: req.id, type: "validated" };

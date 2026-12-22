@@ -1071,7 +1071,7 @@ export function installDatasetSmokeHook(): void {
         new Float32Array(hParams, 16, 1)[0] = EARTH_RADIUS_METERS;
         const hParamsBuf = device.createBuffer({
           size: 32,
-          usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+          usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
         });
         device.queue.writeBuffer(hParamsBuf, 0, hParams);
 
@@ -1087,8 +1087,8 @@ export function installDatasetSmokeHook(): void {
             { binding: 1, resource: { buffer: metaBuf } },
             { binding: 2, resource: { buffer: agBuf } },
             { binding: 3, resource: { buffer: msBuf } },
-            { binding: 4, resource: { buffer: hOutBuf } },
-            { binding: 5, resource: { buffer: hParamsBuf } },
+            { binding: 4, resource: { buffer: hParamsBuf } },
+            { binding: 5, resource: { buffer: hOutBuf } },
           ],
         });
         const hEnc = device.createCommandEncoder();
@@ -4532,4 +4532,31 @@ export function installDatasetSmokeHook(): void {
       controller.dispose();
     }
   };
+
+  const benchPort = new URLSearchParams(window.location.search).get(
+    "benchPort",
+  );
+  if (benchPort) {
+    void (async () => {
+      const w = window as unknown as {
+        __swConeParityBenchSmoke: () => Promise<unknown>;
+        __swParity20Smoke: () => Promise<unknown>;
+        __swPerf5000Smoke: () => Promise<unknown>;
+      };
+      const b3 = await w.__swConeParityBenchSmoke();
+      const b1 = await w.__swParity20Smoke();
+      const b2 = await w.__swPerf5000Smoke();
+      await fetch(`http://127.0.0.1:${benchPort}/bench-result`, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain" },
+        body: JSON.stringify({
+          userAgent: navigator.userAgent,
+          timestamp: new Date().toISOString(),
+          b3ConeParityBench: b3,
+          b1Parity20: b1,
+          b2Perf5000: b2,
+        }),
+      });
+    })();
+  }
 }

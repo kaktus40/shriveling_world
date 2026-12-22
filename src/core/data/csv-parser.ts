@@ -201,9 +201,30 @@ export function parseCsvText(
   const headers = (parsed.data[0] ?? []).map((cell) => cell.trim());
   const normalizedHeaders = headers.map((h) => h.toLowerCase());
   const rows = parsed.data.slice(1);
+  const lastHeader = normalizedHeaders[normalizedHeaders.length - 1] ?? "";
+  const hasOptionalTrailingNote =
+    lastHeader === "notes" ||
+    lastHeader === "note" ||
+    lastHeader === "comment" ||
+    lastHeader === "comments";
 
   for (let i = 0; i < rows.length; i += 1) {
-    const row = rows[i];
+    let row = rows[i];
+    // Handle mixed semicolon-delimited note lines inside comma CSVs (e.g. World_1M)
+    if (row.length === 1 && headers.length > 1 && row[0].includes(";")) {
+      row = row[0].split(";").slice(0, headers.length);
+      rows[i] = row;
+    }
+    // Pad missing trailing optional notes column (e.g. Europe_1M, Germany_22)
+    if (hasOptionalTrailingNote && row.length === headers.length - 1) {
+      row = [...row, ""];
+      rows[i] = row;
+    }
+    // Trim extra trailing comment columns when all required columns are present
+    if (row.length > headers.length) {
+      row = row.slice(0, headers.length);
+      rows[i] = row;
+    }
     if (row.length !== headers.length) {
       diagnostics.push({
         level: "error",
@@ -253,7 +274,9 @@ function hasAllHeaders(
 export function classifyDatasetCsvs(
   csvFiles: readonly CsvSourceInput[],
   dialectOverrides?: Readonly<Record<string, CsvDialectOverride>>,
+  options?: { readonly lenient?: boolean },
 ): ClassifiedDatasetCsvs {
+  const lenient = options?.lenient ?? false;
   const requiredFound: Partial<
     Record<keyof typeof REQUIRED_HEADERS, ParsedCsvTable>
   > = {};
@@ -271,6 +294,10 @@ export function classifyDatasetCsvs(
 
     if (matchedKind) {
       if (requiredFound[matchedKind]) {
+        if (lenient) {
+          requiredFound[matchedKind] = table;
+          continue;
+        }
         throw makeDatasetError(
           "DATASET_INVALID",
           `Duplicate ${matchedKind} CSV file "${file.name}"`,
@@ -288,7 +315,7 @@ export function classifyDatasetCsvs(
       requiredFound[matchedKind] = table;
     } else if (cols.includes("citycode")) {
       enrichments.push(table);
-    } else {
+    } else if (!lenient) {
       throw makeDatasetError(
         "DATASET_INVALID",
         `Unrecognized CSV "${file.name}": enrichment tables must include a "cityCode" column`,

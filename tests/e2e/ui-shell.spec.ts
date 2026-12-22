@@ -42,4 +42,21 @@ test("REQ-UI-001..006: Vue 3 UI shell renders with explicit load, controls, and 
   await page.getByTestId("profile-select").selectOption("webgl2");
   await page.getByTestId("renderer-select").selectOption("babylon");
   await expect(phase).toHaveText("idle");
+
+  // Verify all 7 historical projections are available in the UI
+  const projValues = (
+    await page
+      .getByTestId("projection-end-select")
+      .locator("option")
+      .allTextContents()
+  ).map((s) => s.trim());
+  expect(projValues).toEqual([
+    "globe",
+    "equirectangular",
+    "mercator",
+    "winkel",
+    "eckert",
+    "vanDerGrinten",
+    "conicEquidistant",
+  ]);
 });

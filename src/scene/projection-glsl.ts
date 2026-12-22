@@ -1,0 +1,121 @@
+/**
+ * @module src/scene/projection-glsl
+ * Canonical GLSL projection & blending helpers shared between the Three.js and
+ * Babylon.js GPU vertex shaders (`L20-SCENE-ADAPTERS`).
+ */
+
+/** Maps projection identifiers to shader integer mode constants. */
+export const PROJECTION_MODE_INDEX: Record<string, number> = {
+  globe: 0,
+  equirectangular: 1,
+  mercator: 2,
+  winkel: 3,
+  eckert: 4,
+  vanDerGrinten: 5,
+  conicEquidistant: 6,
+};
+
+/** Shared GLSL functions implementing all 7 historical projections + blend. */
+export const PROJECTION_GLSL_FUNCTIONS = /* glsl */ `
+const float PI = 3.14159265358979323846;
+const float ECKERT_CONST = 2.267508027238226;
+const float ECKERT_DELTA_CONST = 2.5707963267948966;
+
+vec3 projectLonLatH(float lon, float lat, float h, int mode, float R) {
+  if (mode == 1) {
+    return vec3(R * lon, R * lat, h);
+  }
+  if (mode == 2) {
+    float cLat = clamp(lat, -1.4835, 1.4835);
+    return vec3(R * lon, R * log(tan(PI * 0.25 + cLat * 0.5)), h);
+  }
+  if (mode == 3) {
+    float cosPhi = cos(lat);
+    float sinPhi = sin(lat);
+    float alpha = acos(clamp(cosPhi * cos(lon * 0.5), -1.0, 1.0));
+    float sincA = abs(alpha) < 1e-7 ? 1.0 : sin(alpha) / alpha;
+    float x = ((lon + (2.0 * cosPhi * sin(lon * 0.5)) / sincA) * R) * 0.5;
+    float y = ((lat + sinPhi / sincA) * R) * 0.5;
+    return vec3(x, y, h);
+  }
+  if (mode == 4) {
+    float theta = lat;
+    for (int i = 0; i < 20; i++) {
+      float denom = 1.0 + cos(theta);
+      if (abs(denom) < 1e-7) break;
+      theta -= (theta + sin(theta) - ECKERT_DELTA_CONST * sin(lat)) / denom;
+    }
+    return vec3((lon * (1.0 + cos(theta)) * R) / ECKERT_CONST, (2.0 * theta * R) / ECKERT_CONST, h);
+  }
+  if (mode == 5) {
+    float absLat = abs(lat);
+    float theta = asin(min(1.0, (2.0 * absLat) / PI));
+    if (abs(lon) < 1e-6 || abs(theta - PI * 0.5) < 1e-6) {
+      return vec3(0.0, sign(lat) * PI * R * tan(theta * 0.5), h);
+    }
+    if (absLat < 1e-6) {
+      return vec3(lon * R, 0.0, h);
+    }
+    float A = 0.5 * abs(PI / lon - lon / PI);
+    float sinT = sin(theta);
+    float cosT = cos(theta);
+    float G = cosT / (sinT + cosT - 1.0);
+    float P = G * (2.0 / sinT - 1.0);
+    float Q = A * A + G;
+    float AA = A * A;
+    float PP = P * P;
+    float denom = PP + AA;
+    float xTerm = max(0.0, pow(A * (G - PP), 2.0) - denom * (G * G - PP));
+    float yTerm = max(0.0, (AA + 1.0) * denom - Q * Q);
+    float x = (sign(lon) * PI * R * (A * (G - PP) + sqrt(xTerm))) / denom;
+    float y = (sign(lat) * PI * R * abs(P * Q - A * sqrt(yTerm))) / denom;
+    return vec3(x, y, h);
+  }
+  if (mode == 6) {
+    float sp1 = PI / 6.0;
+    float sp2 = PI / 3.0;
+    float n = (cos(sp1) - cos(sp2)) / (sp2 - sp1);
+    float G = cos(sp1) / n + sp1;
+    float rho0 = G;
+    float theta = n * lon;
+    float rho = G - lat;
+    return vec3(rho * sin(theta) * R, (rho0 - rho * cos(theta)) * R, h);
+  }
+  // mode == 0: globe (ECEF)
+  float r = R + h;
+  float cosLat = cos(lat);
+  return vec3(r * cosLat * cos(lon), r * cosLat * sin(lon), r * sin(lat));
+}
+
+vec3 projectInput(vec3 p, int mode, float R, int isLonLat) {
+  if (isLonLat == 1) {
+    return projectLonLatH(p.x, p.y, p.z, mode, R);
+  }
+  if (mode == 0) {
+    return p;
+  }
+  float r = length(p);
+  if (r < 1.0) r = R;
+  float lon = atan(p.y, p.x);
+  float lat = asin(clamp(p.z / r, -1.0, 1.0));
+  return projectLonLatH(lon, lat, r - R, mode, R);
+}
+
+vec3 computeProjectedScenePos(
+  vec3 p,
+  int startMode,
+  int endMode,
+  float blendT,
+  float R,
+  int isLonLat
+) {
+  vec3 s = projectInput(p, startMode, R, isLonLat);
+  vec3 projected = s;
+  if (blendT > 0.0 && startMode != endMode) {
+    vec3 e = projectInput(p, endMode, R, isLonLat);
+    projected = mix(s, e, blendT);
+  }
+  // ECEF (X, Y, Z) -> Y-up scene coordinates (X, Z, -Y)
+  return vec3(projected.x, projected.z, -projected.y);
+}
+`;

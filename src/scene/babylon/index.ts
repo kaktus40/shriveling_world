@@ -7,11 +7,16 @@
  */
 
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight.js";
+import type { ShaderMaterial } from "@babylonjs/core/Materials/shaderMaterial.js";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector.js";
+import { VertexBuffer } from "@babylonjs/core/Meshes/buffer.js";
 import { Mesh } from "@babylonjs/core/Meshes/mesh.js";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData.js";
 import type { Scene } from "@babylonjs/core/scene.js";
-import type { SceneTexturesConfig } from "../../contracts/index.js";
+import type {
+  ProjectionConfig,
+  SceneTexturesConfig,
+} from "../../contracts/index.js";
 import {
   ecefToSceneCoords,
   type PickingMetadata,
@@ -20,6 +25,10 @@ import {
   type SceneAdapter,
   type SceneApplySummary,
 } from "../adapter.js";
+import {
+  createBabylonProjectionShaderMaterial,
+  updateBabylonProjectionShaderUniforms,
+} from "./projection-shader.js";
 
 /** Lightweight mockable Babylon target for unit tests without a GL/WebGPU engine. */
 export interface MockBabylonSceneTarget {
@@ -42,6 +51,12 @@ const MESH_NAMES = {
   curves: "sw-curves",
 } as const;
 
+const GROUP_COLORS: Record<"countries" | "cones" | "curves", string> = {
+  countries: "#3b82f6",
+  cones: "#f59e0b",
+  curves: "#22d3ee",
+};
+
 function isMockTarget(
   target: Scene | MockBabylonSceneTarget,
 ): target is MockBabylonSceneTarget {
@@ -56,8 +71,14 @@ export function createBabylonSceneAdapter(
 ): SceneAdapter {
   const pickingMap = new Map<string, PickingMetadata>();
   const managedMeshes = new Map<string, Mesh>();
+  const managedMaterials = new Map<string, ShaderMaterial>();
   let light: HemisphericLight | null = null;
   let lightsPrepared = false;
+  let currentProjection: ProjectionConfig = {
+    start: "globe",
+    end: "globe",
+    percent: 0,
+  };
   let _sharedTextures: SceneTexturesConfig = {};
 
   function removeGroup(name: string): void {
@@ -68,6 +89,11 @@ export function createBabylonSceneAdapter(
       if (existing) {
         existing.dispose();
         managedMeshes.delete(name);
+      }
+      const existingMat = managedMaterials.get(name);
+      if (existingMat) {
+        existingMat.dispose();
+        managedMaterials.delete(name);
       }
     }
     pickingMap.delete(name);
@@ -84,9 +110,6 @@ export function createBabylonSceneAdapter(
     payload: PublishedMeshPayload,
   ): void {
     const name = MESH_NAMES[group];
-    removeGroup(name);
-
-    const positions = ecefToSceneCoords(payload.vertices);
     const kind: PickingMetadata["kind"] =
       group === "countries" ? "country" : group === "cones" ? "cone" : "curve";
     const metadata: PickingMetadata = {
@@ -96,6 +119,10 @@ export function createBabylonSceneAdapter(
     };
 
     if (isMockTarget(target)) {
+      removeGroup(name);
+      const positions = payload.gpuProjected
+        ? payload.vertices
+        : ecefToSceneCoords(payload.vertices);
       target.upsertMesh(name, {
         positions,
         indices: payload.indices,
@@ -103,16 +130,61 @@ export function createBabylonSceneAdapter(
         metadata,
       });
     } else {
-      const mesh = new Mesh(name, target);
-      const vertexData = new VertexData();
-      vertexData.positions = positions;
-      vertexData.indices = payload.indices;
-      if (payload.uvs && payload.uvs.length > 0) {
-        vertexData.uvs = payload.uvs;
+      const positions = payload.gpuProjected
+        ? payload.vertices
+        : ecefToSceneCoords(payload.vertices);
+      const drawCount = payload.drawIndexCount ?? payload.indices.length;
+      const existing = managedMeshes.get(name);
+      const existingMat = managedMaterials.get(name);
+      const isLineList = Boolean(payload.isLineList);
+
+      if (
+        existing &&
+        existing.getTotalVertices() === positions.length / 3 &&
+        existing.getTotalIndices() === payload.indices.length &&
+        Boolean(existingMat) === Boolean(payload.gpuProjected) &&
+        (!existingMat || (existingMat.fillMode === 5) === isLineList)
+      ) {
+        existing.updateVerticesData(
+          VertexBuffer.PositionKind,
+          positions,
+          false,
+        );
+        if (existing.subMeshes.length > 0) {
+          existing.subMeshes[0].indexCount = drawCount;
+        }
+        existing.metadata = metadata;
+      } else {
+        removeGroup(name);
+        const mesh = new Mesh(name, target);
+        const vertexData = new VertexData();
+        vertexData.positions = positions;
+        vertexData.indices = payload.indices;
+        if (payload.uvs && payload.uvs.length > 0) {
+          vertexData.uvs = payload.uvs;
+        }
+        vertexData.applyToMesh(mesh, true);
+        if (mesh.subMeshes.length > 0) {
+          mesh.subMeshes[0].indexCount = drawCount;
+        }
+        if (payload.gpuProjected) {
+          const mat = createBabylonProjectionShaderMaterial(
+            `${name}-shader`,
+            target,
+            {
+              colorHex: GROUP_COLORS[group],
+              isLonLat: Boolean(payload.isLonLat),
+              doubleSide: group === "countries" || group === "cones",
+              lineList: isLineList,
+            },
+          );
+          updateBabylonProjectionShaderUniforms(mat, currentProjection);
+          mesh.material = mat;
+          managedMaterials.set(name, mat);
+        }
+        mesh.metadata = metadata;
+        managedMeshes.set(name, mesh);
       }
-      vertexData.applyToMesh(mesh, true);
-      mesh.metadata = metadata;
-      managedMeshes.set(name, mesh);
     }
 
     pickingMap.set(name, metadata);
@@ -153,6 +225,13 @@ export function createBabylonSceneAdapter(
         appliedGroups.push("curves");
       }
       return { renderer: "babylon", appliedGroups };
+    },
+
+    setProjection(projection: ProjectionConfig): void {
+      currentProjection = projection;
+      for (const mat of managedMaterials.values()) {
+        updateBabylonProjectionShaderUniforms(mat, projection);
+      }
     },
 
     getPickingMetadata(meshName: string): PickingMetadata | undefined {

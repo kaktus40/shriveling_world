@@ -239,4 +239,29 @@ describe("REQ-DATA-005 & REQ-DATA-003: strict structural and referential validat
       ),
     ).toThrowError(expect.objectContaining({ code: "DATASET_INVALID" }));
   });
+
+  it("supports lenient mode for historical datasets (NA radius, orphan refs, empty eYearBegin, auxiliary CSVs)", () => {
+    const classified = classifyDatasetCsvs(
+      [
+        ...makeValidFiles({
+          cities:
+            "cityCode,cityName,latitude,longitude,radius\n1,Paris,48.8566,2.3522,NA\n2,Lyon,45.764,4.8357,5\n",
+          speeds:
+            "year,transportModeCode,speedKPH,notes\n1950,1,40\n1950,2,100;rail note\n",
+          network:
+            "eYearBegin,eYearEnd,cityCodeOri,cityCodeDes,transportModeCode\n,,1,2,2\n1960,,1,999,2\n",
+          enrichment: "cityCode,pop\n1,2200000\n999,1000\n",
+        }),
+        { name: "aux_no_citycode.csv", content: "foo,bar\n1,2\n" },
+      ],
+      undefined,
+      { lenient: true },
+    );
+
+    const validated = validateDataset(classified, { lenient: true });
+    expect(validated.cities[0].radius).toBeUndefined();
+    expect(validated.edges.length).toBe(1);
+    expect(validated.edges[0].eYearBegin).toBe(1950);
+    expect(validated.enrichments[0].rows.length).toBe(1);
+  });
 });

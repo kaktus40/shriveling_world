@@ -185,20 +185,29 @@ function validateCitiesTable(
     }
 
     let radius: number | undefined;
-    if (cRadIdx !== undefined && row[cRadIdx].trim().length > 0) {
-      const parsedRad = parseStrictFinite(row[cRadIdx]);
-      if (parsedRad === null || parsedRad < 0) {
-        pushError(
-          diagnostics,
-          file,
-          line,
-          "radius",
-          row[cRadIdx],
-          "Invalid non-negative radius",
-        );
-        continue;
+    if (cRadIdx !== undefined) {
+      const rawRad = row[cRadIdx].trim();
+      const lowerRad = rawRad.toLowerCase();
+      if (
+        rawRad.length > 0 &&
+        lowerRad !== "na" &&
+        lowerRad !== "null" &&
+        lowerRad !== "nan"
+      ) {
+        const parsedRad = parseStrictFinite(rawRad);
+        if (parsedRad === null || parsedRad < 0) {
+          pushError(
+            diagnostics,
+            file,
+            line,
+            "radius",
+            row[cRadIdx],
+            "Invalid non-negative radius",
+          );
+          continue;
+        }
+        radius = parsedRad;
       }
-      radius = parsedRad;
     }
 
     knownCityCodes.add(cityCode);
@@ -305,6 +314,7 @@ function validateSpeedsTable(
   table: ParsedCsvTable,
   knownModeCodes: ReadonlySet<number>,
   diagnostics: CsvDiagnostic[],
+  lenient = false,
 ): ValidatedSpeedRow[] {
   const cols = colIndexMap(table);
   const sYearIdx = cols.get("year") as number;
@@ -343,7 +353,8 @@ function validateSpeedsTable(
       );
       continue;
     }
-    const speedKph = parseStrictFinite(row[sKphIdx]);
+    const rawKph = lenient ? row[sKphIdx].split(";")[0] : row[sKphIdx];
+    const speedKph = parseStrictFinite(rawKph);
     if (speedKph === null || speedKph <= 0) {
       pushError(
         diagnostics,
@@ -380,6 +391,8 @@ function validateNetworkTable(
   knownCityCodes: ReadonlySet<number>,
   knownModeCodes: ReadonlySet<number>,
   diagnostics: CsvDiagnostic[],
+  lenient = false,
+  defaultFirstYear = 1900,
 ): ValidatedEdgeRow[] {
   const cols = colIndexMap(table);
   const nBeginIdx = cols.get("eyearbegin") as number;
@@ -394,7 +407,12 @@ function validateNetworkTable(
     const line = i + 2;
     const file = table.fileName;
 
-    const eYearBegin = parseStrictInt32(row[nBeginIdx]);
+    let eYearBegin: number | null = null;
+    if (row[nBeginIdx].trim().length === 0 && lenient) {
+      eYearBegin = defaultFirstYear;
+    } else {
+      eYearBegin = parseStrictInt32(row[nBeginIdx]);
+    }
     if (eYearBegin === null) {
       pushError(
         diagnostics,
@@ -423,26 +441,30 @@ function validateNetworkTable(
     }
     const cityCodeOri = parseStrictInt32(row[nOriIdx]);
     if (cityCodeOri === null || !knownCityCodes.has(cityCodeOri)) {
-      pushError(
-        diagnostics,
-        file,
-        line,
-        "cityCodeOri",
-        row[nOriIdx],
-        "Unknown cityCodeOri",
-      );
+      if (!lenient) {
+        pushError(
+          diagnostics,
+          file,
+          line,
+          "cityCodeOri",
+          row[nOriIdx],
+          "Unknown cityCodeOri",
+        );
+      }
       continue;
     }
     const cityCodeDes = parseStrictInt32(row[nDesIdx]);
     if (cityCodeDes === null || !knownCityCodes.has(cityCodeDes)) {
-      pushError(
-        diagnostics,
-        file,
-        line,
-        "cityCodeDes",
-        row[nDesIdx],
-        "Unknown cityCodeDes",
-      );
+      if (!lenient) {
+        pushError(
+          diagnostics,
+          file,
+          line,
+          "cityCodeDes",
+          row[nDesIdx],
+          "Unknown cityCodeDes",
+        );
+      }
       continue;
     }
     const transportModeCode = parseStrictInt32(row[nModeIdx]);
@@ -474,6 +496,7 @@ function validateEnrichmentTables(
   tables: readonly ParsedCsvTable[],
   knownCityCodes: ReadonlySet<number>,
   diagnostics: CsvDiagnostic[],
+  lenient = false,
 ): ValidatedEnrichmentTable[] {
   const enrichments: ValidatedEnrichmentTable[] = [];
 
@@ -494,14 +517,16 @@ function validateEnrichmentTables(
       const line = i + 2;
       const cityCode = parseStrictInt32(row[eCityIdx]);
       if (cityCode === null || !knownCityCodes.has(cityCode)) {
-        pushError(
-          diagnostics,
-          table.fileName,
-          line,
-          "cityCode",
-          row[eCityIdx],
-          "Unknown enrichment cityCode",
-        );
+        if (!lenient) {
+          pushError(
+            diagnostics,
+            table.fileName,
+            line,
+            "cityCode",
+            row[eCityIdx],
+            "Unknown enrichment cityCode",
+          );
+        }
         continue;
       }
       let year: number | undefined;
@@ -556,7 +581,9 @@ function validateEnrichmentTables(
  */
 export function validateDataset(
   classified: ClassifiedDatasetCsvs,
+  options?: { readonly lenient?: boolean },
 ): ValidatedDataset {
+  const lenient = options?.lenient ?? false;
   const diagnostics: CsvDiagnostic[] = [];
   const { cities, knownCityCodes } = validateCitiesTable(
     classified.cities,
@@ -570,17 +597,25 @@ export function validateDataset(
     classified.transportModeSpeeds,
     knownModeCodes,
     diagnostics,
+    lenient,
   );
+  const minSpeedYear =
+    speeds.length > 0
+      ? speeds.reduce((min, s) => Math.min(min, s.year), speeds[0].year)
+      : 1900;
   const edges = validateNetworkTable(
     classified.transportNetwork,
     knownCityCodes,
     knownModeCodes,
     diagnostics,
+    lenient,
+    minSpeedYear,
   );
   const enrichments = validateEnrichmentTables(
     classified.enrichments,
     knownCityCodes,
     diagnostics,
+    lenient,
   );
 
   if (diagnostics.length > 0) {

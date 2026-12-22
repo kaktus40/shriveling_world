@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, reactive, ref } from "vue";
+import { onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import type { CityQueryResultItem } from "./compute/generators/query-index-runtime/generator.js";
 import type {
   ComputeProfile,
@@ -8,12 +8,17 @@ import type {
   CurveRenderMode,
   SceneRendererKind,
 } from "./contracts/index.js";
+import { PROJECTION_IDS } from "./geometry/projections.js";
 import {
   type CsvDiagnosticItem,
   createUiShellStore,
   type ProjectionKind,
   VALID_CONE_SECTOR_COUNTS,
 } from "./ui/shell-state.js";
+import {
+  createViewportRuntime,
+  type ViewportRuntime,
+} from "./ui/viewport-runtime.js";
 import {
   createBrowserWorkerDatasetClient,
   createDatasetController,
@@ -42,6 +47,7 @@ let datasetClient: ReturnType<typeof createBrowserWorkerDatasetClient> | null =
 let datasetController: ReturnType<typeof createDatasetController> | null = null;
 let queryWorker: Worker | null = null;
 let queryController: ReturnType<typeof createQueryController> | null = null;
+let viewportRuntime: ViewportRuntime | null = null;
 
 function ensureQueryWorker() {
   if (!queryWorker) {
@@ -82,6 +88,7 @@ function ensureQueryWorker() {
 async function runDatasetLoad(
   datasetLabel: string,
   csvFiles: readonly CsvSourceInput[],
+  geojson: unknown | null = null,
 ): Promise<void> {
   if (!datasetController) {
     datasetWorker = new Worker(
@@ -94,6 +101,7 @@ async function runDatasetLoad(
       onClearScene() {
         store.selectCity(null);
         queryResults.value = [];
+        viewportRuntime?.clear();
       },
       onProgress(phase) {
         if (phase === "validate") store.setLoadPhase("validating");
@@ -144,6 +152,21 @@ async function runDatasetLoad(
       year: ui.controls.year,
       limit: 50,
     });
+
+    if (viewportRef.value) {
+      if (!viewportRuntime) {
+        viewportRuntime = createViewportRuntime(
+          viewportRef.value,
+          ui.selectedRenderer,
+          ui.selectedProfile,
+        );
+      } else {
+        viewportRuntime.setRenderer(ui.selectedRenderer);
+        viewportRuntime.setProfile(ui.selectedProfile);
+      }
+      viewportRuntime.setDataset(prepared, geojson);
+      viewportRuntime.renderControls(ui.controls);
+    }
   } catch (caught) {
     const err = caught as Partial<CoreError> | undefined;
     const items: CsvDiagnosticItem[] =
@@ -221,7 +244,20 @@ async function onLoadDataset(): Promise<void> {
     }
     csvFiles.push({ name, content: await res.text() });
   }
-  await runDatasetLoad(ds, csvFiles);
+
+  let geojson: unknown | null = null;
+  const geoName = (filesByDataset.value[ds] ?? []).find((f) =>
+    f.toLowerCase().endsWith(".geojson"),
+  );
+  if (geoName) {
+    const geoUrl = `${base}datasets/raw/${encodeURIComponent(ds)}/${encodeURIComponent(geoName)}`;
+    const geoRes = await fetch(geoUrl);
+    if (geoRes.ok) {
+      geojson = await geoRes.json();
+    }
+  }
+
+  await runDatasetLoad(ds, csvFiles, geojson);
 }
 
 async function onCsvFilesSelected(event: Event): Promise<void> {
@@ -267,11 +303,41 @@ function toggleLayer(
   });
 }
 
+function onFocusCamera(): void {
+  store.focusSelectedCity();
+  if (ui.selectedCityCode !== null) {
+    viewportRuntime?.focusCity(ui.selectedCityCode);
+  }
+}
+
+watch(
+  () => ui.controls,
+  () => {
+    viewportRuntime?.renderControls(ui.controls);
+  },
+  { deep: true },
+);
+
+watch(
+  () => ui.selectedRenderer,
+  (next) => {
+    viewportRuntime?.setRenderer(next);
+  },
+);
+
+watch(
+  () => ui.selectedProfile,
+  (next) => {
+    viewportRuntime?.setProfile(next);
+  },
+);
+
 onMounted(() => {
   void loadDatasetsManifest();
 });
 
 onUnmounted(() => {
+  viewportRuntime?.dispose();
   queryController?.dispose();
   queryWorker?.terminate();
   datasetClient?.dispose();
@@ -413,7 +479,7 @@ onUnmounted(() => {
             type="button"
             data-testid="focus-camera-btn"
             :disabled="ui.selectedCityCode === null"
-            @click="store.focusSelectedCity()"
+            @click="onFocusCamera()"
           >
             Focus Camera
           </button>
@@ -448,8 +514,9 @@ onUnmounted(() => {
               })
             "
           >
-            <option value="globe">Globe</option>
-            <option value="equirectangular">Equirectangular</option>
+            <option v-for="p in PROJECTION_IDS" :key="p" :value="p">
+              {{ p }}
+            </option>
           </select>
         </label>
 
@@ -465,8 +532,9 @@ onUnmounted(() => {
               })
             "
           >
-            <option value="globe">Globe</option>
-            <option value="equirectangular">Equirectangular</option>
+            <option v-for="p in PROJECTION_IDS" :key="p" :value="p">
+              {{ p }}
+            </option>
           </select>
         </label>
 

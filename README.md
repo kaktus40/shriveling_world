@@ -34,6 +34,8 @@ Checks:
 npm run check            # typecheck + Biome lint + Vitest
 npm test
 npm run test:coverage    # 100% threshold on src/contracts once L1 lands
+npm run test:e2e         # Playwright Chromium E2E suite
+npm run bench:browser    # Real browser B1/B2/B3 benchmarks (BENCH_BROWSER=chromium|firefox)
 npm run build            # prepare datasets + static Vite build
 ```
 

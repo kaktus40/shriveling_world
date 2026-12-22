@@ -6,6 +6,7 @@
  */
 
 import type { ProjectionConfig } from "../../../contracts/index.js";
+import { blendEcefPoint } from "../../../geometry/projections.js";
 import { EARTH_RADIUS_METERS } from "../static-city-matrices/generator.js";
 
 /** Input payload for `projectConeVertices`. */
@@ -25,37 +26,7 @@ export interface ConeProjectionResult {
   readonly coneVertices: Float32Array;
 }
 
-function projectPoint(
-  x: number,
-  y: number,
-  z: number,
-  kind: string,
-  R: number,
-): [number, number, number] {
-  if (kind === "equirectangular") {
-    const r = Math.hypot(x, y, z) || R;
-    const lon = Math.atan2(y, x);
-    const lat = Math.asin(Math.max(-1, Math.min(1, z / r)));
-    return [R * lon, R * lat, r - R];
-  }
-  return [x, y, z];
-}
-
-function blendProjected(
-  x: number,
-  y: number,
-  z: number,
-  projection: ProjectionConfig,
-  R: number,
-): [number, number, number] {
-  const t = Math.max(0, Math.min(1, projection.percent / 100));
-  const [sx, sy, sz] = projectPoint(x, y, z, projection.start, R);
-  if (t <= 0 || projection.start === projection.end) {
-    return [sx, sy, sz];
-  }
-  const [ex, ey, ez] = projectPoint(x, y, z, projection.end, R);
-  return [sx + (ex - sx) * t, sy + (ey - sy) * t, sz + (ez - sz) * t];
-}
+const blendProjected = blendEcefPoint;
 
 /**
  * Projects city apexes and `coneFinalEcef` rim points into `coneVertices`

@@ -173,6 +173,8 @@ npm run typecheck
 npm run lint
 npm test
 npm run test:coverage
+npm run test:e2e
+npm run bench:browser    # Real browser B1/B2/B3 benchmarks (BENCH_BROWSER=chromium|firefox)
 npm run build            # prepare:datasets + vite build
 npm run build:pages      # VITE_BASE_PATH=/<repo>/ npm run build:pages
 npm run prepare:datasets
