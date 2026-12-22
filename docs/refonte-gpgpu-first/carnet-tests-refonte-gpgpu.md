@@ -106,12 +106,12 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 | REQ-ORCH-001 | I | T-REQ-ORCH-001-I01 | N/A | Profile bound at creation; profile change creates new orchestrator | distinct instance | PASS |
 | REQ-ORCH-002 | U | T-REQ-ORCH-002-U01 | manifest fixtures | Manifest/DAG validation rejects cycles, missing inputs, and bidirectional producer/consumer format/storage mismatches | expected error | PASS |
 | REQ-ORCH-003 | U | T-REQ-ORCH-003-U01 | manifest fixtures | Named resources/bindings resolved by orchestrator | consistent handles | PASS |
-| REQ-ORCH-004 | U | T-REQ-ORCH-004-U02 | manifest fixtures | Minimal dirty subgraph replay in topological order | expected generator set | NOT RUN |
-| REQ-ORCH-005 | U | T-REQ-ORCH-005-U02 | clock stub | 10-frame coalescing + single in-flight GPU replay gate (`onSubmittedWorkDone`/`fenceSync`), latest params win | 1 replay / burst, no overlap | NOT RUN |
+| REQ-ORCH-004 | U | T-REQ-ORCH-004-U02 | manifest fixtures | Minimal dirty subgraph replay in topological order | expected generator set | PASS |
+| REQ-ORCH-005 | U | T-REQ-ORCH-005-U02 | clock stub | 10-frame coalescing + single in-flight GPU replay gate (`onSubmittedWorkDone`/`fenceSync`), latest params win | 1 replay / burst, no overlap | PASS |
 | REQ-ORCH-006 | I | T-REQ-ORCH-006-I01 | DS-PARITY-20 | Query worker 250 ms debounce, stale suppression | 0 stale result | NOT RUN |
-| REQ-ORCH-007 | U | T-REQ-ORCH-007-U02 | fake generators | Atomic publication; staging discarded on mid-replay failure | no partial state | NOT RUN |
-| REQ-ORCH-008 | U | T-REQ-ORCH-008-U02 | fake generators | Only changed handles swapped; unchanged identity preserved | single publication | NOT RUN |
-| REQ-ORCH-009 | U | T-REQ-ORCH-009-U02 | fake generators | View-only interactions trigger no scientific replay | 0 generator runs | NOT RUN |
+| REQ-ORCH-007 | U | T-REQ-ORCH-007-U02 | fake generators | Atomic publication; staging discarded on mid-replay failure | no partial state | PASS |
+| REQ-ORCH-008 | U | T-REQ-ORCH-008-U02 | fake generators | Only changed handles swapped; unchanged identity preserved | single publication | PASS |
+| REQ-ORCH-009 | U | T-REQ-ORCH-009-U02 | fake generators | View-only interactions trigger no scientific replay | 0 generator runs | PASS |
 | REQ-ORCH-010 | U | T-REQ-ORCH-010-U01 | generator folder fixtures | Discover/validate `manifest.json` files and build DAG at session creation | expected DAG / `MANIFEST_INVALID` | PASS |
 | REQ-ORCH-011 | U | T-REQ-ORCH-011-U01 | fake generator folders | Instantiate + init in DAG order before any run; init failure disposes reverse | recorded order / no partial session | PASS |
 | REQ-ORCH-012 | U | T-REQ-ORCH-012-U01 | generator folder fixtures | `production` source-to-sink check; `test`/`debug` explicit list (folder/relative URL), no isolated >2, timing excl. readback, `logger` | mode rules enforced | PASS |
@@ -197,4 +197,4 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 |---|---|---|---|---|---|
 | 2026-12-22 | reset to L0 | N/A | N/A | N/A | Source code and tests removed; implementation restarts on generator package architecture |
 | 2026-12-22 | pending approval | ENV-NODE-ORACLE | `tests/core/contracts.test.ts` + 75 `it.todo` | PASS | `L1-CONTRACTS`: 7/7 passed, 75 `it.todo`, 100% coverage (Stmts/Branch/Funcs/Lines) on `src/contracts/` |
-| 2026-12-22 | pending approval | ENV-NODE-ORACLE | `tests/orchestrator/*.test.ts` | PASS | `L2-CORE-SESSION`: 20/20 passed (`manifest-discovery`, `profile`, `resource-registry`, `orchestrator`), 75 `it.todo`, 84.06% overall coverage (100% on `src/contracts/`) |
+| 2026-12-22 | pending approval | ENV-NODE-ORACLE | `tests/orchestrator/replay.test.ts` | PASS | `L3-REPLAY`: 25/25 passed (incl. 5 replay tests), 75 `it.todo`, 84.77% overall coverage (91.3% on `replay.ts`) |

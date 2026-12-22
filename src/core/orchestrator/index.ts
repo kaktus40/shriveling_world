@@ -25,6 +25,11 @@ import {
 import { CoreOrchestrator } from "./orchestrator.js";
 import { ResourceRegistry } from "./resource-registry.js";
 
+export {
+  computeDirtySubgraph,
+  executeReplaySubgraph,
+  ReplayScheduler,
+} from "./replay.js";
 export { ResourceRegistry } from "./resource-registry.js";
 
 /** Options for configuring `createShrivelingCore`. */
@@ -123,6 +128,7 @@ export function createShrivelingCore(
         registry,
         gpuFramework,
         generators: initialized,
+        dag,
       });
     },
   };

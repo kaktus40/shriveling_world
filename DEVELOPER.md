@@ -1,12 +1,13 @@
 # Developer guide
 
-## Status (`L2-CORE-SESSION` complete)
+## Status (`L3-REPLAY` complete)
 
 The repository is restarting on the generator package architecture:
 
 - **`L1-CONTRACTS` (complete)**: `src/contracts/` defines the pure TypeScript and Valibot contract surface (`constants.ts`, `errors.ts`, `events.ts`, `manifest.ts`, `session.ts`, `index.ts`) with 100% test coverage in `tests/core/contracts.test.ts` and atomic `it.todo` placeholders for every `REQ-*` across `tests/core|data|orchestrator|gpu|ui/*.test.ts`.
 - **`L2-CORE-SESSION` (complete)**: `src/core/orchestrator/` implements `createShrivelingCore`, `manifest.json` folder discovery, bidirectional DAG validation, `ResourceRegistry`, `gpuFramework` binding reservation, and `CoreOrchestrator` (`init` in DAG order, reverse `dispose` on failure or teardown), verified by `tests/orchestrator/*.test.ts`.
-- Next lot: `L3-REPLAY` (10-frame coalescing, single in-flight GPU replay gate, minimal dirty-subgraph execution, atomic publication).
+- **`L3-REPLAY` (complete)**: `src/core/orchestrator/replay.ts` implements `computeDirtySubgraph`, `executeReplaySubgraph` (staged atomic publication with rollback on error), and `ReplayScheduler` (10-frame coalescing + single in-flight GPU replay gate), wired into `CoreOrchestrator` with view-only isolation (`tests/orchestrator/replay.test.ts`).
+- Next lot: `L4-CSV` (canonical CSV parsing, dialect detection, and file/line/column/value diagnostics).
 
 ### `src/core/orchestrator/` (zero-prerequisite overview)
 
@@ -15,6 +16,7 @@ The repository is restarting on the generator package architecture:
 3. [`src/core/orchestrator/resource-registry.ts`](src/core/orchestrator/resource-registry.ts): tracks named resources, increments handle versions atomically on `publish()`, and releases payloads by `DataScope`.
 4. [`src/core/orchestrator/gpu-framework-stub.ts`](src/core/orchestrator/gpu-framework-stub.ts): reserves the per-orchestrator `gpuFramework` binding point (replaced by full WebGPU/WebGL2 backends in `L17`/`L18`).
 5. [`src/core/orchestrator/orchestrator.ts`](src/core/orchestrator/orchestrator.ts) & [`src/core/orchestrator/index.ts`](src/core/orchestrator/index.ts): `createShrivelingCore().createOrchestrator()` runs `init(context)` in DAG order (rolling back via reverse `dispose()` if any `init` fails) and supports multiple independent orchestrator instances on one page.
+6. [`src/core/orchestrator/replay.ts`](src/core/orchestrator/replay.ts): `computeDirtySubgraph()` finds the minimal topologically ordered dirty subgraph, `executeReplaySubgraph()` stages outputs and publishes them atomically only if all dirty generators succeed, and `ReplayScheduler` coalesces changes over 10 frames with a single in-flight replay gate.
 
 ### `src/contracts/` (zero-prerequisite overview)
 

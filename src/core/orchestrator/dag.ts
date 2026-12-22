@@ -63,6 +63,7 @@ function areCompatible(producer: ResourceRef, consumer: ResourceRef): boolean {
 export interface ValidatedDag {
   readonly orderedIds: readonly string[];
   readonly manifestsById: ReadonlyMap<string, GeneratorManifest>;
+  readonly producerByResource: ReadonlyMap<string, string>;
   readonly resources: readonly ResourceRef[];
 }
 
@@ -231,9 +232,15 @@ export function buildAndValidateDag(
     throw manifestError("Dependency cycle detected in generator DAG");
   }
 
+  const producerIds = new Map<string, string>();
+  for (const [resName, entry] of producerByResource.entries()) {
+    producerIds.set(resName, entry.generatorId);
+  }
+
   return {
     orderedIds,
     manifestsById,
+    producerByResource: producerIds,
     resources: allResources,
   };
 }

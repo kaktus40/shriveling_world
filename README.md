@@ -11,8 +11,8 @@ rendering adapters, and WebGPU/WebGL2 are compute profiles.
 - Specifications and test notebooks are aligned on the generator package
   architecture (`manifest.json` + uniform `index.ts` entry point + shaders for
   GPU/hybrid kinds, `gpuFramework`, and split geometry/projection stages).
-- **`L1-CONTRACTS` & `L2-CORE-SESSION` are complete**: `src/contracts/` (100% coverage), `src/core/orchestrator/` (manifest discovery, bidirectional DAG validation, `ResourceRegistry`, `ShrivelingCore.createOrchestrator`, reverse `dispose`), and `tests/orchestrator/*.test.ts` are in place.
-- Next lot: `L3-REPLAY`.
+- **`L1-CONTRACTS`, `L2-CORE-SESSION`, and `L3-REPLAY` are complete**: `src/contracts/` (100% coverage), `src/core/orchestrator/` (manifest discovery, bidirectional DAG validation, `ResourceRegistry`, `ShrivelingCore.createOrchestrator`, 10-frame coalescing `ReplayScheduler`, single in-flight gate, staged atomic publication), and `tests/orchestrator/*.test.ts` are in place.
+- Next lot: `L4-CSV`.
 
 ## Canonical documentation
 

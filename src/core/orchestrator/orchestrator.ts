@@ -22,6 +22,8 @@ import type {
   PublishedState,
   SceneParameters,
 } from "../../contracts/index.js";
+import type { ValidatedDag } from "./dag.js";
+import { executeReplaySubgraph, ReplayScheduler } from "./replay.js";
 import type { ResourceRegistry } from "./resource-registry.js";
 
 /**
@@ -33,6 +35,9 @@ export class CoreOrchestrator implements Orchestrator {
   private readonly registry: ResourceRegistry;
   private readonly gpuFramework: GpuFrameworkService;
   private readonly generators: readonly Generator[];
+  private readonly generatorMap: ReadonlyMap<string, Generator>;
+  private readonly dag?: ValidatedDag;
+  private readonly scheduler: ReplayScheduler;
   private readonly listeners = new Set<CoreEventListener>();
 
   private activeYear: number | null = null;
@@ -49,12 +54,50 @@ export class CoreOrchestrator implements Orchestrator {
     registry: ResourceRegistry;
     gpuFramework: GpuFrameworkService;
     generators: readonly Generator[];
+    dag?: ValidatedDag;
   }) {
     this.profile = options.profile;
     this.mode = options.mode;
     this.registry = options.registry;
     this.gpuFramework = options.gpuFramework;
     this.generators = options.generators;
+    this.dag = options.dag;
+    this.generatorMap = new Map(
+      options.generators.map((g) => [g.manifest.id, g] as const),
+    );
+    this.scheduler = new ReplayScheduler({
+      coalesceFrames: 10,
+      onReplay: async (triggers) => {
+        if (!this.dag) {
+          return;
+        }
+        this.emit({ type: "replay", status: "running" });
+        try {
+          const result = await executeReplaySubgraph({
+            dag: this.dag,
+            generators: this.generatorMap,
+            registry: this.registry,
+            dirtyTriggers: triggers,
+          });
+          this.emit({
+            type: "replay",
+            status: "settled",
+            executedGenerators: result.executedGenerators,
+          });
+        } catch (error) {
+          this.emit({
+            type: "error",
+            error: {
+              code: "RUNTIME_FAILURE",
+              message: `Replay failed: ${(error as Error).message}`,
+              fatal: false,
+              phase: "replay",
+            },
+          });
+          throw error;
+        }
+      },
+    });
   }
 
   private emit(event: CoreEvent): void {
@@ -85,8 +128,19 @@ export class CoreOrchestrator implements Orchestrator {
   }
 
   updateModelParams(params: Partial<ModelParameters>): void {
+    const dirty: string[] = [];
     if (typeof params.year === "number") {
       this.activeYear = params.year;
+      dirty.push("year");
+    }
+    for (const key of Object.keys(params)) {
+      if (key !== "year") {
+        dirty.push(key);
+      }
+    }
+    if (dirty.length > 0) {
+      this.scheduler.markDirty(dirty);
+      this.emit({ type: "replay", status: "scheduled" });
     }
   }
 
@@ -96,6 +150,8 @@ export class CoreOrchestrator implements Orchestrator {
 
   setActiveYear(year: number): void {
     this.activeYear = year;
+    this.scheduler.markDirty(["year"]);
+    this.emit({ type: "replay", status: "scheduled" });
   }
 
   setProjection(projection: Partial<ProjectionConfig>): void {
@@ -103,6 +159,13 @@ export class CoreOrchestrator implements Orchestrator {
       ...this.projection,
       ...projection,
     };
+    this.scheduler.markDirty(["projection"]);
+    this.emit({ type: "replay", status: "scheduled" });
+  }
+
+  /** Advances the replay scheduler by one render frame. */
+  async tickFrame(): Promise<void> {
+    await this.scheduler.tickFrame();
   }
 
   selectCity(cityIndex: CityIndex | null): void {
