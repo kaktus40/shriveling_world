@@ -87,7 +87,7 @@ Every generator lot below creates one folder per generator under
 - [x] L24-PARITY — CPU/WebGL2/WebGPU parity campaign on the 20-city dataset (relevant intermediates and final outputs).
 - [x] L25-PERF — 5000-city performance campaign (WebGPU/WebGL2, 10 years, warmup, 5 runs, JSON output).
 - [x] L26-VISUAL — Manual visual notebook executed and recorded.
-- [ ] L27-DOCS — README/DEVELOPER/specs/notebooks coherent; no references to removed legacy paths.
+- [x] L27-DOCS — README/DEVELOPER/specs/notebooks coherent; no references to removed legacy paths.
 
 ## TDD exit criteria per lot
 
