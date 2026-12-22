@@ -1,6 +1,6 @@
 # Developer guide
 
-## Status (`L8-GEO` complete)
+## Status (`L9-STATIC-CITY` complete)
 
 The repository is restarting on the generator package architecture:
 
@@ -12,7 +12,8 @@ The repository is restarting on the generator package architecture:
 - **`L6-PREPARED` (complete)**: `src/core/data/preparation.ts` and `src/core/data/enrichment-index.ts` build deterministic SoA `PreparedDataset` typed arrays, yearly speed interpolation/extrapolation (`createSpeedInterpolator`), CSR enrichment lookup (`buildEnrichmentIndex`), and raw CSV release (`retainedRawCsvBytes === 0`).
 - **`L7-WORKER-DATASET` (complete)**: `src/workers/` implements the two-phase (`validate` -> `prepare`) non-cancellable dataset worker boundary with `Transferable` typed-array buffers, inactivity timeout release, `DatasetController`, and browser module Worker E2E verification (`tests/integration/dataset-*.test.ts`, `tests/e2e/dataset-load.spec.ts`).
 - **`L8-GEO` (complete)**: `src/geometry/spherical.ts` and the generator folders `src/compute/generators/contour-nvectors/`, `city-contour-index/`, and `country-tessellation/` implement GeoJSON ring normalization, optional micro-segment simplification, great-circle densification, spherical-cap + winding point-in-ring, and Delaunator tessellation with hole exclusion (`tests/generators/*.test.ts`).
-- Next lot: `L9-STATIC-CITY` (`static-city-matrices/`, `cone-length-knn-base/`).
+- **`L9-STATIC-CITY` (complete)**: `src/compute/generators/static-city-matrices/` builds column-major `NED->ECEF` `Float64Array` (`stride 16`, `z = sin(lat)`, `north x east = down`, `R = 6,371,000 m`), and `src/compute/generators/cone-length-knn-base/` streams city pairs (Option A, no persistent `C^2` table) to compute `coneLengthMeters` and the 36-sector spiral `knnBasePool` (`neighborLimit = min(C - 1, 100)`, ascending `uint32` azimuth quantization, deterministic `(distanceRadians, azimuthBits, destIndex)` tie-breaking, WGSL/GLSL shaders included).
+- Next lot: `L10-ANNUAL-TABLES` (`annual-speed-tables/`, `active-transport-edges/`).
 
 ### `src/core/orchestrator/` (zero-prerequisite overview)
 

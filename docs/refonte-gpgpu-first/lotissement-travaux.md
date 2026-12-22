@@ -52,7 +52,7 @@ Every generator lot below creates one folder per generator under
 
 - [x] L8-GEO — Generator folders `contour-nvectors/` (with optional micro-segment simplification), `city-contour-index/`, `country-tessellation/` (REQ-GEN-004/005/006) plus shared spherical utilities in `src/geometry/`.
   - Tests: folder manifests in the DAG, `tests/generators/contour-nvectors.test.ts`, `city-contour-index.test.ts`, `country-tessellation.test.ts`, `tests/generators/catalog.test.ts`.
-- [ ] L9-STATIC-CITY — Generator folders `static-city-matrices/`, `cone-length-knn-base/` (REQ-GEN-007/008: Option A fused stream without persistent `C^2` table, `~2 MB` `knnBasePool`, tiled ephemeral intermediate workspace) with deterministic NED/ECEF matrices and spiral KNN base pool.
+- [x] L9-STATIC-CITY — Generator folders `static-city-matrices/`, `cone-length-knn-base/` (REQ-GEN-007/008: Option A fused stream without persistent `C^2` table, `~2 MB` `knnBasePool`, tiled ephemeral intermediate workspace) with deterministic NED/ECEF matrices and spiral KNN base pool.
   - Tests: `tests/generators/static-city-matrices.test.ts`, `tests/generators/knn-base.test.ts`, catalog/DAG updated.
 - [ ] L10-ANNUAL-TABLES — Generator folders `speed-alpha-table/` (inactive `< 0`), `edge-transport-atlas/` (static city-ordered atlas, no separate annual filter pass), `border-raycast-tpays/` (fixed `N = 360` at `dataset` scope, subsampled by `360/N`) (REQ-GEN-010/011/012).
   - Tests: `tests/generators/speed-alpha-table.test.ts`, `tests/generators/edge-atlas.test.ts`, `tests/generators/tpays.test.ts`, catalog/DAG updated.

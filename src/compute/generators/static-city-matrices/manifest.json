@@ -1,0 +1,48 @@
+{
+  "id": "static-city-matrices",
+  "version": "1.0.0",
+  "kind": "cpu",
+  "ownerModule": "src/compute/generators/static-city-matrices/index.ts",
+  "inputs": [
+    {
+      "name": "cityLonLatRadians",
+      "type": "Float32Array",
+      "scope": "dataset",
+      "lifetime": "persistent",
+      "location": "cpu",
+      "optional": true,
+      "publish": false
+    }
+  ],
+  "outputs": [
+    {
+      "name": "cityNedToEcef",
+      "type": "Float64Array",
+      "scope": "dataset",
+      "lifetime": "persistent",
+      "location": "shared",
+      "optional": false,
+      "publish": false
+    }
+  ],
+  "dependencies": [],
+  "bindings": [],
+  "scopes": ["dataset"],
+  "sizePolicy": {
+    "mode": "derived",
+    "owner": "orchestrator",
+    "maxElementsFormula": "cityCount * 16"
+  },
+  "numeric": {
+    "units": "unit axes, ECEF meters",
+    "precision": "f64",
+    "tolerance": 1e-6
+  },
+  "triggers": ["dataset", "earthRadius"],
+  "validation": [
+    {
+      "kind": "finite",
+      "target": "cityNedToEcef"
+    }
+  ]
+}

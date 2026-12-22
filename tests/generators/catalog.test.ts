@@ -25,4 +25,17 @@ describe("REQ-GEN-004..006 & REQ-GEN-024: generator folder catalog & DAG", () =>
     expect(orch.profile).toBe("webgpu");
     await orch.dispose();
   });
+
+  it("discovers, validates, and initializes L9-STATIC-CITY generator folders in DAG order", async () => {
+    const core = createShrivelingCore();
+    const orch = await core.createOrchestrator({
+      sceneContext: { renderer: "babylon", scene: {} },
+      profile: "webgpu",
+      mode: "test",
+      generators: ["cone-length-knn-base", "static-city-matrices"],
+    });
+
+    expect(orch.profile).toBe("webgpu");
+    await orch.dispose();
+  });
 });

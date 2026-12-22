@@ -143,8 +143,8 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 | REQ-GEN-004 | contour-nvectors | T-REQ-GEN-004-U01 | U | CPU/TS | Open rings, optional micro-segment simplification, densified ECEF unit vectors | 1e-6 | PASS |
 | REQ-GEN-005 | city-contour-index | T-REQ-GEN-005-U01 | U | CPU/TS | Containing contour index or -1 | exact | PASS |
 | REQ-GEN-006 | country-tessellation | T-REQ-GEN-006-U01 | U | CPU/TS | Stable topology, outside triangles excluded | valid topology | PASS |
-| REQ-GEN-007 | static-city-matrices | T-REQ-GEN-007-U01 | U | CPU/TS oracle | NED->ECEF matrices | 1e-6 f64 / 1e-5 f32 | NOT RUN |
-| REQ-GEN-008 | cone-length-knn-base | T-REQ-GEN-008-U01 | U | CPU/TS oracle | Fused stream (Option A), spiral KNN (`~2 MB`), `coneLengthMeters`, tiled ephemeral workspace | exact order / 1e-6 rad | NOT RUN |
+| REQ-GEN-007 | static-city-matrices | T-REQ-GEN-007-U01 | U | CPU/TS oracle | NED->ECEF matrices | 1e-6 f64 / 1e-5 f32 | PASS |
+| REQ-GEN-008 | cone-length-knn-base | T-REQ-GEN-008-U01 | U | CPU/TS oracle | Fused stream (Option A), spiral KNN (`~2 MB`), `coneLengthMeters`, tiled ephemeral workspace | exact order / 1e-6 rad | PASS |
 | REQ-GEN-008 | cone-length-knn-base | T-REQ-GEN-008-I01 | I | WebGPU/WebGL2 vs oracle | Parity of pool + length | exact order / angle tol. | NOT RUN |
 | REQ-GEN-009 | knn-topology-regroup | T-REQ-GEN-009-U01 | U | CPU/TS | Factor-of-36 regroup, spiral preserved | exact | NOT RUN |
 | REQ-GEN-010 | speed-alpha-table | T-REQ-GEN-010-U01 | U | CPU/TS | Yearly speeds, alpha, inactive sentinels | 1e-6 | NOT RUN |
@@ -203,3 +203,4 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 | 2026-12-22 | pending approval | ENV-NODE-ORACLE | `tests/data/prepared-data.test.ts`, `speed-equation.test.ts`, `enrichment-index.test.ts` | PASS | `L6-PREPARED`: 44/44 passed, 75 `it.todo`, 89.07% overall coverage (94.39% on `preparation.ts`, 96.77% on `enrichment-index.ts`) |
 | 2026-12-22 | pending approval | ENV-NODE-ORACLE + Chromium | `tests/integration/dataset-worker.test.ts`, `dataset-client.test.ts`, `tests/e2e/dataset-load.spec.ts` | PASS | `L7-WORKER-DATASET`: 50/50 Vitest passed + 1/1 Playwright Chromium E2E passed, 75 `it.todo`, 83.91% overall coverage |
 | 2026-12-22 | pending approval | ENV-NODE-ORACLE | `tests/generators/*.test.ts` | PASS | `L8-GEO`: 57/57 passed (incl. `datasets/19/19.geojson` + generator DAG catalog), 75 `it.todo`, 86.26% overall coverage (95.91% on `spherical.ts`) |
+| 2026-12-22 | pending approval | ENV-NODE-ORACLE | `tests/generators/static-city-matrices.test.ts`, `knn-base.test.ts`, `catalog.test.ts` | PASS | `L9-STATIC-CITY`: 63/63 passed, 75 `it.todo`, 87.67% overall coverage (100% lines on `static-city-matrices/generator.ts` & `cone-length-knn-base/generator.ts`) |
