@@ -40,8 +40,13 @@ function manifest(): GeneratorManifest {
       { name: "csvFiles", access: "read", format: "utf8", location: "cpu" },
     ],
     scopes: ["dataset"],
-    sizePolicy: { kind: "dynamic", owner: "orchestrator" },
-    numeric: { units: "none", precision: "exact" },
+    sizePolicy: { kind: "dynamic", owner: "orchestrator", maxBounds: {} },
+    numeric: {
+      units: "none",
+      precision: "exact",
+      toleranceClass: "exact",
+      tieBreak: ["manifest-order"],
+    },
     triggers: ["dataset.source"],
     validation: ["non-empty"],
   };

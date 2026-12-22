@@ -9,11 +9,11 @@ rendering adapters, and WebGPU/WebGL2 are compute profiles.
 
 - Legacy implementation and tests were removed intentionally. Tooling was kept.
 - Specifications and test notebooks are complete; TDD L1 contracts
-  (`src/contracts/`), L2/L3 orchestrator (`src/core/orchestrator/`), and L4 CSV
-  ingestion (`src/core/data/`) are implemented with 60 passing tests and 59
-  REQ-traceable `it.todo` placeholders.
-- Structural/referential validation, normalization, scientific generators, GPU
-  (L5) Structural/referential validation, normalization, scientific generators, GPU backends, scene adapters, and UI are not yet implemented.
+  (`src/contracts/`), L2/L3 orchestrator (`src/core/orchestrator/`), L4 CSV
+  ingestion and L5 strict validation (`src/core/data/`) are implemented with 61
+  passing tests and 58 REQ-traceable `it.todo` placeholders.
+- Normalization (`preparedData`), scientific generators, GPU backends, scene
+  adapters, and UI are not yet implemented.
 
 ## Canonical documentation
 

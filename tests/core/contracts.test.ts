@@ -49,10 +49,20 @@ function validManifest() {
       { name: "csvFiles", access: "read", format: "utf8", location: "cpu" },
     ],
     scopes: ["dataset"],
-    sizePolicy: { kind: "dynamic", owner: "orchestrator" },
-    numeric: { units: "none", precision: "exact" },
+    sizePolicy: {
+      kind: "dynamic",
+      owner: "orchestrator",
+      maxBounds: {},
+    },
+    numeric: {
+      units: "none",
+      precision: "exact",
+      toleranceClass: "exact",
+      tieBreak: ["manifest-order"],
+    },
     triggers: ["dataset.source"],
     validation: ["non-empty"],
+    debug: { readback: true },
   };
 }
 
@@ -91,6 +101,29 @@ describe("REQ-ORCH-002 manifest schema validation", () => {
     expect(resourceLocationSchema.options).toContain("gpu");
     expect(isGeneratorManifest({ ...validManifest(), outputs: [] })).toBe(true);
     expect(isGeneratorManifest({ ...validManifest(), inputs: [{}] })).toBe(
+      false,
+    );
+  });
+
+  it("T-REQ-ORCH-002-U05 requires sizePolicy bounds, numeric tolerance/tie-break and accepts optional debug", () => {
+    const base = validManifest();
+    expect(isGeneratorManifest({ ...base, debug: { readback: false } })).toBe(
+      true,
+    );
+    expect(isGeneratorManifest({ ...base, debug: undefined })).toBe(true);
+    expect(
+      isGeneratorManifest({
+        ...base,
+        sizePolicy: { kind: "dynamic", owner: "orchestrator" },
+      }),
+    ).toBe(false);
+    expect(
+      isGeneratorManifest({
+        ...base,
+        numeric: { units: "m", precision: "f32" },
+      }),
+    ).toBe(false);
+    expect(isGeneratorManifest({ ...base, debug: { timingLabels: [1] } })).toBe(
       false,
     );
   });

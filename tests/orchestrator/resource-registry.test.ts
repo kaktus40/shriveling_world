@@ -36,8 +36,13 @@ function manifest(): GeneratorManifest {
       { name: "a_out", access: "write", format: "f32", location: "gpu" },
     ],
     scopes: ["dataset"],
-    sizePolicy: { kind: "derived", owner: "orchestrator" },
-    numeric: { units: "m", precision: "f32" },
+    sizePolicy: { kind: "derived", owner: "orchestrator", maxBounds: {} },
+    numeric: {
+      units: "m",
+      precision: "f32",
+      toleranceClass: "1e-5",
+      tieBreak: ["cityIndex"],
+    },
     triggers: ["dataset.source"],
     validation: ["finite"],
   };

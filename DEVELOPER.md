@@ -6,10 +6,11 @@ Legacy implementation and tests were removed intentionally. The TDD scaffold
 now includes framework-independent contracts (`src/contracts/`), the L2/L3
 orchestrator (`src/core/orchestrator/`: profile-bound creation, DAG validation,
 named resource registry, 10-frame coalescing, minimal dirty-subgraph replay,
-atomic publication without memory snapshots), and L4 CSV ingestion
-(`src/core/data/`: dialect/header detection, file/line/column/value diagnostics,
-no silent row dropping). `tests/` contains atomic REQ-traceable placeholders
-for the remaining lots.
+atomic publication without memory snapshots), and L4 CSV ingestion + L5 strict
+validation (`src/core/data/`: dialect/header detection, file/line/column/value
+diagnostics, no silent row dropping, cityCode uniqueness and referential
+checks). `tests/` contains atomic REQ-traceable placeholders for the remaining
+lots.
 
 ## Target architecture and module boundaries
 

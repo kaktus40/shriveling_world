@@ -40,6 +40,28 @@ export const bindingSchema = v.object({
   location: resourceLocationSchema,
 });
 
+export const sizePolicySchema = v.object({
+  kind: v.picklist(["fixedMax", "dynamic", "derived"]),
+  owner: v.pipe(v.string(), v.minLength(1)),
+  maxBounds: v.object({
+    maxItems: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0))),
+    maxBytes: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0))),
+  }),
+});
+
+export const numericSchema = v.object({
+  units: v.pipe(v.string(), v.minLength(1)),
+  precision: v.pipe(v.string(), v.minLength(1)),
+  toleranceClass: v.pipe(v.string(), v.minLength(1)),
+  tieBreak: v.array(v.pipe(v.string(), v.minLength(1))),
+});
+
+export const debugSchema = v.object({
+  readback: v.optional(v.boolean()),
+  timingLabels: v.optional(v.array(v.pipe(v.string(), v.minLength(1)))),
+  metrics: v.optional(v.array(v.pipe(v.string(), v.minLength(1)))),
+});
+
 export const generatorManifestSchema = v.object({
   id: v.pipe(v.string(), v.minLength(1)),
   version: v.pipe(v.string(), v.minLength(1)),
@@ -50,16 +72,11 @@ export const generatorManifestSchema = v.object({
   dependencies: v.array(v.pipe(v.string(), v.minLength(1))),
   bindings: v.array(bindingSchema),
   scopes: v.array(resourceScopeSchema),
-  sizePolicy: v.object({
-    kind: v.picklist(["fixedMax", "dynamic", "derived"]),
-    owner: v.pipe(v.string(), v.minLength(1)),
-  }),
-  numeric: v.object({
-    units: v.pipe(v.string(), v.minLength(1)),
-    precision: v.pipe(v.string(), v.minLength(1)),
-  }),
+  sizePolicy: sizePolicySchema,
+  numeric: numericSchema,
   triggers: v.array(v.pipe(v.string(), v.minLength(1))),
   validation: v.array(v.pipe(v.string(), v.minLength(1))),
+  debug: v.optional(debugSchema),
 });
 
 export type ResourceRef = v.InferOutput<typeof resourceRefSchema>;

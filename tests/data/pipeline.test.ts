@@ -6,12 +6,6 @@
 import { describe, it } from "vitest";
 
 describe("pipeline.test (L1 RED scaffold)", () => {
-  describe("REQ-DATA-005", () => {
-    it.todo(
-      "T-REQ-DATA-005-U01 cityCode uniqueness and references are validated",
-    );
-  });
-
   describe("REQ-DATA-006", () => {
     it.todo("T-REQ-DATA-006-U01 preparedData normalization is deterministic");
   });

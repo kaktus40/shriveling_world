@@ -191,4 +191,4 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 
 | Date | Commit | Environment | Test IDs | Result | Notes |
 |---|---|---|---|---|---|
-| TBD | TBD | TBD | TBD | NOT RUN | L1 contracts + L2/L3 orchestrator + L4 CSV parser; 49 tests pass, 59 REQ placeholders pending |
+| TBD | TBD | TBD | TBD | NOT RUN | L1 contracts + L2/L3 orchestrator + L4 CSV parser + L5 validation; 61 tests pass, 58 REQ placeholders pending |

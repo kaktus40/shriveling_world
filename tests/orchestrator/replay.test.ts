@@ -42,8 +42,13 @@ function gen(
     dependencies: [],
     bindings: [],
     scopes: ["dataset"],
-    sizePolicy: { kind: "derived", owner: "orchestrator" },
-    numeric: { units: "m", precision: "f32" },
+    sizePolicy: { kind: "derived", owner: "orchestrator", maxBounds: {} },
+    numeric: {
+      units: "m",
+      precision: "f32",
+      toleranceClass: "1e-5",
+      tieBreak: ["cityIndex"],
+    },
     triggers: ["dataset.source"],
     validation: ["finite"],
   };
@@ -53,8 +58,9 @@ interface FakeOptions {
   onRun?: (context: GeneratorContext) => void;
   onInit?: (context: GeneratorContext) => void;
   onDispose?: () => void;
-  output?: Record<string, unknown>;
+  output?: Record<string, unknown> | (() => Record<string, unknown>);
   failOnce?: boolean;
+  failWhen?: () => boolean;
 }
 
 function fakeGenerator(options: FakeOptions = {}): Generator {
@@ -67,11 +73,18 @@ function fakeGenerator(options: FakeOptions = {}): Generator {
     },
     run() {
       options.onRun?.(context as GeneratorContext);
+      if (options.failWhen?.()) {
+        throw new Error("forced generator failure");
+      }
       if (options.failOnce && !failed) {
         failed = true;
         throw new Error("forced generator failure");
       }
-      for (const [name, handle] of Object.entries(options.output ?? {})) {
+      const output =
+        typeof options.output === "function"
+          ? options.output()
+          : options.output;
+      for (const [name, handle] of Object.entries(output ?? {})) {
         (context as GeneratorContext).emitOutput(name, handle);
       }
     },
@@ -152,29 +165,45 @@ describe("REQ-ORCH-005 10-frame coalescing", () => {
 
 describe("REQ-ORCH-007 atomic publication on failure", () => {
   it("T-REQ-ORCH-007-U02 discards staging and preserves previous outputs on mid-replay failure", async () => {
-    const first = { handle: "a1" as never };
-    const { orch } = chainOrchestrator({ outputs: { a_out: first } });
-    const ok = await orch.scheduleReplay("dataset.source", ["root"]);
-    expect(ok.published).toBe(true);
-    expect(orch.resources.published.get("a_out")).toBe(first);
-
-    const bad = new Orchestrator({
+    const h1 = { handle: "a1" as never };
+    const h2 = { handle: "a2" as never };
+    const b1 = { handle: "b1" as never };
+    let outputA: Record<string, unknown> = { a_out: h1 };
+    let failB = false;
+    const orch = new Orchestrator({
       profile: "webgpu",
       manifests: [
         gen("a", ["root"], ["a_out"]),
         gen("b", ["a_out"], ["b_out"]),
       ],
       generators: new Map([
-        ["a", fakeGenerator({ output: { a_out: { handle: "a2" as never } } })],
-        ["b", fakeGenerator({ failOnce: true })],
+        ["a", fakeGenerator({ output: () => outputA })],
+        [
+          "b",
+          fakeGenerator({
+            output: () => ({ b_out: b1 }),
+            failWhen: () => failB,
+          }),
+        ],
       ]),
     });
-    const failed = await bad.scheduleReplay("dataset.source", ["root"]);
+    const ok = await orch.scheduleReplay("dataset.source", ["root"]);
+    expect(ok.published).toBe(true);
+    expect(orch.resources.published.get("a_out")).toBe(h1);
+    expect(orch.resources.published.get("b_out")).toBe(b1);
+    const publicationBefore = orch.resources.publicationId;
+
+    outputA = { a_out: h2 };
+    failB = true;
+    const failed = await orch.scheduleReplay("year", ["root"]);
     expect(failed.published).toBe(false);
-    expect(bad.lastError?.code).toBe("RUNTIME_FAILURE");
-    expect(bad.resources.published.size).toBe(0);
+    expect(failed.executed).toEqual([]);
+    expect(failed.publicationId).toBe(publicationBefore);
+    expect(orch.lastError?.code).toBe("RUNTIME_FAILURE");
+    expect(orch.resources.publicationId).toBe(publicationBefore);
+    expect(orch.resources.published.get("a_out")).toBe(h1);
+    expect(orch.resources.published.get("b_out")).toBe(b1);
     orch.dispose();
-    bad.dispose();
   });
 });
 

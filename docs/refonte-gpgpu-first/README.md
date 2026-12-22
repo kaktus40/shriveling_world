@@ -22,4 +22,4 @@ This folder contains the rebuild documentation for the GPGPU-first Shriveling Wo
 
 - Legacy source code and tests were removed to restart from a clean slate (tooling kept).
 - Merged/obsolete docs were removed from this folder; Git history remains available if recovery/comparison is needed.
-- TDD L1 contract scaffold is in place (`src/contracts/`, `tests/`); implementation of subsequent lots is pending.
+- L1 contracts, L2/L3 orchestrator, L4 CSV ingestion, and L5 strict validation are in place (`src/contracts/`, `src/core/`, `tests/`). Implementation of subsequent lots (L6+) is pending.
