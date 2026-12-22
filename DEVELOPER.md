@@ -139,6 +139,7 @@ flowchart LR
 - No global memory snapshot copies: published output references/handles are
   switched atomically; read-only facades query compact prepared structures
   (e.g. `city.transportNet(year)`).
+- `src/scene/` (`adapter.ts`, `zero-copy.ts`, `babylon/index.ts`, `three/index.ts`) consumes published `countries`, `cones`, and `curves` outputs only, performs ECEF `(x, y, z)` -> Y-up `(x, z, -y)` conversion at the renderer boundary via `ecefToSceneCoords()`, attaches picking metadata, and never performs scientific calculations.
 - Zero-copy GPU-to-renderer sharing (`src/scene/zero-copy.ts`, `REQ-GPU-004`) is probed per `(renderer, profile)`:
   - `babylon` + `webgpu`: zero-copy when `GPUDevice` is shared; staged fallback otherwise.
   - `babylon` + `webgl2` & `three` + `webgl2`: zero-copy when `WebGL2RenderingContext` is shared; staged fallback otherwise.

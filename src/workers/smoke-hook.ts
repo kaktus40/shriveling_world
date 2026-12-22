@@ -4,8 +4,10 @@
  * module Worker `dataset.worker.ts` for Playwright E2E verification.
  */
 
+import { NullEngine } from "@babylonjs/core/Engines/nullEngine.js";
 import { ThinEngine } from "@babylonjs/core/Engines/thinEngine.js";
-import { WebGLRenderer } from "three";
+import { Scene as BabylonScene } from "@babylonjs/core/scene.js";
+import { Scene as ThreeScene, WebGLRenderer } from "three";
 import {
   buildSyntheticIrregularConeScenario,
   compareConeIntersections,
@@ -42,6 +44,8 @@ import { createWebGl2Framework } from "../compute/gpuFramework/webgl2/index.js";
 import { createWebGpuFramework } from "../compute/gpuFramework/webgpu/index.js";
 import type { GeneratorManifest } from "../contracts/index.js";
 import { buildContourNVectors } from "../geometry/spherical.js";
+import { createBabylonSceneAdapter } from "../scene/babylon/index.js";
+import { createThreeSceneAdapter } from "../scene/three/index.js";
 import { createZeroCopyShareHandle } from "../scene/zero-copy.js";
 import {
   createBrowserWorkerDatasetClient,
@@ -800,6 +804,59 @@ export function installDatasetSmokeHook(): void {
       threeCrossApiFallbackMode: threeCrossApiHandle.mode,
       webgpuSupported,
       babylonWebgpuMode,
+    };
+  };
+  (
+    window as unknown as {
+      __swSceneAdaptersSmoke: () => Promise<{
+        threeGroups: string[];
+        threeCountryKind?: string;
+        babylonGroups: string[];
+        babylonCountryKind?: string;
+      }>;
+    }
+  ).__swSceneAdaptersSmoke = async () => {
+    const payload = {
+      countries: {
+        vertices: new Float32Array([10, 20, 30, 40, 50, 60, 70, 80, 90]),
+        indices: new Uint32Array([0, 1, 2]),
+        uvs: new Float32Array([0, 0, 1, 0, 0, 1]),
+      },
+      cones: {
+        vertices: new Float32Array([1, 2, 3, 4, 5, 6, 7, 8, 9]),
+        indices: new Uint32Array([0, 1, 2]),
+        uvs: new Float32Array([0, 0, 1, 0, 0, 1]),
+      },
+      curves: {
+        vertices: new Float32Array([0, 0, 0, 100, 200, 300]),
+        indices: new Uint32Array([0, 1]),
+      },
+    };
+
+    const threeScene = new ThreeScene();
+    const threeAdapter = createThreeSceneAdapter(threeScene);
+    threeAdapter.resetScene();
+    const threeSummary = threeAdapter.applyPublishedOutputs(payload);
+    const threeCountryKind =
+      threeAdapter.getPickingMetadata("sw-countries")?.kind;
+    threeAdapter.dispose();
+
+    const engine = new NullEngine();
+    const babylonScene = new BabylonScene(engine);
+    const babylonAdapter = createBabylonSceneAdapter(babylonScene);
+    babylonAdapter.resetScene();
+    const babylonSummary = babylonAdapter.applyPublishedOutputs(payload);
+    const babylonCountryKind =
+      babylonAdapter.getPickingMetadata("sw-countries")?.kind;
+    babylonAdapter.dispose();
+    babylonScene.dispose();
+    engine.dispose();
+
+    return {
+      threeGroups: [...threeSummary.appliedGroups],
+      threeCountryKind,
+      babylonGroups: [...babylonSummary.appliedGroups],
+      babylonCountryKind,
     };
   };
   (
