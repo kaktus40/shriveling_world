@@ -14,7 +14,6 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["tests/**/*.test.ts"],
-    passWithNoTests: true,
     coverage: {
       provider: "v8",
       reporter: ["text", "html", "json-summary"],
@@ -24,8 +23,8 @@ export default defineConfig({
         "src/core/**/*.ts",
         "src/geometry/**/*.ts",
         "src/compute/**/*.ts",
-        "src/workers/dataset-worker.ts",
-        "src/workers/dataset-client.ts",
+        "src/scene/**/*.ts",
+        "src/workers/**/*.ts",
       ],
       thresholds: {
         "src/contracts/**/*.ts": {

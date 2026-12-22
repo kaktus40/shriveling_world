@@ -15,7 +15,7 @@ This folder contains the rebuild documentation for the GPGPU-first Shriveling Wo
 - General spec first, then detailed numbered spec, then tests, then implementation.
 - The general spec is the source of truth for scope, model formulas, invariants, and architectural boundaries.
 - Generator manifests must follow the contract elements defined by the general spec; full per-generator contracts are defined in the detailed spec.
-- Generators are self-contained folders (`manifest.json`/`yaml`/`toml` + uniform `index.ts` entry point + shaders for GPU/hybrid); `ShrivelingCore` creation reads all manifests to build the DAG, then calls `init(context)` in DAG order before any `run()` (general spec sections 7.5–7.6).
+- Generators are self-contained folders (`manifest.json` + uniform `index.ts` entry point + shaders for GPU/hybrid); `ShrivelingCore` creation reads all manifests to build the DAG, then calls `init(context)` in DAG order before any `run()` (general spec sections 7.5–7.6).
 - WebGPU and WebGL2 may use different implementation paths but must satisfy the same contract and equivalent outputs within documented tolerances.
 - No memory snapshot copies for UI consistency; the orchestrator publishes updated outputs atomically when a replay completes.
 

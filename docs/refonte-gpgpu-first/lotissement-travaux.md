@@ -21,21 +21,21 @@ Every implementation lot below is unchecked and will be rebuilt in order.
 
 ## Phase 1 — Core contracts, generator packages, and session
 
-- [ ] L1-CONTRACTS — TypeScript contracts (`src/contracts/`: session API, typed events/errors, stable IDs/opaque handles, Valibot manifest schema for folder manifests) + real contract tests in `tests/core/contracts.test.ts` (100% coverage on `src/contracts`), plus one atomic `it.todo` per REQ across `tests/core|data|orchestrator|gpu|ui`.
-  - Manifest contract covers folder-based generators: per-folder manifest file (`manifest.json`, `manifest.yaml`/`.yml`, or `manifest.toml`), uniform `index.ts` entry point, and shader placement for `gpu`/`hybrid` kinds.
+- [x] L1-CONTRACTS — TypeScript contracts (`src/contracts/`: `createOrchestrator`/`loadDataset` API, multi-instance config, execution modes `production`/`test`/`debug`, typed events/errors, stable IDs/opaque handles, Valibot manifest schema for folder manifests with bidirectional I/O declarations) + real contract tests in `tests/core/contracts.test.ts` (100% coverage on `src/contracts`), plus one atomic `it.todo` per REQ across `tests/core|data|orchestrator|gpu|ui`.
+  - Manifest contract covers folder-based generators: per-folder `manifest.json` file, uniform `index.ts` entry point, and shader placement for `gpu`/`hybrid` kinds.
   - Next: turn each `it.todo` into a failing assertion (RED) immediately before implementing its lot, then GREEN.
-- [ ] L2-CORE-SESSION — `ShrivelingCore` session and orchestrator skeleton with generator folder discovery.
-  - Discovery: scan generator folders under `src/compute/generators/`, read one manifest per folder in priority order (`manifest.json`, `manifest.yaml`/`.yml`, `manifest.toml`), validate with Valibot, reject multiple manifests or invalid manifests with `MANIFEST_INVALID` and no partial session.
+- [x] L2-CORE-SESSION — `ShrivelingCore` (`createOrchestrator` + separate `loadDataset`, multi-instance support, scene reset/lights/textures hook) and orchestrator skeleton with generator folder discovery.
+  - Discovery & modes: in `production`, scan all folders under `src/compute/generators/` and enforce source-to-sink DAG coverage; in `test`/`debug`, accept explicit generator list (folder or relative URL) and verify no isolated generator when > 2; read `manifest.json` from each folder, validate with Valibot + bidirectional producer/consumer format/storage cross-check, reject missing or invalid manifests with `MANIFEST_INVALID` and no partial session.
   - DAG: build deterministic topological order (lexicographic ID tie-break), validate cycles/missing dependencies/type mismatches/duplicate producers.
-  - Lifecycle: instantiate each generator from its folder `index.ts` entry point; call `init(context)` in DAG order before any `run()` to prepare shared context; on `init` failure dispose initialized generators in reverse order and fail creation; dispose in reverse initialization order.
-  - Core services: profile bound at creation (new orchestrator on profile change), named resource registry with atomic handle publication, `GpuCompute` binding point reserved, minimal dirty-subgraph planning.
-  - Tests: `tests/orchestrator/manifest-discovery.test.ts` (JSON/YAML/TOML fixture folders, invalid/multiple manifests, DAG errors, init order, init-failure reverse dispose), `tests/orchestrator/profile.test.ts`, `tests/orchestrator/resource-registry.test.ts`, `tests/orchestrator/orchestrator.test.ts` (REQ-ORCH-001/002/003/010/011, REQ-GEN-024 GREEN).
-- [ ] L3-REPLAY — 10-frame coalescing (`ReplayScheduler`), minimal dirty-subgraph execution (`executeReplaySubgraph`) via `init(context)`/`run()`/`dispose()`, staged atomic output publication on success (staging discarded on failure), no memory snapshot copy, view-only interaction isolation.
+  - Lifecycle: instantiate each generator from its folder `index.ts` entry point; call `init(context)` in DAG order (passing `gpuFramework`, `mode`, and `logger` in `debug`) before any `run()` to prepare shared context; on `init` failure dispose initialized generators in reverse order and fail creation; dispose in reverse initialization order; `test` mode returns timing excluding readback.
+  - Core services: profile bound at creation (new orchestrator on profile change), named resource registry with atomic handle publication, `gpuFramework` binding point reserved, minimal dirty-subgraph planning.
+  - Tests: `tests/orchestrator/manifest-discovery.test.ts` (`manifest.json` fixture folders, missing/invalid manifests, bidirectional mismatch, `production` source-to-sink, `test`/`debug` relative URLs & `logger`, DAG errors, init order, init-failure reverse dispose), `tests/orchestrator/profile.test.ts`, `tests/orchestrator/resource-registry.test.ts`, `tests/orchestrator/orchestrator.test.ts` (REQ-CORE-001/002, REQ-ORCH-001/002/003/010/011/012, REQ-GEN-024 GREEN).
+- [ ] L3-REPLAY — 10-frame coalescing (`ReplayScheduler`) + single in-flight GPU replay gate (`onSubmittedWorkDone`/`fenceSync`), minimal dirty-subgraph execution (`executeReplaySubgraph`) via `init(context)`/`run()`/`dispose()`, staged atomic output publication on success (staging discarded on failure), no memory snapshot copy, view-only interaction isolation.
   - Tests: `tests/orchestrator/replay.test.ts` (REQ-ORCH-004/005/007/008/009 GREEN).
 
 ## Phase 2 — Data (tests first)
 
-- [ ] L4-CSV — Canonical CSV parsing (`src/core/data/`: Papa Parse, dialect detection with explicit override, header checks, file/line/column/value diagnostics, no silent row dropping/coercion, dataset required/optional file classification).
+- [ ] L4-CSV — Canonical CSV parsing (`src/core/data/`: Papa Parse, dialect detection with explicit override, header checks, file/line/column/value diagnostics, no silent row dropping/coercion, dataset required/optional file classification: `radius` optional in `cities.csv`, unique case-insensitive `road` terrestrial=1, empty `eYearEnd`=open, optional enrichment CSVs requiring only `cityCode`).
   - Tests: `tests/data/csv-parse.test.ts` (REQ-DATA-001/002/003/004 GREEN, including real `datasets/19` bundle smoke test).
 - [ ] L5-VALIDATION — Strict structural/referential dataset validation, no silent coercion, cityCode uniqueness and network/speed/enrichment reference checks.
   - Tests: `tests/data/validation.test.ts` (REQ-DATA-005/003/006/007 GREEN).
@@ -50,29 +50,29 @@ Every generator lot below creates one folder per generator under
 `src/compute/generators/<generator-id>/` with its manifest file, uniform
 `index.ts` entry point, implementation code, and shaders when applicable.
 
-- [ ] L8-GEO — Generator folders `contour-nvectors/`, `city-contour-index/`, `country-tessellation/` (REQ-GEN-004/005/006) plus shared spherical utilities in `src/geometry/`.
+- [ ] L8-GEO — Generator folders `contour-nvectors/` (with optional micro-segment simplification), `city-contour-index/`, `country-tessellation/` (REQ-GEN-004/005/006) plus shared spherical utilities in `src/geometry/`.
   - Tests: folder manifests in the DAG, `tests/generators/contour-nvectors.test.ts`, `city-contour-index.test.ts`, `country-tessellation.test.ts`, `tests/generators/catalog.test.ts`.
-- [ ] L9-STATIC-CITY — Generator folders `static-city-matrices/`, `cone-length-knn-base/` (REQ-GEN-007/008) with deterministic NED/ECEF matrices and spiral KNN base pool.
+- [ ] L9-STATIC-CITY — Generator folders `static-city-matrices/`, `cone-length-knn-base/` (REQ-GEN-007/008: Option A fused stream without persistent `C^2` table, `~2 MB` `knnBasePool`, tiled ephemeral intermediate workspace) with deterministic NED/ECEF matrices and spiral KNN base pool.
   - Tests: `tests/generators/static-city-matrices.test.ts`, `tests/generators/knn-base.test.ts`, catalog/DAG updated.
-- [ ] L10-ANNUAL-TABLES — Generator folders `speed-alpha-table/`, `edge-transport-atlas/`, `border-raycast-tpays/` (REQ-GEN-010/011/012).
+- [ ] L10-ANNUAL-TABLES — Generator folders `speed-alpha-table/` (inactive `< 0`), `edge-transport-atlas/` (static city-ordered atlas, no separate annual filter pass), `border-raycast-tpays/` (fixed `N = 360` at `dataset` scope, subsampled by `360/N`) (REQ-GEN-010/011/012).
   - Tests: `tests/generators/speed-alpha-table.test.ts`, `tests/generators/edge-atlas.test.ts`, `tests/generators/tpays.test.ts`, catalog/DAG updated.
 
 ## Phase 4 — Cones (exhaustive first, then O7)
 
-- [ ] L11-CONE-BASE — Generator folders `cone-topology/`, `raw-cones/`, `final-cone-geometry/` (REQ-GEN-013/014/017) with manifests, entry points, shader files for GPU/hybrid kinds, restriction modes, and VI rule.
+- [ ] L11-CONE-BASE — Generator folders `knn-topology-regroup/` (REQ-GEN-009), `cone-topology/` (REQ-GEN-013), `raw-cones/` (REQ-GEN-014, circular scan on static atlas), `cone-geometry/` + `cone-projection/` (REQ-GEN-017 split ECEF/UV vs projection-only) with manifests, entry points, shader files for GPU/hybrid kinds, restriction modes, and `VI` rule.
 - [ ] L12-CONE-EXHAUSTIVE — Generator folder `cone-intersections-exhaustive/` (REQ-GEN-015, correctness/benchmark reference).
 - [ ] L13-CONE-O7 — Generator folder `cone-intersections-o7/` (REQ-GEN-016, direct face addressing + adjacent faces), same contract as exhaustive.
 - [ ] L14-CONE-PARITY-BENCH — Exhaustive vs O7 benchmark harness (WebGPU/WebGL2, 20 then 5000 cities), documented decision.
 
 ## Phase 5 — Curves and countries
 
-- [ ] L15-CURVES — Generator folders `curve-base-controls/`, `curve-height-precompute/`, `curve-topology/`, `annual-curve-geometry/` (REQ-GEN-018..021).
-- [ ] L16-COUNTRIES — Generator folder `country-extrusion-projection/` (REQ-GEN-022).
+- [ ] L15-CURVES — Generator folders `curve-base-controls/`, `curve-height-precompute/` (5-pt Gauss-Legendre + 50-iter secant `10 m` tol), `curve-topology/` (Bernstein weights + polyline/ribbon/tube topology), `curve-geometry/` + `curve-projection/` (REQ-GEN-018..021 split ECEF vs projection-only).
+- [ ] L16-COUNTRIES — Generator folders `country-extrusion/` + `country-projection/` (REQ-GEN-022 split extrusion vs projection-only).
 
 ## Phase 6 — GPU runtime / profiles / rendering
 
-- [ ] L17-WEBGPU — WebGPU backend (`GpuCompute`, GPU resources, shader loading from generator folders, compute dispatch, published handles, timings where available).
-- [ ] L18-WEBGL2 — WebGL2 backend (transform feedback / render-to-texture as selected per generator, shader loading from generator folders), same contract.
+- [ ] L17-WEBGPU — WebGPU backend (`gpuFramework`, pre-allocated `BindGroup`s/uniforms with 0 allocs in `run()`, contiguous `city-major` ray layout with 64-thread workgroups, shader loading from generator folders, compute dispatch, published handles, timings excluding readback in `test`).
+- [ ] L18-WEBGL2 — WebGL2 backend (transform feedback / render-to-texture as selected per generator, tiled/texture strategy for `cone-length-knn-base` to avoid register spilling, pre-allocated VAOs/uniforms, shader loading from generator folders), same contract.
 - [ ] L19-ZERO-COPY — Test zero-copy Babylon/Three sharing per profile; document fallback when unsupported.
 - [ ] L20-SCENE-ADAPTERS — Babylon.js and Three.js adapters (consume published outputs only, picking metadata, no scientific computation).
 

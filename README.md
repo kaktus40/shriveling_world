@@ -8,15 +8,11 @@ rendering adapters, and WebGPU/WebGL2 are compute profiles.
 ## Current status
 
 - Legacy implementation and tests were removed intentionally. Tooling was kept.
-- On 2026-12-22, the partial source code and tests from L1–L10 were also
-  removed to restart directly on the generator package architecture. Only
-  documentation and tooling remain (`src/` and `tests/` are empty).
-- Specifications and test notebooks are updated: generators are folders with
-  a manifest file, a uniform `index.ts` entry point, and shaders for GPU/hybrid
-  kinds. `ShrivelingCore` creation reads all manifests to build the DAG, then
-  calls `init(context)` in DAG order before any `run()`.
-- Implementation restarts at `L1-CONTRACTS` in the work breakdown. All
-  implementation lots are currently unchecked.
+- Specifications and test notebooks are aligned on the generator package
+  architecture (`manifest.json` + uniform `index.ts` entry point + shaders for
+  GPU/hybrid kinds, `gpuFramework`, and split geometry/projection stages).
+- **`L1-CONTRACTS` & `L2-CORE-SESSION` are complete**: `src/contracts/` (100% coverage), `src/core/orchestrator/` (manifest discovery, bidirectional DAG validation, `ResourceRegistry`, `ShrivelingCore.createOrchestrator`, reverse `dispose`), and `tests/orchestrator/*.test.ts` are in place.
+- Next lot: `L3-REPLAY`.
 
 ## Canonical documentation
 

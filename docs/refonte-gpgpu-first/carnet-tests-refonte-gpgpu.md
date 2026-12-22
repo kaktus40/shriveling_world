@@ -86,13 +86,13 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 | REQ-SYS-003 | I | T-REQ-SYS-003-I01 | DS-PARITY-20 | Adapters consume published outputs only | 0 domain computations | NOT RUN |
 | REQ-SYS-004 | B | T-REQ-SYS-004-B01 | DS-PARITY-20 / DS-PERF-5000 | Dirty-to-coherent-display measured | < 100 ms target | NOT RUN |
 | REQ-SYS-005 | I | T-REQ-SYS-005-I01 | N/A | Lot cannot be checked without tests/docs/checks | process verified | NOT RUN |
-| REQ-CORE-001 | I | T-REQ-CORE-001-I01 | N/A | `createSession/dispose` clean | 0 active resources after dispose | NOT RUN |
-| REQ-CORE-002 | I | T-REQ-CORE-002-I01 | DS-PARITY-20 | `loadDataset/replaceDataset` publish expected states | functional | NOT RUN |
+| REQ-CORE-001 | I | T-REQ-CORE-001-I01 | N/A | `createOrchestrator/dispose` clean + multi-instance on one page (reset lights/textures, no cross-talk) | 0 active resources after dispose | PASS |
+| REQ-CORE-002 | I | T-REQ-CORE-002-I01 | DS-PARITY-20 | `loadDataset/replaceDataset` publish expected states without recreating GPU context/shaders | functional | NOT RUN |
 | REQ-CORE-003 | U | T-REQ-CORE-003-U01 | FX-CSV-VALID | Params/year/projection validation | strict validation | NOT RUN |
 | REQ-CORE-004 | I | T-REQ-CORE-004-I01 | DS-PARITY-20 | select/focus/search/inspection consistent | stable IDs | NOT RUN |
 | REQ-CORE-005 | U | T-REQ-CORE-005-U01 | N/A | Typed ordered events | order/payload match | NOT RUN |
 | REQ-CORE-006 | U | T-REQ-CORE-006-U01 | N/A | Read-only getters/facades on compact data; no mutable buffers or global snapshot | API type/contract | NOT RUN |
-| REQ-DATA-001 | U | T-REQ-DATA-001-U02 | manifest fixtures | Required CSVs + optional GeoJSON/enrichments classified | valid schema | NOT RUN |
+| REQ-DATA-001 | U | T-REQ-DATA-001-U02 | manifest fixtures | Required CSVs (optional `radius`, unique `road` terrestrial=1, empty `eYearEnd`=open) + optional GeoJSON/enrichments (`cityCode` only) | valid schema | NOT RUN |
 | REQ-DATA-002 | U | T-REQ-DATA-002-U02 | CSV error fixtures | Structural error reports file/line/column/value | exact | NOT RUN |
 | REQ-DATA-003 | U | T-REQ-DATA-003-U02 | CSV fixtures | No silent structural coercion or row drop | 0 invalid rows accepted | NOT RUN |
 | REQ-DATA-004 | U | T-REQ-DATA-004-U03 | ambiguous CSV fixture | Ambiguous dialect blocks load + asks for explicit config | DATASET_AMBIGUOUS_DIALECT | NOT RUN |
@@ -103,17 +103,18 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 | REQ-DATA-009 | I | T-REQ-DATA-009-I01 | FX-CSV-INVALID | Validation failure keeps old; prep failure leaves no partial scene | functional | NOT RUN |
 | REQ-DATA-010 | U | T-REQ-DATA-010-U01 | N/A | No cancel API | contract | NOT RUN |
 | REQ-DATA-011 | U | T-REQ-DATA-011-U01 | DS-PARITY-20 | Raw CSV text released after successful preparation | memory hook | NOT RUN |
-| REQ-ORCH-001 | I | T-REQ-ORCH-001-I01 | N/A | Profile bound at creation; profile change creates new orchestrator | distinct instance | NOT RUN |
-| REQ-ORCH-002 | U | T-REQ-ORCH-002-U01 | manifest fixtures | Manifest/DAG validation rejects cycles/missing inputs/type mismatch | expected error | NOT RUN |
-| REQ-ORCH-003 | U | T-REQ-ORCH-003-U01 | manifest fixtures | Named resources/bindings resolved by orchestrator | consistent handles | NOT RUN |
+| REQ-ORCH-001 | I | T-REQ-ORCH-001-I01 | N/A | Profile bound at creation; profile change creates new orchestrator | distinct instance | PASS |
+| REQ-ORCH-002 | U | T-REQ-ORCH-002-U01 | manifest fixtures | Manifest/DAG validation rejects cycles, missing inputs, and bidirectional producer/consumer format/storage mismatches | expected error | PASS |
+| REQ-ORCH-003 | U | T-REQ-ORCH-003-U01 | manifest fixtures | Named resources/bindings resolved by orchestrator | consistent handles | PASS |
 | REQ-ORCH-004 | U | T-REQ-ORCH-004-U02 | manifest fixtures | Minimal dirty subgraph replay in topological order | expected generator set | NOT RUN |
-| REQ-ORCH-005 | U | T-REQ-ORCH-005-U02 | clock stub | 10-frame coalescing, latest params win | 1 replay / burst | NOT RUN |
+| REQ-ORCH-005 | U | T-REQ-ORCH-005-U02 | clock stub | 10-frame coalescing + single in-flight GPU replay gate (`onSubmittedWorkDone`/`fenceSync`), latest params win | 1 replay / burst, no overlap | NOT RUN |
 | REQ-ORCH-006 | I | T-REQ-ORCH-006-I01 | DS-PARITY-20 | Query worker 250 ms debounce, stale suppression | 0 stale result | NOT RUN |
 | REQ-ORCH-007 | U | T-REQ-ORCH-007-U02 | fake generators | Atomic publication; staging discarded on mid-replay failure | no partial state | NOT RUN |
 | REQ-ORCH-008 | U | T-REQ-ORCH-008-U02 | fake generators | Only changed handles swapped; unchanged identity preserved | single publication | NOT RUN |
 | REQ-ORCH-009 | U | T-REQ-ORCH-009-U02 | fake generators | View-only interactions trigger no scientific replay | 0 generator runs | NOT RUN |
-| REQ-ORCH-010 | U | T-REQ-ORCH-010-U01 | generator folder fixtures | Discover/validate manifests (JSON/YAML/TOML) and build DAG at session creation | expected DAG / `MANIFEST_INVALID` | NOT RUN |
-| REQ-ORCH-011 | U | T-REQ-ORCH-011-U01 | fake generator folders | Instantiate + init in DAG order before any run; init failure disposes reverse | recorded order / no partial session | NOT RUN |
+| REQ-ORCH-010 | U | T-REQ-ORCH-010-U01 | generator folder fixtures | Discover/validate `manifest.json` files and build DAG at session creation | expected DAG / `MANIFEST_INVALID` | PASS |
+| REQ-ORCH-011 | U | T-REQ-ORCH-011-U01 | fake generator folders | Instantiate + init in DAG order before any run; init failure disposes reverse | recorded order / no partial session | PASS |
+| REQ-ORCH-012 | U | T-REQ-ORCH-012-U01 | generator folder fixtures | `production` source-to-sink check; `test`/`debug` explicit list (folder/relative URL), no isolated >2, timing excl. readback, `logger` | mode rules enforced | PASS |
 | REQ-GPU-001 | I | T-REQ-GPU-001-I01 | DS-PARITY-20 | WebGPU and WebGL2 satisfy same generator contracts | parity by tolerance | NOT RUN |
 | REQ-GPU-002 | I | T-REQ-GPU-002-I01 | DS-PARITY-20 | No production render-data readback | instrumentation | NOT RUN |
 | REQ-GPU-003 | U | T-REQ-GPU-003-U01 | DS-PARITY-20 | Test/debug readback hooks enabled by mode | mode-gated | NOT RUN |
@@ -121,9 +122,9 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 | REQ-GPU-005 | B | T-REQ-GPU-005-B01 | DS-PERF-5000 | Invariants + current annual payload only | bounded memory | NOT RUN |
 | REQ-GPU-006 | I | T-REQ-GPU-006-I01 | DS-PARITY-20 | Release on replacement/dispose/ephemeral completion | 0 critical leak | NOT RUN |
 | REQ-GPU-007 | U | T-REQ-GPU-007-U01 | manifest fixtures | Explicit resource location/ownership | validation | NOT RUN |
-| REQ-GPU-008 | I | T-REQ-GPU-008-I01 | DS-PARITY-20 | `GpuCompute` create/cache/dispatch/dispose per profile | functional | NOT RUN |
-| REQ-GPU-009 | U | T-REQ-GPU-009-U01 | N/A | `GpuCompute` timing/readback only in test/debug | mode-gated | NOT RUN |
-| REQ-GPU-010 | I | T-REQ-GPU-010-I01 | N/A | `GpuCompute` recreated and old released on profile change | no leak | NOT RUN |
+| REQ-GPU-008 | I | T-REQ-GPU-008-I01 | DS-PARITY-20 | `gpuFramework` create/cache/dispatch/dispose per profile + pre-allocated `BindGroup`s/uniforms (0 anim allocations) | functional | NOT RUN |
+| REQ-GPU-009 | U | T-REQ-GPU-009-U01 | N/A | `gpuFramework` timing (excl. readback in `test`) and readback gated to `test`/`debug` | mode-gated | NOT RUN |
+| REQ-GPU-010 | I | T-REQ-GPU-010-I01 | N/A | `gpuFramework` recreated and old released on profile change | no leak | NOT RUN |
 | REQ-UI-001 | E | T-REQ-UI-001-E01 | N/A | Explicit dataset/profile selection and load action | no autoload | NOT RUN |
 | REQ-UI-002 | E | T-REQ-UI-002-E01 | FX-CSV-INVALID | Grouped diagnostics with file/line/column/value | visible and exact | NOT RUN |
 | REQ-UI-003 | E | T-REQ-UI-003-E01 | DS-PARITY-20 | 3D globe + layers visible after load | visual/functional | NOT RUN |
@@ -139,16 +140,16 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 | REQ-GEN-001 | csv-analysis | T-REQ-GEN-001-U01 | U | CPU/TS | Full parse + diagnostics | exact | NOT RUN |
 | REQ-GEN-002 | dataset-normalization | T-REQ-GEN-002-U01 | U | CPU/TS | Deterministic sort/normalization/dense indices | exact | NOT RUN |
 | REQ-GEN-003 | enrichment-index | T-REQ-GEN-003-U01 | U | CPU/TS | Strict `cityCode` join, no silent overwrite | exact | NOT RUN |
-| REQ-GEN-004 | contour-nvectors | T-REQ-GEN-004-U01 | U | CPU/TS | Open densified rings, ECEF unit vectors | 1e-6 | NOT RUN |
+| REQ-GEN-004 | contour-nvectors | T-REQ-GEN-004-U01 | U | CPU/TS | Open rings, optional micro-segment simplification, densified ECEF unit vectors | 1e-6 | NOT RUN |
 | REQ-GEN-005 | city-contour-index | T-REQ-GEN-005-U01 | U | CPU/TS | Containing contour index or -1 | exact | NOT RUN |
 | REQ-GEN-006 | country-tessellation | T-REQ-GEN-006-U01 | U | CPU/TS | Stable topology, outside triangles excluded | valid topology | NOT RUN |
 | REQ-GEN-007 | static-city-matrices | T-REQ-GEN-007-U01 | U | CPU/TS oracle | NED->ECEF matrices | 1e-6 f64 / 1e-5 f32 | NOT RUN |
-| REQ-GEN-008 | cone-length-knn-base | T-REQ-GEN-008-U01 | U | CPU/TS oracle | Exhaustive scan, spiral KNN, `coneLengthMeters` | exact order / 1e-6 rad | NOT RUN |
+| REQ-GEN-008 | cone-length-knn-base | T-REQ-GEN-008-U01 | U | CPU/TS oracle | Fused stream (Option A), spiral KNN (`~2 MB`), `coneLengthMeters`, tiled ephemeral workspace | exact order / 1e-6 rad | NOT RUN |
 | REQ-GEN-008 | cone-length-knn-base | T-REQ-GEN-008-I01 | I | WebGPU/WebGL2 vs oracle | Parity of pool + length | exact order / angle tol. | NOT RUN |
 | REQ-GEN-009 | knn-topology-regroup | T-REQ-GEN-009-U01 | U | CPU/TS | Factor-of-36 regroup, spiral preserved | exact | NOT RUN |
 | REQ-GEN-010 | speed-alpha-table | T-REQ-GEN-010-U01 | U | CPU/TS | Yearly speeds, alpha, inactive sentinels | 1e-6 | NOT RUN |
 | REQ-GEN-011 | edge-transport-atlas | T-REQ-GEN-011-U01 | U | CPU/TS | Compact edge/year/mode atlas | exact | NOT RUN |
-| REQ-GEN-012 | border-raycast-tpays | T-REQ-GEN-012-U01 | U | CPU/TS oracle | `tPays` + infinity, azimuth side validity | 1e-6 rad | NOT RUN |
+| REQ-GEN-012 | border-raycast-tpays | T-REQ-GEN-012-U01 | U | CPU/TS oracle | `tPays` at `N=360` (`dataset` scope) + infinity, azimuth side validity, `360/N` subsampling | 1e-6 rad | NOT RUN |
 | REQ-GEN-012 | border-raycast-tpays | T-REQ-GEN-012-I01 | I | WebGPU/WebGL2 vs oracle | Raycast parity | 1e-5 rad | NOT RUN |
 | REQ-GEN-013 | cone-topology | T-REQ-GEN-013-U01 | U | CPU/TS | Shared index/UV topology | exact | NOT RUN |
 | REQ-GEN-014 | raw-cones | T-REQ-GEN-014-U01 | U | CPU/TS oracle | Rim ECEF + alpha by ray | 1e-5 m / 1e-6 rad | NOT RUN |
@@ -157,14 +158,14 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 | REQ-GEN-016 | cone-intersections-o7 | T-REQ-GEN-016-U01 | U | CPU/TS | O7 respects exhaustive contract | contract | NOT RUN |
 | REQ-GEN-016 | cone-intersections-o7 | T-REQ-GEN-016-I01 | I | CPU/WebGPU/WebGL2 vs exhaustive | Parity including wrap/edges/ties/k/empty sectors | 1e-4 m + identical tie-break | NOT RUN |
 | REQ-GEN-016 | cone-intersections-o7 | T-REQ-GEN-016-B01 | B | WebGPU/WebGL2 | Measured gain vs exhaustive | signed report | NOT RUN |
-| REQ-GEN-017 | final-cone-geometry | T-REQ-GEN-017-U01 | U | CPU/TS oracle | Restriction raw/cones/countries/both + VI | 1e-5 m | NOT RUN |
+| REQ-GEN-017 | cone-geometry + cone-projection | T-REQ-GEN-017-U01 | U | CPU/TS oracle | Split stages: `cone-geometry` (`VI` restriction + UVs) and `cone-projection` (projection-only replay) | 1e-5 m | NOT RUN |
 | REQ-GEN-018 | curve-base-controls | T-REQ-GEN-018-U01 | U | CPU/TS | Deterministic A/B/P0_hat/Q0_hat | 1e-6 | NOT RUN |
-| REQ-GEN-019 | curve-height-precompute | T-REQ-GEN-019-U01 | U | CPU/TS oracle | `L_target` from relative speed, solve `h`, `sr<=1 => h==0` | 1e-4 length / 1e-4 h | NOT RUN |
-| REQ-GEN-020 | curve-topology | T-REQ-GEN-020-U01 | U | CPU/TS | Stable curve/tube topology | exact | NOT RUN |
-| REQ-GEN-021 | annual-curve-geometry | T-REQ-GEN-021-U01 | U | CPU/TS oracle | Active projected curves + compaction | 1e-5 m | NOT RUN |
-| REQ-GEN-022 | country-extrusion-projection | T-REQ-GEN-022-U01 | U | CPU/TS | Extrusion/projection preserving topology | 1e-5 | NOT RUN |
+| REQ-GEN-019 | curve-height-precompute | T-REQ-GEN-019-U01 | U | CPU/TS oracle | 5-pt Gauss-Legendre + 50-iter secant (`10 m` tol), `sr<=1 => h==0`, inactive `<0` | 1e-4 length / 10 m arc | NOT RUN |
+| REQ-GEN-020 | curve-topology | T-REQ-GEN-020-U01 | U | CPU/TS | Polyline/ribbon/tube topology + UVs + precomputed cubic Bernstein weights | exact | NOT RUN |
+| REQ-GEN-021 | curve-geometry + curve-projection | T-REQ-GEN-021-U01 | U | CPU/TS oracle | Split stages: `curve-geometry` (compacted ECEF) and `curve-projection` (polyline/ribbon/tube + projection-only replay) | 1e-5 m | NOT RUN |
+| REQ-GEN-022 | country-extrusion + country-projection | T-REQ-GEN-022-U01 | U | CPU/TS | Split stages: `country-extrusion` and `country-projection` (projection-only replay) | 1e-5 | NOT RUN |
 | REQ-GEN-023 | query-index-runtime | T-REQ-GEN-023-I01 | I | CPU worker | Deterministic search/inspection, no stale | functional | NOT RUN |
-| REQ-GEN-024 | generator package layout | T-REQ-GEN-024-U01 | U | Node fixture folders | One manifest + uniform `index.ts` per folder, shaders inside folder for gpu/hybrid | exact layout/validation | NOT RUN |
+| REQ-GEN-024 | generator package layout | T-REQ-GEN-024-U01 | U | Node fixture folders | One manifest + uniform `index.ts` per folder, shaders inside folder for gpu/hybrid | exact layout/validation | PASS |
 
 ## 8. Benchmarks (targets)
 
@@ -195,3 +196,5 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 | Date | Commit | Environment | Test IDs | Result | Notes |
 |---|---|---|---|---|---|
 | 2026-12-22 | reset to L0 | N/A | N/A | N/A | Source code and tests removed; implementation restarts on generator package architecture |
+| 2026-12-22 | pending approval | ENV-NODE-ORACLE | `tests/core/contracts.test.ts` + 75 `it.todo` | PASS | `L1-CONTRACTS`: 7/7 passed, 75 `it.todo`, 100% coverage (Stmts/Branch/Funcs/Lines) on `src/contracts/` |
+| 2026-12-22 | pending approval | ENV-NODE-ORACLE | `tests/orchestrator/*.test.ts` | PASS | `L2-CORE-SESSION`: 20/20 passed (`manifest-discovery`, `profile`, `resource-registry`, `orchestrator`), 75 `it.todo`, 84.06% overall coverage (100% on `src/contracts/`) |

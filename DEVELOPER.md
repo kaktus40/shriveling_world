@@ -1,11 +1,30 @@
 # Developer guide
 
-## Status (blank-slate restart)
+## Status (`L2-CORE-SESSION` complete)
 
-Source code and tests were removed intentionally on 2026-12-22 to restart on the
-generator package architecture. Only documentation and tooling remain. The new
-work breakdown starts at `L1-CONTRACTS`; every implementation lot must recreate
-its code, tests, and documentation from the specs.
+The repository is restarting on the generator package architecture:
+
+- **`L1-CONTRACTS` (complete)**: `src/contracts/` defines the pure TypeScript and Valibot contract surface (`constants.ts`, `errors.ts`, `events.ts`, `manifest.ts`, `session.ts`, `index.ts`) with 100% test coverage in `tests/core/contracts.test.ts` and atomic `it.todo` placeholders for every `REQ-*` across `tests/core|data|orchestrator|gpu|ui/*.test.ts`.
+- **`L2-CORE-SESSION` (complete)**: `src/core/orchestrator/` implements `createShrivelingCore`, `manifest.json` folder discovery, bidirectional DAG validation, `ResourceRegistry`, `gpuFramework` binding reservation, and `CoreOrchestrator` (`init` in DAG order, reverse `dispose` on failure or teardown), verified by `tests/orchestrator/*.test.ts`.
+- Next lot: `L3-REPLAY` (10-frame coalescing, single in-flight GPU replay gate, minimal dirty-subgraph execution, atomic publication).
+
+### `src/core/orchestrator/` (zero-prerequisite overview)
+
+1. [`src/core/orchestrator/manifest-loader.ts`](src/core/orchestrator/manifest-loader.ts): scans generator folders (`src/compute/generators/<id>/` in `production`, or explicit folders/relative URLs in `test`/`debug`), parses `manifest.json` with Valibot, and loads `index.ts` (verifying `manifest.id` consistency).
+2. [`src/core/orchestrator/dag.ts`](src/core/orchestrator/dag.ts): validates unique IDs/producers, checks bidirectional producer-output vs consumer-input type & location compatibility, enforces `production` source-to-sink coverage and `test`/`debug` non-isolation (`> 2` generators), and sorts topologically with lexicographic tie-breaking.
+3. [`src/core/orchestrator/resource-registry.ts`](src/core/orchestrator/resource-registry.ts): tracks named resources, increments handle versions atomically on `publish()`, and releases payloads by `DataScope`.
+4. [`src/core/orchestrator/gpu-framework-stub.ts`](src/core/orchestrator/gpu-framework-stub.ts): reserves the per-orchestrator `gpuFramework` binding point (replaced by full WebGPU/WebGL2 backends in `L17`/`L18`).
+5. [`src/core/orchestrator/orchestrator.ts`](src/core/orchestrator/orchestrator.ts) & [`src/core/orchestrator/index.ts`](src/core/orchestrator/index.ts): `createShrivelingCore().createOrchestrator()` runs `init(context)` in DAG order (rolling back via reverse `dispose()` if any `init` fails) and supports multiple independent orchestrator instances on one page.
+
+### `src/contracts/` (zero-prerequisite overview)
+
+If you are new to this codebase, start with `src/contracts/`:
+
+1. [`src/contracts/constants.ts`](src/contracts/constants.ts): canonical enums (`COMPUTE_PROFILES`, `EXECUTION_MODES`, `DATA_SCOPES`, `CORE_ERROR_CODES`) and domain invariants (`MAX_NEIGHBOR_LIMIT = 100`, `TPAYS_AZIMUTH_SAMPLE_COUNT = 360`, `isAllowedConeSectorCount` for factors of 36).
+2. [`src/contracts/errors.ts`](src/contracts/errors.ts): `CoreError`, `CsvDiagnostic` (file, line, column, value), and `isCoreError`.
+3. [`src/contracts/events.ts`](src/contracts/events.ts): discriminated union `CoreEvent` (`dataset`, `runtime`, `replay`, `selection`, `query`, `error`).
+4. [`src/contracts/manifest.ts`](src/contracts/manifest.ts): Valibot schema `generatorManifestSchema` and `parseGeneratorManifest()` validating every generator's `manifest.json` (kebab-case `id`, inputs/outputs, bindings, scope, size policy, numeric precision/units, validation rules).
+5. [`src/contracts/session.ts`](src/contracts/session.ts): `ShrivelingCore.createOrchestrator()`, `Orchestrator.loadDataset()`, `ModelParameters`, `SceneParameters`, `ProjectionConfig`, `CityQueryRequest/Result`, `CityInspection`, `GpuFrameworkService`, and `Generator` (`init`/`run`/`dispose`).
 
 ## Target architecture and module boundaries
 
@@ -18,7 +37,7 @@ src/
   workers/      dataset worker handler/client/transports, browser module Worker entry
   compute/    ordered catalogue, shared readers, and generator folders
     generators/<generator-id>/
-      manifest.json|yaml|toml  capability manifest (inputs/outputs/deps/bindings)
+      manifest.json  capability manifest (inputs/outputs/deps/bindings)
       index.ts                 uniform entry point: manifest + lifecycle factory
       generator.ts             shared/CPU implementation (when present)
       shaders/                 webgpu.wgsl / webgl2.* for gpu/hybrid generators
@@ -44,15 +63,14 @@ belongs at the adapter boundary, never inside domain generators.
 ## Generator package rules (normative)
 
 - Every generator is a folder `src/compute/generators/<generator-id>/`.
-- Each folder has exactly one manifest file, read in priority order
-  `manifest.json`, `manifest.yaml`/`.yml`, or `manifest.toml`.
+- Each folder has one `manifest.json` file.
 - The manifest is the single source of truth for inputs, outputs, dependencies,
   bindings, scopes, size policy, numeric precision/units/tolerances, triggers,
   validation, and debug hooks.
 - Every folder has the same entry point `index.ts`, exporting the manifest and
   a factory that creates a `Generator` (`init(context)`, `run()`, `dispose()`).
 - GPU and hybrid generators keep their shaders inside the folder (`shaders/`),
-  loaded only through the injected `GpuCompute` service.
+  loaded only through the injected `gpuFramework` service.
 - On `ShrivelingCore`/session creation, the core discovers all generator
   folders, validates manifests, builds the DAG, then instantiates generators
   and calls `init(context)` in DAG topological order (lexicographic ID
@@ -68,7 +86,7 @@ flowchart LR
   CSV[datasets/ CSV + GeoJSON] --> Worker[Dataset worker\nparse/validate/prepare]
   Worker --> Prepared[preparedData\ncompact + indexed]
   Prepared --> Orch[Core orchestrator\nprofile-bound DAG]
-  Orch --> GpuCompute[GpuCompute\nWebGPU or WebGL2]
+  Orch --> gpuFramework[gpuFramework\nWebGPU or WebGL2]
   Orch --> Published[Published output handles]
   Published --> Adapters[Babylon / Three adapters]
   Published --> UI[Read-only getters/facades\nsearch/select/inspect]
@@ -80,9 +98,10 @@ flowchart LR
   is explicitly enabled.
 - Dataset loading is not cancellable; failures produce explicit error states
   with no silent partial publication.
-- Profile (`webgpu` | `webgl2` | `auto`) is chosen when the orchestrator is
-  created; changing profile creates a new orchestrator and `GpuCompute`.
-- Model/scene changes coalesce for 10 frames; query worker debounces 250 ms.
+- Profile (`webgpu` | `webgl2`) is chosen when the orchestrator is
+  created; changing profile creates a new orchestrator and `gpuFramework`.
+- Model/scene changes coalesce for 10 frames (with a single in-flight GPU replay
+  gate); query worker debounces 250 ms.
 - No global memory snapshot copies: published output references/handles are
   switched atomically; read-only facades query compact prepared structures
   (e.g. `city.transportNet(year)`).

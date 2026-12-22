@@ -1,0 +1,129 @@
+/**
+ * @module src/core/orchestrator/index
+ * Public entry point for `ShrivelingCore`, orchestrator creation, manifest
+ * discovery, DAG validation, and deterministic `init(context)` lifecycle.
+ */
+
+import { resolve } from "node:path";
+import * as v from "valibot";
+import {
+  type CoreError,
+  type CreateOrchestratorConfig,
+  createOrchestratorConfigSchema,
+  type Generator,
+  type Orchestrator,
+  type SceneContext,
+  type SceneTexturesConfig,
+  type ShrivelingCore,
+} from "../../contracts/index.js";
+import { buildAndValidateDag } from "./dag.js";
+import { createGpuFrameworkService } from "./gpu-framework-stub.js";
+import {
+  discoverAndLoadGenerators,
+  type GeneratorModuleLoader,
+} from "./manifest-loader.js";
+import { CoreOrchestrator } from "./orchestrator.js";
+import { ResourceRegistry } from "./resource-registry.js";
+
+export { ResourceRegistry } from "./resource-registry.js";
+
+/** Options for configuring `createShrivelingCore`. */
+export interface ShrivelingCoreOptions {
+  readonly generatorRoot?: string;
+  readonly loadModule?: GeneratorModuleLoader;
+  readonly onScenePrepare?: (
+    sceneContext: SceneContext,
+    textures?: SceneTexturesConfig,
+  ) => Promise<void> | void;
+}
+
+/**
+ * Creates a `ShrivelingCore` factory capable of spawning isolated `Orchestrator`
+ * instances per 3D scene context and compute profile.
+ *
+ * @param options - Optional root path, module loader, and scene-prepare hook.
+ * @returns `ShrivelingCore` instance.
+ */
+export function createShrivelingCore(
+  options: ShrivelingCoreOptions = {},
+): ShrivelingCore {
+  const generatorRoot =
+    options.generatorRoot ?? resolve(process.cwd(), "src/compute/generators");
+
+  return {
+    async createOrchestrator(
+      config: CreateOrchestratorConfig,
+    ): Promise<Orchestrator> {
+      v.parse(createOrchestratorConfigSchema, config);
+      const mode = config.mode ?? "production";
+
+      const loadedModules = await discoverAndLoadGenerators(
+        generatorRoot,
+        mode,
+        config.generators,
+        options.loadModule,
+      );
+
+      const dag = buildAndValidateDag(
+        loadedModules.map((m) => m.manifest),
+        mode,
+      );
+
+      const registry = new ResourceRegistry();
+      for (const ref of dag.resources) {
+        registry.register(ref);
+      }
+
+      if (options.onScenePrepare) {
+        await options.onScenePrepare(config.sceneContext, config.textures);
+      }
+
+      const gpuFramework = createGpuFrameworkService(config.profile, mode);
+      const moduleById = new Map(
+        loadedModules.map((m) => [m.manifest.id, m] as const),
+      );
+      const initialized: Generator[] = [];
+      const logger =
+        mode === "debug" ? (config.logger ?? console.log) : undefined;
+
+      try {
+        for (const id of dag.orderedIds) {
+          const mod = moduleById.get(id);
+          if (!mod) {
+            continue;
+          }
+          const instance = mod.createGenerator();
+          await instance.init({
+            profile: config.profile,
+            mode,
+            manifest: mod.manifest,
+            gpuFramework,
+            logger,
+            getResource: (name) => registry.resolve(name),
+          });
+          initialized.push(instance);
+        }
+      } catch (error) {
+        for (let i = initialized.length - 1; i >= 0; i -= 1) {
+          await initialized[i].dispose();
+        }
+        gpuFramework.dispose();
+        const runtimeError: CoreError = {
+          code: "RUNTIME_FAILURE",
+          message: `Generator init failed: ${(error as Error).message}`,
+          fatal: true,
+          phase: "init",
+        };
+        throw runtimeError;
+      }
+
+      return new CoreOrchestrator({
+        profile: config.profile,
+        mode,
+        registry,
+        gpuFramework,
+        generators: initialized,
+      });
+    },
+  };
+}

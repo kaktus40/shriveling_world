@@ -26,6 +26,7 @@ export default defineConfig({
         launchOptions: {
           executablePath:
             process.env.PLAYWRIGHT_EXECUTABLE_PATH ?? "/usr/bin/chromium",
+          args: ["--enable-unsafe-webgpu"],
         },
       },
     },

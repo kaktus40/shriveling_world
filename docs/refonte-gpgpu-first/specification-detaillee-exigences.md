@@ -28,8 +28,8 @@ This document is normative for implementation and tests. If a conflict exists, t
 
 | ID | Priority | Requirement | Acceptance criterion |
 |---|---|---|---|
-| REQ-CORE-001 | MUST | Core shall expose session lifecycle API: `createSession(config)`, `dispose()`. | Integration test creates and disposes session without leaks/errors. |
-| REQ-CORE-002 | MUST | Core shall expose dataset API: `loadDataset(source)`, `replaceDataset(source)`. | Load/replace tests pass; old data cleared per rules. |
+| REQ-CORE-001 | MUST | Core shall expose `createOrchestrator({ sceneContext, profile, mode, generators?, textures?, logger? })` and `dispose()`, supporting multiple independent orchestrator instances on the same web page (each with its own dataset and Babylon.js or Three.js renderer). Creation resets 3D scene objects, creates lights, and prepares shared textures (countries, cones, curves). | Integration test creates/disposes multiple independent sessions on one page without leaks or cross-talk. |
+| REQ-CORE-002 | MUST | Core shall expose separate dataset loading API: `loadDataset({ geojson, csvFiles })` (accepting URLs or in-memory buffers) and `replaceDataset(source)` without recreating the GPU context or recompiling shaders. | Load/replace tests pass; old data cleared per rules while GPU context/pipelines remain warm. |
 | REQ-CORE-003 | MUST | Core shall expose state/parameter APIs: `getPublishedState()`, `updateModelParams()`, `updateSceneParams()`, `setActiveYear()`, `setProjection()`. | Unit/integration tests verify validation and published state updates. |
 | REQ-CORE-004 | MUST | Core shall expose interaction/query APIs: `selectCity()`, `focusCity()`, `searchCities()`, `getCityInspection()`. | UI/E2E tests verify behavior without scientific recompute. |
 | REQ-CORE-005 | MUST | Core shall expose event subscription API with typed events (`dataset`, `runtime`, `replay`, `selection`, `query`, `error`). | Tests capture ordered events and payload shapes. |
@@ -39,7 +39,7 @@ This document is normative for implementation and tests. If a conflict exists, t
 
 | ID | Priority | Requirement | Acceptance criterion |
 |---|---|---|---|
-| REQ-DATA-001 | MUST | Loader shall parse and validate required CSVs (`cities`, `transportModes`, `transportModeSpeeds`, `transportNetwork`) and optional GeoJSON/enrichment tables. | Fixture tests cover valid/invalid inputs. |
+| REQ-DATA-001 | MUST | Loader shall parse and validate required CSVs (`cities.csv`: `cityCode`, `cityName`, `latitude`, `longitude`, optional `radius`; `transportModes.csv`: `name` with unique case-insensitive `road` terrestrial=1, `code`, `terrestrial`; `transportModeSpeeds.csv`: `year`, `transportModeCode`, `speedKPH`; `transportNetwork.csv`: `eYearBegin`, `eYearEnd` empty=open, `cityCodeOri`, `cityCodeDes`, `transportModeCode`) and optional GeoJSON/enrichment CSVs (only constraint: `cityCode` column). | Fixture tests cover valid/invalid inputs and optional `radius`/enrichment schemas. |
 | REQ-DATA-002 | MUST | Every CSV shall be inspected; structural errors shall report file, line, column, value. | Error fixtures assert exact diagnostics. |
 | REQ-DATA-003 | MUST | No silent structural coercion or row dropping shall occur. | Tests confirm invalid structural rows fail validation. |
 | REQ-DATA-004 | MUST | Ambiguous CSV dialect detection shall block load and require explicit configuration. | Ambiguous fixture prompts explicit config/error state. |
@@ -56,7 +56,7 @@ This document is normative for implementation and tests. If a conflict exists, t
 | ID | Priority | Requirement | Acceptance criterion |
 |---|---|---|---|
 | REQ-ORCH-001 | MUST | The orchestrator shall be created for one active compute profile (`webgpu` or `webgl2`); profile change requires a new orchestrator. | Integration test enforces recreate-on-profile-change. |
-| REQ-ORCH-002 | MUST | Orchestrator shall load/validate manifests, build dependency DAG, and reject invalid graphs. | DAG validation tests catch cycles/missing inputs/type mismatches. |
+| REQ-ORCH-002 | MUST | Orchestrator shall load/validate manifests, perform bidirectional producer-output vs consumer-input format/storage cross-checks, build dependency DAG, and reject invalid graphs. | DAG validation tests catch cycles, missing inputs, and producer/consumer format/storage mismatches. |
 | REQ-ORCH-003 | MUST | Inputs/outputs shall be named resources with declared scope/lifetime/location; generators exchange data via orchestrator-managed handles/references. | Contract tests verify resource resolution/bindings. |
 | REQ-ORCH-004 | MUST | A change shall mark dependent resources dirty; replay shall execute only the minimal dirty subgraph in topological order. | Replay tests assert minimal executed generator set. |
 | REQ-ORCH-005 | MUST | Model/scene parameter changes shall coalesce for 10 frames; latest value wins. | Timing test coalesces rapid changes into one replay. |
@@ -64,8 +64,9 @@ This document is normative for implementation and tests. If a conflict exists, t
 | REQ-ORCH-007 | MUST | Replay outputs shall be published atomically after successful completion; no partial published state. | Failure-in-middle test keeps previous published outputs. |
 | REQ-ORCH-008 | MUST | No heavy memory snapshot copy shall be used for UI consistency; published references/handles are switched atomically. | Design review + memory tests show no full-state duplication. |
 | REQ-ORCH-009 | MUST | Selection/focus/hover/visibility/camera changes shall not trigger scientific replay. | Interaction tests assert zero generator replay. |
-| REQ-ORCH-010 | MUST | On `ShrivelingCore`/session creation, the core shall discover every generator folder under the compute generator root, read its manifest (JSON, YAML, or TOML), validate it, and build the dependency DAG before any replay. | Discovery tests load JSON/YAML/TOML manifests from fixture folders; invalid manifest/multiple manifest files/cycles fail creation with `MANIFEST_INVALID` and no partial session. |
+| REQ-ORCH-010 | MUST | On `ShrivelingCore`/session creation, the core shall discover every generator folder under the compute generator root, read its `manifest.json`, validate it, and build the dependency DAG before any replay. | Discovery tests load `manifest.json` from fixture folders; missing/invalid manifests or cycles fail creation with `MANIFEST_INVALID` and no partial session. |
 | REQ-ORCH-011 | MUST | After DAG validation, the core shall instantiate generators and call `init(context)` in deterministic DAG topological order (lexicographic ID tie-break) before any `run()`; an `init` failure shall dispose already-initialized generators in reverse order and fail creation. | Init-order test records `init` calls matching DAG order; failure test records reverse `dispose` calls and no session. |
+| REQ-ORCH-012 | MUST | Execution modes shall enforce graph/runtime rules: `production` loads all `generators/` and verifies full source-to-sink coverage (all dataset inputs consumed, country/cone/curve vertices+indices+UVs produced); `test`/`debug` accept an explicit generator list (folder or relative URL), verify no isolated generator when > 2, return processing time excluding readback, and `debug` emits step-by-step logs via `logger` (default `console.log`). | Mode tests verify source-to-sink check, relative-URL loading, isolated-generator rejection, readback-excluded timing, and debug logging. |
 
 ## 7. GPU/runtime/memory requirements
 
@@ -78,9 +79,9 @@ This document is normative for implementation and tests. If a conflict exists, t
 | REQ-GPU-005 | MUST | Runtime shall keep dataset invariants and current annual payload; it shall not require retaining all years' payloads. | Memory budget tests/benchmarks. |
 | REQ-GPU-006 | MUST | Dataset-specific resources shall be released on replacement/dispose; ephemeral resources released after consumer completion. | Lifecycle tests show resource release. |
 | REQ-GPU-007 | MUST | Resource location (CPU/GPU/shared) and ownership shall be explicit and enforced. | Manifest/runtime validation tests. |
-| REQ-GPU-008 | MUST | A `GpuCompute` service shall exist per active orchestrator profile and shall own GPU context/device lifecycle, capability checks, shader/program/pipeline compilation and cache, resource allocation/binding helpers, and dispatch/submit for GPU generators. | Unit/integration tests verify creation, cache reuse, dispatch, and dispose per profile. |
-| REQ-GPU-009 | MUST | `GpuCompute` shall expose timing/metrics and readback only in test/debug modes; it shall not expose production render-data readback. | Mode tests assert readback/timing hooks are gated. |
-| REQ-GPU-010 | MUST | `GpuCompute` shall be created by the orchestrator/session for the selected profile and destroyed on dispose or profile change (new orchestrator). | Profile-change test creates a new service/orchestrator and releases previous GPU resources. |
+| REQ-GPU-008 | MUST | A `gpuFramework` service shall exist per active orchestrator profile and shall own GPU context/device lifecycle, capability checks, shader/program/pipeline compilation and cache, resource allocation/binding helpers (returning a launch handle from binding manifests), and dispatch/submit for GPU generators. | Unit/integration tests verify creation, cache reuse, dispatch, and dispose per profile. |
+| REQ-GPU-009 | MUST | `gpuFramework` shall expose timing/metrics (excluding readback time in `test` mode) and readback only in `test`/`debug` modes; it shall not expose production render-data readback. | Mode tests assert readback/timing hooks are gated and readback time is excluded from compute timing. |
+| REQ-GPU-010 | MUST | `gpuFramework` shall be created by the orchestrator/session for the selected profile and destroyed on dispose or profile change (new orchestrator). | Profile-change test creates a new service/orchestrator and releases previous GPU resources. |
 
 ## 8. UI/visualization requirements
 
@@ -99,32 +100,32 @@ This document is normative for implementation and tests. If a conflict exists, t
 ### 9.1 Generator lifecycle contract
 
 - Each generator exposes `init(context)`, `run()`, and `dispose()`.
-- `init(context)` receives the orchestrator-provided context (manifest, resolved resource bindings/handles, active-profile runtime services such as `GpuCompute` for GPU generators, and test/debug hooks) and prepares generator-local state. `init(context)` never computes or publishes outputs.
+- `init(context)` receives the orchestrator-provided context (manifest, resolved resource bindings/handles, active-profile runtime services such as `gpuFramework` for GPU generators, `mode`, and `logger` in `debug` mode) and prepares generator-local state. `init(context)` never computes or publishes outputs.
 - `run()` takes no parameters and executes using the prepared local state plus manifest-declared bound resources.
 - `dispose()` takes no parameters and releases generator-local resources.
 - On `ShrivelingCore`/session creation, generator folder manifests are discovered and validated, the DAG is built, and `init(context)` is called for every generator in deterministic DAG topological order (lexicographic ID tie-break) before any `run()`. A failed `init(context)` disposes already-initialized generators in reverse order and fails creation.
 - `dispose()` runs in reverse initialization order on session disposal.
 - The orchestrator decides when to call `run()` based on DAG dirty state and coalescing rules.
 
-### 9.2 GpuCompute service (profile runtime)
+### 9.2 gpuFramework service (profile runtime)
 
-`GpuCompute` is the shared GPU runtime service for one orchestrator instance/profile. It is not a generator.
+`gpuFramework` is the shared GPU runtime service for one orchestrator instance/profile. It is not a generator.
 
 Responsibilities:
 
 - own GPU backend context/device/queue (WebGPU) or GL/WebGL2 context + extensions/capabilities (WebGL2);
 - validate capabilities/limits required by manifests (buffer sizes, storage/texture limits, timestamp support, float texture/renderability);
-- compile and cache shaders/programs/pipelines (and reusable bind group / layout metadata where applicable);
-- allocate and manage GPU resources declared by manifests (buffers/textures, staging buffers for test/debug readback);
+- compile and cache shaders/programs/pipelines (returning a launch function/handle from binding manifests; `BindGroup`s / VAOs and uniform buffers are pre-allocated at `init()`/`loadDataset()` so `run()` performs zero allocations during animations);
+- allocate and manage GPU resources declared by manifests (buffers/textures, staging buffers for test/debug readback, with contiguous `city-major` ray indexing `ray = cityIndex * N + azimuthIndex` for coalesced 64-thread workgroup access);
 - provide upload/download helpers only for allowed modes (upload/init and test/debug readback);
 - bind resources and dispatch generator work (compute pass / transform feedback / render-to-texture pass as selected by implementation);
-- provide synchronization/barrier/submit helpers and per-pass timing/metrics hooks;
+- provide synchronization/barrier/submit helpers and per-pass timing/metrics hooks (excluding readback time in `test` mode);
 - release all GPU resources on orchestrator dispose or profile replacement.
 
 Contract rules:
 
-- one `GpuCompute` instance per active profile/orchestrator;
-- generators do not create global GPU contexts; they use the injected `GpuCompute` service;
+- one `gpuFramework` instance per active profile/orchestrator;
+- generators do not create global GPU contexts; they use the injected `gpuFramework` service;
 - profile-specific implementation is allowed, but exposed service contract is stable.
 
 ### 9.3 Manifest schema
@@ -146,7 +147,7 @@ Contract rules:
 | `validation` | Rule[] | yes | Shape/count/range/index/NaN/infinity checks. |
 | `debug` | object | no | Readback enablement, timing labels, metrics. |
 
-The manifest is stored as a file in the generator folder: `manifest.json`, `manifest.yaml`/`manifest.yml`, or `manifest.toml`. The loader reads exactly one manifest per folder with that priority, parses it, and validates it with the Valibot `generatorManifestSchema`. Parse or schema errors report folder, file, and field and fail creation with `MANIFEST_INVALID`.
+The manifest is stored as `manifest.json` in the generator folder. The loader parses `manifest.json` and validates it with the Valibot `generatorManifestSchema`. Missing, parse, or schema errors report folder, file, and field and fail creation with `MANIFEST_INVALID`.
 
 ### 9.4 ResourceRef schema
 
@@ -166,7 +167,7 @@ Each generator is a folder `src/compute/generators/<generator-id>/` with one man
 
 ```text
 src/compute/generators/<generator-id>/
-  manifest.json          # or manifest.yaml/.yml or manifest.toml
+  manifest.json          # generator capability manifest (JSON)
   index.ts               # uniform entry point: exports manifest + createGenerator()
   generator.ts           # optional shared/CPU implementation
   shaders/
@@ -178,12 +179,12 @@ src/compute/generators/<generator-id>/
 
 Discovery and init rules:
 
-- The loader scans generator folders in deterministic order (lexicographic folder/generator ID) and reads one manifest per folder in priority order `manifest.json`, `manifest.yaml`/`manifest.yml`, `manifest.toml`; multiple manifest files in one folder is `MANIFEST_INVALID`.
+- The loader scans generator folders in deterministic order (lexicographic folder/generator ID) and reads `manifest.json` from each folder; missing `manifest.json` is `MANIFEST_INVALID`.
 - Each manifest is validated with `generatorManifestSchema`; the resulting manifests are assembled into the DAG. Folder, file, and field are reported on errors.
 - The folder entry point `index.ts` exports the manifest and a factory producing a `Generator` (`init`/`run`/`dispose`). Undeclared inputs, outputs, or bindings are rejected by contract tests/runtime validation.
 - After DAG validation, the core instantiates every generator and calls `init(context)` in DAG topological order (lexicographic tie-break for independent generators) before any `run()`. `init` prepares shared context and must not emit outputs.
 - If an `init` fails, already-initialized generators are disposed in reverse order and no session is created.
-- GPU/hybrid generator shaders live in the generator folder and are compiled through the injected `GpuCompute` service; ready shaders are never inlined in renderer adapters.
+- GPU/hybrid generator shaders live in the generator folder and are compiled through the injected `gpuFramework` service; ready shaders are never inlined in renderer adapters.
 
 ## 10. Generator contracts (full)
 
@@ -194,7 +195,7 @@ The following contracts are normative. All generators must provide implementatio
 | REQ-GEN-001 | `csv-analysis` | `csvFiles:text/dataset` | `csvDiagnostics:struct/dataset`, `csvTables:table[]/dataset` | Parse all CSV rows; detect dialect/headers/types; no silent row drop. | dataset source change | exact line/column diagnostics; no missing-file false pass |
 | REQ-GEN-002 | `dataset-normalization` | `csvTables`, `geojson?` | `preparedData:struct/dataset`, `cityIndexTable:uint32/dataset`, `modeTable:struct/dataset`, `networkEdges:struct/dataset` | Sort cities by `cityCode`; deg->rad; kph->m/s; dense indices; `eYearEnd` default to dataset last year. | dataset source change | deterministic output; unique `cityCode`; valid refs only |
 | REQ-GEN-003 | `enrichment-index` | `preparedData`, `enrichmentTables` | `enrichmentIndex:struct/dataset` | Strict join by `cityCode`; preserve rows per table contract; no overwrite. | dataset source change | unknown/duplicate diagnostics per rules |
-| REQ-GEN-004 | `contour-nvectors` | `geojsonContours`, `maxSegmentRad:float/dataset` | `contourPoints:vec4[]/dataset`, `contourMeta:struct/dataset` | Open rings, densify by angular threshold, convert lon/lat to ECEF unit n-vectors. | dataset/contour params | closed-ring rejection; finite vectors |
+| REQ-GEN-004 | `contour-nvectors` | `geojsonContours`, `maxSegmentRad:float/dataset` | `contourPoints:vec4[]/dataset`, `contourMeta:struct/dataset` | Open rings, optionally simplify redundant micro-segments within angular tolerance, densify by `maxSegmentRad`, convert lon/lat to ECEF unit n-vectors. | dataset/contour params | closed-ring rejection; finite vectors |
 | REQ-GEN-005 | `city-contour-index` | `cityLonLat`, `contourPoints` | `cityContourIndex:int32[]/dataset` | Point-in-ring test; first containing contour index else -1. | dataset/contours | index in range or -1 |
 | REQ-GEN-006 | `country-tessellation` | `contourPoints`, `contourMeta`, `spacing` | `countryMeshTopology:struct/topology` | Densify interior (fibonacci/lattice as detailed), triangulate (Delaunator), filter outside triangles. | contours/spacing/topology params | valid triangles; no NaN; deterministic |
 | REQ-GEN-007 | `static-city-matrices` | `cityLonLat`, `earthRadius` | `cityNedToEcef:mat4[]/dataset` | Build N,E,D,summit columns per formulas (Section 4.1 general spec). | dataset/earth radius | orthonormal basis tolerance; matrix finite |
@@ -202,19 +203,163 @@ The following contracts are normative. All generators must provide implementatio
 | REQ-GEN-009 | `knn-topology-regroup` | `knnBasePool`, `coneSectorCount` | `knnSelectedBySector:struct/topology` | Regroup 36-sector pool to factor-of-36 sector count; preserve spiral/depth ordering. | `coneSectorCount` | sector count in allowed factors; deterministic |
 | REQ-GEN-010 | `speed-alpha-table` | `modeTable`, `speedSeries`, `yearSpan` | `annualGlobals:struct/dataset`, `modeSpeedMps:float[]/dataset`, `modeAlpha:float[]/dataset` | Yearly equation; `Vmax`; `alpha=atan(sqrt((Vmax/V)^2-1))`; inactive sentinel negative. | dataset | alpha finite or sentinel; road clamp rules |
 | REQ-GEN-011 | `edge-transport-atlas` | `networkEdges`, `modeTable`, `cityNedToEcef` | `edgeAtlasStatic:struct/dataset`, `edgeRangesByCity:struct/dataset` | Build compact terrestrial/aerial edge atlas with year bounds, mode, azimuth/theta precomputed where contract allows. | dataset | valid edge refs; year bounds normalized |
-| REQ-GEN-012 | `border-raycast-tpays` | `cityNedToEcef`, `contourPoints`, `contourMeta`, `azimuthSampleCount` | `tPaysRadians:float[]/dataset-or-topology` | For each city/azimuth intersect great-circle plane with relevant contour edges; keep nearest valid side; +inf when none. | dataset/contours/azimuth count (per contract) | angle in [0,pi]+inf; azimuth-side validity |
+| REQ-GEN-012 | `border-raycast-tpays` | `cityNedToEcef`, `contourPoints`, `contourMeta` | `tPaysRadians:float[C*360]/dataset` | Computed once at `N=360` (1° steps, `dataset` scope): intersect great-circle plane with contour edges; keep nearest valid forward side; `+inf` when none. Subsampled by `360/N`. | dataset/contours | angle in `[0,pi]` or `+inf`; azimuth-side validity |
 | REQ-GEN-013 | `cone-topology` | `cityCount`, `azimuthSampleCount` | `coneIndexBuffer:uint32/topology`, `coneBaseUv:float2[]/topology` | Build shared cone ring topology/index pattern. | azimuth sample count | index bounds valid |
-| REQ-GEN-014 | `raw-cones` | `cityNedToEcef`, `knnSelectedBySector`, `annualGlobals/modeAlpha`, `edgeAtlasStatic`, `coneLengthMeters`, `year`, `attenuation` | `rawConeRimEcef:vec4[]/annual-or-on-demand`, `coneAlphaByRay:float[]/annual-or-on-demand` | Select active terrestrial alpha by azimuth with smoothstep; compute rim via NED direction and NED->ECEF matrix. | year, k/sector selection, attenuation, dataset | finite coords; alpha >= 0 |
+| REQ-GEN-014 | `raw-cones` | `cityNedToEcef`, `knnSelectedBySector`, `annualGlobals/modeAlpha`, `edgeAtlasStatic`, `coneLengthMeters`, `year`, `attenuation` | `rawConeRimEcef:vec4[]/on-demand`, `coneAlphaByRay:float[]/on-demand` | Select active terrestrial alpha by azimuth with smoothstep directly from static `edgeAtlasStatic` + `modeAlpha` (`alpha < 0` = inactive); compute rim via NED->ECEF. | year, k/sector selection, attenuation, dataset | finite coords; alpha >= 0 |
 | REQ-GEN-015 | `cone-intersections-exhaustive` | `rawConeRimEcef`, `knnSelectedBySector`, `kSelectedNeighbor` | `tConesMeters:float[]/on-demand` | Reference exhaustive neighbor-face intersection test; keep nearest valid hit per ray. | raw cones, k, neighbor set | parity reference; deterministic tie-break |
-| REQ-GEN-016 | `cone-intersections-o7` | same as REQ-GEN-015 | `tConesMeters:float[]/on-demand` | Optimized direct-addressing: map ray to neighbor local azimuth, test addressed face + adjacent faces (+epsilon). Same contract as exhaustive. | raw cones, k, neighbor set | must match exhaustive within tolerance; fallback allowed by config |
-| REQ-GEN-017 | `final-cone-geometry` | `rawConeRimEcef`, `coneAlphaByRay`, `tConesMeters`, `tPaysRadians`, `restrictionMode`, `projectionParams` | `coneVertices:buffer/on-demand`, `coneMeta:buffer/on-demand` | Apply restriction (`raw/cones/countries/both`) with `VI=R*sin(tPays)/cos(tPays-alpha)` rule; project final geometry. | year-driven inputs, restriction, projection, tPays/tCones | no NaN; restriction semantics exact |
+| REQ-GEN-016 | `cone-intersections-o7` | same as REQ-GEN-015 | `tConesMeters:float[]/on-demand` | Optimized direct-addressing: map ray to neighbor local azimuth, test addressed face `floor(phi*N/2pi)` + 2 adjacent faces (+epsilon) with nearest-first neighbor order. | raw cones, k, neighbor set | must match exhaustive within tolerance; fallback allowed by config |
+| REQ-GEN-017 | `final-cone-geometry` (`cone-geometry` + `cone-projection`) | `rawConeRimEcef`, `coneAlphaByRay`, `tConesMeters`, `tPaysRadians`, `restrictionMode`, `projectionParams` | `coneFinalEcef:vec4[]/on-demand`, `coneUvs:float2[]/on-demand`, `coneVertices:buffer/on-demand` | Two-stage split: (1) `cone-geometry`: apply restriction (`VI=R*sin(tPays)/cos(tPays-alpha)`) -> `coneFinalEcef` + `coneUvs`; (2) `cone-projection`: project `coneFinalEcef` -> `coneVertices`. | year/restriction (`cone-geometry`), projection (`cone-projection`) | no NaN; projection change replays `cone-projection` only |
 | REQ-GEN-018 | `curve-base-controls` | `edgeAtlasStatic`, `cityNedToEcef` | `curveBaseControls:struct/dataset` | Compute base Bezier controls (A,B,P0_hat,Q0_hat) from edge geometry. | dataset | finite controls; deterministic |
-| REQ-GEN-019 | `curve-height-precompute` | `edgeAtlasStatic`, `annualGlobals`, `modeSpeedMps`, `yearSpan` | `curveHeightByEdgeYear:float[]/dataset` | Compute `speedRatio`, `L_target=theta*R*speedRatio`; solve `h` so Bezier arc length matches `L_target` (Gauss-Legendre + secant/bisection). | dataset/year tables | `h==0` when `sr<=1`; convergence within tolerance |
-| REQ-GEN-020 | `curve-topology` | `maxCurves`, `pointsPerCurve`, `radialSegments` | `curveIndexBuffer:uint32/topology`, `curveUv:float2[]/topology` | Build curve/tube topology and stable sample layout. | curve topology params | index bounds valid |
-| REQ-GEN-021 | `annual-curve-geometry` | `curveBaseControls`, `curveHeightByEdgeYear`, `edgeAtlasStatic`, `year`, `projectionParams` | `curveVertices:buffer/on-demand`, `activeCurveCount:uint32/on-demand` | Evaluate Bezier with solved `h`; build centerline/tube; project; compact active curves. | year/projection/curve params | active count correct; finite vertices |
-| REQ-GEN-022 | `country-extrusion-projection` | `countryMeshTopology`, `extrusion`, `projectionParams` | `countryVertices:buffer/on-demand` | Apply extrusion and projection to country mesh. | extrusion/projection/topology | topology preserved; finite vertices |
+| REQ-GEN-019 | `curve-height-precompute` | `edgeAtlasStatic`, `annualGlobals`, `modeSpeedMps`, `yearSpan` | `curveHeightByEdgeYear:float[E*Y]/dataset` | Compute `speedRatio`, `L_target=theta*R*speedRatio`; solve `h` (`h<0` if inactive, `0` if `sr<=1`) via 5-point Gauss-Legendre + secant (`h0=0`, `h1=theta*R*max(1,sr-1)*0.5`, tol `10 m`, max `50` iters). | dataset/year tables | `h==0` when `sr<=1`; convergence within `10 m` |
+| REQ-GEN-020 | `curve-topology` | `maxCurves`, `pointsPerCurve`, `radialSegments`, `curveRenderMode` | `curveIndexBuffer:uint32/topology`, `curveUv:float2[]/topology`, `bernsteinWeights:float[]/topology` | Build curve topology (polyline with line width, 2-vertex ribbon, or extruded tube), UV layout, and precomputed cubic Bernstein basis weights per sample. | curve topology params | index bounds valid |
+| REQ-GEN-021 | `annual-curve-geometry` (`curve-geometry` + `curve-projection`) | `curveBaseControls`, `curveHeightByEdgeYear`, `edgeAtlasStatic`, `curveTopology`, `year`, `projectionParams` | `curveCenterlineEcef:vec4[]/on-demand`, `activeCurveCount:uint32/on-demand`, `curveVertices:buffer/on-demand` | Two-stage split: (1) `curve-geometry`: lookup `h`, evaluate Bezier with precomputed Bernstein weights, compact active curves; (2) `curve-projection`: emit polyline/ribbon/tube + project -> `curveVertices`. | year (`curve-geometry`), projection/tube/width (`curve-projection`) | active count correct; projection change replays `curve-projection` only |
+| REQ-GEN-022 | `country-extrusion-projection` (`country-extrusion` + `country-projection`) | `countryMeshTopology`, `extrusion`, `projectionParams` | `countryExtrudedLonLat:vec4[]/on-demand`, `countryVertices:buffer/on-demand` | Two-stage split: (1) `country-extrusion`: apply extrusion height; (2) `country-projection`: project vertices. | extrusion (`country-extrusion`), projection (`country-projection`) | topology preserved; projection change replays `country-projection` only |
 | REQ-GEN-023 | `query-index-runtime` | `preparedData`, `enrichmentIndex`, published annual context | `queryIndex:struct/runtime`, `inspectionViews:struct/runtime` | Build searchable/indexed views for UI query/inspection (worker). | dataset/year/filter requests | no stale publish; deterministic filtering |
-| REQ-GEN-024 | generator package layout (all generators) | manifest file in folder | `index.ts` entry point + shaders/ | Each generator is a folder `<generator-id>/` with one manifest (JSON/YAML/TOML), a uniform `index.ts` entry point exporting manifest + lifecycle factory, and profile shaders when `kind` is `gpu`/`hybrid`. | folder structure/manifest change | one manifest per folder; entry point matches `ownerModule`; shaders inside folder; undeclared resources rejected |
+| REQ-GEN-024 | generator package layout (all generators) | `manifest.json` in folder | `index.ts` entry point + shaders/ | Each generator is a folder `<generator-id>/` with `manifest.json`, a uniform `index.ts` entry point exporting manifest + lifecycle factory, and profile shaders when `kind` is `gpu`/`hybrid`. | folder structure/manifest change | `manifest.json` present; entry point matches `ownerModule`; shaders inside folder; undeclared resources rejected |
+
+### 10.1 Detailed generator contracts (CPU/GPU residency & expected pseudocode)
+
+Every generator below follows the manifest contract (`init(context)` -> `run()` -> `dispose()`). GPU buffers are managed by `gpuFramework` with zero CPU readback in `production` mode.
+
+#### `csv-analysis` / `dataset-normalization` / `enrichment-index` (REQ-GEN-001..003) — CPU -> GPU, `dataset`
+- **Inputs (CPU)**: raw CSV buffers (`cities`, `transportModes`, `transportModeSpeeds`, `transportNetwork`, optional `populations`/enrichments) + optional GeoJSON.
+- **Outputs (CPU & GPU)**:
+  - CPU: `preparedData` (`cities` sorted by `cityCode` ascending, radians, enrichment CSR index), `yearSpan` (`firstYear, lastYear, yearCount`), `modeDenseIndexTable`.
+  - GPU: `cityLonLatRadians` (`vec2<f32>[C]`), `gpuTransportModes` (`u32[M]`), `gpuTransportModeSpeeds`, `gpuTransportNetwork`.
+- **Pseudocode**:
+```text
+parse and validate all CSVs (exact line/column diagnostics; no silent drop)
+assert unique cityCode; assert exactly 1 case-insensitive 'road' mode with terrestrial=1
+sort cities by cityCode asc; build cityCode -> denseIndex map; convert lon/lat deg -> rad
+resolve network edges to dense indices; default empty eYearEnd -> lastYear
+join enrichment CSVs strictly by cityCode (+ year if present) into CSR typed arrays
+release raw CSV text unless debug retention enabled; upload compact typed buffers to GPU
+```
+
+#### `contour-nvectors` / `city-contour-index` / `country-tessellation` (REQ-GEN-004..006) — CPU -> GPU
+- **Inputs**: GeoJSON outer rings, `maxSegmentRad`, `cityLonLat`, `spacing`.
+- **Outputs**:
+  - `contour-nvectors` (`dataset`): CPU `countryContours`; GPU `contourPoints` (`vec4<f32>` unit ECEF n-vectors + `contourIndex`), `contourMeta` (`offset, size`).
+  - `city-contour-index` (`dataset`): GPU/CPU `cityContourIndex` (`Int32Array[C]`, `-1` if outside).
+  - `country-tessellation` (`topology`): GPU/CPU `countryMeshTopology` (`vertices vec4`, `indices u32`, `uvs vec2`).
+- **Pseudocode**:
+```text
+contour-nvectors:
+  for each Polygon/MultiPolygon exterior ring: openRing -> densifyRing(maxSegmentRad) -> n-vector [cosφ cosλ, cosφ sinλ, sinφ, contourIdx]
+city-contour-index:
+  for each city: spherical-cap prefilter -> winding point-in-ring(eps=1e-12) -> first matching contour or -1
+country-tessellation:
+  project contour to local azimuthal equidistant -> offset lattice(spacing) -> Delaunator -> filter centroids outside exterior/inside holes -> emit unit ECEF + indices + UVs
+```
+
+#### `static-city-matrices` (REQ-GEN-007) — CPU -> GPU, `dataset`
+- **Inputs**: `cityLonLatRadians`, `R = 6371000 m`.
+- **Outputs (CPU & GPU)**: `cityNedToEcef` (`mat4<f32>[C]`, 64 B/city: columns `[N, E, D, summit]`).
+- **Pseudocode**:
+```text
+for each city (phi, lambda):
+  summit = R * [cosφ*cosλ, cosφ*sinλ, sinφ]
+  north  = [-sinφ*cosλ, -sinφ*sinλ, cosφ]
+  east   = [-sinλ, cosλ, 0]
+  down   = [-cosφ*cosλ, -cosφ*sinλ, -sinφ]
+  store column-major [north, east, down, summit]
+```
+
+#### `cone-length-knn-base` (REQ-GEN-008) — GPU (fused stream, Option A), `dataset`
+- **Inputs (GPU)**: `cityNedToEcef`, `maxSectors = 36`, `neighborLimit = min(C - 1, 100)`.
+- **Outputs (GPU)**: `coneLengthMeters` (`f32`, `4 B`), `knnBasePool` (`u32[C * neighborLimit]`, `~2 MB` for 5,000 cities, packed `(distanceBits/idx)` + azimuth metadata). Ephemeral intermediate workspace (e.g., tiled by ~500 cities `~7.2 MB` in WebGL2 textures or WebGPU workgroup shared memory) is released immediately after spiral compaction.
+- **Pseudocode**:
+```text
+// 1 workgroup per origin city i (no persistent C^2 pairwiseTable)
+for j in 0..C-1 (j != i):
+  theta = acos(clamp(dot(u_i, u_j), -1, 1))
+  maxTheta_i = max(maxTheta_i, theta)
+  t = u_j - dot(u_i, u_j) * u_i
+  az = normalize2Pi(atan2(dot(E_i, t), dot(N_i, t)))
+  sector = floor(az * 36 / (2*pi))
+  insert (theta, azimuthBits(az), j) into sector top-K ordered by (theta, azimuthBits, j)
+reduce global maxPairDistanceRadians = max_i(maxTheta_i)
+coneLengthMeters = R * min(0.99, 2 * maxPairDistanceRadians)
+spiral-collect across 36 sectors (depth 0, 1, ...) -> knnBasePool[i * neighborLimit + k]
+```
+
+#### `knn-topology-regroup` (REQ-GEN-009) — GPU, `topology`
+- **Inputs (GPU)**: `knnBasePool`, `coneSectorCount` (factor of 36).
+- **Outputs (GPU)**: `knnSelectedBySector` (`u32[C * neighborLimit]`).
+- **Pseudocode**:
+```text
+for each city i:
+  re-bin knnBasePool[i] into coneSectorCount sectors using azimuthBits
+  collect in spiral order (1 per sector per depth layer) -> knnSelectedBySector[i]
+```
+
+#### `speed-alpha-table` / `edge-transport-atlas` (REQ-GEN-010..011) — CPU -> GPU, `dataset`
+- **Inputs**: `modeTable`, `speedSeries`, `yearSpan`, `networkEdges`, `cityNedToEcef`.
+- **Outputs (CPU & GPU)**:
+  - `annualGlobals` (`vec4<f32>[Y]`: `Vmax, Vroad, roadAlpha, pad`), `modeSpeedMps` (`f32[Y*M]`), `modeAlpha` (`f32[Y*M]`, `< 0` when inactive).
+  - `edgeAtlasStatic` (terrestrial bidirectional edges sorted by `(origin, dest, mode)` + non-terrestrial curve edges with `theta`, `yearsPacked`, `modeDense`), `edgeRangesByCity` (`offset, count`).
+- **Pseudocode**:
+```text
+for each year y in yearSpan:
+  interpolate/extrapolate mode speeds (linear between points, hold before first, linear extrap after last)
+  clamp active terrestrial modes < Vroad to Vroad (+ diagnostic); compute Vmax(y)
+  modeAlpha[y, m] = active ? atan(sqrt((Vmax/V)^2 - 1)) : -1.0
+split networkEdges: terrestrial -> emit (o->d, d->o) with pairMetrics(o,d) sorted by origin; non-terrestrial -> curve atlas
+```
+
+#### `border-raycast-tpays` (REQ-GEN-012) — GPU, `dataset` (fixed `N = 360`)
+- **Inputs (GPU)**: `cityNedToEcef`, `cityContourIndex`, `contourPoints`, `contourMeta`.
+- **Outputs (GPU)**: `tPaysRadians` (`f32[C * 360]`, `+Infinity` if no forward hit).
+- **Pseudocode**:
+```text
+// 1 thread per (city c, degree d in 0..359)
+theta = d * 2*pi / 360
+dir = cos(theta)*N_c + sin(theta)*E_c
+N_gc = normalize(cross(u_c, dir))
+minAngle = +Infinity
+for each edge (A, B) of contour[cityContourIndex[c]]:
+  k = -dot(A, N_gc) / dot(B - A, N_gc)
+  if k in [0, 1]:
+    p = normalize(A + k*(B - A))
+    if dot(p, dir) > 0: minAngle = min(minAngle, acos(clamp(dot(u_c, p), -1, 1)))
+tPaysRadians[c * 360 + d] = minAngle
+```
+
+#### `cone-topology` / `raw-cones` / `cone-intersections-*` (REQ-GEN-013..016)
+- `cone-topology` (CPU -> GPU, `topology`): generates shared `coneIndexBuffer` (`C * N * 3` `u32`) and `coneBaseUv`.
+- `raw-cones` (GPU, `on-demand`):
+```text
+// 1 thread per ray (c, i in 0..N-1); no separate annual filter pass
+theta_i = f32(2*pi*i / N)
+scan edgeAtlasStatic[edgeRangesByCity[c]] where eYearBegin <= year <= eYearEnd and modeAlpha[year, mode] >= 0:
+  track circular inf (max az <= theta_i) and sup (min az > theta_i) with min(alpha) on az tie
+  clamp side > attenuation to roadAlpha; alpha = alpha_inf + smoothstep(tau)*(alpha_sup - alpha_inf)
+v_ned = L * [cos(alpha)*cos(theta_i), cos(alpha)*sin(theta_i), sin(alpha)]
+rawConeRimEcef[ray] = M_c * vec4(v_ned, 1.0); coneAlphaByRay[ray] = alpha
+```
+- `cone-intersections-exhaustive` / `cone-intersections-o7` (GPU, `on-demand`): Möller–Trumbore against `kSelectedNeighbor` neighbors from `knnSelectedBySector`; O7 maps ray into neighbor NED to test `floor(phi*N/(2*pi))` and its 2 adjacent faces with nearest-first early exit -> `tConesMeters[ray]`.
+
+#### `cone-geometry` & `cone-projection` (REQ-GEN-017) — GPU, `on-demand`
+- `cone-geometry`:
+```text
+tPays = tPaysRadians[c * 360 + i * (360 / N)]
+VI = (tPays < pi/2 + alpha) ? R * sin(tPays) / cos(tPays - alpha) : +Infinity
+t_eff = selectByRestrictionMode(t_raw, tConesMeters[ray], VI)
+coneFinalEcef[ray] = summit_c + normalize(rawRim - summit_c) * t_eff
+coneUvs[ray] = ecefToEquirectangularUv(coneFinalEcef[ray])
+```
+- `cone-projection`: projects `coneFinalEcef` (plus apexes) via `mix(projStart(p), projEnd(p), percent/100)` -> `coneVertices` (bound directly to Babylon/Three).
+
+#### `curve-base-controls` / `curve-height-precompute` / `curve-topology` / `curve-geometry` & `curve-projection` (REQ-GEN-018..021)
+- `curve-base-controls` (CPU -> GPU, `dataset`): `P0_hat = normalize(A + (B-A)*0.25)`, `Q0_hat = normalize(A + (B-A)*0.75)`.
+- `curve-height-precompute` (GPU, `dataset`): for each `(edge, year)`: if inactive `h = -1`; else `Vmodel` (2000 km rule), `speedRatio = Vmax*theta/(2*Vmodel)`, if `speedRatio <= 1` then `h = 0`, else 50-iter secant (`tol = 10 m`) with 5-pt Gauss-Legendre `bezierArcLength` -> `curveHeightByEdgeYear[edge * Y + year]`.
+- `curve-topology` (CPU -> GPU, `topology`): builds `curveIndexBuffer`, `curveUv`, and `bernsteinWeights` per sample.
+- `curve-geometry` (GPU, `on-demand`): compacts active curves for `year`, reads `h`, builds `P = P0_hat*(R+h)`, `Q = Q0_hat*(R+h)`, evaluates `B(t)` with precomputed Bernstein weights -> `curveCenterlineEcef` + `activeCurveCount`.
+- `curve-projection` (GPU, `on-demand`): emits polyline (with line width as in `master`), 2-vertex ribbon, or extruded tube (`radialSegments`, `tubeRadius`) from `curveCenterlineEcef` and applies `mix(projStart, projEnd, percent/100)` -> `curveVertices`.
+
+#### `country-extrusion` & `country-projection` (REQ-GEN-022) — GPU, `on-demand`
+- `country-extrusion`: applies `extrusion` height to top vertices (`isExtruded == 1`) -> `countryExtrudedLonLat`.
+- `country-projection`: applies `mix(projStart, projEnd, percent/100)` -> `countryVertices`.
 
 ## 11. Diagrams
 
@@ -228,12 +373,14 @@ flowchart LR
   Scene[Scene Adapter\nBabylon/Three]
   Worker[Dataset/Query Worker]
 
+  User -->|Create orchestrators\nmulti-instance| Core
   User -->|Load dataset + profile| Core
   User -->|Change year/projection/params| Core
   User -->|Search/select/focus city| Core
   User -->|Inspect city details| Core
   Core --> Worker
   Core --> Scene
+  Dev -->|Run test/debug mode\nwith explicit generator URLs| Core
   Dev -->|Run parity/benchmark tests| Core
   Dev -->|Run visual manual checks| Scene
 ```
@@ -242,13 +389,22 @@ flowchart LR
 
 ```mermaid
 classDiagram
-  class CoreSession {
-    +create(config)
+  class ShrivelingCore {
+    +createOrchestrator(config) Orchestrator
+  }
+
+  class Orchestrator {
+    -activeProfile
+    -mode
+    -dag
+    -resourceRegistry
+    -dirtySet
     +loadDataset(source)
     +replaceDataset(source)
     +updateModelParams(p)
     +updateSceneParams(p)
     +setActiveYear(y)
+    +setProjection(p)
     +selectCity(id)
     +focusCity(id)
     +searchCities(q)
@@ -256,14 +412,14 @@ classDiagram
     +dispose()
   }
 
-  class Orchestrator {
-    -activeProfile
-    -dag
-    -resourceRegistry
-    -dirtySet
-    +schedule(event)
-    +runReplay()
-    +publishOutputs()
+  class gpuFramework {
+    -profile
+    -deviceOrContext
+    +compileFromBindingManifest(manifest) LaunchFn
+    +allocateResource(ref)
+    +submitReplay(passes)
+    +readbackInTestMode(handle)
+    +dispose()
   }
 
   class GeneratorManifest {
@@ -294,6 +450,7 @@ classDiagram
 
   class SceneAdapter {
     +mount(target)
+    +resetAndInitLightsTextures(textures)
     +applyPublishedState(state)
     +applyViewState(state)
     +resolvePick(hit)
@@ -306,12 +463,45 @@ classDiagram
     +cancelStale()
   }
 
-  CoreSession --> Orchestrator
-  Orchestrator --> GeneratorManifest
-  Orchestrator --> Generator
-  Orchestrator --> ResourceRegistry
-  CoreSession --> QueryWorker
-  SceneAdapter --> CoreSession : reads published state
+  ShrivelingCore --> Orchestrator : creates (multi-instance)
+  Orchestrator --> gpuFramework : owns
+  Orchestrator --> GeneratorManifest : cross-validates
+  Orchestrator --> Generator : schedules in DAG order
+  Orchestrator --> ResourceRegistry : manages
+  Orchestrator --> QueryWorker : delegates search
+  Generator --> gpuFramework : uses LaunchFn
+  SceneAdapter --> Orchestrator : consumes published GPU/CPU handles
+```
+
+### 11.3 Sequence diagram (creation, dataset load, and split geometry/projection replay)
+
+```mermaid
+sequenceDiagram
+  participant App as App / UI
+  participant Core as ShrivelingCore
+  participant Orch as Orchestrator
+  participant GPU as gpuFramework
+  participant Gen as Generators (DAG)
+  participant Scene as SceneAdapter (Babylon/Three)
+
+  App->>Core: createOrchestrator(sceneContext, profile, mode, textures)
+  Core->>GPU: init context + shader cache
+  Core->>Scene: reset scene + lights + textures
+  Core->>Orch: discover manifests + bidirectional I/O check + build DAG
+  loop DAG topological order
+    Orch->>Gen: init(context, gpuFramework, mode, logger?)
+  end
+  Core-->>App: orchestrator ready
+
+  App->>Orch: loadDataset(csvFiles, geojson)
+  Orch->>Gen: run dataset & topology generators (incl. tPays N=360, curve-heights)
+  Orch->>Scene: atomic publish (GPU vertex/index/UV handles)
+
+  Note over App,Scene: Projection animation (10-frame coalescing)
+  App->>Orch: setProjection(start, end, percent)
+  Orch->>Gen: run cone-projection, curve-projection, country-projection only
+  Orch->>GPU: single submit()
+  Orch->>Scene: atomic publish updated vertex buffers (zero readback)
 ```
 
 ### 11.3 Activity diagram (dataset load / replay)

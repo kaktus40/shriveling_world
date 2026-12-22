@@ -65,9 +65,28 @@ Adapters never recompute scientific values. They only map published geometry/met
 
 The detailed API signatures are defined in the detailed specification. The general spec requires these surfaces:
 
-- **Core session API**: create/destroy session, load/replace dataset, subscribe to events, read current published state, update model/scene parameters, select/focus/search/inspect city.
-- **Generator/compute interface**: initialize/execute/destroy according to manifest; expose profile capabilities; support `production`, `test`, and `debug` modes.
-- **Scene adapter interface**: mount/attach, apply published geometry/state, update view-only state, resolve picking to entity identifiers, dispose resources.
+- **Core session API**: `createOrchestrator({ sceneContext, profile, mode, generators?, textures?, logger? })` (supports multiple independent orchestrator instances on the same web page, each with its own dataset and Babylon.js or Three.js renderer) and `loadDataset({ geojson, csvFiles })` (accepting URLs or in-memory buffers), plus `dispose()`, event subscription, published state getters, model/scene parameter updates, and city search/selection/focus/inspection.
+- **Generator/compute interface**: `init(context)` / `run()` / `dispose()` according to manifest; expose profile capabilities via `gpuFramework`; support `production`, `test`, and `debug` modes.
+- **Scene adapter interface**: mount/attach, initialize scene lights and textures (countries, cones, curves), apply published geometry/state, update view-only state, resolve picking to entity identifiers, dispose resources.
+
+### 3.4 Target module layout
+
+```text
+src/
+  contracts/                     # Framework-independent TypeScript/Valibot contracts (no runtime logic)
+  core/                          # ShrivelingCore, Orchestrator (DAG, dirty tracking, coalescing, replay)
+  compute/
+    gpuFramework/                # Shared WebGPU & WebGL2 context, shader/program cache, buffer management
+      index.ts
+      webgpu/
+      webgl2/
+    generators/<generator-id>/   # Self-contained generator folders (manifest, index.ts, code, shaders/)
+  geometry/                      # Geographic, spherical, and triangulation utilities
+  workers/                       # Dataset & query workers
+  scene/
+    babylon/                     # Babylon.js adapter
+    three/                       # Three.js adapter
+```
 
 The API must expose stable typed identifiers (`cityIndex`, `cityCode`, edge identifiers as defined by detailed spec) and read-only getters/facades over compact prepared/indexed data (for example `city.transportNet(year)` filtering indexed transport edges for a city). It must not expose mutable internal buffers or GPU handles for external mutation, and it must not create a global runtime memory snapshot.
 
@@ -174,7 +193,7 @@ Both generators must share the same manifest contract and produce equivalent out
 
 ### 4.7 Country border intersection (`tPays`) and cone restriction
 
-`tPays` is the angular distance from the city to the nearest relevant country contour intersection for a given azimuth, expressed in radians.
+`tPays` is the angular distance from the city to the nearest relevant country contour intersection for a given azimuth, expressed in radians. To avoid recomputing raycasts on `azimuthSampleCount` changes, `tPays` is computed once at `dataset` scope for `N = 360` (1° steps) and subsampled by stride `360 / N` for standard precisions (`1°, 5°, 15°, 30°`, i.e., `N ∈ {360, 72, 24, 12}`).
 
 For contour edge `A -> B` and great-circle plane normal `N_gc` for azimuth `theta`:
 
@@ -221,9 +240,10 @@ Curve construction:
 
 Height solving (normative):
 
-- arc length is evaluated by numerical integration of `|B'(t)|` (Gauss-Legendre quadrature);
-- `h` is computed by an iterative secant/bisection-style solve (constants/tolerances in detailed spec);
-- if `speedRatio <= 1`, then `h = 0` (no inflation).
+- arc length is evaluated by numerical integration of `|B'(t)|` using **5-point Gauss-Legendre quadrature** on `[0, 1]`;
+- `h` is precomputed per `(edge, year)` at `dataset` scope (`curve-height-precompute`, storing `Float32` `h[edge * yearCount + year]` with a negative sentinel when inactive) using an iterative secant solver (`h0 = 0`, `h1 = theta * R * max(1, speedRatio - 1) * 0.5`, tolerance `10 m`, max `50` iterations);
+- if `speedRatio <= 1`, then `h = 0` (no inflation);
+- Bernstein basis weights per curve sample are precomputed in `curve-topology`.
 
 Modeled speed rules:
 
@@ -231,7 +251,7 @@ Modeled speed rules:
 - aerial short links (threshold equivalent to 2000 km) use the adjusted modeled speed:
   - `Vmodel = R_earth_km * theta * speed / 2000` (unit-consistent form in detailed spec).
 
-The renderer receives final curve geometry (centerline or tube geometry as specified by generator contracts). Curve projection follows the same projection-stage rules as other geometries.
+The renderer receives final curve geometry (polyline with line width as in `master`, 2-vertex-per-sample ribbon, or extruded tube as specified by generator/topology contracts) without changing `curve-geometry`. Curve projection follows the same projection-stage rules as other geometries.
 
 ### 4.9 Projection model
 
@@ -261,11 +281,14 @@ Dataset loading is not cancellable.
 
 ### 5.2 Required and optional inputs
 
-- Required: `cities`, `transportModes`, `transportModeSpeeds`, `transportNetwork`.
-- Optional: GeoJSON countries/contours and enrichment CSV tables.
+- Required:
+  - `cities.csv`: `cityCode` (unique integer), `cityName` (string), `latitude`, `longitude` (geodetic degrees); `radius` is **optional**.
+  - `transportModes.csv`: `name` (exactly one case-insensitive `road` mode with `terrestrial = 1`), `code` (number), `terrestrial` (`0 | 1`).
+  - `transportModeSpeeds.csv`: `year` (number), `transportModeCode` (number), `speedKPH` (number).
+  - `transportNetwork.csv`: `eYearBegin` (number), `eYearEnd` (number or empty; empty means still open), `cityCodeOri` (number), `cityCodeDes` (number), `transportModeCode` (number).
+- Optional: GeoJSON countries/contours (outer boundaries only) and optional CSV tables (`populations`, enrichments) whose only schema constraint is having a `cityCode` column.
 
-Required city fields (minimum): `cityCode` (unique integer identifier), `cityName`, `latitude`, `longitude`.
-Required mode/network/speed fields follow the historical model and are fully enumerated in the detailed spec.
+Target volumetrics: typical dataset `<= 5,000` cities, `3-4` links per city (`~20,000` directed edges), year span `~130` years, `< 20` modes; extreme benchmark dataset `175,066` edges / `160` speed entries.
 
 ### 5.3 Validation and diagnostics
 
@@ -306,12 +329,13 @@ Raw CSV text is released after successful preparation unless explicitly retained
 - Loading is not cancellable: there is no cancel request or cancelled state; concurrent load/replace requests are rejected explicitly with `RUNTIME_FAILURE`. Pending raw CSV input is released after preparation (success or failure), on discard, on dispose, or after an inactivity timeout (default 30 s), unless debug retention was requested.
 - Progress messages are emitted per phase (`classify`, `parse`, `validate`, `prepare`, `enrichment`) and can be consumed through callbacks on validate/prepare or `onProgress` on the controller.
 - Prepared typed-array buffers are transferred to the client with `Transferable` buffers to avoid structured-clone copies; non-prepared responses transfer nothing.
+- CPU/GPU load overlap: independent CPU work (`country-tessellation`, `enrichment-index`) may overlap in the worker with initial GPU precompute (`static-city-matrices`, `cone-length-knn-base`, `border-raycast-tpays`) as soon as `cityLonLatRadians` and `contourPoints` are ready.
 - Identifier/year integer cells are validated in signed int32 range (`parseStrictInt32`), matching the `Int32Array` storage used by prepared data.
 - A test-only browser smoke hook (`VITE_ENABLE_SMOKE_HOOK=true`, `src/workers/smoke-hook.ts`) wires the module Worker for E2E checks; production UI wiring arrives with the UI shell lot. It also reports per-phase progress and a transferred prepared array (`firstCityCode`) to verify transfer behavior.
 
 ### 5.6 Static geometry generators
 
-- `contour-nvectors` (REQ-GEN-004): reads GeoJSON `Polygon`/`MultiPolygon`/`Feature`/`FeatureCollection`, strips one closing duplicate point from GeoJSON rings, rejects closed rings at the lower-level ring builder, densifies each great-circle edge so segment angle is at most `maxSegmentRad`, and emits unit ECEF `contourPoints` (`Float64Array` stride 4: `x,y,z,contourIndex`) with `contourMeta` offsets, feature/polygon/ring indices, and point count in deterministic order.
+- `contour-nvectors` (REQ-GEN-004): reads GeoJSON `Polygon`/`MultiPolygon`/`Feature`/`FeatureCollection`, strips one closing duplicate point from GeoJSON rings, rejects closed rings at the lower-level ring builder, optionally simplifies redundant micro-segments within a documented angular tolerance, densifies each great-circle edge so segment angle is at most `maxSegmentRad`, and emits unit ECEF `contourPoints` (`Float64Array` stride 4: `x,y,z,contourIndex`) with `contourMeta` offsets, feature/polygon/ring indices, and point count in deterministic order.
 - `city-contour-index` (REQ-GEN-005): spherical winding point-in-ring test with boundary inclusion (epsilon 1e-12) and per-contour spherical-cap prefilter; emits first containing contour index or `-1` as `Int32Array`.
 - `country-tessellation` (REQ-GEN-006): local azimuthal equidistant projection around the contour, offset lattice of step `spacing`, Delaunator triangulation, centroid filter that excludes triangles outside exterior rings or inside holes, and unit ECEF topology output (`vertices` `Float64Array` stride 3, `indices` `Uint32Array`, counts) deterministic for equal inputs.
 - Each generator lives in its own folder `src/compute/generators/<generator-id>/` with its manifest and `index.ts` entry point; spherical utilities live in `src/geometry/`.
@@ -378,6 +402,7 @@ Data exchange rule (normative): generator inputs/outputs are declared in manifes
 ### 6.4 Coalescing and timing
 
 - Model/scene parameter changes are coalesced for **10 frames**. The latest value wins.
+- **Single in-flight replay**: at most one GPU replay is submitted at a time (`onSubmittedWorkDone` / `fenceSync`). While a replay is in flight, new dirty changes continue to coalesce over the 10-frame window and wait for the active replay to complete before submitting the next one.
 - Query/search/filter requests run in a separate worker with **250 ms debounce**; only the latest request may publish.
 - Target responsiveness: **< 100 ms** from a user change (dirty input) to a coherent updated display when the workload/profile allows; this is a performance budget tracked by benchmarks.
 
@@ -412,10 +437,10 @@ Generator lifecycle is `init(context)`, `run()`, `dispose()`. `init(context)` re
 The detailed specification defines the full schema and lifecycle. The generator lifecycle is parameterless (`init()`, `run()`, `dispose()`). Every generator manifest must declare at least:
 
 - generator identity (`id`, version/kind, owner module);
-- inputs (name, type, source, scope, required/optional);
-- outputs (name, type, scope, lifetime, publishability);
-- dependencies (data dependencies and ordering constraints);
-- buffer/resource bindings (logical names, access mode, layout/format expectations, storage location: CPU/GPU/shared);
+- inputs (name, format/type, source, scope, storage location: CPU `preparedData` or GPU resource/binding, required/optional);
+- outputs (name, format/type, scope, lifetime, storage location, buffer access point, publishability);
+- **bidirectional cross-check**: outputs of producer `N` and inputs of consumer `N+1` intentionally duplicate format/storage declarations so `init` validates chain consistency in both directions and rejects mismatches;
+- technical binding manifest (binding order and layout/format shared between TypeScript and shaders);
 - data scope (`dataset`, `topology`, `on-demand`, `ephemeral`);
 - size policy (fixed max / dynamic / derived) and allocation owner;
 - numeric precision/units and tolerance class;
@@ -443,9 +468,9 @@ The detailed spec defines complete contracts for all generators. The expected ca
 - static geo: contour n-vectors, city-contour index, country tessellation, static city basis matrices;
 - neighborhood: cone-length + KNN/spiral base, KNN topology regrouping;
 - annual transport: speed/alpha tables, edge transport atlas/active ranges;
-- cones: cone topology, raw cones, cone intersections (`exhaustive` and `o7`), final cone geometry/projection;
-- curves: curve base controls, curve height precompute, curve topology, annual curve geometry/projection;
-- countries: border ray cast (`tPays`), country extrusion, country projection.
+- cones: cone topology, raw cones, cone intersections (`exhaustive` and `o7`), `cone-geometry` (ECEF + UVs), `cone-projection` (projected vertices);
+- curves: curve base controls, curve height precompute, curve topology, `curve-geometry` (ECEF), `curve-projection` (projected vertices);
+- countries: border ray cast (`tPays` at `N=360`), `country-extrusion`, `country-projection`.
 
 ### 7.5 Generator package layout (target structure)
 
@@ -455,7 +480,7 @@ Required layout:
 
 ```text
 src/compute/generators/<generator-id>/
-  manifest.json          # capability manifest (JSON; manifest.yaml/.yml or manifest.toml accepted)
+  manifest.json          # capability manifest (JSON)
   index.ts               # uniform entry point: exports manifest + lifecycle factory
   generator.ts           # optional shared/CPU implementation code
   shaders/
@@ -468,10 +493,10 @@ src/compute/generators/<generator-id>/
 Rules:
 
 - The manifest file is the single source of truth for capabilities: `id`, inputs, outputs, dependencies, bindings, scopes, size policy, numeric precision/units/tolerances, triggers, validation, and debug hooks. Implementation code must not use undeclared inputs or produce undeclared outputs.
-- `index.ts` is the same entry point in every generator folder. It exports the manifest and a factory that creates a `Generator` (`init(context)`, `run()`, `dispose()`). The manifest does not declare runtime profile selection; generator code selects its path from `context.profile` and the injected `GpuCompute` service.
-- Shaders live in the generator folder and are loaded only by generator code through `GpuCompute`. Renderer adapters never contain or load scientific shaders.
+- `index.ts` is the same entry point in every generator folder. It exports the manifest and a factory that creates a `Generator` (`init(context)`, `run()`, `dispose()`). The manifest does not declare runtime profile selection; generator code selects its path from `context.profile` and the injected `gpuFramework` service.
+- Shaders live in the generator folder and are loaded only by generator code through `gpuFramework`. Renderer adapters never contain or load scientific shaders.
 - Shared helpers live in shared modules (`src/compute/`, `src/geometry/`, and later shared GPU utilities), not copies inside each generator folder.
-- Each folder has exactly one manifest file. The loader checks `manifest.json`, then `manifest.yaml`/`manifest.yml`, then `manifest.toml`. More than one manifest file in one folder is an error.
+- Each folder has exactly one `manifest.json` file. Missing or invalid `manifest.json` is an error.
 - Manifest parsing and schema validation (detailed spec section 9.3) report folder, file, and field on failure and reject the session with `MANIFEST_INVALID`.
 - `ownerModule` points to the folder entry point (`src/compute/generators/<id>/index.ts`).
 - Generated data, caches, and temporary shader files never belong inside a generator folder.
@@ -480,11 +505,13 @@ Rules:
 
 When `ShrivelingCore` (the core session) is instantiated, before any dataset load or replay:
 
-1. The core discovers every generator folder under the compute generator root and reads the manifest in each folder (JSON, YAML, or TOML; one manifest per folder).
-2. The core parses and validates every manifest and builds the dependency DAG. Duplicate IDs, duplicate resource producers, missing dependencies, type mismatches, and cycles fail creation with `MANIFEST_INVALID` and no partial session.
-3. The named resource registry is initialized from declared outputs and inputs.
+1. The core discovers generator folders according to `mode`:
+   - in `production`: all manifests under the compute generator root; verifies that the DAG is a complete **source-to-sink** pipeline consuming all dataset inputs and producing vertices, indices, and UVs for countries, cones, and curves;
+   - in `test` / `debug`: an explicit generator list (from `generators/` or relative URLs); when more than two generators are listed, verifies that no generator is isolated from the subgraph.
+2. The core parses and validates every manifest (including bidirectional producer/consumer format and storage checks) and builds the dependency DAG. Duplicate IDs, duplicate resource producers, missing dependencies, type/storage mismatches, and cycles fail creation with `MANIFEST_INVALID` and no partial session.
+3. The named resource registry is initialized from declared outputs and inputs, the 3D scene is reset (existing objects removed, lights created), and shared textures (curves, countries, cones) are prepared.
 4. Each generator is instantiated from its folder entry point.
-5. `init(context)` is called for every generator in deterministic DAG topological order. Discovery order (lexicographic generator ID) is the tie-break between independent generators. `init(context)` prepares shared context: manifest bindings, resolved resource handles, profile services such as `GpuCompute`, shader/program setup where allowed, and generator-local state. `init(context)` must not compute or publish outputs and must not call `run()`.
+5. `init(context)` is called for every generator in deterministic DAG topological order. Discovery order (lexicographic generator ID) is the tie-break between independent generators. `init(context)` prepares shared context: manifest bindings, resolved resource handles, `gpuFramework`, shader/program setup, `mode`, and `logger` (in `debug` mode, defaulting to `console.log`). `init(context)` must not compute or publish outputs and must not call `run()`.
 6. Creation succeeds only after every `init(context)` returns successfully. If one `init(context)` fails, generators already initialized are disposed in reverse order and creation fails with an explicit error.
 
 `run()` executes later, only during replay on the minimal dirty subgraph. `dispose()` is called in reverse initialization order on session disposal.
@@ -495,7 +522,7 @@ sequenceDiagram
   participant Loader as Manifest loader
   participant Orch as Orchestrator
   Core->>Loader: discover generator folders and read manifests
-  Loader-->>Core: validated manifests (JSON/YAML/TOML)
+  Loader-->>Core: validated manifests (JSON)
   Core->>Orch: build and validate DAG
   loop DAG topological order
     Core->>Core: instantiate + init(context)
@@ -514,17 +541,17 @@ sequenceDiagram
 - A generator may use CPU precompute/upload when it is cheaper and contract-preserving (especially small one-time `O(E)` work), but production rendering data still flows through published runtime resources/buffers.
 - Generators may keep intermediate resources in GPU memory when this avoids unnecessary transfers and preserves the contract; resource location/lifetime is declared by manifests and managed by the orchestrator.
 
-### 8.2 GpuCompute service (shared profile runtime)
+### 8.2 gpuFramework service (shared profile runtime)
 
-Each active orchestrator owns a `GpuCompute` service for its selected profile. `GpuCompute` is a core runtime service (not a generator) responsible for:
+Each active orchestrator owns a `gpuFramework` service for its selected profile. `gpuFramework` is a core runtime service (not a generator) responsible for:
 
 - GPU context/device lifecycle and capability/limit validation;
-- shader/program/pipeline creation and cache reuse;
-- GPU resource allocation/binding/upload helpers according to manifest-declared resources;
+- compile and cache shaders/programs/pipelines (returning a launch handle from binding manifests; `BindGroup`s / VAOs and uniform buffers are pre-allocated at `init()`/`loadDataset()` so `run()` performs zero JS/GPU allocations during animations);
+- GPU resource allocation/binding/upload helpers according to manifest-declared resources (enforcing contiguous `city-major` ray indexing `ray = cityIndex * N + azimuthIndex` with 64-thread workgroups for coalesced memory access);
 - dispatch/submit/synchronization for generator execution;
-- timing/metrics hooks and test/debug readback only.
+- timing/metrics hooks (returning processing time **excluding readback** in `test` mode) and `test`/`debug` readback only (`debug` mode also emits step-by-step logs via the configured `logger`).
 
-Generators do not create ad-hoc global GPU contexts. They receive manifest-bound resources and use the orchestrator-provided `GpuCompute` service through `init(context)`-prepared local state.
+Generators do not create ad-hoc global GPU contexts. They receive manifest-bound resources and use the orchestrator-provided `gpuFramework` service through `init(context)`-prepared local state.
 
 ### 8.3 No readback in production
 
@@ -567,11 +594,11 @@ The runtime does not require retaining annual payloads for all years.
 |---|---|
 | New dataset | validation + full dataset/static/topology/on-demand rebuild |
 | Year | annual payload + cones/curves dependent stages |
-| Projection params / blend | projection stages only (geometry/topology unchanged) |
-| Cone restriction mode | final cone restriction/projection stages |
-| `kSelectedNeighbor` / attenuation | cone intersection + final cone stages |
-| `coneSectorCount` | KNN regrouping + cone-dependent stages |
-| `azimuthSampleCount` (valid divisor of 360) | cone topology/ray-dependent stages + cone rebuild (and `tPays` reuse rule per detailed spec) |
+| Projection params / blend | `cone-projection`, `curve-projection`, `country-projection` only (ECEF geometry, UVs, topology unchanged) |
+| Cone restriction mode | `cone-geometry` → `cone-projection` |
+| `kSelectedNeighbor` / attenuation | cone intersection → `cone-geometry` → `cone-projection` |
+| `coneSectorCount` | KNN regrouping → cone-dependent stages (`cone-geometry` → `cone-projection`) |
+| `azimuthSampleCount` (valid divisor of 360) | `cone-topology` + cone-dependent stages (`tPays` at `N=360` is **not** replayed) |
 | Curve point/radius parameters | curve topology/geometry stages as required |
 | Country extrusion/opacity/visibility | country geometry or view-only update depending on parameter |
 | Visibility, colors, labels, camera, selection, hover | view-only (no scientific replay) |
