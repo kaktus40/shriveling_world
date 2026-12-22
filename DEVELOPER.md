@@ -1,6 +1,6 @@
 # Developer guide
 
-## Status (`L11-CONE-BASE` complete)
+## Status (`L12-CONE-EXHAUSTIVE` complete)
 
 The repository is restarting on the generator package architecture:
 
@@ -15,8 +15,9 @@ The repository is restarting on the generator package architecture:
 - **`L9-STATIC-CITY` (complete)**: `src/compute/generators/static-city-matrices/` builds column-major `NED->ECEF` `Float64Array` (`stride 16`, `z = sin(lat)`, `north x east = down`, `R = 6,371,000 m`), and `src/compute/generators/cone-length-knn-base/` streams city pairs (Option A, no persistent `C^2` table) to compute `coneLengthMeters` and the 36-sector spiral `knnBasePool` (`neighborLimit = min(C - 1, 100)`, ascending `uint32` azimuth quantization, deterministic `(distanceRadians, azimuthBits, destIndex)` tie-breaking, WGSL/GLSL shaders verified on Chromium).
 - **`L17-WEBGPU` & `L18-WEBGL2` (complete, moved before `L10`)**: `src/compute/gpuFramework/` implements both `webgpu` (cached compute pipelines, explicit `GPUBindGroupLayout`, pre-allocated `GPUBindGroup`s with 0 `run()` allocations, 64-thread workgroups, mode-gated readback, compute-only timing) and `webgl2` (transform feedback + `RGBA32F` texture buffers, program cache, pre-allocated VAOs/TFs, mode-gated `getBufferSubData`/`readPixels` readback, compute-only timing).
 - **`L10-ANNUAL-TABLES` (complete)**: `src/compute/generators/speed-alpha-table/` (`annualGlobals`, `modeSpeedMps`, `modeAlpha` with `< 0` inactive sentinel and road clamping), `src/compute/generators/edge-transport-atlas/` (static city-ordered terrestrial bidirectional atlas + curve atlas), and `src/compute/generators/border-raycast-tpays/` (`N = 360` great-circle raycast in `dataset` scope, `360/N` subsampling, WGSL/GLSL shaders verified on Chromium).
-- **`L11-CONE-BASE` (complete)**: `src/compute/generators/knn-topology-regroup/` (factor-of-36 re-binning preserving spiral order), `cone-topology/` (`coneIndexBuffer` + `coneBaseUv`), `raw-cones/` (circular scan on `edgeAtlasStatic` with `attenuationRadians` road clamping + smoothstep), `cone-geometry/` (`VI` border intersection rule + restriction modes -> `coneFinalEcef` + `coneUvs`), and `cone-projection/` (projection-only `mix(projStart, projEnd, percent/100)` -> `coneVertices`).
-- Next lot: `L12-CONE-EXHAUSTIVE` (`cone-intersections-exhaustive/`).
+- **`L11-CONE-BASE` (complete)**: `src/compute/generators/knn-topology-regroup/` (factor-of-36 re-binning preserving spiral order), `cone-topology/` (`coneIndexBuffer` + `coneBaseUv`), `raw-cones/` (circular scan on `edgeAtlasStatic` with `attenuationRadians` road clamping + smoothstep), `cone-geometry/` (`VI` border intersection rule + restriction modes -> `coneFinalEcef` + `coneUvs`), and `cone-projection/` (projection-only `mix(projStart, projEnd, percent/100)` -> `coneVertices`, preserving UVs).
+- **`L12-CONE-EXHAUSTIVE` (complete)**: `src/compute/generators/cone-intersections-exhaustive/` implements the canonical Möller-Trumbore reference (`mollerTrumboreIntersect` + `computeConeIntersectionsExhaustive`, WGSL/GLSL shaders verified on Chromium WebGPU).
+- Next lot: `L13-CONE-O7` (`cone-intersections-o7/`).
 
 ### `src/core/orchestrator/` (zero-prerequisite overview)
 

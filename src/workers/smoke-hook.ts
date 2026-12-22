@@ -7,9 +7,12 @@
 import { computeBorderRaycastTpays } from "../compute/generators/border-raycast-tpays/generator.js";
 import tpaysWebGl2Frag from "../compute/generators/border-raycast-tpays/shaders/webgl2.frag?raw";
 import tpaysWebGpuWgsl from "../compute/generators/border-raycast-tpays/shaders/webgpu.wgsl?raw";
+import { computeConeIntersectionsExhaustive } from "../compute/generators/cone-intersections-exhaustive/generator.js";
+import coneExhaustiveWgsl from "../compute/generators/cone-intersections-exhaustive/shaders/webgpu.wgsl?raw";
 import { computeConeLengthAndKnnBase } from "../compute/generators/cone-length-knn-base/generator.js";
 import knnBaseWebGl2Frag from "../compute/generators/cone-length-knn-base/shaders/webgl2.frag?raw";
 import knnBaseWebGpuWgsl from "../compute/generators/cone-length-knn-base/shaders/webgpu.wgsl?raw";
+import { computeRawCones } from "../compute/generators/raw-cones/generator.js";
 import {
   buildStaticCityMatrices,
   EARTH_RADIUS_METERS,
@@ -27,6 +30,147 @@ import {
  * Installs `window.__swDatasetSmoke`, `__swWebGpuSmoke`, and `__swWebGl2Smoke` for E2E verification.
  */
 export function installDatasetSmokeHook(): void {
+  (
+    window as unknown as {
+      __swConeExhaustiveSmoke: () => Promise<{
+        webgpuSupported: boolean;
+        cpuHit0: number;
+        gpuHit0: number;
+        gpuMiss6: number;
+      }>;
+    }
+  ).__swConeExhaustiveSmoke = async () => {
+    const degToRad = Math.PI / 180;
+    const matrices64 = buildStaticCityMatrices(
+      new Float32Array([0, 0, 0, 1 * degToRad]),
+      EARTH_RADIUS_METERS,
+    );
+    const matrices32 = new Float32Array(matrices64);
+    const raw = computeRawCones({
+      cityCount: 2,
+      cityNedToEcef: matrices64,
+      annualGlobals: new Float32Array([20, 10, 0.5, 0]),
+      modeAlpha: new Float32Array([0.5]),
+      modeCount: 1,
+      yearIndex: 0,
+      year: 1950,
+      edgeRangesByCity: new Uint32Array([0, 0, 0, 0]),
+      terrestrialModeDenseIndexes: new Uint32Array(0),
+      terrestrialYearBegin: new Int32Array(0),
+      terrestrialYearEnd: new Int32Array(0),
+      terrestrialAzimuthRadians: new Float32Array(0),
+      coneLengthMeters: 300_000,
+      attenuationRadians: 0.5,
+      azimuthSampleCount: 12,
+    });
+    const knn = new Int32Array([1, 0]);
+    const cpuOracle = computeConeIntersectionsExhaustive({
+      cityCount: 2,
+      cityNedToEcef: matrices64,
+      rawConeRimEcef: raw.rawConeRimEcef,
+      knnSelectedBySector: knn,
+      neighborLimit: 1,
+      kSelectedNeighbor: 1,
+      azimuthSampleCount: 12,
+    });
+
+    let webgpuSupported = false;
+    let gpuHit0 = 0;
+    let gpuMiss6 = 0;
+    if ("gpu" in navigator) {
+      const adapter = await navigator.gpu.requestAdapter();
+      if (adapter) {
+        webgpuSupported = true;
+        const device = await adapter.requestDevice();
+        const gpu = createWebGpuFramework("test", { device });
+        try {
+          gpu.createStorageBuffer(
+            "cityMatrices",
+            matrices32.byteLength,
+            matrices32,
+          );
+          gpu.createStorageBuffer(
+            "rawConeRimEcef",
+            raw.rawConeRimEcef.byteLength,
+            raw.rawConeRimEcef,
+          );
+          gpu.createStorageBuffer("knnSelectedBySector", knn.byteLength, knn);
+          const outHandle = gpu.createStorageBuffer("tConesMeters", 2 * 12 * 4);
+          const manifest: GeneratorManifest = {
+            id: "cone-exhaustive-eval",
+            version: "1.0.0",
+            kind: "gpu",
+            ownerModule:
+              "src/compute/generators/cone-intersections-exhaustive/index.ts",
+            inputs: [],
+            outputs: [],
+            dependencies: [],
+            bindings: [
+              {
+                name: "cityMatrices",
+                access: "read",
+                format: "mat4x4<f32>",
+                location: "gpu",
+                bindingIndex: 0,
+              },
+              {
+                name: "rawConeRimEcef",
+                access: "read",
+                format: "vec4<f32>",
+                location: "gpu",
+                bindingIndex: 1,
+              },
+              {
+                name: "knnSelectedBySector",
+                access: "read",
+                format: "i32",
+                location: "gpu",
+                bindingIndex: 2,
+              },
+              {
+                name: "tConesMeters",
+                access: "write",
+                format: "f32",
+                location: "gpu",
+                bindingIndex: 3,
+              },
+            ],
+            scopes: ["on-demand"],
+            sizePolicy: { mode: "fixedMax", owner: "gpuFramework" },
+            numeric: { units: "meters", precision: "f32", tolerance: 1e-4 },
+            triggers: ["rawConeRimEcef"],
+            validation: [],
+          };
+          device.pushErrorScope("validation");
+          const launch = gpu.compileFromBindingManifest(
+            manifest,
+            coneExhaustiveWgsl,
+          );
+          await launch(2 * 12);
+          const err = await device.popErrorScope();
+          if (err) throw new Error(`WebGPU validation error: ${err.message}`);
+          const bytes = await gpu.readbackInTestMode?.(outHandle);
+          if (!bytes) throw new Error("Readback failed");
+          const f32 = new Float32Array(
+            bytes.buffer,
+            bytes.byteOffset,
+            bytes.byteLength / 4,
+          );
+          gpuHit0 = f32[0];
+          gpuMiss6 = f32[6];
+        } finally {
+          gpu.dispose();
+        }
+      }
+    }
+
+    return {
+      webgpuSupported,
+      cpuHit0: cpuOracle.tConesMeters[0],
+      gpuHit0,
+      gpuMiss6,
+    };
+  };
   (
     window as unknown as {
       __swTpaysShadersSmoke: () => Promise<{
@@ -349,6 +493,147 @@ export function installDatasetSmokeHook(): void {
   };
   (
     window as unknown as {
+      __swConeExhaustiveSmoke: () => Promise<{
+        webgpuSupported: boolean;
+        cpuHit0: number;
+        gpuHit0: number;
+        gpuMiss6: number;
+      }>;
+    }
+  ).__swConeExhaustiveSmoke = async () => {
+    const degToRad = Math.PI / 180;
+    const matrices64 = buildStaticCityMatrices(
+      new Float32Array([0, 0, 0, 1 * degToRad]),
+      EARTH_RADIUS_METERS,
+    );
+    const matrices32 = new Float32Array(matrices64);
+    const raw = computeRawCones({
+      cityCount: 2,
+      cityNedToEcef: matrices64,
+      annualGlobals: new Float32Array([20, 10, 0.5, 0]),
+      modeAlpha: new Float32Array([0.5]),
+      modeCount: 1,
+      yearIndex: 0,
+      year: 1950,
+      edgeRangesByCity: new Uint32Array([0, 0, 0, 0]),
+      terrestrialModeDenseIndexes: new Uint32Array(0),
+      terrestrialYearBegin: new Int32Array(0),
+      terrestrialYearEnd: new Int32Array(0),
+      terrestrialAzimuthRadians: new Float32Array(0),
+      coneLengthMeters: 300_000,
+      attenuationRadians: 0.5,
+      azimuthSampleCount: 12,
+    });
+    const knn = new Int32Array([1, 0]);
+    const cpuOracle = computeConeIntersectionsExhaustive({
+      cityCount: 2,
+      cityNedToEcef: matrices64,
+      rawConeRimEcef: raw.rawConeRimEcef,
+      knnSelectedBySector: knn,
+      neighborLimit: 1,
+      kSelectedNeighbor: 1,
+      azimuthSampleCount: 12,
+    });
+
+    let webgpuSupported = false;
+    let gpuHit0 = 0;
+    let gpuMiss6 = 0;
+    if ("gpu" in navigator) {
+      const adapter = await navigator.gpu.requestAdapter();
+      if (adapter) {
+        webgpuSupported = true;
+        const device = await adapter.requestDevice();
+        const gpu = createWebGpuFramework("test", { device });
+        try {
+          gpu.createStorageBuffer(
+            "cityMatrices",
+            matrices32.byteLength,
+            matrices32,
+          );
+          gpu.createStorageBuffer(
+            "rawConeRimEcef",
+            raw.rawConeRimEcef.byteLength,
+            raw.rawConeRimEcef,
+          );
+          gpu.createStorageBuffer("knnSelectedBySector", knn.byteLength, knn);
+          const outHandle = gpu.createStorageBuffer("tConesMeters", 2 * 12 * 4);
+          const manifest: GeneratorManifest = {
+            id: "cone-exhaustive-eval",
+            version: "1.0.0",
+            kind: "gpu",
+            ownerModule:
+              "src/compute/generators/cone-intersections-exhaustive/index.ts",
+            inputs: [],
+            outputs: [],
+            dependencies: [],
+            bindings: [
+              {
+                name: "cityMatrices",
+                access: "read",
+                format: "mat4x4<f32>",
+                location: "gpu",
+                bindingIndex: 0,
+              },
+              {
+                name: "rawConeRimEcef",
+                access: "read",
+                format: "vec4<f32>",
+                location: "gpu",
+                bindingIndex: 1,
+              },
+              {
+                name: "knnSelectedBySector",
+                access: "read",
+                format: "i32",
+                location: "gpu",
+                bindingIndex: 2,
+              },
+              {
+                name: "tConesMeters",
+                access: "write",
+                format: "f32",
+                location: "gpu",
+                bindingIndex: 3,
+              },
+            ],
+            scopes: ["on-demand"],
+            sizePolicy: { mode: "fixedMax", owner: "gpuFramework" },
+            numeric: { units: "meters", precision: "f32", tolerance: 1e-4 },
+            triggers: ["rawConeRimEcef"],
+            validation: [],
+          };
+          device.pushErrorScope("validation");
+          const launch = gpu.compileFromBindingManifest(
+            manifest,
+            coneExhaustiveWgsl,
+          );
+          await launch(2 * 12);
+          const err = await device.popErrorScope();
+          if (err) throw new Error(`WebGPU validation error: ${err.message}`);
+          const bytes = await gpu.readbackInTestMode?.(outHandle);
+          if (!bytes) throw new Error("Readback failed");
+          const f32 = new Float32Array(
+            bytes.buffer,
+            bytes.byteOffset,
+            bytes.byteLength / 4,
+          );
+          gpuHit0 = f32[0];
+          gpuMiss6 = f32[6];
+        } finally {
+          gpu.dispose();
+        }
+      }
+    }
+
+    return {
+      webgpuSupported,
+      cpuHit0: cpuOracle.tConesMeters[0],
+      gpuHit0,
+      gpuMiss6,
+    };
+  };
+  (
+    window as unknown as {
       __swKnnBaseShadersSmoke: () => Promise<{
         webgpuSupported: boolean;
         cpuNeighbors: number[];
@@ -616,6 +901,147 @@ export function installDatasetSmokeHook(): void {
       webgl2PairTheta,
       cpuPairTheta: cpuOracle.neighborDistancesRadians[0],
       webgl2PairSector,
+    };
+  };
+  (
+    window as unknown as {
+      __swConeExhaustiveSmoke: () => Promise<{
+        webgpuSupported: boolean;
+        cpuHit0: number;
+        gpuHit0: number;
+        gpuMiss6: number;
+      }>;
+    }
+  ).__swConeExhaustiveSmoke = async () => {
+    const degToRad = Math.PI / 180;
+    const matrices64 = buildStaticCityMatrices(
+      new Float32Array([0, 0, 0, 1 * degToRad]),
+      EARTH_RADIUS_METERS,
+    );
+    const matrices32 = new Float32Array(matrices64);
+    const raw = computeRawCones({
+      cityCount: 2,
+      cityNedToEcef: matrices64,
+      annualGlobals: new Float32Array([20, 10, 0.5, 0]),
+      modeAlpha: new Float32Array([0.5]),
+      modeCount: 1,
+      yearIndex: 0,
+      year: 1950,
+      edgeRangesByCity: new Uint32Array([0, 0, 0, 0]),
+      terrestrialModeDenseIndexes: new Uint32Array(0),
+      terrestrialYearBegin: new Int32Array(0),
+      terrestrialYearEnd: new Int32Array(0),
+      terrestrialAzimuthRadians: new Float32Array(0),
+      coneLengthMeters: 300_000,
+      attenuationRadians: 0.5,
+      azimuthSampleCount: 12,
+    });
+    const knn = new Int32Array([1, 0]);
+    const cpuOracle = computeConeIntersectionsExhaustive({
+      cityCount: 2,
+      cityNedToEcef: matrices64,
+      rawConeRimEcef: raw.rawConeRimEcef,
+      knnSelectedBySector: knn,
+      neighborLimit: 1,
+      kSelectedNeighbor: 1,
+      azimuthSampleCount: 12,
+    });
+
+    let webgpuSupported = false;
+    let gpuHit0 = 0;
+    let gpuMiss6 = 0;
+    if ("gpu" in navigator) {
+      const adapter = await navigator.gpu.requestAdapter();
+      if (adapter) {
+        webgpuSupported = true;
+        const device = await adapter.requestDevice();
+        const gpu = createWebGpuFramework("test", { device });
+        try {
+          gpu.createStorageBuffer(
+            "cityMatrices",
+            matrices32.byteLength,
+            matrices32,
+          );
+          gpu.createStorageBuffer(
+            "rawConeRimEcef",
+            raw.rawConeRimEcef.byteLength,
+            raw.rawConeRimEcef,
+          );
+          gpu.createStorageBuffer("knnSelectedBySector", knn.byteLength, knn);
+          const outHandle = gpu.createStorageBuffer("tConesMeters", 2 * 12 * 4);
+          const manifest: GeneratorManifest = {
+            id: "cone-exhaustive-eval",
+            version: "1.0.0",
+            kind: "gpu",
+            ownerModule:
+              "src/compute/generators/cone-intersections-exhaustive/index.ts",
+            inputs: [],
+            outputs: [],
+            dependencies: [],
+            bindings: [
+              {
+                name: "cityMatrices",
+                access: "read",
+                format: "mat4x4<f32>",
+                location: "gpu",
+                bindingIndex: 0,
+              },
+              {
+                name: "rawConeRimEcef",
+                access: "read",
+                format: "vec4<f32>",
+                location: "gpu",
+                bindingIndex: 1,
+              },
+              {
+                name: "knnSelectedBySector",
+                access: "read",
+                format: "i32",
+                location: "gpu",
+                bindingIndex: 2,
+              },
+              {
+                name: "tConesMeters",
+                access: "write",
+                format: "f32",
+                location: "gpu",
+                bindingIndex: 3,
+              },
+            ],
+            scopes: ["on-demand"],
+            sizePolicy: { mode: "fixedMax", owner: "gpuFramework" },
+            numeric: { units: "meters", precision: "f32", tolerance: 1e-4 },
+            triggers: ["rawConeRimEcef"],
+            validation: [],
+          };
+          device.pushErrorScope("validation");
+          const launch = gpu.compileFromBindingManifest(
+            manifest,
+            coneExhaustiveWgsl,
+          );
+          await launch(2 * 12);
+          const err = await device.popErrorScope();
+          if (err) throw new Error(`WebGPU validation error: ${err.message}`);
+          const bytes = await gpu.readbackInTestMode?.(outHandle);
+          if (!bytes) throw new Error("Readback failed");
+          const f32 = new Float32Array(
+            bytes.buffer,
+            bytes.byteOffset,
+            bytes.byteLength / 4,
+          );
+          gpuHit0 = f32[0];
+          gpuMiss6 = f32[6];
+        } finally {
+          gpu.dispose();
+        }
+      }
+    }
+
+    return {
+      webgpuSupported,
+      cpuHit0: cpuOracle.tConesMeters[0],
+      gpuHit0,
+      gpuMiss6,
     };
   };
   (
@@ -688,6 +1114,147 @@ export function installDatasetSmokeHook(): void {
   };
   (
     window as unknown as {
+      __swConeExhaustiveSmoke: () => Promise<{
+        webgpuSupported: boolean;
+        cpuHit0: number;
+        gpuHit0: number;
+        gpuMiss6: number;
+      }>;
+    }
+  ).__swConeExhaustiveSmoke = async () => {
+    const degToRad = Math.PI / 180;
+    const matrices64 = buildStaticCityMatrices(
+      new Float32Array([0, 0, 0, 1 * degToRad]),
+      EARTH_RADIUS_METERS,
+    );
+    const matrices32 = new Float32Array(matrices64);
+    const raw = computeRawCones({
+      cityCount: 2,
+      cityNedToEcef: matrices64,
+      annualGlobals: new Float32Array([20, 10, 0.5, 0]),
+      modeAlpha: new Float32Array([0.5]),
+      modeCount: 1,
+      yearIndex: 0,
+      year: 1950,
+      edgeRangesByCity: new Uint32Array([0, 0, 0, 0]),
+      terrestrialModeDenseIndexes: new Uint32Array(0),
+      terrestrialYearBegin: new Int32Array(0),
+      terrestrialYearEnd: new Int32Array(0),
+      terrestrialAzimuthRadians: new Float32Array(0),
+      coneLengthMeters: 300_000,
+      attenuationRadians: 0.5,
+      azimuthSampleCount: 12,
+    });
+    const knn = new Int32Array([1, 0]);
+    const cpuOracle = computeConeIntersectionsExhaustive({
+      cityCount: 2,
+      cityNedToEcef: matrices64,
+      rawConeRimEcef: raw.rawConeRimEcef,
+      knnSelectedBySector: knn,
+      neighborLimit: 1,
+      kSelectedNeighbor: 1,
+      azimuthSampleCount: 12,
+    });
+
+    let webgpuSupported = false;
+    let gpuHit0 = 0;
+    let gpuMiss6 = 0;
+    if ("gpu" in navigator) {
+      const adapter = await navigator.gpu.requestAdapter();
+      if (adapter) {
+        webgpuSupported = true;
+        const device = await adapter.requestDevice();
+        const gpu = createWebGpuFramework("test", { device });
+        try {
+          gpu.createStorageBuffer(
+            "cityMatrices",
+            matrices32.byteLength,
+            matrices32,
+          );
+          gpu.createStorageBuffer(
+            "rawConeRimEcef",
+            raw.rawConeRimEcef.byteLength,
+            raw.rawConeRimEcef,
+          );
+          gpu.createStorageBuffer("knnSelectedBySector", knn.byteLength, knn);
+          const outHandle = gpu.createStorageBuffer("tConesMeters", 2 * 12 * 4);
+          const manifest: GeneratorManifest = {
+            id: "cone-exhaustive-eval",
+            version: "1.0.0",
+            kind: "gpu",
+            ownerModule:
+              "src/compute/generators/cone-intersections-exhaustive/index.ts",
+            inputs: [],
+            outputs: [],
+            dependencies: [],
+            bindings: [
+              {
+                name: "cityMatrices",
+                access: "read",
+                format: "mat4x4<f32>",
+                location: "gpu",
+                bindingIndex: 0,
+              },
+              {
+                name: "rawConeRimEcef",
+                access: "read",
+                format: "vec4<f32>",
+                location: "gpu",
+                bindingIndex: 1,
+              },
+              {
+                name: "knnSelectedBySector",
+                access: "read",
+                format: "i32",
+                location: "gpu",
+                bindingIndex: 2,
+              },
+              {
+                name: "tConesMeters",
+                access: "write",
+                format: "f32",
+                location: "gpu",
+                bindingIndex: 3,
+              },
+            ],
+            scopes: ["on-demand"],
+            sizePolicy: { mode: "fixedMax", owner: "gpuFramework" },
+            numeric: { units: "meters", precision: "f32", tolerance: 1e-4 },
+            triggers: ["rawConeRimEcef"],
+            validation: [],
+          };
+          device.pushErrorScope("validation");
+          const launch = gpu.compileFromBindingManifest(
+            manifest,
+            coneExhaustiveWgsl,
+          );
+          await launch(2 * 12);
+          const err = await device.popErrorScope();
+          if (err) throw new Error(`WebGPU validation error: ${err.message}`);
+          const bytes = await gpu.readbackInTestMode?.(outHandle);
+          if (!bytes) throw new Error("Readback failed");
+          const f32 = new Float32Array(
+            bytes.buffer,
+            bytes.byteOffset,
+            bytes.byteLength / 4,
+          );
+          gpuHit0 = f32[0];
+          gpuMiss6 = f32[6];
+        } finally {
+          gpu.dispose();
+        }
+      }
+    }
+
+    return {
+      webgpuSupported,
+      cpuHit0: cpuOracle.tConesMeters[0],
+      gpuHit0,
+      gpuMiss6,
+    };
+  };
+  (
+    window as unknown as {
       __swKnnBaseShadersSmoke: () => Promise<{
         webgpuSupported: boolean;
         cpuNeighbors: number[];
@@ -959,6 +1526,147 @@ export function installDatasetSmokeHook(): void {
   };
   (
     window as unknown as {
+      __swConeExhaustiveSmoke: () => Promise<{
+        webgpuSupported: boolean;
+        cpuHit0: number;
+        gpuHit0: number;
+        gpuMiss6: number;
+      }>;
+    }
+  ).__swConeExhaustiveSmoke = async () => {
+    const degToRad = Math.PI / 180;
+    const matrices64 = buildStaticCityMatrices(
+      new Float32Array([0, 0, 0, 1 * degToRad]),
+      EARTH_RADIUS_METERS,
+    );
+    const matrices32 = new Float32Array(matrices64);
+    const raw = computeRawCones({
+      cityCount: 2,
+      cityNedToEcef: matrices64,
+      annualGlobals: new Float32Array([20, 10, 0.5, 0]),
+      modeAlpha: new Float32Array([0.5]),
+      modeCount: 1,
+      yearIndex: 0,
+      year: 1950,
+      edgeRangesByCity: new Uint32Array([0, 0, 0, 0]),
+      terrestrialModeDenseIndexes: new Uint32Array(0),
+      terrestrialYearBegin: new Int32Array(0),
+      terrestrialYearEnd: new Int32Array(0),
+      terrestrialAzimuthRadians: new Float32Array(0),
+      coneLengthMeters: 300_000,
+      attenuationRadians: 0.5,
+      azimuthSampleCount: 12,
+    });
+    const knn = new Int32Array([1, 0]);
+    const cpuOracle = computeConeIntersectionsExhaustive({
+      cityCount: 2,
+      cityNedToEcef: matrices64,
+      rawConeRimEcef: raw.rawConeRimEcef,
+      knnSelectedBySector: knn,
+      neighborLimit: 1,
+      kSelectedNeighbor: 1,
+      azimuthSampleCount: 12,
+    });
+
+    let webgpuSupported = false;
+    let gpuHit0 = 0;
+    let gpuMiss6 = 0;
+    if ("gpu" in navigator) {
+      const adapter = await navigator.gpu.requestAdapter();
+      if (adapter) {
+        webgpuSupported = true;
+        const device = await adapter.requestDevice();
+        const gpu = createWebGpuFramework("test", { device });
+        try {
+          gpu.createStorageBuffer(
+            "cityMatrices",
+            matrices32.byteLength,
+            matrices32,
+          );
+          gpu.createStorageBuffer(
+            "rawConeRimEcef",
+            raw.rawConeRimEcef.byteLength,
+            raw.rawConeRimEcef,
+          );
+          gpu.createStorageBuffer("knnSelectedBySector", knn.byteLength, knn);
+          const outHandle = gpu.createStorageBuffer("tConesMeters", 2 * 12 * 4);
+          const manifest: GeneratorManifest = {
+            id: "cone-exhaustive-eval",
+            version: "1.0.0",
+            kind: "gpu",
+            ownerModule:
+              "src/compute/generators/cone-intersections-exhaustive/index.ts",
+            inputs: [],
+            outputs: [],
+            dependencies: [],
+            bindings: [
+              {
+                name: "cityMatrices",
+                access: "read",
+                format: "mat4x4<f32>",
+                location: "gpu",
+                bindingIndex: 0,
+              },
+              {
+                name: "rawConeRimEcef",
+                access: "read",
+                format: "vec4<f32>",
+                location: "gpu",
+                bindingIndex: 1,
+              },
+              {
+                name: "knnSelectedBySector",
+                access: "read",
+                format: "i32",
+                location: "gpu",
+                bindingIndex: 2,
+              },
+              {
+                name: "tConesMeters",
+                access: "write",
+                format: "f32",
+                location: "gpu",
+                bindingIndex: 3,
+              },
+            ],
+            scopes: ["on-demand"],
+            sizePolicy: { mode: "fixedMax", owner: "gpuFramework" },
+            numeric: { units: "meters", precision: "f32", tolerance: 1e-4 },
+            triggers: ["rawConeRimEcef"],
+            validation: [],
+          };
+          device.pushErrorScope("validation");
+          const launch = gpu.compileFromBindingManifest(
+            manifest,
+            coneExhaustiveWgsl,
+          );
+          await launch(2 * 12);
+          const err = await device.popErrorScope();
+          if (err) throw new Error(`WebGPU validation error: ${err.message}`);
+          const bytes = await gpu.readbackInTestMode?.(outHandle);
+          if (!bytes) throw new Error("Readback failed");
+          const f32 = new Float32Array(
+            bytes.buffer,
+            bytes.byteOffset,
+            bytes.byteLength / 4,
+          );
+          gpuHit0 = f32[0];
+          gpuMiss6 = f32[6];
+        } finally {
+          gpu.dispose();
+        }
+      }
+    }
+
+    return {
+      webgpuSupported,
+      cpuHit0: cpuOracle.tConesMeters[0],
+      gpuHit0,
+      gpuMiss6,
+    };
+  };
+  (
+    window as unknown as {
       __swWebGpuSmoke: (device: GPUDevice) => Promise<number[]>;
     }
   ).__swWebGpuSmoke = async (device: GPUDevice) => {
@@ -1021,6 +1729,147 @@ export function installDatasetSmokeHook(): void {
     } finally {
       gpu.dispose();
     }
+  };
+  (
+    window as unknown as {
+      __swConeExhaustiveSmoke: () => Promise<{
+        webgpuSupported: boolean;
+        cpuHit0: number;
+        gpuHit0: number;
+        gpuMiss6: number;
+      }>;
+    }
+  ).__swConeExhaustiveSmoke = async () => {
+    const degToRad = Math.PI / 180;
+    const matrices64 = buildStaticCityMatrices(
+      new Float32Array([0, 0, 0, 1 * degToRad]),
+      EARTH_RADIUS_METERS,
+    );
+    const matrices32 = new Float32Array(matrices64);
+    const raw = computeRawCones({
+      cityCount: 2,
+      cityNedToEcef: matrices64,
+      annualGlobals: new Float32Array([20, 10, 0.5, 0]),
+      modeAlpha: new Float32Array([0.5]),
+      modeCount: 1,
+      yearIndex: 0,
+      year: 1950,
+      edgeRangesByCity: new Uint32Array([0, 0, 0, 0]),
+      terrestrialModeDenseIndexes: new Uint32Array(0),
+      terrestrialYearBegin: new Int32Array(0),
+      terrestrialYearEnd: new Int32Array(0),
+      terrestrialAzimuthRadians: new Float32Array(0),
+      coneLengthMeters: 300_000,
+      attenuationRadians: 0.5,
+      azimuthSampleCount: 12,
+    });
+    const knn = new Int32Array([1, 0]);
+    const cpuOracle = computeConeIntersectionsExhaustive({
+      cityCount: 2,
+      cityNedToEcef: matrices64,
+      rawConeRimEcef: raw.rawConeRimEcef,
+      knnSelectedBySector: knn,
+      neighborLimit: 1,
+      kSelectedNeighbor: 1,
+      azimuthSampleCount: 12,
+    });
+
+    let webgpuSupported = false;
+    let gpuHit0 = 0;
+    let gpuMiss6 = 0;
+    if ("gpu" in navigator) {
+      const adapter = await navigator.gpu.requestAdapter();
+      if (adapter) {
+        webgpuSupported = true;
+        const device = await adapter.requestDevice();
+        const gpu = createWebGpuFramework("test", { device });
+        try {
+          gpu.createStorageBuffer(
+            "cityMatrices",
+            matrices32.byteLength,
+            matrices32,
+          );
+          gpu.createStorageBuffer(
+            "rawConeRimEcef",
+            raw.rawConeRimEcef.byteLength,
+            raw.rawConeRimEcef,
+          );
+          gpu.createStorageBuffer("knnSelectedBySector", knn.byteLength, knn);
+          const outHandle = gpu.createStorageBuffer("tConesMeters", 2 * 12 * 4);
+          const manifest: GeneratorManifest = {
+            id: "cone-exhaustive-eval",
+            version: "1.0.0",
+            kind: "gpu",
+            ownerModule:
+              "src/compute/generators/cone-intersections-exhaustive/index.ts",
+            inputs: [],
+            outputs: [],
+            dependencies: [],
+            bindings: [
+              {
+                name: "cityMatrices",
+                access: "read",
+                format: "mat4x4<f32>",
+                location: "gpu",
+                bindingIndex: 0,
+              },
+              {
+                name: "rawConeRimEcef",
+                access: "read",
+                format: "vec4<f32>",
+                location: "gpu",
+                bindingIndex: 1,
+              },
+              {
+                name: "knnSelectedBySector",
+                access: "read",
+                format: "i32",
+                location: "gpu",
+                bindingIndex: 2,
+              },
+              {
+                name: "tConesMeters",
+                access: "write",
+                format: "f32",
+                location: "gpu",
+                bindingIndex: 3,
+              },
+            ],
+            scopes: ["on-demand"],
+            sizePolicy: { mode: "fixedMax", owner: "gpuFramework" },
+            numeric: { units: "meters", precision: "f32", tolerance: 1e-4 },
+            triggers: ["rawConeRimEcef"],
+            validation: [],
+          };
+          device.pushErrorScope("validation");
+          const launch = gpu.compileFromBindingManifest(
+            manifest,
+            coneExhaustiveWgsl,
+          );
+          await launch(2 * 12);
+          const err = await device.popErrorScope();
+          if (err) throw new Error(`WebGPU validation error: ${err.message}`);
+          const bytes = await gpu.readbackInTestMode?.(outHandle);
+          if (!bytes) throw new Error("Readback failed");
+          const f32 = new Float32Array(
+            bytes.buffer,
+            bytes.byteOffset,
+            bytes.byteLength / 4,
+          );
+          gpuHit0 = f32[0];
+          gpuMiss6 = f32[6];
+        } finally {
+          gpu.dispose();
+        }
+      }
+    }
+
+    return {
+      webgpuSupported,
+      cpuHit0: cpuOracle.tConesMeters[0],
+      gpuHit0,
+      gpuMiss6,
+    };
   };
   (
     window as unknown as {
@@ -1291,6 +2140,147 @@ export function installDatasetSmokeHook(): void {
       webgl2PairTheta,
       cpuPairTheta: cpuOracle.neighborDistancesRadians[0],
       webgl2PairSector,
+    };
+  };
+  (
+    window as unknown as {
+      __swConeExhaustiveSmoke: () => Promise<{
+        webgpuSupported: boolean;
+        cpuHit0: number;
+        gpuHit0: number;
+        gpuMiss6: number;
+      }>;
+    }
+  ).__swConeExhaustiveSmoke = async () => {
+    const degToRad = Math.PI / 180;
+    const matrices64 = buildStaticCityMatrices(
+      new Float32Array([0, 0, 0, 1 * degToRad]),
+      EARTH_RADIUS_METERS,
+    );
+    const matrices32 = new Float32Array(matrices64);
+    const raw = computeRawCones({
+      cityCount: 2,
+      cityNedToEcef: matrices64,
+      annualGlobals: new Float32Array([20, 10, 0.5, 0]),
+      modeAlpha: new Float32Array([0.5]),
+      modeCount: 1,
+      yearIndex: 0,
+      year: 1950,
+      edgeRangesByCity: new Uint32Array([0, 0, 0, 0]),
+      terrestrialModeDenseIndexes: new Uint32Array(0),
+      terrestrialYearBegin: new Int32Array(0),
+      terrestrialYearEnd: new Int32Array(0),
+      terrestrialAzimuthRadians: new Float32Array(0),
+      coneLengthMeters: 300_000,
+      attenuationRadians: 0.5,
+      azimuthSampleCount: 12,
+    });
+    const knn = new Int32Array([1, 0]);
+    const cpuOracle = computeConeIntersectionsExhaustive({
+      cityCount: 2,
+      cityNedToEcef: matrices64,
+      rawConeRimEcef: raw.rawConeRimEcef,
+      knnSelectedBySector: knn,
+      neighborLimit: 1,
+      kSelectedNeighbor: 1,
+      azimuthSampleCount: 12,
+    });
+
+    let webgpuSupported = false;
+    let gpuHit0 = 0;
+    let gpuMiss6 = 0;
+    if ("gpu" in navigator) {
+      const adapter = await navigator.gpu.requestAdapter();
+      if (adapter) {
+        webgpuSupported = true;
+        const device = await adapter.requestDevice();
+        const gpu = createWebGpuFramework("test", { device });
+        try {
+          gpu.createStorageBuffer(
+            "cityMatrices",
+            matrices32.byteLength,
+            matrices32,
+          );
+          gpu.createStorageBuffer(
+            "rawConeRimEcef",
+            raw.rawConeRimEcef.byteLength,
+            raw.rawConeRimEcef,
+          );
+          gpu.createStorageBuffer("knnSelectedBySector", knn.byteLength, knn);
+          const outHandle = gpu.createStorageBuffer("tConesMeters", 2 * 12 * 4);
+          const manifest: GeneratorManifest = {
+            id: "cone-exhaustive-eval",
+            version: "1.0.0",
+            kind: "gpu",
+            ownerModule:
+              "src/compute/generators/cone-intersections-exhaustive/index.ts",
+            inputs: [],
+            outputs: [],
+            dependencies: [],
+            bindings: [
+              {
+                name: "cityMatrices",
+                access: "read",
+                format: "mat4x4<f32>",
+                location: "gpu",
+                bindingIndex: 0,
+              },
+              {
+                name: "rawConeRimEcef",
+                access: "read",
+                format: "vec4<f32>",
+                location: "gpu",
+                bindingIndex: 1,
+              },
+              {
+                name: "knnSelectedBySector",
+                access: "read",
+                format: "i32",
+                location: "gpu",
+                bindingIndex: 2,
+              },
+              {
+                name: "tConesMeters",
+                access: "write",
+                format: "f32",
+                location: "gpu",
+                bindingIndex: 3,
+              },
+            ],
+            scopes: ["on-demand"],
+            sizePolicy: { mode: "fixedMax", owner: "gpuFramework" },
+            numeric: { units: "meters", precision: "f32", tolerance: 1e-4 },
+            triggers: ["rawConeRimEcef"],
+            validation: [],
+          };
+          device.pushErrorScope("validation");
+          const launch = gpu.compileFromBindingManifest(
+            manifest,
+            coneExhaustiveWgsl,
+          );
+          await launch(2 * 12);
+          const err = await device.popErrorScope();
+          if (err) throw new Error(`WebGPU validation error: ${err.message}`);
+          const bytes = await gpu.readbackInTestMode?.(outHandle);
+          if (!bytes) throw new Error("Readback failed");
+          const f32 = new Float32Array(
+            bytes.buffer,
+            bytes.byteOffset,
+            bytes.byteLength / 4,
+          );
+          gpuHit0 = f32[0];
+          gpuMiss6 = f32[6];
+        } finally {
+          gpu.dispose();
+        }
+      }
+    }
+
+    return {
+      webgpuSupported,
+      cpuHit0: cpuOracle.tConesMeters[0],
+      gpuHit0,
+      gpuMiss6,
     };
   };
   (
