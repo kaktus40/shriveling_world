@@ -1,0 +1,56 @@
+{
+  "id": "city-contour-index",
+  "version": "1.0.0",
+  "kind": "cpu",
+  "ownerModule": "src/compute/generators/city-contour-index/index.ts",
+  "inputs": [
+    {
+      "name": "cityLonLatRadians",
+      "type": "Float32Array",
+      "scope": "dataset",
+      "lifetime": "persistent",
+      "location": "cpu",
+      "optional": true,
+      "publish": false
+    },
+    {
+      "name": "contourNVectors",
+      "type": "ContourNVectorsResult",
+      "scope": "dataset",
+      "lifetime": "persistent",
+      "location": "cpu",
+      "optional": false,
+      "publish": false
+    }
+  ],
+  "outputs": [
+    {
+      "name": "cityContourIndex",
+      "type": "Int32Array",
+      "scope": "dataset",
+      "lifetime": "persistent",
+      "location": "shared",
+      "optional": false,
+      "publish": false
+    }
+  ],
+  "dependencies": ["contour-nvectors"],
+  "bindings": [],
+  "scopes": ["dataset"],
+  "sizePolicy": {
+    "mode": "derived",
+    "owner": "orchestrator",
+    "maxElementsFormula": "cityCount"
+  },
+  "numeric": {
+    "units": "contour index (-1 if outside)",
+    "precision": "i32"
+  },
+  "triggers": ["dataset"],
+  "validation": [
+    {
+      "kind": "indexBounds",
+      "target": "cityContourIndex"
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # Developer guide
 
-## Status (`L7-WORKER-DATASET` complete)
+## Status (`L8-GEO` complete)
 
 The repository is restarting on the generator package architecture:
 
@@ -11,7 +11,8 @@ The repository is restarting on the generator package architecture:
 - **`L5-VALIDATION` (complete)**: `src/core/data/validation.ts` enforces strict int32 `cityCode` uniqueness, coordinate/speed bounds, unique case-insensitive terrestrial `road` mode, duplicate speed-year rejection, and referential integrity across network, speeds, and enrichments (`tests/data/validation.test.ts`).
 - **`L6-PREPARED` (complete)**: `src/core/data/preparation.ts` and `src/core/data/enrichment-index.ts` build deterministic SoA `PreparedDataset` typed arrays, yearly speed interpolation/extrapolation (`createSpeedInterpolator`), CSR enrichment lookup (`buildEnrichmentIndex`), and raw CSV release (`retainedRawCsvBytes === 0`).
 - **`L7-WORKER-DATASET` (complete)**: `src/workers/` implements the two-phase (`validate` -> `prepare`) non-cancellable dataset worker boundary with `Transferable` typed-array buffers, inactivity timeout release, `DatasetController`, and browser module Worker E2E verification (`tests/integration/dataset-*.test.ts`, `tests/e2e/dataset-load.spec.ts`).
-- Next lot: `L8-GEO` (generator folders `contour-nvectors/`, `city-contour-index/`, `country-tessellation/` plus shared spherical utilities in `src/geometry/`).
+- **`L8-GEO` (complete)**: `src/geometry/spherical.ts` and the generator folders `src/compute/generators/contour-nvectors/`, `city-contour-index/`, and `country-tessellation/` implement GeoJSON ring normalization, optional micro-segment simplification, great-circle densification, spherical-cap + winding point-in-ring, and Delaunator tessellation with hole exclusion (`tests/generators/*.test.ts`).
+- Next lot: `L9-STATIC-CITY` (`static-city-matrices/`, `cone-length-knn-base/`).
 
 ### `src/core/orchestrator/` (zero-prerequisite overview)
 
@@ -78,6 +79,11 @@ belongs at the adapter boundary, never inside domain generators.
 1. [`src/workers/dataset-worker.ts`](src/workers/dataset-worker.ts): `createDatasetWorkerHandler()` runs `validate` (`classify` -> `parse` -> `validate`) and `prepare` (`prepare` -> `enrichment`), emits per-phase progress, collects `Transferable` `ArrayBuffer`s (`collectDatasetTransferables()`), and clears pending raw CSV data on completion, `discard`, or inactivity timeout (`30 s` default).
 2. [`src/workers/dataset-client.ts`](src/workers/dataset-client.ts): `createDatasetController()` enforces non-cancellable loading (`RUNTIME_FAILURE` on concurrent requests), keeps the previous scene visible until `validate` succeeds, calls `onClearScene()` before `prepare`, and publishes atomically on success (leaving `published = null` and `status = "error"` on post-validation `prepare` failure).
 3. [`src/workers/dataset.worker.ts`](src/workers/dataset.worker.ts) & [`src/workers/smoke-hook.ts`](src/workers/smoke-hook.ts): browser module Worker entry point and `VITE_ENABLE_SMOKE_HOOK=true` E2E test hook.
+
+### `src/geometry/` & `L8-GEO` generators (zero-prerequisite overview)
+
+1. [`src/geometry/spherical.ts`](src/geometry/spherical.ts): uses the canonical ECEF frame (`z = sin(lat)`), provides `openGeoJsonRing()`, `simplifyMicroSegments()`, `densifySphericalRing()`, `buildContourNVectors()`, `computeCityContourIndexes()` (with spherical-cap prefilter and tangent-basis reuse), and `tessellateContours()` (azimuthal equidistant projection + `Delaunator` + hole/exterior centroid filtering).
+2. `src/compute/generators/{contour-nvectors,city-contour-index,country-tessellation}/`: self-contained generator folders with `manifest.json` and uniform `index.ts` entry points wired into the DAG.
 
 ## Generator package rules (normative)
 

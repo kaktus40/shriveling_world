@@ -1,0 +1,47 @@
+{
+  "id": "country-tessellation",
+  "version": "1.0.0",
+  "kind": "cpu",
+  "ownerModule": "src/compute/generators/country-tessellation/index.ts",
+  "inputs": [
+    {
+      "name": "contourNVectors",
+      "type": "ContourNVectorsResult",
+      "scope": "dataset",
+      "lifetime": "persistent",
+      "location": "cpu",
+      "optional": false,
+      "publish": false
+    }
+  ],
+  "outputs": [
+    {
+      "name": "countryMeshTopology",
+      "type": "CountryMeshTopology",
+      "scope": "topology",
+      "lifetime": "persistent",
+      "location": "shared",
+      "optional": false,
+      "publish": false
+    }
+  ],
+  "dependencies": ["contour-nvectors"],
+  "bindings": [],
+  "scopes": ["topology"],
+  "sizePolicy": {
+    "mode": "dynamic",
+    "owner": "orchestrator"
+  },
+  "numeric": {
+    "units": "unit ECEF",
+    "precision": "f64",
+    "tolerance": 1e-6
+  },
+  "triggers": ["dataset", "countryInteriorPointSpacing"],
+  "validation": [
+    {
+      "kind": "finite",
+      "target": "countryMeshTopology"
+    }
+  ]
+}

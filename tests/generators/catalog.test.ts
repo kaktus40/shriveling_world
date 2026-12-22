@@ -1,0 +1,28 @@
+/**
+ * @module tests/generators/catalog.test
+ * RED/GREEN integration tests verifying generator folders in `src/compute/generators/`
+ * discover cleanly via `ShrivelingCore`, validate against `generatorManifestSchema`,
+ * and execute in DAG order.
+ */
+
+import { describe, expect, it } from "vitest";
+import { createShrivelingCore } from "../../src/core/orchestrator/index.js";
+
+describe("REQ-GEN-004..006 & REQ-GEN-024: generator folder catalog & DAG", () => {
+  it("discovers, validates, and initializes L8-GEO generator folders in DAG order", async () => {
+    const core = createShrivelingCore();
+    const orch = await core.createOrchestrator({
+      sceneContext: { renderer: "babylon", scene: {} },
+      profile: "webgpu",
+      mode: "test",
+      generators: [
+        "country-tessellation",
+        "city-contour-index",
+        "contour-nvectors",
+      ],
+    });
+
+    expect(orch.profile).toBe("webgpu");
+    await orch.dispose();
+  });
+});

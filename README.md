@@ -11,8 +11,8 @@ rendering adapters, and WebGPU/WebGL2 are compute profiles.
 - Specifications and test notebooks are aligned on the generator package
   architecture (`manifest.json` + uniform `index.ts` entry point + shaders for
   GPU/hybrid kinds, `gpuFramework`, and split geometry/projection stages).
-- **`L1-CONTRACTS` through `L7-WORKER-DATASET` are complete**: `src/contracts/` (100% coverage), `src/core/orchestrator/`, `src/core/data/`, and `src/workers/` (two-phase dataset worker, `DatasetController`, `Transferable` buffers, Playwright browser E2E) are in place.
-- Next lot: `L8-GEO`.
+- **`L1-CONTRACTS` through `L8-GEO` are complete**: `src/contracts/` (100% coverage), `src/core/orchestrator/`, `src/core/data/`, `src/workers/`, `src/geometry/`, and the first generator folders (`contour-nvectors/`, `city-contour-index/`, `country-tessellation/`) are in place.
+- Next lot: `L9-STATIC-CITY`.
 
 ## Canonical documentation
 

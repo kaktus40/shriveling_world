@@ -1,0 +1,47 @@
+{
+  "id": "contour-nvectors",
+  "version": "1.0.0",
+  "kind": "cpu",
+  "ownerModule": "src/compute/generators/contour-nvectors/index.ts",
+  "inputs": [
+    {
+      "name": "geojsonContours",
+      "type": "GeoJsonObject",
+      "scope": "dataset",
+      "lifetime": "persistent",
+      "location": "cpu",
+      "optional": true,
+      "publish": false
+    }
+  ],
+  "outputs": [
+    {
+      "name": "contourNVectors",
+      "type": "ContourNVectorsResult",
+      "scope": "dataset",
+      "lifetime": "persistent",
+      "location": "cpu",
+      "optional": false,
+      "publish": false
+    }
+  ],
+  "dependencies": [],
+  "bindings": [],
+  "scopes": ["dataset"],
+  "sizePolicy": {
+    "mode": "derived",
+    "owner": "orchestrator"
+  },
+  "numeric": {
+    "units": "radians, unit ECEF",
+    "precision": "f64",
+    "tolerance": 1e-6
+  },
+  "triggers": ["dataset", "maxSegmentRad"],
+  "validation": [
+    {
+      "kind": "finite",
+      "target": "contourNVectors"
+    }
+  ]
+}
