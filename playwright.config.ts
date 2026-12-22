@@ -1,38 +1,40 @@
-import { defineConfig, devices } from '@playwright/test';
-import { buildBrowserLaunchArgs, resolveBrowserExecutablePath } from './playwright.browser';
+/*
+ * Browser smoke configuration for the Vue shell. The preview server is the
+ * same production build that users will load, and the test keeps one small
+ * deterministic scenario for every scaffold change.
+ */
 
-const port = 4173;
-const baseURL = `http://127.0.0.1:${port}`;
+import { defineConfig, devices } from "@playwright/test";
+
+/** Playwright configuration for the first browser-level acceptance checks. */
 export default defineConfig({
-	testDir: './tests/e2e',
-	outputDir: '/tmp/shriveling_world_playwright-results',
-	fullyParallel: false,
-	forbidOnly: !!process.env.CI,
-	retries: process.env.CI ? 2 : 0,
-	workers: process.env.CI ? 1 : 1,
-	timeout: 180_000,
-	reporter: 'list',
-	use: {
-		baseURL,
-		trace: 'on-first-retry',
-	},
-	projects: [
-		{
-			name: 'chrome',
-			use: {
-				...devices['Desktop Chrome'],
-				headless: true,
-				launchOptions: {
-					executablePath: resolveBrowserExecutablePath(['/usr/bin/chromium', '/usr/bin/chromium-browser']),
-					args: buildBrowserLaunchArgs(),
-				},
-			},
-		},
-	],
-	webServer: {
-		command: `node ./node_modules/vite/bin/vite.js dev --host 127.0.0.1 --port ${port} --configLoader runner`,
-		url: baseURL,
-		reuseExistingServer: !process.env.CI,
-		timeout: 120_000,
-	},
+  testDir: "./tests/e2e",
+  testMatch: "**/*.spec.ts",
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 2 : 0,
+  reporter: "list",
+  use: {
+    baseURL: "http://127.0.0.1:4173",
+    trace: "on-first-retry",
+  },
+  projects: [
+    {
+      name: "chromium",
+      use: {
+        ...devices["Desktop Chrome"],
+        launchOptions: {
+          executablePath:
+            process.env.PLAYWRIGHT_EXECUTABLE_PATH ?? "/usr/bin/chromium",
+        },
+      },
+    },
+  ],
+  webServer: {
+    command:
+      "VITE_ENABLE_SMOKE_HOOK=true npm run build && npm run preview -- --host 127.0.0.1",
+    url: "http://127.0.0.1:4173",
+    reuseExistingServer: !process.env.CI,
+    timeout: 30_000,
+  },
 });

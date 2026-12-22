@@ -1,0 +1,84 @@
+# Work Breakdown — GPGPU-first Rebuild (TDD, blank slate)
+
+This document replaces the legacy work plan. It is ordered by dependency:
+**spec/contracts -> tests -> implementation -> validation**.
+
+A checkbox is ticked only when implementation (if applicable), tests,
+documentation, and the applicable checks (`npm run check`, `npm test`,
+`npm run build`, `git diff --check`) all pass.
+
+## Global lots
+
+- [x] L0-DOC — Single merged general normative specification (`specification-refonte-gpgpu-first.md`) and aligned documentation index.
+- [x] L0-RESET — `src/` and `tests/` removed, tooling preserved.
+- [x] L0-SPEC — Numbered detailed specification (`specification-detaillee-exigences.md`) with REQ, generator contracts, diagrams, traceability.
+- [x] L0-ALIGN — `README.md`, `DEVELOPER.md`, `AGENTS.md`, test notebooks, and tooling scripts aligned with the blank-slate/TDD state.
+- [x] L0-TOOLING — Biome (lint/format), Valibot (manifest validation), Vitest coverage, npm scripts (`check/test/test:coverage/build:pages/prepare:datasets`), Vite base path via `VITE_BASE_PATH`, GitHub Pages workflow.
+
+## Phase 1 — Core contracts (tests first)
+
+- [x] L1-CONTRACTS — TypeScript contracts (`src/contracts/`: session API, typed events/errors, stable IDs/opaque handles, Valibot manifest schema) + real contract tests in `tests/core/contracts.test.ts` (100% coverage on `src/contracts`), plus one atomic `it.todo` per REQ across `tests/core|data|orchestrator|gpu|ui`.
+  - Next: turn each `it.todo` into a failing assertion (RED) immediately before implementing its lot, then GREEN.
+- [x] L2-ORCH-SKELETON — Orchestrator (`src/core/orchestrator/`: profile bound at creation; new orchestrator on profile change), `GpuCompute` binding point reserved, resource registry with atomic handle publication, DAG validation and minimal dirty-subgraph planning.
+  - Tests: `tests/orchestrator/dag.test.ts`, `tests/orchestrator/profile.test.ts`, `tests/orchestrator/resource-registry.test.ts`, `tests/orchestrator/orchestrator.test.ts` (REQ-ORCH-001/002/003 GREEN).
+- [x] L3-REPLAY — 10-frame coalescing (`ReplayScheduler`), minimal dirty-subgraph execution (`executeReplaySubgraph`) via `init(context)`/`run()`/`dispose()`, staged atomic output publication on success (staging discarded on failure), no memory snapshot copy, view-only interaction isolation.
+  - Tests: `tests/orchestrator/replay.test.ts` (REQ-ORCH-004/005/007/008/009 GREEN).
+
+## Phase 2 — Data (tests first)
+
+- [x] L4-CSV — Canonical CSV parsing (`src/core/data/`: Papa Parse, dialect detection with explicit override, header checks, file/line/column/value diagnostics, no silent row dropping/coercion, dataset required/optional file classification).
+  - Tests: `tests/data/csv-parse.test.ts` (REQ-DATA-001/002/003/004 GREEN, including real `datasets/19` bundle smoke test).
+- [x] L5-VALIDATION Strict structural/referential dataset validation, no silent coercion, cityCode uniqueness and network/speed/enrichment reference checks.
+  - Tests: `tests/data/validation.test.ts` (REQ-DATA-005/003/006/007 GREEN).
+- [ ] L6-PREPARED — Deterministic compact `preparedData`, yearly speed equation, enrichment index, raw CSV text release.
+  - Tests: `tests/data/prepared-data.test.ts`, `tests/data/speed-equation.test.ts`, `tests/data/enrichment-index.test.ts`.
+- [ ] L7-WORKER-DATASET — Dataset worker (parse/validate/prepare), dataset replacement (previous scene until structural validation), explicit errors.
+  - Tests: `tests/integration/dataset-worker.test.ts`, `tests/e2e/dataset-load.spec.ts`.
+
+## Phase 3 — Static/geo generators (tests first, per contract)
+
+- [ ] L8-GEO — `contour-nvectors`, `city-contour-index`, `country-tessellation`.
+- [ ] L9-STATIC-CITY — `static-city-matrices` (NED/ECEF), `cone-length-knn-base` (exhaustive scan, no mandatory dense pairwise table, deterministic spiral order).
+  - Tests: `tests/generators/static-city-matrices.test.ts`, `tests/generators/knn-base.test.ts`.
+- [ ] L10-ANNUAL-TABLES — `speed-alpha-table`, `edge-transport-atlas`, `border-raycast-tpays`.
+
+## Phase 4 — Cones (exhaustive first, then O7)
+
+- [ ] L11-CONE-BASE — `cone-topology`, `raw-cones`, `final-cone-geometry` (restriction modes and VI rule).
+- [ ] L12-CONE-EXHAUSTIVE — `cone-intersections-exhaustive` (correctness/benchmark reference).
+- [ ] L13-CONE-O7 — `cone-intersections-o7` (direct face addressing + adjacent faces), same contract as exhaustive.
+- [ ] L14-CONE-PARITY-BENCH — Exhaustive vs O7 benchmark harness (WebGPU/WebGL2, 20 then 5000 cities), documented decision.
+
+## Phase 5 — Curves and countries
+
+- [ ] L15-CURVES — `curve-base-controls`, `curve-height-precompute` (relative-speed target arc length -> control-point height `h`), `curve-topology`, `annual-curve-geometry`.
+- [ ] L16-COUNTRIES — `country-extrusion-projection`.
+
+## Phase 6 — GPU runtime / profiles / rendering
+
+- [ ] L17-WEBGPU — WebGPU backend (`GpuCompute`, GPU resources, compute dispatch, published handles, timings where available).
+- [ ] L18-WEBGL2 — WebGL2 backend (transform feedback / render-to-texture as selected per generator), same contract.
+- [ ] L19-ZERO-COPY — Test zero-copy Babylon/Three sharing per profile; document fallback when unsupported.
+- [ ] L20-SCENE-ADAPTERS — Babylon.js and Three.js adapters (consume published outputs only, picking metadata, no scientific computation).
+
+## Phase 7 — UI / queryer / E2E
+
+- [ ] L21-UI-SHELL — Vue UI (dataset/profile selection, phases, diagnostics, model/scene controls).
+- [ ] L22-QUERY — Query worker (250 ms debounce, latest request wins), search/filters/inspection.
+- [ ] L23-E2E — Playwright functional parity scenarios (load, year, projection, selection, dataset replacement, errors).
+
+## Phase 8 — Final validation
+
+- [ ] L24-PARITY — CPU/WebGL2/WebGPU parity campaign on the 20-city dataset (relevant intermediates and final outputs).
+- [ ] L25-PERF — 5000-city performance campaign (WebGPU/WebGL2, 10 years, warmup, 5 runs, JSON output).
+- [ ] L26-VISUAL — Manual visual notebook executed and recorded.
+- [ ] L27-DOCS — README/DEVELOPER/specs/notebooks coherent; no references to removed legacy paths.
+
+## TDD exit criteria per lot
+
+- Atomic REQ test written (RED) before or with implementation, then GREEN.
+- Nominal + edge + error cases.
+- No production GPU readback.
+- No scientific calculation in UI/renderer adapters.
+- Coverage measured; no unexplained drop.
+- Documentation and REQ traceability updated.

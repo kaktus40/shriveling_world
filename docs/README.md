@@ -1,41 +1,17 @@
-# Documentation Project Index
+# Documentation index
 
-This folder is organized by documentation domain.
+The GPGPU-first rebuild documentation is intentionally compact.
 
-## Canonical Indices
+## Current documentation
 
-- [Project](project/app-fluidity-rebuild-plan.md)
-- [Runtime](runtime/README.md)
-- [Domain](domain/README.md)
-- [Compute](compute/README.md)
-- [Lots](lots/README.md)
-- [Reports](reports/README.md)
-- [Query](query/README.md)
-- [Process](process/README.md)
+- [General specification (normative)](refonte-gpgpu-first/specification-refonte-gpgpu-first.md)
+- [Detailed numbered specification](refonte-gpgpu-first/specification-detaillee-exigences.md)
+- [Work breakdown (TDD checkboxes)](refonte-gpgpu-first/lotissement-travaux.md)
+- [Automated test notebook](refonte-gpgpu-first/carnet-tests-refonte-gpgpu.md)
+- [Manual visual regression notebook](refonte-gpgpu-first/carnet-tests-visuel-manuel.md)
+- [Refonte folder index](refonte-gpgpu-first/README.md)
+- [`process/`](process/) — repository process templates only.
 
-## Folders
+## Documentation rule
 
-- `project/`: application rebuild plan, UI notes, renderer decisions, project-level architecture.
-- `runtime/`: dataset-to-render flow, replay rules, runtime stage matrix, CPU/GPU precompute flow.
-- `domain/`: business and scientific contracts for cones, curves, countries, static town, dynamic town.
-- `compute/`: compute framework, backend contracts, GPU notes, cone-intersection algorithms.
-- `lots/`: implementation lots, delivery plans, acceptance criteria, checklists.
-- `query/`: query engine and controller contracts.
-- `reports/`: cartography, audits, improvement paths, conformity notes.
-- `process/`: contribution/process documents and local instructions.
-- `diagrams/`: source and rendered diagrams used by the documentation.
-- `typedoc/`: generated API documentation when present.
-
-## Current Priority
-
-The active planning item is the cone pipeline rewrite.
-
-- [App Fluidity Rebuild Plan](project/app-fluidity-rebuild-plan.md)
-- [Lot T — Cone Pipeline Rewrite](lots/lot-t-cone-pipeline-rewrite.md)
-- [Lot U — Suppression du mode de référence](lots/lot-u-remove-cpu-profile.md)
-- [Dataset To Render Flow](runtime/dataflow-dataset-to-render.md)
-
-## Completed
-
-- [Lot S — Scientific Dataset Enrichment Rewrite](lots/scientific-dataset-enrichment-todolist.md)
-- [Scientific Formulas Reference (cônes, courbes, contrats)](domain/scientific-formulas-reference.md)
+`docs/refonte-gpgpu-first/specification-refonte-gpgpu-first.md` is the single normative general specification for the rebuild. Detailed numbered requirements, full generator contracts, diagrams, and traceability are in `specification-detaillee-exigences.md`. Git history remains the archive for removed historical material.

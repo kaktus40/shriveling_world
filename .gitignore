@@ -5,12 +5,14 @@ yarn-error.log
 /__sapper__/
 .svelte-kit/
 build/
+dist/
 static
 package-lock.json~upstream_master
 benchmark/
 
 # agents session log (not versioned)
 agents.md
+AGENTS.md
 
 # Generated benchmark datasets
 benchmark/synthetic-dataset/
@@ -24,5 +26,10 @@ check-gl-constants.mjs
 debug/dist/
 debug/*.log
 *.log
+test-results/
 debug/logs/
 .kilo/
+
+# Generated public dataset assets (source of truth: datasets/)
+/public/datasets/
+/coverage/

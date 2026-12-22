@@ -1,27 +1,60 @@
-# Shriveling world
+# Shriveling World
 
-The __shriveling world__ project aims at producing images of _geographical time-space_, using the third dimension. The word _shriveling_ was introduced by Waldo Tobler in [his analysis](https://people.geog.ucsb.edu/~tobler/presentations/The-shriveling-world.pdf) of Mathis-L'Hostis time-space relief images, to describe the complex contraction process suggested by the model. The project consists in:
+This repository is a blank-slate GPGPU-first rebuild of the interactive
+geographical time-space visualization. The target application uses Vue 3 + Vite.
+The scientific core is framework-independent; Babylon.js and Three.js are
+rendering adapters, and WebGPU/WebGL2 are compute profiles.
 
-- A [scientific blog](https://timespace.hypotheses.org/) containing principles, reflections, references and images related to the project
-- An [__application__ with documentation](https://theworldisnotflat.github.io/shriveling_world/marks/index)
-- A [users forum](https://github.com/theworldisnotflat/shriveling_world/discussions)
-- A generated API reference in `docs/typedoc/` for the documented source tree of the migration worktree
+## Current status
 
-The compute pipeline has been migrated to use GPU-accelerated precompute (`WebGPU` and `WebGL2`) for `static-town` spatial invariants and cone generation, significantly improving performance and fluidity.
+- Legacy implementation and tests were removed intentionally. Tooling was kept.
+- Specifications and test notebooks are complete; TDD L1 contracts
+  (`src/contracts/`), L2/L3 orchestrator (`src/core/orchestrator/`), and L4 CSV
+  ingestion (`src/core/data/`) are implemented with 60 passing tests and 59
+  REQ-traceable `it.todo` placeholders.
+- Structural/referential validation, normalization, scientific generators, GPU
+  (L5) Structural/referential validation, normalization, scientific generators, GPU backends, scene adapters, and UI are not yet implemented.
 
-For citation please refer to [L’Hostis, A.; Abdou, F. _What is the Shape of Geographical Time-Space? A Three Dimensional Model made of Curves and Cones_. Int. J. Geo-Inf. 2021, 10(5), 340](https://doi.org/10.3390/ijgi10050340).
+## Canonical documentation
 
-<img alt="Chinese geographical time space in 2014" src="https://neocarto.hypotheses.org/files/2021/04/f_Chine_v06.png" width="800">
+- [`docs/refonte-gpgpu-first/specification-refonte-gpgpu-first.md`](docs/refonte-gpgpu-first/specification-refonte-gpgpu-first.md) — single normative general specification.
+- [`docs/refonte-gpgpu-first/specification-detaillee-exigences.md`](docs/refonte-gpgpu-first/specification-detaillee-exigences.md) — numbered requirements, full generator contracts, diagrams, traceability.
+- [`docs/refonte-gpgpu-first/lotissement-travaux.md`](docs/refonte-gpgpu-first/lotissement-travaux.md) — TDD-first work lots (checkboxes).
+- [`docs/refonte-gpgpu-first/carnet-tests-refonte-gpgpu.md`](docs/refonte-gpgpu-first/carnet-tests-refonte-gpgpu.md) — automated/parity/performance test notebook.
+- [`docs/refonte-gpgpu-first/carnet-tests-visuel-manuel.md`](docs/refonte-gpgpu-first/carnet-tests-visuel-manuel.md) — manual visual regression notebook.
 
-This is the first representation of _geographical time-space_ with cones and curves, produced by the application __Shriveling world__ with post-treatments in [Blender](https://www.blender.org), applied to China and Taiwan.
+## Development
 
-# Road map
+```bash
+npm install
+npm run dev
+```
 
--   The project has a [roadmap maintained up to date](https://github.com/theworldisnotflat/shriveling_world/wiki)
--   Development is [organised for the coming release](https://github.com/theworldisnotflat/shriveling_world/projects)
--   The first pre-release v0.9-alpha can be refered to as: [![DOI](https://zenodo.org/badge/66025665.svg)](https://zenodo.org/badge/latestdoi/66025665)
+Checks:
 
+```bash
+npm run check            # typecheck + Biome lint + Vitest
+npm test
+npm run test:coverage    # 100% threshold on src/contracts
+npm run build            # prepare datasets + static Vite build
+```
 
-# Licence
+### GitHub Pages and datasets
 
-As an open science initiative the project follows the [GNU General Public License v3.0](https://github.com/theworldisnotflat/shriveling_world/blob/master/LICENSE) rules. Contributions are welcome!
+The tracked `datasets/` folder is the source of truth and is preserved.
+`npm run prepare:datasets` publishes it into `public/datasets/` in two formats:
+raw files (`datasets/raw/`) and legacy zipped blobs (`datasets/legacy/`,
+compatible with the historical format). Generated test datasets are never
+published. `npm run build:pages` runs the same preparation plus Vite build;
+`VITE_BASE_PATH` sets the static base path (for example `/shriveling_world/`).
+The GitHub Actions workflow publishes `dist/` to GitHub Pages.
+
+## Project context
+
+The __shriveling world__ project aims at producing images of _geographical
+time-space_, using the third dimension. The word _shriveling_ was introduced by
+Waldo Tobler in his analysis of Mathis-L'Hostis time-space relief images.
+
+For citation please refer to L'Hostis, A.; Abdou, F. _What is the Shape of
+Geographical Time-Space? A Three Dimensional Model made of Curves and Cones_.
+Int. J. Geo-Inf. 2021, 10(5), 340.

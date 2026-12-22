@@ -1,44 +1,112 @@
-# Developer Guide: Shriveling World (Migration)
+# Developer guide
 
-This guide provides technical entry points for understanding the project architecture and navigating the documentation following the migration to WebGPU/WebGL2.
+## Status (blank-slate restart)
 
-## 1. Architectural Rationale
-The migration objective was to move from CPU-bound computation to GPU-accelerated pipelines for static-town and cone generation, while keeping a clear reference path for validation.
+Legacy implementation and tests were removed intentionally. The TDD scaffold
+now includes framework-independent contracts (`src/contracts/`), the L2/L3
+orchestrator (`src/core/orchestrator/`: profile-bound creation, DAG validation,
+named resource registry, 10-frame coalescing, minimal dirty-subgraph replay,
+atomic publication without memory snapshots), and L4 CSV ingestion
+(`src/core/data/`: dialect/header detection, file/line/column/value diagnostics,
+no silent row dropping). `tests/` contains atomic REQ-traceable placeholders
+for the remaining lots.
 
-- **Dual-Backend Strategy**:
-    - `webgpu`: High-performance, asynchronous pipeline using compute kernels (Production).
-    - `webgl2`: Fallback pipeline using `Transform Feedback` to mimic shader-based compute (Production).
-- **GPU Selection**: Static-town nearest-neighbor selection is now fully computed on-GPU (WebGPU and WebGL2), adhering to the *dataset-fixed* principle where cone lengths are derived during precompute and not recomputed.
-- **Double-Buffering Discipline**: Essential for preventing read/write hazards on the GPU. Every compute pass writes to a `.back` buffer, and the renderer binds the `.front` buffer for stable display, swapped only when the compute pass completes.
+## Target architecture and module boundaries
 
-## 2. Key Compute Components
-- **`WarmingOrchestrator` (`src/lib/compute/webgpu/warming.ts`)**:
-    - **Rationale**: Precomputes yearly data in the background (`requestIdleCallback`) to prevent jank during interaction.
-    - **Integration**: Both WebGPU and WebGL2 backends query this cache before dispatching heavy GPU kernels.
-- **Compute Kernel Pipeline**:
-    - Kernels (e.g., `ciseled-cones`) are designed for massive parallelism. WGSL (WebGPU) and GLSL (WebGL2) source codes are managed in `src/lib/compute/kernels/` and orchestrated by backend-specific resource managers.
+```text
+src/
+  contracts/  L1 TypeScript/Valibot contracts (no runtime logic)
+  core/
+    data/         CSV/GeoJSON ingestion, dialect detection, diagnostics
+    orchestrator/ profile-bound DAG, resources, coalescing, atomic replay
+  compute/    generator contracts, catalogue, WebGPU/WebGL2/CPU-oracle paths
+  geometry/   spherical/geo utilities (Delaunator isolated here)
+  workers/    dataset and query worker boundaries
+  scene/
+    babylon/  Babylon.js adapter
+    three/    Three.js adapter
+  main.ts     minimal static entry (L1 placeholder only)
+```
 
-## 3. Documentation Map (`docs/`)
+Dependency direction:
 
-Refer to these documents for deep architectural dives:
+```text
+UI / Vue -> application orchestration -> core contracts -> domain/compute
+-> workers or GPU profiles -> Babylon.js / Three.js adapters
+```
 
-| Category | Document |
-| :--- | :--- |
-| **Data Cartography** | `docs/detailed_data_cartography.md` |
-| **Project Conformity** | `docs/todo_conformity_cartography.md` |
- | **Data Flow** | `docs/runtime/dataflow-dataset-to-render.md` |
-| **Core Architecture** | `docs/domain/cones-pipeline-specification.md` |
+`src/core/`, `src/contracts/`, `src/compute/`, and `src/geometry/` must never
+import Vue, DOM, or a renderer. Renderer adapters consume published outputs
+only and never perform scientific computation. Scene coordinate conversion
+belongs at the adapter boundary, never inside domain generators.
 
-## 4. Renderer Integration
-The Babylon.js renderer is a passive consumer of ready-to-display geometry and does not participate in upstream compute. The country finalization follows the historical `GPUComputer.calculate()` persistence model: each GPU profile compiles its shader and allocates its buffers and static topology once per dataset (`prepare*Context`), then only rewrites uniforms and re-dispatches on replay (`run*Pass`). The result is currently read back to a `Float32Array` and injected with `updateVerticesData`.
+## Data flow and lifecycle
 
-A direct, zero-copy compute→mesh binding is blocked today because Babylon renders in WebGL while compute runs on a separate WebGPU device / WebGL2 context (no shared GPU resource). Lot R removes that wall by hosting compute on the renderer's own engine, one engine per profile (`WebGPUEngine` + `ComputeShader` + `StorageBuffer` for webgpu, `WebGL Engine` + transform-feedback for webgl2), with a local per-profile `ComputeBackend`. Specification: `docs/lot-r-specification.md`.
+```mermaid
+flowchart LR
+  CSV[datasets/ CSV + GeoJSON] --> Worker[Dataset worker\nparse/validate/prepare]
+  Worker --> Prepared[preparedData\ncompact + indexed]
+  Prepared --> Orch[Core orchestrator\nprofile-bound DAG]
+  Orch --> GpuCompute[GpuCompute\nWebGPU or WebGL2]
+  Orch --> Published[Published output handles]
+  Published --> Adapters[Babylon / Three adapters]
+  Published --> UI[Read-only getters/facades\nsearch/select/inspect]
+```
 
-### Zero-copy fused-cones → final-cones (WebGL2)
+- One operational dataset; no `datasetVersion`. Dataset replacement clears old
+  scene resources after structural validation succeeds.
+- Raw CSV text is released after successful preparation unless debug retention
+  is explicitly enabled.
+- Dataset loading is not cancellable; failures produce explicit error states
+  with no silent partial publication.
+- Profile (`webgpu` | `webgl2` | `auto`) is chosen when the orchestrator is
+  created; changing profile creates a new orchestrator and `GpuCompute`.
+- Model/scene changes coalesce for 10 frames; query worker debounces 250 ms.
+- No global memory snapshot copies: published output references/handles are
+  switched atomically; read-only facades query compact prepared structures
+  (e.g. `city.transportNet(year)`).
+- Zero-copy GPU-to-renderer sharing is best-effort per renderer/profile and
+  must be tested before being required.
+- No production GPU readback for render data; test/debug readback only.
 
-Le passage `cone-intersections` → `final-cones` ne fait plus de readback CPU en mode `native`. Les données passent par `PIXEL_UNPACK_BUFFER` (buffer TF → texture RGBA32F) sans copie par le CPU. Le readback reste activé uniquement pour `benchmark:parity` afin de valider la parité CPU/GPU.
+## TDD and coverage conventions
 
-## 5. Getting Started
-1. Install dependencies: `npm install`
-2. Run development: `npm run dev`
-3. Run tests: `npm run test:units` (Vitest for backend/integration)
+- One atomic REQ-traceable test minimum per `REQ-*` (level U/I/E2E/B/M as
+  appropriate), grouped in `tests/core|data|orchestrator|gpu|ui/*.test.ts`
+  with `describe("REQ-...")`.
+- Start each lot's tests RED (failing assertion) before implementation, then
+  GREEN.
+- Coverage: `npm run test:coverage` uses Vitest v8, with a 100% threshold on
+  `src/contracts/**/*.ts` for L1; `src/core/**/*.ts` coverage is reported
+  without a blocking global threshold until the runtime exists, then must not
+  regress without justification.
+- Benchmark fixtures are generated locally and are not published with the
+  static site.
+
+## Commands
+
+```bash
+npm install
+npm run dev
+npm run check            # typecheck + Biome lint + Vitest
+npm run typecheck
+npm run lint
+npm test
+npm run test:coverage
+npm run build            # prepare:datasets + vite build
+npm run build:pages      # VITE_BASE_PATH=/<repo>/ npm run build:pages
+npm run prepare:datasets
+```
+
+The `datasets/` source folder is preserved. `npm run prepare:datasets` creates
+`public/datasets/raw/` (raw files) and `public/datasets/legacy/` (zipped blobs
+matching the historical format) plus `datasets.json`; generated Git output is
+ignored.
+
+## Canonical docs
+
+- `docs/refonte-gpgpu-first/specification-refonte-gpgpu-first.md`
+- `docs/refonte-gpgpu-first/specification-detaillee-exigences.md`
+- `docs/refonte-gpgpu-first/lotissement-travaux.md`
+- `docs/refonte-gpgpu-first/carnet-tests-refonte-gpgpu.md`
+- `docs/refonte-gpgpu-first/carnet-tests-visuel-manuel.md`
