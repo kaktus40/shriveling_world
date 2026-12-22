@@ -1,0 +1,75 @@
+{
+  "id": "country-extrusion",
+  "version": "1.0.0",
+  "kind": "gpu",
+  "ownerModule": "src/compute/generators/country-extrusion/index.ts",
+  "inputs": [
+    {
+      "name": "countryMeshTopology",
+      "type": "CountryMeshTopology",
+      "scope": "topology",
+      "lifetime": "persistent",
+      "location": "shared",
+      "optional": false,
+      "publish": false
+    },
+    {
+      "name": "extrusion",
+      "type": "number",
+      "scope": "on-demand",
+      "lifetime": "persistent",
+      "location": "cpu",
+      "optional": false,
+      "publish": false
+    }
+  ],
+  "outputs": [
+    {
+      "name": "countryExtrudedLonLat",
+      "type": "Float32Array",
+      "scope": "on-demand",
+      "lifetime": "persistent",
+      "location": "gpu",
+      "optional": false,
+      "publish": false
+    }
+  ],
+  "dependencies": ["country-tessellation"],
+  "bindings": [
+    {
+      "name": "countryInputVertices",
+      "access": "read",
+      "format": "vec4<f32>",
+      "location": "gpu",
+      "bindingIndex": 0
+    },
+    {
+      "name": "countryExtrudedLonLat",
+      "access": "write",
+      "format": "vec4<f32>",
+      "location": "gpu",
+      "bindingIndex": 1
+    }
+  ],
+  "scopes": ["on-demand"],
+  "sizePolicy": {
+    "mode": "dynamic",
+    "owner": "orchestrator"
+  },
+  "numeric": {
+    "units": "radians, radians, meters, flag",
+    "precision": "f32",
+    "tolerance": 1e-5
+  },
+  "triggers": ["dataset", "countryInteriorPointSpacing", "extrusion"],
+  "validation": [
+    {
+      "kind": "finite",
+      "target": "countryExtrudedLonLat"
+    }
+  ],
+  "debug": {
+    "readbackSupported": true,
+    "timingLabel": "country-extrusion"
+  }
+}

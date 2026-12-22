@@ -69,7 +69,7 @@ Every generator lot below creates one folder per generator under
 ## Phase 5 — Curves and countries
 
 - [x] L15-CURVES — Generator folders `curve-base-controls/`, `curve-height-precompute/` (5-pt Gauss-Legendre + 50-iter secant `10 m` tol), `curve-topology/` (Bernstein weights + polyline/ribbon/tube topology), `curve-geometry/` + `curve-projection/` (REQ-GEN-018..021 split ECEF vs projection-only).
-- [ ] L16-COUNTRIES — Generator folders `country-extrusion/` + `country-projection/` (REQ-GEN-022 split extrusion vs projection-only).
+- [x] L16-COUNTRIES — Generator folders `country-extrusion/` + `country-projection/` (REQ-GEN-022 split extrusion vs projection-only).
 
 ## Phase 6 — Renderer sharing & scene adapters
 

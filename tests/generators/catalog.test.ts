@@ -213,4 +213,30 @@ describe("REQ-GEN-004..006 & REQ-GEN-024: generator folder catalog & DAG", () =>
     expect(orch.profile).toBe("webgpu");
     await orch.dispose();
   });
+
+  it("discovers, validates, and initializes L16-COUNTRIES generator folders in DAG order", async () => {
+    const mockDevice = {
+      createShaderModule: () => ({}),
+      createBindGroupLayout: () => ({}),
+      createPipelineLayout: () => ({}),
+      createComputePipeline: () => ({
+        getBindGroupLayout: () => ({}),
+      }),
+      createBindGroup: () => ({}),
+    } as unknown as GPUDevice;
+    const core = createShrivelingCore({ webgpuDevice: mockDevice });
+    const orch = await core.createOrchestrator({
+      sceneContext: { renderer: "babylon", scene: {} },
+      profile: "webgpu",
+      mode: "test",
+      generators: [
+        "country-projection",
+        "country-extrusion",
+        "country-tessellation",
+        "contour-nvectors",
+      ],
+    });
+    expect(orch.profile).toBe("webgpu");
+    await orch.dispose();
+  });
 });

@@ -11,8 +11,8 @@ rendering adapters, and WebGPU/WebGL2 are compute profiles.
 - Specifications and test notebooks are aligned on the generator package
   architecture (`manifest.json` + uniform `index.ts` entry point + shaders for
   GPU/hybrid kinds, `gpuFramework`, and split geometry/projection stages).
-- **`L1-CONTRACTS` through `L15-CURVES` + `L17-WEBGPU` + `L18-WEBGL2` are complete**: `src/contracts/` (100% coverage), `src/core/orchestrator/`, `src/core/data/`, `src/workers/`, `src/geometry/`, `src/compute/gpuFramework/` (`webgpu` + `webgl2`), `src/compute/benchmarks/`, and the cone & curve generator pipelines are in place.
-- Next lot: `L16-COUNTRIES`.
+- **`L1-CONTRACTS` through `L18-WEBGL2` are complete**: `src/contracts/` (100% coverage), `src/core/orchestrator/`, `src/core/data/`, `src/workers/`, `src/geometry/`, `src/compute/gpuFramework/` (`webgpu` + `webgl2`), `src/compute/benchmarks/`, and the cone, curve, & country generator pipelines are in place.
+- Next lot: `L19-ZERO-COPY`.
 
 ## Canonical documentation
 

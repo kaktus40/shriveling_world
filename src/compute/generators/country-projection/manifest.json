@@ -1,0 +1,75 @@
+{
+  "id": "country-projection",
+  "version": "1.0.0",
+  "kind": "gpu",
+  "ownerModule": "src/compute/generators/country-projection/index.ts",
+  "inputs": [
+    {
+      "name": "countryExtrudedLonLat",
+      "type": "Float32Array",
+      "scope": "on-demand",
+      "lifetime": "persistent",
+      "location": "gpu",
+      "optional": false,
+      "publish": false
+    },
+    {
+      "name": "projectionParams",
+      "type": "ProjectionConfig",
+      "scope": "on-demand",
+      "lifetime": "persistent",
+      "location": "cpu",
+      "optional": false,
+      "publish": false
+    }
+  ],
+  "outputs": [
+    {
+      "name": "countryVertices",
+      "type": "Float32Array",
+      "scope": "on-demand",
+      "lifetime": "persistent",
+      "location": "gpu",
+      "optional": false,
+      "publish": true
+    }
+  ],
+  "dependencies": ["country-extrusion"],
+  "bindings": [
+    {
+      "name": "countryExtrudedLonLat",
+      "access": "read",
+      "format": "vec4<f32>",
+      "location": "gpu",
+      "bindingIndex": 0
+    },
+    {
+      "name": "countryVertices",
+      "access": "write",
+      "format": "f32",
+      "location": "gpu",
+      "bindingIndex": 1
+    }
+  ],
+  "scopes": ["on-demand"],
+  "sizePolicy": {
+    "mode": "dynamic",
+    "owner": "orchestrator"
+  },
+  "numeric": {
+    "units": "meters",
+    "precision": "f32",
+    "tolerance": 1000.0
+  },
+  "triggers": ["dataset", "countryInteriorPointSpacing", "extrusion", "projection"],
+  "validation": [
+    {
+      "kind": "finite",
+      "target": "countryVertices"
+    }
+  ],
+  "debug": {
+    "readbackSupported": true,
+    "timingLabel": "country-projection"
+  }
+}

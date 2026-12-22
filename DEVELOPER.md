@@ -91,7 +91,8 @@ belongs at the adapter boundary, never inside domain generators.
 ### `src/geometry/` & `L8-GEO` generators (zero-prerequisite overview)
 
 1. [`src/geometry/spherical.ts`](src/geometry/spherical.ts): uses the canonical ECEF frame (`z = sin(lat)`), provides `openGeoJsonRing()`, `simplifyMicroSegments()`, `densifySphericalRing()`, `buildContourNVectors()`, `computeCityContourIndexes()` (with spherical-cap prefilter and tangent-basis reuse), and `tessellateContours()` (azimuthal equidistant projection + `Delaunator` + hole/exterior centroid filtering).
-2. `src/compute/generators/{contour-nvectors,city-contour-index,country-tessellation}/`: self-contained generator folders with `manifest.json` and uniform `index.ts` entry points wired into the DAG.
+2. `src/compute/generators/{contour-nvectors,city-contour-index,country-tessellation}/`: self-contained generator folders with `manifest.json` and uniform `index.ts` entry points wired into the DAG. Country UVs are computed once during `country-tessellation`.
+3. `src/compute/generators/{country-extrusion,country-projection}/`: two-stage `REQ-GEN-022` GPU pipeline (`webgpu.wgsl` + `webgl2.frag`) splitting extrusion height application from projection-only blending (`globe` / `equirectangular`) without altering UVs.
 
 ## Generator package rules (normative)
 
