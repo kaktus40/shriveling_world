@@ -1,7 +1,7 @@
 /**
  * @module src/compute/gpuFramework/index
  * Factory for profile-bound `gpuFramework` instances (`webgpu` via `L17-WEBGPU`,
- * `webgl2` via stub until `L18-WEBGL2`).
+ * `webgl2` via `L18-WEBGL2`).
  */
 
 import type {
@@ -9,7 +9,10 @@ import type {
   ExecutionMode,
   GpuFrameworkService,
 } from "../../contracts/index.js";
-import { createGpuFrameworkService as createStubGpuFrameworkService } from "../../core/orchestrator/gpu-framework-stub.js";
+import {
+  createWebGl2Framework,
+  type WebGl2FrameworkOptions,
+} from "./webgl2/index.js";
 import {
   createWebGpuFramework,
   type WebGpuFrameworkOptions,
@@ -18,6 +21,7 @@ import {
 /** Options for `createGpuFrameworkService`. */
 export interface GpuFrameworkFactoryOptions {
   readonly webgpu?: WebGpuFrameworkOptions;
+  readonly webgl2?: WebGl2FrameworkOptions;
 }
 
 /**
@@ -25,7 +29,7 @@ export interface GpuFrameworkFactoryOptions {
  *
  * @param profile - Compute profile (`webgpu` or `webgl2`).
  * @param mode - Execution mode (`production`, `test`, `debug`).
- * @param options - Optional backend-specific options (e.g. pre-created `GPUDevice`).
+ * @param options - Optional backend-specific options (`GPUDevice` or `WebGL2RenderingContext`).
  * @returns `GpuFrameworkService` instance.
  */
 export function createGpuFrameworkService(
@@ -36,5 +40,5 @@ export function createGpuFrameworkService(
   if (profile === "webgpu") {
     return createWebGpuFramework(mode, options.webgpu);
   }
-  return createStubGpuFrameworkService(profile, mode);
+  return createWebGl2Framework(mode, options.webgl2);
 }

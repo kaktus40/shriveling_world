@@ -1,6 +1,6 @@
 # Developer guide
 
-## Status (`L17-WEBGPU` complete)
+## Status (`L18-WEBGL2` complete)
 
 The repository is restarting on the generator package architecture:
 
@@ -14,7 +14,8 @@ The repository is restarting on the generator package architecture:
 - **`L8-GEO` (complete)**: `src/geometry/spherical.ts` and the generator folders `src/compute/generators/contour-nvectors/`, `city-contour-index/`, and `country-tessellation/` implement GeoJSON ring normalization, optional micro-segment simplification, great-circle densification, spherical-cap + winding point-in-ring, and Delaunator tessellation with hole exclusion (`tests/generators/*.test.ts`).
 - **`L9-STATIC-CITY` (complete)**: `src/compute/generators/static-city-matrices/` builds column-major `NED->ECEF` `Float64Array` (`stride 16`, `z = sin(lat)`, `north x east = down`, `R = 6,371,000 m`), and `src/compute/generators/cone-length-knn-base/` streams city pairs (Option A, no persistent `C^2` table) to compute `coneLengthMeters` and the 36-sector spiral `knnBasePool` (`neighborLimit = min(C - 1, 100)`, ascending `uint32` azimuth quantization, deterministic `(distanceRadians, azimuthBits, destIndex)` tie-breaking, WGSL/GLSL shaders included).
 - **`L17-WEBGPU` (complete, moved before `L10` for immediate GPU shader verification)**: `src/compute/gpuFramework/index.ts` and `src/compute/gpuFramework/webgpu/index.ts` implement the WebGPU `gpuFramework` backend with cached compute pipelines, pre-allocated `GPUBindGroup`s (zero `run()` allocations; buffer replacement invalidates only the affected bind group), 64-thread workgroups, contiguous `city-major` ray indexing, mode-gated readback (`test`/`debug` only), compute-only timing, and `dispose()` cleanup (`tests/gpu/gpu-requirements.test.ts`, `tests/e2e/webgpu-framework.spec.ts`).
-- Next lot: `L18-WEBGL2` (`src/compute/gpuFramework/webgl2/`), then `L10-ANNUAL-TABLES`.
+- **`L18-WEBGL2` (complete, moved before `L10` for immediate GPU shader verification)**: `src/compute/gpuFramework/webgl2/index.ts` implements the WebGL2 `gpuFramework` backend with transform-feedback + `RGBA32F` texture buffers (register-spilling avoidance), program caching, pre-allocated VAOs/transform feedbacks (zero `run()` allocations), mode-gated `getBufferSubData`/`readPixels` readback, compute-only timing, and full disposal (replacing the temporary orchestrator stub).
+- Next lot: `L10-ANNUAL-TABLES` (`speed-alpha-table/`, `edge-transport-atlas/`, `border-raycast-tpays/`).
 
 ### `src/core/orchestrator/` (zero-prerequisite overview)
 

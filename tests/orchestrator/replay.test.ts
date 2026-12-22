@@ -319,7 +319,7 @@ describe("REQ-ORCH-009: view-only interaction isolation", () => {
       "../../src/core/orchestrator/orchestrator.js"
     );
     const { createGpuFrameworkService } = await import(
-      "../../src/core/orchestrator/gpu-framework-stub.js"
+      "../../src/compute/gpuFramework/index.js"
     );
 
     const orch = new CoreOrchestrator({

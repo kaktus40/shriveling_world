@@ -11,8 +11,8 @@ rendering adapters, and WebGPU/WebGL2 are compute profiles.
 - Specifications and test notebooks are aligned on the generator package
   architecture (`manifest.json` + uniform `index.ts` entry point + shaders for
   GPU/hybrid kinds, `gpuFramework`, and split geometry/projection stages).
-- **`L1-CONTRACTS` through `L9-STATIC-CITY` + `L17-WEBGPU` are complete**: `src/contracts/` (100% coverage), `src/core/orchestrator/`, `src/core/data/`, `src/workers/`, `src/geometry/`, `src/compute/gpuFramework/webgpu/`, and the generator folders `contour-nvectors/`, `city-contour-index/`, `country-tessellation/`, `static-city-matrices/`, and `cone-length-knn-base/` are in place.
-- Next lot: `L18-WEBGL2`, then `L10-ANNUAL-TABLES`.
+- **`L1-CONTRACTS` through `L9-STATIC-CITY` + `L17-WEBGPU` + `L18-WEBGL2` are complete**: `src/contracts/` (100% coverage), `src/core/orchestrator/`, `src/core/data/`, `src/workers/`, `src/geometry/`, `src/compute/gpuFramework/` (`webgpu` + `webgl2`), and the generator folders `contour-nvectors/`, `city-contour-index/`, `country-tessellation/`, `static-city-matrices/`, and `cone-length-knn-base/` are in place.
+- Next lot: `L10-ANNUAL-TABLES`.
 
 ## Canonical documentation
 

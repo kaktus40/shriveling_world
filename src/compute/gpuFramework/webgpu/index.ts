@@ -79,6 +79,7 @@ export interface WebGpuFrameworkService extends GpuFrameworkService {
   compileFromBindingManifest(
     manifest: GeneratorManifest,
     shaderCode?: string,
+    entryPoint?: string,
   ): WebGpuLaunchFn;
   getLastComputeTimingMs(): number;
   getStats(): WebGpuFrameworkStats;
@@ -93,6 +94,7 @@ interface TrackedBuffer {
 interface CachedPipeline {
   readonly key: string;
   readonly pipeline: GPUComputePipeline;
+  readonly bindGroupLayout: GPUBindGroupLayout | null;
   bindGroup: GPUBindGroup | null;
   readonly boundNames: readonly string[];
 }
@@ -205,13 +207,14 @@ export function createWebGpuFramework(
   function compileFromBindingManifest(
     manifest: GeneratorManifest,
     shaderCode?: string,
+    entryPoint = "main",
   ): WebGpuLaunchFn {
     const dev = assertAlive();
     const bindings = manifest.bindings ?? [];
     const bindingKey = bindings
       .map((b) => `${b.bindingIndex}:${b.name}:${b.access}`)
       .join("|");
-    const cacheKey = `${manifest.id}::${bindingKey}`;
+    const cacheKey = `${manifest.id}::${entryPoint}::${bindingKey}`;
 
     let cached = pipelineCache.get(cacheKey);
     if (cached) {
@@ -219,19 +222,45 @@ export function createWebGpuFramework(
     } else {
       const code =
         shaderCode ??
-        `@compute @workgroup_size(${WEBGPU_WORKGROUP_SIZE}) fn main() {}`;
+        `@compute @workgroup_size(${WEBGPU_WORKGROUP_SIZE}) fn ${entryPoint}() {}`;
       const module = dev.createShaderModule({ code });
+      const useExplicitLayout =
+        bindings.length > 0 &&
+        typeof dev.createBindGroupLayout === "function" &&
+        typeof dev.createPipelineLayout === "function";
+
+      const bindGroupLayout = useExplicitLayout
+        ? dev.createBindGroupLayout({
+            entries: bindings.map((b, i) => ({
+              binding: b.bindingIndex ?? i,
+              visibility:
+                typeof GPUShaderStage !== "undefined"
+                  ? GPUShaderStage.COMPUTE
+                  : 0x0004,
+              buffer: {
+                type: b.access === "read" ? "read-only-storage" : "storage",
+              },
+            })),
+          })
+        : null;
+
+      const pipelineLayout =
+        useExplicitLayout && bindGroupLayout
+          ? dev.createPipelineLayout({ bindGroupLayouts: [bindGroupLayout] })
+          : "auto";
+
       const pipeline = dev.createComputePipeline({
-        layout: "auto",
+        layout: pipelineLayout,
         compute: {
           module,
-          entryPoint: "main",
+          entryPoint,
         },
       });
 
       cached = {
         key: cacheKey,
         pipeline,
+        bindGroupLayout,
         bindGroup: null,
         boundNames: bindings.map((b) => b.name),
       };
@@ -250,7 +279,7 @@ export function createWebGpuFramework(
         }
       }
       cached.bindGroup = dev.createBindGroup({
-        layout: cached.pipeline.getBindGroupLayout(0),
+        layout: cached.bindGroupLayout ?? cached.pipeline.getBindGroupLayout(0),
         entries,
       });
     }

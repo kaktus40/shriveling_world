@@ -37,6 +37,7 @@ export interface ShrivelingCoreOptions {
   readonly generatorRoot?: string;
   readonly loadModule?: GeneratorModuleLoader;
   readonly webgpuDevice?: GPUDevice;
+  readonly webgl2Context?: WebGL2RenderingContext;
   readonly onScenePrepare?: (
     sceneContext: SceneContext,
     textures?: SceneTexturesConfig,
@@ -88,6 +89,9 @@ export function createShrivelingCore(
         webgpu: options.webgpuDevice
           ? { device: options.webgpuDevice }
           : undefined,
+        webgl2: options.webgl2Context
+          ? { gl: options.webgl2Context }
+          : undefined,
       });
       if (
         config.profile === "webgpu" &&
@@ -98,6 +102,15 @@ export function createShrivelingCore(
         typeof gpuFramework.initDevice === "function"
       ) {
         await (gpuFramework.initDevice as () => Promise<GPUDevice>)();
+      } else if (
+        config.profile === "webgl2" &&
+        !options.webgl2Context &&
+        (typeof OffscreenCanvas !== "undefined" ||
+          typeof document !== "undefined") &&
+        "initContext" in gpuFramework &&
+        typeof gpuFramework.initContext === "function"
+      ) {
+        (gpuFramework.initContext as () => WebGL2RenderingContext)();
       }
       const moduleById = new Map(
         loadedModules.map((m) => [m.manifest.id, m] as const),

@@ -4,6 +4,11 @@
  */
 
 import { describe, expect, it, vi } from "vitest";
+import { createGpuFrameworkService } from "../../src/compute/gpuFramework/index.js";
+import {
+  createWebGl2Framework,
+  type WebGl2ShaderProgramSource,
+} from "../../src/compute/gpuFramework/webgl2/index.js";
 import {
   computeCityMajorRayIndex,
   computeWorkgroupCount,
@@ -170,9 +175,259 @@ const sampleManifest: GeneratorManifest = {
 };
 
 describe("REQ-GPU-001", () => {
-  it.todo(
-    "supports webgpu and webgl2 profiles with identical manifest contracts",
-  );
+  function createMockWebGl2Context() {
+    let bufferSeq = 0;
+    let programSeq = 0;
+    let vaoSeq = 0;
+    let textureSeq = 0;
+    const deletedBuffers: number[] = [];
+    const deletedTextures: number[] = [];
+    const bufferData = new Map<number, Uint8Array>();
+    let boundArrayBuffer = 0;
+    let boundTfBuffer = 0;
+
+    const gl = {
+      ARRAY_BUFFER: 0x8892,
+      TRANSFORM_FEEDBACK_BUFFER: 0x8c8e,
+      TRANSFORM_FEEDBACK: 0x8e22,
+      STATIC_DRAW: 0x88e4,
+      DYNAMIC_COPY: 0x88ea,
+      VERTEX_SHADER: 0x8b31,
+      FRAGMENT_SHADER: 0x8b30,
+      COMPILE_STATUS: 0x8b81,
+      LINK_STATUS: 0x8b82,
+      SEPARATE_ATTRIBS: 0x8c8d,
+      INTERLEAVED_ATTRIBS: 0x8c8c,
+      RASTERIZER_DISCARD: 0x8c89,
+      POINTS: 0x0000,
+      TRIANGLES: 0x0004,
+      TEXTURE_2D: 0x0de1,
+      RGBA32F: 0x8814,
+      RGBA: 0x1908,
+      FLOAT: 0x1406,
+      TEXTURE_MIN_FILTER: 0x2801,
+      TEXTURE_MAG_FILTER: 0x2800,
+      NEAREST: 0x2600,
+      FRAMEBUFFER: 0x8d40,
+      COLOR_ATTACHMENT0: 0x8ce0,
+      createShader: vi.fn(() => ({ id: "shader" })),
+      shaderSource: vi.fn(),
+      compileShader: vi.fn(),
+      getShaderParameter: vi.fn(() => true),
+      getShaderInfoLog: vi.fn(() => ""),
+      deleteShader: vi.fn(),
+      createProgram: vi.fn(() => {
+        programSeq += 1;
+        return { id: programSeq };
+      }),
+      attachShader: vi.fn(),
+      transformFeedbackVaryings: vi.fn(),
+      linkProgram: vi.fn(),
+      getProgramParameter: vi.fn(() => true),
+      getProgramInfoLog: vi.fn(() => ""),
+      deleteProgram: vi.fn(),
+      useProgram: vi.fn(),
+      createBuffer: vi.fn(() => {
+        bufferSeq += 1;
+        const id = bufferSeq;
+        bufferData.set(id, new Uint8Array(0));
+        return { id };
+      }),
+      bindBuffer: vi.fn((target: number, buf: { id: number } | null) => {
+        if (target === 0x8892) boundArrayBuffer = buf?.id ?? 0;
+        if (target === 0x8c8e) boundTfBuffer = buf?.id ?? 0;
+      }),
+      bindBufferBase: vi.fn(
+        (target: number, _idx: number, buf: { id: number } | null) => {
+          if (target === 0x8c8e) boundTfBuffer = buf?.id ?? 0;
+        },
+      ),
+      bufferData: vi.fn(
+        (target: number, sizeOrData: number | ArrayBufferView) => {
+          const id = target === 0x8c8e ? boundTfBuffer : boundArrayBuffer;
+          if (!id) return;
+          if (typeof sizeOrData === "number") {
+            bufferData.set(id, new Uint8Array(sizeOrData));
+          } else {
+            const copy = new Uint8Array(sizeOrData.byteLength);
+            copy.set(
+              new Uint8Array(
+                sizeOrData.buffer,
+                sizeOrData.byteOffset,
+                sizeOrData.byteLength,
+              ),
+            );
+            bufferData.set(id, copy);
+          }
+        },
+      ),
+      bufferSubData: vi.fn(
+        (target: number, offset: number, data: ArrayBufferView) => {
+          const id = target === 0x8c8e ? boundTfBuffer : boundArrayBuffer;
+          const dst = bufferData.get(id);
+          if (!dst) return;
+          dst.set(
+            new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
+            offset,
+          );
+        },
+      ),
+      getBufferSubData: vi.fn(
+        (target: number, offset: number, dstView: ArrayBufferView) => {
+          const id = target === 0x8c8e ? boundTfBuffer : boundArrayBuffer;
+          const src = bufferData.get(id);
+          if (!src) return;
+          const dst = new Uint8Array(
+            dstView.buffer,
+            dstView.byteOffset,
+            dstView.byteLength,
+          );
+          dst.set(src.subarray(offset, offset + dst.byteLength));
+        },
+      ),
+      deleteBuffer: vi.fn((buf: { id: number }) => {
+        deletedBuffers.push(buf.id);
+      }),
+      createVertexArray: vi.fn(() => {
+        vaoSeq += 1;
+        return { id: vaoSeq };
+      }),
+      bindVertexArray: vi.fn(),
+      deleteVertexArray: vi.fn(),
+      createTransformFeedback: vi.fn(() => ({ id: 1 })),
+      bindTransformFeedback: vi.fn(),
+      beginTransformFeedback: vi.fn(),
+      endTransformFeedback: vi.fn(),
+      deleteTransformFeedback: vi.fn(),
+      createTexture: vi.fn(() => {
+        textureSeq += 1;
+        return { id: textureSeq };
+      }),
+      bindTexture: vi.fn(),
+      texParameteri: vi.fn(),
+      texImage2D: vi.fn(),
+      deleteTexture: vi.fn((tex: { id: number }) => {
+        deletedTextures.push(tex.id);
+      }),
+      createFramebuffer: vi.fn(() => ({ id: 1 })),
+      bindFramebuffer: vi.fn(),
+      framebufferTexture2D: vi.fn(),
+      deleteFramebuffer: vi.fn(),
+      readPixels: vi.fn(
+        (
+          _x: number,
+          _y: number,
+          w: number,
+          h: number,
+          _fmt: number,
+          _type: number,
+          dst: Float32Array,
+        ) => {
+          for (let i = 0; i < w * h * 4; i += 1) {
+            dst[i] = i + 1;
+          }
+        },
+      ),
+      viewport: vi.fn(),
+      enable: vi.fn(),
+      disable: vi.fn(),
+      drawArrays: vi.fn(),
+      finish: vi.fn(),
+      getAttribLocation: vi.fn(() => 0),
+      enableVertexAttribArray: vi.fn(),
+      vertexAttribPointer: vi.fn(),
+    };
+
+    return {
+      gl: gl as unknown as WebGL2RenderingContext,
+      getBufferCount: () => bufferSeq,
+      getProgramCount: () => programSeq,
+      getVaoCount: () => vaoSeq,
+      deletedBuffers,
+      deletedTextures,
+    };
+  }
+
+  it("supports webgpu and webgl2 profiles with identical manifest contracts", async () => {
+    const webgpuMock = createMockWebGpuDevice();
+    const webglMock = createMockWebGl2Context();
+
+    const webgpuSvc = createGpuFrameworkService("webgpu", "test", {
+      webgpu: { device: webgpuMock.device },
+    });
+    const webglSvc = createGpuFrameworkService("webgl2", "test", {
+      webgl2: { gl: webglMock.gl },
+    });
+
+    expect(webgpuSvc.profile).toBe("webgpu");
+    expect(webglSvc.profile).toBe("webgl2");
+    expect(webgpuSvc.readbackInTestMode).toBeTypeOf("function");
+    expect(webglSvc.readbackInTestMode).toBeTypeOf("function");
+
+    const gl2 = createWebGl2Framework("test", { gl: webglMock.gl });
+    gl2.createStorageBuffer("cityNedToEcef", 64);
+    const outBuf = gl2.createStorageBuffer(
+      "knnBasePool",
+      16,
+      new Uint32Array([7, 8, 9, 10]),
+    );
+    const texHandle = gl2.createTextureBuffer("knnTileTex", 4, 4);
+    expect(texHandle.location).toBe("gpu");
+
+    const shaderSrc: WebGl2ShaderProgramSource = {
+      vertex:
+        "#version 300 es\nin float a_in; out float v_out; void main() { v_out = a_in; }",
+      fragment: "#version 300 es\nprecision highp float; void main() {}",
+      varyings: ["v_out"],
+    };
+    const launch1 = gl2.compileFromBindingManifest(sampleManifest, shaderSrc);
+    const launch2 = gl2.compileFromBindingManifest(sampleManifest, shaderSrc);
+    expect(webglMock.getProgramCount()).toBe(1);
+    expect(gl2.getStats().programCacheHits).toBe(1);
+
+    const bufsBefore = webglMock.getBufferCount();
+    const vaosBefore = webglMock.getVaoCount();
+    await launch1(4);
+    await launch2(4);
+    expect(webglMock.getBufferCount()).toBe(bufsBefore);
+    expect(webglMock.getVaoCount()).toBe(vaosBefore);
+    expect(gl2.getStats().runAllocations).toBe(0);
+
+    const readBytes = await gl2.readbackInTestMode?.(outBuf);
+    expect(readBytes).toBeDefined();
+    if (!readBytes) throw new Error("Expected WebGL2 readback bytes");
+    const u32 = new Uint32Array(
+      readBytes.buffer,
+      readBytes.byteOffset,
+      readBytes.byteLength / 4,
+    );
+    expect(Array.from(u32)).toEqual([7, 8, 9, 10]);
+
+    // Replacing a buffer invalidates only VAO/TF while keeping the compiled WebGLProgram cached.
+    gl2.writeBuffer(outBuf, new Uint32Array([1, 2, 3, 4]));
+    gl2.createStorageBuffer("knnBasePool", 32);
+    const launch3 = gl2.compileFromBindingManifest(sampleManifest, shaderSrc);
+    expect(webglMock.getProgramCount()).toBe(1);
+    await launch3(0);
+    expect(gl2.getLastComputeTimingMs()).toBe(0);
+
+    const texBytes = await gl2.readbackInTestMode?.(texHandle);
+    expect(texBytes).toBeDefined();
+
+    const gl2Prod = createWebGl2Framework("production", { gl: webglMock.gl });
+    expect(gl2Prod.readbackInTestMode).toBeUndefined();
+    gl2Prod.dispose();
+
+    gl2.dispose();
+    expect(webglMock.deletedBuffers.length).toBeGreaterThan(0);
+    expect(webglMock.deletedTextures.length).toBeGreaterThan(0);
+    expect(() => gl2.compileFromBindingManifest(sampleManifest)).toThrow(
+      /disposed/i,
+    );
+
+    webgpuSvc.dispose();
+    webglSvc.dispose();
+  });
 });
 
 describe("REQ-GPU-002", () => {
