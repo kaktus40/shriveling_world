@@ -6,6 +6,7 @@
  */
 import {
   createDatasetController,
+  type DatasetLoadPhase,
   type PreparedDataset,
 } from "../core/data/dataset-controller";
 import type { DatasetFileInput } from "../core/data/dataset-files";
@@ -18,6 +19,7 @@ import {
 /** Compact published dataset summary returned to the E2E test. */
 export interface DatasetSmokePublished {
   readonly cityCount: number;
+  readonly firstCityCode: number;
   readonly modeCount: number;
   readonly edgeCount: number;
   readonly lastYear: number;
@@ -28,6 +30,7 @@ export interface DatasetSmokePublished {
 export interface DatasetSmokeResult {
   readonly ok: boolean;
   readonly state: string;
+  readonly phases: readonly DatasetLoadPhase[];
   readonly published: DatasetSmokePublished | null;
   readonly error?: {
     readonly code: string;
@@ -54,6 +57,7 @@ function summarize(
   if (!dataset) return null;
   return {
     cityCount: dataset.prepared.cities.count,
+    firstCityCode: dataset.prepared.cities.cityCode[0] ?? -1,
     modeCount: dataset.prepared.modes.count,
     edgeCount: dataset.prepared.network.count,
     lastYear: dataset.prepared.lastYear,
@@ -75,11 +79,15 @@ export function installDatasetSmokeHook(): DatasetSmokeHook {
   const controller = createDatasetController({ worker: client });
   const hook: DatasetSmokeHook = {
     async load(files) {
+      const phases: DatasetLoadPhase[] = [];
       try {
-        await controller.replaceDataset(files);
+        await controller.replaceDataset(files, {
+          onProgress: (phase) => phases.push(phase),
+        });
         return {
           ok: true,
           state: controller.state,
+          phases,
           published: summarize(controller.published),
         };
       } catch (error) {
@@ -93,6 +101,7 @@ export function installDatasetSmokeHook(): DatasetSmokeHook {
         return {
           ok: false,
           state: controller.state,
+          phases,
           published: summarize(controller.published),
           error: {
             code: dataError?.code ?? "RUNTIME_FAILURE",

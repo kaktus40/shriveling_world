@@ -55,10 +55,10 @@ function bundle(cityA: number, cityB: number): DatasetFileInput[] {
 const DATASET_A = bundle(19031, 19275);
 const DATASET_B = bundle(29001, 29002);
 const DATASET_PREP_FAILURE = DATASET_A.map((file) =>
-  file.name.startsWith("transport_mode_speed")
+  file.name.startsWith("transport_modes")
     ? {
         name: file.name,
-        text: "year,transportModeCode,speedKPH\n1920,7,40\n1920,7,50\n1920,3,200\n",
+        text: "name,code,terrestrial\nRoad,7,1\nRoadDuplicate,7,1\nPlane,3,0\n",
       }
     : file,
 );
@@ -359,6 +359,28 @@ describe("REQ-DATA-009 failure handling without partial publication", () => {
     expect(controller.published).toBeNull();
     expect(handler.pendingCount()).toBe(0);
     controller.dispose();
+    handler.dispose();
+  });
+
+  it("T-REQ-DATA-009-I04 records scene cleanup failure during dispose without throwing", async () => {
+    const handler = createDatasetWorkerHandler();
+    const client = createDatasetWorkerClient(createInProcessTransport(handler));
+    let clears = 0;
+    const controller = createDatasetController({
+      worker: client,
+      scene: {
+        clearDatasetResources() {
+          clears += 1;
+          if (clears > 1) throw new Error("dispose clear failed");
+        },
+      },
+    });
+    await controller.loadDataset(DATASET_A);
+    expect(controller.state).toBe("ready");
+    expect(() => controller.dispose()).not.toThrow();
+    expect(controller.state).toBe("disposed");
+    expect(controller.published).toBeNull();
+    expect(controller.lastError?.code).toBe("RUNTIME_FAILURE");
     handler.dispose();
   });
 });

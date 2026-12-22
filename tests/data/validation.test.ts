@@ -233,4 +233,19 @@ describe("REQ-DATA-003 strict typed fields (no silent coercion)", () => {
     expect(report.ok).toBe(false);
     expect(diagLines(report)).toContain("cities_v02.csv:2:1:3000000000");
   });
+
+  it("T-REQ-DATA-003-U09 rejects duplicate speed year entries per transport mode", () => {
+    const { report } = bundle({
+      speeds:
+        "year,transportModeCode,speedKPH\n1920,7,40\n1920,7,50\n1920,3,200\n",
+    });
+    expect(report.ok).toBe(false);
+    expect(report.diagnostics[0]).toMatchObject({
+      file: "transport_mode_speed_v01.csv",
+      line: 3,
+      column: 1,
+      value: "1920",
+    });
+    expect(report.diagnostics[0]?.message).toMatch(/duplicate speed year/i);
+  });
 });

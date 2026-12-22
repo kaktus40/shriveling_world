@@ -165,7 +165,13 @@ class DatasetControllerImpl implements DatasetController {
     this._state = "disposed";
     const hadDataset = this._published !== null;
     this._published = null;
-    if (hadDataset) this.scene?.clearDatasetResources();
+    if (hadDataset) {
+      try {
+        this.scene?.clearDatasetResources();
+      } catch (error) {
+        this._lastError = toControllerError(error);
+      }
+    }
     this.worker.dispose?.();
   }
 

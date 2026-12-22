@@ -180,7 +180,7 @@ function validateSpeeds(
   diagnostics: CsvDiagnostic[],
   modeCodes: ReadonlySet<number>,
 ): void {
-  checkColumn(table, "year", diagnostics, parseStrictInt32);
+  const years = checkColumn(table, "year", diagnostics, parseStrictInt32);
   const modes = checkColumn(
     table,
     "transportModeCode",
@@ -201,6 +201,27 @@ function validateSpeeds(
       row?.values[columnIndex(table, "transportModeCode")] ?? "",
       `Unknown transportModeCode ${mode}`,
     );
+  });
+  const firstLineByKey = new Map<string, number>();
+  const yearColumn = columnIndex(table, "year");
+  table.rows.forEach((row, index) => {
+    const year = years[index];
+    const mode = modes[index];
+    if (year === undefined || mode === undefined) return;
+    const key = `${mode}|${year}`;
+    const previous = firstLineByKey.get(key);
+    if (previous !== undefined) {
+      pushCell(
+        diagnostics,
+        table,
+        row.sourceLine,
+        yearColumn + 1,
+        row.values[yearColumn] ?? "",
+        `Duplicate speed year ${year} for transportModeCode ${mode} (first seen on line ${previous})`,
+      );
+    } else {
+      firstLineByKey.set(key, row.sourceLine);
+    }
   });
 }
 

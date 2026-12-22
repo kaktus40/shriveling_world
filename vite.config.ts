@@ -21,6 +21,8 @@ export default defineConfig({
       include: [
         "src/contracts/**/*.ts",
         "src/core/**/*.ts",
+        "src/geometry/**/*.ts",
+        "src/compute/**/*.ts",
         "src/workers/dataset-worker.ts",
         "src/workers/dataset-client.ts",
       ],

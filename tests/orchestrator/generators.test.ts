@@ -18,22 +18,6 @@ describe("generators.test (L1 RED scaffold)", () => {
     );
   });
 
-  describe("REQ-GEN-004", () => {
-    it.todo(
-      "T-REQ-GEN-004-U01 contour-nvectors densifies rings into ECEF unit vectors",
-    );
-  });
-
-  describe("REQ-GEN-005", () => {
-    it.todo(
-      "T-REQ-GEN-005-U01 city-contour-index resolves containing contour or -1",
-    );
-  });
-
-  describe("REQ-GEN-006", () => {
-    it.todo("T-REQ-GEN-006-U01 country-tessellation builds stable topology");
-  });
-
   describe("REQ-GEN-007", () => {
     it.todo("T-REQ-GEN-007-U01 static-city-matrices build NED->ECEF matrices");
   });

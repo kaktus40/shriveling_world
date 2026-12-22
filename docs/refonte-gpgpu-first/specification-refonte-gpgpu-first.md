@@ -305,7 +305,14 @@ Raw CSV text is released after successful preparation unless explicitly retained
 - Progress messages are emitted per phase (`classify`, `parse`, `validate`, `prepare`, `enrichment`) and can be consumed through callbacks on validate/prepare or `onProgress` on the controller.
 - Prepared typed-array buffers are transferred to the client with `Transferable` buffers to avoid structured-clone copies; non-prepared responses transfer nothing.
 - Identifier/year integer cells are validated in signed int32 range (`parseStrictInt32`) from L5 onward, matching the `Int32Array` storage used by prepared data.
-- A test-only browser smoke hook (`VITE_ENABLE_SMOKE_HOOK=true`, `src/workers/smoke-hook.ts`) wires the module Worker for E2E checks; production UI wiring arrives with the UI shell lot.
+- A test-only browser smoke hook (`VITE_ENABLE_SMOKE_HOOK=true`, `src/workers/smoke-hook.ts`) wires the module Worker for E2E checks; production UI wiring arrives with the UI shell lot. It also reports per-phase progress and a transferred prepared array (`firstCityCode`) to verify transfer behavior.
+
+### 5.6 Static geometry generators (L8)
+
+- `contour-nvectors` (REQ-GEN-004): reads GeoJSON `Polygon`/`MultiPolygon`/`Feature`/`FeatureCollection`, strips one closing duplicate point from GeoJSON rings, rejects closed rings at the lower-level ring builder, densifies each great-circle edge so segment angle is at most `maxSegmentRad`, and emits unit ECEF `contourPoints` (`Float64Array` stride 4: `x,y,z,contourIndex`) with `contourMeta` offsets, feature/polygon/ring indices, and point count in deterministic order.
+- `city-contour-index` (REQ-GEN-005): spherical winding point-in-ring test with boundary inclusion (epsilon 1e-12) and per-contour spherical-cap prefilter; emits first containing contour index or `-1` as `Int32Array`.
+- `country-tessellation` (REQ-GEN-006): local azimuthal equidistant projection around the contour, offset lattice of step `spacing`, Delaunator triangulation, centroid filter that excludes triangles outside exterior rings or inside holes, and unit ECEF topology output (`vertices` `Float64Array` stride 3, `indices` `Uint32Array`, counts) deterministic for equal inputs.
+- Manifests and deterministic catalogue for the three generators live in `src/compute/`; spherical utilities live in `src/geometry/`.
 
 ## 6. Runtime architecture and orchestration
 

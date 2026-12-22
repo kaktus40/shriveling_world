@@ -137,9 +137,9 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 | REQ-GEN-001 | csv-analysis | T-REQ-GEN-001-U01 | U | CPU/TS | Full parse + diagnostics | exact | NOT RUN |
 | REQ-GEN-002 | dataset-normalization | T-REQ-GEN-002-U01 | U | CPU/TS | Deterministic sort/normalization/dense indices | exact | NOT RUN |
 | REQ-GEN-003 | enrichment-index | T-REQ-GEN-003-U01 | U | CPU/TS | Strict `cityCode` join, no silent overwrite | exact | PASS (L6) |
-| REQ-GEN-004 | contour-nvectors | T-REQ-GEN-004-U01 | U | CPU/TS | Open densified rings, ECEF unit vectors | 1e-6 | NOT RUN |
-| REQ-GEN-005 | city-contour-index | T-REQ-GEN-005-U01 | U | CPU/TS | Containing contour index or -1 | exact | NOT RUN |
-| REQ-GEN-006 | country-tessellation | T-REQ-GEN-006-U01 | U | CPU/TS | Stable topology, outside triangles excluded | valid topology | NOT RUN |
+| REQ-GEN-004 | contour-nvectors | T-REQ-GEN-004-U01 | U | CPU/TS | Open densified rings, ECEF unit vectors | 1e-6 | PASS (L8) |
+| REQ-GEN-005 | city-contour-index | T-REQ-GEN-005-U01 | U | CPU/TS | Containing contour index or -1 | exact | PASS (L8) |
+| REQ-GEN-006 | country-tessellation | T-REQ-GEN-006-U01 | U | CPU/TS | Stable topology, outside triangles excluded | valid topology | PASS (L8) |
 | REQ-GEN-007 | static-city-matrices | T-REQ-GEN-007-U01 | U | CPU/TS oracle | NED->ECEF matrices | 1e-6 f64 / 1e-5 f32 | NOT RUN |
 | REQ-GEN-008 | cone-length-knn-base | T-REQ-GEN-008-U01 | U | CPU/TS oracle | Exhaustive scan, spiral KNN, `coneLengthMeters` | exact order / 1e-6 rad | NOT RUN |
 | REQ-GEN-008 | cone-length-knn-base | T-REQ-GEN-008-I01 | I | WebGPU/WebGL2 vs oracle | Parity of pool + length | exact order / angle tol. | NOT RUN |
@@ -191,4 +191,4 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 
 | Date | Commit | Environment | Test IDs | Result | Notes |
 |---|---|---|---|---|---|
-| TBD | TBD | TBD | TBD | NOT RUN | L1 contracts + L2/L3 orchestrator + L4 CSV parser + L5 validation + L6 preparation + L7 worker/loading (progress, transferables, timeout, int32 validation); 94 Vitest tests pass (51 REQ placeholders pending), 1 Playwright E2E pass |
+| 2026-12-22 | TBD (L8 worktree) | NODE-ORACLE + Chromium E2E | T-REQ-GEN-004/005/006-Uxx, T-REQ-DATA-003-U09, T-REQ-DATA-009-I04, dataset-load E2E | PASS | L8 geometry generators (`contour-nvectors`, `city-contour-index`, `country-tessellation`) + L7 follow-up optimizations (duplicate speed-year validation diagnostic, safe dispose on scene-clear failure, smoke hook/E2E phase + transferred-array checks); 107 Vitest tests pass (48 REQ placeholders pending), 1 Playwright E2E pass |

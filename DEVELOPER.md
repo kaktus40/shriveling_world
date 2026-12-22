@@ -14,8 +14,11 @@ yearly speed equation, strict enrichment index, raw CSV release), and L7
 dataset worker/loading (`src/workers/`: two-phase validate/prepare handler,
 async client with in-process and browser transports, module Worker entry;
 `src/core/data/dataset-controller.ts`: non-cancellable load/replace state
-machine with ordered scene clear/publish and explicit errors). `tests/`
-contains atomic REQ-traceable placeholders for the remaining lots.
+machine with ordered scene clear/publish and explicit errors), and L8 static
+geometry generators (`src/geometry/`: spherical utilities; `src/compute/`:
+`contour-nvectors`, `city-contour-index`, `country-tessellation`, manifests and
+catalogue). `tests/` contains atomic REQ-traceable placeholders for the
+remaining lots.
 
 ## Target architecture and module boundaries
 
@@ -26,8 +29,8 @@ src/
     data/         CSV ingestion, validation, preparedData, speed equation, enrichment index, dataset controller
     orchestrator/ profile-bound DAG, resources, coalescing, atomic replay
   workers/      dataset worker handler/client/transports, browser module Worker entry
-  compute/    generator contracts, catalogue, WebGPU/WebGL2/CPU-oracle paths
-  geometry/   spherical/geo utilities (Delaunator isolated here)
+  compute/    L8 CPU/TS generator implementations, manifests, catalogue; later WebGPU/WebGL2/CPU-oracle paths
+  geometry/   spherical/geo utilities and Delaunator-backed helpers
   workers/    dataset and query worker boundaries
   scene/
     babylon/  Babylon.js adapter
@@ -88,8 +91,21 @@ flowchart LR
   as signed int32 from L5 onward (`parseStrictInt32`).
   `VITE_ENABLE_SMOKE_HOOK=true` installs `window.__SHRIVELING_SMOKE__`
   (`smoke-hook.ts`) for real-Worker E2E.
+- L8 static geometry generators (`src/geometry/sphere.ts`,
+  `src/compute/generators/*.ts`, `src/compute/catalog.ts`):
+  `contour-nvectors` extracts GeoJSON Polygon/MultiPolygon rings (strips the
+  GeoJSON closing duplicate; lower-level ring builder rejects closed rings),
+  densifies by `maxSegmentRad`, and emits unit ECEF `contourPoints` stride 4
+  `[x,y,z,contourIndex]` + `contourMeta`; `city-contour-index` uses spherical
+  winding with boundary inclusion (epsilon 1e-12) and spherical-cap prefilter
+  to return the first containing contour or `-1`; `country-tessellation` uses a
+  local azimuthal equidistant frame, offset lattice `spacing`, Delaunator, and
+  centroid filtering against exterior rings/holes to emit unit ECEF topology
+  (`vertices` stride 3, `indices`, counts). Manifests and deterministic DAG
+  catalogue are exposed from `src/compute/`.
 - Dataset loading is not cancellable; failures produce explicit error states
-  with no silent partial publication.
+  with no silent partial publication. `dispose()` records scene-cleanup
+  failures as `RUNTIME_FAILURE` without throwing.
 - Profile (`webgpu` | `webgl2` | `auto`) is chosen when the orchestrator is
   created; changing profile creates a new orchestrator and `GpuCompute`.
 - Model/scene changes coalesce for 10 frames; query worker debounces 250 ms.

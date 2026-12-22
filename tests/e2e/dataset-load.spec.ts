@@ -17,6 +17,7 @@ interface SmokeDiagnostic {
 
 interface SmokePublished {
   readonly cityCount: number;
+  readonly firstCityCode: number;
   readonly modeCount: number;
   readonly edgeCount: number;
   readonly lastYear: number;
@@ -26,6 +27,7 @@ interface SmokePublished {
 interface SmokeResult {
   readonly ok: boolean;
   readonly state: string;
+  readonly phases: readonly string[];
   readonly published: SmokePublished | null;
   readonly error?: {
     readonly code: string;
@@ -75,8 +77,16 @@ test("dataset load keeps previous dataset on validation failure and swaps cleanl
   expect(first.ok).toBe(true);
   expect(first.state).toBe("ready");
   expect(first.published?.cityCount).toBeGreaterThan(0);
+  expect(first.published?.firstCityCode).toBeGreaterThan(0);
   expect(first.published?.lastYear).toBe(2020);
   expect(first.published?.enrichmentTableCount).toBe(1);
+  expect(first.phases).toEqual([
+    "classify",
+    "parse",
+    "validate",
+    "prepare",
+    "enrichment",
+  ]);
 
   const invalidFiles = validFiles.map((file) =>
     file.name.startsWith("cities")
