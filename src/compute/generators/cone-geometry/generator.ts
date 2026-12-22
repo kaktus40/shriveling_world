@@ -70,7 +70,11 @@ export function computeConeGeometry(
         Number.isFinite(tPays) && tPays < HALF_PI + alpha
           ? (R * Math.sin(tPays)) / Math.cos(tPays - alpha)
           : Number.POSITIVE_INFINITY;
-      const tCone = input.tConesMeters?.[rayIdx] ?? Number.POSITIVE_INFINITY;
+      const rawTCone = input.tConesMeters?.[rayIdx];
+      const tCone =
+        rawTCone !== undefined && Number.isFinite(rawTCone)
+          ? rawTCone
+          : Number.POSITIVE_INFINITY;
 
       let tEff = tRaw;
       if (input.coneRestrictionMode === "cones-only") {

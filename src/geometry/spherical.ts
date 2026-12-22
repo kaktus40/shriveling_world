@@ -354,27 +354,6 @@ function projectWithBasis(p: UnitVec3, basis: TangentBasis): [number, number] {
   return [k * dx, k * dy];
 }
 
-function unprojectWithBasis(
-  x: number,
-  y: number,
-  basis: TangentBasis,
-): UnitVec3 {
-  const { center, ex, ey } = basis;
-  const c = Math.hypot(x, y);
-  if (c < 1e-12) {
-    return center;
-  }
-  const cosC = Math.cos(c);
-  const sinC = Math.sin(c);
-  const ux = x / c;
-  const uy = y / c;
-  return normalizeVec3(
-    cosC * center[0] + sinC * (ux * ex[0] + uy * ey[0]),
-    cosC * center[1] + sinC * (ux * ex[1] + uy * ey[1]),
-    cosC * center[2] + sinC * (ux * ex[2] + uy * ey[2]),
-  );
-}
-
 function pointOnSegment2D(
   px: number,
   py: number,
@@ -476,79 +455,104 @@ export function computeCityContourIndexes(
   return result;
 }
 
+const GOLDEN_RATIO = (1 + Math.sqrt(5)) / 2;
+const RAD_TO_DEG = 180 / Math.PI;
+
+function generateFibonacciInnerPoints(
+  spacingDeg: number,
+  lonMin: number,
+  lonMax: number,
+  latMin: number,
+  latMax: number,
+): [number, number][] {
+  const d = Math.max(0.1, spacingDeg);
+  const numPoints = Math.max(16, Math.round((360 / d) ** 2 / Math.PI));
+  const getPntIdx = (latDeg: number) =>
+    (numPoints * (Math.cos((latDeg + 90) * DEG_TO_RAD) + 1)) / 2;
+  const idxStart = Math.max(0, Math.ceil(getPntIdx(latMax)));
+  const idxEnd = Math.min(numPoints - 1, Math.floor(getPntIdx(latMin)));
+
+  const pts: [number, number][] = [];
+  for (let i = idxStart; i <= idxEnd; i += 1) {
+    const lon = (((i / GOLDEN_RATIO) * 360) % 360) - 180;
+    if (lon < lonMin || lon > lonMax) continue;
+    const t = Math.max(-1, Math.min(1, (2 * i) / numPoints - 1));
+    const lat = Math.acos(t) * RAD_TO_DEG - 90;
+    pts.push([lon, lat]);
+  }
+  return pts;
+}
+
 /**
- * Tessellates all contours into a deterministic unit ECEF triangle mesh (`REQ-GEN-006`).
+ * Tessellates all contours into a deterministic unit ECEF triangle mesh (`REQ-GEN-006`)
+ * using a spherical Fibonacci lattice for interior point densification.
  */
 export function tessellateContours(
   contours: ContourNVectorsResult,
   options: { readonly spacingRadians: number },
 ): CountryMeshTopology {
-  const spacing = Math.max(1e-3, options.spacingRadians);
+  const spacingDeg = Math.max(0.1, options.spacingRadians * RAD_TO_DEG);
   const allVertices: number[] = [];
   const allUvs: number[] = [];
   const allIndices: number[] = [];
 
   for (const meta of contours.contourMeta) {
-    const basis = buildTangentBasis(meta.capCenter);
-    const ext2D: [number, number][] = new Array(meta.size);
-    let minX = Number.POSITIVE_INFINITY;
-    let maxX = Number.NEGATIVE_INFINITY;
-    let minY = Number.POSITIVE_INFINITY;
-    let maxY = Number.NEGATIVE_INFINITY;
+    const extDeg: [number, number][] = new Array(meta.size);
+    let lonMin = Number.POSITIVE_INFINITY;
+    let lonMax = Number.NEGATIVE_INFINITY;
+    let latMin = Number.POSITIVE_INFINITY;
+    let latMax = Number.NEGATIVE_INFINITY;
 
     for (let i = 0; i < meta.size; i += 1) {
       const base = (meta.offset + i) * 4;
-      const u: UnitVec3 = [
-        contours.contourPoints[base],
-        contours.contourPoints[base + 1],
-        contours.contourPoints[base + 2],
-      ];
-      const pt = projectWithBasis(u, basis);
-      ext2D[i] = pt;
-      if (pt[0] < minX) minX = pt[0];
-      if (pt[0] > maxX) maxX = pt[0];
-      if (pt[1] < minY) minY = pt[1];
-      if (pt[1] > maxY) maxY = pt[1];
+      const ux = contours.contourPoints[base];
+      const uy = contours.contourPoints[base + 1];
+      const uz = contours.contourPoints[base + 2];
+      const lonDeg = Math.atan2(uy, ux) * RAD_TO_DEG;
+      const latDeg = Math.asin(Math.max(-1, Math.min(1, uz))) * RAD_TO_DEG;
+      extDeg[i] = [lonDeg, latDeg];
+      if (lonDeg < lonMin) lonMin = lonDeg;
+      if (lonDeg > lonMax) lonMax = lonDeg;
+      if (latDeg < latMin) latMin = latDeg;
+      if (latDeg > latMax) latMax = latDeg;
     }
 
-    const holes2D: [number, number][][] = meta.holeRings.map((hole) =>
-      hole.map(([lon, lat]) =>
-        projectWithBasis(lonLatToUnitEcef(lon, lat), basis),
-      ),
+    const holesDeg: [number, number][][] = meta.holeRings.map((hole) =>
+      hole.map(([lonRad, latRad]) => [
+        lonRad * RAD_TO_DEG,
+        latRad * RAD_TO_DEG,
+      ]),
     );
 
-    const points2D: [number, number][] = [...ext2D];
-    for (const h of holes2D) {
+    const points2D: [number, number][] = [...extDeg];
+    for (const h of holesDeg) {
       for (const pt of h) {
         points2D.push(pt);
       }
     }
 
-    let row = 0;
-    for (let y = minY + spacing * 0.5; y < maxY; y += spacing) {
-      const xOffset = (row % 2) * (spacing * 0.5);
-      for (let x = minX + spacing * 0.5 + xOffset; x < maxX; x += spacing) {
-        const insideExt = pointInRing2D(x, y, ext2D, 1e-12);
-        const insideHole = holes2D.some((h) => pointInRing2D(x, y, h, 1e-12));
-        if (insideExt && !insideHole) {
-          points2D.push([x, y]);
-        }
+    const candidates = generateFibonacciInnerPoints(
+      spacingDeg,
+      lonMin,
+      lonMax,
+      latMin,
+      latMax,
+    );
+    for (const [lon, lat] of candidates) {
+      const insideExt = pointInRing2D(lon, lat, extDeg, 1e-9);
+      const insideHole = holesDeg.some((h) => pointInRing2D(lon, lat, h, 1e-9));
+      if (insideExt && !insideHole) {
+        points2D.push([lon, lat]);
       }
-      row += 1;
     }
 
     const delaunay = Delaunator.from(points2D);
     const baseVertex = allVertices.length / 3;
 
-    for (const [x, y] of points2D) {
-      const u = unprojectWithBasis(x, y, basis);
+    for (const [lonDeg, latDeg] of points2D) {
+      const u = lonLatToUnitEcef(lonDeg * DEG_TO_RAD, latDeg * DEG_TO_RAD);
       allVertices.push(u[0], u[1], u[2]);
-      const lon = Math.atan2(u[1], u[0]);
-      const lat = Math.asin(Math.max(-1, Math.min(1, u[2])));
-      allUvs.push(
-        (lon + Math.PI) / (2 * Math.PI),
-        (lat + Math.PI / 2) / Math.PI,
-      );
+      allUvs.push((lonDeg + 180) / 360, (latDeg + 90) / 180);
     }
 
     for (let t = 0; t < delaunay.triangles.length; t += 3) {
@@ -558,8 +562,8 @@ export function tessellateContours(
       const cx = (points2D[ia][0] + points2D[ib][0] + points2D[ic][0]) / 3;
       const cy = (points2D[ia][1] + points2D[ib][1] + points2D[ic][1]) / 3;
 
-      const insideExt = pointInRing2D(cx, cy, ext2D, 1e-12);
-      const insideHole = holes2D.some((h) => pointInRing2D(cx, cy, h, 1e-12));
+      const insideExt = pointInRing2D(cx, cy, extDeg, 1e-9);
+      const insideHole = holesDeg.some((h) => pointInRing2D(cx, cy, h, 1e-9));
       if (insideExt && !insideHole) {
         allIndices.push(baseVertex + ia, baseVertex + ib, baseVertex + ic);
       }

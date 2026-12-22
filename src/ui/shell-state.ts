@@ -7,6 +7,7 @@
 
 import type {
   ComputeProfile,
+  ConeRestrictionMode,
   CurveRenderMode,
   ProjectionConfig,
   SceneRendererKind,
@@ -58,8 +59,10 @@ export interface UiControlsState {
   readonly projectionPercent: number;
   readonly kSelectedNeighbor: number;
   readonly coneSectorCount: number;
+  readonly coneRestrictionMode: ConeRestrictionMode;
   readonly curveRenderMode: CurveRenderMode;
   readonly countryExtrusion: number;
+  readonly zCoeff: number;
   readonly visibility: LayerVisibilityState;
 }
 
@@ -149,6 +152,7 @@ export function clampUiControls(
     0,
     patch.countryExtrusion ?? current.countryExtrusion,
   );
+  const zCoeff = Math.max(0.05, Math.min(5, patch.zCoeff ?? current.zCoeff));
 
   return {
     year,
@@ -157,8 +161,11 @@ export function clampUiControls(
     projectionPercent,
     kSelectedNeighbor,
     coneSectorCount,
+    coneRestrictionMode:
+      patch.coneRestrictionMode ?? current.coneRestrictionMode,
     curveRenderMode: patch.curveRenderMode ?? current.curveRenderMode,
     countryExtrusion,
+    zCoeff,
     visibility: patch.visibility ?? current.visibility,
   };
 }
@@ -190,9 +197,11 @@ export function createUiShellStore(
       projectionEnd: "globe",
       projectionPercent: 0,
       kSelectedNeighbor: Math.min(6, limits.neighborLimit),
-      coneSectorCount: 6,
+      coneSectorCount: 36,
+      coneRestrictionMode: "cones-only",
       curveRenderMode: "polyline",
       countryExtrusion: 0,
+      zCoeff: 1,
       visibility: {
         countries: true,
         cones: true,

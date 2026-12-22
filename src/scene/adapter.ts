@@ -14,7 +14,7 @@ import type { ZeroCopyShareHandle } from "./zero-copy.js";
 
 /** Picking metadata attached to rendered scene primitives. */
 export interface PickingMetadata {
-  readonly kind: "country" | "cone" | "curve";
+  readonly kind: "country" | "cone" | "curve" | "city";
   readonly resourceGroup: string;
   readonly entityCount?: number;
 }
@@ -41,12 +41,18 @@ export interface PublishedScenePayload {
   readonly countries?: PublishedMeshPayload;
   readonly cones?: PublishedMeshPayload;
   readonly curves?: PublishedMeshPayload;
+  readonly cities?: PublishedMeshPayload;
 }
 
 /** Summary returned after applying published outputs to a scene. */
 export interface SceneApplySummary {
   readonly renderer: SceneRendererKind;
-  readonly appliedGroups: readonly ("countries" | "cones" | "curves")[];
+  readonly appliedGroups: readonly (
+    | "countries"
+    | "cones"
+    | "curves"
+    | "cities"
+  )[];
 }
 
 /** Uniform renderer adapter interface for Babylon.js and Three.js. */
@@ -54,7 +60,7 @@ export interface SceneAdapter {
   readonly renderer: SceneRendererKind;
   resetScene(textures?: SceneTexturesConfig): void;
   applyPublishedOutputs(payload: PublishedScenePayload): SceneApplySummary;
-  setProjection?(projection: ProjectionConfig): void;
+  setProjection?(projection: ProjectionConfig, zCoeff?: number): void;
   getPickingMetadata(meshName: string): PickingMetadata | undefined;
   clearPrimitives(): void;
   dispose(): void;

@@ -43,6 +43,7 @@ export interface SceneContext {
 /** Optional texture/geojson URLs for secondary display. */
 export interface SceneTexturesConfig {
   readonly worldMapUrl?: string;
+  readonly coneTextureUrl?: string;
   readonly countriesGeoJsonUrl?: string;
 }
 
@@ -62,6 +63,7 @@ export const createOrchestratorConfigSchema = v.object({
   textures: v.optional(
     v.object({
       worldMapUrl: v.optional(v.string()),
+      coneTextureUrl: v.optional(v.string()),
       countriesGeoJsonUrl: v.optional(v.string()),
     }),
   ),

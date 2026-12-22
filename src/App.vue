@@ -3,9 +3,9 @@ import { onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import type { CityQueryResultItem } from "./compute/generators/query-index-runtime/generator.js";
 import type {
   ComputeProfile,
+  ConeRestrictionMode,
   CoreError,
   CsvSourceInput,
-  CurveRenderMode,
   SceneRendererKind,
 } from "./contracts/index.js";
 import { PROJECTION_IDS } from "./geometry/projections.js";
@@ -265,10 +265,20 @@ async function onCsvFilesSelected(event: Event): Promise<void> {
   const fileList = input.files;
   if (!fileList || fileList.length === 0) return;
   const csvFiles: CsvSourceInput[] = [];
+  let geojson: unknown | null = null;
   for (const file of Array.from(fileList)) {
-    csvFiles.push({ name: file.name, content: await file.text() });
+    const text = await file.text();
+    if (file.name.toLowerCase().endsWith(".geojson")) {
+      try {
+        geojson = JSON.parse(text);
+      } catch {
+        // Ignore malformed optional geojson
+      }
+    } else {
+      csvFiles.push({ name: file.name, content: text });
+    }
   }
-  await runDatasetLoad("custom-upload", csvFiles);
+  await runDatasetLoad("custom-upload", csvFiles, geojson);
 }
 
 function onQueryInput(value: string): void {
@@ -409,11 +419,11 @@ onUnmounted(() => {
         </button>
 
         <label>
-          Custom CSVs
+          Custom CSVs / GeoJSON
           <input
             type="file"
             multiple
-            accept=".csv"
+            accept=".csv,.geojson"
             data-testid="csv-file-input"
             @change="onCsvFilesSelected"
           />
@@ -577,20 +587,76 @@ onUnmounted(() => {
         </label>
 
         <label>
-          Curve Mode
+          Neighbors (k = {{ ui.controls.kSelectedNeighbor }})
+          <input
+            type="range"
+            data-testid="k-neighbor-slider"
+            min="0"
+            :max="ui.limits.neighborLimit"
+            :value="ui.controls.kSelectedNeighbor"
+            @input="
+              store.updateControls({
+                kSelectedNeighbor: Number(
+                  ($event.target as HTMLInputElement).value,
+                ),
+              })
+            "
+          />
+        </label>
+
+        <label>
+          Cone Restriction
           <select
-            :value="ui.controls.curveRenderMode"
+            data-testid="cone-restriction-select"
+            :value="ui.controls.coneRestrictionMode"
             @change="
               store.updateControls({
-                curveRenderMode: ($event.target as HTMLSelectElement)
-                  .value as CurveRenderMode,
+                coneRestrictionMode: ($event.target as HTMLSelectElement)
+                  .value as ConeRestrictionMode,
               })
             "
           >
-            <option value="polyline">Polyline</option>
-            <option value="ribbon">Ribbon</option>
-            <option value="tube">Tube</option>
+            <option value="raw">None (Raw)</option>
+            <option value="cones-only">Cones only</option>
+            <option value="countries-only">Borders only</option>
+            <option value="countries-and-cones">Borders &amp; Cones</option>
           </select>
+        </label>
+
+        <label>
+          Country Extrusion ({{ Math.round(ui.controls.countryExtrusion / 1000) }} km)
+          <input
+            type="range"
+            data-testid="country-extrusion-slider"
+            min="0"
+            max="200000"
+            step="5000"
+            :value="ui.controls.countryExtrusion"
+            @input="
+              store.updateControls({
+                countryExtrusion: Number(
+                  ($event.target as HTMLInputElement).value,
+                ),
+              })
+            "
+          />
+        </label>
+
+        <label>
+          Depth Scale (zCoeff = {{ ui.controls.zCoeff.toFixed(2) }})
+          <input
+            type="range"
+            data-testid="z-coeff-slider"
+            min="0.05"
+            max="2"
+            step="0.05"
+            :value="ui.controls.zCoeff"
+            @input="
+              store.updateControls({
+                zCoeff: Number(($event.target as HTMLInputElement).value),
+              })
+            "
+          />
         </label>
 
         <div class="sw-layers">
@@ -620,20 +686,43 @@ onUnmounted(() => {
   </div>
 </template>
 
+<style>
+html,
+body,
+#app {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #0f172a;
+}
+</style>
+
 <style scoped>
 .sw-shell {
-  display: grid;
-  grid-template-columns: 320px 1fr;
+  position: relative;
+  width: 100vw;
   height: 100vh;
+  overflow: hidden;
   margin: 0;
   font-family: system-ui, -apple-system, sans-serif;
   background: #0f172a;
   color: #e2e8f0;
 }
 .sw-sidebar {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  bottom: 0.75rem;
+  width: 320px;
+  z-index: 10;
   overflow-y: auto;
   padding: 1rem;
-  border-right: 1px solid #1e293b;
+  background: rgba(15, 23, 42, 0.88);
+  backdrop-filter: blur(8px);
+  border: 1px solid #1e293b;
+  border-radius: 8px;
   display: flex;
   flex-direction: column;
   gap: 1rem;
@@ -705,7 +794,8 @@ onUnmounted(() => {
   align-items: center;
 }
 .sw-viewport-wrap {
-  position: relative;
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
 }
@@ -717,7 +807,8 @@ onUnmounted(() => {
 .sw-tooltip {
   position: absolute;
   top: 1rem;
-  left: 1rem;
+  right: 1rem;
+  z-index: 10;
   background: rgba(15, 23, 42, 0.9);
   padding: 0.4rem 0.75rem;
   border-radius: 4px;

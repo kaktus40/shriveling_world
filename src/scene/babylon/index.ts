@@ -8,6 +8,7 @@
 
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight.js";
 import type { ShaderMaterial } from "@babylonjs/core/Materials/shaderMaterial.js";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture.js";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector.js";
 import { VertexBuffer } from "@babylonjs/core/Meshes/buffer.js";
 import { Mesh } from "@babylonjs/core/Meshes/mesh.js";
@@ -27,6 +28,7 @@ import {
 } from "../adapter.js";
 import {
   createBabylonProjectionShaderMaterial,
+  setBabylonProjectionShaderTexture,
   updateBabylonProjectionShaderUniforms,
 } from "./projection-shader.js";
 
@@ -49,12 +51,17 @@ const MESH_NAMES = {
   countries: "sw-countries",
   cones: "sw-cones",
   curves: "sw-curves",
+  cities: "sw-cities",
 } as const;
 
-const GROUP_COLORS: Record<"countries" | "cones" | "curves", string> = {
+const GROUP_COLORS: Record<
+  "countries" | "cones" | "curves" | "cities",
+  string
+> = {
   countries: "#3b82f6",
   cones: "#f59e0b",
   curves: "#22d3ee",
+  cities: "#ef4444",
 };
 
 function isMockTarget(
@@ -74,12 +81,39 @@ export function createBabylonSceneAdapter(
   const managedMaterials = new Map<string, ShaderMaterial>();
   let light: HemisphericLight | null = null;
   let lightsPrepared = false;
+  let earthTexture: Texture | null = null;
+  let coneTexture: Texture | null = null;
   let currentProjection: ProjectionConfig = {
     start: "globe",
     end: "globe",
     percent: 0,
   };
+  let currentZCoeff = 1;
   let _sharedTextures: SceneTexturesConfig = {};
+
+  function getGroupTexture(
+    group: "countries" | "cones" | "curves" | "cities",
+  ): Texture | null {
+    if (group === "countries") return earthTexture;
+    if (group === "cones") return coneTexture;
+    return null;
+  }
+
+  function loadSceneTextures(textures: SceneTexturesConfig): void {
+    if (isMockTarget(target) || typeof document === "undefined") return;
+    if (textures.worldMapUrl) {
+      earthTexture?.dispose();
+      earthTexture = new Texture(textures.worldMapUrl, target);
+      const mat = managedMaterials.get(MESH_NAMES.countries);
+      if (mat) setBabylonProjectionShaderTexture(mat, earthTexture);
+    }
+    if (textures.coneTextureUrl) {
+      coneTexture?.dispose();
+      coneTexture = new Texture(textures.coneTextureUrl, target);
+      const mat = managedMaterials.get(MESH_NAMES.cones);
+      if (mat) setBabylonProjectionShaderTexture(mat, coneTexture);
+    }
+  }
 
   function removeGroup(name: string): void {
     if (isMockTarget(target)) {
@@ -106,12 +140,18 @@ export function createBabylonSceneAdapter(
   }
 
   function upsertGroup(
-    group: "countries" | "cones" | "curves",
+    group: "countries" | "cones" | "curves" | "cities",
     payload: PublishedMeshPayload,
   ): void {
     const name = MESH_NAMES[group];
     const kind: PickingMetadata["kind"] =
-      group === "countries" ? "country" : group === "cones" ? "cone" : "curve";
+      group === "countries"
+        ? "country"
+        : group === "cones"
+          ? "cone"
+          : group === "cities"
+            ? "city"
+            : "curve";
     const metadata: PickingMetadata = {
       kind,
       resourceGroup: name,
@@ -153,6 +193,7 @@ export function createBabylonSceneAdapter(
         if (existing.subMeshes.length > 0) {
           existing.subMeshes[0].indexCount = drawCount;
         }
+        existing.isVisible = true;
         existing.metadata = metadata;
       } else {
         removeGroup(name);
@@ -176,10 +217,17 @@ export function createBabylonSceneAdapter(
               isLonLat: Boolean(payload.isLonLat),
               doubleSide: group === "countries" || group === "cones",
               lineList: isLineList,
+              pointSize: group === "cities" ? 7 : 0,
+              texture: getGroupTexture(group),
             },
           );
-          updateBabylonProjectionShaderUniforms(mat, currentProjection);
+          updateBabylonProjectionShaderUniforms(
+            mat,
+            currentProjection,
+            currentZCoeff,
+          );
           mesh.material = mat;
+          mesh.alwaysSelectAsActiveMesh = true;
           managedMaterials.set(name, mat);
         }
         mesh.metadata = metadata;
@@ -196,6 +244,7 @@ export function createBabylonSceneAdapter(
     resetScene(textures?: SceneTexturesConfig): void {
       clearPrimitives();
       _sharedTextures = textures ?? {};
+      loadSceneTextures(_sharedTextures);
       if (!lightsPrepared) {
         if (isMockTarget(target)) {
           target.addLightName("sw-hemispheric-light");
@@ -211,26 +260,25 @@ export function createBabylonSceneAdapter(
     },
 
     applyPublishedOutputs(payload: PublishedScenePayload): SceneApplySummary {
-      const appliedGroups: ("countries" | "cones" | "curves")[] = [];
-      if (payload.countries) {
-        upsertGroup("countries", payload.countries);
-        appliedGroups.push("countries");
-      }
-      if (payload.cones) {
-        upsertGroup("cones", payload.cones);
-        appliedGroups.push("cones");
-      }
-      if (payload.curves) {
-        upsertGroup("curves", payload.curves);
-        appliedGroups.push("curves");
+      const appliedGroups: ("countries" | "cones" | "curves" | "cities")[] = [];
+      for (const group of ["countries", "cones", "curves", "cities"] as const) {
+        const item = payload[group];
+        if (item) {
+          upsertGroup(group, item);
+          appliedGroups.push(group);
+        } else if (!isMockTarget(target)) {
+          const existing = managedMeshes.get(MESH_NAMES[group]);
+          if (existing) existing.isVisible = false;
+        }
       }
       return { renderer: "babylon", appliedGroups };
     },
 
-    setProjection(projection: ProjectionConfig): void {
+    setProjection(projection: ProjectionConfig, zCoeff = currentZCoeff): void {
       currentProjection = projection;
+      currentZCoeff = zCoeff;
       for (const mat of managedMaterials.values()) {
-        updateBabylonProjectionShaderUniforms(mat, projection);
+        updateBabylonProjectionShaderUniforms(mat, projection, zCoeff);
       }
     },
 
@@ -242,6 +290,10 @@ export function createBabylonSceneAdapter(
 
     dispose(): void {
       clearPrimitives();
+      earthTexture?.dispose();
+      earthTexture = null;
+      coneTexture?.dispose();
+      coneTexture = null;
       if (light) {
         light.dispose();
         light = null;

@@ -391,6 +391,7 @@ export function createGpuO7Runner(): GpuO7Runner {
     ) {
       state.outWidth = azimuthSampleCount;
       state.outHeight = cityCount;
+      gl.activeTexture(gl.TEXTURE3);
       gl.bindTexture(gl.TEXTURE_2D, state.outTex);
       gl.texImage2D(
         gl.TEXTURE_2D,

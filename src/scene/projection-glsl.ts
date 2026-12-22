@@ -87,18 +87,19 @@ vec3 projectLonLatH(float lon, float lat, float h, int mode, float R) {
   return vec3(r * cosLat * cos(lon), r * cosLat * sin(lon), r * sin(lat));
 }
 
-vec3 projectInput(vec3 p, int mode, float R, int isLonLat) {
+vec3 projectInput(vec3 p, int mode, float R, int isLonLat, float zCoeff) {
   if (isLonLat == 1) {
-    return projectLonLatH(p.x, p.y, p.z, mode, R);
-  }
-  if (mode == 0) {
-    return p;
+    return projectLonLatH(p.x, p.y, p.z * zCoeff, mode, R);
   }
   float r = length(p);
   if (r < 1.0) r = R;
   float lon = atan(p.y, p.x);
   float lat = asin(clamp(p.z / r, -1.0, 1.0));
-  return projectLonLatH(lon, lat, r - R, mode, R);
+  float h = (r - R) * zCoeff;
+  if (mode == 0 && abs(zCoeff - 1.0) < 1e-5) {
+    return p;
+  }
+  return projectLonLatH(lon, lat, h, mode, R);
 }
 
 vec3 computeProjectedScenePos(
@@ -107,12 +108,13 @@ vec3 computeProjectedScenePos(
   int endMode,
   float blendT,
   float R,
-  int isLonLat
+  int isLonLat,
+  float zCoeff
 ) {
-  vec3 s = projectInput(p, startMode, R, isLonLat);
+  vec3 s = projectInput(p, startMode, R, isLonLat, zCoeff);
   vec3 projected = s;
   if (blendT > 0.0 && startMode != endMode) {
-    vec3 e = projectInput(p, endMode, R, isLonLat);
+    vec3 e = projectInput(p, endMode, R, isLonLat, zCoeff);
     projected = mix(s, e, blendT);
   }
   // ECEF (X, Y, Z) -> Y-up scene coordinates (X, Z, -Y)

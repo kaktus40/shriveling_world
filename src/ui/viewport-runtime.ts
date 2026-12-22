@@ -7,10 +7,11 @@
 
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera.js";
 import { Engine as BabylonEngine } from "@babylonjs/core/Engines/engine.js";
-import { Vector3 } from "@babylonjs/core/Maths/math.vector.js";
+import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector.js";
 import { Scene as BabylonScene } from "@babylonjs/core/scene.js";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { computeBorderRaycastTpays } from "../compute/generators/border-raycast-tpays/generator.js";
 import { computeConeGeometry } from "../compute/generators/cone-geometry/generator.js";
 import { computeConeLengthAndKnnBase } from "../compute/generators/cone-length-knn-base/generator.js";
 import { buildConeTopology } from "../compute/generators/cone-topology/generator.js";
@@ -30,11 +31,17 @@ import {
   buildStaticCityMatrices,
   EARTH_RADIUS_METERS,
 } from "../compute/generators/static-city-matrices/generator.js";
-import type { ComputeProfile, SceneRendererKind } from "../contracts/index.js";
+import type {
+  ComputeProfile,
+  SceneRendererKind,
+  SceneTexturesConfig,
+} from "../contracts/index.js";
 import type { PreparedDataset } from "../core/data/preparation.js";
+import { blendEcefPoint } from "../geometry/projections.js";
 import {
   buildContourNVectors,
   type CountryMeshTopology,
+  computeCityContourIndexes,
   tessellateContours,
 } from "../geometry/spherical.js";
 import { ecefToSceneCoords, type SceneAdapter } from "../scene/adapter.js";
@@ -45,6 +52,98 @@ import type { UiControlsState } from "./shell-state.js";
 
 const AZIMUTH_SAMPLES = 72;
 const CURVE_POINTS = 12;
+
+interface ExtrudedCountryCache {
+  readonly vertexCount: number;
+  readonly countryInputVertices: Float32Array;
+  readonly indices: Uint32Array;
+  readonly uvs: Float32Array;
+}
+
+function buildExtrudedCountryMesh(
+  topo: CountryMeshTopology,
+): ExtrudedCountryCache {
+  const vCount = topo.vertexCount;
+  const baseLonLat = packTopologyVerticesToLonLat(topo.vertices);
+  const countryInputVertices = new Float32Array(vCount * 2 * 4);
+  for (let i = 0; i < vCount; i += 1) {
+    const b = i * 4;
+    const lon = baseLonLat[b + 0];
+    const lat = baseLonLat[b + 1];
+    // Top surface (h = 0, isExtruded = 0)
+    countryInputVertices[b + 0] = lon;
+    countryInputVertices[b + 1] = lat;
+    countryInputVertices[b + 2] = 0;
+    countryInputVertices[b + 3] = 0;
+    // Bottom surface (extrudes inward toward center, isExtruded = 1)
+    const b2 = (vCount + i) * 4;
+    countryInputVertices[b2 + 0] = lon;
+    countryInputVertices[b2 + 1] = lat;
+    countryInputVertices[b2 + 2] = 0;
+    countryInputVertices[b2 + 3] = 1;
+  }
+
+  const uvs = new Float32Array(vCount * 2 * 2);
+  uvs.set(topo.uvs, 0);
+  uvs.set(topo.uvs, vCount * 2);
+
+  // Collect boundary edges (edges belonging to a single triangle) for lateral walls
+  const edgeCounts = new Map<number, { count: number; a: number; b: number }>();
+  const addEdge = (a: number, b: number) => {
+    const lo = a < b ? a : b;
+    const hi = a < b ? b : a;
+    const key = lo * vCount + hi;
+    const entry = edgeCounts.get(key);
+    if (entry) {
+      entry.count += 1;
+    } else {
+      edgeCounts.set(key, { count: 1, a, b });
+    }
+  };
+  for (let t = 0; t < topo.indices.length; t += 3) {
+    const i0 = topo.indices[t];
+    const i1 = topo.indices[t + 1];
+    const i2 = topo.indices[t + 2];
+    addEdge(i0, i1);
+    addEdge(i1, i2);
+    addEdge(i2, i0);
+  }
+
+  const wallEdges: [number, number][] = [];
+  for (const entry of edgeCounts.values()) {
+    if (entry.count === 1) {
+      wallEdges.push([entry.a, entry.b]);
+    }
+  }
+
+  const triIndicesCount = topo.indices.length;
+  const indices = new Uint32Array(triIndicesCount * 2 + wallEdges.length * 6);
+  indices.set(topo.indices, 0);
+  for (let t = 0; t < triIndicesCount; t += 3) {
+    indices[triIndicesCount + t + 0] = topo.indices[t + 0] + vCount;
+    indices[triIndicesCount + t + 1] = topo.indices[t + 2] + vCount;
+    indices[triIndicesCount + t + 2] = topo.indices[t + 1] + vCount;
+  }
+  let writeIdx = triIndicesCount * 2;
+  for (let w = 0; w < wallEdges.length; w += 1) {
+    const [a, b] = wallEdges[w];
+    const aBot = a + vCount;
+    const bBot = b + vCount;
+    indices[writeIdx++] = a;
+    indices[writeIdx++] = b;
+    indices[writeIdx++] = aBot;
+    indices[writeIdx++] = b;
+    indices[writeIdx++] = bBot;
+    indices[writeIdx++] = aBot;
+  }
+
+  return {
+    vertexCount: vCount * 2,
+    countryInputVertices,
+    indices,
+    uvs,
+  };
+}
 
 interface PreparedGpuSceneCache {
   readonly prepared: PreparedDataset;
@@ -57,8 +156,7 @@ interface PreparedGpuSceneCache {
   readonly baseControls: ReturnType<typeof computeCurveBaseControls>;
   readonly curveHeights: ReturnType<typeof computeCurveHeightPrecompute>;
   readonly tPaysInf: Float32Array;
-  readonly countryTopo: CountryMeshTopology | null;
-  readonly countryInputVertices: Float32Array | null;
+  readonly countryMesh: ExtrudedCountryCache | null;
 }
 
 /** Interactive 3D viewport controller bound to a `<canvas>`. */
@@ -104,9 +202,11 @@ export function createViewportRuntime(
   // Incremental stage caches for fluid year & projection-blend sliders
   let cachedKnnSectorCount = -1;
   let cachedKnnSelected: Int32Array | null = null;
+  let reusableKnnMasked: Int32Array | null = null;
 
   let cachedCountryExtrusion = Number.NaN;
   let cachedCountryExtrudedLonLat: Float32Array | null = null;
+  let reusableCountryUnprojected: Float32Array | null = null;
 
   let cachedConesKey = "";
   let cachedConesEcef: {
@@ -145,12 +245,150 @@ export function createViewportRuntime(
     gpuProjected?: boolean;
     isLineList?: boolean;
   } | null = null;
+  let cachedCitiesProjected: {
+    vertices: Float32Array;
+    indices: Uint32Array;
+    entityCount: number;
+    gpuProjected: boolean;
+  } | null = null;
+
+  let labelCanvas: HTMLCanvasElement | null = null;
+  let labelCtx: CanvasRenderingContext2D | null = null;
+  const tmpThreeVec = new THREE.Vector3();
+
+  function ensureLabelOverlay(): CanvasRenderingContext2D | null {
+    if (labelCtx) return labelCtx;
+    const parent = canvas.parentElement;
+    if (!parent || typeof document === "undefined") return null;
+    if (getComputedStyle(parent).position === "static") {
+      parent.style.position = "relative";
+    }
+    labelCanvas = document.createElement("canvas");
+    labelCanvas.style.position = "absolute";
+    labelCanvas.style.inset = "0";
+    labelCanvas.style.width = "100%";
+    labelCanvas.style.height = "100%";
+    labelCanvas.style.pointerEvents = "none";
+    parent.appendChild(labelCanvas);
+    labelCtx = labelCanvas.getContext("2d");
+    return labelCtx;
+  }
+
+  function clearLabelsOverlay(): void {
+    if (labelCanvas && labelCtx) {
+      labelCtx.clearRect(0, 0, labelCanvas.width, labelCanvas.height);
+    }
+  }
+
+  function drawLabelsOverlay(): void {
+    if (!cache || !lastControls || !lastControls.visibility.labels) {
+      clearLabelsOverlay();
+      return;
+    }
+    const ctx = ensureLabelOverlay();
+    if (!ctx || !labelCanvas) return;
+    const { width, height } = syncCanvasSize();
+    if (labelCanvas.width !== width || labelCanvas.height !== height) {
+      labelCanvas.width = width;
+      labelCanvas.height = height;
+    }
+    ctx.clearRect(0, 0, width, height);
+
+    const projection = {
+      start: lastControls.projectionStart,
+      end: lastControls.projectionEnd,
+      percent: lastControls.projectionPercent,
+    };
+    const { cityCount, cityNedToEcef, prepared } = cache;
+    const maxLabels = 90;
+    const step = Math.max(1, Math.floor(cityCount / maxLabels));
+    const placed: [number, number][] = [];
+
+    ctx.font = "11px system-ui, sans-serif";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#f8fafc";
+    ctx.strokeStyle = "rgba(15, 23, 42, 0.85)";
+    ctx.lineWidth = 3;
+
+    const babylonTransform =
+      activeKind === "babylon" && babylonScene
+        ? babylonScene.getTransformMatrix()
+        : null;
+    const babylonViewport =
+      activeKind === "babylon" && babylonCamera
+        ? babylonCamera.viewport.toGlobal(width, height)
+        : null;
+
+    for (let c = 0; c < cityCount; c += step) {
+      const ex = cityNedToEcef[c * 16 + 12];
+      const ey = cityNedToEcef[c * 16 + 13];
+      const ez = cityNedToEcef[c * 16 + 14];
+      const [px, py, pz] = blendEcefPoint(
+        ex,
+        ey,
+        ez,
+        projection,
+        EARTH_RADIUS_METERS,
+      );
+      const sx = px;
+      const sy = pz;
+      const sz = -py;
+
+      let screenX = 0;
+      let screenY = 0;
+      if (activeKind === "three" && threeCamera) {
+        tmpThreeVec.set(sx, sy, sz).project(threeCamera);
+        if (tmpThreeVec.z < -1 || tmpThreeVec.z > 1) continue;
+        screenX = (tmpThreeVec.x * 0.5 + 0.5) * width;
+        screenY = (-tmpThreeVec.y * 0.5 + 0.5) * height;
+      } else if (babylonTransform && babylonViewport) {
+        const proj = Vector3.Project(
+          new Vector3(sx, sy, sz),
+          Matrix.Identity(),
+          babylonTransform,
+          babylonViewport,
+        );
+        if (proj.z < 0 || proj.z > 1) continue;
+        screenX = proj.x;
+        screenY = proj.y;
+      } else {
+        continue;
+      }
+
+      if (
+        screenX < 10 ||
+        screenX > width - 40 ||
+        screenY < 10 ||
+        screenY > height - 10
+      ) {
+        continue;
+      }
+      let overlaps = false;
+      for (let p = 0; p < placed.length; p += 1) {
+        if (
+          Math.abs(placed[p][0] - screenX) < 56 &&
+          Math.abs(placed[p][1] - screenY) < 16
+        ) {
+          overlaps = true;
+          break;
+        }
+      }
+      if (overlaps) continue;
+      placed.push([screenX, screenY]);
+
+      const name = prepared.cityNames[c] ?? `#${prepared.cityCodes[c]}`;
+      ctx.strokeText(name, screenX + 6, screenY);
+      ctx.fillText(name, screenX + 6, screenY);
+    }
+  }
 
   function invalidateStageCaches(): void {
     cachedKnnSectorCount = -1;
     cachedKnnSelected = null;
+    reusableKnnMasked = null;
     cachedCountryExtrusion = Number.NaN;
     cachedCountryExtrudedLonLat = null;
+    reusableCountryUnprojected = null;
     cachedConesKey = "";
     cachedConesEcef = null;
     reusableConeUnprojected = null;
@@ -162,6 +400,7 @@ export function createViewportRuntime(
     cachedCountriesProjected = null;
     cachedConesProjected = null;
     cachedCurvesProjected = null;
+    cachedCitiesProjected = null;
   }
 
   function stopLoop(): void {
@@ -210,6 +449,11 @@ export function createViewportRuntime(
     disposeBackend();
     activeKind = kind;
     const { width, height } = syncCanvasSize();
+    const base = import.meta.env.BASE_URL ?? "/";
+    const sceneTextures: SceneTexturesConfig = {
+      worldMapUrl: `${base}assets/earthmap4k.jpg`,
+      coneTextureUrl: `${base}assets/coneTexture.png`,
+    };
 
     if (kind === "three") {
       threeRenderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -221,7 +465,7 @@ export function createViewportRuntime(
       threeControls = new OrbitControls(threeCamera, canvas);
       threeControls.enableDamping = true;
       adapter = createThreeSceneAdapter(threeScene);
-      adapter.resetScene();
+      adapter.resetScene(sceneTextures);
 
       const tick = () => {
         if (!threeRenderer || !threeScene || !threeCamera || !threeControls) {
@@ -238,6 +482,7 @@ export function createViewportRuntime(
         }
         threeControls.update();
         threeRenderer.render(threeScene, threeCamera);
+        drawLabelsOverlay();
         rafId = requestAnimationFrame(tick);
       };
       rafId = requestAnimationFrame(tick);
@@ -258,10 +503,11 @@ export function createViewportRuntime(
     babylonCamera.maxZ = 1e8;
     babylonCamera.attachControl(canvas, true);
     adapter = createBabylonSceneAdapter(babylonScene);
-    adapter.resetScene();
+    adapter.resetScene(sceneTextures);
 
     babylonEngine.runRenderLoop(() => {
       babylonScene?.render();
+      drawLabelsOverlay();
     });
   }
 
@@ -303,6 +549,26 @@ export function createViewportRuntime(
     framePoint(cx, cy, cz, dist);
   }
 
+  function packUnprojectedCountries(
+    vertexCount: number,
+    countryExtrudedLonLat: Float32Array,
+  ): Float32Array {
+    const needed = vertexCount * 3;
+    if (
+      !reusableCountryUnprojected ||
+      reusableCountryUnprojected.length !== needed
+    ) {
+      reusableCountryUnprojected = new Float32Array(needed);
+    }
+    const out = reusableCountryUnprojected;
+    for (let i = 0; i < vertexCount; i += 1) {
+      out[i * 3 + 0] = countryExtrudedLonLat[i * 4 + 0];
+      out[i * 3 + 1] = countryExtrudedLonLat[i * 4 + 1];
+      out[i * 3 + 2] = countryExtrudedLonLat[i * 4 + 2];
+    }
+    return out;
+  }
+
   function packUnprojectedCones(
     cityCount: number,
     cityNedToEcef: Float64Array,
@@ -334,10 +600,8 @@ export function createViewportRuntime(
     maxCurves: number,
     activeCurveCount: number,
     curveCenterlineEcef: Float32Array,
-    mode: UiControlsState["curveRenderMode"],
   ): Float32Array {
-    const vertsPerSample = mode === "polyline" ? 1 : 2;
-    const needed = maxCurves * CURVE_POINTS * vertsPerSample * 3;
+    const needed = maxCurves * CURVE_POINTS * 3;
     if (
       !reusableCurveUnprojected ||
       reusableCurveUnprojected.length !== needed
@@ -345,48 +609,11 @@ export function createViewportRuntime(
       reusableCurveUnprojected = new Float32Array(needed);
     }
     const out = reusableCurveUnprojected;
-    if (mode === "polyline") {
-      const count = activeCurveCount * CURVE_POINTS;
-      for (let i = 0; i < count; i += 1) {
-        out[i * 3 + 0] = curveCenterlineEcef[i * 4 + 0];
-        out[i * 3 + 1] = curveCenterlineEcef[i * 4 + 1];
-        out[i * 3 + 2] = curveCenterlineEcef[i * 4 + 2];
-      }
-      return out;
-    }
-    const halfW = 500;
-    for (let c = 0; c < activeCurveCount; c += 1) {
-      for (let s = 0; s < CURVE_POINTS; s += 1) {
-        const idx = c * CURVE_POINTS + s;
-        const cx = curveCenterlineEcef[idx * 4 + 0];
-        const cy = curveCenterlineEcef[idx * 4 + 1];
-        const cz = curveCenterlineEcef[idx * 4 + 2];
-        const nextIdx = c * CURVE_POINTS + Math.min(CURVE_POINTS - 1, s + 1);
-        const prevIdx = c * CURVE_POINTS + Math.max(0, s - 1);
-        const tx =
-          curveCenterlineEcef[nextIdx * 4 + 0] -
-          curveCenterlineEcef[prevIdx * 4 + 0];
-        const ty =
-          curveCenterlineEcef[nextIdx * 4 + 1] -
-          curveCenterlineEcef[prevIdx * 4 + 1];
-        const tz =
-          curveCenterlineEcef[nextIdx * 4 + 2] -
-          curveCenterlineEcef[prevIdx * 4 + 2];
-        let sx = ty * cz - tz * cy;
-        let sy = tz * cx - tx * cz;
-        let sz = tx * cy - ty * cx;
-        const sLen = Math.hypot(sx, sy, sz) || 1;
-        sx = (sx / sLen) * halfW;
-        sy = (sy / sLen) * halfW;
-        sz = (sz / sLen) * halfW;
-        const dst = (c * CURVE_POINTS + s) * 6;
-        out[dst + 0] = cx - sx;
-        out[dst + 1] = cy - sy;
-        out[dst + 2] = cz - sz;
-        out[dst + 3] = cx + sx;
-        out[dst + 4] = cy + sy;
-        out[dst + 5] = cz + sz;
-      }
+    const count = activeCurveCount * CURVE_POINTS;
+    for (let i = 0; i < count; i += 1) {
+      out[i * 3 + 0] = curveCenterlineEcef[i * 4 + 0];
+      out[i * 3 + 1] = curveCenterlineEcef[i * 4 + 1];
+      out[i * 3 + 2] = curveCenterlineEcef[i * 4 + 2];
     }
     return out;
   }
@@ -404,8 +631,7 @@ export function createViewportRuntime(
       baseControls,
       curveHeights,
       tPaysInf,
-      countryTopo,
-      countryInputVertices,
+      countryMesh,
     } = cache;
 
     const projection = {
@@ -413,9 +639,9 @@ export function createViewportRuntime(
       end: controls.projectionEnd,
       percent: controls.projectionPercent,
     };
-    const projKey = `${controls.projectionStart}:${controls.projectionEnd}:${controls.projectionPercent}`;
+    const projKey = `${controls.projectionStart}:${controls.projectionEnd}:${controls.projectionPercent}:${controls.zCoeff}`;
     const projDirty = projKey !== lastProjectionKey;
-    const visKey = `${controls.visibility.countries}:${controls.visibility.cones}:${controls.visibility.curves}`;
+    const visKey = `${controls.visibility.countries}:${controls.visibility.cones}:${controls.visibility.curves}:${controls.visibility.cities}:${controls.visibility.labels}`;
     const visDirty = visKey !== lastVisibilityKey;
     const yearIndex = Math.max(
       0,
@@ -426,9 +652,9 @@ export function createViewportRuntime(
     );
 
     const extDirty = controls.countryExtrusion !== cachedCountryExtrusion;
-    const conesKey = `${yearIndex}:${controls.coneSectorCount}:${controls.kSelectedNeighbor}:${activeProfile}`;
+    const conesKey = `${yearIndex}:${controls.coneSectorCount}:${controls.kSelectedNeighbor}:${controls.coneRestrictionMode}:${activeProfile}`;
     const conesDirty = conesKey !== cachedConesKey;
-    const curvesKey = `${yearIndex}:${controls.curveRenderMode}`;
+    const curvesKey = `${yearIndex}`;
     const curvesDirty = curvesKey !== cachedCurvesKey;
 
     if (
@@ -439,28 +665,32 @@ export function createViewportRuntime(
       !curvesDirty &&
       (!controls.visibility.countries || cachedCountriesProjected !== null) &&
       (!controls.visibility.cones || cachedConesProjected !== null) &&
-      (!controls.visibility.curves || cachedCurvesProjected !== null)
+      (!controls.visibility.curves || cachedCurvesProjected !== null) &&
+      (!controls.visibility.cities || cachedCitiesProjected !== null)
     ) {
       lastProjectionKey = projKey;
-      adapter.setProjection?.(projection);
+      adapter.setProjection?.(projection, controls.zCoeff);
       return;
     }
 
-    if (controls.visibility.countries && countryTopo && countryInputVertices) {
+    if (controls.visibility.countries && countryMesh) {
       if (extDirty || !cachedCountryExtrudedLonLat) {
         const ext = computeCountryExtrusion({
-          vertexCount: countryTopo.vertexCount,
-          countryInputVertices,
-          extrusion: controls.countryExtrusion,
+          vertexCount: countryMesh.vertexCount,
+          countryInputVertices: countryMesh.countryInputVertices,
+          extrusion: -controls.countryExtrusion,
         });
         cachedCountryExtrudedLonLat = ext.countryExtrudedLonLat;
         cachedCountryExtrusion = controls.countryExtrusion;
       }
       if (extDirty || !cachedCountriesProjected) {
         cachedCountriesProjected = {
-          vertices: cachedCountryExtrudedLonLat,
-          indices: countryTopo.indices,
-          uvs: countryTopo.uvs,
+          vertices: packUnprojectedCountries(
+            countryMesh.vertexCount,
+            cachedCountryExtrudedLonLat,
+          ),
+          indices: countryMesh.indices,
+          uvs: countryMesh.uvs,
           gpuProjected: true,
           isLonLat: true,
         };
@@ -502,16 +732,41 @@ export function createViewportRuntime(
           attenuationRadians: Math.PI / 9,
           azimuthSampleCount: AZIMUTH_SAMPLES,
         });
-        const tConesMeters = await gpuO7.run(activeProfile, {
-          cityCount,
-          cityNedToEcef,
-          rawConeRimEcef: raw.rawConeRimEcef,
-          knnSelectedBySector: cachedKnnSelected,
-          neighborLimit: knnBase.neighborLimit,
-          kSelectedNeighbor: controls.kSelectedNeighbor,
-          azimuthSampleCount: AZIMUTH_SAMPLES,
-        });
-        if (!cache || !adapter) return;
+        const needsConeIntersection =
+          controls.coneRestrictionMode === "cones-only" ||
+          controls.coneRestrictionMode === "countries-and-cones";
+        let tConesMeters: Float32Array | undefined;
+        if (needsConeIntersection) {
+          const limit = knnBase.neighborLimit;
+          const kMax = Math.max(0, Math.min(limit, controls.kSelectedNeighbor));
+          let knnForGpu = cachedKnnSelected;
+          if (kMax < limit) {
+            if (
+              !reusableKnnMasked ||
+              reusableKnnMasked.length !== cachedKnnSelected.length
+            ) {
+              reusableKnnMasked = new Int32Array(cachedKnnSelected.length);
+            }
+            reusableKnnMasked.set(cachedKnnSelected);
+            for (let c = 0; c < cityCount; c += 1) {
+              const base = c * limit;
+              for (let k = kMax; k < limit; k += 1) {
+                reusableKnnMasked[base + k] = -1;
+              }
+            }
+            knnForGpu = reusableKnnMasked;
+          }
+          tConesMeters = await gpuO7.run(activeProfile, {
+            cityCount,
+            cityNedToEcef,
+            rawConeRimEcef: raw.rawConeRimEcef,
+            knnSelectedBySector: knnForGpu,
+            neighborLimit: limit,
+            kSelectedNeighbor: kMax,
+            azimuthSampleCount: AZIMUTH_SAMPLES,
+          });
+          if (!cache || !adapter) return;
+        }
         const geom = computeConeGeometry({
           cityCount,
           azimuthSampleCount: AZIMUTH_SAMPLES,
@@ -520,7 +775,7 @@ export function createViewportRuntime(
           coneAlphaByRay: raw.coneAlphaByRay,
           tConesMeters,
           tPaysRadians: tPaysInf,
-          coneRestrictionMode: "cones-only",
+          coneRestrictionMode: controls.coneRestrictionMode,
         });
         cachedConesEcef = {
           coneFinalEcef: geom.coneFinalEcef,
@@ -548,7 +803,7 @@ export function createViewportRuntime(
           maxCurves: atlas.curveEdgeCount,
           pointsPerCurve: CURVE_POINTS,
           radialSegments: 4,
-          curveRenderMode: controls.curveRenderMode,
+          curveRenderMode: "polyline",
         });
         const geom = computeCurveGeometry({
           curveEdgeCount: atlas.curveEdgeCount,
@@ -568,22 +823,34 @@ export function createViewportRuntime(
       }
       if (curvesDirty || !cachedCurvesProjected) {
         const idxCount =
-          controls.curveRenderMode === "polyline"
-            ? cachedCurvesEcef.activeCurveCount * (CURVE_POINTS - 1) * 2
-            : cachedCurvesEcef.activeCurveCount * (CURVE_POINTS - 1) * 6;
+          cachedCurvesEcef.activeCurveCount * (CURVE_POINTS - 1) * 2;
         cachedCurvesProjected = {
           vertices: packUnprojectedCurves(
             atlas.curveEdgeCount,
             cachedCurvesEcef.activeCurveCount,
             cachedCurvesEcef.curveCenterlineEcef,
-            controls.curveRenderMode,
           ),
           indices: cachedCurvesEcef.curveIndexBuffer,
           drawIndexCount: idxCount,
           gpuProjected: true,
-          isLineList: controls.curveRenderMode === "polyline",
+          isLineList: true,
         };
       }
+    }
+
+    if (controls.visibility.cities && cityCount > 0 && !cachedCitiesProjected) {
+      const verts = new Float32Array(cityCount * 3);
+      for (let c = 0; c < cityCount; c += 1) {
+        verts[c * 3 + 0] = cityNedToEcef[c * 16 + 12];
+        verts[c * 3 + 1] = cityNedToEcef[c * 16 + 13];
+        verts[c * 3 + 2] = cityNedToEcef[c * 16 + 14];
+      }
+      cachedCitiesProjected = {
+        vertices: verts,
+        indices: new Uint32Array(0),
+        entityCount: cityCount,
+        gpuProjected: true,
+      };
     }
 
     lastProjectionKey = projKey;
@@ -598,8 +865,14 @@ export function createViewportRuntime(
       curves: controls.visibility.curves
         ? (cachedCurvesProjected ?? undefined)
         : undefined,
+      cities: controls.visibility.cities
+        ? (cachedCitiesProjected ?? undefined)
+        : undefined,
     });
     adapter.setProjection?.(projection);
+    if (!controls.visibility.labels) {
+      clearLabelsOverlay();
+    }
   }
 
   function flushPendingControls(): void {
@@ -706,16 +979,29 @@ export function createViewportRuntime(
         lastYear: prepared.yearSpan.lastYear,
       });
 
-      let countryTopo: CountryMeshTopology | null = null;
-      let countryInputVertices: Float32Array | null = null;
+      let countryMesh: ExtrudedCountryCache | null = null;
+      let tPaysRadians: Float32Array = new Float32Array(cityCount * 360).fill(
+        Number.POSITIVE_INFINITY,
+      );
       if (geojson) {
         const contours = buildContourNVectors(geojson, {
           maxSegmentRad: 0.05,
         });
-        countryTopo = tessellateContours(contours, { spacingRadians: 0.02 });
-        countryInputVertices = packTopologyVerticesToLonLat(
-          countryTopo.vertices,
+        const countryTopo = tessellateContours(contours, {
+          spacingRadians: 0.02,
+        });
+        countryMesh = buildExtrudedCountryMesh(countryTopo);
+        const cityContourIndex = computeCityContourIndexes(
+          prepared.cityLonLatRadians,
+          contours,
         );
+        tPaysRadians = computeBorderRaycastTpays({
+          cityCount,
+          cityNedToEcef,
+          cityContourIndex,
+          contourPoints: contours.contourPoints,
+          contourMeta: contours.contourMeta,
+        }).tPaysRadians;
       }
 
       cache = {
@@ -728,9 +1014,8 @@ export function createViewportRuntime(
         coneTopo,
         baseControls,
         curveHeights,
-        tPaysInf: new Float32Array(cityCount * 360).fill(Math.PI / 2),
-        countryTopo,
-        countryInputVertices,
+        tPaysInf: tPaysRadians,
+        countryMesh,
       };
       invalidateStageCaches();
       frameDatasetCentroid();
@@ -758,12 +1043,17 @@ export function createViewportRuntime(
     clear(): void {
       cache = null;
       invalidateStageCaches();
+      clearLabelsOverlay();
       adapter?.clearPrimitives();
     },
 
     dispose(): void {
       cache = null;
       invalidateStageCaches();
+      clearLabelsOverlay();
+      labelCanvas?.remove();
+      labelCanvas = null;
+      labelCtx = null;
       gpuO7.dispose();
       disposeBackend();
     },

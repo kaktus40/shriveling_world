@@ -3,7 +3,7 @@
  * GPU vertex shader for Three.js (`ShaderMaterial`) implementing all 7 historical
  * projections (`globe`, `equirectangular`, `mercator`, `winkel`, `eckert`,
  * `vanDerGrinten`, `conicEquidistant`) + `mix(start, end, u_blendT)` on GPU.
- * Changing projection or blend updates scalar uniforms only (0 CPU loops).
+ * Supports optional UV-mapped textures (`earthmap4k.jpg`, `coneTexture.png`).
  */
 
 import * as THREE from "three";
@@ -20,26 +20,43 @@ uniform int u_endMode;
 uniform float u_blendT;
 uniform float u_earthRadius;
 uniform int u_isLonLat;
+uniform float u_pointSize;
+uniform float u_zCoeff;
+
+varying vec2 vUv;
 
 ${PROJECTION_GLSL_FUNCTIONS}
 
 void main() {
+  vUv = uv;
   vec3 scenePos = computeProjectedScenePos(
     position,
     u_startMode,
     u_endMode,
     u_blendT,
     u_earthRadius,
-    u_isLonLat
+    u_isLonLat,
+    u_zCoeff
   );
   gl_Position = projectionMatrix * modelViewMatrix * vec4(scenePos, 1.0);
+  if (u_pointSize > 0.0) {
+    gl_PointSize = u_pointSize;
+  }
 }
 `;
 
 const FRAGMENT_SHADER = /* glsl */ `
 uniform vec3 u_color;
+uniform sampler2D u_map;
+uniform int u_hasMap;
+varying vec2 vUv;
+
 void main() {
-  gl_FragColor = vec4(u_color, 1.0);
+  if (u_hasMap == 1) {
+    gl_FragColor = texture2D(u_map, vUv);
+  } else {
+    gl_FragColor = vec4(u_color, 1.0);
+  }
 }
 `;
 
@@ -50,6 +67,8 @@ export function createProjectionShaderMaterial(options: {
   readonly color: number;
   readonly isLonLat: boolean;
   readonly doubleSide?: boolean;
+  readonly pointSize?: number;
+  readonly texture?: THREE.Texture | null;
 }): THREE.ShaderMaterial {
   const c = new THREE.Color(options.color);
   return new THREE.ShaderMaterial({
@@ -62,9 +81,22 @@ export function createProjectionShaderMaterial(options: {
       u_blendT: { value: 0 },
       u_earthRadius: { value: EARTH_RADIUS_METERS },
       u_isLonLat: { value: options.isLonLat ? 1 : 0 },
+      u_pointSize: { value: options.pointSize ?? 0 },
+      u_zCoeff: { value: 1 },
       u_color: { value: new THREE.Vector3(c.r, c.g, c.b) },
+      u_map: { value: options.texture ?? null },
+      u_hasMap: { value: options.texture ? 1 : 0 },
     },
   });
+}
+
+/** Attaches or clears a texture on a Three.js projection `ShaderMaterial`. */
+export function setProjectionShaderTexture(
+  material: THREE.ShaderMaterial,
+  texture: THREE.Texture | null,
+): void {
+  material.uniforms.u_map.value = texture;
+  material.uniforms.u_hasMap.value = texture ? 1 : 0;
 }
 
 /**
@@ -73,6 +105,7 @@ export function createProjectionShaderMaterial(options: {
 export function updateProjectionShaderUniforms(
   material: THREE.ShaderMaterial,
   projection: ProjectionConfig,
+  zCoeff = 1,
 ): void {
   material.uniforms.u_startMode.value =
     PROJECTION_MODE_INDEX[projection.start] ?? 0;
@@ -82,4 +115,5 @@ export function updateProjectionShaderUniforms(
     0,
     Math.min(1, projection.percent / 100),
   );
+  material.uniforms.u_zCoeff.value = zCoeff;
 }
