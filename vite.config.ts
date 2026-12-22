@@ -18,7 +18,12 @@ export default defineConfig({
       provider: "v8",
       reporter: ["text", "html", "json-summary"],
       reportsDirectory: "./coverage",
-      include: ["src/contracts/**/*.ts", "src/core/**/*.ts"],
+      include: [
+        "src/contracts/**/*.ts",
+        "src/core/**/*.ts",
+        "src/workers/dataset-worker.ts",
+        "src/workers/dataset-client.ts",
+      ],
       thresholds: {
         "src/contracts/**/*.ts": {
           lines: 100,

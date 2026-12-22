@@ -33,8 +33,10 @@ documentation, and the applicable checks (`npm run check`, `npm test`,
 - [x] L6-PREPARED — Deterministic compact `preparedData`, yearly speed equation, enrichment index, raw CSV text release.
   - Implementation: `src/core/data/prepared-data.ts`, `speed-equation.ts`, `enrichment-index.ts`, shared `parse-values.ts`; 100% function coverage on new modules, `core/data` 93.9% statements / 94.11% lines.
   - Tests: `tests/data/prepared-data.test.ts`, `tests/data/speed-equation.test.ts`, `tests/data/enrichment-index.test.ts` (REQ-DATA-006/007/011, REQ-GEN-003 GREEN).
-- [ ] L7-WORKER-DATASET — Dataset worker (parse/validate/prepare), dataset replacement (previous scene until structural validation), explicit errors.
-  - Tests: `tests/integration/dataset-worker.test.ts`, `tests/e2e/dataset-load.spec.ts`.
+- [x] L7-WORKER-DATASET — Dataset worker (parse/validate/prepare), dataset replacement (previous scene until structural validation), explicit errors.
+  - Implementation: `src/workers/dataset-worker.ts` (two-phase validate/prepare handler, per-phase progress messages, transferable ArrayBuffers, 30 s pending-request timeout), `dataset-client.ts` (async client, in-process and browser transports), `dataset.worker.ts`, `smoke-hook.ts`; `src/core/data/dataset-controller.ts` (non-cancellable load/replace state machine with progress hook, ordered scene clear/publish, explicit errors); L5/L6 integer validation aligned on int32 range (`parseStrictInt32`).
+  - Tests: `tests/integration/dataset-worker.test.ts` (10 tests), `tests/integration/dataset-client.test.ts` (5 tests) (REQ-DATA-008/009/010 GREEN), `tests/e2e/dataset-load.spec.ts` (1 Playwright Chromium with real module Worker GREEN).
+  - Coverage: `core/data` 93.88% statements / 94.35% lines; `dataset-controller.ts` 91.52% statements / 94.33% lines; worker primitives 94.90% statements / 95.91% lines (`dataset-client.ts` 100% statements/lines; browser entry and smoke hook exercised by E2E only).
 
 ## Phase 3 — Static/geo generators (tests first, per contract)
 

@@ -296,6 +296,17 @@ Prepared data is the compact, deterministic handoff used by compute/query:
 
 Raw CSV text is released after successful preparation unless explicitly retained for debug diagnostics. A diagnostic hook (`retainedRawCsvBytes`) returns `0` when raw tables are released and reports retained bytes when debug retention is enabled.
 
+### 5.5 Worker boundary and dataset loading controller (L7)
+
+- Dataset classification, CSV parsing, structural validation, preparation, and enrichment indexing run behind a message-based worker boundary (`src/workers/dataset-worker.ts` handler, `dataset-client.ts` client; browser module Worker entry `dataset.worker.ts`).
+- Loading is two-phase: `validate` (classify/parse/structural validation) then `prepare` (normalization + enrichment index). The controller keeps the previous published dataset and scene visible during validation. After validation succeeds it clears old scene resources and drops the previous published dataset reference (no rollback); only successful preparation publishes the new dataset atomically. A preparation failure leaves no partial new dataset and enters an explicit error state.
+- Errors carry `code`, `message`, `source`, `fatal`, pipeline `phase`, and CSV `diagnostics` (file/line/column/value). Post-validation preparation failures are reported as `DATASET_INVALID` with `phase: "prepare"`.
+- Loading is not cancellable: there is no cancel request or cancelled state; concurrent load/replace requests are rejected explicitly with `RUNTIME_FAILURE`. Pending raw CSV input is released after preparation (success or failure), on discard, on dispose, or after an inactivity timeout (default 30 s), unless debug retention was requested.
+- Progress messages are emitted per phase (`classify`, `parse`, `validate`, `prepare`, `enrichment`) and can be consumed through callbacks on validate/prepare or `onProgress` on the controller.
+- Prepared typed-array buffers are transferred to the client with `Transferable` buffers to avoid structured-clone copies; non-prepared responses transfer nothing.
+- Identifier/year integer cells are validated in signed int32 range (`parseStrictInt32`) from L5 onward, matching the `Int32Array` storage used by prepared data.
+- A test-only browser smoke hook (`VITE_ENABLE_SMOKE_HOOK=true`, `src/workers/smoke-hook.ts`) wires the module Worker for E2E checks; production UI wiring arrives with the UI shell lot.
+
 ## 6. Runtime architecture and orchestration
 
 ### 6.1 Orchestrator role

@@ -7,10 +7,14 @@ now includes framework-independent contracts (`src/contracts/`), the L2/L3
 orchestrator (`src/core/orchestrator/`: profile-bound creation, DAG validation,
 named resource registry, 10-frame coalescing, minimal dirty-subgraph replay,
 atomic publication without memory snapshots), L4 CSV ingestion + L5 strict
-validation, and L6 preparation (`src/core/data/`: dialect/header detection,
+validation, L6 preparation (`src/core/data/`: dialect/header detection,
 file/line/column/value diagnostics, no silent row dropping, cityCode
 uniqueness and referential checks, deterministic typed-array `preparedData`,
-yearly speed equation, strict enrichment index, raw CSV release). `tests/`
+yearly speed equation, strict enrichment index, raw CSV release), and L7
+dataset worker/loading (`src/workers/`: two-phase validate/prepare handler,
+async client with in-process and browser transports, module Worker entry;
+`src/core/data/dataset-controller.ts`: non-cancellable load/replace state
+machine with ordered scene clear/publish and explicit errors). `tests/`
 contains atomic REQ-traceable placeholders for the remaining lots.
 
 ## Target architecture and module boundaries
@@ -19,8 +23,9 @@ contains atomic REQ-traceable placeholders for the remaining lots.
 src/
   contracts/  L1 TypeScript/Valibot contracts (no runtime logic)
   core/
-    data/         CSV ingestion, validation, preparedData, speed equation, enrichment index
+    data/         CSV ingestion, validation, preparedData, speed equation, enrichment index, dataset controller
     orchestrator/ profile-bound DAG, resources, coalescing, atomic replay
+  workers/      dataset worker handler/client/transports, browser module Worker entry
   compute/    generator contracts, catalogue, WebGPU/WebGL2/CPU-oracle paths
   geometry/   spherical/geo utilities (Delaunator isolated here)
   workers/    dataset and query worker boundaries
@@ -67,6 +72,22 @@ flowchart LR
   `lastYear`; speed years must be unique; enrichment tables join strictly on
   `cityCode` (+`year` when present), reject duplicate keys/unknown cities, and
   expose compact CSR lookups (`enrichmentRowsForCity`).
+- L7 dataset worker/loading (`src/workers/dataset-worker.ts`,
+  `dataset-client.ts`, `dataset.worker.ts`, `src/core/data/dataset-controller.ts`):
+  `validate` classifies/parses/validates and returns explicit diagnostics;
+  `prepare` normalizes, indexes enrichments, and releases pending raw CSV;
+  the controller keeps the previous dataset during validation, clears scene
+  resources after validation before preparation, publishes atomically only on
+  success, rejects concurrent loads (no cancel API), and reports explicit
+  error state (`phase` + diagnostics in `DataError.details`). Pending requests
+  are discarded on scene-clear failure/dispose or after an inactivity timeout
+  (default 30 s). Progress phases (`classify`, `parse`, `validate`, `prepare`,
+  `enrichment`) are exposed via validate/prepare callbacks and controller
+  `onProgress`; prepared typed-array buffers are transferred with `Transferable`
+  buffers (`collectDatasetTransferables`). Identifier/year cells are validated
+  as signed int32 from L5 onward (`parseStrictInt32`).
+  `VITE_ENABLE_SMOKE_HOOK=true` installs `window.__SHRIVELING_SMOKE__`
+  (`smoke-hook.ts`) for real-Worker E2E.
 - Dataset loading is not cancellable; failures produce explicit error states
   with no silent partial publication.
 - Profile (`webgpu` | `webgl2` | `auto`) is chosen when the orchestrator is
@@ -87,9 +108,11 @@ flowchart LR
 - Start each lot's tests RED (failing assertion) before implementation, then
   GREEN.
 - Coverage: `npm run test:coverage` uses Vitest v8, with a 100% threshold on
-  `src/contracts/**/*.ts` for L1; `src/core/**/*.ts` coverage is reported
-  without a blocking global threshold until the runtime exists, then must not
-  regress without justification.
+  `src/contracts/**/*.ts` for L1; `src/core/**/*.ts` and the worker protocol
+  primitives (`src/workers/dataset-worker.ts`, `dataset-client.ts`) are
+  reported without a blocking global threshold until the runtime exists, then
+  must not regress without justification. Browser-only entries
+  (`dataset.worker.ts`, `smoke-hook.ts`) are exercised by Playwright E2E.
 - Benchmark fixtures are generated locally and are not published with the
   static site.
 

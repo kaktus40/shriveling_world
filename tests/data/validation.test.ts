@@ -223,4 +223,14 @@ describe("REQ-DATA-003 strict typed fields (no silent coercion)", () => {
     const report = validateDataset(classified, parsed.tables);
     expect(report.ok).toBe(true);
   });
+
+  it("T-REQ-DATA-003-U08 rejects integer identifiers outside int32 range during validation", () => {
+    const { report } = bundle({
+      cities: "cityCode,cityName,latitude,longitude\n3000000000,Big,45,1\n",
+      network:
+        "eYearBegin,eYearEnd,cityCodeOri,cityCodeDes,transportModeCode\n1996,,3000000000,3000000000,7\n",
+    });
+    expect(report.ok).toBe(false);
+    expect(diagLines(report)).toContain("cities_v02.csv:2:1:3000000000");
+  });
 });

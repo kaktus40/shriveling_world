@@ -7,7 +7,7 @@
  */
 import type { CsvTable } from "./csv-parse";
 import { DataError } from "./errors";
-import { parseStrictInteger } from "./parse-values";
+import { parseStrictInt32 } from "./parse-values";
 import type { PreparedData } from "./prepared-data";
 
 /** One indexed enrichment table with preserved source rows and compact city lookup. */
@@ -77,7 +77,7 @@ function indexedTable(
   table.rows.forEach((row, rowIndex) => {
     const source = `${table.name}:${row.sourceLine}`;
     const rawCode = row.values[codeColumn] ?? "";
-    const cityCode = parseStrictInteger(rawCode);
+    const cityCode = parseStrictInt32(rawCode);
     if (cityCode === undefined) {
       throw fail(`Invalid enrichment cityCode: ${rawCode}`, source);
     }
@@ -88,7 +88,7 @@ function indexedTable(
     let key = String(cityCode);
     if (yearColumn >= 0) {
       const rawYear = row.values[yearColumn] ?? "";
-      const year = parseStrictInteger(rawYear);
+      const year = parseStrictInt32(rawYear);
       if (year === undefined) {
         throw fail(`Invalid enrichment year: ${rawYear}`, source);
       }

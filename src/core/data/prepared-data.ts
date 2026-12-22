@@ -7,7 +7,7 @@
 import type { CsvTable } from "./csv-parse";
 import type { ClassifiedDatasetFiles, RequiredCsvKind } from "./dataset-files";
 import { DataError } from "./errors";
-import { parseStrictFinite, parseStrictInteger } from "./parse-values";
+import { parseStrictFinite, parseStrictInt32 } from "./parse-values";
 import {
   createSpeedSeries,
   type SpeedPoint,
@@ -109,15 +109,9 @@ function readInt(
   line: number,
   field: string,
 ): number {
-  const parsed = parseStrictInteger(value);
+  const parsed = parseStrictInt32(value);
   if (parsed === undefined) {
     throw fail(`Invalid ${field}: ${value}`, `${table.name}:${line}`);
-  }
-  if (parsed < -2147483648 || parsed > 2147483647) {
-    throw fail(
-      `${field} out of int32 range: ${parsed}`,
-      `${table.name}:${line}`,
-    );
   }
   return parsed;
 }

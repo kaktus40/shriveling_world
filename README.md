@@ -10,10 +10,14 @@ rendering adapters, and WebGPU/WebGL2 are compute profiles.
 - Legacy implementation and tests were removed intentionally. Tooling was kept.
 - Specifications and test notebooks are complete; TDD L1 contracts
   (`src/contracts/`), L2/L3 orchestrator (`src/core/orchestrator/`), L4 CSV
-  ingestion and L5 strict validation, and L6 preparation (`src/core/data/`:
+  ingestion and L5 strict validation, L6 preparation (`src/core/data/`:
   deterministic `preparedData`, yearly speed equation, enrichment index, raw
-  CSV release) are implemented with 78 passing tests and 54 REQ-traceable
-  `it.todo` placeholders.
+  CSV release), and L7 dataset worker/loading (`src/workers/`,
+  `src/core/data/dataset-controller.ts`: two-phase validate/prepare with phase
+  progress, transferable buffers, pending-request timeout, no partial
+  publication, non-cancellable load/replace) are implemented with 94 passing
+  Vitest tests and 51 REQ-traceable `it.todo` placeholders. One Playwright E2E
+  test covers dataset load through the browser module Worker.
 - Scientific generators, GPU backends, scene adapters, and UI are not yet
   implemented.
 

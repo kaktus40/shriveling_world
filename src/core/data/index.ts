@@ -5,6 +5,7 @@
  */
 
 export * from "./csv-parse";
+export * from "./dataset-controller";
 export * from "./dataset-files";
 export * from "./enrichment-index";
 export * from "./errors";

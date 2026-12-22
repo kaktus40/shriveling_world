@@ -99,9 +99,9 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 | REQ-DATA-005 | U | T-REQ-DATA-005-U02 | CSV fixtures | Unique `cityCode` + resolved references | exact diagnostics | PASS (L5) |
 | REQ-DATA-006 | U | T-REQ-DATA-006-U01 | FX-CSV-VALID | Deterministic `preparedData` normalization | identical outputs | PASS (L6) |
 | REQ-DATA-007 | U | T-REQ-DATA-007-U01 | speed series fixture | Historical yearly speed equation | 1e-6 | PASS (L6) |
-| REQ-DATA-008 | I | T-REQ-DATA-008-I01 | DS-PARITY-20 | Old scene kept until structural validation, then clean swap | 0 mixed primitives | NOT RUN |
-| REQ-DATA-009 | I | T-REQ-DATA-009-I01 | FX-CSV-INVALID | Validation failure keeps old; prep failure leaves no partial scene | functional | NOT RUN |
-| REQ-DATA-010 | U | T-REQ-DATA-010-U01 | N/A | No cancel API | contract | NOT RUN |
+| REQ-DATA-008 | I | T-REQ-DATA-008-I01 | DS-PARITY-20 | Old scene kept until structural validation, then clean swap | 0 mixed primitives | PASS (L7) |
+| REQ-DATA-009 | I | T-REQ-DATA-009-I01 | FX-CSV-INVALID | Validation failure keeps old; prep failure leaves no partial scene | functional | PASS (L7) |
+| REQ-DATA-010 | U | T-REQ-DATA-010-U01 | N/A | No cancel API | contract | PASS (L7) |
 | REQ-DATA-011 | U | T-REQ-DATA-011-U01 | DS-PARITY-20 | Raw CSV text released after successful preparation | memory hook | PASS (L6) |
 | REQ-ORCH-001 | I | T-REQ-ORCH-001-I01 | N/A | Profile bound at creation; profile change creates new orchestrator | distinct instance | PASS (L2) |
 | REQ-ORCH-002 | U | T-REQ-ORCH-002-U01 | manifest fixtures | Manifest/DAG validation rejects cycles/missing inputs/type mismatch | expected error | PASS (L2) |
@@ -191,4 +191,4 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 
 | Date | Commit | Environment | Test IDs | Result | Notes |
 |---|---|---|---|---|---|
-| TBD | TBD | TBD | TBD | NOT RUN | L1 contracts + L2/L3 orchestrator + L4 CSV parser + L5 validation + L6 preparation; 78 tests pass, 54 REQ placeholders pending |
+| TBD | TBD | TBD | TBD | NOT RUN | L1 contracts + L2/L3 orchestrator + L4 CSV parser + L5 validation + L6 preparation + L7 worker/loading (progress, transferables, timeout, int32 validation); 94 Vitest tests pass (51 REQ placeholders pending), 1 Playwright E2E pass |

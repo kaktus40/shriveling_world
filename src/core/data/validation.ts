@@ -6,7 +6,7 @@
  */
 import type { CsvDiagnostic, CsvTable } from "./csv-parse";
 import type { ClassifiedDatasetFiles, RequiredCsvKind } from "./dataset-files";
-import { parseStrictFinite, parseStrictInteger } from "./parse-values";
+import { parseStrictFinite, parseStrictInt32 } from "./parse-values";
 
 /** Column names required for each mandatory CSV kind. */
 export const REQUIRED_COLUMNS: Readonly<
@@ -113,7 +113,7 @@ function validateCities(
     table,
     "cityCode",
     diagnostics,
-    parseStrictInteger,
+    parseStrictInt32,
   );
   checkColumn(table, "cityName", diagnostics, (v) =>
     v.length > 0 ? v : undefined,
@@ -162,12 +162,7 @@ function validateModes(
   diagnostics: CsvDiagnostic[],
 ): Set<number> {
   const codes = new Set<number>();
-  const parsedCodes = checkColumn(
-    table,
-    "code",
-    diagnostics,
-    parseStrictInteger,
-  );
+  const parsedCodes = checkColumn(table, "code", diagnostics, parseStrictInt32);
   checkColumn(table, "name", diagnostics, (v) =>
     v.length > 0 ? v : undefined,
   );
@@ -185,12 +180,12 @@ function validateSpeeds(
   diagnostics: CsvDiagnostic[],
   modeCodes: ReadonlySet<number>,
 ): void {
-  checkColumn(table, "year", diagnostics, parseStrictInteger);
+  checkColumn(table, "year", diagnostics, parseStrictInt32);
   const modes = checkColumn(
     table,
     "transportModeCode",
     diagnostics,
-    parseStrictInteger,
+    parseStrictInt32,
   );
   checkColumn(table, "speedKPH", diagnostics, parseStrictFinite, (v) =>
     v > 0 ? undefined : `speedKPH must be positive: ${v}`,
@@ -219,13 +214,13 @@ function validateNetwork(
     table,
     "eYearBegin",
     diagnostics,
-    parseStrictInteger,
+    parseStrictInt32,
   );
   const endColumn = columnIndex(table, "eYearEnd");
   table.rows.forEach((row, index) => {
     const rawEnd = row.values[endColumn] ?? "";
     if (rawEnd === "") return;
-    const end = parseStrictInteger(rawEnd);
+    const end = parseStrictInt32(rawEnd);
     const begin = begins[index];
     if (end === undefined) {
       pushCell(
@@ -250,7 +245,7 @@ function validateNetwork(
 
   for (const name of ["cityCodeOri", "cityCodeDes"] as const) {
     const column = columnIndex(table, name);
-    const codes = checkColumn(table, name, diagnostics, parseStrictInteger);
+    const codes = checkColumn(table, name, diagnostics, parseStrictInt32);
     codes.forEach((code, index) => {
       if (code === undefined || cityCodes.has(code)) return;
       const row = table.rows[index];
@@ -270,7 +265,7 @@ function validateNetwork(
     table,
     "transportModeCode",
     diagnostics,
-    parseStrictInteger,
+    parseStrictInt32,
   );
   modes.forEach((mode, index) => {
     if (mode === undefined || modeCodes.has(mode)) return;
@@ -297,7 +292,7 @@ function validateEnrichment(
   const keys = new Map<string, number>();
   table.rows.forEach((row) => {
     const raw = row.values[codeColumn] ?? "";
-    const code = parseStrictInteger(raw);
+    const code = parseStrictInt32(raw);
     if (code === undefined) {
       pushCell(
         diagnostics,
@@ -320,7 +315,7 @@ function validateEnrichment(
       );
     }
     const yearRaw = yearColumn >= 0 ? (row.values[yearColumn] ?? "") : "";
-    const year = yearColumn >= 0 ? parseStrictInteger(yearRaw) : undefined;
+    const year = yearColumn >= 0 ? parseStrictInt32(yearRaw) : undefined;
     if (yearColumn >= 0 && year === undefined) {
       pushCell(
         diagnostics,
