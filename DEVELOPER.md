@@ -1,6 +1,6 @@
 # Developer guide
 
-## Status (`L13-CONE-O7` complete)
+## Status (`L14-CONE-PARITY-BENCH` complete)
 
 The repository is restarting on the generator package architecture:
 
@@ -18,7 +18,8 @@ The repository is restarting on the generator package architecture:
 - **`L11-CONE-BASE` (complete)**: `src/compute/generators/knn-topology-regroup/` (factor-of-36 re-binning preserving spiral order), `cone-topology/` (`coneIndexBuffer` + `coneBaseUv`), `raw-cones/` (circular scan on `edgeAtlasStatic` with `attenuationRadians` road clamping + smoothstep), `cone-geometry/` (`VI` border intersection rule + restriction modes -> `coneFinalEcef` + `coneUvs`), and `cone-projection/` (projection-only `mix(projStart, projEnd, percent/100)` -> `coneVertices`, preserving UVs).
 - **`L12-CONE-EXHAUSTIVE` (complete)**: `src/compute/generators/cone-intersections-exhaustive/` implements the canonical Möller-Trumbore reference (`mollerTrumboreIntersect` + `computeConeIntersectionsExhaustive`, WGSL/GLSL shaders verified on Chromium WebGPU).
 - **`L13-CONE-O7` (complete)**: `src/compute/generators/cone-intersections-o7/` implements exact 2D horizontal-disk (`r_2d <= L`) `[tEnter, tExit]` azimuth-arc culling (`cross2d`-oriented) in neighbor local NED, guaranteeing 0-mismatch parity with `cone-intersections-exhaustive` even on irregular `alpha` (`0..89.8 deg`) while testing ~20% of triangles at `N = 360`.
-- Next lot: `L14-CONE-PARITY-BENCH` (exhaustive vs O7 benchmark harness).
+- **`L14-CONE-PARITY-BENCH` (complete)**: `src/compute/benchmarks/cone-parity-bench.ts` implements the parity-first + timing benchmark harness (`runConeParityBenchmark`, `compareConeIntersections`, `buildSyntheticIrregularConeScenario`) verified on Node CPU oracle (`tests/gpu/cone-parity-bench.test.ts`) and Chromium WebGPU + WebGL2 (`tests/e2e/cone-parity-bench.spec.ts`), confirming `keep-o7` with 0 mismatches.
+- Next lot: `L15-CURVES` (`curve-base-controls/`, `curve-height-precompute/`, `curve-topology/`, `curve-geometry/`, `curve-projection/`).
 
 ### `src/core/orchestrator/` (zero-prerequisite overview)
 

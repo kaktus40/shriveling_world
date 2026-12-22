@@ -64,7 +64,7 @@ Every generator lot below creates one folder per generator under
 - [x] L11-CONE-BASE — Generator folders `knn-topology-regroup/` (REQ-GEN-009), `cone-topology/` (REQ-GEN-013), `raw-cones/` (REQ-GEN-014, circular scan on static atlas), `cone-geometry/` + `cone-projection/` (REQ-GEN-017 split ECEF/UV vs projection-only) with manifests, entry points, shader files for GPU/hybrid kinds, restriction modes, and `VI` rule.
 - [x] L12-CONE-EXHAUSTIVE — Generator folder `cone-intersections-exhaustive/` (REQ-GEN-015, correctness/benchmark reference).
 - [x] L13-CONE-O7 — Generator folder `cone-intersections-o7/` (REQ-GEN-016, direct face addressing + adjacent faces), same contract as exhaustive.
-- [ ] L14-CONE-PARITY-BENCH — Exhaustive vs O7 benchmark harness (WebGPU/WebGL2, 20 then 5000 cities), documented decision.
+- [x] L14-CONE-PARITY-BENCH — Exhaustive vs O7 benchmark harness (WebGPU/WebGL2, 20 then 5000 cities), documented decision.
 
 ## Phase 5 — Curves and countries
 

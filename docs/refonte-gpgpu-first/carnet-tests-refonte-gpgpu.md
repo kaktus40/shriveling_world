@@ -157,7 +157,7 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 | REQ-GEN-015 | cone-intersections-exhaustive | T-REQ-GEN-015-I01 | I | WebGPU/WebGL2 vs oracle | Profile parity | 1e-4 m | PASS |
 | REQ-GEN-016 | cone-intersections-o7 | T-REQ-GEN-016-U01 | U | CPU/TS | O7 respects exhaustive contract | contract | PASS |
 | REQ-GEN-016 | cone-intersections-o7 | T-REQ-GEN-016-I01 | I | CPU/WebGPU/WebGL2 vs exhaustive | Parity including wrap/edges/ties/k/empty sectors | 1e-4 m + identical tie-break | PASS |
-| REQ-GEN-016 | cone-intersections-o7 | T-REQ-GEN-016-B01 | B | WebGPU/WebGL2 | Measured gain vs exhaustive | signed report | NOT RUN |
+| REQ-GEN-016 | cone-intersections-o7 | T-REQ-GEN-016-B01 | B | WebGPU/WebGL2 | Measured gain vs exhaustive | signed report | PASS |
 | REQ-GEN-017 | cone-geometry + cone-projection | T-REQ-GEN-017-U01 | U | CPU/TS oracle | Split stages: `cone-geometry` (`VI` restriction + UVs) and `cone-projection` (projection-only replay) | 1e-5 m | NOT RUN |
 | REQ-GEN-018 | curve-base-controls | T-REQ-GEN-018-U01 | U | CPU/TS | Deterministic A/B/P0_hat/Q0_hat | 1e-6 | NOT RUN |
 | REQ-GEN-019 | curve-height-precompute | T-REQ-GEN-019-U01 | U | CPU/TS oracle | 5-pt Gauss-Legendre + 50-iter secant (`10 m` tol), `sr<=1 => h==0`, inactive `<0` | 1e-4 length / 10 m arc | NOT RUN |
@@ -209,4 +209,5 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 | 2026-12-22 | `bd0b4044` | ENV-NODE-ORACLE + Chromium | `tests/generators/speed-alpha-table.test.ts`, `edge-atlas.test.ts`, `tpays.test.ts`, `tests/e2e/tpays-shaders.spec.ts` | PASS | `L10-ANNUAL-TABLES`: 73/73 Vitest + 5/5 Playwright Chromium E2E passed (incl. `border-raycast-tpays` WGSL/GLSL parity), 69 `it.todo` |
 | 2026-12-22 | `0025f953` | ENV-NODE-ORACLE | `tests/generators/knn-regroup.test.ts`, `cone-topology.test.ts`, `raw-cones.test.ts`, `cone-geometry-projection.test.ts`, `catalog.test.ts` | PASS | `L11-CONE-BASE`: 78/78 Vitest passed, 69 `it.todo` |
 | 2026-12-22 | `bf135cdd` | ENV-NODE-ORACLE + Chromium | `tests/generators/cone-intersections-exhaustive.test.ts`, `catalog.test.ts`, `tests/e2e/cone-exhaustive-shader.spec.ts` | PASS | `L12-CONE-EXHAUSTIVE`: 79/79 Vitest + 6/6 Playwright Chromium E2E passed (incl. WGSL Moller-Trumbore parity), 69 `it.todo` |
-| 2026-12-22 | pending approval | ENV-NODE-ORACLE | `tests/generators/cone-intersections-o7.test.ts`, `catalog.test.ts` | PASS | `L13-CONE-O7`: 83/83 Vitest passed (Disk-2D `[tEnter, tExit]` O7 matches exhaustive on irregular `alpha` `0..72.5 deg` & `k=0`), 69 `it.todo` |
+| 2026-12-22 | `385ef3fa` | ENV-NODE-ORACLE | `tests/generators/cone-intersections-o7.test.ts`, `catalog.test.ts` | PASS | `L13-CONE-O7`: 83/83 Vitest passed (Disk-2D `[tEnter, tExit]` O7 matches exhaustive on irregular `alpha` `0..72.5 deg` & `k=0`), 69 `it.todo` |
+| 2026-12-22 | pending approval | ENV-NODE-ORACLE + Chromium | `tests/gpu/cone-parity-bench.test.ts`, `tests/e2e/cone-parity-bench.spec.ts` | PASS | `L14-CONE-PARITY-BENCH`: 84/84 Vitest + 7/7 Playwright Chromium E2E passed (0 mismatches WebGPU & WebGL2, decision: `keep-o7`) |
