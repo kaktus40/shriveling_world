@@ -169,6 +169,7 @@ export function clampUiControls(
  */
 export function createUiShellStore(
   initialLimits: Partial<UiControlLimits> = {},
+  wrapState: <T extends object>(s: T) => T = (s) => s,
 ) {
   const limits: UiControlLimits = {
     firstYear: initialLimits.firstYear ?? 1960,
@@ -176,7 +177,7 @@ export function createUiShellStore(
     neighborLimit: initialLimits.neighborLimit ?? 100,
   };
 
-  const state: UiShellState = {
+  const state: UiShellState = wrapState({
     selectedDatasetId: "19",
     selectedProfile: "webgpu",
     selectedRenderer: "three",
@@ -204,7 +205,7 @@ export function createUiShellStore(
     selectedCityCode: null,
     cameraFocusCount: 0,
     lastFocusedCityCode: null,
-  };
+  });
 
   return {
     state,

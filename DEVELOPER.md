@@ -139,7 +139,7 @@ flowchart LR
 - No global memory snapshot copies: published output references/handles are
   switched atomically; read-only facades query compact prepared structures
   (e.g. `city.transportNet(year)`).
-- `src/ui/shell-state.ts` & `src/App.vue` (`L21-UI-SHELL`, `REQ-UI-001`..`006`) provide the Vue 3 UI shell: explicit dataset/profile/renderer selection (no autoload), loading phases, grouped CSV diagnostics (`file`/`line`/`column`/`value`), bounded model/scene controls (`coneSectorCount` snapped to factors of 36), hover tooltip without camera move, and persistent city selection with explicit camera focus.
+- `src/ui/shell-state.ts` & `src/App.vue` (`L21-UI-SHELL` + `L23-E2E`, `REQ-UI-001`..`007`) provide the Vue 3 UI shell wired to `dataset.worker.ts` and `query.worker.ts`: explicit dataset/profile/renderer selection (no autoload), custom CSV upload, loading phases, grouped CSV diagnostics (`file`/`line`/`column`/`value`) preserving the previous valid dataset on error, bounded model/scene controls (`coneSectorCount` snapped to factors of 36), debounced search (`250 ms`), hover tooltip without camera move, and persistent city selection with explicit camera focus.
 - `src/scene/` (`adapter.ts`, `zero-copy.ts`, `babylon/index.ts`, `three/index.ts`) consumes published `countries`, `cones`, and `curves` outputs only, performs ECEF `(x, y, z)` -> Y-up `(x, z, -y)` conversion at the renderer boundary via `ecefToSceneCoords()`, attaches picking metadata, and never performs scientific calculations.
 - Zero-copy GPU-to-renderer sharing (`src/scene/zero-copy.ts`, `REQ-GPU-004`) is probed per `(renderer, profile)`:
   - `babylon` + `webgpu`: zero-copy when `GPUDevice` is shared; staged fallback otherwise.

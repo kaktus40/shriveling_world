@@ -61,8 +61,18 @@ async function main() {
   await cp(sourceDir, rawOutDir, { recursive: true });
 
   const datasets = await listDatasetDirs(sourceDir);
+  const filesByDataset = {};
+  for (const ds of datasets) {
+    const dsPath = path.join(sourceDir, ds);
+    const entries = await readdir(dsPath, { withFileTypes: true });
+    filesByDataset[ds] = entries
+      .filter((e) => e.isFile())
+      .map((e) => e.name)
+      .sort();
+  }
   const manifest = {
     datasets,
+    filesByDataset,
     format: "both",
     rawPath: "datasets/raw",
     legacyPath: "datasets/legacy",
