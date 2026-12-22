@@ -7,6 +7,31 @@
 /** 3D unit n-vector on the unit sphere. */
 export type NVector = [number, number, number];
 
+/** Local right-handed North/East/Down basis at a geographic point. */
+export interface NedBasis {
+  readonly north: NVector;
+  readonly east: NVector;
+  readonly down: NVector;
+}
+
+/**
+ * Builds the local NED basis at a geographic point (ECEF unit axes).
+ * @param lonRad - Longitude east of Greenwich (radians).
+ * @param latRad - Latitude north of equator (radians).
+ * @returns Unit north, east, and down vectors with `north x east = down`.
+ */
+export function nedBasis(lonRad: number, latRad: number): NedBasis {
+  const cosLat = Math.cos(latRad);
+  const sinLat = Math.sin(latRad);
+  const cosLon = Math.cos(lonRad);
+  const sinLon = Math.sin(lonRad);
+  return {
+    north: [-sinLat * cosLon, -sinLat * sinLon, cosLat],
+    east: [-sinLon, cosLon, 0],
+    down: [-cosLat * cosLon, -cosLat * sinLon, -sinLat],
+  };
+}
+
 /**
  * Converts longitude/latitude in radians to a unit ECEF n-vector.
  * @param lonRad - Longitude east of Greenwich (radians).

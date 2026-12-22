@@ -15,9 +15,10 @@ dataset worker/loading (`src/workers/`: two-phase validate/prepare handler,
 async client with in-process and browser transports, module Worker entry;
 `src/core/data/dataset-controller.ts`: non-cancellable load/replace state
 machine with ordered scene clear/publish and explicit errors), and L8 static
-geometry generators (`src/geometry/`: spherical utilities; `src/compute/`:
-`contour-nvectors`, `city-contour-index`, `country-tessellation`, manifests and
-catalogue). `tests/` contains atomic REQ-traceable placeholders for the
+geometry generators (`src/geometry/`: spherical utilities and `nedBasis`;
+`src/compute/`: `contour-nvectors`, `city-contour-index`, `country-tessellation`,
+`static-city-matrices`, `cone-length-knn-base`, manifests and catalogue) are
+implemented. `tests/` contains atomic REQ-traceable placeholders for the
 remaining lots.
 
 ## Target architecture and module boundaries
@@ -103,6 +104,22 @@ flowchart LR
   centroid filtering against exterior rings/holes to emit unit ECEF topology
   (`vertices` stride 3, `indices`, counts). Manifests and deterministic DAG
   catalogue are exposed from `src/compute/`.
+- L9 static city matrices and KNN base (`src/compute/generators/static-city-matrices.ts`,
+  `src/compute/generators/knn-base.ts`, `src/geometry/sphere.ts`):
+  `static-city-matrices` emits column-major NED->ECEF `mat4` per city
+  (`Float64Array` stride 16, columns `N, E, D, summit`); `cone-length-knn-base`
+  streams exhaustive city pairs (no persistent dense pairwise table), computes
+  `theta` and local-NED azimuth, quantizes unsigned 32-bit `azimuthBits`
+  (`floor(normalize(azimuth)/(2*pi) * 2^32)`), sorts sector candidates by
+  `(distanceRadians, azimuthBits, destinationCityIndex)`, and writes a compact
+  fixed-stride `cityCount * neighborLimit` spiral pool (`counts`,
+  `destinationCityIndex`, `distanceRadians`, `azimuthRadians`, `azimuthBits`,
+  `sectorIndices`). `neighborLimit = min(cityCount - 1, 100)` caps supplied
+  limits; `maxSectors` defaults to 36; `coneLengthMeters = R * min(0.99, 2 * maxPairDistanceRadians)`
+  with `R` derived from the matrix summit length. Matrices are read into flat
+  typed-array tables, pair metrics are computed inline without per-pair objects,
+  and bounded per-sector max-heaps are used only when sectors can overflow
+  (`maxSectors * neighborLimit < cityCount - 1`).
 - Dataset loading is not cancellable; failures produce explicit error states
   with no silent partial publication. `dispose()` records scene-cleanup
   failures as `RUNTIME_FAILURE` without throwing.

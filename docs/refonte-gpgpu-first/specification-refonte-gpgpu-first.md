@@ -127,7 +127,9 @@ KNN construction rule (normative):
 3. Build the final selected neighbors by **spiral ordering around the city**: iterate sectors in circular order and take one candidate per turn (depth layer), repeating until `neighborLimit` valid neighbors are collected or candidates are exhausted.
 4. Regrouping from 36-sector base to `coneSectorCount` preserves the same deterministic ordering and spiral semantics.
 
-Azimuth quantization (`azimuthBits`) is used for deterministic comparisons/packing; the detailed spec defines its exact format.
+Azimuth quantization (`azimuthBits`) is used for deterministic comparisons/packing. The canonical format is unsigned 32-bit ascending quantization: `azimuthBits = min(2^32 - 1, floor(normalize(azimuth) / (2*pi) * 2^32))`, where `normalize(azimuth)` maps to `[0, 2*pi)`.
+
+The global cone length is `L = R * min(0.99, 2 * maxPairDistanceRadians)`, where `maxPairDistanceRadians` is the maximum `theta` over all city pairs (`L = 0` when fewer than two cities exist).
 
 ### 4.5 Annual transport and alpha model
 
@@ -313,6 +315,11 @@ Raw CSV text is released after successful preparation unless explicitly retained
 - `city-contour-index` (REQ-GEN-005): spherical winding point-in-ring test with boundary inclusion (epsilon 1e-12) and per-contour spherical-cap prefilter; emits first containing contour index or `-1` as `Int32Array`.
 - `country-tessellation` (REQ-GEN-006): local azimuthal equidistant projection around the contour, offset lattice of step `spacing`, Delaunator triangulation, centroid filter that excludes triangles outside exterior rings or inside holes, and unit ECEF topology output (`vertices` `Float64Array` stride 3, `indices` `Uint32Array`, counts) deterministic for equal inputs.
 - Manifests and deterministic catalogue for the three generators live in `src/compute/`; spherical utilities live in `src/geometry/`.
+
+### 5.7 Static city matrices and KNN base (L9)
+
+- `static-city-matrices` (REQ-GEN-007): for each city in `[lonRad, latRad]` order, builds a column-major NED->ECEF `mat4` (`Float64Array` stride 16) with columns `[N, E, D, summit]`, where `N`, `E`, `D` are the local unit axes (`north x east = down`) and `summit = R * u` (`R = earthRadius`).
+- `cone-length-knn-base` (REQ-GEN-008): exhaustively streams city pairs per origin (no persistent dense pairwise table), computes `theta = acos(clamp(dot))`, local-NED azimuth, and uint32 `azimuthBits`; keeps sector candidates ordered by `(distanceRadians, azimuthBits, destinationCityIndex)`; selects a compact fixed-stride `cityCount * neighborLimit` pool in spiral order (one candidate per sector per depth layer); emits `coneLengthMeters = R * min(0.99, 2 * maxPairDistanceRadians)`. `neighborLimit` defaults to and is capped at `min(cityCount - 1, 100)`.
 
 ## 6. Runtime architecture and orchestration
 
@@ -600,7 +607,7 @@ The following must be fully specified (no ambiguity) in the detailed spec before
 - exact manifest schema and validation errors;
 - complete generator catalog with full I/O contracts and numeric tolerances;
 - projection list and parameter schemas;
-- exact azimuth quantization/packing format;
+- exact azimuth quantization/packing format (resolved in section 4.4: unsigned 32-bit ascending bits);
 - exact curve tube topology and defaults;
 - query/filter schema and indexing behavior;
 - event model and error model;

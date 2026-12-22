@@ -6,7 +6,6 @@
  */
 import type { GeneratorManifest } from "../../contracts/manifest";
 import { DataError } from "../../core/data/errors";
-import type { PreparedCities } from "../../core/data/prepared-data";
 import {
   angularDistance,
   lonLatToNvector,
@@ -27,19 +26,7 @@ function invalid(message: string): DataError {
   return new DataError("DATASET_INVALID", message, { fatal: true });
 }
 
-/**
- * Packs prepared city coordinates into interleaved lon/lat radians.
- * @param cities - Prepared cities (radians, dense index order).
- * @returns `Float64Array` stride 2 `[lonRad, latRad]`.
- */
-export function cityLonLatFromPrepared(cities: PreparedCities): Float64Array {
-  const out = new Float64Array(cities.count * 2);
-  for (let i = 0; i < cities.count; i += 1) {
-    out[i * 2] = cities.longitudeRad[i] as number;
-    out[i * 2 + 1] = cities.latitudeRad[i] as number;
-  }
-  return out;
-}
+export { cityLonLatFromPrepared } from "../city-lonlat";
 
 interface ContourRange {
   readonly contourIndex: number;

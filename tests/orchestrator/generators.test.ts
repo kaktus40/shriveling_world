@@ -18,16 +18,6 @@ describe("generators.test (L1 RED scaffold)", () => {
     );
   });
 
-  describe("REQ-GEN-007", () => {
-    it.todo("T-REQ-GEN-007-U01 static-city-matrices build NED->ECEF matrices");
-  });
-
-  describe("REQ-GEN-008", () => {
-    it.todo(
-      "T-REQ-GEN-008-U01 cone-length-knn-base performs exhaustive scan and spiral KNN",
-    );
-  });
-
   describe("REQ-GEN-009", () => {
     it.todo(
       "T-REQ-GEN-009-U01 knn-topology-regroup preserves spiral ordering for factor-of-36 sectors",
