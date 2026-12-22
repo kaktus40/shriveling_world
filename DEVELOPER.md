@@ -30,7 +30,12 @@ src/
     data/         CSV ingestion, validation, preparedData, speed equation, enrichment index, dataset controller
     orchestrator/ profile-bound DAG, resources, coalescing, atomic replay
   workers/      dataset worker handler/client/transports, browser module Worker entry
-  compute/    L8 CPU/TS generator implementations, manifests, catalogue; later WebGPU/WebGL2/CPU-oracle paths
+  compute/    ordered catalogue, shared readers, and generator folders
+    generators/<generator-id>/
+      manifest.json|yaml|toml  capability manifest (inputs/outputs/deps/bindings)
+      index.ts                 uniform entry point: manifest + lifecycle factory
+      generator.ts             shared/CPU implementation (when present)
+      shaders/                 webgpu.wgsl / webgl2.* for gpu/hybrid generators
   geometry/   spherical/geo utilities and Delaunator-backed helpers
   workers/    dataset and query worker boundaries
   scene/
@@ -120,6 +125,17 @@ flowchart LR
   typed-array tables, pair metrics are computed inline without per-pair objects,
   and bounded per-sector max-heaps are used only when sectors can overflow
   (`maxSectors * neighborLimit < cityCount - 1`).
+- Target generator package layout (`L11-GEN-PACKAGES`, pending):
+  each generator becomes a folder `src/compute/generators/<generator-id>/`
+  with one manifest file (`manifest.json`, `manifest.yaml`/`.yml`, or
+  `manifest.toml`), a uniform `index.ts` entry point exporting the manifest
+  and lifecycle factory (`init`/`run`/`dispose`), optional shared/CPU code,
+  and profile shaders under `shaders/` for `gpu`/`hybrid` generators. On
+  `ShrivelingCore`/session creation the core reads all manifests to build the
+  DAG, then instantiates generators and calls `init(context)` in DAG
+  topological order before any `run()`; `init` failure disposes initialized
+  generators in reverse order and fails creation. Existing L8–L10 generators
+  are still flat `.ts` files until that lot lands.
 - L10 annual tables, edge atlas, and border raycast
   (`src/compute/matrix-cities.ts`,
   `src/compute/generators/speed-alpha-table.ts`,

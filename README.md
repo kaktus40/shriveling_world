@@ -25,8 +25,9 @@ rendering adapters, and WebGPU/WebGL2 are compute profiles.
   REQ-traceable `it.todo` placeholders. One Playwright E2E test covers dataset
   load through the browser module Worker and checks phase progress and
   transferred prepared arrays.
-- Later scientific generators (L11+), GPU backends, scene adapters, and UI are
-  not yet implemented.
+- Next lots: L11 generator package folders + manifest discovery/init at session
+  creation, then scientific generators (L12+), GPU backends, scene adapters,
+  and UI are not yet implemented.
 
 ## Canonical documentation
 

@@ -447,6 +447,63 @@ The detailed spec defines complete contracts for all generators. The expected ca
 - curves: curve base controls, curve height precompute, curve topology, annual curve geometry/projection;
 - countries: border ray cast (`tPays`), country extrusion, country projection.
 
+### 7.5 Generator package layout (target structure)
+
+Every generator is a self-contained folder under `src/compute/generators/<generator-id>/`. The folder contains the manifest that declares the generator capabilities and all implementation material for that generator (shared/CPU code, WebGPU/WebGL2 code, and shaders). The current flat files `src/compute/generators/<id>.ts` are an intermediate state; lot `L11-GEN-PACKAGES` migrates them.
+
+Required layout:
+
+```text
+src/compute/generators/<generator-id>/
+  manifest.json          # capability manifest (JSON; manifest.yaml/.yml or manifest.toml accepted)
+  index.ts               # uniform entry point: exports manifest + lifecycle factory
+  generator.ts           # optional shared/CPU implementation code
+  shaders/
+    webgpu.wgsl          # WebGPU compute shader (kind gpu/hybrid)
+    webgl2.vert          # WebGL2 transform-feedback vertex shader (when needed)
+    webgl2.frag          # WebGL2 render-to-texture fragment shader (when needed)
+  README.md              # optional notes: formulas, units, tolerances, debug hooks
+```
+
+Rules:
+
+- The manifest file is the single source of truth for capabilities: `id`, inputs, outputs, dependencies, bindings, scopes, size policy, numeric precision/units/tolerances, triggers, validation, and debug hooks. Implementation code must not use undeclared inputs or produce undeclared outputs.
+- `index.ts` is the same entry point in every generator folder. It exports the manifest and a factory that creates a `Generator` (`init(context)`, `run()`, `dispose()`). The manifest does not declare runtime profile selection; generator code selects its path from `context.profile` and the injected `GpuCompute` service.
+- Shaders live in the generator folder and are loaded only by generator code through `GpuCompute`. Renderer adapters never contain or load scientific shaders.
+- Shared helpers live in shared modules (`src/compute/`, `src/geometry/`, and later shared GPU utilities), not copies inside each generator folder.
+- Each folder has exactly one manifest file. The loader checks `manifest.json`, then `manifest.yaml`/`manifest.yml`, then `manifest.toml`. More than one manifest file in one folder is an error.
+- Manifest parsing and schema validation (detailed spec section 9.3) report folder, file, and field on failure and reject the session with `MANIFEST_INVALID`.
+- `ownerModule` points to the folder entry point (`src/compute/generators/<id>/index.ts`).
+- Generated data, caches, and temporary shader files never belong inside a generator folder.
+
+### 7.6 Manifest discovery and generator init at ShrivelingCore creation
+
+When `ShrivelingCore` (the core session) is instantiated, before any dataset load or replay:
+
+1. The core discovers every generator folder under the compute generator root and reads the manifest in each folder (JSON, YAML, or TOML; one manifest per folder).
+2. The core parses and validates every manifest and builds the dependency DAG. Duplicate IDs, duplicate resource producers, missing dependencies, type mismatches, and cycles fail creation with `MANIFEST_INVALID` and no partial session.
+3. The named resource registry is initialized from declared outputs and inputs.
+4. Each generator is instantiated from its folder entry point.
+5. `init(context)` is called for every generator in deterministic DAG topological order. Discovery order (lexicographic generator ID) is the tie-break between independent generators. `init(context)` prepares shared context: manifest bindings, resolved resource handles, profile services such as `GpuCompute`, shader/program setup where allowed, and generator-local state. `init(context)` must not compute or publish outputs and must not call `run()`.
+6. Creation succeeds only after every `init(context)` returns successfully. If one `init(context)` fails, generators already initialized are disposed in reverse order and creation fails with an explicit error.
+
+`run()` executes later, only during replay on the minimal dirty subgraph. `dispose()` is called in reverse initialization order on session disposal.
+
+```mermaid
+sequenceDiagram
+  participant Core as ShrivelingCore
+  participant Loader as Manifest loader
+  participant Orch as Orchestrator
+  Core->>Loader: discover generator folders and read manifests
+  Loader-->>Core: validated manifests (JSON/YAML/TOML)
+  Core->>Orch: build and validate DAG
+  loop DAG topological order
+    Core->>Core: instantiate + init(context)
+  end
+  Note over Core: init failure disposes initialized generators in reverse order
+  Core->>Orch: ready for dataset load and replay
+```
+
 ## 8. GPU/runtime contract
 
 ### 8.1 Profiles and execution

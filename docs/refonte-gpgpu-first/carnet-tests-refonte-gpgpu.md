@@ -112,6 +112,8 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 | REQ-ORCH-007 | U | T-REQ-ORCH-007-U02 | fake generators | Atomic publication; staging discarded on mid-replay failure | no partial state | PASS (L3) |
 | REQ-ORCH-008 | U | T-REQ-ORCH-008-U02 | fake generators | Only changed handles swapped; unchanged identity preserved | single publication | PASS (L3) |
 | REQ-ORCH-009 | U | T-REQ-ORCH-009-U02 | fake generators | View-only interactions trigger no scientific replay | 0 generator runs | PASS (L3) |
+| REQ-ORCH-010 | U | T-REQ-ORCH-010-U01 | generator folder fixtures | Discover/validate manifests (JSON/YAML/TOML) and build DAG at session creation | expected DAG / `MANIFEST_INVALID` | NOT RUN |
+| REQ-ORCH-011 | U | T-REQ-ORCH-011-U01 | fake generator folders | Instantiate + init in DAG order before any run; init failure disposes reverse | recorded order / no partial session | NOT RUN |
 | REQ-GPU-001 | I | T-REQ-GPU-001-I01 | DS-PARITY-20 | WebGPU and WebGL2 satisfy same generator contracts | parity by tolerance | NOT RUN |
 | REQ-GPU-002 | I | T-REQ-GPU-002-I01 | DS-PARITY-20 | No production render-data readback | instrumentation | NOT RUN |
 | REQ-GPU-003 | U | T-REQ-GPU-003-U01 | DS-PARITY-20 | Test/debug readback hooks enabled by mode | mode-gated | NOT RUN |
@@ -162,6 +164,7 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 | REQ-GEN-021 | annual-curve-geometry | T-REQ-GEN-021-U01 | U | CPU/TS oracle | Active projected curves + compaction | 1e-5 m | NOT RUN |
 | REQ-GEN-022 | country-extrusion-projection | T-REQ-GEN-022-U01 | U | CPU/TS | Extrusion/projection preserving topology | 1e-5 | NOT RUN |
 | REQ-GEN-023 | query-index-runtime | T-REQ-GEN-023-I01 | I | CPU worker | Deterministic search/inspection, no stale | functional | NOT RUN |
+| REQ-GEN-024 | generator package layout | T-REQ-GEN-024-U01 | U | Node fixture folders | One manifest + uniform `index.ts` per folder, shaders inside folder for gpu/hybrid | exact layout/validation | NOT RUN |
 
 ## 8. Benchmarks (targets)
 

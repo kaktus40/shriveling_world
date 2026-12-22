@@ -59,6 +59,8 @@ L8 implementation details (normative choices): `contour-nvectors` accepts GeoJSO
 
 L9 implementation details (normative choices): `static-city-matrices` accepts interleaved `cityLonLat` (`Float64Array` stride 2, `[lonRad, latRad]`) and a finite positive `earthRadius`; each city gets a column-major `mat4` (`Float64Array` stride 16) with columns `[N, E, D, summit]`, where `N`, `E`, `D` are the right-handed local NED axes and `summit = R * u`; the bottom row is `[0, 0, 0, 1]`. `cone-length-knn-base` reads NED->ECEF matrices (finite, one Earth radius derived from summit length), defaults `maxSectors = 36` (integer in `[1, 65535]`) and `neighborLimit = min(cityCount - 1, 100)` (provided limits are clamped to that cap; negative/non-integer values are rejected). It streams exhaustive pairs per origin with no persistent dense pairwise table: `theta = acos(clamp(dot(u_i, u_j)))`, tangent `t = u_j - dot*u_i`, azimuth `atan2(E_i . t, N_i . t)` normalized to `[0, 2*pi)`, sector `min(maxSectors - 1, floor(azimuth * maxSectors / (2*pi)))`, and `azimuthBits = min(2^32 - 1, floor(normalize(azimuth) / (2*pi) * 2^32))`. Sector candidates sort by `(distanceRadians ascending, azimuthBits ascending, destinationCityIndex ascending)`; spiral selection visits sectors `0..maxSectors-1` per depth layer until `neighborLimit` slots or exhaustion. Output `knnBasePool` is a fixed-stride `cityCount * neighborLimit` struct with `counts`, `destinationCityIndex`, `distanceRadians`, `azimuthRadians`, `azimuthBits`, and `sectorIndices`; `coneLengthMeters = R * min(0.99, 2 * maxPairDistanceRadians)` where `maxPairDistanceRadians` is the maximum pair angle over all cities (`0` for fewer than two cities). The catalogue adds `static-city-matrices` then `cone-length-knn-base` in deterministic DAG order.
 
+L11 target structure (normative, pending implementation in `L11-GEN-PACKAGES`): every generator becomes a folder `src/compute/generators/<generator-id>/` containing one manifest file (`manifest.json`, `manifest.yaml`/`.yml`, or `manifest.toml`), a uniform `index.ts` entry point exporting the manifest and lifecycle factory, optional shared/CPU implementation code, and profile shaders under `shaders/` for `gpu`/`hybrid` generators. On `ShrivelingCore`/session creation, the core discovers all generator folders, validates their manifests with `generatorManifestSchema`, builds the DAG, then instantiates generators and calls `init(context)` in DAG topological order (lexicographic ID tie-break) before any `run()`. An `init` failure disposes already-initialized generators in reverse order and fails creation; session disposal disposes in reverse initialization order. Existing L8–L10 generators remain flat `.ts` files until `L11-GEN-PACKAGES` lands.
+
 L10 implementation details (normative choices): `speed-alpha-table` consumes `modeTable`, one speed series per dense mode (`prepared.speeds.pointsByMode`), and an inclusive integer `yearSpan` (`yearSpanFromPrepared` derives begin/end from series bounds, network edge bounds, and `prepared.lastYear`). Yearly speed uses the L6 equation; missing years extrapolate/interpolate per that equation, empty series are inactive (`0` speed, `INACTIVE_ALPHA = -1`); active terrestrial modes slower than Road are clamped to Road speed and counted in `clampedCounts`. Tables are year-major at `yearIndex * modeCount + modeIndex`. `Vmax` is the maximum active mode speed per year; active mode alphas use `atan(sqrt((Vmax/V)^2 - 1))`; `roadAlpha` is Road's alpha or `pi/2` when absent/inactive; `terrestrialMinAlpha` is the minimum active terrestrial alpha or `pi/2`; `roadModeIndex` identifies the dense `Road` mode or `-1`. `edge-transport-atlas` validates city/mode references and 16-bit year bounds (`begin <= end`), sorts records by `(originCityIndex, destinationCityIndex, denseModeIndex, sourceOrder)`, stores destination (`Uint32Array`), mode (`Uint16Array`), canonical `azimuthBits` (`Uint32Array`), azimuth/theta radians (`Float64Array`), packed years (`low16 begin, high16 end`), and `edgePairIndexes = origin * cityCount + destination` (`Uint32Array`), plus per-city ranges (`offsets`, `counts`). `border-raycast-tpays` validates city matrices, contour metadata/offsets, and positive integer `azimuthSampleCount`; optional `cityContourIndex` selects one contour per city (invalid index produces `+Infinity`), otherwise all contours are tested. For each sample `theta_i = 2*pi*i/N`, ray direction is `d = cos(theta) N + sin(theta) E`, great-circle normal is `N_gc = normalize(u x d)`, and each contour edge `A -> B` intersects when `k = -(A . N_gc) / ((B - A) . N_gc)` is in `[0, 1]`, `p = normalize(A + k (B - A))` lies on the forward side (`p . d > 0`), and the smallest `acos(clamp(u . p))` in `[0, pi]` is kept; output is city-major `Float64Array` (`cityCount * azimuthSampleCount`) with `+Infinity` when no valid hit exists. Both `speed-alpha-table` and `border-raycast-tpays` reuse the shared flat matrix reader `src/compute/matrix-cities.ts`; the catalogue adds `speed-alpha-table`, `edge-transport-atlas` (dependency `static-city-matrices`), and `border-raycast-tpays` (dependencies `contour-nvectors`, `static-city-matrices`).
 
 ## 6. Orchestrator and replay requirements
@@ -74,6 +76,8 @@ L10 implementation details (normative choices): `speed-alpha-table` consumes `mo
 | REQ-ORCH-007 | MUST | Replay outputs shall be published atomically after successful completion; no partial published state. | Failure-in-middle test keeps previous published outputs. |
 | REQ-ORCH-008 | MUST | No heavy memory snapshot copy shall be used for UI consistency; published references/handles are switched atomically. | Design review + memory tests show no full-state duplication. |
 | REQ-ORCH-009 | MUST | Selection/focus/hover/visibility/camera changes shall not trigger scientific replay. | Interaction tests assert zero generator replay. |
+| REQ-ORCH-010 | MUST | On `ShrivelingCore`/session creation, the core shall discover every generator folder under the compute generator root, read its manifest (JSON, YAML, or TOML), validate it, and build the dependency DAG before any replay. | Discovery tests load JSON/YAML/TOML manifests from fixture folders; invalid manifest/multiple manifest files/cycles fail creation with `MANIFEST_INVALID` and no partial session. |
+| REQ-ORCH-011 | MUST | After DAG validation, the core shall instantiate generators and call `init(context)` in deterministic DAG topological order (lexicographic ID tie-break) before any `run()`; an `init` failure shall dispose already-initialized generators in reverse order and fail creation. | Init-order test records `init` calls matching DAG order; failure test records reverse `dispose` calls and no session. |
 
 ## 7. GPU/runtime/memory requirements
 
@@ -107,9 +111,11 @@ L10 implementation details (normative choices): `speed-alpha-table` consumes `mo
 ### 9.1 Generator lifecycle contract
 
 - Each generator exposes `init(context)`, `run()`, and `dispose()`.
-- `init(context)` receives the orchestrator-provided context (manifest, resolved resource bindings/handles, active-profile runtime services such as `GpuCompute` for GPU generators, and test/debug hooks) and prepares generator-local state.
+- `init(context)` receives the orchestrator-provided context (manifest, resolved resource bindings/handles, active-profile runtime services such as `GpuCompute` for GPU generators, and test/debug hooks) and prepares generator-local state. `init(context)` never computes or publishes outputs.
 - `run()` takes no parameters and executes using the prepared local state plus manifest-declared bound resources.
 - `dispose()` takes no parameters and releases generator-local resources.
+- On `ShrivelingCore`/session creation, generator folder manifests are discovered and validated, the DAG is built, and `init(context)` is called for every generator in deterministic DAG topological order (lexicographic ID tie-break) before any `run()`. A failed `init(context)` disposes already-initialized generators in reverse order and fails creation.
+- `dispose()` runs in reverse initialization order on session disposal.
 - The orchestrator decides when to call `run()` based on DAG dirty state and coalescing rules.
 
 ### 9.2 GpuCompute service (profile runtime)
@@ -140,7 +146,7 @@ Contract rules:
 | `id` | string | yes | Stable generator ID (kebab-case). |
 | `version` | semver/string | yes | Manifest version. |
 | `kind` | enum | yes | `cpu`, `gpu`, `hybrid`. |
-| `ownerModule` | string | yes | Source module/path ownership. |
+| `ownerModule` | string | yes | Path to the generator folder entry point (`src/compute/generators/<id>/index.ts`). |
 | `inputs` | ResourceRef[] | yes | Declared input resources. |
 | `outputs` | ResourceRef[] | yes | Declared output resources. |
 | `dependencies` | string[] | yes | Generator IDs / resource dependencies for DAG edges. |
@@ -152,7 +158,9 @@ Contract rules:
 | `validation` | Rule[] | yes | Shape/count/range/index/NaN/infinity checks. |
 | `debug` | object | no | Readback enablement, timing labels, metrics. |
 
-### 9.3 ResourceRef schema
+The manifest is stored as a file in the generator folder: `manifest.json`, `manifest.yaml`/`manifest.yml`, or `manifest.toml`. The loader reads exactly one manifest per folder with that priority, parses it, and validates it with the Valibot `generatorManifestSchema`. Parse or schema errors report folder, file, and field and fail creation with `MANIFEST_INVALID`.
+
+### 9.4 ResourceRef schema
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -163,6 +171,31 @@ Contract rules:
 | `location` | enum | yes | `cpu`/`gpu`/`shared`. |
 | `optional` | boolean | yes | Optional input/output flag. |
 | `publish` | boolean | yes | Whether output may be published to adapters/UI. |
+
+### 9.5 Generator package layout and discovery (normative)
+
+Each generator is a folder `src/compute/generators/<generator-id>/` with one manifest file, a uniform entry point, and its shaders:
+
+```text
+src/compute/generators/<generator-id>/
+  manifest.json          # or manifest.yaml/.yml or manifest.toml
+  index.ts               # uniform entry point: exports manifest + createGenerator()
+  generator.ts           # optional shared/CPU implementation
+  shaders/
+    webgpu.wgsl          # WebGPU compute shader (kind gpu/hybrid)
+    webgl2.vert          # WebGL2 transform-feedback vertex shader (when needed)
+    webgl2.frag          # WebGL2 render-to-texture fragment shader (when needed)
+  README.md              # optional notes
+```
+
+Discovery and init rules:
+
+- The loader scans generator folders in deterministic order (lexicographic folder/generator ID) and reads one manifest per folder in priority order `manifest.json`, `manifest.yaml`/`manifest.yml`, `manifest.toml`; multiple manifest files in one folder is `MANIFEST_INVALID`.
+- Each manifest is validated with `generatorManifestSchema`; the resulting manifests are assembled into the DAG. Folder, file, and field are reported on errors.
+- The folder entry point `index.ts` exports the manifest and a factory producing a `Generator` (`init`/`run`/`dispose`). Undeclared inputs, outputs, or bindings are rejected by contract tests/runtime validation.
+- After DAG validation, the core instantiates every generator and calls `init(context)` in DAG topological order (lexicographic tie-break for independent generators) before any `run()`. `init` prepares shared context and must not emit outputs.
+- If an `init` fails, already-initialized generators are disposed in reverse order and no session is created.
+- GPU/hybrid generator shaders live in the generator folder and are compiled through the injected `GpuCompute` service; ready shaders are never inlined in renderer adapters.
 
 ## 10. Generator contracts (full)
 
@@ -193,6 +226,7 @@ The following contracts are normative. All generators must provide implementatio
 | REQ-GEN-021 | `annual-curve-geometry` | `curveBaseControls`, `curveHeightByEdgeYear`, `edgeAtlasStatic`, `year`, `projectionParams` | `curveVertices:buffer/on-demand`, `activeCurveCount:uint32/on-demand` | Evaluate Bezier with solved `h`; build centerline/tube; project; compact active curves. | year/projection/curve params | active count correct; finite vertices |
 | REQ-GEN-022 | `country-extrusion-projection` | `countryMeshTopology`, `extrusion`, `projectionParams` | `countryVertices:buffer/on-demand` | Apply extrusion and projection to country mesh. | extrusion/projection/topology | topology preserved; finite vertices |
 | REQ-GEN-023 | `query-index-runtime` | `preparedData`, `enrichmentIndex`, published annual context | `queryIndex:struct/runtime`, `inspectionViews:struct/runtime` | Build searchable/indexed views for UI query/inspection (worker). | dataset/year/filter requests | no stale publish; deterministic filtering |
+| REQ-GEN-024 | generator package layout (all generators) | manifest file in folder | `index.ts` entry point + shaders/ | Each generator is a folder `<generator-id>/` with one manifest (JSON/YAML/TOML), a uniform `index.ts` entry point exporting manifest + lifecycle factory, and profile shaders when `kind` is `gpu`/`hybrid`. | folder structure/manifest change | one manifest per folder; entry point matches `ownerModule`; shaders inside folder; undeclared resources rejected |
 
 ## 11. Diagrams
 
@@ -336,17 +370,23 @@ stateDiagram-v2
 - A6: Year/projection/parameter changes replay minimal subgraph only.
 - A7: WebGPU and WebGL2 both pass contract/parity tests for supported generators.
 - A8: All generator I/O validated against manifest schema and runtime checks.
+- A9: Every generator is a folder with one manifest and uniform entry point; `ShrivelingCore` creation discovers manifests and calls `init` in DAG order before any `run`.
 
 ## 13. Traceability matrix (requirements -> tests -> lots)
 
 | Requirement group | Primary tests (to implement) | Planned lot |
 |---|---|---|
-| REQ-SYS/CORE | `tests/core/session-api.test.ts`, `tests/core/events.test.ts` | L1-core-api |
-| REQ-DATA | `tests/data/csv-parse.test.ts`, `tests/data/validation.test.ts`, `tests/data/prepared-data.test.ts` | L2-data |
-| REQ-ORCH | `tests/orchestrator/dag.test.ts`, `tests/orchestrator/replay.test.ts`, `tests/orchestrator/coalescing.test.ts` | L3-orchestrator |
-| REQ-GEN-001..007 | generator unit tests + fixtures | L4-static-generators |
-| REQ-GEN-008..017 | parity tests (CPU/WebGL2/WebGPU) + O7 benchmark | L5-cones-knn |
-| REQ-GEN-018..022 | curve/country parity + visual checks | L6-curves-countries |
-| REQ-GPU | runtime capability/fallback/memory tests | L7-runtime |
-| REQ-UI/QUERY | Playwright E2E + query worker tests | L8-ui-e2e |
-| REQ-TEST (global) | benchmark harness + manual visual notebook run | L9-validation |
+| REQ-SYS/CORE | `tests/core/session-api.test.ts`, `tests/core/events.test.ts` | L1-CONTRACTS, L21-UI-SHELL, L22-QUERY |
+| REQ-DATA | `tests/data/csv-parse.test.ts`, `tests/data/validation.test.ts`, `tests/data/prepared-data.test.ts` | L4-CSV, L5-VALIDATION, L6-PREPARED, L7-WORKER-DATASET |
+| REQ-ORCH-001..009 | `tests/orchestrator/dag.test.ts`, `tests/orchestrator/replay.test.ts` | L2-ORCH-SKELETON, L3-REPLAY |
+| REQ-ORCH-010..011 | manifest discovery/init-order and failure tests | L11-GEN-PACKAGES |
+| REQ-GEN-001..003 | generator unit tests + fixtures | L4-CSV, L5-VALIDATION, L6-PREPARED |
+| REQ-GEN-004..006 | geometry generator unit tests | L8-GEO |
+| REQ-GEN-007..008 | city matrix/KNN unit tests | L9-STATIC-CITY |
+| REQ-GEN-009..017 | cone/KNN unit + parity tests + O7 benchmark | L12-CONE-BASE..L15-CONE-PARITY-BENCH |
+| REQ-GEN-018..022 | curve/country parity + visual checks | L16-CURVES, L17-COUNTRIES |
+| REQ-GEN-023 | query worker tests | L23-QUERY |
+| REQ-GEN-024 | generator package layout/discovery fixture tests | L11-GEN-PACKAGES |
+| REQ-GPU | runtime capability/fallback/memory tests | L18-WEBGPU, L19-WEBGL2, L20-ZERO-COPY, L25-PARITY |
+| REQ-UI/QUERY | Playwright E2E + query worker tests | L22-UI-SHELL, L23-QUERY, L24-E2E |
+| REQ-TEST (global) | benchmark harness + manual visual notebook run | L25-PARITY..L28-DOCS |

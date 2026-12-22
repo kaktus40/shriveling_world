@@ -56,37 +56,41 @@ documentation, and the applicable checks (`npm run check`, `npm test`,
   - Optimizations applied from auto-critique: shared `readMatrixCities` flat tables between KNN and raycast; reusable per-year speed buffer and lookup tables for angle samples in `border-raycast-tpays`; contour edges precomputed into flat typed arrays (A and `B-A` components) once per call; static edge atlas writes directly into typed arrays and uses a single sort pass with deterministic source-order tie-break.
   - Coverage: `compute` 100% all; `compute/generators` 95.1% statements / 88.03% branches / 100% functions / 96.37% lines (`edge-transport-atlas.ts` 100% all; `speed-alpha-table.ts` 96.22/93.75/100/98.91; `border-raycast-tpays.ts` 97.87/95.16/100/99.2; `matrix-cities.ts` 100% all); global 94.08% statements / 81.85% branches / 96.89% functions / 95.19% lines.
 
-## Phase 4 — Cones (exhaustive first, then O7)
+## Phase 4 — Generator packages and cones (exhaustive first, then O7)
 
-- [ ] L11-CONE-BASE — `cone-topology`, `raw-cones`, `final-cone-geometry` (restriction modes and VI rule).
-- [ ] L12-CONE-EXHAUSTIVE — `cone-intersections-exhaustive` (correctness/benchmark reference).
-- [ ] L13-CONE-O7 — `cone-intersections-o7` (direct face addressing + adjacent faces), same contract as exhaustive.
-- [ ] L14-CONE-PARITY-BENCH — Exhaustive vs O7 benchmark harness (WebGPU/WebGL2, 20 then 5000 cities), documented decision.
+- [ ] L11-GEN-PACKAGES — Migrate generators to self-contained folders and add manifest discovery/init at `ShrivelingCore` creation.
+  - Target layout: `src/compute/generators/<generator-id>/manifest.json` (or `manifest.yaml`/`.yml` or `manifest.toml`), `index.ts` uniform entry point exporting the manifest and lifecycle factory (`init(context)`, `run()`, `dispose()`), optional `generator.ts`, `shaders/webgpu.wgsl` and `shaders/webgl2.*` for GPU/hybrid generators, optional `README.md`.
+  - Core: manifest reader/validator (one manifest per folder in priority `manifest.json`, `manifest.yaml`/`.yml`, `manifest.toml`; Valibot validation; deterministic lexicographic folder order), DAG build on `ShrivelingCore`/session creation, generator instantiation plus `init(context)` in DAG topological order before any `run()`, reverse-order `dispose()` on init failure/session dispose, explicit `MANIFEST_INVALID`/`RUNTIME_FAILURE` errors with no partial session.
+  - Migrate L8–L10 generators from flat `src/compute/generators/*.ts` files into folders (`ownerModule` becomes the folder `index.ts`), keep public APIs/tests green, add JSON/YAML/TOML manifest fixture tests, init-order/failure tests, and update catalogue/docs.
+- [ ] L12-CONE-BASE — `cone-topology`, `raw-cones`, `final-cone-geometry` (restriction modes and VI rule).
+- [ ] L13-CONE-EXHAUSTIVE — `cone-intersections-exhaustive` (correctness/benchmark reference).
+- [ ] L14-CONE-O7 — `cone-intersections-o7` (direct face addressing + adjacent faces), same contract as exhaustive.
+- [ ] L15-CONE-PARITY-BENCH — Exhaustive vs O7 benchmark harness (WebGPU/WebGL2, 20 then 5000 cities), documented decision.
 
 ## Phase 5 — Curves and countries
 
-- [ ] L15-CURVES — `curve-base-controls`, `curve-height-precompute` (relative-speed target arc length -> control-point height `h`), `curve-topology`, `annual-curve-geometry`.
-- [ ] L16-COUNTRIES — `country-extrusion-projection`.
+- [ ] L16-CURVES — `curve-base-controls`, `curve-height-precompute` (relative-speed target arc length -> control-point height `h`), `curve-topology`, `annual-curve-geometry`.
+- [ ] L17-COUNTRIES — `country-extrusion-projection`.
 
 ## Phase 6 — GPU runtime / profiles / rendering
 
-- [ ] L17-WEBGPU — WebGPU backend (`GpuCompute`, GPU resources, compute dispatch, published handles, timings where available).
-- [ ] L18-WEBGL2 — WebGL2 backend (transform feedback / render-to-texture as selected per generator), same contract.
-- [ ] L19-ZERO-COPY — Test zero-copy Babylon/Three sharing per profile; document fallback when unsupported.
-- [ ] L20-SCENE-ADAPTERS — Babylon.js and Three.js adapters (consume published outputs only, picking metadata, no scientific computation).
+- [ ] L18-WEBGPU — WebGPU backend (`GpuCompute`, GPU resources, compute dispatch, published handles, timings where available).
+- [ ] L19-WEBGL2 — WebGL2 backend (transform feedback / render-to-texture as selected per generator), same contract.
+- [ ] L20-ZERO-COPY — Test zero-copy Babylon/Three sharing per profile; document fallback when unsupported.
+- [ ] L21-SCENE-ADAPTERS — Babylon.js and Three.js adapters (consume published outputs only, picking metadata, no scientific computation).
 
 ## Phase 7 — UI / queryer / E2E
 
-- [ ] L21-UI-SHELL — Vue UI (dataset/profile selection, phases, diagnostics, model/scene controls).
-- [ ] L22-QUERY — Query worker (250 ms debounce, latest request wins), search/filters/inspection.
-- [ ] L23-E2E — Playwright functional parity scenarios (load, year, projection, selection, dataset replacement, errors).
+- [ ] L22-UI-SHELL — Vue UI (dataset/profile selection, phases, diagnostics, model/scene controls).
+- [ ] L23-QUERY — Query worker (250 ms debounce, latest request wins), search/filters/inspection.
+- [ ] L24-E2E — Playwright functional parity scenarios (load, year, projection, selection, dataset replacement, errors).
 
 ## Phase 8 — Final validation
 
-- [ ] L24-PARITY — CPU/WebGL2/WebGPU parity campaign on the 20-city dataset (relevant intermediates and final outputs).
-- [ ] L25-PERF — 5000-city performance campaign (WebGPU/WebGL2, 10 years, warmup, 5 runs, JSON output).
-- [ ] L26-VISUAL — Manual visual notebook executed and recorded.
-- [ ] L27-DOCS — README/DEVELOPER/specs/notebooks coherent; no references to removed legacy paths.
+- [ ] L25-PARITY — CPU/WebGL2/WebGPU parity campaign on the 20-city dataset (relevant intermediates and final outputs).
+- [ ] L26-PERF — 5000-city performance campaign (WebGPU/WebGL2, 10 years, warmup, 5 runs, JSON output).
+- [ ] L27-VISUAL — Manual visual notebook executed and recorded.
+- [ ] L28-DOCS — README/DEVELOPER/specs/notebooks coherent; no references to removed legacy paths.
 
 ## TDD exit criteria per lot
 

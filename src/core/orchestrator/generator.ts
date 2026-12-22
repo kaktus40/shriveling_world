@@ -11,7 +11,7 @@ import type { GeneratorManifest, ResourceRef } from "../../contracts/manifest";
 import type { ResolvedProfile, RuntimeMode } from "./orchestrator";
 import type { ResourceBinding } from "./resource-registry";
 
-/** Minimal profile GPU service port; concrete WebGPU/WebGL2 `GpuCompute` lands in L17/L18. */
+/** Minimal profile GPU service port; concrete WebGPU/WebGL2 `GpuCompute` lands in L18/L19. */
 export interface GpuComputePort {
   readonly profile: ResolvedProfile;
   /** Returns true only when test/debug readback hooks are allowed. */
