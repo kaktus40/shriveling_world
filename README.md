@@ -11,8 +11,8 @@ rendering adapters, and WebGPU/WebGL2 are compute profiles.
 - Specifications and test notebooks are aligned on the generator package
   architecture (`manifest.json` + uniform `index.ts` entry point + shaders for
   GPU/hybrid kinds, `gpuFramework`, and split geometry/projection stages).
-- **`L1-CONTRACTS` through `L25-PERF` are complete**: `src/contracts/` (100% coverage), `src/core/orchestrator/`, `src/core/data/`, `src/workers/` (`dataset` + `query`), `src/geometry/`, `src/compute/gpuFramework/` (`webgpu` + `webgl2`), `src/compute/benchmarks/` (`cone-parity-bench`, `parity-20-campaign`, `perf-5000-bench`), `src/scene/` (`zero-copy`, `adapter`, `babylon`, `three`), `src/ui/` + `src/App.vue`, all generator pipelines, and the 20-city parity + 5000-city performance campaigns (`32.7 ms` WebGPU / `31.4 ms` WebGL2 median) are in place.
-- Next lot: `L26-VISUAL`.
+- **`L1-CONTRACTS` through `L26-VISUAL` are complete**: `src/contracts/` (100% coverage), `src/core/orchestrator/`, `src/core/data/`, `src/workers/` (`dataset` + `query`), `src/geometry/`, `src/compute/gpuFramework/` (`webgpu` + `webgl2`), `src/compute/benchmarks/` (`cone-parity-bench`, `parity-20-campaign`, `perf-5000-bench`), `src/scene/` (`zero-copy`, `adapter`, `babylon`, `three`), `src/ui/` + `src/App.vue`, all generator pipelines, and the visual notebook execution log are in place.
+- Next lot: `L27-DOCS`.
 
 ## Canonical documentation
 
