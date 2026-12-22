@@ -36,6 +36,8 @@ const loadedSummary = ref<{
   edgeCount: number;
   firstYear: number;
   lastYear: number;
+  coneLengthMeters?: number;
+  coneLengthRatio?: number;
 } | null>(null);
 const queryText = ref("");
 const queryResults = ref<readonly CityQueryResultItem[]>([]);
@@ -164,7 +166,14 @@ async function runDatasetLoad(
         viewportRuntime.setRenderer(ui.selectedRenderer);
         viewportRuntime.setProfile(ui.selectedProfile);
       }
-      viewportRuntime.setDataset(prepared, geojson);
+      const metrics = viewportRuntime.setDataset(prepared, geojson);
+      if (loadedSummary.value) {
+        loadedSummary.value = {
+          ...loadedSummary.value,
+          coneLengthMeters: metrics.coneLengthMeters,
+          coneLengthRatio: metrics.coneLengthRatio,
+        };
+      }
       viewportRuntime.renderControls(ui.controls);
     }
   } catch (caught) {
@@ -433,7 +442,11 @@ onUnmounted(() => {
           {{ loadedSummary.datasetId }}: {{ loadedSummary.cityCount }} cities,
           {{ loadedSummary.edgeCount }} edges ({{ loadedSummary.firstYear }}-{{
             loadedSummary.lastYear
-          }})
+          }})<span v-if="loadedSummary.coneLengthRatio !== undefined">
+            — Cone ratio: {{ loadedSummary.coneLengthRatio.toFixed(4) }} ({{
+              Math.round((loadedSummary.coneLengthMeters ?? 0) / 1000)
+            }} km, historical: 0.99)</span
+          >
         </p>
       </section>
 

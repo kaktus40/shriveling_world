@@ -159,11 +159,19 @@ interface PreparedGpuSceneCache {
   readonly countryMesh: ExtrudedCountryCache | null;
 }
 
+export interface ViewportDatasetMetrics {
+  readonly coneLengthMeters: number;
+  readonly coneLengthRatio: number;
+}
+
 /** Interactive 3D viewport controller bound to a `<canvas>`. */
 export interface ViewportRuntime {
   setRenderer(kind: SceneRendererKind): void;
   setProfile(profile: ComputeProfile): void;
-  setDataset(prepared: PreparedDataset, geojson: unknown | null): void;
+  setDataset(
+    prepared: PreparedDataset,
+    geojson: unknown | null,
+  ): ViewportDatasetMetrics;
   renderControls(controls: UiControlsState): void;
   focusCity(cityCode: number): void;
   clear(): void;
@@ -913,7 +921,10 @@ export function createViewportRuntime(
       }
     },
 
-    setDataset(prepared: PreparedDataset, geojson: unknown | null): void {
+    setDataset(
+      prepared: PreparedDataset,
+      geojson: unknown | null,
+    ): ViewportDatasetMetrics {
       ensureBackend(activeKind);
       const cityCount = prepared.cityCodes.length;
       const cityNedToEcef = buildStaticCityMatrices(
@@ -1019,6 +1030,10 @@ export function createViewportRuntime(
       };
       invalidateStageCaches();
       frameDatasetCentroid();
+      return {
+        coneLengthMeters: knnBase.coneLengthMeters,
+        coneLengthRatio: knnBase.coneLengthMeters / EARTH_RADIUS_METERS,
+      };
     },
 
     renderControls(controls: UiControlsState): void {
