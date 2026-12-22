@@ -11,8 +11,8 @@ rendering adapters, and WebGPU/WebGL2 are compute profiles.
 - Specifications and test notebooks are aligned on the generator package
   architecture (`manifest.json` + uniform `index.ts` entry point + shaders for
   GPU/hybrid kinds, `gpuFramework`, and split geometry/projection stages).
-- **`L1-CONTRACTS` through `L6-PREPARED` are complete**: `src/contracts/` (100% coverage), `src/core/orchestrator/` (manifest discovery, bidirectional DAG validation, `ResourceRegistry`, 10-frame coalescing `ReplayScheduler`, single in-flight gate, staged atomic publication), and `src/core/data/` (`csv-parser.ts`, `validation.ts`, `preparation.ts`, `enrichment-index.ts`) are in place.
-- Next lot: `L7-WORKER-DATASET`.
+- **`L1-CONTRACTS` through `L7-WORKER-DATASET` are complete**: `src/contracts/` (100% coverage), `src/core/orchestrator/`, `src/core/data/`, and `src/workers/` (two-phase dataset worker, `DatasetController`, `Transferable` buffers, Playwright browser E2E) are in place.
+- Next lot: `L8-GEO`.
 
 ## Canonical documentation
 

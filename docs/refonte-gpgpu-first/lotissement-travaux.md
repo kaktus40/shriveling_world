@@ -41,7 +41,7 @@ Every implementation lot below is unchecked and will be rebuilt in order.
   - Tests: `tests/data/validation.test.ts` (REQ-DATA-005/003/006/007 GREEN).
 - [x] L6-PREPARED — Deterministic compact `preparedData`, yearly speed equation, enrichment index, raw CSV text release.
   - Tests: `tests/data/prepared-data.test.ts`, `tests/data/speed-equation.test.ts`, `tests/data/enrichment-index.test.ts` (REQ-DATA-006/007/011, REQ-GEN-003 GREEN).
-- [ ] L7-WORKER-DATASET — Dataset worker (parse/validate/prepare), dataset replacement (previous scene until structural validation), explicit errors.
+- [x] L7-WORKER-DATASET — Dataset worker (parse/validate/prepare), dataset replacement (previous scene until structural validation), explicit errors.
   - Tests: `tests/integration/dataset-worker.test.ts`, `tests/integration/dataset-client.test.ts`, `tests/e2e/dataset-load.spec.ts` (REQ-DATA-008/009/010 GREEN).
 
 ## Phase 3 — Generator packages (static/geo, tests first per contract)

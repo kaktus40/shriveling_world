@@ -99,9 +99,9 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 | REQ-DATA-005 | U | T-REQ-DATA-005-U02 | CSV fixtures | Unique `cityCode` + resolved references | exact diagnostics | PASS |
 | REQ-DATA-006 | U | T-REQ-DATA-006-U01 | FX-CSV-VALID | Deterministic `preparedData` normalization | identical outputs | PASS |
 | REQ-DATA-007 | U | T-REQ-DATA-007-U01 | speed series fixture | Historical yearly speed equation | 1e-6 | PASS |
-| REQ-DATA-008 | I | T-REQ-DATA-008-I01 | DS-PARITY-20 | Old scene kept until structural validation, then clean swap | 0 mixed primitives | NOT RUN |
-| REQ-DATA-009 | I | T-REQ-DATA-009-I01 | FX-CSV-INVALID | Validation failure keeps old; prep failure leaves no partial scene | functional | NOT RUN |
-| REQ-DATA-010 | U | T-REQ-DATA-010-U01 | N/A | No cancel API | contract | NOT RUN |
+| REQ-DATA-008 | I | T-REQ-DATA-008-I01 | DS-PARITY-20 | Old scene kept until structural validation, then clean swap | 0 mixed primitives | PASS |
+| REQ-DATA-009 | I | T-REQ-DATA-009-I01 | FX-CSV-INVALID | Validation failure keeps old; prep failure leaves no partial scene | functional | PASS |
+| REQ-DATA-010 | U | T-REQ-DATA-010-U01 | N/A | No cancel API | contract | PASS |
 | REQ-DATA-011 | U | T-REQ-DATA-011-U01 | DS-PARITY-20 | Raw CSV text released after successful preparation | memory hook | PASS |
 | REQ-ORCH-001 | I | T-REQ-ORCH-001-I01 | N/A | Profile bound at creation; profile change creates new orchestrator | distinct instance | PASS |
 | REQ-ORCH-002 | U | T-REQ-ORCH-002-U01 | manifest fixtures | Manifest/DAG validation rejects cycles, missing inputs, and bidirectional producer/consumer format/storage mismatches | expected error | PASS |
@@ -201,3 +201,4 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 | 2026-12-22 | pending approval | ENV-NODE-ORACLE | `tests/data/csv-parse.test.ts` | PASS | `L4-CSV`: 32/32 passed (incl. 7 CSV tests + `datasets/19` smoke test), 75 `it.todo`, 86.21% overall coverage (92.5% on `csv-parser.ts`) |
 | 2026-12-22 | pending approval | ENV-NODE-ORACLE | `tests/data/validation.test.ts` | PASS | `L5-VALIDATION`: 38/38 passed (incl. 6 validation tests + `datasets/19`), 75 `it.todo`, 87.79% overall coverage (91.13% on `validation.ts`) |
 | 2026-12-22 | pending approval | ENV-NODE-ORACLE | `tests/data/prepared-data.test.ts`, `speed-equation.test.ts`, `enrichment-index.test.ts` | PASS | `L6-PREPARED`: 44/44 passed, 75 `it.todo`, 89.07% overall coverage (94.39% on `preparation.ts`, 96.77% on `enrichment-index.ts`) |
+| 2026-12-22 | pending approval | ENV-NODE-ORACLE + Chromium | `tests/integration/dataset-worker.test.ts`, `dataset-client.test.ts`, `tests/e2e/dataset-load.spec.ts` | PASS | `L7-WORKER-DATASET`: 50/50 Vitest passed + 1/1 Playwright Chromium E2E passed, 75 `it.todo`, 83.91% overall coverage |

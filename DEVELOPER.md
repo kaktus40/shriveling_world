@@ -1,6 +1,6 @@
 # Developer guide
 
-## Status (`L6-PREPARED` complete)
+## Status (`L7-WORKER-DATASET` complete)
 
 The repository is restarting on the generator package architecture:
 
@@ -10,7 +10,8 @@ The repository is restarting on the generator package architecture:
 - **`L4-CSV` (complete)**: `src/core/data/csv-parser.ts` implements Papa Parse ingestion, delimiter/dialect detection (`DATASET_AMBIGUOUS_DIALECT` + explicit override), ragged-row/header diagnostics (`file`, `line`, `column`, `value`), and dataset CSV classification (`cities` with optional `radius`, `transportModes`, `transportModeSpeeds`, `transportNetwork`, and `cityCode` enrichments), verified on `datasets/19` in `tests/data/csv-parse.test.ts`.
 - **`L5-VALIDATION` (complete)**: `src/core/data/validation.ts` enforces strict int32 `cityCode` uniqueness, coordinate/speed bounds, unique case-insensitive terrestrial `road` mode, duplicate speed-year rejection, and referential integrity across network, speeds, and enrichments (`tests/data/validation.test.ts`).
 - **`L6-PREPARED` (complete)**: `src/core/data/preparation.ts` and `src/core/data/enrichment-index.ts` build deterministic SoA `PreparedDataset` typed arrays, yearly speed interpolation/extrapolation (`createSpeedInterpolator`), CSR enrichment lookup (`buildEnrichmentIndex`), and raw CSV release (`retainedRawCsvBytes === 0`).
-- Next lot: `L7-WORKER-DATASET` (Web Worker boundary for parse/validate/prepare, two-phase loading, transferable buffers, and explicit non-cancellable error handling).
+- **`L7-WORKER-DATASET` (complete)**: `src/workers/` implements the two-phase (`validate` -> `prepare`) non-cancellable dataset worker boundary with `Transferable` typed-array buffers, inactivity timeout release, `DatasetController`, and browser module Worker E2E verification (`tests/integration/dataset-*.test.ts`, `tests/e2e/dataset-load.spec.ts`).
+- Next lot: `L8-GEO` (generator folders `contour-nvectors/`, `city-contour-index/`, `country-tessellation/` plus shared spherical utilities in `src/geometry/`).
 
 ### `src/core/orchestrator/` (zero-prerequisite overview)
 
@@ -71,6 +72,12 @@ belongs at the adapter boundary, never inside domain generators.
 2. [`src/core/data/validation.ts`](src/core/data/validation.ts): `validateDataset()` validates every cell without silent coercion (`parseStrictInt32` for IDs/years, `[-90, 90]` / `[-180, 180]` coordinates, `speedKPH > 0`, unique terrestrial `road`, no duplicate `(mode, year)` speeds or enrichment keys, and valid city/mode references).
 3. [`src/core/data/preparation.ts`](src/core/data/preparation.ts): `prepareDataset()` sorts cities by `cityCode` ascending and modes by `code` ascending, converts coordinates to radians and speeds via `kphToMps()`, defaults empty `eYearEnd` to `lastYear`, builds deterministic SoA typed arrays, provides `createSpeedInterpolator()` (binary search + historical hold/linear extrapolation), and releases raw CSV inputs (`retainedRawCsvBytes === 0`) unless debug retention is enabled.
 4. [`src/core/data/enrichment-index.ts`](src/core/data/enrichment-index.ts): `buildEnrichmentIndex()` sorts optional enrichment tables by filename and indexes rows into compact CSR `Uint32Array` offsets/counts per dense `cityIndex` (`getCityEnrichmentRows()`).
+
+### `src/workers/` (zero-prerequisite overview)
+
+1. [`src/workers/dataset-worker.ts`](src/workers/dataset-worker.ts): `createDatasetWorkerHandler()` runs `validate` (`classify` -> `parse` -> `validate`) and `prepare` (`prepare` -> `enrichment`), emits per-phase progress, collects `Transferable` `ArrayBuffer`s (`collectDatasetTransferables()`), and clears pending raw CSV data on completion, `discard`, or inactivity timeout (`30 s` default).
+2. [`src/workers/dataset-client.ts`](src/workers/dataset-client.ts): `createDatasetController()` enforces non-cancellable loading (`RUNTIME_FAILURE` on concurrent requests), keeps the previous scene visible until `validate` succeeds, calls `onClearScene()` before `prepare`, and publishes atomically on success (leaving `published = null` and `status = "error"` on post-validation `prepare` failure).
+3. [`src/workers/dataset.worker.ts`](src/workers/dataset.worker.ts) & [`src/workers/smoke-hook.ts`](src/workers/smoke-hook.ts): browser module Worker entry point and `VITE_ENABLE_SMOKE_HOOK=true` E2E test hook.
 
 ## Generator package rules (normative)
 
