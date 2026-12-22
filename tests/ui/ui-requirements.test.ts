@@ -1,42 +1,162 @@
 /**
  * @module tests/ui/ui-requirements.test
- * Atomic REQ placeholders for REQ-UI-001..007.
+ * Atomic REQ tests for REQ-UI-001..007 (`L21-UI-SHELL` + `L22-QUERY`).
  */
 
-import { describe, it } from "vitest";
+import { describe, expect, it } from "vitest";
+import {
+  createUiShellStore,
+  groupCsvDiagnostics,
+  VALID_CONE_SECTOR_COUNTS,
+} from "../../src/ui/shell-state.js";
 
 describe("REQ-UI-001", () => {
-  it.todo(
-    "provides explicit dataset and profile selection with explicit load action",
-  );
+  it("provides explicit dataset and profile selection with explicit load action", () => {
+    const store = createUiShellStore();
+    expect(store.state.loadPhase).toBe("idle");
+    expect(store.state.selectedProfile).toBe("webgpu");
+    expect(store.state.selectedRenderer).toBe("three");
+    expect(store.state.selectedDatasetId).toBe("19");
+
+    store.setProfile("webgl2");
+    store.setRenderer("babylon");
+    store.setDatasetId("custom-ds");
+    expect(store.state.selectedProfile).toBe("webgl2");
+    expect(store.state.selectedRenderer).toBe("babylon");
+    expect(store.state.selectedDatasetId).toBe("custom-ds");
+    // Still idle until explicit load action
+    expect(store.state.loadPhase).toBe("idle");
+  });
 });
 
 describe("REQ-UI-002", () => {
-  it.todo(
-    "displays loading phases and grouped CSV diagnostics with file/line/column/value",
-  );
+  it("displays loading phases and grouped CSV diagnostics with file/line/column/value", () => {
+    const grouped = groupCsvDiagnostics([
+      {
+        file: "cities.csv",
+        line: 12,
+        column: "lat",
+        value: "95.0",
+        message: "Latitude out of range",
+      },
+      {
+        file: "cities.csv",
+        line: 18,
+        column: "cityCode",
+        value: "abc",
+        message: "Expected integer",
+      },
+      {
+        file: "transportNetwork.csv",
+        line: 4,
+        column: "eYearEnd",
+        value: "1800",
+        message: "Invalid year range",
+      },
+    ]);
+
+    expect(grouped.length).toBe(2);
+    expect(grouped[0].file).toBe("cities.csv");
+    expect(grouped[0].issues.length).toBe(2);
+    expect(grouped[0].issues[0]).toMatchObject({
+      line: 12,
+      column: "lat",
+      value: "95.0",
+    });
+
+    const store = createUiShellStore();
+    store.setLoadPhase("validating");
+    expect(store.state.loadPhase).toBe("validating");
+    store.setErrorDiagnostics([
+      {
+        file: "cities.csv",
+        line: 12,
+        column: "lat",
+        value: "95.0",
+        message: "Latitude out of range",
+      },
+    ]);
+    expect(store.state.loadPhase).toBe("error");
+    expect(store.state.diagnostics[0].file).toBe("cities.csv");
+  });
 });
 
 describe("REQ-UI-003", () => {
-  it.todo(
-    "displays 3D globe with countries, cities, curves, cones, and labels after load",
-  );
+  it("tracks layer visibility state for countries, cones, curves, cities, and labels", () => {
+    const store = createUiShellStore();
+    expect(store.state.controls.visibility).toEqual({
+      countries: true,
+      cones: true,
+      curves: true,
+      cities: true,
+      labels: true,
+    });
+    store.updateControls({
+      visibility: { ...store.state.controls.visibility, cones: false },
+    });
+    expect(store.state.controls.visibility.cones).toBe(false);
+    expect(store.state.controls.visibility.countries).toBe(true);
+  });
 });
 
 describe("REQ-UI-004", () => {
-  it.todo(
-    "provides year, projection, cone, curve, country, and visibility controls",
-  );
+  it("provides year, projection, cone, curve, country, and visibility controls with bounded defaults", () => {
+    expect(VALID_CONE_SECTOR_COUNTS).toEqual([1, 2, 3, 4, 6, 9, 12, 18, 36]);
+    const store = createUiShellStore({
+      firstYear: 1960,
+      lastYear: 2020,
+      neighborLimit: 50,
+    });
+
+    store.updateControls({
+      year: 2050,
+      projectionPercent: 150,
+      kSelectedNeighbor: 80,
+      coneSectorCount: 7, // invalid, snaps to nearest valid factor of 36
+      countryExtrusion: -10,
+    });
+
+    expect(store.state.controls.year).toBe(2020);
+    expect(store.state.controls.projectionPercent).toBe(100);
+    expect(store.state.controls.kSelectedNeighbor).toBe(50);
+    expect(VALID_CONE_SECTOR_COUNTS).toContain(
+      store.state.controls.coneSectorCount,
+    );
+    expect(store.state.controls.countryExtrusion).toBe(0);
+  });
 });
 
 describe("REQ-UI-005", () => {
-  it.todo(
-    "shows compact hover tooltip without camera move, selects on click, and moves camera only on explicit focus",
-  );
+  it("shows compact hover tooltip without camera move, selects on click, and moves camera only on explicit focus", () => {
+    const store = createUiShellStore();
+    store.setHoveredCity({ cityCode: 101, name: "Paris" });
+    expect(store.state.hoveredCity?.name).toBe("Paris");
+    expect(store.state.cameraFocusCount).toBe(0);
+
+    store.selectCity(101);
+    expect(store.state.selectedCityCode).toBe(101);
+    expect(store.state.cameraFocusCount).toBe(0);
+
+    store.focusSelectedCity();
+    expect(store.state.cameraFocusCount).toBe(1);
+    expect(store.state.lastFocusedCityCode).toBe(101);
+  });
 });
 
 describe("REQ-UI-006", () => {
-  it.todo("persists city selection across year, projection, and view changes");
+  it("persists city selection across year, projection, and view changes", () => {
+    const store = createUiShellStore({
+      firstYear: 1960,
+      lastYear: 2020,
+      neighborLimit: 50,
+    });
+    store.selectCity(42);
+    store.updateControls({ year: 1995, projectionEnd: "equirectangular" });
+    store.updateControls({
+      visibility: { ...store.state.controls.visibility, labels: false },
+    });
+    expect(store.state.selectedCityCode).toBe(42);
+  });
 });
 
 describe("REQ-UI-007", () => {

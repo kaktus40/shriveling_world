@@ -1,0 +1,250 @@
+/**
+ * @module src/ui/shell-state
+ * Pure TypeScript UI shell state, bounded parameter validation, and grouped CSV
+ * diagnostic helpers (`L21-UI-SHELL`, `REQ-UI-001`..`006`).
+ * Contains zero scientific calculations.
+ */
+
+import type {
+  ComputeProfile,
+  CurveRenderMode,
+  ProjectionConfig,
+  SceneRendererKind,
+} from "../contracts/index.js";
+
+/** Supported projection identifier. */
+export type ProjectionKind = ProjectionConfig["start"];
+
+/** Valid `coneSectorCount` values (strictly factors of 36). */
+export const VALID_CONE_SECTOR_COUNTS = [1, 2, 3, 4, 6, 9, 12, 18, 36] as const;
+
+/** Loading phase displayed by the UI shell. */
+export type UiLoadPhase =
+  | "idle"
+  | "validating"
+  | "preparing"
+  | "ready"
+  | "error";
+
+/** Single structural CSV validation diagnostic. */
+export interface CsvDiagnosticItem {
+  readonly file: string;
+  readonly line?: number;
+  readonly column?: string;
+  readonly value?: string;
+  readonly message: string;
+}
+
+/** Diagnostics grouped by CSV filename (`REQ-UI-002`). */
+export interface GroupedCsvDiagnostics {
+  readonly file: string;
+  readonly issues: readonly CsvDiagnosticItem[];
+}
+
+/** Layer visibility toggles (`REQ-UI-003`, `REQ-UI-004`). */
+export interface LayerVisibilityState {
+  readonly countries: boolean;
+  readonly cones: boolean;
+  readonly curves: boolean;
+  readonly cities: boolean;
+  readonly labels: boolean;
+}
+
+/** Bounded model and scene controls (`REQ-UI-004`). */
+export interface UiControlsState {
+  readonly year: number;
+  readonly projectionStart: ProjectionKind;
+  readonly projectionEnd: ProjectionKind;
+  readonly projectionPercent: number;
+  readonly kSelectedNeighbor: number;
+  readonly coneSectorCount: number;
+  readonly curveRenderMode: CurveRenderMode;
+  readonly countryExtrusion: number;
+  readonly visibility: LayerVisibilityState;
+}
+
+/** Bounds derived from the active dataset. */
+export interface UiControlLimits {
+  readonly firstYear: number;
+  readonly lastYear: number;
+  readonly neighborLimit: number;
+}
+
+/** Compact city summary shown on hover (`REQ-UI-005`). */
+export interface HoveredCitySummary {
+  readonly cityCode: number;
+  readonly name: string;
+}
+
+/** Full reactive-friendly UI shell state. */
+export interface UiShellState {
+  selectedDatasetId: string;
+  selectedProfile: ComputeProfile;
+  selectedRenderer: SceneRendererKind;
+  loadPhase: UiLoadPhase;
+  diagnostics: GroupedCsvDiagnostics[];
+  limits: UiControlLimits;
+  controls: UiControlsState;
+  hoveredCity: HoveredCitySummary | null;
+  selectedCityCode: number | null;
+  cameraFocusCount: number;
+  lastFocusedCityCode: number | null;
+}
+
+/**
+ * Groups flat CSV validation issues by `file` while preserving
+ * `line`, `column`, `value`, and `message`.
+ */
+export function groupCsvDiagnostics(
+  issues: readonly CsvDiagnosticItem[],
+): GroupedCsvDiagnostics[] {
+  const byFile = new Map<string, CsvDiagnosticItem[]>();
+  for (const issue of issues) {
+    const file = issue.file || "unknown";
+    const list = byFile.get(file);
+    if (list) {
+      list.push(issue);
+    } else {
+      byFile.set(file, [issue]);
+    }
+  }
+  return Array.from(byFile.entries()).map(([file, items]) => ({
+    file,
+    issues: items,
+  }));
+}
+
+function snapConeSectorCount(value: number): number {
+  let best: number = VALID_CONE_SECTOR_COUNTS[0];
+  let bestDiff = Math.abs(value - best);
+  for (const candidate of VALID_CONE_SECTOR_COUNTS) {
+    const diff = Math.abs(value - candidate);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      best = candidate;
+    }
+  }
+  return best;
+}
+
+/**
+ * Clamps and validates a partial `UiControlsState` update against `limits`.
+ */
+export function clampUiControls(
+  current: UiControlsState,
+  patch: Partial<UiControlsState>,
+  limits: UiControlLimits,
+): UiControlsState {
+  const yearRaw = patch.year ?? current.year;
+  const year = Math.max(limits.firstYear, Math.min(limits.lastYear, yearRaw));
+  const pctRaw = patch.projectionPercent ?? current.projectionPercent;
+  const projectionPercent = Math.max(0, Math.min(100, pctRaw));
+  const kRaw = patch.kSelectedNeighbor ?? current.kSelectedNeighbor;
+  const maxK = Math.min(100, Math.max(0, limits.neighborLimit));
+  const kSelectedNeighbor = Math.max(0, Math.min(maxK, Math.round(kRaw)));
+  const coneSectorCount = snapConeSectorCount(
+    patch.coneSectorCount ?? current.coneSectorCount,
+  );
+  const countryExtrusion = Math.max(
+    0,
+    patch.countryExtrusion ?? current.countryExtrusion,
+  );
+
+  return {
+    year,
+    projectionStart: patch.projectionStart ?? current.projectionStart,
+    projectionEnd: patch.projectionEnd ?? current.projectionEnd,
+    projectionPercent,
+    kSelectedNeighbor,
+    coneSectorCount,
+    curveRenderMode: patch.curveRenderMode ?? current.curveRenderMode,
+    countryExtrusion,
+    visibility: patch.visibility ?? current.visibility,
+  };
+}
+
+/**
+ * Creates a UI shell store managing dataset/profile selection, loading phases,
+ * grouped diagnostics, bounded controls, hover, selection, and explicit camera focus.
+ */
+export function createUiShellStore(
+  initialLimits: Partial<UiControlLimits> = {},
+) {
+  const limits: UiControlLimits = {
+    firstYear: initialLimits.firstYear ?? 1960,
+    lastYear: initialLimits.lastYear ?? 2020,
+    neighborLimit: initialLimits.neighborLimit ?? 100,
+  };
+
+  const state: UiShellState = {
+    selectedDatasetId: "19",
+    selectedProfile: "webgpu",
+    selectedRenderer: "three",
+    loadPhase: "idle",
+    diagnostics: [],
+    limits,
+    controls: {
+      year: limits.lastYear,
+      projectionStart: "globe",
+      projectionEnd: "globe",
+      projectionPercent: 0,
+      kSelectedNeighbor: Math.min(6, limits.neighborLimit),
+      coneSectorCount: 6,
+      curveRenderMode: "polyline",
+      countryExtrusion: 0,
+      visibility: {
+        countries: true,
+        cones: true,
+        curves: true,
+        cities: true,
+        labels: true,
+      },
+    },
+    hoveredCity: null,
+    selectedCityCode: null,
+    cameraFocusCount: 0,
+    lastFocusedCityCode: null,
+  };
+
+  return {
+    state,
+    setDatasetId(id: string) {
+      state.selectedDatasetId = id;
+    },
+    setProfile(profile: ComputeProfile) {
+      state.selectedProfile = profile;
+    },
+    setRenderer(renderer: SceneRendererKind) {
+      state.selectedRenderer = renderer;
+    },
+    setLoadPhase(phase: UiLoadPhase) {
+      state.loadPhase = phase;
+      if (phase !== "error") {
+        state.diagnostics = [];
+      }
+    },
+    setErrorDiagnostics(issues: readonly CsvDiagnosticItem[]) {
+      state.loadPhase = "error";
+      state.diagnostics = groupCsvDiagnostics(issues);
+    },
+    setLimits(nextLimits: UiControlLimits) {
+      state.limits = nextLimits;
+      state.controls = clampUiControls(state.controls, {}, nextLimits);
+    },
+    updateControls(patch: Partial<UiControlsState>) {
+      state.controls = clampUiControls(state.controls, patch, state.limits);
+    },
+    setHoveredCity(city: HoveredCitySummary | null) {
+      state.hoveredCity = city;
+    },
+    selectCity(cityCode: number | null) {
+      state.selectedCityCode = cityCode;
+    },
+    focusSelectedCity() {
+      if (state.selectedCityCode !== null) {
+        state.cameraFocusCount += 1;
+        state.lastFocusedCityCode = state.selectedCityCode;
+      }
+    },
+  };
+}

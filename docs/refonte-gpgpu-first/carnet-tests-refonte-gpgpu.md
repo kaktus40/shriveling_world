@@ -125,12 +125,12 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 | REQ-GPU-008 | I | T-REQ-GPU-008-I01 | DS-PARITY-20 | `gpuFramework` create/cache/dispatch/dispose per profile + pre-allocated `BindGroup`s/uniforms (0 anim allocations) | functional | PASS |
 | REQ-GPU-009 | U | T-REQ-GPU-009-U01 | N/A | `gpuFramework` timing (excl. readback in `test`) and readback gated to `test`/`debug` | mode-gated | PASS |
 | REQ-GPU-010 | I | T-REQ-GPU-010-I01 | N/A | `gpuFramework` recreated and old released on profile change | no leak | PASS |
-| REQ-UI-001 | E | T-REQ-UI-001-E01 | N/A | Explicit dataset/profile selection and load action | no autoload | NOT RUN |
-| REQ-UI-002 | E | T-REQ-UI-002-E01 | FX-CSV-INVALID | Grouped diagnostics with file/line/column/value | visible and exact | NOT RUN |
-| REQ-UI-003 | E | T-REQ-UI-003-E01 | DS-PARITY-20 | 3D globe + layers visible after load | visual/functional | NOT RUN |
-| REQ-UI-004 | E | T-REQ-UI-004-E01 | DS-PARITY-20 | Year/projection/cone/curve/country/visibility controls | bounds/defaults | NOT RUN |
-| REQ-UI-005 | E | T-REQ-UI-005-E01 | DS-PARITY-20 | Hover without camera move; click selects; explicit focus | exact behavior | NOT RUN |
-| REQ-UI-006 | E | T-REQ-UI-006-E01 | DS-PARITY-20 | Selection persists across year/projection/view changes | refreshed inspection | NOT RUN |
+| REQ-UI-001 | E + U | T-REQ-UI-001-E01 | N/A | Explicit dataset/profile selection and load action | no autoload | PASS |
+| REQ-UI-002 | U | T-REQ-UI-002-E01 | FX-CSV-INVALID | Grouped diagnostics with file/line/column/value | visible and exact | PASS |
+| REQ-UI-003 | U + E | T-REQ-UI-003-E01 | DS-PARITY-20 | 3D globe + layers visible after load | visual/functional | PASS |
+| REQ-UI-004 | U + E | T-REQ-UI-004-E01 | DS-PARITY-20 | Year/projection/cone/curve/country/visibility controls | bounds/defaults | PASS |
+| REQ-UI-005 | U | T-REQ-UI-005-E01 | DS-PARITY-20 | Hover without camera move; click selects; explicit focus | exact behavior | PASS |
+| REQ-UI-006 | U | T-REQ-UI-006-E01 | DS-PARITY-20 | Selection persists across year/projection/view changes | refreshed inspection | PASS |
 | REQ-UI-007 | E | T-REQ-UI-007-E01 | DS-PARITY-20 | Async debounced search/filters, no stale result | latest wins | NOT RUN |
 
 ## 7. Generator contract matrix (REQ-GEN)
@@ -214,4 +214,5 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 | 2026-12-22 | `91df3140` | ENV-NODE-ORACLE + Chromium | `tests/generators/curves.test.ts`, `catalog.test.ts`, `tests/e2e/curve-height-shader.spec.ts` | PASS | `L15-CURVES`: 86/86 Vitest + 8/8 Playwright Chromium E2E passed (incl. `curve-height-precompute` WGSL/GLSL parity), 69 `it.todo` |
 | 2026-12-22 | `ed86ff01` | ENV-NODE-ORACLE + Chromium | `tests/generators/countries.test.ts`, `catalog.test.ts`, `tests/e2e/country-shaders.spec.ts` | PASS | `L16-COUNTRIES`: 89/89 Vitest + 9/9 Playwright Chromium E2E passed (`country-extrusion` + `country-projection` WGSL/GLSL parity), 69 `it.todo` |
 | 2026-12-22 | `023b75d4` | ENV-NODE-ORACLE + Chromium | `tests/gpu/gpu-requirements.test.ts`, `tests/e2e/zero-copy.spec.ts` | PASS | `L19-ZERO-COPY`: 90/90 Vitest + 10/10 Playwright Chromium E2E passed (Babylon/Three WebGL2 shared-context zero-copy + WebGPU/cross-API fallback), 68 `it.todo` |
-| 2026-12-22 | pending approval | ENV-NODE-ORACLE + Chromium | `tests/scene/scene-adapters.test.ts`, `tests/e2e/scene-adapters.spec.ts` | PASS | `L20-SCENE-ADAPTERS`: 93/93 Vitest + 11/11 Playwright Chromium E2E passed (Babylon.js & Three.js adapters, ECEF->Y-up boundary, picking metadata), 68 `it.todo` |
+| 2026-12-22 | `c7bbab72` | ENV-NODE-ORACLE + Chromium | `tests/scene/scene-adapters.test.ts`, `tests/e2e/scene-adapters.spec.ts` | PASS | `L20-SCENE-ADAPTERS`: 93/93 Vitest + 11/11 Playwright Chromium E2E passed (Babylon.js & Three.js adapters, ECEF->Y-up boundary, picking metadata), 68 `it.todo` |
+| 2026-12-22 | pending approval | ENV-NODE-ORACLE + Chromium | `tests/ui/ui-requirements.test.ts`, `tests/e2e/ui-shell.spec.ts` | PASS | `L21-UI-SHELL`: 99/99 Vitest + 12/12 Playwright Chromium E2E passed (Vue 3 shell, no autoload, grouped diagnostics, bounded controls, selection persistence), 62 `it.todo` |

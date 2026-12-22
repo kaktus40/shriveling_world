@@ -11,8 +11,8 @@ rendering adapters, and WebGPU/WebGL2 are compute profiles.
 - Specifications and test notebooks are aligned on the generator package
   architecture (`manifest.json` + uniform `index.ts` entry point + shaders for
   GPU/hybrid kinds, `gpuFramework`, and split geometry/projection stages).
-- **`L1-CONTRACTS` through `L20-SCENE-ADAPTERS` are complete**: `src/contracts/` (100% coverage), `src/core/orchestrator/`, `src/core/data/`, `src/workers/`, `src/geometry/`, `src/compute/gpuFramework/` (`webgpu` + `webgl2`), `src/compute/benchmarks/`, `src/scene/` (`zero-copy`, `adapter`, `babylon`, `three`), and the cone, curve, & country generator pipelines are in place.
-- Next lot: `L21-UI-SHELL`.
+- **`L1-CONTRACTS` through `L21-UI-SHELL` are complete**: `src/contracts/` (100% coverage), `src/core/orchestrator/`, `src/core/data/`, `src/workers/`, `src/geometry/`, `src/compute/gpuFramework/` (`webgpu` + `webgl2`), `src/compute/benchmarks/`, `src/scene/` (`zero-copy`, `adapter`, `babylon`, `three`), `src/ui/` + `src/App.vue`, and the cone, curve, & country generator pipelines are in place.
+- Next lot: `L22-QUERY`.
 
 ## Canonical documentation
 
