@@ -56,7 +56,7 @@ Every generator lot below creates one folder per generator under
   - Tests: `tests/generators/static-city-matrices.test.ts`, `tests/generators/knn-base.test.ts`, catalog/DAG updated.
 - [x] L17-WEBGPU — WebGPU backend (`gpuFramework`, pre-allocated `BindGroup`s/uniforms with 0 allocs in `run()`, contiguous `city-major` ray layout with 64-thread workgroups, shader loading from generator folders, compute dispatch, published handles, timings excluding readback in `test`). (Moved before L10 so every GPU generator lot compiles and verifies its WGSL shaders immediately.)
 - [x] L18-WEBGL2 — WebGL2 backend (transform feedback / render-to-texture as selected per generator, tiled/texture strategy for `cone-length-knn-base` to avoid register spilling, pre-allocated VAOs/uniforms, shader loading from generator folders), same contract. (Moved before L10 so every GPU generator lot compiles and verifies its GLSL shaders immediately.)
-- [ ] L10-ANNUAL-TABLES — Generator folders `speed-alpha-table/` (inactive `< 0`), `edge-transport-atlas/` (static city-ordered atlas, no separate annual filter pass), `border-raycast-tpays/` (fixed `N = 360` at `dataset` scope, subsampled by `360/N`) (REQ-GEN-010/011/012).
+- [x] L10-ANNUAL-TABLES — Generator folders `speed-alpha-table/` (inactive `< 0`), `edge-transport-atlas/` (static city-ordered atlas, no separate annual filter pass), `border-raycast-tpays/` (fixed `N = 360` at `dataset` scope, subsampled by `360/N`) (REQ-GEN-010/011/012).
   - Tests: `tests/generators/speed-alpha-table.test.ts`, `tests/generators/edge-atlas.test.ts`, `tests/generators/tpays.test.ts`, catalog/DAG updated.
 
 ## Phase 4 — Cones (exhaustive first, then O7)

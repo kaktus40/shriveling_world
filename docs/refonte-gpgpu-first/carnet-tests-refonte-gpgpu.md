@@ -145,12 +145,12 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 | REQ-GEN-006 | country-tessellation | T-REQ-GEN-006-U01 | U | CPU/TS | Stable topology, outside triangles excluded | valid topology | PASS |
 | REQ-GEN-007 | static-city-matrices | T-REQ-GEN-007-U01 | U | CPU/TS oracle | NED->ECEF matrices | 1e-6 f64 / 1e-5 f32 | PASS |
 | REQ-GEN-008 | cone-length-knn-base | T-REQ-GEN-008-U01 | U | CPU/TS oracle | Fused stream (Option A), spiral KNN (`~2 MB`), `coneLengthMeters`, tiled ephemeral workspace | exact order / 1e-6 rad | PASS |
-| REQ-GEN-008 | cone-length-knn-base | T-REQ-GEN-008-I01 | I | WebGPU/WebGL2 vs oracle | Parity of pool + length | exact order / angle tol. | NOT RUN |
+| REQ-GEN-008 | cone-length-knn-base | T-REQ-GEN-008-I01 | I | WebGPU/WebGL2 vs oracle | Parity of pool + length | exact order / angle tol. | PASS |
 | REQ-GEN-009 | knn-topology-regroup | T-REQ-GEN-009-U01 | U | CPU/TS | Factor-of-36 regroup, spiral preserved | exact | NOT RUN |
-| REQ-GEN-010 | speed-alpha-table | T-REQ-GEN-010-U01 | U | CPU/TS | Yearly speeds, alpha, inactive sentinels | 1e-6 | NOT RUN |
-| REQ-GEN-011 | edge-transport-atlas | T-REQ-GEN-011-U01 | U | CPU/TS | Compact edge/year/mode atlas | exact | NOT RUN |
-| REQ-GEN-012 | border-raycast-tpays | T-REQ-GEN-012-U01 | U | CPU/TS oracle | `tPays` at `N=360` (`dataset` scope) + infinity, azimuth side validity, `360/N` subsampling | 1e-6 rad | NOT RUN |
-| REQ-GEN-012 | border-raycast-tpays | T-REQ-GEN-012-I01 | I | WebGPU/WebGL2 vs oracle | Raycast parity | 1e-5 rad | NOT RUN |
+| REQ-GEN-010 | speed-alpha-table | T-REQ-GEN-010-U01 | U | CPU/TS | Yearly speeds, alpha, inactive sentinels | 1e-6 | PASS |
+| REQ-GEN-011 | edge-transport-atlas | T-REQ-GEN-011-U01 | U | CPU/TS | Compact edge/year/mode atlas | exact | PASS |
+| REQ-GEN-012 | border-raycast-tpays | T-REQ-GEN-012-U01 | U | CPU/TS oracle | `tPays` at `N=360` (`dataset` scope) + infinity, azimuth side validity, `360/N` subsampling | 1e-6 rad | PASS |
+| REQ-GEN-012 | border-raycast-tpays | T-REQ-GEN-012-I01 | I | WebGPU/WebGL2 vs oracle | Raycast parity | 1e-5 rad | PASS |
 | REQ-GEN-013 | cone-topology | T-REQ-GEN-013-U01 | U | CPU/TS | Shared index/UV topology | exact | NOT RUN |
 | REQ-GEN-014 | raw-cones | T-REQ-GEN-014-U01 | U | CPU/TS oracle | Rim ECEF + alpha by ray | 1e-5 m / 1e-6 rad | NOT RUN |
 | REQ-GEN-015 | cone-intersections-exhaustive | T-REQ-GEN-015-U01 | U | CPU/TS oracle | Exhaustive intersection reference | 1e-5 m | NOT RUN |
@@ -205,4 +205,5 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 | 2026-12-22 | pending approval | ENV-NODE-ORACLE | `tests/generators/*.test.ts` | PASS | `L8-GEO`: 57/57 passed (incl. `datasets/19/19.geojson` + generator DAG catalog), 75 `it.todo`, 86.26% overall coverage (95.91% on `spherical.ts`) |
 | 2026-12-22 | `6f083909` | ENV-NODE-ORACLE | `tests/generators/static-city-matrices.test.ts`, `knn-base.test.ts`, `catalog.test.ts` | PASS | `L9-STATIC-CITY`: 63/63 passed, 75 `it.todo`, 87.67% overall coverage (100% lines on `static-city-matrices/generator.ts` & `cone-length-knn-base/generator.ts`) |
 | 2026-12-22 | `ea8b1009` | ENV-NODE-ORACLE + Chromium | `tests/gpu/gpu-requirements.test.ts`, `tests/e2e/webgpu-framework.spec.ts` | PASS | `L17-WEBGPU`: 68/68 Vitest passed + 2/2 Playwright Chromium E2E passed (incl. real WGSL compute & readback), 70 `it.todo` |
-| 2026-12-22 | pending approval | ENV-NODE-ORACLE + Chromium | `tests/gpu/gpu-requirements.test.ts`, `tests/e2e/webgl2-framework.spec.ts` | PASS | `L18-WEBGL2`: 69/69 Vitest passed + 3/3 Playwright Chromium E2E passed (incl. real GLSL 300 es transform-feedback & readback), 69 `it.todo` |
+| 2026-12-22 | `24ac4cf3` | ENV-NODE-ORACLE + Chromium | `tests/gpu/gpu-requirements.test.ts`, `tests/e2e/webgl2-framework.spec.ts`, `tests/e2e/knn-base-shaders.spec.ts` | PASS | `L18-WEBGL2` + `cone-length-knn-base` shader parity: 69/69 Vitest + 4/4 Playwright Chromium E2E passed, 69 `it.todo` |
+| 2026-12-22 | pending approval | ENV-NODE-ORACLE + Chromium | `tests/generators/speed-alpha-table.test.ts`, `edge-atlas.test.ts`, `tpays.test.ts`, `tests/e2e/tpays-shaders.spec.ts` | PASS | `L10-ANNUAL-TABLES`: 73/73 Vitest + 5/5 Playwright Chromium E2E passed (incl. `border-raycast-tpays` WGSL/GLSL parity), 69 `it.todo` |

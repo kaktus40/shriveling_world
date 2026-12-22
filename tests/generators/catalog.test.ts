@@ -45,4 +45,41 @@ describe("REQ-GEN-004..006 & REQ-GEN-024: generator folder catalog & DAG", () =>
     expect(orch.profile).toBe("webgpu");
     await orch.dispose();
   });
+
+  it("discovers, validates, and initializes L10-ANNUAL-TABLES generator folders in DAG order", async () => {
+    const mockDevice = {
+      createShaderModule: () => ({}),
+      createBindGroupLayout: () => ({}),
+      createPipelineLayout: () => ({}),
+      createComputePipeline: () => ({
+        getBindGroupLayout: () => ({}),
+      }),
+      createBindGroup: () => ({}),
+    } as unknown as GPUDevice;
+    const core = createShrivelingCore({ webgpuDevice: mockDevice });
+    const orch = await core.createOrchestrator({
+      sceneContext: { renderer: "babylon", scene: {} },
+      profile: "webgpu",
+      mode: "test",
+      generators: [
+        "border-raycast-tpays",
+        "edge-transport-atlas",
+        "static-city-matrices",
+        "city-contour-index",
+        "contour-nvectors",
+      ],
+    });
+
+    expect(orch.profile).toBe("webgpu");
+    await orch.dispose();
+
+    const speedOrch = await core.createOrchestrator({
+      sceneContext: { renderer: "babylon", scene: {} },
+      profile: "webgpu",
+      mode: "test",
+      generators: ["speed-alpha-table"],
+    });
+    expect(speedOrch.profile).toBe("webgpu");
+    await speedOrch.dispose();
+  });
 });

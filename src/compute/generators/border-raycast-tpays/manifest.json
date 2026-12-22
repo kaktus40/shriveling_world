@@ -1,0 +1,111 @@
+{
+  "id": "border-raycast-tpays",
+  "version": "1.0.0",
+  "kind": "gpu",
+  "ownerModule": "src/compute/generators/border-raycast-tpays/index.ts",
+  "inputs": [
+    {
+      "name": "cityNedToEcef",
+      "type": "Float64Array",
+      "scope": "dataset",
+      "lifetime": "persistent",
+      "location": "shared",
+      "optional": false,
+      "publish": false
+    },
+    {
+      "name": "cityContourIndex",
+      "type": "Int32Array",
+      "scope": "dataset",
+      "lifetime": "persistent",
+      "location": "shared",
+      "optional": false,
+      "publish": false
+    },
+    {
+      "name": "contourNVectors",
+      "type": "ContourNVectorsResult",
+      "scope": "dataset",
+      "lifetime": "persistent",
+      "location": "cpu",
+      "optional": false,
+      "publish": false
+    }
+  ],
+  "outputs": [
+    {
+      "name": "tPaysRadians",
+      "type": "Float32Array",
+      "scope": "dataset",
+      "lifetime": "persistent",
+      "location": "gpu",
+      "optional": false,
+      "publish": false
+    }
+  ],
+  "dependencies": [
+    "static-city-matrices",
+    "city-contour-index",
+    "contour-nvectors"
+  ],
+  "bindings": [
+    {
+      "name": "cityNedToEcef",
+      "access": "read",
+      "format": "mat4x4<f32>",
+      "location": "gpu",
+      "bindingIndex": 0
+    },
+    {
+      "name": "cityContourIndex",
+      "access": "read",
+      "format": "i32",
+      "location": "gpu",
+      "bindingIndex": 1
+    },
+    {
+      "name": "contourPoints",
+      "access": "read",
+      "format": "vec4<f32>",
+      "location": "gpu",
+      "bindingIndex": 2
+    },
+    {
+      "name": "contourMeta",
+      "access": "read",
+      "format": "u32",
+      "location": "gpu",
+      "bindingIndex": 3
+    },
+    {
+      "name": "tPaysRadians",
+      "access": "write",
+      "format": "f32",
+      "location": "gpu",
+      "bindingIndex": 4
+    }
+  ],
+  "scopes": ["dataset"],
+  "sizePolicy": {
+    "mode": "fixedMax",
+    "owner": "gpuFramework",
+    "maxElementsFormula": "cityCount * 360"
+  },
+  "numeric": {
+    "units": "radians",
+    "precision": "f32",
+    "tolerance": 1e-5
+  },
+  "triggers": ["dataset", "maxSegmentRad"],
+  "validation": [
+    {
+      "kind": "range",
+      "target": "tPaysRadians",
+      "description": "tPaysRadians in [0, pi] or +Infinity"
+    }
+  ],
+  "debug": {
+    "readbackSupported": true,
+    "timingLabel": "border-raycast-tpays"
+  }
+}

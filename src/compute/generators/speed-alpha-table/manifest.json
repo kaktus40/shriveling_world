@@ -1,0 +1,67 @@
+{
+  "id": "speed-alpha-table",
+  "version": "1.0.0",
+  "kind": "cpu",
+  "ownerModule": "src/compute/generators/speed-alpha-table/index.ts",
+  "inputs": [
+    {
+      "name": "preparedData",
+      "type": "PreparedDataset",
+      "scope": "dataset",
+      "lifetime": "persistent",
+      "location": "cpu",
+      "optional": false,
+      "publish": false
+    }
+  ],
+  "outputs": [
+    {
+      "name": "annualGlobals",
+      "type": "Float32Array",
+      "scope": "dataset",
+      "lifetime": "persistent",
+      "location": "shared",
+      "optional": false,
+      "publish": false
+    },
+    {
+      "name": "modeSpeedMps",
+      "type": "Float32Array",
+      "scope": "dataset",
+      "lifetime": "persistent",
+      "location": "shared",
+      "optional": false,
+      "publish": false
+    },
+    {
+      "name": "modeAlpha",
+      "type": "Float32Array",
+      "scope": "dataset",
+      "lifetime": "persistent",
+      "location": "shared",
+      "optional": false,
+      "publish": false
+    }
+  ],
+  "dependencies": [],
+  "bindings": [],
+  "scopes": ["dataset"],
+  "sizePolicy": {
+    "mode": "fixedMax",
+    "owner": "orchestrator",
+    "maxElementsFormula": "yearCount * modeCount"
+  },
+  "numeric": {
+    "units": "meters_per_second, radians",
+    "precision": "f32",
+    "tolerance": 1e-6
+  },
+  "triggers": ["dataset"],
+  "validation": [
+    {
+      "kind": "custom",
+      "target": "modeAlpha",
+      "description": "modeAlpha finite or negative sentinel (-1)"
+    }
+  ]
+}
