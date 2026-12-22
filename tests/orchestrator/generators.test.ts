@@ -24,24 +24,6 @@ describe("generators.test (L1 RED scaffold)", () => {
     );
   });
 
-  describe("REQ-GEN-010", () => {
-    it.todo(
-      "T-REQ-GEN-010-U01 speed-alpha-table computes yearly speeds and alphas",
-    );
-  });
-
-  describe("REQ-GEN-011", () => {
-    it.todo(
-      "T-REQ-GEN-011-U01 edge-transport-atlas builds compact static edge atlas",
-    );
-  });
-
-  describe("REQ-GEN-012", () => {
-    it.todo(
-      "T-REQ-GEN-012-U01 border-raycast-tpays computes nearest valid azimuth intersections",
-    );
-  });
-
   describe("REQ-GEN-013", () => {
     it.todo(
       "T-REQ-GEN-013-U01 cone-topology builds shared cone index/UV layout",

@@ -17,13 +17,15 @@ rendering adapters, and WebGPU/WebGL2 are compute profiles.
   progress, transferable buffers, pending-request timeout, no partial
   publication, non-cancellable load/replace), L8 static geometry generators
   (`src/geometry/`, `src/compute/`: `contour-nvectors`, `city-contour-index`,
-  `country-tessellation` with manifests and catalogue), and L9 static city
+  `country-tessellation` with manifests and catalogue), L9 static city
   matrices + KNN base (`static-city-matrices`, `cone-length-knn-base` with
-  spiral pool and `coneLengthMeters`) are implemented with 115 passing Vitest
-  tests and 46 REQ-traceable `it.todo` placeholders. One Playwright E2E test
-  covers dataset load through the browser module Worker and checks phase
-  progress and transferred prepared arrays.
-- Later scientific generators (L10+), GPU backends, scene adapters, and UI are
+  spiral pool and `coneLengthMeters`), and L10 annual tables + edge atlas +
+  border raycast (`speed-alpha-table`, `edge-transport-atlas`,
+  `border-raycast-tpays`) are implemented with 124 passing Vitest tests and 43
+  REQ-traceable `it.todo` placeholders. One Playwright E2E test covers dataset
+  load through the browser module Worker and checks phase progress and
+  transferred prepared arrays.
+- Later scientific generators (L11+), GPU backends, scene adapters, and UI are
   not yet implemented.
 
 ## Canonical documentation

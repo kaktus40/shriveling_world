@@ -120,6 +120,24 @@ flowchart LR
   typed-array tables, pair metrics are computed inline without per-pair objects,
   and bounded per-sector max-heaps are used only when sectors can overflow
   (`maxSectors * neighborLimit < cityCount - 1`).
+- L10 annual tables, edge atlas, and border raycast
+  (`src/compute/matrix-cities.ts`,
+  `src/compute/generators/speed-alpha-table.ts`,
+  `src/compute/generators/edge-transport-atlas.ts`,
+  `src/compute/generators/border-raycast-tpays.ts`): `speed-alpha-table`
+  evaluates yearly speeds over an inclusive year span, clamps active
+  terrestrial modes slower than Road, writes year-major `modeSpeedMps` /
+  `modeAlpha` (`INACTIVE_ALPHA = -1` for inactive modes), and emits annual
+  globals (`vmaxMps`, `roadModeIndex`, `roadAlpha` with `pi/2` fallback,
+  `terrestrialMinAlpha`, `clampedCounts`); `yearSpanFromPrepared` derives the
+  span. `edge-transport-atlas` validates references/year bounds, sorts by
+  `(origin, destination, mode, sourceOrder)`, packs years (low16/high16), and
+  emits typed azimuth/theta/azimuthBits tables plus per-city `offsets`/`counts`.
+  `border-raycast-tpays` precomputes flat contour edge tables, intersects each
+  city/azimuth great-circle ray plane with contour edges, keeps the nearest
+  valid forward-side intersection in radians, and returns `+Infinity` when none
+  exists (optional `cityContourIndex` restricts each city to one contour).
+  Matrices are read through the shared `readMatrixCities` helper used by KNN.
 - Dataset loading is not cancellable; failures produce explicit error states
   with no silent partial publication. `dispose()` records scene-cleanup
   failures as `RUNTIME_FAILURE` without throwing.

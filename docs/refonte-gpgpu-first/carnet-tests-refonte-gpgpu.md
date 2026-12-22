@@ -144,9 +144,9 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 | REQ-GEN-008 | cone-length-knn-base | T-REQ-GEN-008-U01 | U | CPU/TS oracle | Exhaustive scan, spiral KNN, `coneLengthMeters` | exact order / 1e-6 rad | PASS (L9) |
 | REQ-GEN-008 | cone-length-knn-base | T-REQ-GEN-008-I01 | I | WebGPU/WebGL2 vs oracle | Parity of pool + length | exact order / angle tol. | NOT RUN |
 | REQ-GEN-009 | knn-topology-regroup | T-REQ-GEN-009-U01 | U | CPU/TS | Factor-of-36 regroup, spiral preserved | exact | NOT RUN |
-| REQ-GEN-010 | speed-alpha-table | T-REQ-GEN-010-U01 | U | CPU/TS | Yearly speeds, alpha, inactive sentinels | 1e-6 | NOT RUN |
-| REQ-GEN-011 | edge-transport-atlas | T-REQ-GEN-011-U01 | U | CPU/TS | Compact edge/year/mode atlas | exact | NOT RUN |
-| REQ-GEN-012 | border-raycast-tpays | T-REQ-GEN-012-U01 | U | CPU/TS oracle | `tPays` + infinity, azimuth side validity | 1e-6 rad | NOT RUN |
+| REQ-GEN-010 | speed-alpha-table | T-REQ-GEN-010-U01 | U | CPU/TS | Yearly speeds, alpha, inactive sentinels | 1e-6 | PASS (L10) |
+| REQ-GEN-011 | edge-transport-atlas | T-REQ-GEN-011-U01 | U | CPU/TS | Compact edge/year/mode atlas | exact | PASS (L10) |
+| REQ-GEN-012 | border-raycast-tpays | T-REQ-GEN-012-U01 | U | CPU/TS oracle | `tPays` + infinity, azimuth side validity | 1e-6 rad | PASS (L10) |
 | REQ-GEN-012 | border-raycast-tpays | T-REQ-GEN-012-I01 | I | WebGPU/WebGL2 vs oracle | Raycast parity | 1e-5 rad | NOT RUN |
 | REQ-GEN-013 | cone-topology | T-REQ-GEN-013-U01 | U | CPU/TS | Shared index/UV topology | exact | NOT RUN |
 | REQ-GEN-014 | raw-cones | T-REQ-GEN-014-U01 | U | CPU/TS oracle | Rim ECEF + alpha by ray | 1e-5 m / 1e-6 rad | NOT RUN |
@@ -193,3 +193,4 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 |---|---|---|---|---|---|
 | 2026-12-22 | ee82917d (L8) | NODE-ORACLE + Chromium E2E | T-REQ-GEN-004/005/006-Uxx, T-REQ-DATA-003-U09, T-REQ-DATA-009-I04, dataset-load E2E | PASS | L8 geometry generators (`contour-nvectors`, `city-contour-index`, `country-tessellation`) + L7 follow-up optimizations (duplicate speed-year validation diagnostic, safe dispose on scene-clear failure, smoke hook/E2E phase + transferred-array checks); 107 Vitest tests pass (48 REQ placeholders pending), 1 Playwright E2E pass |
 | 2026-12-22 | TBD (L9 worktree) | NODE-ORACLE + Chromium E2E | T-REQ-GEN-007/008-Uxx, catalog DAG, dataset-load E2E | PASS | L9 `static-city-matrices` and `cone-length-knn-base` (exhaustive streamed pair scan, spiral pool, `azimuthBits`, `coneLengthMeters`); optimization pass: flat typed matrix tables, inline pair metrics, conditional bounded sector heaps, inline quantization, edge-branch tests (synthetic 1024-city benchmark best ~91.1 ms -> ~79.8 ms); 115 Vitest tests pass (46 REQ placeholders pending), 1 Playwright E2E pass |
+| 2026-12-22 | TBD (L10 worktree) | NODE-ORACLE + Chromium E2E | T-REQ-GEN-010/011/012-Uxx, catalog DAG, dataset-load E2E | PASS | L10 `speed-alpha-table` (year-major speeds/alphas, Road clamp, inactive sentinel, `INACTIVE_ALPHA=-1`, `yearSpanFromPrepared`), `edge-transport-atlas` (sorted records, packed years, uint32 azimuth bits, city ranges), `border-raycast-tpays` (precomputed contour edge table, nearest valid forward-side intersection in radians, `+Infinity` fallback, optional city contour restriction); 124 Vitest tests pass (43 REQ placeholders pending), 1 Playwright E2E pass |

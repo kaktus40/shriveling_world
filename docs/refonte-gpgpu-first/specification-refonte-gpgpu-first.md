@@ -321,6 +321,13 @@ Raw CSV text is released after successful preparation unless explicitly retained
 - `static-city-matrices` (REQ-GEN-007): for each city in `[lonRad, latRad]` order, builds a column-major NED->ECEF `mat4` (`Float64Array` stride 16) with columns `[N, E, D, summit]`, where `N`, `E`, `D` are the local unit axes (`north x east = down`) and `summit = R * u` (`R = earthRadius`).
 - `cone-length-knn-base` (REQ-GEN-008): exhaustively streams city pairs per origin (no persistent dense pairwise table), computes `theta = acos(clamp(dot))`, local-NED azimuth, and uint32 `azimuthBits`; keeps sector candidates ordered by `(distanceRadians, azimuthBits, destinationCityIndex)`; selects a compact fixed-stride `cityCount * neighborLimit` pool in spiral order (one candidate per sector per depth layer); emits `coneLengthMeters = R * min(0.99, 2 * maxPairDistanceRadians)`. `neighborLimit` defaults to and is capped at `min(cityCount - 1, 100)`.
 
+### 5.8 Annual tables, edge atlas, and border raycast (L10)
+
+- `speed-alpha-table` (REQ-GEN-010): evaluates yearly mode speeds over an inclusive year span, clamps active terrestrial modes slower than Road to Road speed, emits year-major `modeSpeedMps` and `modeAlpha` (`atan(sqrt((Vmax/V)^2 - 1))`; inactive sentinel `-1`), and annual globals (`Vmax`, `roadModeIndex`, `roadAlpha` with `pi/2` fallback, `terrestrialMinAlpha`, `clampedCounts`). `yearSpanFromPrepared` derives the span from prepared speed/network bounds and `lastYear`.
+- `edge-transport-atlas` (REQ-GEN-011): validates edge references and 16-bit year bounds, sorts records by `(origin, destination, mode, sourceOrder)`, and stores compact typed arrays for destination, dense mode index, canonical uint32 `azimuthBits`, radians azimuth/theta, packed years (low16 begin, high16 end), pair table index, and per-origin ranges (`offsets`, `counts`).
+- `border-raycast-tpays` (REQ-GEN-012): precomputes contour edges into flat tables and, for each city/azimuth sample, intersects the great-circle ray plane with edges, keeps the nearest valid forward-side intersection as an angle in radians, and returns `+Infinity` when no valid hit exists. Optional per-city contour restriction is supported; output is city-major `cityCount * azimuthSampleCount`.
+- City NED->ECEF matrices are validated through the shared flat reader `src/compute/matrix-cities.ts`; manifests and deterministic catalogue live in `src/compute/`.
+
 ## 6. Runtime architecture and orchestration
 
 ### 6.1 Orchestrator role
