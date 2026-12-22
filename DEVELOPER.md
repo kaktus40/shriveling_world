@@ -1,6 +1,6 @@
 # Developer guide
 
-## Status (`L4-CSV` complete)
+## Status (`L5-VALIDATION` complete)
 
 The repository is restarting on the generator package architecture:
 
@@ -8,7 +8,8 @@ The repository is restarting on the generator package architecture:
 - **`L2-CORE-SESSION` (complete)**: `src/core/orchestrator/` implements `createShrivelingCore`, `manifest.json` folder discovery, bidirectional DAG validation, `ResourceRegistry`, `gpuFramework` binding reservation, and `CoreOrchestrator` (`init` in DAG order, reverse `dispose` on failure or teardown), verified by `tests/orchestrator/*.test.ts`.
 - **`L3-REPLAY` (complete)**: `src/core/orchestrator/replay.ts` implements `computeDirtySubgraph`, `executeReplaySubgraph` (staged atomic publication with rollback on error), and `ReplayScheduler` (10-frame coalescing + single in-flight GPU replay gate), wired into `CoreOrchestrator` with view-only isolation (`tests/orchestrator/replay.test.ts`).
 - **`L4-CSV` (complete)**: `src/core/data/csv-parser.ts` implements Papa Parse ingestion, delimiter/dialect detection (`DATASET_AMBIGUOUS_DIALECT` + explicit override), ragged-row/header diagnostics (`file`, `line`, `column`, `value`), and dataset CSV classification (`cities` with optional `radius`, `transportModes`, `transportModeSpeeds`, `transportNetwork`, and `cityCode` enrichments), verified on `datasets/19` in `tests/data/csv-parse.test.ts`.
-- Next lot: `L5-VALIDATION` (strict structural/referential validation, `cityCode` uniqueness, network/speed/enrichment reference checks).
+- **`L5-VALIDATION` (complete)**: `src/core/data/validation.ts` enforces strict int32 `cityCode` uniqueness, coordinate/speed bounds, unique case-insensitive terrestrial `road` mode, duplicate speed-year rejection, and referential integrity across network, speeds, and enrichments (`tests/data/validation.test.ts`).
+- Next lot: `L6-PREPARED` (deterministic compact `preparedData`, yearly speed equation, enrichment CSR index, raw CSV text release).
 
 ### `src/core/orchestrator/` (zero-prerequisite overview)
 
@@ -66,6 +67,7 @@ belongs at the adapter boundary, never inside domain generators.
 ### `src/core/data/` (zero-prerequisite overview)
 
 1. [`src/core/data/csv-parser.ts`](src/core/data/csv-parser.ts): `parseCsvText()` strips UTF-8 BOM, samples the first 10 non-empty lines in `O(1)` memory to detect delimiters (throwing `DATASET_AMBIGUOUS_DIALECT` when multiple delimiters produce consistent multi-column rows unless `CsvDialectOverride` is given), parses via Papa Parse, and rejects ragged rows with exact `file`, `line`, `column`, and `value` diagnostics. `classifyDatasetCsvs()` routes required domain CSVs (`cities`, `transportModes`, `transportModeSpeeds`, `transportNetwork`) and optional `cityCode`-indexed enrichment CSVs.
+2. [`src/core/data/validation.ts`](src/core/data/validation.ts): `validateDataset()` validates every cell without silent coercion (`parseStrictInt32` for IDs/years, `[-90, 90]` / `[-180, 180]` coordinates, `speedKPH > 0`, unique terrestrial `road`, no duplicate `(mode, year)` speeds or enrichment keys, and valid city/mode references).
 
 ## Generator package rules (normative)
 
