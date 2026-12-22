@@ -187,7 +187,7 @@ For each city ray, intersections with selected neighboring cones are evaluated a
 Two generator implementations are maintained for this stage:
 
 - `cone-intersections-exhaustive` (reference): exhaustive face/ray evaluation.
-- `cone-intersections-o7` (optimized): direct local-azimuth face addressing, testing addressed face and adjacent faces.
+- `cone-intersections-o7` (optimized): exact 2D horizontal-disk (`r_2d <= L`) `[tEnter, tExit]` azimuth-arc culling in neighbor local NED (`cross2d`-oriented), guaranteeing exact parity with exhaustive even when `alpha` varies strongly around a cone (`0..89.8 deg`).
 
 Both generators must share the same manifest contract and produce equivalent outputs within documented tolerances. The exhaustive generator remains available for parity tests and benchmarks.
 

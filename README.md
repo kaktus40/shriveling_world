@@ -11,8 +11,8 @@ rendering adapters, and WebGPU/WebGL2 are compute profiles.
 - Specifications and test notebooks are aligned on the generator package
   architecture (`manifest.json` + uniform `index.ts` entry point + shaders for
   GPU/hybrid kinds, `gpuFramework`, and split geometry/projection stages).
-- **`L1-CONTRACTS` through `L12-CONE-EXHAUSTIVE` + `L17-WEBGPU` + `L18-WEBGL2` are complete**: `src/contracts/` (100% coverage), `src/core/orchestrator/`, `src/core/data/`, `src/workers/`, `src/geometry/`, `src/compute/gpuFramework/` (`webgpu` + `webgl2`), and the generator folders through `cone-intersections-exhaustive/` are in place.
-- Next lot: `L13-CONE-O7`.
+- **`L1-CONTRACTS` through `L13-CONE-O7` + `L17-WEBGPU` + `L18-WEBGL2` are complete**: `src/contracts/` (100% coverage), `src/core/orchestrator/`, `src/core/data/`, `src/workers/`, `src/geometry/`, `src/compute/gpuFramework/` (`webgpu` + `webgl2`), and the generator folders through `cone-intersections-o7/` are in place.
+- Next lot: `L14-CONE-PARITY-BENCH`.
 
 ## Canonical documentation
 

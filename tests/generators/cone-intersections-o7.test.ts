@@ -1,0 +1,181 @@
+/**
+ * @module tests/generators/cone-intersections-o7.test
+ * RED/GREEN tests for REQ-GEN-016 (`cone-intersections-o7`):
+ * direct face addressing `floor(phi * N / (2*pi))` + 2 adjacent faces
+ * matching `cone-intersections-exhaustive` within tolerance, including wrap-around.
+ */
+
+import { describe, expect, it } from "vitest";
+import { computeConeIntersectionsExhaustive } from "../../src/compute/generators/cone-intersections-exhaustive/generator.js";
+import { computeConeIntersectionsO7 } from "../../src/compute/generators/cone-intersections-o7/generator.js";
+import { buildEdgeTransportAtlas } from "../../src/compute/generators/edge-transport-atlas/generator.js";
+import { computeRawCones } from "../../src/compute/generators/raw-cones/generator.js";
+import { computeSpeedAlphaTable } from "../../src/compute/generators/speed-alpha-table/generator.js";
+import {
+  buildStaticCityMatrices,
+  EARTH_RADIUS_METERS,
+} from "../../src/compute/generators/static-city-matrices/generator.js";
+
+describe("REQ-GEN-016: cone-intersections-o7", () => {
+  it("matches cone-intersections-exhaustive across multi-city wrap-around and k=0", () => {
+    const degToRad = Math.PI / 180;
+    // 3 cities: (0,0), (0, 1°N), (1°E, 0)
+    const matrices = buildStaticCityMatrices(
+      new Float32Array([0, 0, 0, 1 * degToRad, 1 * degToRad, 0]),
+      EARTH_RADIUS_METERS,
+    );
+    const raw = computeRawCones({
+      cityCount: 3,
+      cityNedToEcef: matrices,
+      annualGlobals: new Float32Array([20, 10, 0.5, 0]),
+      modeAlpha: new Float32Array([0.5]),
+      modeCount: 1,
+      yearIndex: 0,
+      year: 1950,
+      edgeRangesByCity: new Uint32Array([0, 0, 0, 0, 0, 0]),
+      terrestrialModeDenseIndexes: new Uint32Array(0),
+      terrestrialYearBegin: new Int32Array(0),
+      terrestrialYearEnd: new Int32Array(0),
+      terrestrialAzimuthRadians: new Float32Array(0),
+      coneLengthMeters: 300_000,
+      attenuationRadians: 0.5,
+      azimuthSampleCount: 24,
+    });
+
+    const knnSelectedBySector = new Int32Array([
+      1,
+      2, // city 0
+      0,
+      2, // city 1
+      0,
+      1, // city 2
+    ]);
+
+    const ref = computeConeIntersectionsExhaustive({
+      cityCount: 3,
+      cityNedToEcef: matrices,
+      rawConeRimEcef: raw.rawConeRimEcef,
+      knnSelectedBySector,
+      neighborLimit: 2,
+      kSelectedNeighbor: 2,
+      azimuthSampleCount: 24,
+    });
+
+    const o7 = computeConeIntersectionsO7({
+      cityCount: 3,
+      cityNedToEcef: matrices,
+      rawConeRimEcef: raw.rawConeRimEcef,
+      knnSelectedBySector,
+      neighborLimit: 2,
+      kSelectedNeighbor: 2,
+      azimuthSampleCount: 24,
+    });
+
+    expect(o7.tConesMeters.length).toBe(ref.tConesMeters.length);
+    for (let i = 0; i < ref.tConesMeters.length; i += 1) {
+      if (Number.isFinite(ref.tConesMeters[i])) {
+        expect(o7.tConesMeters[i]).toBeCloseTo(ref.tConesMeters[i], 1);
+      } else {
+        expect(o7.tConesMeters[i]).toBe(Number.POSITIVE_INFINITY);
+      }
+    }
+
+    const o7ZeroK = computeConeIntersectionsO7({
+      cityCount: 3,
+      cityNedToEcef: matrices,
+      rawConeRimEcef: raw.rawConeRimEcef,
+      knnSelectedBySector,
+      neighborLimit: 2,
+      kSelectedNeighbor: 0,
+      azimuthSampleCount: 24,
+    });
+    expect(o7ZeroK.tConesMeters[0]).toBe(Number.POSITIVE_INFINITY);
+  });
+
+  it("maintains exact parity with exhaustive on strongly irregular alpha cones (0..1.266 rad)", () => {
+    const degToRad = Math.PI / 180;
+    const matrices = buildStaticCityMatrices(
+      new Float32Array([0, 0, 0, 1.5 * degToRad, 1.5 * degToRad, 0]),
+      EARTH_RADIUS_METERS,
+    );
+    const speedTable = computeSpeedAlphaTable({
+      firstYear: 2000,
+      lastYear: 2000,
+      roadModeDenseIndex: 0,
+      modes: [
+        { code: 1, terrestrial: true },
+        { code: 2, terrestrial: true },
+      ],
+      speedSeries: [
+        { modeDenseIndex: 0, points: [{ year: 2000, speedKph: 108 }] },
+        { modeDenseIndex: 1, points: [{ year: 2000, speedKph: 360 }] },
+      ],
+    });
+    const atlas = buildEdgeTransportAtlas({
+      cityCount: 3,
+      cityNedToEcef: matrices,
+      modeTerrestrial: new Uint8Array([1, 1]),
+      edges: [
+        {
+          originIndex: 0,
+          destIndex: 1,
+          modeDenseIndex: 1,
+          eYearBegin: 1950,
+          eYearEnd: 2050,
+        },
+        {
+          originIndex: 1,
+          destIndex: 2,
+          modeDenseIndex: 1,
+          eYearBegin: 1950,
+          eYearEnd: 2050,
+        },
+      ],
+    });
+    const raw = computeRawCones({
+      cityCount: 3,
+      cityNedToEcef: matrices,
+      annualGlobals: speedTable.annualGlobals,
+      modeAlpha: speedTable.modeAlpha,
+      modeCount: speedTable.modeCount,
+      yearIndex: 0,
+      year: 2000,
+      edgeRangesByCity: atlas.edgeRangesByCity,
+      terrestrialModeDenseIndexes: atlas.terrestrialModeDenseIndexes,
+      terrestrialYearBegin: atlas.terrestrialYearBegin,
+      terrestrialYearEnd: atlas.terrestrialYearEnd,
+      terrestrialAzimuthRadians: atlas.terrestrialAzimuthRadians,
+      coneLengthMeters: 500_000,
+      attenuationRadians: Math.PI / 9,
+      azimuthSampleCount: 36,
+    });
+
+    const knn = new Int32Array([1, 2, 0, 2, 0, 1]);
+    const ref = computeConeIntersectionsExhaustive({
+      cityCount: 3,
+      cityNedToEcef: matrices,
+      rawConeRimEcef: raw.rawConeRimEcef,
+      knnSelectedBySector: knn,
+      neighborLimit: 2,
+      kSelectedNeighbor: 2,
+      azimuthSampleCount: 36,
+    });
+    const o7 = computeConeIntersectionsO7({
+      cityCount: 3,
+      cityNedToEcef: matrices,
+      rawConeRimEcef: raw.rawConeRimEcef,
+      knnSelectedBySector: knn,
+      neighborLimit: 2,
+      kSelectedNeighbor: 2,
+      azimuthSampleCount: 36,
+    });
+
+    for (let i = 0; i < ref.tConesMeters.length; i += 1) {
+      if (Number.isFinite(ref.tConesMeters[i])) {
+        expect(o7.tConesMeters[i]).toBeCloseTo(ref.tConesMeters[i], 1);
+      } else {
+        expect(o7.tConesMeters[i]).toBe(Number.POSITIVE_INFINITY);
+      }
+    }
+  });
+});

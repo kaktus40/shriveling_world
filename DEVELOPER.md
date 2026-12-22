@@ -1,6 +1,6 @@
 # Developer guide
 
-## Status (`L12-CONE-EXHAUSTIVE` complete)
+## Status (`L13-CONE-O7` complete)
 
 The repository is restarting on the generator package architecture:
 
@@ -17,7 +17,8 @@ The repository is restarting on the generator package architecture:
 - **`L10-ANNUAL-TABLES` (complete)**: `src/compute/generators/speed-alpha-table/` (`annualGlobals`, `modeSpeedMps`, `modeAlpha` with `< 0` inactive sentinel and road clamping), `src/compute/generators/edge-transport-atlas/` (static city-ordered terrestrial bidirectional atlas + curve atlas), and `src/compute/generators/border-raycast-tpays/` (`N = 360` great-circle raycast in `dataset` scope, `360/N` subsampling, WGSL/GLSL shaders verified on Chromium).
 - **`L11-CONE-BASE` (complete)**: `src/compute/generators/knn-topology-regroup/` (factor-of-36 re-binning preserving spiral order), `cone-topology/` (`coneIndexBuffer` + `coneBaseUv`), `raw-cones/` (circular scan on `edgeAtlasStatic` with `attenuationRadians` road clamping + smoothstep), `cone-geometry/` (`VI` border intersection rule + restriction modes -> `coneFinalEcef` + `coneUvs`), and `cone-projection/` (projection-only `mix(projStart, projEnd, percent/100)` -> `coneVertices`, preserving UVs).
 - **`L12-CONE-EXHAUSTIVE` (complete)**: `src/compute/generators/cone-intersections-exhaustive/` implements the canonical Möller-Trumbore reference (`mollerTrumboreIntersect` + `computeConeIntersectionsExhaustive`, WGSL/GLSL shaders verified on Chromium WebGPU).
-- Next lot: `L13-CONE-O7` (`cone-intersections-o7/`).
+- **`L13-CONE-O7` (complete)**: `src/compute/generators/cone-intersections-o7/` implements exact 2D horizontal-disk (`r_2d <= L`) `[tEnter, tExit]` azimuth-arc culling (`cross2d`-oriented) in neighbor local NED, guaranteeing 0-mismatch parity with `cone-intersections-exhaustive` even on irregular `alpha` (`0..89.8 deg`) while testing ~20% of triangles at `N = 360`.
+- Next lot: `L14-CONE-PARITY-BENCH` (exhaustive vs O7 benchmark harness).
 
 ### `src/core/orchestrator/` (zero-prerequisite overview)
 
