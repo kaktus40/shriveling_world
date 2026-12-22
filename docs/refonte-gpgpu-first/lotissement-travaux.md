@@ -79,7 +79,7 @@ Every generator lot below creates one folder per generator under
 ## Phase 7 — UI / queryer / E2E
 
 - [x] L21-UI-SHELL — Vue UI (dataset/profile selection, phases, diagnostics, model/scene controls).
-- [ ] L22-QUERY — Query worker (250 ms debounce, latest request wins), search/filters/inspection.
+- [x] L22-QUERY — Query worker (250 ms debounce, latest request wins), search/filters/inspection.
 - [ ] L23-E2E — Playwright functional parity scenarios (load, year, projection, selection, dataset replacement, errors).
 
 ## Phase 8 — Final validation

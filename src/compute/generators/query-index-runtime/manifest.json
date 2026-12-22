@@ -1,0 +1,57 @@
+{
+  "id": "query-index-runtime",
+  "version": "1.0.0",
+  "kind": "cpu",
+  "ownerModule": "src/compute/generators/query-index-runtime/index.ts",
+  "inputs": [
+    {
+      "name": "preparedData",
+      "type": "PreparedDataset",
+      "scope": "dataset",
+      "lifetime": "persistent",
+      "location": "cpu",
+      "optional": false,
+      "publish": false
+    },
+    {
+      "name": "enrichmentIndex",
+      "type": "EnrichmentIndex",
+      "scope": "dataset",
+      "lifetime": "persistent",
+      "location": "cpu",
+      "optional": false,
+      "publish": false
+    }
+  ],
+  "outputs": [
+    {
+      "name": "queryIndex",
+      "type": "QueryIndexRuntime",
+      "scope": "on-demand",
+      "lifetime": "persistent",
+      "location": "cpu",
+      "optional": false,
+      "publish": true
+    }
+  ],
+  "dependencies": [],
+  "bindings": [],
+  "scopes": ["on-demand"],
+  "sizePolicy": {
+    "mode": "dynamic",
+    "owner": "orchestrator"
+  },
+  "numeric": {
+    "units": "count",
+    "precision": "i32",
+    "tolerance": 0
+  },
+  "triggers": ["dataset", "year"],
+  "validation": [
+    {
+      "kind": "custom",
+      "target": "queryIndex",
+      "description": "deterministic filtering and inspection without stale results"
+    }
+  ]
+}

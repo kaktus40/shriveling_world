@@ -3,12 +3,14 @@
  * Atomic REQ tests for REQ-UI-001..007 (`L21-UI-SHELL` + `L22-QUERY`).
  */
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   createUiShellStore,
   groupCsvDiagnostics,
   VALID_CONE_SECTOR_COUNTS,
 } from "../../src/ui/shell-state.js";
+import { createQueryController } from "../../src/workers/query-client.js";
+import { createQueryWorkerHandler } from "../../src/workers/query-worker.js";
 
 describe("REQ-UI-001", () => {
   it("provides explicit dataset and profile selection with explicit load action", () => {
@@ -160,7 +162,37 @@ describe("REQ-UI-006", () => {
 });
 
 describe("REQ-UI-007", () => {
-  it.todo(
-    "supports asynchronous debounced search and typed filters without stale results",
-  );
+  it("supports asynchronous debounced search and typed filters without stale results", async () => {
+    vi.useFakeTimers();
+    const handler = createQueryWorkerHandler();
+    handler.handleMessage({
+      type: "index",
+      payload: {
+        cityCodes: new Int32Array([10, 20]),
+        cityNames: ["Paris", "Berlin"],
+        countryCodes: ["FR", "DE"],
+        edgeCount: 0,
+        edgeSrcIndexes: new Uint32Array(0),
+        edgeDstIndexes: new Uint32Array(0),
+        edgeYearBegin: new Int32Array(0),
+        edgeYearEnd: new Int32Array(0),
+        enrichmentIndex: { tables: [] },
+      },
+    });
+    const seen: number[][] = [];
+    const controller = createQueryController({
+      debounceMs: 250,
+      transport: {
+        postQuery: async (req) => handler.handleMessage(req),
+      },
+      onResults: (rows) => seen.push(rows.map((r) => r.cityCode)),
+    });
+    controller.search({ text: "pa", countryCode: "FR", year: 2000 });
+    vi.advanceTimersByTime(250);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(seen).toEqual([[10]]);
+    controller.dispose();
+    vi.useRealTimers();
+  });
 });

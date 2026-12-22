@@ -86,7 +86,7 @@ belongs at the adapter boundary, never inside domain generators.
 
 1. [`src/workers/dataset-worker.ts`](src/workers/dataset-worker.ts): `createDatasetWorkerHandler()` runs `validate` (`classify` -> `parse` -> `validate`) and `prepare` (`prepare` -> `enrichment`), emits per-phase progress, collects `Transferable` `ArrayBuffer`s (`collectDatasetTransferables()`), and clears pending raw CSV data on completion, `discard`, or inactivity timeout (`30 s` default).
 2. [`src/workers/dataset-client.ts`](src/workers/dataset-client.ts): `createDatasetController()` enforces non-cancellable loading (`RUNTIME_FAILURE` on concurrent requests), keeps the previous scene visible until `validate` succeeds, calls `onClearScene()` before `prepare`, and publishes atomically on success (leaving `published = null` and `status = "error"` on post-validation `prepare` failure).
-3. [`src/workers/dataset.worker.ts`](src/workers/dataset.worker.ts) & [`src/workers/smoke-hook.ts`](src/workers/smoke-hook.ts): browser module Worker entry point and `VITE_ENABLE_SMOKE_HOOK=true` E2E test hook.
+3. [`src/workers/dataset.worker.ts`](src/workers/dataset.worker.ts), [`src/workers/query.worker.ts`](src/workers/query.worker.ts), [`src/workers/query-client.ts`](src/workers/query-client.ts), & [`src/workers/smoke-hook.ts`](src/workers/smoke-hook.ts): browser module Workers (`dataset` + `query` with 250 ms debounce and latest-request-wins stale suppression) and `VITE_ENABLE_SMOKE_HOOK=true` E2E test hook.
 
 ### `src/geometry/` & `L8-GEO` generators (zero-prerequisite overview)
 

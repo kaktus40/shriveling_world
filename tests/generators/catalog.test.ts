@@ -239,4 +239,16 @@ describe("REQ-GEN-004..006 & REQ-GEN-024: generator folder catalog & DAG", () =>
     expect(orch.profile).toBe("webgpu");
     await orch.dispose();
   });
+
+  it("discovers, validates, and initializes query-index-runtime", async () => {
+    const core = createShrivelingCore();
+    const orch = await core.createOrchestrator({
+      sceneContext: { renderer: "three", scene: {} },
+      profile: "webgl2",
+      mode: "test",
+      generators: ["query-index-runtime"],
+    });
+    expect(orch.profile).toBe("webgl2");
+    await orch.dispose();
+  });
 });

@@ -108,7 +108,7 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 | REQ-ORCH-003 | U | T-REQ-ORCH-003-U01 | manifest fixtures | Named resources/bindings resolved by orchestrator | consistent handles | PASS |
 | REQ-ORCH-004 | U | T-REQ-ORCH-004-U02 | manifest fixtures | Minimal dirty subgraph replay in topological order | expected generator set | PASS |
 | REQ-ORCH-005 | U | T-REQ-ORCH-005-U02 | clock stub | 10-frame coalescing + single in-flight GPU replay gate (`onSubmittedWorkDone`/`fenceSync`), latest params win | 1 replay / burst, no overlap | PASS |
-| REQ-ORCH-006 | I | T-REQ-ORCH-006-I01 | DS-PARITY-20 | Query worker 250 ms debounce, stale suppression | 0 stale result | NOT RUN |
+| REQ-ORCH-006 | I | T-REQ-ORCH-006-I01 | DS-PARITY-20 | Query worker 250 ms debounce, stale suppression | 0 stale result | PASS |
 | REQ-ORCH-007 | U | T-REQ-ORCH-007-U02 | fake generators | Atomic publication; staging discarded on mid-replay failure | no partial state | PASS |
 | REQ-ORCH-008 | U | T-REQ-ORCH-008-U02 | fake generators | Only changed handles swapped; unchanged identity preserved | single publication | PASS |
 | REQ-ORCH-009 | U | T-REQ-ORCH-009-U02 | fake generators | View-only interactions trigger no scientific replay | 0 generator runs | PASS |
@@ -131,7 +131,7 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 | REQ-UI-004 | U + E | T-REQ-UI-004-E01 | DS-PARITY-20 | Year/projection/cone/curve/country/visibility controls | bounds/defaults | PASS |
 | REQ-UI-005 | U | T-REQ-UI-005-E01 | DS-PARITY-20 | Hover without camera move; click selects; explicit focus | exact behavior | PASS |
 | REQ-UI-006 | U | T-REQ-UI-006-E01 | DS-PARITY-20 | Selection persists across year/projection/view changes | refreshed inspection | PASS |
-| REQ-UI-007 | E | T-REQ-UI-007-E01 | DS-PARITY-20 | Async debounced search/filters, no stale result | latest wins | NOT RUN |
+| REQ-UI-007 | I + E | T-REQ-UI-007-E01 | DS-PARITY-20 | Async debounced search/filters, no stale result | latest wins | PASS |
 
 ## 7. Generator contract matrix (REQ-GEN)
 
@@ -164,7 +164,7 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 | REQ-GEN-020 | curve-topology | T-REQ-GEN-020-U01 | U | CPU/TS | Polyline/ribbon/tube topology + UVs + precomputed cubic Bernstein weights | exact | PASS |
 | REQ-GEN-021 | curve-geometry + curve-projection | T-REQ-GEN-021-U01 | U | CPU/TS oracle | Split stages: `curve-geometry` (compacted ECEF) and `curve-projection` (polyline/ribbon/tube + projection-only replay) | 1e-5 m | PASS |
 | REQ-GEN-022 | country-extrusion + country-projection | T-REQ-GEN-022-U01 | U + E2E | CPU/TS + WebGPU + WebGL2 | Split stages: `country-extrusion` and `country-projection` (projection-only replay) | 1.0 m (extrusion) / 1000.0 m (f32 trig at R_E) | PASS |
-| REQ-GEN-023 | query-index-runtime | T-REQ-GEN-023-I01 | I | CPU worker | Deterministic search/inspection, no stale | functional | NOT RUN |
+| REQ-GEN-023 | query-index-runtime | T-REQ-GEN-023-I01 | I + E2E | CPU worker | Deterministic search/inspection, no stale | functional | PASS |
 | REQ-GEN-024 | generator package layout | T-REQ-GEN-024-U01 | U | Node fixture folders | One manifest + uniform `index.ts` per folder, shaders inside folder for gpu/hybrid | exact layout/validation | PASS |
 
 ## 8. Benchmarks (targets)
@@ -215,4 +215,5 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 | 2026-12-22 | `ed86ff01` | ENV-NODE-ORACLE + Chromium | `tests/generators/countries.test.ts`, `catalog.test.ts`, `tests/e2e/country-shaders.spec.ts` | PASS | `L16-COUNTRIES`: 89/89 Vitest + 9/9 Playwright Chromium E2E passed (`country-extrusion` + `country-projection` WGSL/GLSL parity), 69 `it.todo` |
 | 2026-12-22 | `023b75d4` | ENV-NODE-ORACLE + Chromium | `tests/gpu/gpu-requirements.test.ts`, `tests/e2e/zero-copy.spec.ts` | PASS | `L19-ZERO-COPY`: 90/90 Vitest + 10/10 Playwright Chromium E2E passed (Babylon/Three WebGL2 shared-context zero-copy + WebGPU/cross-API fallback), 68 `it.todo` |
 | 2026-12-22 | `c7bbab72` | ENV-NODE-ORACLE + Chromium | `tests/scene/scene-adapters.test.ts`, `tests/e2e/scene-adapters.spec.ts` | PASS | `L20-SCENE-ADAPTERS`: 93/93 Vitest + 11/11 Playwright Chromium E2E passed (Babylon.js & Three.js adapters, ECEF->Y-up boundary, picking metadata), 68 `it.todo` |
-| 2026-12-22 | pending approval | ENV-NODE-ORACLE + Chromium | `tests/ui/ui-requirements.test.ts`, `tests/e2e/ui-shell.spec.ts` | PASS | `L21-UI-SHELL`: 99/99 Vitest + 12/12 Playwright Chromium E2E passed (Vue 3 shell, no autoload, grouped diagnostics, bounded controls, selection persistence), 62 `it.todo` |
+| 2026-12-22 | `b6c31da5` | ENV-NODE-ORACLE + Chromium | `tests/ui/ui-requirements.test.ts`, `tests/e2e/ui-shell.spec.ts` | PASS | `L21-UI-SHELL`: 99/99 Vitest + 12/12 Playwright Chromium E2E passed (Vue 3 shell, no autoload, grouped diagnostics, bounded controls, selection persistence), 62 `it.todo` |
+| 2026-12-22 | pending approval | ENV-NODE-ORACLE + Chromium | `tests/integration/query-worker.test.ts`, `tests/ui/ui-requirements.test.ts`, `tests/e2e/query-worker.spec.ts` | PASS | `L22-QUERY`: 103/103 Vitest + 13/13 Playwright Chromium E2E passed (`query-index-runtime`, 250 ms debounce, latest-wins stale suppression), 61 `it.todo` |

@@ -861,6 +861,67 @@ export function installDatasetSmokeHook(): void {
   };
   (
     window as unknown as {
+      __swQueryWorkerSmoke: () => Promise<{
+        searchCityCodes: number[];
+        inspectedCityName?: string;
+      }>;
+    }
+  ).__swQueryWorkerSmoke = async () => {
+    const worker = new Worker(new URL("./query.worker.ts", import.meta.url), {
+      type: "module",
+    });
+    const rpc = <T>(msg: unknown) =>
+      new Promise<T>((resolve) => {
+        const onMsg = (ev: MessageEvent<T>) => {
+          worker.removeEventListener("message", onMsg);
+          resolve(ev.data);
+        };
+        worker.addEventListener("message", onMsg);
+        worker.postMessage(msg);
+      });
+
+    await rpc({
+      type: "index",
+      payload: {
+        cityCodes: new Int32Array([10, 20]),
+        cityNames: ["Paris", "Berlin"],
+        countryCodes: ["FR", "DE"],
+        edgeCount: 1,
+        edgeSrcIndexes: new Uint32Array([0]),
+        edgeDstIndexes: new Uint32Array([1]),
+        edgeYearBegin: new Int32Array([1960]),
+        edgeYearEnd: new Int32Array([2020]),
+        enrichmentIndex: { tables: [] },
+      },
+    });
+
+    const qRes = await rpc<{
+      type: "queryResult";
+      results: Array<{ cityCode: number }>;
+    }>({
+      type: "query",
+      requestId: 1,
+      filter: { text: "par", countryCode: "FR", year: 2000 },
+    });
+
+    const iRes = await rpc<{
+      type: "inspectResult";
+      view: { cityName: string } | null;
+    }>({
+      type: "inspect",
+      requestId: 2,
+      cityCode: 10,
+      year: 2000,
+    });
+
+    worker.terminate();
+    return {
+      searchCityCodes: qRes.results.map((r) => r.cityCode),
+      inspectedCityName: iRes.view?.cityName,
+    };
+  };
+  (
+    window as unknown as {
       __swConeParityBenchSmoke: () => Promise<{
         webgpuSupported: boolean;
         webgpuMismatches: number;
