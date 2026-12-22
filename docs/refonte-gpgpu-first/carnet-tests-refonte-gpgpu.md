@@ -97,12 +97,12 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 | REQ-DATA-003 | U | T-REQ-DATA-003-U02 | CSV fixtures | No silent structural coercion or row drop | 0 invalid rows accepted | PASS (L4) |
 | REQ-DATA-004 | U | T-REQ-DATA-004-U03 | ambiguous CSV fixture | Ambiguous dialect blocks load + asks for explicit config | DATASET_AMBIGUOUS_DIALECT | PASS (L4) |
 | REQ-DATA-005 | U | T-REQ-DATA-005-U02 | CSV fixtures | Unique `cityCode` + resolved references | exact diagnostics | PASS (L5) |
-| REQ-DATA-006 | U | T-REQ-DATA-006-U01 | FX-CSV-VALID | Deterministic `preparedData` normalization | identical outputs | NOT RUN |
-| REQ-DATA-007 | U | T-REQ-DATA-007-U01 | speed series fixture | Historical yearly speed equation | 1e-6 | NOT RUN |
+| REQ-DATA-006 | U | T-REQ-DATA-006-U01 | FX-CSV-VALID | Deterministic `preparedData` normalization | identical outputs | PASS (L6) |
+| REQ-DATA-007 | U | T-REQ-DATA-007-U01 | speed series fixture | Historical yearly speed equation | 1e-6 | PASS (L6) |
 | REQ-DATA-008 | I | T-REQ-DATA-008-I01 | DS-PARITY-20 | Old scene kept until structural validation, then clean swap | 0 mixed primitives | NOT RUN |
 | REQ-DATA-009 | I | T-REQ-DATA-009-I01 | FX-CSV-INVALID | Validation failure keeps old; prep failure leaves no partial scene | functional | NOT RUN |
 | REQ-DATA-010 | U | T-REQ-DATA-010-U01 | N/A | No cancel API | contract | NOT RUN |
-| REQ-DATA-011 | U | T-REQ-DATA-011-U01 | DS-PARITY-20 | Raw CSV text released after successful preparation | memory hook | NOT RUN |
+| REQ-DATA-011 | U | T-REQ-DATA-011-U01 | DS-PARITY-20 | Raw CSV text released after successful preparation | memory hook | PASS (L6) |
 | REQ-ORCH-001 | I | T-REQ-ORCH-001-I01 | N/A | Profile bound at creation; profile change creates new orchestrator | distinct instance | PASS (L2) |
 | REQ-ORCH-002 | U | T-REQ-ORCH-002-U01 | manifest fixtures | Manifest/DAG validation rejects cycles/missing inputs/type mismatch | expected error | PASS (L2) |
 | REQ-ORCH-003 | U | T-REQ-ORCH-003-U01 | manifest fixtures | Named resources/bindings resolved by orchestrator | consistent handles | PASS (L2) |
@@ -136,7 +136,7 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 |---|---|---|---|---|---|---|---|
 | REQ-GEN-001 | csv-analysis | T-REQ-GEN-001-U01 | U | CPU/TS | Full parse + diagnostics | exact | NOT RUN |
 | REQ-GEN-002 | dataset-normalization | T-REQ-GEN-002-U01 | U | CPU/TS | Deterministic sort/normalization/dense indices | exact | NOT RUN |
-| REQ-GEN-003 | enrichment-index | T-REQ-GEN-003-U01 | U | CPU/TS | Strict `cityCode` join, no silent overwrite | exact | NOT RUN |
+| REQ-GEN-003 | enrichment-index | T-REQ-GEN-003-U01 | U | CPU/TS | Strict `cityCode` join, no silent overwrite | exact | PASS (L6) |
 | REQ-GEN-004 | contour-nvectors | T-REQ-GEN-004-U01 | U | CPU/TS | Open densified rings, ECEF unit vectors | 1e-6 | NOT RUN |
 | REQ-GEN-005 | city-contour-index | T-REQ-GEN-005-U01 | U | CPU/TS | Containing contour index or -1 | exact | NOT RUN |
 | REQ-GEN-006 | country-tessellation | T-REQ-GEN-006-U01 | U | CPU/TS | Stable topology, outside triangles excluded | valid topology | NOT RUN |
@@ -191,4 +191,4 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 
 | Date | Commit | Environment | Test IDs | Result | Notes |
 |---|---|---|---|---|---|
-| TBD | TBD | TBD | TBD | NOT RUN | L1 contracts + L2/L3 orchestrator + L4 CSV parser + L5 validation; 61 tests pass, 58 REQ placeholders pending |
+| TBD | TBD | TBD | TBD | NOT RUN | L1 contracts + L2/L3 orchestrator + L4 CSV parser + L5 validation + L6 preparation; 78 tests pass, 54 REQ placeholders pending |

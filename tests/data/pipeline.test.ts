@@ -6,16 +6,6 @@
 import { describe, it } from "vitest";
 
 describe("pipeline.test (L1 RED scaffold)", () => {
-  describe("REQ-DATA-006", () => {
-    it.todo("T-REQ-DATA-006-U01 preparedData normalization is deterministic");
-  });
-
-  describe("REQ-DATA-007", () => {
-    it.todo(
-      "T-REQ-DATA-007-U01 yearly speed equation follows historical interpolation/extrapolation",
-    );
-  });
-
   describe("REQ-DATA-008", () => {
     it.todo(
       "T-REQ-DATA-008-I01 dataset replacement keeps old scene until structural validation then swaps cleanly",
@@ -30,11 +20,5 @@ describe("pipeline.test (L1 RED scaffold)", () => {
 
   describe("REQ-DATA-010", () => {
     it.todo("T-REQ-DATA-010-U01 dataset loading is not cancellable");
-  });
-
-  describe("REQ-DATA-011", () => {
-    it.todo(
-      "T-REQ-DATA-011-U01 raw CSV text is released after successful preparation unless debug retention",
-    );
   });
 });

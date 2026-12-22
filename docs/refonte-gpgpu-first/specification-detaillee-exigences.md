@@ -51,6 +51,8 @@ This document is normative for implementation and tests. If a conflict exists, t
 | REQ-DATA-010 | MUST | Dataset loading shall not be cancellable. | API test rejects cancel; state machine has no cancel transition. |
 | REQ-DATA-011 | MUST | Raw CSV text shall be released after successful preparation unless debug retention is explicitly enabled. | Memory/test hook confirms release. |
 
+L6 implementation details (normative choices): cities and modes are sorted ascending by code with dense indices; `lastYear` is the maximum across speed years and network year bounds; empty `eYearEnd` uses `lastYear`; network edges keep source order; speeds are `Float64Array` m/s series with `Int32Array` years; enrichment join keys are `cityCode` and `cityCode|year`; unkeyed enrichment tables are preserved without a join map; raw CSV retention is opt-in (`retainRawCsv`) and reported by `retainedRawCsvBytes`.
+
 ## 6. Orchestrator and replay requirements
 
 | ID | Priority | Requirement | Acceptance criterion |

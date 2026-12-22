@@ -6,11 +6,12 @@ Legacy implementation and tests were removed intentionally. The TDD scaffold
 now includes framework-independent contracts (`src/contracts/`), the L2/L3
 orchestrator (`src/core/orchestrator/`: profile-bound creation, DAG validation,
 named resource registry, 10-frame coalescing, minimal dirty-subgraph replay,
-atomic publication without memory snapshots), and L4 CSV ingestion + L5 strict
-validation (`src/core/data/`: dialect/header detection, file/line/column/value
-diagnostics, no silent row dropping, cityCode uniqueness and referential
-checks). `tests/` contains atomic REQ-traceable placeholders for the remaining
-lots.
+atomic publication without memory snapshots), L4 CSV ingestion + L5 strict
+validation, and L6 preparation (`src/core/data/`: dialect/header detection,
+file/line/column/value diagnostics, no silent row dropping, cityCode
+uniqueness and referential checks, deterministic typed-array `preparedData`,
+yearly speed equation, strict enrichment index, raw CSV release). `tests/`
+contains atomic REQ-traceable placeholders for the remaining lots.
 
 ## Target architecture and module boundaries
 
@@ -18,7 +19,7 @@ lots.
 src/
   contracts/  L1 TypeScript/Valibot contracts (no runtime logic)
   core/
-    data/         CSV/GeoJSON ingestion, dialect detection, diagnostics
+    data/         CSV ingestion, validation, preparedData, speed equation, enrichment index
     orchestrator/ profile-bound DAG, resources, coalescing, atomic replay
   compute/    generator contracts, catalogue, WebGPU/WebGL2/CPU-oracle paths
   geometry/   spherical/geo utilities (Delaunator isolated here)
@@ -57,7 +58,15 @@ flowchart LR
 - One operational dataset; no `datasetVersion`. Dataset replacement clears old
   scene resources after structural validation succeeds.
 - Raw CSV text is released after successful preparation unless debug retention
-  is explicitly enabled.
+  is explicitly enabled (`retainRawCsv`); `retainedRawCsvBytes()` reports `0`
+  when released.
+- L6 preparation (`src/core/data/prepared-data.ts`, `speed-equation.ts`,
+  `enrichment-index.ts`): cities/modes sorted by code with dense indices;
+  coordinates in radians, speeds in m/s (typed arrays); `lastYear` is the max
+  across speed years and network bounds; empty `eYearEnd` defaults to
+  `lastYear`; speed years must be unique; enrichment tables join strictly on
+  `cityCode` (+`year` when present), reject duplicate keys/unknown cities, and
+  expose compact CSR lookups (`enrichmentRowsForCity`).
 - Dataset loading is not cancellable; failures produce explicit error states
   with no silent partial publication.
 - Profile (`webgpu` | `webgl2` | `auto`) is chosen when the orchestrator is

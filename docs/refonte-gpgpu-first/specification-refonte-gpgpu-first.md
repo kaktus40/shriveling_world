@@ -282,15 +282,19 @@ Prepared data is the compact, deterministic handoff used by compute/query:
 - cities sorted by `cityCode` ascending (stable index mapping);
 - coordinates converted to radians;
 - speeds converted to m/s;
-- dense mode indices and lookup tables;
-- transport edges normalized to dense city/mode indices and year bounds;
+- modes sorted by `code` ascending with dense mode indices and lookup tables;
+- transport edges normalized to dense city/mode indices and year bounds, keeping source row order;
+- `lastYear` is the maximum year across all speed samples and network boundaries (`eYearBegin`/`eYearEnd`); empty `eYearEnd` defaults to `lastYear`;
 - yearly speed series equation per mode using historical rule:
   - linear interpolation between known points;
   - first known value before first point;
   - linear extrapolation from last two points after last point;
-  - constant when only one point exists.
+  - constant when only one point exists;
+  - duplicate speed years are rejected (`DATASET_INVALID`);
+- enrichment tables are joined strictly by `cityCode` (plus `year` when the table has a `year` column): unknown codes and duplicate keys are rejected, source rows are preserved as cell arrays, tables are sorted by filename, and per-city lookup uses compact CSR typed arrays (no per-city object instance);
+- prepared structures use typed arrays (SoA) so equal inputs produce byte-equivalent prepared output.
 
-Raw CSV text is released after successful preparation unless explicitly retained for debug diagnostics.
+Raw CSV text is released after successful preparation unless explicitly retained for debug diagnostics. A diagnostic hook (`retainedRawCsvBytes`) returns `0` when raw tables are released and reports retained bytes when debug retention is enabled.
 
 ## 6. Runtime architecture and orchestration
 

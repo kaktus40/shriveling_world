@@ -6,5 +6,9 @@
 
 export * from "./csv-parse";
 export * from "./dataset-files";
+export * from "./enrichment-index";
 export * from "./errors";
+export * from "./parse-values";
+export * from "./prepared-data";
+export * from "./speed-equation";
 export * from "./validation";

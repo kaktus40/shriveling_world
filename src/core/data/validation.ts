@@ -6,6 +6,7 @@
  */
 import type { CsvDiagnostic, CsvTable } from "./csv-parse";
 import type { ClassifiedDatasetFiles, RequiredCsvKind } from "./dataset-files";
+import { parseStrictFinite, parseStrictInteger } from "./parse-values";
 
 /** Column names required for each mandatory CSV kind. */
 export const REQUIRED_COLUMNS: Readonly<
@@ -31,21 +32,6 @@ export interface ValidationReport {
   readonly cityCodes: ReadonlySet<number>;
   /** Valid unique transport mode codes from `transportModes`. */
   readonly modeCodes: ReadonlySet<number>;
-}
-
-const INTEGER_PATTERN = /^[+-]?\d+$/;
-const DECIMAL_PATTERN = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
-
-function parseStrictInteger(value: string): number | undefined {
-  if (!INTEGER_PATTERN.test(value)) return undefined;
-  const parsed = Number(value);
-  return Number.isSafeInteger(parsed) ? parsed : undefined;
-}
-
-function parseStrictFinite(value: string): number | undefined {
-  if (!DECIMAL_PATTERN.test(value)) return undefined;
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : undefined;
 }
 
 function columnIndex(table: CsvTable, name: string): number {

@@ -18,12 +18,6 @@ describe("generators.test (L1 RED scaffold)", () => {
     );
   });
 
-  describe("REQ-GEN-003", () => {
-    it.todo(
-      "T-REQ-GEN-003-U01 enrichment-index joins strictly by cityCode with no overwrite",
-    );
-  });
-
   describe("REQ-GEN-004", () => {
     it.todo(
       "T-REQ-GEN-004-U01 contour-nvectors densifies rings into ECEF unit vectors",
