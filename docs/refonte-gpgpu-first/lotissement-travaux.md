@@ -39,7 +39,7 @@ Every implementation lot below is unchecked and will be rebuilt in order.
   - Tests: `tests/data/csv-parse.test.ts` (REQ-DATA-001/002/003/004 GREEN, including real `datasets/19` bundle smoke test).
 - [x] L5-VALIDATION — Strict structural/referential dataset validation, no silent coercion, cityCode uniqueness and network/speed/enrichment reference checks.
   - Tests: `tests/data/validation.test.ts` (REQ-DATA-005/003/006/007 GREEN).
-- [ ] L6-PREPARED — Deterministic compact `preparedData`, yearly speed equation, enrichment index, raw CSV text release.
+- [x] L6-PREPARED — Deterministic compact `preparedData`, yearly speed equation, enrichment index, raw CSV text release.
   - Tests: `tests/data/prepared-data.test.ts`, `tests/data/speed-equation.test.ts`, `tests/data/enrichment-index.test.ts` (REQ-DATA-006/007/011, REQ-GEN-003 GREEN).
 - [ ] L7-WORKER-DATASET — Dataset worker (parse/validate/prepare), dataset replacement (previous scene until structural validation), explicit errors.
   - Tests: `tests/integration/dataset-worker.test.ts`, `tests/integration/dataset-client.test.ts`, `tests/e2e/dataset-load.spec.ts` (REQ-DATA-008/009/010 GREEN).

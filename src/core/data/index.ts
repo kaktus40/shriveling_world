@@ -4,4 +4,6 @@
  */
 
 export * from "./csv-parser.js";
+export * from "./enrichment-index.js";
+export * from "./preparation.js";
 export * from "./validation.js";

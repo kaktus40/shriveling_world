@@ -1,6 +1,6 @@
 # Developer guide
 
-## Status (`L5-VALIDATION` complete)
+## Status (`L6-PREPARED` complete)
 
 The repository is restarting on the generator package architecture:
 
@@ -9,7 +9,8 @@ The repository is restarting on the generator package architecture:
 - **`L3-REPLAY` (complete)**: `src/core/orchestrator/replay.ts` implements `computeDirtySubgraph`, `executeReplaySubgraph` (staged atomic publication with rollback on error), and `ReplayScheduler` (10-frame coalescing + single in-flight GPU replay gate), wired into `CoreOrchestrator` with view-only isolation (`tests/orchestrator/replay.test.ts`).
 - **`L4-CSV` (complete)**: `src/core/data/csv-parser.ts` implements Papa Parse ingestion, delimiter/dialect detection (`DATASET_AMBIGUOUS_DIALECT` + explicit override), ragged-row/header diagnostics (`file`, `line`, `column`, `value`), and dataset CSV classification (`cities` with optional `radius`, `transportModes`, `transportModeSpeeds`, `transportNetwork`, and `cityCode` enrichments), verified on `datasets/19` in `tests/data/csv-parse.test.ts`.
 - **`L5-VALIDATION` (complete)**: `src/core/data/validation.ts` enforces strict int32 `cityCode` uniqueness, coordinate/speed bounds, unique case-insensitive terrestrial `road` mode, duplicate speed-year rejection, and referential integrity across network, speeds, and enrichments (`tests/data/validation.test.ts`).
-- Next lot: `L6-PREPARED` (deterministic compact `preparedData`, yearly speed equation, enrichment CSR index, raw CSV text release).
+- **`L6-PREPARED` (complete)**: `src/core/data/preparation.ts` and `src/core/data/enrichment-index.ts` build deterministic SoA `PreparedDataset` typed arrays, yearly speed interpolation/extrapolation (`createSpeedInterpolator`), CSR enrichment lookup (`buildEnrichmentIndex`), and raw CSV release (`retainedRawCsvBytes === 0`).
+- Next lot: `L7-WORKER-DATASET` (Web Worker boundary for parse/validate/prepare, two-phase loading, transferable buffers, and explicit non-cancellable error handling).
 
 ### `src/core/orchestrator/` (zero-prerequisite overview)
 
@@ -68,6 +69,8 @@ belongs at the adapter boundary, never inside domain generators.
 
 1. [`src/core/data/csv-parser.ts`](src/core/data/csv-parser.ts): `parseCsvText()` strips UTF-8 BOM, samples the first 10 non-empty lines in `O(1)` memory to detect delimiters (throwing `DATASET_AMBIGUOUS_DIALECT` when multiple delimiters produce consistent multi-column rows unless `CsvDialectOverride` is given), parses via Papa Parse, and rejects ragged rows with exact `file`, `line`, `column`, and `value` diagnostics. `classifyDatasetCsvs()` routes required domain CSVs (`cities`, `transportModes`, `transportModeSpeeds`, `transportNetwork`) and optional `cityCode`-indexed enrichment CSVs.
 2. [`src/core/data/validation.ts`](src/core/data/validation.ts): `validateDataset()` validates every cell without silent coercion (`parseStrictInt32` for IDs/years, `[-90, 90]` / `[-180, 180]` coordinates, `speedKPH > 0`, unique terrestrial `road`, no duplicate `(mode, year)` speeds or enrichment keys, and valid city/mode references).
+3. [`src/core/data/preparation.ts`](src/core/data/preparation.ts): `prepareDataset()` sorts cities by `cityCode` ascending and modes by `code` ascending, converts coordinates to radians and speeds via `kphToMps()`, defaults empty `eYearEnd` to `lastYear`, builds deterministic SoA typed arrays, provides `createSpeedInterpolator()` (binary search + historical hold/linear extrapolation), and releases raw CSV inputs (`retainedRawCsvBytes === 0`) unless debug retention is enabled.
+4. [`src/core/data/enrichment-index.ts`](src/core/data/enrichment-index.ts): `buildEnrichmentIndex()` sorts optional enrichment tables by filename and indexes rows into compact CSR `Uint32Array` offsets/counts per dense `cityIndex` (`getCityEnrichmentRows()`).
 
 ## Generator package rules (normative)
 
