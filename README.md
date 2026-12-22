@@ -8,26 +8,15 @@ rendering adapters, and WebGPU/WebGL2 are compute profiles.
 ## Current status
 
 - Legacy implementation and tests were removed intentionally. Tooling was kept.
-- Specifications and test notebooks are complete; TDD L1 contracts
-  (`src/contracts/`), L2/L3 orchestrator (`src/core/orchestrator/`), L4 CSV
-  ingestion and L5 strict validation, L6 preparation (`src/core/data/`:
-  deterministic `preparedData`, yearly speed equation, enrichment index, raw
-  CSV release), and L7 dataset worker/loading (`src/workers/`,
-  `src/core/data/dataset-controller.ts`: two-phase validate/prepare with phase
-  progress, transferable buffers, pending-request timeout, no partial
-  publication, non-cancellable load/replace), L8 static geometry generators
-  (`src/geometry/`, `src/compute/`: `contour-nvectors`, `city-contour-index`,
-  `country-tessellation` with manifests and catalogue), L9 static city
-  matrices + KNN base (`static-city-matrices`, `cone-length-knn-base` with
-  spiral pool and `coneLengthMeters`), and L10 annual tables + edge atlas +
-  border raycast (`speed-alpha-table`, `edge-transport-atlas`,
-  `border-raycast-tpays`) are implemented with 124 passing Vitest tests and 43
-  REQ-traceable `it.todo` placeholders. One Playwright E2E test covers dataset
-  load through the browser module Worker and checks phase progress and
-  transferred prepared arrays.
-- Next lots: L11 generator package folders + manifest discovery/init at session
-  creation, then scientific generators (L12+), GPU backends, scene adapters,
-  and UI are not yet implemented.
+- On 2026-12-22, the partial source code and tests from L1–L10 were also
+  removed to restart directly on the generator package architecture. Only
+  documentation and tooling remain (`src/` and `tests/` are empty).
+- Specifications and test notebooks are updated: generators are folders with
+  a manifest file, a uniform `index.ts` entry point, and shaders for GPU/hybrid
+  kinds. `ShrivelingCore` creation reads all manifests to build the DAG, then
+  calls `init(context)` in DAG order before any `run()`.
+- Implementation restarts at `L1-CONTRACTS` in the work breakdown. All
+  implementation lots are currently unchecked.
 
 ## Canonical documentation
 
@@ -49,7 +38,7 @@ Checks:
 ```bash
 npm run check            # typecheck + Biome lint + Vitest
 npm test
-npm run test:coverage    # 100% threshold on src/contracts
+npm run test:coverage    # 100% threshold on src/contracts once L1 lands
 npm run build            # prepare datasets + static Vite build
 ```
 

@@ -298,7 +298,7 @@ Prepared data is the compact, deterministic handoff used by compute/query:
 
 Raw CSV text is released after successful preparation unless explicitly retained for debug diagnostics. A diagnostic hook (`retainedRawCsvBytes`) returns `0` when raw tables are released and reports retained bytes when debug retention is enabled.
 
-### 5.5 Worker boundary and dataset loading controller (L7)
+### 5.5 Worker boundary and dataset loading controller
 
 - Dataset classification, CSV parsing, structural validation, preparation, and enrichment indexing run behind a message-based worker boundary (`src/workers/dataset-worker.ts` handler, `dataset-client.ts` client; browser module Worker entry `dataset.worker.ts`).
 - Loading is two-phase: `validate` (classify/parse/structural validation) then `prepare` (normalization + enrichment index). The controller keeps the previous published dataset and scene visible during validation. After validation succeeds it clears old scene resources and drops the previous published dataset reference (no rollback); only successful preparation publishes the new dataset atomically. A preparation failure leaves no partial new dataset and enters an explicit error state.
@@ -306,27 +306,27 @@ Raw CSV text is released after successful preparation unless explicitly retained
 - Loading is not cancellable: there is no cancel request or cancelled state; concurrent load/replace requests are rejected explicitly with `RUNTIME_FAILURE`. Pending raw CSV input is released after preparation (success or failure), on discard, on dispose, or after an inactivity timeout (default 30 s), unless debug retention was requested.
 - Progress messages are emitted per phase (`classify`, `parse`, `validate`, `prepare`, `enrichment`) and can be consumed through callbacks on validate/prepare or `onProgress` on the controller.
 - Prepared typed-array buffers are transferred to the client with `Transferable` buffers to avoid structured-clone copies; non-prepared responses transfer nothing.
-- Identifier/year integer cells are validated in signed int32 range (`parseStrictInt32`) from L5 onward, matching the `Int32Array` storage used by prepared data.
+- Identifier/year integer cells are validated in signed int32 range (`parseStrictInt32`), matching the `Int32Array` storage used by prepared data.
 - A test-only browser smoke hook (`VITE_ENABLE_SMOKE_HOOK=true`, `src/workers/smoke-hook.ts`) wires the module Worker for E2E checks; production UI wiring arrives with the UI shell lot. It also reports per-phase progress and a transferred prepared array (`firstCityCode`) to verify transfer behavior.
 
-### 5.6 Static geometry generators (L8)
+### 5.6 Static geometry generators
 
 - `contour-nvectors` (REQ-GEN-004): reads GeoJSON `Polygon`/`MultiPolygon`/`Feature`/`FeatureCollection`, strips one closing duplicate point from GeoJSON rings, rejects closed rings at the lower-level ring builder, densifies each great-circle edge so segment angle is at most `maxSegmentRad`, and emits unit ECEF `contourPoints` (`Float64Array` stride 4: `x,y,z,contourIndex`) with `contourMeta` offsets, feature/polygon/ring indices, and point count in deterministic order.
 - `city-contour-index` (REQ-GEN-005): spherical winding point-in-ring test with boundary inclusion (epsilon 1e-12) and per-contour spherical-cap prefilter; emits first containing contour index or `-1` as `Int32Array`.
 - `country-tessellation` (REQ-GEN-006): local azimuthal equidistant projection around the contour, offset lattice of step `spacing`, Delaunator triangulation, centroid filter that excludes triangles outside exterior rings or inside holes, and unit ECEF topology output (`vertices` `Float64Array` stride 3, `indices` `Uint32Array`, counts) deterministic for equal inputs.
-- Manifests and deterministic catalogue for the three generators live in `src/compute/`; spherical utilities live in `src/geometry/`.
+- Each generator lives in its own folder `src/compute/generators/<generator-id>/` with its manifest and `index.ts` entry point; spherical utilities live in `src/geometry/`.
 
-### 5.7 Static city matrices and KNN base (L9)
+### 5.7 Static city matrices and KNN base
 
 - `static-city-matrices` (REQ-GEN-007): for each city in `[lonRad, latRad]` order, builds a column-major NED->ECEF `mat4` (`Float64Array` stride 16) with columns `[N, E, D, summit]`, where `N`, `E`, `D` are the local unit axes (`north x east = down`) and `summit = R * u` (`R = earthRadius`).
 - `cone-length-knn-base` (REQ-GEN-008): exhaustively streams city pairs per origin (no persistent dense pairwise table), computes `theta = acos(clamp(dot))`, local-NED azimuth, and uint32 `azimuthBits`; keeps sector candidates ordered by `(distanceRadians, azimuthBits, destinationCityIndex)`; selects a compact fixed-stride `cityCount * neighborLimit` pool in spiral order (one candidate per sector per depth layer); emits `coneLengthMeters = R * min(0.99, 2 * maxPairDistanceRadians)`. `neighborLimit` defaults to and is capped at `min(cityCount - 1, 100)`.
 
-### 5.8 Annual tables, edge atlas, and border raycast (L10)
+### 5.8 Annual tables, edge atlas, and border raycast
 
 - `speed-alpha-table` (REQ-GEN-010): evaluates yearly mode speeds over an inclusive year span, clamps active terrestrial modes slower than Road to Road speed, emits year-major `modeSpeedMps` and `modeAlpha` (`atan(sqrt((Vmax/V)^2 - 1))`; inactive sentinel `-1`), and annual globals (`Vmax`, `roadModeIndex`, `roadAlpha` with `pi/2` fallback, `terrestrialMinAlpha`, `clampedCounts`). `yearSpanFromPrepared` derives the span from prepared speed/network bounds and `lastYear`.
 - `edge-transport-atlas` (REQ-GEN-011): validates edge references and 16-bit year bounds, sorts records by `(origin, destination, mode, sourceOrder)`, and stores compact typed arrays for destination, dense mode index, canonical uint32 `azimuthBits`, radians azimuth/theta, packed years (low16 begin, high16 end), pair table index, and per-origin ranges (`offsets`, `counts`).
 - `border-raycast-tpays` (REQ-GEN-012): precomputes contour edges into flat tables and, for each city/azimuth sample, intersects the great-circle ray plane with edges, keeps the nearest valid forward-side intersection as an angle in radians, and returns `+Infinity` when no valid hit exists. Optional per-city contour restriction is supported; output is city-major `cityCount * azimuthSampleCount`.
-- City NED->ECEF matrices are validated through the shared flat reader `src/compute/matrix-cities.ts`; manifests and deterministic catalogue live in `src/compute/`.
+- Each generator lives in its own folder `src/compute/generators/<generator-id>/`; shared city-matrix readers live under `src/compute/`.
 
 ## 6. Runtime architecture and orchestration
 
@@ -449,7 +449,7 @@ The detailed spec defines complete contracts for all generators. The expected ca
 
 ### 7.5 Generator package layout (target structure)
 
-Every generator is a self-contained folder under `src/compute/generators/<generator-id>/`. The folder contains the manifest that declares the generator capabilities and all implementation material for that generator (shared/CPU code, WebGPU/WebGL2 code, and shaders). The current flat files `src/compute/generators/<id>.ts` are an intermediate state; lot `L11-GEN-PACKAGES` migrates them.
+Every generator is a self-contained folder under `src/compute/generators/<generator-id>/`. The folder contains the manifest that declares the generator capabilities and all implementation material for that generator (shared/CPU code, WebGPU/WebGL2 code, and shaders). All generator lots create this folder layout directly; flat generator files are not part of the target architecture.
 
 Required layout:
 

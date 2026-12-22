@@ -22,5 +22,5 @@ This folder contains the rebuild documentation for the GPGPU-first Shriveling Wo
 ## Status
 
 - Legacy source code and tests were removed to restart from a clean slate (tooling kept).
-- Merged/obsolete docs were removed from this folder; Git history remains available if recovery/comparison is needed.
-- L1 contracts, L2/L3 orchestrator, L4 CSV ingestion, L5 strict validation, L6 preparation, L7 dataset worker/loading, L8 static geometry generators, L9 static city matrices + KNN base, and L10 annual tables + edge atlas + border raycast are in place (`src/contracts/`, `src/core/`, `src/workers/`, `src/geometry/`, `src/compute/`, `tests/`). Implementation of L11 (generator packages, manifest discovery/init) and later lots is pending.
+- On 2026-12-22, the partial implementation and tests from L1–L10 were also removed to restart directly on the generator package architecture. Only documentation and tooling remain.
+- The work breakdown (`lotissement-travaux.md`) is reset: every implementation lot is unchecked and starts again from L1-CONTRACTS.
