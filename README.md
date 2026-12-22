@@ -11,8 +11,8 @@ rendering adapters, and WebGPU/WebGL2 are compute profiles.
 - Specifications and test notebooks are aligned on the generator package
   architecture (`manifest.json` + uniform `index.ts` entry point + shaders for
   GPU/hybrid kinds, `gpuFramework`, and split geometry/projection stages).
-- **`L1-CONTRACTS` through `L23-E2E` are complete**: `src/contracts/` (100% coverage), `src/core/orchestrator/`, `src/core/data/`, `src/workers/` (`dataset` + `query`), `src/geometry/`, `src/compute/gpuFramework/` (`webgpu` + `webgl2`), `src/compute/benchmarks/`, `src/scene/` (`zero-copy`, `adapter`, `babylon`, `three`), `src/ui/` + `src/App.vue`, all generator pipelines, and full Playwright E2E scenarios are in place.
-- Next lot: `L24-PARITY`.
+- **`L1-CONTRACTS` through `L24-PARITY` are complete**: `src/contracts/` (100% coverage), `src/core/orchestrator/`, `src/core/data/`, `src/workers/` (`dataset` + `query`), `src/geometry/`, `src/compute/gpuFramework/` (`webgpu` + `webgl2`), `src/compute/benchmarks/` (`cone-parity-bench` + `parity-20-campaign`), `src/scene/` (`zero-copy`, `adapter`, `babylon`, `three`), `src/ui/` + `src/App.vue`, all generator pipelines, and the 20-city 10-year CPU/WebGPU/WebGL2 parity campaign are in place.
+- Next lot: `L25-PERF`.
 
 ## Canonical documentation
 
