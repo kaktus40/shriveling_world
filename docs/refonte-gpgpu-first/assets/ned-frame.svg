@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 210" width="640" height="210" font-family="system-ui, -apple-system, sans-serif">
+  <rect width="640" height="210" rx="10" fill="#0f172a"/>
+  <path d="M 70 155 Q 200 105 330 155" fill="none" stroke="#334155" stroke-width="2" stroke-dasharray="5,4"/>
+  <circle cx="200" cy="128" r="6" fill="#ef4444"/>
+  <text x="180" y="118" fill="#f8fafc" font-size="13" font-weight="700">C</text>
+
+  <!-- N axis -->
+  <line x1="200" y1="128" x2="265" y2="85" stroke="#38bdf8" stroke-width="2.5" marker-end="url(#arrN)"/>
+  <text x="272" y="84" fill="#38bdf8" font-size="13" font-weight="700">N (North)</text>
+
+  <!-- E axis -->
+  <line x1="200" y1="128" x2="310" y2="128" stroke="#22c55e" stroke-width="2.5" marker-end="url(#arrE)"/>
+  <text x="318" y="132" fill="#22c55e" font-size="13" font-weight="700">E (East)</text>
+
+  <!-- D axis -->
+  <line x1="200" y1="128" x2="200" y2="188" stroke="#f59e0b" stroke-width="2.5" marker-end="url(#arrD)"/>
+  <text x="210" y="192" fill="#f59e0b" font-size="13" font-weight="700">D = -U (toward Earth center)</text>
+
+  <rect x="415" y="34" width="205" height="142" rx="8" fill="#1e293b" stroke="#334155"/>
+  <text x="517" y="58" fill="#f8fafc" font-size="13" font-weight="700" text-anchor="middle">4x4 Matrix Columns</text>
+  <text x="432" y="84" fill="#38bdf8" font-size="12">col 0 : N (unit vector)</text>
+  <text x="432" y="108" fill="#22c55e" font-size="12">col 1 : E (unit vector)</text>
+  <text x="432" y="132" fill="#f59e0b" font-size="12">col 2 : D (unit vector)</text>
+  <text x="432" y="156" fill="#e2e8f0" font-size="12">col 3 : C_ecef = R · U</text>
+
+  <defs>
+    <marker id="arrN" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#38bdf8"/></marker>
+    <marker id="arrE" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#22c55e"/></marker>
+    <marker id="arrD" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#f59e0b"/></marker>
+  </defs>
+</svg>

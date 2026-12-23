@@ -1,0 +1,69 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "entryPoints": [
+    "src/contracts/index.ts",
+    "src/core/orchestrator/index.ts",
+    "src/core/orchestrator/dag.ts",
+    "src/core/orchestrator/manifest-loader.ts",
+    "src/core/orchestrator/replay.ts",
+    "src/core/data/csv-parser.ts",
+    "src/core/data/validation.ts",
+    "src/core/data/preparation.ts",
+    "src/core/data/enrichment-index.ts",
+    "src/geometry/projections.ts",
+    "src/geometry/spherical.ts",
+    "src/compute/gpuFramework/index.ts",
+    "src/compute/gpuFramework/webgpu/index.ts",
+    "src/compute/gpuFramework/webgl2/index.ts",
+    "src/compute/generators",
+    "src/scene/adapter.ts",
+    "src/scene/zero-copy.ts",
+    "src/scene/three/index.ts",
+    "src/scene/babylon/index.ts",
+    "src/ui/shell-state.ts",
+    "src/ui/viewport-runtime.ts",
+    "src/ui/export-geometry.ts",
+    "src/ui/glb-exporter.ts",
+    "src/ui/obj-exporter.ts"
+  ],
+  "entryPointStrategy": "expand",
+  "exclude": [
+    "**/*.test.ts",
+    "**/*.spec.ts",
+    "**/smoke-hook.ts",
+    "**/node_modules/**"
+  ],
+  "projectDocuments": [
+    "docs/refonte-gpgpu-first/guide-visuel-generateurs.md",
+    "DEVELOPER.md",
+    "docs/refonte-gpgpu-first/specification-refonte-gpgpu-first.md",
+    "docs/refonte-gpgpu-first/specification-detaillee-exigences.md",
+    "docs/refonte-gpgpu-first/carnet-tests-refonte-gpgpu.md"
+  ],
+  "out": "docs/api",
+  "readme": "README.md",
+  "name": "Shriveling World API (TSDoc)",
+  "plugin": ["typedoc-plugin-mermaid"],
+  "includeVersion": true,
+  "categorizeByGroup": true,
+  "searchInComments": true,
+  "highlightLanguages": [
+    "bash",
+    "console",
+    "css",
+    "glsl",
+    "html",
+    "javascript",
+    "json",
+    "mermaid",
+    "text",
+    "ts",
+    "typescript",
+    "wgsl"
+  ],
+  "navigation": {
+    "includeCategories": true,
+    "includeGroups": true
+  },
+  "skipErrorChecking": true
+}

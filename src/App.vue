@@ -43,6 +43,7 @@ const queryText = ref("");
 const queryResults = ref<readonly CityQueryResultItem[]>([]);
 const viewportRef = ref<HTMLCanvasElement | null>(null);
 const exportWithCountries = ref(true);
+const tsdocUrl = `${import.meta.env.BASE_URL ?? "/"}docs/index.html`;
 
 let datasetWorker: Worker | null = null;
 let datasetClient: ReturnType<typeof createBrowserWorkerDatasetClient> | null =
@@ -398,7 +399,10 @@ onUnmounted(() => {
     <aside class="sw-sidebar" aria-label="Controls">
       <header class="sw-header">
         <h1>Shriveling World</h1>
-        <span class="sw-phase" data-testid="load-phase">{{ ui.loadPhase }}</span>
+        <div class="sw-header-actions">
+          <a class="sw-doc-link" :href="tsdocUrl" target="_blank" rel="noopener">TSDoc</a>
+          <span class="sw-phase" data-testid="load-phase">{{ ui.loadPhase }}</span>
+        </div>
       </header>
 
       <section class="sw-panel">
@@ -799,6 +803,19 @@ body,
   display: flex;
   justify-content: space-between;
   align-items: center;
+}
+.sw-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.sw-doc-link {
+  font-size: 0.75rem;
+  color: #38bdf8;
+  text-decoration: none;
+}
+.sw-doc-link:hover {
+  text-decoration: underline;
 }
 .sw-header h1 {
   font-size: 1.1rem;

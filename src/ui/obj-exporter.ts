@@ -176,6 +176,13 @@ export function buildZipArchive(
 /**
  * Generates `sceneCones.obj`, `country.obj`, `sceneCurvesShortHaul.obj`, and
  * `sceneCurvesLongHaul.obj` and packages them into `scene.zip`.
+ *
+ * @param input - Active projection, `zCoeff`, and prepared scene layers (`countries`, `cones`, `curves`).
+ * @returns Uncompressed PKZIP archive bytes (`scene.zip`) ready for download.
+ *
+ * @remarks
+ * Curves are split at great-circle threshold `theta = 2_000_000 / EARTH_RADIUS_METERS`
+ * into short-haul and long-haul Wavefront OBJ polyline (`l`) files, matching historical `saver.ts`.
  */
 export function exportSceneToZip(input: ObjExportInput): Uint8Array {
   const files: { name: string; content: string }[] = [];

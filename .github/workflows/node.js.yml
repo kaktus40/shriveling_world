@@ -1,4 +1,4 @@
-# Checks and publishes the static Vite build to GitHub Pages.
+# Checks and publishes the static Vite build + TSDoc API docs (dist/docs) to GitHub Pages.
 # Datasets are prepared from the tracked datasets/ folder by npm run build:pages.
 
 name: Node.js CI

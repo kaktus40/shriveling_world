@@ -27,7 +27,23 @@ const STD_PARALLEL_1 = Math.PI / 6;
 const STD_PARALLEL_2 = Math.PI / 3;
 
 /**
- * Projects `[lonRad, latRad, heightMeters]` using `kind` into `[x, y, z]` meters.
+ * Projects geodetic `[lonRad, latRad, heightMeters]` into display meters `[x, y, z]`.
+ *
+ * @param lon - Longitude in radians `[-π, π]`.
+ * @param lat - Latitude in radians `[-π/2, π/2]`.
+ * @param h - Altitude/extrusion height in meters (negative goes inward toward Earth center).
+ * @param kind - Projection identifier (`globe`, `equirectangular`, `mercator`, `winkel`, `eckert`, `vanDerGrinten`, `conicEquidistant`).
+ * @param R - Earth radius in meters (default `6_371_000`).
+ * @returns Projected 3D point `[x, y, z]` in meters.
+ *
+ * @remarks
+ * For `globe`, returns canonical ECEF coordinates `(X, Y, Z)` where `Z` is North.
+ * For 2D projections, `(x, y)` are map-plane coordinates in meters and `z = h`.
+ *
+ * @example
+ * ```ts
+ * const [x, y, z] = projectLonLatHeight(0, Math.PI / 4, 0, "mercator", 6_371_000);
+ * ```
  */
 export function projectLonLatHeight(
   lon: number,
@@ -136,6 +152,13 @@ export function projectEcefPoint(
 
 /**
  * Blends `mix(projStart, projEnd, percent / 100)` from ECEF `(x, y, z)`.
+ *
+ * @param x - ECEF X coordinate in meters.
+ * @param y - ECEF Y coordinate in meters.
+ * @param z - ECEF Z coordinate in meters (North Pole axis).
+ * @param projection - Active start/end projection pair and blend percentage `[0..100]`.
+ * @param R - Earth radius in meters.
+ * @returns Blended 3D point `[px, py, pz]` in meters.
  */
 export function blendEcefPoint(
   x: number,

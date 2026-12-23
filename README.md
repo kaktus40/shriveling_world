@@ -20,6 +20,7 @@ rendering adapters, and WebGPU/WebGL2 are compute profiles.
 - [`docs/refonte-gpgpu-first/lotissement-travaux.md`](docs/refonte-gpgpu-first/lotissement-travaux.md) — TDD-first work lots (checkboxes).
 - [`docs/refonte-gpgpu-first/carnet-tests-refonte-gpgpu.md`](docs/refonte-gpgpu-first/carnet-tests-refonte-gpgpu.md) — automated/parity/performance test notebook.
 - [`docs/refonte-gpgpu-first/carnet-tests-visuel-manuel.md`](docs/refonte-gpgpu-first/carnet-tests-visuel-manuel.md) — manual visual regression notebook.
+- [`docs/refonte-gpgpu-first/guide-visuel-generateurs.md`](docs/refonte-gpgpu-first/guide-visuel-generateurs.md) — zero-prerequisite visual guide to all 23 compute generators (diagrams, inputs/outputs, formulas).
 
 ## Development
 
@@ -36,7 +37,10 @@ npm test
 npm run test:coverage    # 100% threshold on src/contracts once L1 lands
 npm run test:e2e         # Playwright Chromium E2E suite
 npm run bench:browser    # Real browser B1/B2/B3 benchmarks (BENCH_BROWSER=chromium|firefox)
+npm run docs:tsdoc       # Generate static TSDoc HTML API reference into docs/api/
+npm run docs:tsdoc:view  # Generate and serve TSDoc locally at http://127.0.0.1:4174/
 npm run build            # prepare datasets + static Vite build
+npm run build:pages      # prepare datasets + Vite build + TSDoc in dist/docs/
 ```
 
 ### GitHub Pages and datasets

@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "npm run prepare:datasets && vite build",
-    "build:pages": "npm run prepare:datasets && vite build",
+    "build:pages": "npm run prepare:datasets && vite build && typedoc --out dist/docs",
     "preview": "vite preview",
     "prepare:datasets": "node scripts/prepare-datasets.mjs",
     "check": "npm run typecheck && npm run lint && npm run test",
@@ -18,7 +18,9 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "lint": "biome check .",
-    "format": "biome format --write ."
+    "format": "biome format --write .",
+    "docs:tsdoc": "typedoc",
+    "docs:tsdoc:view": "npm run docs:tsdoc && node scripts/serve-tsdoc.mjs"
   },
   "dependencies": {
     "@babylonjs/core": "9.40.0",
@@ -40,6 +42,8 @@
     "@vitest/browser-playwright": "^4.1.11",
     "@vitest/coverage-v8": "4.1.11",
     "@webgpu/types": "^0.1.74",
+    "typedoc": "^0.28.20",
+    "typedoc-plugin-mermaid": "^1.12.0",
     "typescript": "6.0.3",
     "vite": "8.4.4",
     "vitest": "4.1.11",

@@ -69,6 +69,15 @@ export interface SceneAdapter {
 /**
  * Converts canonical ECEF coordinates `(X, Y, Z)` to renderer Y-up coordinates
  * `(X, Z, -Y)` at the scene adapter boundary.
+ *
+ * @param src - Input buffer of packed ECEF `[X, Y, Z]` coordinates (stride 3).
+ * @param out - Optional pre-allocated destination buffer for in-place updates.
+ * @returns Buffer containing Y-up scene coordinates `(X, Z, -Y)`.
+ *
+ * @remarks
+ * Scientific generators always compute in right-handed ECEF (`Z` = North Pole).
+ * Three.js and Babylon.js use Y-up (`Y` = North Pole), so conversion is isolated here
+ * and in the GPU projection vertex shaders.
  */
 export function ecefToSceneCoords(
   src: Float32Array,

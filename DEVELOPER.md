@@ -1,5 +1,7 @@
 # Developer guide
 
+> **New to the project?** Start with [`docs/refonte-gpgpu-first/guide-visuel-generateurs.md`](docs/refonte-gpgpu-first/guide-visuel-generateurs.md) for a self-contained visual explanation (diagrams, inputs/outputs, formulas) of all 23 compute generators, or run `npm run docs:tsdoc:view` to generate and browse the full HTML API reference (`dist/docs/` on GitHub Pages).
+
 ## Status (`L15-CURVES` complete)
 
 The repository is restarting on the generator package architecture:

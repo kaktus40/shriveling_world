@@ -127,6 +127,14 @@ function buildCurveLineData(
 
 /**
  * Exports the active scene to a binary glTF 2.0 (`.glb`) buffer ready for Blender import.
+ *
+ * @param input - Active projection, `zCoeff`, and prepared scene layers (`countries`, `cones`, `curves`).
+ * @returns Binary `.glb` buffer (`glTF` 2.0 header + `JSON` chunk + `BIN` chunk).
+ *
+ * @remarks
+ * - Named mesh nodes: `cones`, `countries` (if `includeCountries`), `curvesShortHaul` (`< 2000 km`), `curvesLongHaul` (`>= 2000 km`).
+ * - Uses Y-up right-handed meter coordinates `(X, Z, -Y)` matching Blender's glTF 2.0 importer.
+ * - `zCoeff` scales depth/height only on 2D projections and is ignored in `globe` mode.
  */
 export function exportSceneToGlb(input: SceneExportInput): Uint8Array {
   const bufferViews: GlbBufferView[] = [];
