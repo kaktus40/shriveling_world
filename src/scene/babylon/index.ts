@@ -58,9 +58,9 @@ const GROUP_COLORS: Record<
   "countries" | "cones" | "curves" | "cities",
   string
 > = {
-  countries: "#3b82f6",
-  cones: "#f59e0b",
-  curves: "#22d3ee",
+  countries: "#ebdede",
+  cones: "#ebdede",
+  curves: "#1000ff",
   cities: "#ef4444",
 };
 

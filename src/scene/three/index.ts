@@ -201,12 +201,12 @@ export function createThreeSceneAdapter(scene: THREE.Scene): SceneAdapter {
     let obj: THREE.Object3D;
     const color =
       group === "countries"
-        ? 0x64748b
+        ? 0xebdede
         : group === "cones"
-          ? 0xf59e0b
+          ? 0xebdede
           : group === "cities"
             ? 0xef4444
-            : 0x38bdf8;
+            : 0x1000ff;
     if (isPoints) {
       const mat = payload.gpuProjected
         ? createProjectionShaderMaterial({

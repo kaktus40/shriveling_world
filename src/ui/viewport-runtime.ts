@@ -7,6 +7,7 @@
 
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera.js";
 import { Engine as BabylonEngine } from "@babylonjs/core/Engines/engine.js";
+import { Color4 } from "@babylonjs/core/Maths/math.color.js";
 import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector.js";
 import { Scene as BabylonScene } from "@babylonjs/core/scene.js";
 import * as THREE from "three";
@@ -166,6 +167,20 @@ export interface ViewportDatasetMetrics {
   readonly coneLengthRatio: number;
 }
 
+export interface YearAngleModeSpeed {
+  readonly name: string;
+  readonly speedKph: number;
+  readonly alphaDeg: number;
+}
+
+export interface YearAngleMetrics {
+  readonly year: number;
+  readonly roadAlphaRadians: number;
+  readonly vMaxKph: number;
+  readonly vRoadKph: number;
+  readonly modeSpeeds: readonly YearAngleModeSpeed[];
+}
+
 /** Interactive 3D viewport controller bound to a `<canvas>`. */
 export interface ViewportRuntime {
   setRenderer(kind: SceneRendererKind): void;
@@ -174,6 +189,7 @@ export interface ViewportRuntime {
     prepared: PreparedDataset,
     geojson: unknown | null,
   ): ViewportDatasetMetrics;
+  getYearAngleMetrics(year: number): YearAngleMetrics | null;
   renderControls(controls: UiControlsState): void;
   focusCity(cityCode: number): void;
   exportModelObj(options?: { includeCountries?: boolean }): Uint8Array | null;
@@ -318,8 +334,8 @@ export function createViewportRuntime(
 
     ctx.font = "11px system-ui, sans-serif";
     ctx.textBaseline = "middle";
-    ctx.fillStyle = "#f8fafc";
-    ctx.strokeStyle = "rgba(15, 23, 42, 0.85)";
+    ctx.fillStyle = "#1e293b";
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.88)";
     ctx.lineWidth = 3;
 
     const babylonTransform =
@@ -471,7 +487,7 @@ export function createViewportRuntime(
       threeRenderer = new THREE.WebGLRenderer({ canvas, antialias: true });
       threeRenderer.setSize(width, height, false);
       threeScene = new THREE.Scene();
-      threeScene.background = new THREE.Color(0x0f172a);
+      threeScene.background = new THREE.Color(0xffffff);
       threeCamera = new THREE.PerspectiveCamera(45, width / height, 100, 1e8);
       threeCamera.position.set(0, 0, EARTH_RADIUS_METERS * 2.5);
       threeControls = new OrbitControls(threeCamera, canvas);
@@ -503,6 +519,8 @@ export function createViewportRuntime(
 
     babylonEngine = new BabylonEngine(canvas, true);
     babylonScene = new BabylonScene(babylonEngine);
+    babylonScene.useRightHandedSystem = true;
+    babylonScene.clearColor = new Color4(1, 1, 1, 1);
     babylonCamera = new ArcRotateCamera(
       "sw-camera",
       -Math.PI / 2,
@@ -513,6 +531,10 @@ export function createViewportRuntime(
     );
     babylonCamera.minZ = 100;
     babylonCamera.maxZ = 1e8;
+    babylonCamera.lowerRadiusLimit = 1_000;
+    babylonCamera.upperRadiusLimit = 5e7;
+    babylonCamera.wheelDeltaPercentage = 0.05;
+    babylonCamera.pinchDeltaPercentage = 0.05;
     babylonCamera.attachControl(canvas, true);
     adapter = createBabylonSceneAdapter(babylonScene);
     adapter.resetScene(sceneTextures);
@@ -690,7 +712,7 @@ export function createViewportRuntime(
         const ext = computeCountryExtrusion({
           vertexCount: countryMesh.vertexCount,
           countryInputVertices: countryMesh.countryInputVertices,
-          extrusion: -controls.countryExtrusion,
+          extrusion: -(controls.countryExtrusion / 100) * EARTH_RADIUS_METERS,
         });
         cachedCountryExtrudedLonLat = ext.countryExtrudedLonLat;
         cachedCountryExtrusion = controls.countryExtrusion;
@@ -946,12 +968,29 @@ export function createViewportRuntime(
       const speedSeries = Array.from(prepared.modeSpeedSeries.entries()).map(
         ([modeDenseIndex, points]) => ({ modeDenseIndex, points }),
       );
+      const activeYearsByMode = modes.map((_, m) => {
+        const pts = prepared.modeSpeedSeries.get(m);
+        if (!pts || pts.length === 0) {
+          return {
+            startYear: prepared.yearSpan.firstYear,
+            endYear: prepared.yearSpan.lastYear,
+          };
+        }
+        let startYear = Number.POSITIVE_INFINITY;
+        let endYear = Number.NEGATIVE_INFINITY;
+        for (let i = 0; i < pts.length; i += 1) {
+          if (pts[i].year < startYear) startYear = pts[i].year;
+          if (pts[i].year > endYear) endYear = pts[i].year;
+        }
+        return { startYear, endYear };
+      });
       const speedTable = computeSpeedAlphaTable({
         firstYear: prepared.yearSpan.firstYear,
         lastYear: prepared.yearSpan.lastYear,
         roadModeDenseIndex: prepared.roadDenseIndex,
         modes,
         speedSeries,
+        activeYearsByMode,
       });
 
       const edges = new Array(prepared.edgeOriginIndexes.length);
@@ -1123,6 +1162,45 @@ export function createViewportRuntime(
       labelCtx = null;
       gpuO7.dispose();
       disposeBackend();
+    },
+
+    getYearAngleMetrics(year: number): YearAngleMetrics | null {
+      if (!cache) return null;
+      const { prepared, speedTable } = cache;
+      const clampedYear = Math.max(
+        prepared.yearSpan.firstYear,
+        Math.min(prepared.yearSpan.lastYear, Math.round(year)),
+      );
+      const yi = Math.max(
+        0,
+        Math.min(
+          speedTable.yearCount - 1,
+          clampedYear - prepared.yearSpan.firstYear,
+        ),
+      );
+      const gBase = yi * 4;
+      const vMaxMps = speedTable.annualGlobals[gBase + 0] ?? 0;
+      const vRoadMps = speedTable.annualGlobals[gBase + 1] ?? 0;
+      const roadAlphaRadians = speedTable.annualGlobals[gBase + 2] ?? 0;
+      const modeSpeeds: YearAngleModeSpeed[] = [];
+      const rowOffset = yi * speedTable.modeCount;
+      for (let m = 0; m < speedTable.modeCount; m += 1) {
+        const speedMps = speedTable.modeSpeedMps[rowOffset + m] ?? -1;
+        if (speedMps < 0) continue;
+        const alphaRad = speedTable.modeAlpha[rowOffset + m] ?? 0;
+        modeSpeeds.push({
+          name: prepared.modeNames[m] ?? `Mode ${prepared.modeCodes[m]}`,
+          speedKph: speedMps * 3.6,
+          alphaDeg: (alphaRad * 180) / Math.PI,
+        });
+      }
+      return {
+        year: clampedYear,
+        roadAlphaRadians,
+        vMaxKph: vMaxMps * 3.6,
+        vRoadKph: vRoadMps * 3.6,
+        modeSpeeds,
+      };
     },
   };
 }

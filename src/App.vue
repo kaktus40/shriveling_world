@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, reactive, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import type { CityQueryResultItem } from "./compute/generators/query-index-runtime/generator.js";
 import type {
   ComputeProfile,
@@ -9,15 +9,18 @@ import type {
   SceneRendererKind,
 } from "./contracts/index.js";
 import { PROJECTION_IDS } from "./geometry/projections.js";
+import AngleProtractor from "./ui/AngleProtractor.vue";
 import {
   type CsvDiagnosticItem,
   createUiShellStore,
+  formatValidationReportTxt,
   type ProjectionKind,
   VALID_CONE_SECTOR_COUNTS,
 } from "./ui/shell-state.js";
 import {
   createViewportRuntime,
   type ViewportRuntime,
+  type YearAngleMetrics,
 } from "./ui/viewport-runtime.js";
 import {
   createBrowserWorkerDatasetClient,
@@ -44,6 +47,27 @@ const queryResults = ref<readonly CityQueryResultItem[]>([]);
 const viewportRef = ref<HTMLCanvasElement | null>(null);
 const exportWithCountries = ref(true);
 const tsdocUrl = `${import.meta.env.BASE_URL ?? "/"}docs/index.html`;
+
+type TabId = "general" | "cones" | "layers" | "cities" | "export";
+const MENU_TABS: readonly { id: TabId; icon: string; label: string }[] = [
+  { id: "general", icon: "⚙", label: "General" },
+  { id: "cones", icon: "🔺", label: "Cones & Borders" },
+  { id: "layers", icon: "🎨", label: "Layers" },
+  { id: "cities", icon: "🔍", label: "Cities" },
+  { id: "export", icon: "📦", label: "Export" },
+];
+const activeTab = ref<TabId | null>("general");
+const showAngleProtractor = ref(true);
+const datasetVersion = ref(0);
+const angleMetrics = computed<YearAngleMetrics | null>(() => {
+  void datasetVersion.value;
+  if (!loadedSummary.value || !viewportRuntime) return null;
+  return viewportRuntime.getYearAngleMetrics(ui.controls.year);
+});
+
+function toggleTab(id: TabId): void {
+  activeTab.value = activeTab.value === id ? null : id;
+}
 
 let datasetWorker: Worker | null = null;
 let datasetClient: ReturnType<typeof createBrowserWorkerDatasetClient> | null =
@@ -169,6 +193,7 @@ async function runDatasetLoad(
         viewportRuntime.setProfile(ui.selectedProfile);
       }
       const metrics = viewportRuntime.setDataset(prepared, geojson);
+      datasetVersion.value += 1;
       if (loadedSummary.value) {
         loadedSummary.value = {
           ...loadedSummary.value,
@@ -177,6 +202,24 @@ async function runDatasetLoad(
         };
       }
       viewportRuntime.renderControls(ui.controls);
+      if (
+        prepared.validationWarnings &&
+        prepared.validationWarnings.length > 0
+      ) {
+        store.setWarningDiagnostics(
+          prepared.validationWarnings.map((d) => ({
+            file: d.file ?? "dataset.csv",
+            line: d.line,
+            column: d.column,
+            value:
+              typeof d.value === "string" || typeof d.value === "number"
+                ? String(d.value)
+                : undefined,
+            message: d.message,
+            level: d.level,
+          })),
+        );
+      }
     }
   } catch (caught) {
     const err = caught as Partial<CoreError> | undefined;
@@ -359,6 +402,23 @@ function onExportGlb(): void {
   if (glb) downloadBinary(glb, "scene.glb", "model/gltf-binary");
 }
 
+function onExportDiagnosticsReport(): void {
+  if (ui.diagnostics.length === 0 && !loadedSummary.value) return;
+  const datasetId =
+    loadedSummary.value?.datasetId ?? ui.selectedDatasetId ?? "dataset";
+  const report =
+    ui.diagnostics.length > 0
+      ? formatValidationReportTxt(datasetId, ui.diagnostics)
+      : `${formatValidationReportTxt(datasetId, [])}No validation issues detected.\n`;
+  const bytes = new TextEncoder().encode(report);
+  const safeId = datasetId.replace(/[^a-zA-Z0-9._-]+/g, "_");
+  downloadBinary(
+    bytes,
+    `${safeId}-validation-report.txt`,
+    "text/plain;charset=utf-8",
+  );
+}
+
 watch(
   () => ui.controls,
   () => {
@@ -396,337 +456,337 @@ onUnmounted(() => {
 
 <template>
   <div class="sw-shell">
-    <aside class="sw-sidebar" aria-label="Controls">
-      <header class="sw-header">
-        <h1>Shriveling World</h1>
-        <div class="sw-header-actions">
-          <a class="sw-doc-link" :href="tsdocUrl" target="_blank" rel="noopener">TSDoc</a>
-          <span class="sw-phase" data-testid="load-phase">{{ ui.loadPhase }}</span>
-        </div>
-      </header>
+    <!-- Full-width top time bar -->
+    <header class="sw-topbar" aria-label="Time & Status">
+      <h1 class="sw-brand">Shriveling World</h1>
+      <div class="sw-timebar">
+        <span class="sw-year-bound">{{ ui.limits.firstYear }}</span>
+        <input
+          type="range"
+          class="sw-year-slider"
+          data-testid="year-slider"
+          :min="ui.limits.firstYear"
+          :max="ui.limits.lastYear"
+          :value="ui.controls.year"
+          @input="onYearInput(Number(($event.target as HTMLInputElement).value))"
+        />
+        <span class="sw-year-bound">{{ ui.limits.lastYear }}</span>
+        <span class="sw-year-current">{{ ui.controls.year }}</span>
+      </div>
+      <div class="sw-header-actions">
+        <a class="sw-doc-link" :href="tsdocUrl" target="_blank" rel="noopener">TSDoc</a>
+        <span class="sw-phase" data-testid="load-phase">{{ ui.loadPhase }}</span>
+      </div>
+    </header>
 
-      <section class="sw-panel">
-        <h2>Dataset &amp; Engine</h2>
-        <label>
-          Dataset
-          <select
-            data-testid="dataset-select"
-            :value="ui.selectedDatasetId"
-            @change="store.setDatasetId(($event.target as HTMLSelectElement).value)"
-          >
-            <option v-for="ds in availableDatasets" :key="ds" :value="ds">
-              {{ ds }}
-            </option>
-          </select>
-        </label>
-
-        <label>
-          Compute Profile
-          <select
-            data-testid="profile-select"
-            :value="ui.selectedProfile"
-            @change="
-              store.setProfile(
-                ($event.target as HTMLSelectElement).value as ComputeProfile,
-              )
-            "
-          >
-            <option value="webgpu">WebGPU</option>
-            <option value="webgl2">WebGL2</option>
-          </select>
-        </label>
-
-        <label>
-          Renderer
-          <select
-            data-testid="renderer-select"
-            :value="ui.selectedRenderer"
-            @change="
-              store.setRenderer(
-                ($event.target as HTMLSelectElement).value as SceneRendererKind,
-              )
-            "
-          >
-            <option value="three">Three.js</option>
-            <option value="babylon">Babylon.js</option>
-          </select>
-        </label>
-
+    <!-- Left discrete icon-tab rail + slide-out drawer -->
+    <div class="sw-left-dock">
+      <nav class="sw-tab-rail" aria-label="Menu sections">
         <button
+          v-for="tab in MENU_TABS"
+          :key="tab.id"
           type="button"
-          data-testid="load-dataset-btn"
-          @click="onLoadDataset"
+          class="sw-tab-btn"
+          :class="{ 'is-active': activeTab === tab.id }"
+          :data-testid="`tab-${tab.id}`"
+          :aria-expanded="activeTab === tab.id"
+          @click="toggleTab(tab.id)"
         >
-          Load Dataset
+          <span class="sw-tab-icon" aria-hidden="true">{{ tab.icon }}</span>
+          <span class="sw-tab-label">{{ tab.label }}</span>
         </button>
+      </nav>
 
-        <label>
-          Custom CSVs / GeoJSON
-          <input
-            type="file"
-            multiple
-            accept=".csv,.geojson"
-            data-testid="csv-file-input"
-            @change="onCsvFilesSelected"
-          />
-        </label>
-
-        <p v-if="loadedSummary" class="sw-summary" data-testid="loaded-summary">
-          {{ loadedSummary.datasetId }}: {{ loadedSummary.cityCount }} cities,
-          {{ loadedSummary.edgeCount }} edges ({{ loadedSummary.firstYear }}-{{
-            loadedSummary.lastYear
-          }})<span v-if="loadedSummary.coneLengthRatio !== undefined">
-            — Cone ratio: {{ loadedSummary.coneLengthRatio.toFixed(4) }} ({{
-              Math.round((loadedSummary.coneLengthMeters ?? 0) / 1000)
-            }} km, historical: 0.99)</span
-          >
-        </p>
-      </section>
-
-      <section
-        v-if="ui.diagnostics.length > 0"
-        class="sw-panel sw-diagnostics"
-        data-testid="diagnostics-panel"
+      <aside
+        v-show="activeTab !== null"
+        class="sw-drawer"
+        aria-label="Controls"
       >
-        <h2>Diagnostics</h2>
-        <div v-for="group in ui.diagnostics" :key="group.file">
-          <strong>{{ group.file }}</strong>
-          <ul>
-            <li v-for="(issue, idx) in group.issues" :key="idx">
-              L{{ issue.line ?? "?" }} {{ issue.column ?? "" }}:
-              {{ issue.message }} ({{ issue.value ?? "" }})
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <section class="sw-panel">
-        <h2>Search &amp; Inspection</h2>
-        <label>
-          Search cities
-          <input
-            type="search"
-            data-testid="query-input"
-            :value="queryText"
-            placeholder="City or country..."
-            @input="onQueryInput(($event.target as HTMLInputElement).value)"
-          />
-        </label>
-
-        <ul v-if="queryResults.length > 0" class="sw-results">
-          <li v-for="item in queryResults.slice(0, 8)" :key="item.cityCode">
-            <button
-              type="button"
-              data-testid="query-result-item"
-              @click="store.selectCity(item.cityCode)"
+        <section v-show="activeTab === 'general'" class="sw-panel">
+          <h2>Dataset &amp; Engine</h2>
+          <label>
+            Dataset
+            <select
+              data-testid="dataset-select"
+              :value="ui.selectedDatasetId"
+              @change="store.setDatasetId(($event.target as HTMLSelectElement).value)"
             >
-              {{ item.cityName }} (#{{ item.cityCode }}) —
-              {{ item.activeEdgeCount }} edges
-            </button>
-          </li>
-        </ul>
+              <option v-for="ds in availableDatasets" :key="ds" :value="ds">
+                {{ ds }}
+              </option>
+            </select>
+          </label>
 
-        <p v-if="ui.selectedCityCode !== null" data-testid="selected-city">
-          Selected City: #{{ ui.selectedCityCode }} ({{ ui.controls.year }})
-        </p>
-        <p v-else>No city selected</p>
-        <div class="sw-focus-row">
-          <button
-            type="button"
-            data-testid="focus-camera-btn"
-            :disabled="ui.selectedCityCode === null"
-            @click="onFocusCamera()"
-          >
-            Focus Camera
-          </button>
-          <span data-testid="camera-focus-count">{{
-            ui.cameraFocusCount
-          }}</span>
-        </div>
-      </section>
-
-      <section class="sw-panel">
-        <h2>Model &amp; Scene</h2>
-        <label>
-          Year ({{ ui.controls.year }})
-          <input
-            type="range"
-            data-testid="year-slider"
-            :min="ui.limits.firstYear"
-            :max="ui.limits.lastYear"
-            :value="ui.controls.year"
-            @input="onYearInput(Number(($event.target as HTMLInputElement).value))"
-          />
-        </label>
-
-        <label>
-          Projection Start
-          <select
-            :value="ui.controls.projectionStart"
-            @change="
-              store.updateControls({
-                projectionStart: ($event.target as HTMLSelectElement)
-                  .value as ProjectionKind,
-              })
-            "
-          >
-            <option v-for="p in PROJECTION_IDS" :key="p" :value="p">
-              {{ p }}
-            </option>
-          </select>
-        </label>
-
-        <label>
-          Projection End
-          <select
-            data-testid="projection-end-select"
-            :value="ui.controls.projectionEnd"
-            @change="
-              store.updateControls({
-                projectionEnd: ($event.target as HTMLSelectElement)
-                  .value as ProjectionKind,
-              })
-            "
-          >
-            <option v-for="p in PROJECTION_IDS" :key="p" :value="p">
-              {{ p }}
-            </option>
-          </select>
-        </label>
-
-        <label>
-          Blend ({{ ui.controls.projectionPercent }}%)
-          <input
-            type="range"
-            min="0"
-            max="100"
-            :value="ui.controls.projectionPercent"
-            @input="
-              store.updateControls({
-                projectionPercent: Number(
-                  ($event.target as HTMLInputElement).value,
-                ),
-              })
-            "
-          />
-        </label>
-
-        <label>
-          Cone Sectors
-          <select
-            data-testid="cone-sector-select"
-            :value="ui.controls.coneSectorCount"
-            @change="
-              store.updateControls({
-                coneSectorCount: Number(
-                  ($event.target as HTMLSelectElement).value,
-                ),
-              })
-            "
-          >
-            <option
-              v-for="s in VALID_CONE_SECTOR_COUNTS"
-              :key="s"
-              :value="s"
-            >{{ s }}</option>
-          </select>
-        </label>
-
-        <label>
-          Neighbors (k = {{ ui.controls.kSelectedNeighbor }})
-          <input
-            type="range"
-            data-testid="k-neighbor-slider"
-            min="0"
-            :max="ui.limits.neighborLimit"
-            :value="ui.controls.kSelectedNeighbor"
-            @input="
-              store.updateControls({
-                kSelectedNeighbor: Number(
-                  ($event.target as HTMLInputElement).value,
-                ),
-              })
-            "
-          />
-        </label>
-
-        <label>
-          Cone Restriction
-          <select
-            data-testid="cone-restriction-select"
-            :value="ui.controls.coneRestrictionMode"
-            @change="
-              store.updateControls({
-                coneRestrictionMode: ($event.target as HTMLSelectElement)
-                  .value as ConeRestrictionMode,
-              })
-            "
-          >
-            <option value="raw">None (Raw)</option>
-            <option value="cones-only">Cones only</option>
-            <option value="countries-only">Borders only</option>
-            <option value="countries-and-cones">Borders &amp; Cones</option>
-          </select>
-        </label>
-
-        <label>
-          Country Extrusion ({{ Math.round(ui.controls.countryExtrusion / 1000) }} km)
-          <input
-            type="range"
-            data-testid="country-extrusion-slider"
-            min="0"
-            max="200000"
-            step="5000"
-            :value="ui.controls.countryExtrusion"
-            @input="
-              store.updateControls({
-                countryExtrusion: Number(
-                  ($event.target as HTMLInputElement).value,
-                ),
-              })
-            "
-          />
-        </label>
-
-        <label>
-          Depth Scale (zCoeff = {{ ui.controls.zCoeff.toFixed(2) }})
-          <input
-            type="range"
-            data-testid="z-coeff-slider"
-            min="0.05"
-            max="2"
-            step="0.05"
-            :value="ui.controls.zCoeff"
-            @input="
-              store.updateControls({
-                zCoeff: Number(($event.target as HTMLInputElement).value),
-              })
-            "
-          />
-        </label>
-
-        <div class="sw-layers">
-          <label v-for="(visible, key) in ui.controls.visibility" :key="key">
-            <input
-              type="checkbox"
-              :checked="visible"
+          <label>
+            Compute Profile
+            <select
+              data-testid="profile-select"
+              :value="ui.selectedProfile"
               @change="
-                toggleLayer(
-                  key,
-                  ($event.target as HTMLInputElement).checked,
+                store.setProfile(
+                  ($event.target as HTMLSelectElement).value as ComputeProfile,
                 )
               "
-            />
-            {{ key }}
+            >
+              <option value="webgpu">WebGPU</option>
+              <option value="webgl2">WebGL2</option>
+            </select>
           </label>
-        </div>
 
-        <div class="sw-export">
+          <label>
+            Renderer
+            <select
+              data-testid="renderer-select"
+              :value="ui.selectedRenderer"
+              @change="
+                store.setRenderer(
+                  ($event.target as HTMLSelectElement).value as SceneRendererKind,
+                )
+              "
+            >
+              <option value="three">Three.js</option>
+              <option value="babylon">Babylon.js</option>
+            </select>
+          </label>
+
+          <button
+            type="button"
+            data-testid="load-dataset-btn"
+            @click="onLoadDataset"
+          >
+            Load Dataset
+          </button>
+
+          <label>
+            Custom CSVs / GeoJSON
+            <input
+              type="file"
+              multiple
+              accept=".csv,.geojson"
+              data-testid="csv-file-input"
+              @change="onCsvFilesSelected"
+            />
+          </label>
+
+          <p v-if="loadedSummary" class="sw-summary" data-testid="loaded-summary">
+            {{ loadedSummary.datasetId }}: {{ loadedSummary.cityCount }} cities,
+            {{ loadedSummary.edgeCount }} edges ({{ loadedSummary.firstYear }}-{{
+              loadedSummary.lastYear
+            }})<span v-if="loadedSummary.coneLengthRatio !== undefined">
+              — Cone ratio: {{ loadedSummary.coneLengthRatio.toFixed(4) }} ({{
+                Math.round((loadedSummary.coneLengthMeters ?? 0) / 1000)
+              }} km, historical: 0.99)</span
+            >
+          </p>
+
+          <div
+            v-if="ui.diagnostics.length > 0"
+            class="sw-diagnostics"
+            data-testid="diagnostics-panel"
+          >
+            <div class="sw-diagnostics-head">
+              <h3>Diagnostics</h3>
+              <button
+                type="button"
+                data-testid="export-diagnostics-btn"
+                @click="onExportDiagnosticsReport"
+              >
+                Export Report (.txt)
+              </button>
+            </div>
+            <div v-for="group in ui.diagnostics" :key="group.file">
+              <strong>{{ group.file }} ({{ group.issues.length }})</strong>
+              <ul>
+                <li
+                  v-for="(issue, idx) in group.issues.slice(0, 30)"
+                  :key="idx"
+                >
+                  L{{ issue.line ?? "?" }} {{ issue.column ?? "" }}:
+                  {{ issue.message }} ({{ issue.value ?? "" }})
+                </li>
+                <li v-if="group.issues.length > 30">
+                  … +{{ group.issues.length - 30 }} more (export .txt for full
+                  list)
+                </li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <section v-show="activeTab === 'cones'" class="sw-panel">
+          <h2>Cones &amp; Borders</h2>
+          <label>
+            Cone Restriction
+            <select
+              data-testid="cone-restriction-select"
+              :value="ui.controls.coneRestrictionMode"
+              @change="
+                store.updateControls({
+                  coneRestrictionMode: ($event.target as HTMLSelectElement)
+                    .value as ConeRestrictionMode,
+                })
+              "
+            >
+              <option value="raw">None (Raw)</option>
+              <option value="cones-only">Cones only</option>
+              <option value="countries-only">Borders only</option>
+              <option value="countries-and-cones">Borders &amp; Cones</option>
+            </select>
+          </label>
+
+          <label>
+            Cone Sectors
+            <select
+              data-testid="cone-sector-select"
+              :value="ui.controls.coneSectorCount"
+              @change="
+                store.updateControls({
+                  coneSectorCount: Number(
+                    ($event.target as HTMLSelectElement).value,
+                  ),
+                })
+              "
+            >
+              <option
+                v-for="s in VALID_CONE_SECTOR_COUNTS"
+                :key="s"
+                :value="s"
+              >{{ s }}</option>
+            </select>
+          </label>
+
+          <label>
+            Neighbors (k = {{ ui.controls.kSelectedNeighbor }})
+            <input
+              type="range"
+              data-testid="k-neighbor-slider"
+              min="0"
+              :max="ui.limits.neighborLimit"
+              :value="ui.controls.kSelectedNeighbor"
+              @input="
+                store.updateControls({
+                  kSelectedNeighbor: Number(
+                    ($event.target as HTMLInputElement).value,
+                  ),
+                })
+              "
+            />
+          </label>
+
+          <label>
+            Country Extrusion ({{ ui.controls.countryExtrusion }}% R)
+            <input
+              type="range"
+              data-testid="country-extrusion-slider"
+              min="0"
+              max="90"
+              step="1"
+              :value="ui.controls.countryExtrusion"
+              @input="
+                store.updateControls({
+                  countryExtrusion: Number(
+                    ($event.target as HTMLInputElement).value,
+                  ),
+                })
+              "
+            />
+          </label>
+
+          <label>
+            Depth Scale (zCoeff = {{ ui.controls.zCoeff.toFixed(2) }})
+            <input
+              type="range"
+              data-testid="z-coeff-slider"
+              min="0.05"
+              max="2"
+              step="0.05"
+              :value="ui.controls.zCoeff"
+              @input="
+                store.updateControls({
+                  zCoeff: Number(($event.target as HTMLInputElement).value),
+                })
+              "
+            />
+          </label>
+
           <label class="sw-export-check">
             <input
               type="checkbox"
-              v-model="exportWithCountries"
+              data-testid="angle-protractor-toggle"
+              v-model="showAngleProtractor"
             />
+            Angle measurement tool
+          </label>
+        </section>
+
+        <section v-show="activeTab === 'layers'" class="sw-panel">
+          <h2>Layers</h2>
+          <div class="sw-layers">
+            <label v-for="(visible, key) in ui.controls.visibility" :key="key">
+              <input
+                type="checkbox"
+                :checked="visible"
+                @change="
+                  toggleLayer(
+                    key,
+                    ($event.target as HTMLInputElement).checked,
+                  )
+                "
+              />
+              {{ key }}
+            </label>
+          </div>
+        </section>
+
+        <section v-show="activeTab === 'cities'" class="sw-panel">
+          <h2>Search &amp; Inspection</h2>
+          <label>
+            Search cities
+            <input
+              type="search"
+              data-testid="query-input"
+              :value="queryText"
+              placeholder="City or country..."
+              @input="onQueryInput(($event.target as HTMLInputElement).value)"
+            />
+          </label>
+
+          <ul v-if="queryResults.length > 0" class="sw-results">
+            <li v-for="item in queryResults.slice(0, 8)" :key="item.cityCode">
+              <button
+                type="button"
+                data-testid="query-result-item"
+                @click="store.selectCity(item.cityCode)"
+              >
+                {{ item.cityName }} (#{{ item.cityCode }}) —
+                {{ item.activeEdgeCount }} edges
+              </button>
+            </li>
+          </ul>
+
+          <p v-if="ui.selectedCityCode !== null" data-testid="selected-city">
+            Selected City: #{{ ui.selectedCityCode }} ({{ ui.controls.year }})
+          </p>
+          <p v-else>No city selected</p>
+          <div class="sw-focus-row">
+            <button
+              type="button"
+              data-testid="focus-camera-btn"
+              :disabled="ui.selectedCityCode === null"
+              @click="onFocusCamera()"
+            >
+              Focus Camera
+            </button>
+            <span data-testid="camera-focus-count">{{
+              ui.cameraFocusCount
+            }}</span>
+          </div>
+        </section>
+
+        <section v-show="activeTab === 'export'" class="sw-panel">
+          <h2>Export Model</h2>
+          <label class="sw-export-check">
+            <input type="checkbox" v-model="exportWithCountries" />
             Export with countries
           </label>
           <button
@@ -745,8 +805,77 @@ onUnmounted(() => {
           >
             Export OBJ (scene.zip)
           </button>
-        </div>
-      </section>
+          <button
+            type="button"
+            data-testid="export-validation-report-btn"
+            :disabled="ui.diagnostics.length === 0 && !loadedSummary"
+            @click="onExportDiagnosticsReport"
+          >
+            Export Validation Report (.txt)
+          </button>
+        </section>
+      </aside>
+    </div>
+
+    <!-- Historical draggable/rotatable/scalable cone angle protractor -->
+    <AngleProtractor
+      v-if="showAngleProtractor && angleMetrics"
+      :metrics="angleMetrics"
+      @close="showAngleProtractor = false"
+    />
+
+    <!-- Right-side vertical projection bar (0% top = start, 100% bottom = end) -->
+    <aside class="sw-projbar" aria-label="Projection Blend">
+      <select
+        data-testid="projection-start-select"
+        aria-label="Top Projection (0%)"
+        :value="ui.controls.projectionStart"
+        @change="
+          store.updateControls({
+            projectionStart: ($event.target as HTMLSelectElement)
+              .value as ProjectionKind,
+          })
+        "
+      >
+        <option v-for="p in PROJECTION_IDS" :key="p" :value="p">
+          {{ p }}
+        </option>
+      </select>
+
+      <div class="sw-proj-track">
+        <span class="sw-proj-pct">{{ ui.controls.projectionPercent }}%</span>
+        <input
+          type="range"
+          class="sw-proj-slider"
+          data-testid="projection-blend-slider"
+          min="0"
+          max="100"
+          :value="ui.controls.projectionPercent"
+          @input="
+            store.updateControls({
+              projectionPercent: Number(
+                ($event.target as HTMLInputElement).value,
+              ),
+            })
+          "
+        />
+      </div>
+
+      <select
+        data-testid="projection-end-select"
+        aria-label="Bottom Projection (100%)"
+        :value="ui.controls.projectionEnd"
+        @change="
+          store.updateControls({
+            projectionEnd: ($event.target as HTMLSelectElement)
+              .value as ProjectionKind,
+          })
+        "
+      >
+        <option v-for="p in PROJECTION_IDS" :key="p" :value="p">
+          {{ p }}
+        </option>
+      </select>
     </aside>
 
     <main class="sw-viewport-wrap">
@@ -769,6 +898,17 @@ body,
   overflow: hidden;
   background: #0f172a;
 }
+.sw-diagnostics-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+.sw-diagnostics-head h3 {
+  margin: 0;
+  font-size: 0.85rem;
+}
 </style>
 
 <style scoped>
@@ -782,27 +922,171 @@ body,
   background: #0f172a;
   color: #e2e8f0;
 }
-.sw-sidebar {
+.sw-topbar {
   position: absolute;
-  top: 0.75rem;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 44px;
+  z-index: 20;
+  padding: 0 0.75rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  background: rgba(15, 23, 42, 0.9);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid #1e293b;
+}
+.sw-brand {
+  font-size: 0.95rem;
+  margin: 0;
+  white-space: nowrap;
+}
+.sw-timebar {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.sw-year-slider {
+  flex: 1;
+}
+.sw-year-bound {
+  font-size: 0.75rem;
+  color: #94a3b8;
+}
+.sw-year-current {
+  font-size: 0.85rem;
+  font-weight: 700;
+  padding: 0.15rem 0.5rem;
+  border-radius: 4px;
+  background: #1e293b;
+  color: #38bdf8;
+}
+.sw-left-dock {
+  position: absolute;
+  top: 52px;
   left: 0.75rem;
   bottom: 0.75rem;
-  width: 320px;
-  z-index: 10;
+  z-index: 20;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+.sw-tab-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  pointer-events: auto;
+}
+.sw-tab-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: 42px;
+  height: 40px;
+  padding: 0 0.65rem;
+  overflow: hidden;
+  white-space: nowrap;
+  background: rgba(15, 23, 42, 0.9);
+  color: #cbd5e1;
+  border: 1px solid #1e293b;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: width 160ms ease, border-color 160ms ease, background 160ms ease;
+}
+.sw-tab-btn:hover,
+.sw-tab-btn:focus-visible {
+  width: 158px;
+  border-color: #38bdf8;
+  color: #f8fafc;
+}
+.sw-tab-btn.is-active {
+  border-color: #38bdf8;
+  background: rgba(30, 41, 59, 0.96);
+  color: #38bdf8;
+}
+.sw-tab-icon {
+  font-size: 1rem;
+  flex-shrink: 0;
+}
+.sw-tab-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+.sw-drawer {
+  pointer-events: auto;
+  width: 300px;
+  max-height: 100%;
   overflow-y: auto;
-  padding: 1rem;
-  background: rgba(15, 23, 42, 0.88);
+  padding: 0.75rem;
+  background: rgba(15, 23, 42, 0.9);
   backdrop-filter: blur(8px);
   border: 1px solid #1e293b;
   border-radius: 8px;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 0.75rem;
 }
-.sw-header {
+.sw-projbar {
+  position: absolute;
+  top: 52px;
+  right: 0.75rem;
+  bottom: 0.75rem;
+  z-index: 20;
+  width: 132px;
+  padding: 0.4rem 0.25rem;
+  background: transparent;
+  border: none;
+  pointer-events: none;
   display: flex;
+  flex-direction: column;
+  align-items: stretch;
   justify-content: space-between;
+  gap: 0.5rem;
+}
+.sw-projbar select {
+  pointer-events: auto;
+  font-size: 0.78rem;
+  width: 100%;
+  background: rgba(15, 23, 42, 0.88);
+  color: #f8fafc;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  padding: 0.25rem 0.35rem;
+}
+.sw-proj-track {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
   align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 0;
+}
+.sw-proj-pct {
+  font-size: 0.75rem;
+  color: #0f172a;
+  background: rgba(226, 232, 240, 0.85);
+  border: 1px solid #94a3b8;
+  border-radius: 4px;
+  padding: 0.1rem 0.4rem;
+  font-weight: 700;
+}
+.sw-proj-slider {
+  pointer-events: auto;
+  writing-mode: vertical-lr;
+  direction: ltr;
+  flex: 1;
+  margin: 0;
+  width: 14px;
+  cursor: ns-resize;
+  accent-color: #0284c7;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid #334155;
+  border-radius: 999px;
+  padding: 2px;
 }
 .sw-header-actions {
   display: flex;
@@ -891,13 +1175,24 @@ body,
 }
 .sw-tooltip {
   position: absolute;
-  top: 1rem;
-  right: 1rem;
-  z-index: 10;
+  top: 56px;
+  right: 152px;
+  z-index: 15;
   background: rgba(15, 23, 42, 0.9);
   padding: 0.4rem 0.75rem;
   border-radius: 4px;
   border: 1px solid #334155;
   pointer-events: none;
+}
+.sw-diagnostics-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+.sw-diagnostics-head h3 {
+  margin: 0;
+  font-size: 0.85rem;
 }
 </style>

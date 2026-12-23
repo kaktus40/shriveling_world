@@ -6,6 +6,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   createUiShellStore,
+  formatValidationReportTxt,
   groupCsvDiagnostics,
   VALID_CONE_SECTOR_COUNTS,
 } from "../../src/ui/shell-state.js";
@@ -80,6 +81,20 @@ describe("REQ-UI-002", () => {
     ]);
     expect(store.state.loadPhase).toBe("error");
     expect(store.state.diagnostics[0].file).toBe("cities.csv");
+
+    const report = formatValidationReportTxt(
+      "World_1M",
+      grouped,
+      "2026-12-23T12:00:00.000Z",
+    );
+    expect(report).toContain("Dataset Validation Report: World_1M");
+    expect(report).toContain("Files with issues: 2");
+    expect(report).toContain("Total issues: 3");
+    expect(report).toContain("=== cities.csv (2 issue(s)) ===");
+    expect(report).toContain(
+      "Line 12 | Column: lat | Value: 95.0 | Latitude out of range",
+    );
+    expect(report).toContain("=== transportNetwork.csv (1 issue(s)) ===");
   });
 });
 
@@ -109,6 +124,10 @@ describe("REQ-UI-004", () => {
       lastYear: 2020,
       neighborLimit: 50,
     });
+    expect(store.state.controls.kSelectedNeighbor).toBe(36);
+    expect(store.state.controls.coneRestrictionMode).toBe(
+      "countries-and-cones",
+    );
 
     store.updateControls({
       year: 2050,
@@ -125,6 +144,9 @@ describe("REQ-UI-004", () => {
       store.state.controls.coneSectorCount,
     );
     expect(store.state.controls.countryExtrusion).toBe(0);
+
+    store.updateControls({ countryExtrusion: 120 });
+    expect(store.state.controls.countryExtrusion).toBe(90);
   });
 });
 

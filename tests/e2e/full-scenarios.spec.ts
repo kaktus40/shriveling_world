@@ -22,6 +22,7 @@ test("L23-E2E: load, year, projection, selection, dataset replacement, and CSV e
   await expect(summary).toContainText("19: 280 cities");
 
   // 2. Search & select a city, verify inspection & explicit camera focus
+  await page.getByTestId("tab-cities").click();
   await page.getByTestId("query-input").fill("Brive");
   const firstResult = page.getByTestId("query-result-item").first();
   await expect(firstResult).toBeVisible();
@@ -48,6 +49,7 @@ test("L23-E2E: load, year, projection, selection, dataset replacement, and CSV e
   await expect(page.getByTestId("camera-focus-count")).toHaveText("1");
 
   // 4. Dataset replacement ("19" -> valid custom upload)
+  await page.getByTestId("tab-general").click();
   await page.getByTestId("csv-file-input").setInputFiles([
     {
       name: "cities.csv",
@@ -107,6 +109,8 @@ test("L23-E2E: load, year, projection, selection, dataset replacement, and CSV e
 
   const diag = page.getByTestId("diagnostics-panel");
   await expect(diag).toBeVisible();
+  await expect(page.getByTestId("export-diagnostics-btn")).toBeVisible();
+  await expect(page.getByTestId("angle-protractor")).toBeVisible();
   await expect(diag).toContainText("cities.csv");
   await expect(diag).toContainText("L2");
   await expect(diag).toContainText("99.5");

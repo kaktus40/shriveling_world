@@ -263,5 +263,12 @@ describe("REQ-DATA-005 & REQ-DATA-003: strict structural and referential validat
     expect(validated.edges.length).toBe(1);
     expect(validated.edges[0].eYearBegin).toBe(1950);
     expect(validated.enrichments[0].rows.length).toBe(1);
+    expect(validated.warnings?.length).toBe(4);
+    expect(validated.warnings?.map((w) => w.column)).toEqual([
+      "speedKPH",
+      "eYearBegin",
+      "cityCodeDes",
+      "cityCode",
+    ]);
   });
 });

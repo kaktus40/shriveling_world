@@ -88,9 +88,9 @@ This document is normative for implementation and tests. If a conflict exists, t
 | ID | Priority | Requirement | Acceptance criterion |
 |---|---|---|---|
 | REQ-UI-001 | MUST | UI shall provide explicit dataset/profile selection and explicit load action. | E2E test confirms no autoload and profile choice. |
-| REQ-UI-002 | MUST | UI shall show loading phases and grouped diagnostics with file/line/column/value for structural errors. | E2E fixtures show diagnostics. |
-| REQ-UI-003 | MUST | UI shall display globe 3D with countries/cities/curves/cones/labels after successful load. | Visual/manual + E2E assertions. |
-| REQ-UI-004 | MUST | UI shall provide year, projection, cone, curve, country, and visibility controls with documented defaults/ranges. | Control tests validate bounds and effects. |
+| REQ-UI-002 | MUST | UI shall show loading phases and grouped diagnostics with file/line/column/value for structural errors, plus lenient-mode annulled/repaired warnings exportable as `.txt` (`formatValidationReportTxt`). | E2E fixtures + `.txt` report unit test. |
+| REQ-UI-003 | MUST | UI shall display globe 3D (right-handed in both Babylon.js and Three.js) with countries/cities/curves/cones/labels in the historical palette (`0xffffff` background, `#ebdede` cones/countries, `#1000ff` curves, `#ef4444` cities) after successful load. | Visual/manual + E2E assertions. |
+| REQ-UI-004 | MUST | UI shall provide top year bar, right transparent vertical projection bar, left hover-expanding tab drawer (`kSelectedNeighbor` default 36, `coneRestrictionMode` default `countries-and-cones`, `countryExtrusion` 0..90% R), and interactive `AngleProtractor` tool. | Control tests validate bounds and effects. |
 | REQ-UI-005 | MUST | Hover shall show compact city info without camera move; click shall select and open inspection; camera focus shall be explicit. | E2E interaction tests. |
 | REQ-UI-006 | MUST | Selection shall persist across year/projection/view changes and inspection values shall refresh for current year. | E2E state tests. |
 | REQ-UI-007 | MUST | Query/search shall support text and typed filters, run asynchronously, and never publish stale results. | Worker/UI tests. |

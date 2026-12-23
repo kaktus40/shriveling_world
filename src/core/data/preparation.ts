@@ -5,7 +5,7 @@
  * releases raw CSV text unless debug retention is explicitly enabled.
  */
 
-import type { CsvSourceInput } from "../../contracts/index.js";
+import type { CsvDiagnostic, CsvSourceInput } from "../../contracts/index.js";
 import type { ValidatedDataset } from "./validation.js";
 
 /** Inclusive year span across speed samples and network edges. */
@@ -49,6 +49,7 @@ export interface PreparedDataset {
   readonly edgeYearEnds: Int32Array;
   readonly retainedRawCsvBytes: number;
   readonly retainedRawCsvInputs?: readonly CsvSourceInput[];
+  readonly validationWarnings?: readonly CsvDiagnostic[];
 }
 
 const DEG_TO_RAD = Math.PI / 180;
@@ -257,6 +258,9 @@ export function prepareDataset(
     edgeYearBegins,
     edgeYearEnds,
     retainedRawCsvBytes,
+    ...(validated.warnings && validated.warnings.length > 0
+      ? { validationWarnings: validated.warnings }
+      : {}),
     ...(retainDebug && options.rawCsvInputs
       ? { retainedRawCsvInputs: options.rawCsvInputs }
       : {}),

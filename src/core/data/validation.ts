@@ -60,6 +60,7 @@ export interface ValidatedDataset {
   readonly speeds: readonly ValidatedSpeedRow[];
   readonly edges: readonly ValidatedEdgeRow[];
   readonly enrichments: readonly ValidatedEnrichmentTable[];
+  readonly warnings?: readonly CsvDiagnostic[];
 }
 
 const INT32_MIN = -2147483648;
@@ -103,6 +104,17 @@ function pushError(
   message: string,
 ): void {
   diagnostics.push({ level: "error", message, file, line, column, value });
+}
+
+function pushWarning(
+  warnings: CsvDiagnostic[],
+  file: string,
+  line: number,
+  column: string,
+  value: string,
+  message: string,
+): void {
+  warnings.push({ level: "warning", message, file, line, column, value });
 }
 
 function validateCitiesTable(
@@ -315,6 +327,7 @@ function validateSpeedsTable(
   knownModeCodes: ReadonlySet<number>,
   diagnostics: CsvDiagnostic[],
   lenient = false,
+  warnings: CsvDiagnostic[] = [],
 ): ValidatedSpeedRow[] {
   const cols = colIndexMap(table);
   const sYearIdx = cols.get("year") as number;
@@ -354,6 +367,16 @@ function validateSpeedsTable(
       continue;
     }
     const rawKph = lenient ? row[sKphIdx].split(";")[0] : row[sKphIdx];
+    if (lenient && row[sKphIdx].includes(";")) {
+      pushWarning(
+        warnings,
+        file,
+        line,
+        "speedKPH",
+        row[sKphIdx],
+        "Stripped inline comment/note from speedKPH",
+      );
+    }
     const speedKph = parseStrictFinite(rawKph);
     if (speedKph === null || speedKph <= 0) {
       pushError(
@@ -393,6 +416,7 @@ function validateNetworkTable(
   diagnostics: CsvDiagnostic[],
   lenient = false,
   defaultFirstYear = 1900,
+  warnings: CsvDiagnostic[] = [],
 ): ValidatedEdgeRow[] {
   const cols = colIndexMap(table);
   const nBeginIdx = cols.get("eyearbegin") as number;
@@ -410,6 +434,14 @@ function validateNetworkTable(
     let eYearBegin: number | null = null;
     if (row[nBeginIdx].trim().length === 0 && lenient) {
       eYearBegin = defaultFirstYear;
+      pushWarning(
+        warnings,
+        file,
+        line,
+        "eYearBegin",
+        row[nBeginIdx],
+        `Empty eYearBegin defaulted to ${defaultFirstYear}`,
+      );
     } else {
       eYearBegin = parseStrictInt32(row[nBeginIdx]);
     }
@@ -450,6 +482,15 @@ function validateNetworkTable(
           row[nOriIdx],
           "Unknown cityCodeOri",
         );
+      } else {
+        pushWarning(
+          warnings,
+          file,
+          line,
+          "cityCodeOri",
+          row[nOriIdx],
+          "Row skipped (annulled): unknown cityCodeOri",
+        );
       }
       continue;
     }
@@ -463,6 +504,15 @@ function validateNetworkTable(
           "cityCodeDes",
           row[nDesIdx],
           "Unknown cityCodeDes",
+        );
+      } else {
+        pushWarning(
+          warnings,
+          file,
+          line,
+          "cityCodeDes",
+          row[nDesIdx],
+          "Row skipped (annulled): unknown cityCodeDes",
         );
       }
       continue;
@@ -497,6 +547,7 @@ function validateEnrichmentTables(
   knownCityCodes: ReadonlySet<number>,
   diagnostics: CsvDiagnostic[],
   lenient = false,
+  warnings: CsvDiagnostic[] = [],
 ): ValidatedEnrichmentTable[] {
   const enrichments: ValidatedEnrichmentTable[] = [];
 
@@ -525,6 +576,15 @@ function validateEnrichmentTables(
             "cityCode",
             row[eCityIdx],
             "Unknown enrichment cityCode",
+          );
+        } else {
+          pushWarning(
+            warnings,
+            table.fileName,
+            line,
+            "cityCode",
+            row[eCityIdx],
+            "Row skipped (annulled): unknown enrichment cityCode",
           );
         }
         continue;
@@ -585,6 +645,7 @@ export function validateDataset(
 ): ValidatedDataset {
   const lenient = options?.lenient ?? false;
   const diagnostics: CsvDiagnostic[] = [];
+  const warnings: CsvDiagnostic[] = [];
   const { cities, knownCityCodes } = validateCitiesTable(
     classified.cities,
     diagnostics,
@@ -598,6 +659,7 @@ export function validateDataset(
     knownModeCodes,
     diagnostics,
     lenient,
+    warnings,
   );
   const minSpeedYear =
     speeds.length > 0
@@ -610,12 +672,14 @@ export function validateDataset(
     diagnostics,
     lenient,
     minSpeedYear,
+    warnings,
   );
   const enrichments = validateEnrichmentTables(
     classified.enrichments,
     knownCityCodes,
     diagnostics,
     lenient,
+    warnings,
   );
 
   if (diagnostics.length > 0) {
@@ -637,5 +701,6 @@ export function validateDataset(
     speeds,
     edges,
     enrichments,
+    ...(warnings.length > 0 ? { warnings } : {}),
   };
 }

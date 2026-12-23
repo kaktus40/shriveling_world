@@ -34,6 +34,7 @@ export interface CsvDiagnosticItem {
   readonly column?: string;
   readonly value?: string;
   readonly message: string;
+  readonly level?: "error" | "warning" | "info";
 }
 
 /** Diagnostics grouped by CSV filename (`REQ-UI-002`). */
@@ -117,6 +118,38 @@ export function groupCsvDiagnostics(
   }));
 }
 
+/**
+ * Formats grouped CSV validation diagnostics into a human-readable plain-text
+ * report organized by dataset file, line number, column, value, and explanation.
+ */
+export function formatValidationReportTxt(
+  datasetId: string,
+  groups: readonly GroupedCsvDiagnostics[],
+  generatedAt = new Date().toISOString(),
+): string {
+  const totalIssues = groups.reduce((sum, g) => sum + g.issues.length, 0);
+  const lines: string[] = [
+    `Dataset Validation Report: ${datasetId || "dataset"}`,
+    `Generated: ${generatedAt}`,
+    `Files with issues: ${groups.length}`,
+    `Total issues: ${totalIssues}`,
+    "",
+  ];
+  for (const group of groups) {
+    lines.push(`=== ${group.file} (${group.issues.length} issue(s)) ===`);
+    for (const issue of group.issues) {
+      const lineStr = issue.line !== undefined ? String(issue.line) : "?";
+      const colStr = issue.column ?? "-";
+      const valStr = issue.value ?? "-";
+      lines.push(
+        `Line ${lineStr} | Column: ${colStr} | Value: ${valStr} | ${issue.message}`,
+      );
+    }
+    lines.push("");
+  }
+  return lines.join("\n");
+}
+
 function snapConeSectorCount(value: number): number {
   let best: number = VALID_CONE_SECTOR_COUNTS[0];
   let bestDiff = Math.abs(value - best);
@@ -150,7 +183,7 @@ export function clampUiControls(
   );
   const countryExtrusion = Math.max(
     0,
-    patch.countryExtrusion ?? current.countryExtrusion,
+    Math.min(90, patch.countryExtrusion ?? current.countryExtrusion),
   );
   const zCoeff = Math.max(0.05, Math.min(5, patch.zCoeff ?? current.zCoeff));
 
@@ -196,9 +229,9 @@ export function createUiShellStore(
       projectionStart: "globe",
       projectionEnd: "globe",
       projectionPercent: 0,
-      kSelectedNeighbor: Math.min(6, limits.neighborLimit),
+      kSelectedNeighbor: Math.min(36, limits.neighborLimit),
       coneSectorCount: 36,
-      coneRestrictionMode: "cones-only",
+      coneRestrictionMode: "countries-and-cones",
       curveRenderMode: "polyline",
       countryExtrusion: 0,
       zCoeff: 1,
@@ -235,6 +268,9 @@ export function createUiShellStore(
     },
     setErrorDiagnostics(issues: readonly CsvDiagnosticItem[]) {
       state.loadPhase = "error";
+      state.diagnostics = groupCsvDiagnostics(issues);
+    },
+    setWarningDiagnostics(issues: readonly CsvDiagnosticItem[]) {
       state.diagnostics = groupCsvDiagnostics(issues);
     },
     setLimits(nextLimits: UiControlLimits) {

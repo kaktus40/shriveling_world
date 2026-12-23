@@ -214,7 +214,9 @@ Restriction modes (normative):
 - `raw`: use raw cone geometry (bounded by cone length rules)
 - `cones-only`: use `tCones`
 - `countries-only`: use `VI`
-- `countries-and-cones`: use `min(tCones, VI)` (and raw length bound as applicable)
+- `countries-and-cones` (default): use `min(tCones, VI)` (and raw length bound as applicable)
+
+Per-mode active year bounds (`activeYearsByMode`) are derived from `[min(year), max(year)]` of each mode's speed series so inactive future modes do not affect `Vmax` in earlier years. Country extrusion is expressed as `0..90` % of `EARTH_RADIUS_METERS`, and `kSelectedNeighbor` defaults to `min(36, neighborLimit)`.
 
 Final visible distance on a ray is the minimum allowed by the active restriction mode.
 
