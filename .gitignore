@@ -1,9 +1,6 @@
 .DS_Store
 /node_modules/
-/src/node_modules/@sapper/
 yarn-error.log
-/__sapper__/
-.svelte-kit/
 build/
 dist/
 static
@@ -28,7 +25,6 @@ debug/*.log
 *.log
 test-results/
 debug/logs/
-.kilo/
 
 # Generated public dataset assets (source of truth: datasets/)
 /public/datasets/

@@ -42,6 +42,7 @@ const loadedSummary = ref<{
 const queryText = ref("");
 const queryResults = ref<readonly CityQueryResultItem[]>([]);
 const viewportRef = ref<HTMLCanvasElement | null>(null);
+const exportWithCountries = ref(true);
 
 let datasetWorker: Worker | null = null;
 let datasetClient: ReturnType<typeof createBrowserWorkerDatasetClient> | null =
@@ -327,6 +328,34 @@ function onFocusCamera(): void {
   if (ui.selectedCityCode !== null) {
     viewportRuntime?.focusCity(ui.selectedCityCode);
   }
+}
+
+function downloadBinary(
+  bytes: Uint8Array,
+  filename: string,
+  mime: string,
+): void {
+  const blob = new Blob([bytes.buffer as ArrayBuffer], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function onExportObj(): void {
+  const zip = viewportRuntime?.exportModelObj({
+    includeCountries: exportWithCountries.value,
+  });
+  if (zip) downloadBinary(zip, "scene.zip", "application/zip");
+}
+
+function onExportGlb(): void {
+  const glb = viewportRuntime?.exportModelGlb({
+    includeCountries: exportWithCountries.value,
+  });
+  if (glb) downloadBinary(glb, "scene.glb", "model/gltf-binary");
 }
 
 watch(
@@ -686,6 +715,32 @@ onUnmounted(() => {
             />
             {{ key }}
           </label>
+        </div>
+
+        <div class="sw-export">
+          <label class="sw-export-check">
+            <input
+              type="checkbox"
+              v-model="exportWithCountries"
+            />
+            Export with countries
+          </label>
+          <button
+            type="button"
+            data-testid="export-glb-btn"
+            :disabled="!loadedSummary"
+            @click="onExportGlb"
+          >
+            Export GLB (Blender)
+          </button>
+          <button
+            type="button"
+            data-testid="export-obj-btn"
+            :disabled="!loadedSummary"
+            @click="onExportObj"
+          >
+            Export OBJ (scene.zip)
+          </button>
         </div>
       </section>
     </aside>

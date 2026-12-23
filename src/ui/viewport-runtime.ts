@@ -47,7 +47,9 @@ import {
 import { ecefToSceneCoords, type SceneAdapter } from "../scene/adapter.js";
 import { createBabylonSceneAdapter } from "../scene/babylon/index.js";
 import { createThreeSceneAdapter } from "../scene/three/index.js";
+import { exportSceneToGlb } from "./glb-exporter.js";
 import { createGpuO7Runner } from "./gpu-o7-runner.js";
+import { exportSceneToZip } from "./obj-exporter.js";
 import type { UiControlsState } from "./shell-state.js";
 
 const AZIMUTH_SAMPLES = 72;
@@ -174,6 +176,8 @@ export interface ViewportRuntime {
   ): ViewportDatasetMetrics;
   renderControls(controls: UiControlsState): void;
   focusCity(cityCode: number): void;
+  exportModelObj(options?: { includeCountries?: boolean }): Uint8Array | null;
+  exportModelGlb(options?: { includeCountries?: boolean }): Uint8Array | null;
   clear(): void;
   dispose(): void;
 }
@@ -1053,6 +1057,54 @@ export function createViewportRuntime(
       const y = cache.cityNedToEcef[idx * 16 + 13];
       const z = cache.cityNedToEcef[idx * 16 + 14];
       framePoint(x, y, z, Math.max(80_000, cache.knnBase.coneLengthMeters));
+    },
+
+    exportModelObj(options?: {
+      includeCountries?: boolean;
+    }): Uint8Array | null {
+      if (!cache || !lastControls) return null;
+      return exportSceneToZip({
+        projection: {
+          start: lastControls.projectionStart,
+          end: lastControls.projectionEnd,
+          percent: lastControls.projectionPercent,
+        },
+        zCoeff: lastControls.zCoeff,
+        includeCountries: options?.includeCountries ?? true,
+        countries: cachedCountriesProjected,
+        cones: cachedConesProjected,
+        curves: cachedCurvesEcef
+          ? {
+              activeCurveCount: cachedCurvesEcef.activeCurveCount,
+              pointsPerCurve: CURVE_POINTS,
+              vertices: cachedCurvesProjected?.vertices ?? new Float32Array(0),
+            }
+          : null,
+      });
+    },
+
+    exportModelGlb(options?: {
+      includeCountries?: boolean;
+    }): Uint8Array | null {
+      if (!cache || !lastControls) return null;
+      return exportSceneToGlb({
+        projection: {
+          start: lastControls.projectionStart,
+          end: lastControls.projectionEnd,
+          percent: lastControls.projectionPercent,
+        },
+        zCoeff: lastControls.zCoeff,
+        includeCountries: options?.includeCountries ?? true,
+        countries: cachedCountriesProjected,
+        cones: cachedConesProjected,
+        curves: cachedCurvesEcef
+          ? {
+              activeCurveCount: cachedCurvesEcef.activeCurveCount,
+              pointsPerCurve: CURVE_POINTS,
+              vertices: cachedCurvesProjected?.vertices ?? new Float32Array(0),
+            }
+          : null,
+      });
     },
 
     clear(): void {

@@ -88,6 +88,12 @@ vec3 projectLonLatH(float lon, float lat, float h, int mode, float R) {
 }
 
 vec3 projectInput(vec3 p, int mode, float R, int isLonLat, float zCoeff) {
+  if (mode == 0) {
+    if (isLonLat == 1) {
+      return projectLonLatH(p.x, p.y, p.z, 0, R);
+    }
+    return p;
+  }
   if (isLonLat == 1) {
     return projectLonLatH(p.x, p.y, p.z * zCoeff, mode, R);
   }
@@ -96,9 +102,6 @@ vec3 projectInput(vec3 p, int mode, float R, int isLonLat, float zCoeff) {
   float lon = atan(p.y, p.x);
   float lat = asin(clamp(p.z / r, -1.0, 1.0));
   float h = (r - R) * zCoeff;
-  if (mode == 0 && abs(zCoeff - 1.0) < 1e-5) {
-    return p;
-  }
   return projectLonLatH(lon, lat, h, mode, R);
 }
 
