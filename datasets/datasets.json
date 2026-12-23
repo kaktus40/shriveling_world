@@ -1,1 +1,119 @@
-["19","19 reduced","China_Taiwan_1M","Europe_1M","Europe_1M_FUA","France","Germany_22","Japan","Japan_1M","World","World_1M","user-test_1"]
+{
+  "datasets": [
+    "19",
+    "19 reduced",
+    "China_Taiwan_1M",
+    "Europe_1M",
+    "Europe_1M_FUA",
+    "France",
+    "Germany_22",
+    "Japan",
+    "Japan_1M",
+    "World",
+    "World_1M",
+    "user-test_1"
+  ],
+  "filesByDataset": {
+    "19": [
+      "19.geojson",
+      "cities_v02.csv",
+      "population_v01.csv",
+      "transport_mode_speed_v01.csv",
+      "transport_modes_v01.csv",
+      "transport_network_v01.csv"
+    ],
+    "19 reduced": [
+      "19.geojson",
+      "cities_v04.csv",
+      "population_v01.csv",
+      "transport_mode_speed_v02.csv",
+      "transport_modes_v02.csv",
+      "transport_network_v02.csv"
+    ],
+    "China_Taiwan_1M": [
+      "110m_land_shrivel_v03.geojson",
+      "cities_china_sup_1M_with_flights_HSR.csv",
+      "population.csv",
+      "transport_mode_speed_v03.csv",
+      "transport_modes_v02.csv",
+      "transport_network_v13.csv"
+    ],
+    "Europe_1M": [
+      "110m_land_shrivel_v03.geojson",
+      "cities_Europe_sup_1M.csv",
+      "population.csv",
+      "transport_mode_speed_v04.csv",
+      "transport_modes_v03.csv",
+      "transport_network_v14.csv"
+    ],
+    "Europe_1M_FUA": [
+      "110m_land_shrivel_v03.geojson",
+      "cities_Europe_1M_FUA.csv",
+      "cities_Europe_1M_FUA_02.csv",
+      "population.csv",
+      "transport_mode_speed_v04.csv",
+      "transport_modes_v03.csv",
+      "transport_network_1M_v15.csv"
+    ],
+    "France": [
+      "cities_v11.csv",
+      "france.geojson",
+      "population_v11.csv",
+      "transport_mode_speed_v9.csv",
+      "transport_modes_v04.csv",
+      "transport_network_v04.csv"
+    ],
+    "Germany_22": [
+      "cities.csv",
+      "germany.geojson",
+      "modelled_speed_flights.csv",
+      "population.csv",
+      "transport_mode_speed_v04_2.csv",
+      "transport_modes_v03.csv",
+      "transport_network_v14.csv"
+    ],
+    "Japan": [
+      "110m_land_shrivel_v03.geojson",
+      "cities_Japan.csv",
+      "population.csv",
+      "transport_mode_speed.csv",
+      "transport_modes.csv",
+      "transport_network_v09.csv"
+    ],
+    "Japan_1M": [
+      "110m_land_shrivel_v03.geojson",
+      "cities_Japan_sup1M.csv",
+      "population.csv",
+      "transport_mode_speed.csv",
+      "transport_modes.csv",
+      "transport_network_v09.csv"
+    ],
+    "World": [
+      "110m_land_shrivel_v03.geojson",
+      "cities.csv",
+      "population.csv",
+      "transport_mode_speed.csv",
+      "transport_modes.csv",
+      "transport_network_v08.csv"
+    ],
+    "World_1M": [
+      "110m_land_shrivel_v03.geojson",
+      "cities_sup_1M.csv",
+      "population.csv",
+      "transport_mode_speed_v05.csv",
+      "transport_modes_v04.csv",
+      "transport_network_v16.csv"
+    ],
+    "user-test_1": [
+      "110m_land_shrivel_v03.geojson",
+      "cities_v11.csv",
+      "population_v11.csv",
+      "transport_mode_speed_v9.csv",
+      "transport_modes_v04.csv",
+      "transport_network_v04.csv"
+    ]
+  },
+  "format": "both",
+  "rawPath": "datasets/raw",
+  "legacyPath": "datasets/legacy"
+}

@@ -1,0 +1,99 @@
+# Work Breakdown — GPGPU-first Rebuild (TDD, blank slate)
+
+This document replaces the legacy work plan. It is ordered by dependency:
+**spec/contracts -> tests -> implementation -> validation**.
+
+A checkbox is ticked only when implementation (if applicable), tests,
+documentation, and the applicable checks (`npm run check`, `npm test`,
+`npm run build`, `git diff --check`) all pass.
+
+Reset note (2026-12-22): all source code and tests were removed to restart on
+the generator package architecture. Only documentation and tooling remain.
+Every implementation lot below is unchecked and will be rebuilt in order.
+
+## Global lots
+
+- [x] L0-DOC — Single merged general normative specification (`specification-refonte-gpgpu-first.md`) and aligned documentation index.
+- [x] L0-RESET — `src/` and `tests/` removed, tooling preserved.
+- [x] L0-SPEC — Numbered detailed specification (`specification-detaillee-exigences.md`) with REQ, generator contracts, diagrams, traceability.
+- [x] L0-ALIGN — `README.md`, `DEVELOPER.md`, `AGENTS.md`, test notebooks, and tooling scripts aligned with the blank-slate/TDD state.
+- [x] L0-TOOLING — Biome (lint/format), Valibot (manifest validation), Vitest coverage, npm scripts (`check/test/test:coverage/build:pages/prepare:datasets`), Vite base path via `VITE_BASE_PATH`, GitHub Pages workflow.
+
+## Phase 1 — Core contracts, generator packages, and session
+
+- [x] L1-CONTRACTS — TypeScript contracts (`src/contracts/`: `createOrchestrator`/`loadDataset` API, multi-instance config, execution modes `production`/`test`/`debug`, typed events/errors, stable IDs/opaque handles, Valibot manifest schema for folder manifests with bidirectional I/O declarations) + real contract tests in `tests/core/contracts.test.ts` (100% coverage on `src/contracts`), plus one atomic `it.todo` per REQ across `tests/core|data|orchestrator|gpu|ui`.
+  - Manifest contract covers folder-based generators: per-folder `manifest.json` file, uniform `index.ts` entry point, and shader placement for `gpu`/`hybrid` kinds.
+  - Next: turn each `it.todo` into a failing assertion (RED) immediately before implementing its lot, then GREEN.
+- [x] L2-CORE-SESSION — `ShrivelingCore` (`createOrchestrator` + separate `loadDataset`, multi-instance support, scene reset/lights/textures hook) and orchestrator skeleton with generator folder discovery.
+  - Discovery & modes: in `production`, scan all folders under `src/compute/generators/` and enforce source-to-sink DAG coverage; in `test`/`debug`, accept explicit generator list (folder or relative URL) and verify no isolated generator when > 2; read `manifest.json` from each folder, validate with Valibot + bidirectional producer/consumer format/storage cross-check, reject missing or invalid manifests with `MANIFEST_INVALID` and no partial session.
+  - DAG: build deterministic topological order (lexicographic ID tie-break), validate cycles/missing dependencies/type mismatches/duplicate producers.
+  - Lifecycle: instantiate each generator from its folder `index.ts` entry point; call `init(context)` in DAG order (passing `gpuFramework`, `mode`, and `logger` in `debug`) before any `run()` to prepare shared context; on `init` failure dispose initialized generators in reverse order and fail creation; dispose in reverse initialization order; `test` mode returns timing excluding readback.
+  - Core services: profile bound at creation (new orchestrator on profile change), named resource registry with atomic handle publication, `gpuFramework` binding point reserved, minimal dirty-subgraph planning.
+  - Tests: `tests/orchestrator/manifest-discovery.test.ts` (`manifest.json` fixture folders, missing/invalid manifests, bidirectional mismatch, `production` source-to-sink, `test`/`debug` relative URLs & `logger`, DAG errors, init order, init-failure reverse dispose), `tests/orchestrator/profile.test.ts`, `tests/orchestrator/resource-registry.test.ts`, `tests/orchestrator/orchestrator.test.ts` (REQ-CORE-001/002, REQ-ORCH-001/002/003/010/011/012, REQ-GEN-024 GREEN).
+- [x] L3-REPLAY — 10-frame coalescing (`ReplayScheduler`) + single in-flight GPU replay gate (`onSubmittedWorkDone`/`fenceSync`), minimal dirty-subgraph execution (`executeReplaySubgraph`) via `init(context)`/`run()`/`dispose()`, staged atomic output publication on success (staging discarded on failure), no memory snapshot copy, view-only interaction isolation.
+  - Tests: `tests/orchestrator/replay.test.ts` (REQ-ORCH-004/005/007/008/009 GREEN).
+
+## Phase 2 — Data (tests first)
+
+- [x] L4-CSV — Canonical CSV parsing (`src/core/data/`: Papa Parse, dialect detection with explicit override, header checks, file/line/column/value diagnostics, no silent row dropping/coercion, dataset required/optional file classification: `radius` optional in `cities.csv`, unique case-insensitive `road` terrestrial=1, empty `eYearEnd`=open, optional enrichment CSVs requiring only `cityCode`).
+  - Tests: `tests/data/csv-parse.test.ts` (REQ-DATA-001/002/003/004 GREEN, including real `datasets/19` bundle smoke test).
+- [x] L5-VALIDATION — Strict structural/referential dataset validation, no silent coercion, cityCode uniqueness and network/speed/enrichment reference checks.
+  - Tests: `tests/data/validation.test.ts` (REQ-DATA-005/003/006/007 GREEN).
+- [x] L6-PREPARED — Deterministic compact `preparedData`, yearly speed equation, enrichment index, raw CSV text release.
+  - Tests: `tests/data/prepared-data.test.ts`, `tests/data/speed-equation.test.ts`, `tests/data/enrichment-index.test.ts` (REQ-DATA-006/007/011, REQ-GEN-003 GREEN).
+- [x] L7-WORKER-DATASET — Dataset worker (parse/validate/prepare), dataset replacement (previous scene until structural validation), explicit errors.
+  - Tests: `tests/integration/dataset-worker.test.ts`, `tests/integration/dataset-client.test.ts`, `tests/e2e/dataset-load.spec.ts` (REQ-DATA-008/009/010 GREEN).
+
+## Phase 3 — Generator packages (static/geo, tests first per contract)
+
+Every generator lot below creates one folder per generator under
+`src/compute/generators/<generator-id>/` with its manifest file, uniform
+`index.ts` entry point, implementation code, and shaders when applicable.
+
+- [x] L8-GEO — Generator folders `contour-nvectors/` (with optional micro-segment simplification), `city-contour-index/`, `country-tessellation/` (REQ-GEN-004/005/006) plus shared spherical utilities in `src/geometry/`.
+  - Tests: folder manifests in the DAG, `tests/generators/contour-nvectors.test.ts`, `city-contour-index.test.ts`, `country-tessellation.test.ts`, `tests/generators/catalog.test.ts`.
+- [x] L9-STATIC-CITY — Generator folders `static-city-matrices/`, `cone-length-knn-base/` (REQ-GEN-007/008: Option A fused stream without persistent `C^2` table, `~2 MB` `knnBasePool`, tiled ephemeral intermediate workspace) with deterministic NED/ECEF matrices and spiral KNN base pool.
+  - Tests: `tests/generators/static-city-matrices.test.ts`, `tests/generators/knn-base.test.ts`, catalog/DAG updated.
+- [x] L17-WEBGPU — WebGPU backend (`gpuFramework`, pre-allocated `BindGroup`s/uniforms with 0 allocs in `run()`, contiguous `city-major` ray layout with 64-thread workgroups, shader loading from generator folders, compute dispatch, published handles, timings excluding readback in `test`). (Moved before L10 so every GPU generator lot compiles and verifies its WGSL shaders immediately.)
+- [x] L18-WEBGL2 — WebGL2 backend (transform feedback / render-to-texture as selected per generator, tiled/texture strategy for `cone-length-knn-base` to avoid register spilling, pre-allocated VAOs/uniforms, shader loading from generator folders), same contract. (Moved before L10 so every GPU generator lot compiles and verifies its GLSL shaders immediately.)
+- [x] L10-ANNUAL-TABLES — Generator folders `speed-alpha-table/` (inactive `< 0`), `edge-transport-atlas/` (static city-ordered atlas, no separate annual filter pass), `border-raycast-tpays/` (fixed `N = 360` at `dataset` scope, subsampled by `360/N`) (REQ-GEN-010/011/012).
+  - Tests: `tests/generators/speed-alpha-table.test.ts`, `tests/generators/edge-atlas.test.ts`, `tests/generators/tpays.test.ts`, catalog/DAG updated.
+
+## Phase 4 — Cones (exhaustive first, then O7)
+
+- [x] L11-CONE-BASE — Generator folders `knn-topology-regroup/` (REQ-GEN-009), `cone-topology/` (REQ-GEN-013), `raw-cones/` (REQ-GEN-014, circular scan on static atlas), `cone-geometry/` + `cone-projection/` (REQ-GEN-017 split ECEF/UV vs projection-only) with manifests, entry points, shader files for GPU/hybrid kinds, restriction modes, and `VI` rule.
+- [x] L12-CONE-EXHAUSTIVE — Generator folder `cone-intersections-exhaustive/` (REQ-GEN-015, correctness/benchmark reference).
+- [x] L13-CONE-O7 — Generator folder `cone-intersections-o7/` (REQ-GEN-016, direct face addressing + adjacent faces), same contract as exhaustive.
+- [x] L14-CONE-PARITY-BENCH — Exhaustive vs O7 benchmark harness (WebGPU/WebGL2, 20 then 5000 cities), documented decision.
+
+## Phase 5 — Curves and countries
+
+- [x] L15-CURVES — Generator folders `curve-base-controls/`, `curve-height-precompute/` (5-pt Gauss-Legendre + 50-iter secant `10 m` tol), `curve-topology/` (Bernstein weights + polyline/ribbon/tube topology), `curve-geometry/` + `curve-projection/` (REQ-GEN-018..021 split ECEF vs projection-only).
+- [x] L16-COUNTRIES — Generator folders `country-extrusion/` + `country-projection/` (REQ-GEN-022 split extrusion vs projection-only).
+
+## Phase 6 — Renderer sharing & scene adapters
+
+- [x] L19-ZERO-COPY — Test zero-copy Babylon/Three sharing per profile; document fallback when unsupported.
+- [x] L20-SCENE-ADAPTERS — Babylon.js and Three.js adapters (consume published outputs only, picking metadata, no scientific computation).
+
+## Phase 7 — UI / queryer / E2E
+
+- [x] L21-UI-SHELL — Vue UI (dataset/profile selection, phases, diagnostics, model/scene controls).
+- [x] L22-QUERY — Query worker (250 ms debounce, latest request wins), search/filters/inspection.
+- [x] L23-E2E — Playwright functional parity scenarios (load, year, projection, selection, dataset replacement, errors).
+
+## Phase 8 — Final validation
+
+- [x] L24-PARITY — CPU/WebGL2/WebGPU parity campaign on the 20-city dataset (relevant intermediates and final outputs).
+- [x] L25-PERF — 5000-city performance campaign (WebGPU/WebGL2, 10 years, warmup, 5 runs, JSON output).
+- [x] L26-VISUAL — Manual visual notebook executed and recorded.
+- [x] L27-DOCS — README/DEVELOPER/specs/notebooks coherent; no references to removed legacy paths.
+
+## TDD exit criteria per lot
+
+- Atomic REQ test written (RED) before or with implementation, then GREEN.
+- Nominal + edge + error cases.
+- No production GPU readback.
+- No scientific calculation in UI/renderer adapters.
+- Coverage measured; no unexplained drop.
+- Documentation and REQ traceability updated.

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 210" width="640" height="210" font-family="system-ui, -apple-system, sans-serif">
+  <rect width="640" height="210" rx="10" fill="#0f172a"/>
+  <circle cx="140" cy="180" r="5" fill="#94a3b8"/>
+  <text x="115" y="185" fill="#e2e8f0" font-size="12" font-weight="700">O (Center)</text>
+  <!-- Earth arc -->
+  <path d="M 85 52 Q 185 28 290 62" fill="none" stroke="#64748b" stroke-width="2"/>
+  <line x1="140" y1="180" x2="118" y2="44" stroke="#64748b" stroke-width="1.5"/>
+  <line x1="140" y1="180" x2="262" y2="54" stroke="#22c55e" stroke-width="1.5"/>
+  <!-- Cone ray from V -->
+  <line x1="118" y1="44" x2="215" y2="103" stroke="#f59e0b" stroke-width="2.5"/>
+  <circle cx="118" cy="44" r="5" fill="#ef4444"/>
+  <circle cx="262" cy="54" r="5" fill="#22c55e"/>
+  <circle cx="215" cy="103" r="5" fill="#38bdf8"/>
+
+  <text x="92" y="36" fill="#ef4444" font-size="12" font-weight="700">V (City)</text>
+  <text x="272" y="54" fill="#22c55e" font-size="12" font-weight="700">F (Border)</text>
+  <text x="224" y="110" fill="#38bdf8" font-size="12" font-weight="700">I (Cone hit)</text>
+  <text x="155" y="128" fill="#22c55e" font-size="11">t_pays</text>
+  <text x="165" y="64" fill="#f59e0b" font-size="11">α</text>
+
+  <rect x="360" y="40" width="255" height="130" rx="8" fill="#1e293b" stroke="#334155"/>
+  <text x="487" y="68" fill="#f8fafc" font-size="13" font-weight="700" text-anchor="middle">Law of Sines in Plane OVR</text>
+  <text x="487" y="102" fill="#38bdf8" font-size="14" font-weight="700" text-anchor="middle">VI = R·sin(t_pays) / cos(t_pays - α)</text>
+  <text x="487" y="136" fill="#94a3b8" font-size="11" text-anchor="middle">t_eff = min(t_raw, t_cones, VI)</text>
+</svg>

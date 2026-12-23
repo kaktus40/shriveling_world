@@ -1,0 +1,919 @@
+<!DOCTYPE html><html class="default" lang="en" data-base="../"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>docs/refonte-gpgpu-first/specification-refonte-gpgpu-first | Shriveling World API (TSDoc) - v0.1.0</title><meta name="description" content="Documentation for Shriveling World API (TSDoc)"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="../assets/style.css"/><link rel="stylesheet" href="../assets/highlight.css"/><script defer src="../assets/main.js"></script><script async src="../assets/icons.js" id="tsd-icons-script"></script><script async src="../assets/search.js" id="tsd-search-script"></script><script async src="../assets/navigation.js" id="tsd-nav-script"></script><script async src="../assets/hierarchy.js" id="tsd-hierarchy-script"></script>
+<style>
+:root.mermaid-enabled .mermaid-block > pre {
+  display: none;
+}
+:root:not(.mermaid-enabled) .mermaid-block > .mermaid {
+  display: none !important;
+}
+
+.mermaid-block > .mermaid[data-inserted].dark {
+  display: var(--mermaid-dark-display);
+}
+.mermaid-block > .mermaid[data-inserted].light {
+  display: var(--mermaid-light-display);
+}
+
+:root {
+  --mermaid-dark-display: none;
+  --mermaid-light-display: block;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --mermaid-dark-display: none;
+    --mermaid-light-display: block;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --mermaid-dark-display: block;
+    --mermaid-light-display: none;
+  }
+}
+body.light, :root[data-theme="light"] {
+  --mermaid-dark-display: none;
+  --mermaid-light-display: block;
+}
+body.dark, :root[data-theme="dark"] {
+  --mermaid-dark-display: block;
+  --mermaid-light-display: none;
+}
+</style>
+</head><body><script>document.documentElement.dataset.theme = localStorage.getItem("tsd-theme") || "os";document.body.style.display="none";setTimeout(() => window.app?app.showPage():document.body.style.removeProperty("display"),500)</script><header class="tsd-page-toolbar">
+<div class="tsd-toolbar-contents container"><a href="../index.html" class="title">Shriveling World API (TSDoc) - v0.1.0</a>
+<div id="tsd-toolbar-links"></div><button id="tsd-search-trigger" class="tsd-widget" aria-label="Search"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-search"></use></svg></button><dialog id="tsd-search" aria-label="Search"><input role="combobox" id="tsd-search-input" aria-controls="tsd-search-results" aria-autocomplete="list" aria-expanded="true" autocapitalize="off" autocomplete="off" placeholder="Search the docs" maxLength="100"/>
+<ul role="listbox" id="tsd-search-results"></ul>
+<div id="tsd-search-status" aria-live="polite" aria-atomic="true">
+<div>Preparing search index...</div></div></dialog><a href="#" class="tsd-widget menu" id="tsd-toolbar-menu-trigger" data-toggle="menu" aria-label="Menu"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-menu"></use></svg></a></div></header>
+<div class="container container-main">
+<div class="col-content">
+<div class="tsd-page-title">
+<ul class="tsd-breadcrumb" aria-label="Breadcrumb">
+<li><a href="" aria-current="page">docs/refonte-gpgpu-first/specification-refonte-gpgpu-first</a></li></ul></div>
+<div class="tsd-panel tsd-typography"><h1 id="shriveling-world-general-specification-gpgpu-first-rebuild" class="tsd-anchor-link">Shriveling World — General Specification (GPGPU-first rebuild)<a href="#shriveling-world-general-specification-gpgpu-first-rebuild" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h1>
+<h2 id="1-status-and-purpose" class="tsd-anchor-link">1. Status and purpose<a href="#1-status-and-purpose" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>This document is the <strong>single normative general specification</strong> for the Shriveling World GPGPU-first rebuild. It defines the product scope, the scientific model, the runtime contracts, the core/display boundary, the interaction model, and the rules that detailed design and tests must follow.</p>
+<p>This is a blank-slate rebuild. Historical code and historical documents may be used only as source material for recovering product behavior and scientific intent. They are not implementation constraints.</p>
+<p>Detailed per-generator contracts, numbered requirements, acceptance criteria, and requirement-to-test traceability belong to <code>specification-detaillee-exigences.md</code>. Test execution records belong to the test notebooks.</p>
+<h2 id="2-product-scope" class="tsd-anchor-link">2. Product scope<a href="#2-product-scope" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<h3 id="21-functional-parity-target" class="tsd-anchor-link">2.1 Functional parity target<a href="#21-functional-parity-target" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>The rebuild targets full historical functional parity:</p>
+<ul>
+<li>load a dataset (CSV + GeoJSON) and prepare a 3D geographical time-space model;</li>
+<li>display countries, cities, transport network curves, cones, and labels;</li>
+<li>support year changes and projection changes;</li>
+<li>support city search, hover, selection, inspection, and explicit camera focus;</li>
+<li>support model/scene controls (visibility, cone/country/curve parameters, projection parameters);</li>
+<li>run with compute profiles <code>webgpu</code> and <code>webgl2</code>;</li>
+<li>support both <code>Babylon.js</code> and <code>Three.js</code> scene adapters from the start.</li>
+</ul>
+<h3 id="22-non-goals-constraints" class="tsd-anchor-link">2.2 Non-goals / constraints<a href="#22-non-goals-constraints" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul>
+<li>No compatibility with legacy runtime APIs.</li>
+<li>No silent data coercion for structural dataset errors.</li>
+<li>No scientific calculation inside UI or renderer adapters.</li>
+<li>No CPU readback in production for rendering data; readback is allowed only in <code>test</code>/<code>debug</code> modes.</li>
+<li>No mandatory multi-year cache. Memory is budgeted around dataset invariants plus the currently displayed annual payload.</li>
+</ul>
+<h2 id="3-core-display-boundary-reusable-core" class="tsd-anchor-link">3. Core / display boundary (reusable core)<a href="#3-core-display-boundary-reusable-core" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>The project is split into a reusable core and replaceable presentation layers.</p>
+<h3 id="31-reusable-core-no-dom-no-vue-no-renderer-dependency" class="tsd-anchor-link">3.1 Reusable core (no DOM, no Vue, no renderer dependency)<a href="#31-reusable-core-no-dom-no-vue-no-renderer-dependency" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>The core owns:</p>
+<ul>
+<li>dataset ingestion, validation, normalization, and compact prepared data;</li>
+<li>scientific model formulas and invariants;</li>
+<li>generator manifest validation and dependency DAG;</li>
+<li>orchestration (dirty propagation, coalescing, minimal replay, atomic publication);</li>
+<li>compute execution abstraction (<code>webgpu</code>, <code>webgl2</code>, CPU oracle for tests);</li>
+<li>memory ownership/lifetime rules;</li>
+<li>query/index lookup for search and city inspection;</li>
+<li>public API, events, and published state references.</li>
+</ul>
+<p>The core must be reusable in another project without Vue or a 3D renderer.</p>
+<h3 id="32-display-layer-adaptersui" class="tsd-anchor-link">3.2 Display layer (adapters/UI)<a href="#32-display-layer-adaptersui" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>The display layer owns:</p>
+<ul>
+<li>Vue UI controls and panels;</li>
+<li>Babylon.js and Three.js adapters;</li>
+<li>picking/hover/highlight/camera focus/tooltip rendering behavior;</li>
+<li>worker/UI wiring;</li>
+<li>consuming published outputs from the core.</li>
+</ul>
+<p>Adapters never recompute scientific values. They only map published geometry/metadata to engine objects.</p>
+<h3 id="33-public-api-surfaces-general" class="tsd-anchor-link">3.3 Public API surfaces (general)<a href="#33-public-api-surfaces-general" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>The detailed API signatures are defined in the detailed specification. The general spec requires these surfaces:</p>
+<ul>
+<li><strong>Core session API</strong>: <code>createOrchestrator({ sceneContext, profile, mode, generators?, textures?, logger? })</code> (supports multiple independent orchestrator instances on the same web page, each with its own dataset and Babylon.js or Three.js renderer) and <code>loadDataset({ geojson, csvFiles })</code> (accepting URLs or in-memory buffers), plus <code>dispose()</code>, event subscription, published state getters, model/scene parameter updates, and city search/selection/focus/inspection.</li>
+<li><strong>Generator/compute interface</strong>: <code>init(context)</code> / <code>run()</code> / <code>dispose()</code> according to manifest; expose profile capabilities via <code>gpuFramework</code>; support <code>production</code>, <code>test</code>, and <code>debug</code> modes.</li>
+<li><strong>Scene adapter interface</strong>: mount/attach, initialize scene lights and textures (countries, cones, curves), apply published geometry/state, update view-only state, resolve picking to entity identifiers, dispose resources.</li>
+</ul>
+<h3 id="34-target-module-layout" class="tsd-anchor-link">3.4 Target module layout<a href="#34-target-module-layout" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<pre><code class="text">src/
+  contracts/                     # Framework-independent TypeScript/Valibot contracts (no runtime logic)
+  core/                          # ShrivelingCore, Orchestrator (DAG, dirty tracking, coalescing, replay)
+  compute/
+    gpuFramework/                # Shared WebGPU &amp; WebGL2 context, shader/program cache, buffer management
+      index.ts
+      webgpu/
+      webgl2/
+    generators/&lt;generator-id&gt;/   # Self-contained generator folders (manifest, index.ts, code, shaders/)
+  geometry/                      # Geographic, spherical, and triangulation utilities
+  workers/                       # Dataset &amp; query workers
+  scene/
+    babylon/                     # Babylon.js adapter
+    three/                       # Three.js adapter
+</code><button type="button">Copy</button></pre>
+
+<p>The API must expose stable typed identifiers (<code>cityIndex</code>, <code>cityCode</code>, edge identifiers as defined by detailed spec) and read-only getters/facades over compact prepared/indexed data (for example <code>city.transportNet(year)</code> filtering indexed transport edges for a city). It must not expose mutable internal buffers or GPU handles for external mutation, and it must not create a global runtime memory snapshot.</p>
+<h2 id="4-canonical-scientific-model-and-formulas" class="tsd-anchor-link">4. Canonical scientific model and formulas<a href="#4-canonical-scientific-model-and-formulas" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>This section defines the model that rendering must represent. Formulas are normative at the general level; detailed numeric layouts and generator-level contracts are specified in the detailed spec.</p>
+<h3 id="41-coordinate-systems-and-conventions" class="tsd-anchor-link">4.1 Coordinate systems and conventions<a href="#41-coordinate-systems-and-conventions" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul>
+<li><strong>Geographic input</strong>: latitude/longitude in degrees (WGS84-like geodetic input as provided by datasets), converted to radians for computation.</li>
+<li><strong>Canonical Earth-Centered Earth-Fixed (ECEF) frame</strong> (right-handed, standard):
+<ul>
+<li><code>x = R * cos(phi) * cos(lambda)</code></li>
+<li><code>y = R * cos(phi) * sin(lambda)</code></li>
+<li><code>z = R * sin(phi)</code></li>
+<li>where <code>phi</code> is latitude, <code>lambda</code> is longitude, <code>R</code> is Earth radius in meters.</li>
+</ul>
+</li>
+<li><strong>Local NED basis</strong> at a city (<code>phi</code>, <code>lambda</code>):
+<ul>
+<li><code>north = (-sin(phi)*cos(lambda), -sin(phi)*sin(lambda), cos(phi))</code></li>
+<li><code>east  = (-sin(lambda), cos(lambda), 0)</code></li>
+<li><code>down  = (-cos(phi)*cos(lambda), -cos(phi)*sin(lambda), -sin(phi))</code></li>
+</ul>
+</li>
+<li><strong>Summit / city reference point</strong>: <code>summit = R * (cos(phi)*cos(lambda), cos(phi)*sin(lambda), sin(phi))</code>.</li>
+</ul>
+<p>Renderer coordinate conversion is applied only at the scene-adapter boundary (or mesh/model transform), never inside domain/compute generators:</p>
+<ul>
+<li>Three.js mapping: <code>(x, y, z)_ecef -&gt; (x, z, -y)</code> (project convention, applied once).</li>
+<li>Babylon.js mapping: same ECEF-to-engine axis mapping plus handedness adaptation as required by the adapter, applied once.</li>
+</ul>
+<h3 id="42-units" class="tsd-anchor-link">4.2 Units<a href="#42-units" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul>
+<li>Distances/lengths: meters (m) in compute; kilometers may be used only as explicitly labeled inputs.</li>
+<li>Angles: radians in compute unless a UI control is explicitly defined in degrees.</li>
+<li>Speeds: meters/second (m/s) in compute; km/h inputs are converted by <code>mps = kph * 1000 / 3600</code>.</li>
+<li>Years: integer year values.</li>
+</ul>
+<h3 id="43-pair-metrics-city-pair" class="tsd-anchor-link">4.3 Pair metrics (city pair)<a href="#43-pair-metrics-city-pair" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>For cities <code>i</code> and <code>j</code> with ECEF unit direction vectors <code>u_i</code>, <code>u_j</code> and NED basis <code>(N_i, E_i, D_i)</code> at <code>i</code>:</p>
+<ul>
+<li><code>dot = clamp(u_i . u_j, -1, 1)</code></li>
+<li><code>theta = acos(dot)</code> (great-circle angular distance, radians)</li>
+<li>tangent direction at <code>i</code> toward <code>j</code>: <code>t = u_j - dot * u_i</code></li>
+<li>azimuth at <code>i</code> toward <code>j</code>: <code>azimuth = atan2(E_i . t, N_i . t)</code> normalized to <code>[0, 2*pi)</code></li>
+</ul>
+<p>The nominal implementation does not require a persistent dense pairwise table. Pair metrics may be streamed/recomputed on demand, but all consumers must observe the same metric definition and deterministic tie-break rules.</p>
+<h3 id="44-knn-sectors--spiral-ordering" class="tsd-anchor-link">4.4 KNN / sectors / spiral ordering<a href="#44-knn-sectors--spiral-ordering" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul>
+<li><code>neighborLimit = min(cityCount - 1, 100)</code>.</li>
+<li><code>maxSectors = 36</code>.</li>
+<li><code>coneSectorCount</code> is constrained to factors of 36: <code>1, 2, 3, 4, 6, 9, 12, 18, 36</code>.</li>
+<li><code>kSelectedNeighbor &lt;= neighborLimit</code>.</li>
+</ul>
+<p>KNN construction rule (normative):</p>
+<ol>
+<li>For each city, evaluate all candidate cities (exhaustive over destinations) and classify by sector.</li>
+<li>Keep the best candidates per sector using deterministic ordering:
+<code>(distanceRadians ascending, azimuthBits ascending, destinationCityIndex ascending)</code>.</li>
+<li>Build the final selected neighbors by <strong>spiral ordering around the city</strong>: iterate sectors in circular order and take one candidate per turn (depth layer), repeating until <code>neighborLimit</code> valid neighbors are collected or candidates are exhausted.</li>
+<li>Regrouping from 36-sector base to <code>coneSectorCount</code> preserves the same deterministic ordering and spiral semantics.</li>
+</ol>
+<p>Azimuth quantization (<code>azimuthBits</code>) is used for deterministic comparisons/packing. The canonical format is unsigned 32-bit ascending quantization: <code>azimuthBits = min(2^32 - 1, floor(normalize(azimuth) / (2*pi) * 2^32))</code>, where <code>normalize(azimuth)</code> maps to <code>[0, 2*pi)</code>.</p>
+<p>The global cone length is <code>L = R * min(0.99, 2 * maxPairDistanceRadians)</code>, where <code>maxPairDistanceRadians</code> is the maximum <code>theta</code> over all city pairs (<code>L = 0</code> when fewer than two cities exist).</p>
+<h3 id="45-annual-transport-and-alpha-model" class="tsd-anchor-link">4.5 Annual transport and alpha model<a href="#45-annual-transport-and-alpha-model" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>For a year <code>y</code> and transport mode <code>m</code>:</p>
+<ul>
+<li>Mode speed is a yearly value after dataset preparation/equation (missing-year interpolation/extrapolation as defined in section 5.4).</li>
+<li><code>Vmax(y)</code> is the maximum modeled speed over active modes in year <code>y</code>.</li>
+<li><code>Road</code> is the terrestrial reference mode. Terrestrial modes are clamped to road speed rules as required by the model diagnostics/normalization rules.</li>
+<li>Alpha (slope parameter) for a mode:
+<ul>
+<li><code>alpha(y,m) = atan(sqrt((Vmax(y) / V(y,m))^2 - 1))</code> when <code>V(y,m) &gt; 0</code> and <code>V(y,m) &lt;= Vmax(y)</code>.</li>
+</ul>
+</li>
+<li><code>roadAlpha(y)</code> is the alpha of the road/reference mode for year <code>y</code>.</li>
+</ul>
+<p>Inactive modes for a year are represented by a documented sentinel (negative value) in prepared annual tables.</p>
+<p>Edge activity rule: an edge is active in year <code>y</code> when <code>eYearBegin &lt;= y &lt;= eYearEnd</code> (with <code>eYearEnd = dataset lastYear</code> when source end is empty).</p>
+<p>For terrestrial link selection toward a cone azimuth, the selected alpha is the minimum alpha among active matching candidates (fastest effective mode), with deterministic tie-break rules.</p>
+<h3 id="46-cone-model" class="tsd-anchor-link">4.6 Cone model<a href="#46-cone-model" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>A cone is sampled by azimuth rings around the city local frame.</p>
+<ul>
+<li><code>N = azimuthSampleCount</code> samples.</li>
+<li>Sample azimuth: <code>theta_i = 2*pi*i/N</code>.</li>
+<li>Raw cone radius/length uses <code>coneLengthMeters</code> (from static KNN/pair metrics stage; see model pipeline).</li>
+<li>Local rim direction (NED): <code>v_ned = L * (cos(alpha)*cos(theta_i), cos(alpha)*sin(theta_i), sin(alpha))</code>.</li>
+<li><code>alpha &gt;= 0</code> by construction. <code>sin(alpha)</code> is applied on the <code>down</code> axis (toward Earth center), matching the historical scientific model (<code>alpha = 0</code> gives a flat/horizontal rim; larger alpha inclines toward the center).</li>
+<li>Rim point in ECEF: <code>rim = M_city * (v_ned, 1)</code> where <code>M_city</code> is the city NED-&gt;ECEF matrix.</li>
+</ul>
+<p><code>smoothstep</code> is used for azimuthal interpolation between selected link alphas (same mathematical behavior as historical model), with a documented epsilon policy.</p>
+<h4 id="461-cone-cone-intersections" class="tsd-anchor-link">4.6.1 Cone-cone intersections<a href="#461-cone-cone-intersections" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4>
+<p>For each city ray, intersections with selected neighboring cones are evaluated and the nearest valid intersection distance is kept (<code>tCones</code>).</p>
+<p>Two generator implementations are maintained for this stage:</p>
+<ul>
+<li><code>cone-intersections-exhaustive</code> (reference): exhaustive face/ray evaluation.</li>
+<li><code>cone-intersections-o7</code> (optimized): exact 2D horizontal-disk (<code>r_2d &lt;= L</code>) <code>[tEnter, tExit]</code> azimuth-arc culling in neighbor local NED (<code>cross2d</code>-oriented), guaranteeing exact parity with exhaustive even when <code>alpha</code> varies strongly around a cone (<code>0..89.8 deg</code>).</li>
+</ul>
+<p>Both generators must share the same manifest contract and produce equivalent outputs within documented tolerances. The exhaustive generator remains available for parity tests and benchmarks.</p>
+<h3 id="47-country-border-intersection-and-cone-restriction" class="tsd-anchor-link">4.7 Country border intersection (<code>tPays</code>) and cone restriction<a href="#47-country-border-intersection-and-cone-restriction" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p><code>tPays</code> is the angular distance from the city to the nearest relevant country contour intersection for a given azimuth, expressed in radians. To avoid recomputing raycasts on <code>azimuthSampleCount</code> changes, <code>tPays</code> is computed once at <code>dataset</code> scope for <code>N = 360</code> (1° steps) and subsampled by stride <code>360 / N</code> for standard precisions (<code>1°, 5°, 15°, 30°</code>, i.e., <code>N ∈ {360, 72, 24, 12}</code>).</p>
+<p>For contour edge <code>A -&gt; B</code> and great-circle plane normal <code>N_gc</code> for azimuth <code>theta</code>:</p>
+<ul>
+<li><code>N_gc = normalize(n x (cos(theta)*north + sin(theta)*east))</code> (with city local basis)</li>
+<li>intersection parameter on edge: <code>k = -(A . N_gc) / ((B - A) . N_gc)</code>, valid when <code>k in [0,1]</code></li>
+<li>intersection point: <code>p = normalize(A + k*(B-A))</code></li>
+<li>angular distance candidate: <code>d = acos(clamp(u_city . p, -1, 1))</code></li>
+</ul>
+<p>Only the azimuth-consistent intersection side is valid (<code>dot(p, direction(theta)) &gt; 0</code>) to avoid antipodal matches.</p>
+<p>The <code>tPays</code> to visible cone length conversion (in the plane containing city, center, and ray intersection) is:</p>
+<ul>
+<li><code>VI = R_earth * sin(tPays) / cos(tPays - alpha)</code> when valid</li>
+<li><code>VI = +infinity</code> when no intersection, or when <code>tPays &gt;= pi/2 + alpha</code>, or when the denominator is invalid for the domain.</li>
+</ul>
+<p>Restriction modes (normative):</p>
+<ul>
+<li><code>raw</code>: use raw cone geometry (bounded by cone length rules)</li>
+<li><code>cones-only</code>: use <code>tCones</code></li>
+<li><code>countries-only</code>: use <code>VI</code></li>
+<li><code>countries-and-cones</code> (default): use <code>min(tCones, VI)</code> (and raw length bound as applicable)</li>
+</ul>
+<p>Per-mode active year bounds (<code>activeYearsByMode</code>) are derived from <code>[min(year), max(year)]</code> of each mode's speed series so inactive future modes do not affect <code>Vmax</code> in earlier years. Country extrusion is expressed as <code>0..90</code> % of <code>EARTH_RADIUS_METERS</code>, and <code>kSelectedNeighbor</code> defaults to <code>min(36, neighborLimit)</code>.</p>
+<p>Final visible distance on a ray is the minimum allowed by the active restriction mode.</p>
+<h3 id="48-curve-model" class="tsd-anchor-link">4.8 Curve model<a href="#48-curve-model" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>Curves represent transport links in geographical time-space as cubic Bezier curves.</p>
+<p>For an active edge between cities <code>A</code> and <code>B</code> with angular distance <code>theta</code> (radians), Earth radius <code>R</code>, yearly maximum modeled speed <code>Vmax(y)</code>, and edge modeled speed <code>Vmodel(y, m)</code>:</p>
+<ul>
+<li>relative speed factor: <code>speedRatio = (Vmax(y) * theta) / (2 * Vmodel(y, m))</code> (unit-consistent form in the detailed spec).</li>
+<li>desired arc length: <code>L_target = theta * R * speedRatio</code>.</li>
+</ul>
+<p>The desired arc length is therefore computed from the edge's relative speed (compared to the yearly maximum speed): a slower edge yields a larger ratio and a longer curve.</p>
+<p>Curve construction:</p>
+<ul>
+<li>endpoints are the two city reference points (surface/summit-derived points in the model frame);</li>
+<li>base intermediate control directions <code>P0_hat</code>, <code>Q0_hat</code> are derived from the chord geometry;</li>
+<li>intermediate control points are elevated by height <code>h</code> along the radial direction:
+<ul>
+<li><code>P = P0_hat * (R + h)</code></li>
+<li><code>Q = Q0_hat * (R + h)</code></li>
+</ul>
+</li>
+<li>the control-point height <code>h</code> is solved so that the cubic Bezier arc length matches <code>L_target</code>.</li>
+</ul>
+<p>Height solving (normative):</p>
+<ul>
+<li>arc length is evaluated by numerical integration of <code>|B'(t)|</code> using <strong>5-point Gauss-Legendre quadrature</strong> on <code>[0, 1]</code>;</li>
+<li><code>h</code> is precomputed per <code>(edge, year)</code> at <code>dataset</code> scope (<code>curve-height-precompute</code>, storing <code>Float32</code> <code>h[edge * yearCount + year]</code> with a negative sentinel when inactive) using an iterative secant solver (<code>h0 = 0</code>, <code>h1 = theta * R * max(1, speedRatio - 1) * 0.5</code>, tolerance <code>10 m</code>, max <code>50</code> iterations);</li>
+<li>if <code>speedRatio &lt;= 1</code>, then <code>h = 0</code> (no inflation);</li>
+<li>Bernstein basis weights per curve sample are precomputed in <code>curve-topology</code>.</li>
+</ul>
+<p>Modeled speed rules:</p>
+<ul>
+<li>terrestrial edges use terrestrial modeled speed (road/reference rules apply);</li>
+<li>aerial short links (threshold equivalent to 2000 km) use the adjusted modeled speed:
+<ul>
+<li><code>Vmodel = R_earth_km * theta * speed / 2000</code> (unit-consistent form in detailed spec).</li>
+</ul>
+</li>
+</ul>
+<p>The renderer receives final curve geometry (polyline with line width as in <code>master</code>, 2-vertex-per-sample ribbon, or extruded tube as specified by generator/topology contracts) without changing <code>curve-geometry</code>. Curve projection follows the same projection-stage rules as other geometries.</p>
+<h3 id="49-projection-model" class="tsd-anchor-link">4.9 Projection model<a href="#49-projection-model" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>The system supports blending between two projections (<code>start</code>, <code>end</code>) with <code>percent</code> in <code>[0,100]</code>.</p>
+<ul>
+<li>Projection changes transform geometry coordinates but do not invalidate scientific dataset invariants or topology unless a projection parameter explicitly requires topology-dependent recomputation (none by default).</li>
+<li><code>mix(startProjection(p), endProjection(p), percent/100)</code> is applied consistently to projected outputs.</li>
+</ul>
+<p>The detailed spec defines the supported projection list, parameter schemas, and numerical fallbacks.</p>
+<h2 id="5-dataset-model-and-validation-rules" class="tsd-anchor-link">5. Dataset model and validation rules<a href="#5-dataset-model-and-validation-rules" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<h3 id="51-operational-dataset-rule" class="tsd-anchor-link">5.1 Operational dataset rule<a href="#51-operational-dataset-rule" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>Exactly one dataset is operational at a time. No <code>datasetVersion</code> is required in runtime contracts.</p>
+<p>Loading a new dataset:</p>
+<ol>
+<li>Parse and structurally validate the new source.</li>
+<li>Keep the previous published scene visible until structural validation succeeds.</li>
+<li>After structural validation succeeds, clear previous scene primitives and release previous dataset-specific resources.</li>
+<li>Prepare the new dataset and publish the new scene atomically.</li>
+<li>If structural validation fails, keep the previous dataset/scene and publish diagnostics.</li>
+<li>If preparation fails after structural validation, leave no partially published scene; publish an explicit error state.</li>
+</ol>
+<p>Dataset loading is not cancellable.</p>
+<h3 id="52-required-and-optional-inputs" class="tsd-anchor-link">5.2 Required and optional inputs<a href="#52-required-and-optional-inputs" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul>
+<li>Required:
+<ul>
+<li><code>cities.csv</code>: <code>cityCode</code> (unique integer), <code>cityName</code> (string), <code>latitude</code>, <code>longitude</code> (geodetic degrees); <code>radius</code> is <strong>optional</strong>.</li>
+<li><code>transportModes.csv</code>: <code>name</code> (exactly one case-insensitive <code>road</code> mode with <code>terrestrial = 1</code>), <code>code</code> (number), <code>terrestrial</code> (<code>0 | 1</code>).</li>
+<li><code>transportModeSpeeds.csv</code>: <code>year</code> (number), <code>transportModeCode</code> (number), <code>speedKPH</code> (number).</li>
+<li><code>transportNetwork.csv</code>: <code>eYearBegin</code> (number), <code>eYearEnd</code> (number or empty; empty means still open), <code>cityCodeOri</code> (number), <code>cityCodeDes</code> (number), <code>transportModeCode</code> (number).</li>
+</ul>
+</li>
+<li>Optional: GeoJSON countries/contours (outer boundaries only) and optional CSV tables (<code>populations</code>, enrichments) whose only schema constraint is having a <code>cityCode</code> column.</li>
+</ul>
+<p>Target volumetrics: typical dataset <code>&lt;= 5,000</code> cities, <code>3-4</code> links per city (<code>~20,000</code> directed edges), year span <code>~130</code> years, <code>&lt; 20</code> modes; extreme benchmark dataset <code>175,066</code> edges / <code>160</code> speed entries.</p>
+<h3 id="53-validation-and-diagnostics" class="tsd-anchor-link">5.3 Validation and diagnostics<a href="#53-validation-and-diagnostics" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul>
+<li>Every CSV file is inspected (delimiter/header/rows/columns).</li>
+<li>Structural errors are reported with source file, line, column, and value.</li>
+<li>No silent row dropping for structural errors.</li>
+<li>Ambiguous CSV dialect detection blocks loading and requests explicit user configuration.</li>
+<li>Enrichment joins are strict on <code>cityCode</code>:
+<ul>
+<li>unknown <code>cityCode</code> references are diagnostics;</li>
+<li>duplicate enrichment keys/rows are handled according to table contract (detailed spec) and never by silent overwrite.</li>
+</ul>
+</li>
+</ul>
+<h3 id="54-normalization-and-prepared-data" class="tsd-anchor-link">5.4 Normalization and prepared data<a href="#54-normalization-and-prepared-data" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>Prepared data is the compact, deterministic handoff used by compute/query:</p>
+<ul>
+<li>cities sorted by <code>cityCode</code> ascending (stable index mapping);</li>
+<li>coordinates converted to radians;</li>
+<li>speeds converted to m/s;</li>
+<li>modes sorted by <code>code</code> ascending with dense mode indices and lookup tables;</li>
+<li>transport edges normalized to dense city/mode indices and year bounds, keeping source row order;</li>
+<li><code>lastYear</code> is the maximum year across all speed samples and network boundaries (<code>eYearBegin</code>/<code>eYearEnd</code>); empty <code>eYearEnd</code> defaults to <code>lastYear</code>;</li>
+<li>yearly speed series equation per mode using historical rule:
+<ul>
+<li>linear interpolation between known points;</li>
+<li>first known value before first point;</li>
+<li>linear extrapolation from last two points after last point;</li>
+<li>constant when only one point exists;</li>
+<li>duplicate speed years are rejected (<code>DATASET_INVALID</code>);</li>
+</ul>
+</li>
+<li>enrichment tables are joined strictly by <code>cityCode</code> (plus <code>year</code> when the table has a <code>year</code> column): unknown codes and duplicate keys are rejected, source rows are preserved as cell arrays, tables are sorted by filename, and per-city lookup uses compact CSR typed arrays (no per-city object instance);</li>
+<li>prepared structures use typed arrays (SoA) so equal inputs produce byte-equivalent prepared output.</li>
+</ul>
+<p>Raw CSV text is released after successful preparation unless explicitly retained for debug diagnostics. A diagnostic hook (<code>retainedRawCsvBytes</code>) returns <code>0</code> when raw tables are released and reports retained bytes when debug retention is enabled.</p>
+<h3 id="55-worker-boundary-and-dataset-loading-controller" class="tsd-anchor-link">5.5 Worker boundary and dataset loading controller<a href="#55-worker-boundary-and-dataset-loading-controller" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul>
+<li>Dataset classification, CSV parsing, structural validation, preparation, and enrichment indexing run behind a message-based worker boundary (<code>src/workers/dataset-worker.ts</code> handler, <code>dataset-client.ts</code> client; browser module Worker entry <code>dataset.worker.ts</code>).</li>
+<li>Loading is two-phase: <code>validate</code> (classify/parse/structural validation) then <code>prepare</code> (normalization + enrichment index). The controller keeps the previous published dataset and scene visible during validation. After validation succeeds it clears old scene resources and drops the previous published dataset reference (no rollback); only successful preparation publishes the new dataset atomically. A preparation failure leaves no partial new dataset and enters an explicit error state.</li>
+<li>Errors carry <code>code</code>, <code>message</code>, <code>source</code>, <code>fatal</code>, pipeline <code>phase</code>, and CSV <code>diagnostics</code> (file/line/column/value). Post-validation preparation failures are reported as <code>DATASET_INVALID</code> with <code>phase: &quot;prepare&quot;</code>.</li>
+<li>Loading is not cancellable: there is no cancel request or cancelled state; concurrent load/replace requests are rejected explicitly with <code>RUNTIME_FAILURE</code>. Pending raw CSV input is released after preparation (success or failure), on discard, on dispose, or after an inactivity timeout (default 30 s), unless debug retention was requested.</li>
+<li>Progress messages are emitted per phase (<code>classify</code>, <code>parse</code>, <code>validate</code>, <code>prepare</code>, <code>enrichment</code>) and can be consumed through callbacks on validate/prepare or <code>onProgress</code> on the controller.</li>
+<li>Prepared typed-array buffers are transferred to the client with <code>Transferable</code> buffers to avoid structured-clone copies; non-prepared responses transfer nothing.</li>
+<li>CPU/GPU load overlap: independent CPU work (<code>country-tessellation</code>, <code>enrichment-index</code>) may overlap in the worker with initial GPU precompute (<code>static-city-matrices</code>, <code>cone-length-knn-base</code>, <code>border-raycast-tpays</code>) as soon as <code>cityLonLatRadians</code> and <code>contourPoints</code> are ready.</li>
+<li>Identifier/year integer cells are validated in signed int32 range (<code>parseStrictInt32</code>), matching the <code>Int32Array</code> storage used by prepared data.</li>
+<li>A test-only browser smoke hook (<code>VITE_ENABLE_SMOKE_HOOK=true</code>, <code>src/workers/smoke-hook.ts</code>) wires the module Worker for E2E checks; production UI wiring arrives with the UI shell lot. It also reports per-phase progress and a transferred prepared array (<code>firstCityCode</code>) to verify transfer behavior.</li>
+</ul>
+<h3 id="56-static-geometry-generators" class="tsd-anchor-link">5.6 Static geometry generators<a href="#56-static-geometry-generators" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul>
+<li><code>contour-nvectors</code> (REQ-GEN-004): reads GeoJSON <code>Polygon</code>/<code>MultiPolygon</code>/<code>Feature</code>/<code>FeatureCollection</code>, strips one closing duplicate point from GeoJSON rings, rejects closed rings at the lower-level ring builder, optionally simplifies redundant micro-segments within a documented angular tolerance, densifies each great-circle edge so segment angle is at most <code>maxSegmentRad</code>, and emits unit ECEF <code>contourPoints</code> (<code>Float64Array</code> stride 4: <code>x,y,z,contourIndex</code>) with <code>contourMeta</code> offsets, feature/polygon/ring indices, and point count in deterministic order.</li>
+<li><code>city-contour-index</code> (REQ-GEN-005): spherical winding point-in-ring test with boundary inclusion (epsilon 1e-12) and per-contour spherical-cap prefilter; emits first containing contour index or <code>-1</code> as <code>Int32Array</code>.</li>
+<li><code>country-tessellation</code> (REQ-GEN-006): local azimuthal equidistant projection around the contour, offset lattice of step <code>spacing</code>, Delaunator triangulation, centroid filter that excludes triangles outside exterior rings or inside holes, and unit ECEF topology output (<code>vertices</code> <code>Float64Array</code> stride 3, <code>indices</code> <code>Uint32Array</code>, counts) deterministic for equal inputs.</li>
+<li>Each generator lives in its own folder <code>src/compute/generators/&lt;generator-id&gt;/</code> with its manifest and <code>index.ts</code> entry point; spherical utilities live in <code>src/geometry/</code>.</li>
+</ul>
+<h3 id="57-static-city-matrices-and-knn-base" class="tsd-anchor-link">5.7 Static city matrices and KNN base<a href="#57-static-city-matrices-and-knn-base" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul>
+<li><code>static-city-matrices</code> (REQ-GEN-007): for each city in <code>[lonRad, latRad]</code> order, builds a column-major NED-&gt;ECEF <code>mat4</code> (<code>Float64Array</code> stride 16) with columns <code>[N, E, D, summit]</code>, where <code>N</code>, <code>E</code>, <code>D</code> are the local unit axes (<code>north x east = down</code>) and <code>summit = R * u</code> (<code>R = earthRadius</code>).</li>
+<li><code>cone-length-knn-base</code> (REQ-GEN-008): exhaustively streams city pairs per origin (no persistent dense pairwise table), computes <code>theta = acos(clamp(dot))</code>, local-NED azimuth, and uint32 <code>azimuthBits</code>; keeps sector candidates ordered by <code>(distanceRadians, azimuthBits, destinationCityIndex)</code>; selects a compact fixed-stride <code>cityCount * neighborLimit</code> pool in spiral order (one candidate per sector per depth layer); emits <code>coneLengthMeters = R * min(0.99, 2 * maxPairDistanceRadians)</code>. <code>neighborLimit</code> defaults to and is capped at <code>min(cityCount - 1, 100)</code>.</li>
+</ul>
+<h3 id="58-annual-tables-edge-atlas-and-border-raycast" class="tsd-anchor-link">5.8 Annual tables, edge atlas, and border raycast<a href="#58-annual-tables-edge-atlas-and-border-raycast" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul>
+<li><code>speed-alpha-table</code> (REQ-GEN-010): evaluates yearly mode speeds over an inclusive year span, clamps active terrestrial modes slower than Road to Road speed, emits year-major <code>modeSpeedMps</code> and <code>modeAlpha</code> (<code>atan(sqrt((Vmax/V)^2 - 1))</code>; inactive sentinel <code>-1</code>), and annual globals (<code>Vmax</code>, <code>roadModeIndex</code>, <code>roadAlpha</code> with <code>pi/2</code> fallback, <code>terrestrialMinAlpha</code>, <code>clampedCounts</code>). <code>yearSpanFromPrepared</code> derives the span from prepared speed/network bounds and <code>lastYear</code>.</li>
+<li><code>edge-transport-atlas</code> (REQ-GEN-011): validates edge references and 16-bit year bounds, sorts records by <code>(origin, destination, mode, sourceOrder)</code>, and stores compact typed arrays for destination, dense mode index, canonical uint32 <code>azimuthBits</code>, radians azimuth/theta, packed years (low16 begin, high16 end), pair table index, and per-origin ranges (<code>offsets</code>, <code>counts</code>).</li>
+<li><code>border-raycast-tpays</code> (REQ-GEN-012): precomputes contour edges into flat tables and, for each city/azimuth sample, intersects the great-circle ray plane with edges, keeps the nearest valid forward-side intersection as an angle in radians, and returns <code>+Infinity</code> when no valid hit exists. Optional per-city contour restriction is supported; output is city-major <code>cityCount * azimuthSampleCount</code>.</li>
+<li>Each generator lives in its own folder <code>src/compute/generators/&lt;generator-id&gt;/</code>; shared city-matrix readers live under <code>src/compute/</code>.</li>
+</ul>
+<h2 id="6-runtime-architecture-and-orchestration" class="tsd-anchor-link">6. Runtime architecture and orchestration<a href="#6-runtime-architecture-and-orchestration" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<h3 id="61-orchestrator-role" class="tsd-anchor-link">6.1 Orchestrator role<a href="#61-orchestrator-role" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>The orchestrator is the core scheduler. It owns:</p>
+<ul>
+<li>manifest loading and validation;</li>
+<li>dependency DAG construction;</li>
+<li>dirty-state propagation;</li>
+<li>coalesced replay planning;</li>
+<li>generator execution order;</li>
+<li>atomic publication of updated outputs;</li>
+<li>runtime status/error publication.</li>
+</ul>
+<h3 id="62-orchestrator-model-normative" class="tsd-anchor-link">6.2 Orchestrator model (normative)<a href="#62-orchestrator-model-normative" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>The orchestrator is created for one selected compute profile (<code>webgpu</code> or <code>webgl2</code>). A profile change requires creating a new orchestrator instance and rebuilding profile-specific resources.</p>
+<div class="mermaid-block"><div class="mermaid dark">%%{init:{"theme":"dark"}}%%
+flowchart TD
+  A[Event\nDataset / Model / Scene / Query / UI] --&gt; B[Validate request\nUpdate pending state]
+  B --&gt; C{Event class}
+  C --&gt;|Dataset load/replace| D[Mark dataset subgraph dirty\nInvalidate old dataset resources after validation]
+  C --&gt;|Model or scene parameter| E[Mark dependent nodes dirty\nCoalesce for 10 frames]
+  C --&gt;|Query/filter/search| F[Query worker debounce 250 ms\nLatest request wins]
+  C --&gt;|View-only interaction| G[No scientific replay\nSelection/focus/visibility/camera]
+  D --&gt; H[DAG planner]
+  E --&gt; H
+  H --&gt; I[Compute minimal dirty subgraph\nTopological order]
+  I --&gt; J[Execute generators by manifest contract\nProfile-specific implementation]
+  J --&gt; K[Validate outputs\nMetrics/test checks by mode]
+  K --&gt; L[Atomic publication of updated outputs\nand published state]
+  L --&gt; M[Scene adapters and UI read published state]
+  F --&gt; N[Publish query result]
+  N --&gt; M</div><div class="mermaid light">%%{init:{"theme":"default"}}%%
+flowchart TD
+  A[Event\nDataset / Model / Scene / Query / UI] --&gt; B[Validate request\nUpdate pending state]
+  B --&gt; C{Event class}
+  C --&gt;|Dataset load/replace| D[Mark dataset subgraph dirty\nInvalidate old dataset resources after validation]
+  C --&gt;|Model or scene parameter| E[Mark dependent nodes dirty\nCoalesce for 10 frames]
+  C --&gt;|Query/filter/search| F[Query worker debounce 250 ms\nLatest request wins]
+  C --&gt;|View-only interaction| G[No scientific replay\nSelection/focus/visibility/camera]
+  D --&gt; H[DAG planner]
+  E --&gt; H
+  H --&gt; I[Compute minimal dirty subgraph\nTopological order]
+  I --&gt; J[Execute generators by manifest contract\nProfile-specific implementation]
+  J --&gt; K[Validate outputs\nMetrics/test checks by mode]
+  K --&gt; L[Atomic publication of updated outputs\nand published state]
+  L --&gt; M[Scene adapters and UI read published state]
+  F --&gt; N[Publish query result]
+  N --&gt; M</div><pre><code class="language-mermaid">flowchart TD
+  A[Event\nDataset / Model / Scene / Query / UI] --&gt; B[Validate request\nUpdate pending state]
+  B --&gt; C{Event class}
+  C --&gt;|Dataset load/replace| D[Mark dataset subgraph dirty\nInvalidate old dataset resources after validation]
+  C --&gt;|Model or scene parameter| E[Mark dependent nodes dirty\nCoalesce for 10 frames]
+  C --&gt;|Query/filter/search| F[Query worker debounce 250 ms\nLatest request wins]
+  C --&gt;|View-only interaction| G[No scientific replay\nSelection/focus/visibility/camera]
+  D --&gt; H[DAG planner]
+  E --&gt; H
+  H --&gt; I[Compute minimal dirty subgraph\nTopological order]
+  I --&gt; J[Execute generators by manifest contract\nProfile-specific implementation]
+  J --&gt; K[Validate outputs\nMetrics/test checks by mode]
+  K --&gt; L[Atomic publication of updated outputs\nand published state]
+  L --&gt; M[Scene adapters and UI read published state]
+  F --&gt; N[Publish query result]
+  N --&gt; M</code></pre></div>
+<p>Data exchange rule (normative): generator inputs/outputs are declared in manifests and resolved by the orchestrator as named resources. A resource may reside in CPU memory, in GPU memory (buffers/textures/storage), or both depending on profile, scope, and lifecycle. Generators exchange data through these declared resource handles/references managed by the orchestrator, not through ad-hoc global state. The orchestrator is responsible for bindings, resource transitions/barriers, and making outputs available to downstream generators.</p>
+<h3 id="63-dirty-data-and-replay-rules" class="tsd-anchor-link">6.3 Dirty data and replay rules<a href="#63-dirty-data-and-replay-rules" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul>
+<li>Every mutable model/scene/dataset input has a clean/dirty state.</li>
+<li>A change marks dependent outputs dirty through the DAG.</li>
+<li>A generator with multiple dirty inputs is replayed once with the latest stabilized values.</li>
+<li>Independent generators may run in parallel when dependencies and resource ownership allow it.</li>
+<li>A replay publishes only when all required outputs for that replay are valid.</li>
+</ul>
+<h3 id="64-coalescing-and-timing" class="tsd-anchor-link">6.4 Coalescing and timing<a href="#64-coalescing-and-timing" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul>
+<li>Model/scene parameter changes are coalesced for <strong>10 frames</strong>. The latest value wins.</li>
+<li><strong>Single in-flight replay</strong>: at most one GPU replay is submitted at a time (<code>onSubmittedWorkDone</code> / <code>fenceSync</code>). While a replay is in flight, new dirty changes continue to coalesce over the 10-frame window and wait for the active replay to complete before submitting the next one.</li>
+<li>Query/search/filter requests run in a separate worker with <strong>250 ms debounce</strong>; only the latest request may publish.</li>
+<li>Target responsiveness: <strong>&lt; 100 ms</strong> from a user change (dirty input) to a coherent updated display when the workload/profile allows; this is a performance budget tracked by benchmarks.</li>
+</ul>
+<h3 id="65-atomic-publication-no-snapshot-copy" class="tsd-anchor-link">6.5 Atomic publication (no snapshot copy)<a href="#65-atomic-publication-no-snapshot-copy" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>The runtime does not create a heavy memory snapshot copy for UI consistency. Instead:</p>
+<ul>
+<li>generators write new outputs (or reserved buffers) according to ownership rules;</li>
+<li>the orchestrator switches published references atomically after successful completion;</li>
+<li>UI/adapters read only published references;</li>
+<li>previous published outputs remain valid until replacement.</li>
+</ul>
+<p>This guarantees coherent reads without duplicating the full state.</p>
+<h3 id="66-dataset-replacement-and-failure-behavior" class="tsd-anchor-link">6.6 Dataset replacement and failure behavior<a href="#66-dataset-replacement-and-failure-behavior" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul>
+<li>During new dataset validation, previous published data remains visible.</li>
+<li>After structural validation succeeds, previous scene primitives are removed and previous dataset resources are released.</li>
+<li>On post-validation preparation failure, no partial new scene is published; the app enters an explicit error state.</li>
+<li>No rollback to old dataset after structural validation has passed.</li>
+</ul>
+<h2 id="7-generator-system-and-manifest-requirements" class="tsd-anchor-link">7. Generator system and manifest requirements<a href="#7-generator-system-and-manifest-requirements" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<h3 id="71-generator-definition" class="tsd-anchor-link">7.1 Generator definition<a href="#71-generator-definition" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>A generator is a pure-contract processing unit (CPU, WebGPU, or WebGL2 implementation) declared by a manifest. The orchestrator schedules generators; generators do not own global app state.</p>
+<p>Generator lifecycle is <code>init(context)</code>, <code>run()</code>, <code>dispose()</code>. <code>init(context)</code> receives orchestrator-provided bindings/resources for the active profile; <code>run()</code> and <code>dispose()</code> take no parameters and use prepared local state / bound resources.</p>
+<h3 id="72-manifest-elements-required-in-general" class="tsd-anchor-link">7.2 Manifest elements (required in general)<a href="#72-manifest-elements-required-in-general" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>The detailed specification defines the full schema and lifecycle. The generator lifecycle is parameterless (<code>init()</code>, <code>run()</code>, <code>dispose()</code>). Every generator manifest must declare at least:</p>
+<ul>
+<li>generator identity (<code>id</code>, version/kind, owner module);</li>
+<li>inputs (name, format/type, source, scope, storage location: CPU <code>preparedData</code> or GPU resource/binding, required/optional);</li>
+<li>outputs (name, format/type, scope, lifetime, storage location, buffer access point, publishability);</li>
+<li><strong>bidirectional cross-check</strong>: outputs of producer <code>N</code> and inputs of consumer <code>N+1</code> intentionally duplicate format/storage declarations so <code>init</code> validates chain consistency in both directions and rejects mismatches;</li>
+<li>technical binding manifest (binding order and layout/format shared between TypeScript and shaders);</li>
+<li>data scope (<code>dataset</code>, <code>topology</code>, <code>on-demand</code>, <code>ephemeral</code>);</li>
+<li>size policy (fixed max / dynamic / derived) and allocation owner;</li>
+<li>numeric precision/units and tolerance class;</li>
+<li>invalidation/replay triggers;</li>
+<li>validation rules (shape/count/range/index consistency);</li>
+<li>test/debug hooks (readback-capable outputs, metrics/timing labels).</li>
+</ul>
+<p>The manifest does not declare runtime profile selection. Each generator provides implementations for the supported execution paths required by the project (<code>webgpu</code> and <code>webgl2</code>, plus CPU/TS oracle where relevant). The orchestrator selects the active profile at creation time; changing profile creates a new orchestrator.</p>
+<h3 id="73-contract-rule-profile-specific-implementation" class="tsd-anchor-link">7.3 Contract rule (profile-specific implementation)<a href="#73-contract-rule-profile-specific-implementation" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>For each generator:</p>
+<ul>
+<li>the manifest contract is identical across profiles;</li>
+<li>the implementation path may differ by profile to exploit WebGPU/WebGL2 capabilities (and CPU/TS for oracle/test paths where defined);</li>
+<li>outputs must be semantically equivalent within documented tolerances and deterministic tie-break rules.</li>
+</ul>
+<p>The same applies to O7 cone-intersection optimization: exhaustive and O7 are distinct generators sharing the same contract.</p>
+<h3 id="74-generator-catalog-high-level" class="tsd-anchor-link">7.4 Generator catalog (high-level)<a href="#74-generator-catalog-high-level" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>The detailed spec defines complete contracts for all generators. The expected catalog includes (names may be refined, contracts must remain traceable):</p>
+<ul>
+<li>dataset/preparation: CSV analysis, prepared-data normalization, enrichment indexing/query support structures;</li>
+<li>static geo: contour n-vectors, city-contour index, country tessellation, static city basis matrices;</li>
+<li>neighborhood: cone-length + KNN/spiral base, KNN topology regrouping;</li>
+<li>annual transport: speed/alpha tables, edge transport atlas/active ranges;</li>
+<li>cones: cone topology, raw cones, cone intersections (<code>exhaustive</code> and <code>o7</code>), <code>cone-geometry</code> (ECEF + UVs), <code>cone-projection</code> (projected vertices);</li>
+<li>curves: curve base controls, curve height precompute, curve topology, <code>curve-geometry</code> (ECEF), <code>curve-projection</code> (projected vertices);</li>
+<li>countries: border ray cast (<code>tPays</code> at <code>N=360</code>), <code>country-extrusion</code>, <code>country-projection</code>.</li>
+</ul>
+<h3 id="75-generator-package-layout-target-structure" class="tsd-anchor-link">7.5 Generator package layout (target structure)<a href="#75-generator-package-layout-target-structure" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>Every generator is a self-contained folder under <code>src/compute/generators/&lt;generator-id&gt;/</code>. The folder contains the manifest that declares the generator capabilities and all implementation material for that generator (shared/CPU code, WebGPU/WebGL2 code, and shaders). All generator lots create this folder layout directly; flat generator files are not part of the target architecture.</p>
+<p>Required layout:</p>
+<pre><code class="text">src/compute/generators/&lt;generator-id&gt;/
+  manifest.json          # capability manifest (JSON)
+  index.ts               # uniform entry point: exports manifest + lifecycle factory
+  generator.ts           # optional shared/CPU implementation code
+  shaders/
+    webgpu.wgsl          # WebGPU compute shader (kind gpu/hybrid)
+    webgl2.vert          # WebGL2 transform-feedback vertex shader (when needed)
+    webgl2.frag          # WebGL2 render-to-texture fragment shader (when needed)
+  README.md              # optional notes: formulas, units, tolerances, debug hooks
+</code><button type="button">Copy</button></pre>
+
+<p>Rules:</p>
+<ul>
+<li>The manifest file is the single source of truth for capabilities: <code>id</code>, inputs, outputs, dependencies, bindings, scopes, size policy, numeric precision/units/tolerances, triggers, validation, and debug hooks. Implementation code must not use undeclared inputs or produce undeclared outputs.</li>
+<li><code>index.ts</code> is the same entry point in every generator folder. It exports the manifest and a factory that creates a <code>Generator</code> (<code>init(context)</code>, <code>run()</code>, <code>dispose()</code>). The manifest does not declare runtime profile selection; generator code selects its path from <code>context.profile</code> and the injected <code>gpuFramework</code> service.</li>
+<li>Shaders live in the generator folder and are loaded only by generator code through <code>gpuFramework</code>. Renderer adapters never contain or load scientific shaders.</li>
+<li>Shared helpers live in shared modules (<code>src/compute/</code>, <code>src/geometry/</code>, and later shared GPU utilities), not copies inside each generator folder.</li>
+<li>Each folder has exactly one <code>manifest.json</code> file. Missing or invalid <code>manifest.json</code> is an error.</li>
+<li>Manifest parsing and schema validation (detailed spec section 9.3) report folder, file, and field on failure and reject the session with <code>MANIFEST_INVALID</code>.</li>
+<li><code>ownerModule</code> points to the folder entry point (<code>src/compute/generators/&lt;id&gt;/index.ts</code>).</li>
+<li>Generated data, caches, and temporary shader files never belong inside a generator folder.</li>
+</ul>
+<h3 id="76-manifest-discovery-and-generator-init-at-shrivelingcore-creation" class="tsd-anchor-link">7.6 Manifest discovery and generator init at ShrivelingCore creation<a href="#76-manifest-discovery-and-generator-init-at-shrivelingcore-creation" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>When <code>ShrivelingCore</code> (the core session) is instantiated, before any dataset load or replay:</p>
+<ol>
+<li>The core discovers generator folders according to <code>mode</code>:
+<ul>
+<li>in <code>production</code>: all manifests under the compute generator root; verifies that the DAG is a complete <strong>source-to-sink</strong> pipeline consuming all dataset inputs and producing vertices, indices, and UVs for countries, cones, and curves;</li>
+<li>in <code>test</code> / <code>debug</code>: an explicit generator list (from <code>generators/</code> or relative URLs); when more than two generators are listed, verifies that no generator is isolated from the subgraph.</li>
+</ul>
+</li>
+<li>The core parses and validates every manifest (including bidirectional producer/consumer format and storage checks) and builds the dependency DAG. Duplicate IDs, duplicate resource producers, missing dependencies, type/storage mismatches, and cycles fail creation with <code>MANIFEST_INVALID</code> and no partial session.</li>
+<li>The named resource registry is initialized from declared outputs and inputs, the 3D scene is reset (existing objects removed, lights created), and shared textures (curves, countries, cones) are prepared.</li>
+<li>Each generator is instantiated from its folder entry point.</li>
+<li><code>init(context)</code> is called for every generator in deterministic DAG topological order. Discovery order (lexicographic generator ID) is the tie-break between independent generators. <code>init(context)</code> prepares shared context: manifest bindings, resolved resource handles, <code>gpuFramework</code>, shader/program setup, <code>mode</code>, and <code>logger</code> (in <code>debug</code> mode, defaulting to <code>console.log</code>). <code>init(context)</code> must not compute or publish outputs and must not call <code>run()</code>.</li>
+<li>Creation succeeds only after every <code>init(context)</code> returns successfully. If one <code>init(context)</code> fails, generators already initialized are disposed in reverse order and creation fails with an explicit error.</li>
+</ol>
+<p><code>run()</code> executes later, only during replay on the minimal dirty subgraph. <code>dispose()</code> is called in reverse initialization order on session disposal.</p>
+<div class="mermaid-block"><div class="mermaid dark">%%{init:{"theme":"dark"}}%%
+sequenceDiagram
+  participant Core as ShrivelingCore
+  participant Loader as Manifest loader
+  participant Orch as Orchestrator
+  Core-&gt;&gt;Loader: discover generator folders and read manifests
+  Loader--&gt;&gt;Core: validated manifests (JSON)
+  Core-&gt;&gt;Orch: build and validate DAG
+  loop DAG topological order
+    Core-&gt;&gt;Core: instantiate + init(context)
+  end
+  Note over Core: init failure disposes initialized generators in reverse order
+  Core-&gt;&gt;Orch: ready for dataset load and replay</div><div class="mermaid light">%%{init:{"theme":"default"}}%%
+sequenceDiagram
+  participant Core as ShrivelingCore
+  participant Loader as Manifest loader
+  participant Orch as Orchestrator
+  Core-&gt;&gt;Loader: discover generator folders and read manifests
+  Loader--&gt;&gt;Core: validated manifests (JSON)
+  Core-&gt;&gt;Orch: build and validate DAG
+  loop DAG topological order
+    Core-&gt;&gt;Core: instantiate + init(context)
+  end
+  Note over Core: init failure disposes initialized generators in reverse order
+  Core-&gt;&gt;Orch: ready for dataset load and replay</div><pre><code class="language-mermaid">sequenceDiagram
+  participant Core as ShrivelingCore
+  participant Loader as Manifest loader
+  participant Orch as Orchestrator
+  Core-&gt;&gt;Loader: discover generator folders and read manifests
+  Loader--&gt;&gt;Core: validated manifests (JSON)
+  Core-&gt;&gt;Orch: build and validate DAG
+  loop DAG topological order
+    Core-&gt;&gt;Core: instantiate + init(context)
+  end
+  Note over Core: init failure disposes initialized generators in reverse order
+  Core-&gt;&gt;Orch: ready for dataset load and replay</code></pre></div>
+<h2 id="8-gpuruntime-contract" class="tsd-anchor-link">8. GPU/runtime contract<a href="#8-gpuruntime-contract" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<h3 id="81-profiles-and-execution" class="tsd-anchor-link">8.1 Profiles and execution<a href="#81-profiles-and-execution" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul>
+<li>Supported runtime profiles: <code>webgpu</code> and <code>webgl2</code>.</li>
+<li>The active profile is selected when the orchestrator is created. Changing profile requires creating a new orchestrator.</li>
+<li>CPU implementations are test/oracle references (and tooling support where justified), not production render paths.</li>
+<li>A generator may use CPU precompute/upload when it is cheaper and contract-preserving (especially small one-time <code>O(E)</code> work), but production rendering data still flows through published runtime resources/buffers.</li>
+<li>Generators may keep intermediate resources in GPU memory when this avoids unnecessary transfers and preserves the contract; resource location/lifetime is declared by manifests and managed by the orchestrator.</li>
+</ul>
+<h3 id="82-gpuframework-service-shared-profile-runtime" class="tsd-anchor-link">8.2 gpuFramework service (shared profile runtime)<a href="#82-gpuframework-service-shared-profile-runtime" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>Each active orchestrator owns a <code>gpuFramework</code> service for its selected profile. <code>gpuFramework</code> is a core runtime service (not a generator) responsible for:</p>
+<ul>
+<li>GPU context/device lifecycle and capability/limit validation;</li>
+<li>compile and cache shaders/programs/pipelines (returning a launch handle from binding manifests; <code>BindGroup</code>s / VAOs and uniform buffers are pre-allocated at <code>init()</code>/<code>loadDataset()</code> so <code>run()</code> performs zero JS/GPU allocations during animations);</li>
+<li>GPU resource allocation/binding/upload helpers according to manifest-declared resources (enforcing contiguous <code>city-major</code> ray indexing <code>ray = cityIndex * N + azimuthIndex</code> with 64-thread workgroups for coalesced memory access);</li>
+<li>dispatch/submit/synchronization for generator execution;</li>
+<li>timing/metrics hooks (returning processing time <strong>excluding readback</strong> in <code>test</code> mode) and <code>test</code>/<code>debug</code> readback only (<code>debug</code> mode also emits step-by-step logs via the configured <code>logger</code>).</li>
+</ul>
+<p>Generators do not create ad-hoc global GPU contexts. They receive manifest-bound resources and use the orchestrator-provided <code>gpuFramework</code> service through <code>init(context)</code>-prepared local state.</p>
+<h3 id="83-no-readback-in-production" class="tsd-anchor-link">8.3 No readback in production<a href="#83-no-readback-in-production" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul>
+<li>Production mode: no GPU-to-CPU readback for geometry/data needed by rendering.</li>
+<li>Test/debug modes: readback is allowed for parity, diagnostics, and benchmarks.</li>
+</ul>
+<h3 id="84-zero-copy-best-effort-validated" class="tsd-anchor-link">8.4 Zero-copy (best effort, validated)<a href="#84-zero-copy-best-effort-validated" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>Zero-copy GPU buffer sharing with Babylon.js/Three.js is a target and must be tested per engine/profile. It is imposed only where validated. If not validated, a documented fallback path is allowed, but:</p>
+<ul>
+<li>the contract remains identical;</li>
+<li>no hidden scientific recomputation is introduced in adapters;</li>
+<li>the fallback cost is measured and documented.</li>
+</ul>
+<h3 id="85-buffer-ownership-and-lifetime" class="tsd-anchor-link">8.5 Buffer ownership and lifetime<a href="#85-buffer-ownership-and-lifetime" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul>
+<li>The runtime owns GPU buffers/resources.</li>
+<li>Scene adapters receive handles/references and metadata; they do not own scientific buffer lifetimes.</li>
+<li>Dataset-specific resources are released on dataset replacement.</li>
+<li>Ephemeral resources are released as soon as all consumers complete.</li>
+<li>Double buffering is optional and profile/budget-dependent; when used, publication switches references atomically.</li>
+</ul>
+<h2 id="9-memory-and-replay-policy" class="tsd-anchor-link">9. Memory and replay policy<a href="#9-memory-and-replay-policy" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<h3 id="91-memory-priorities" class="tsd-anchor-link">9.1 Memory priorities<a href="#91-memory-priorities" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>Memory stability is a primary constraint. The runtime keeps:</p>
+<ul>
+<li>compact prepared dataset invariants needed for replay;</li>
+<li>city index/matrix/lookups needed by selection/inspection and compute;</li>
+<li>topology buffers needed for current configuration;</li>
+<li>currently displayed annual payload (and minimal transient buffers for in-flight recompute);</li>
+<li>currently published geometry buffers.</li>
+</ul>
+<p>The runtime does not require retaining annual payloads for all years.</p>
+<h3 id="92-replay-matrix-minimum" class="tsd-anchor-link">9.2 Replay matrix (minimum)<a href="#92-replay-matrix-minimum" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<table>
+<thead>
+<tr>
+<th>Change</th>
+<th>Minimal replay</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>New dataset</td>
+<td>validation + full dataset/static/topology/on-demand rebuild</td>
+</tr>
+<tr>
+<td>Year</td>
+<td>annual payload + cones/curves dependent stages</td>
+</tr>
+<tr>
+<td>Projection params / blend</td>
+<td><code>cone-projection</code>, <code>curve-projection</code>, <code>country-projection</code> only (ECEF geometry, UVs, topology unchanged)</td>
+</tr>
+<tr>
+<td>Cone restriction mode</td>
+<td><code>cone-geometry</code> → <code>cone-projection</code></td>
+</tr>
+<tr>
+<td><code>kSelectedNeighbor</code> / attenuation</td>
+<td>cone intersection → <code>cone-geometry</code> → <code>cone-projection</code></td>
+</tr>
+<tr>
+<td><code>coneSectorCount</code></td>
+<td>KNN regrouping → cone-dependent stages (<code>cone-geometry</code> → <code>cone-projection</code>)</td>
+</tr>
+<tr>
+<td><code>azimuthSampleCount</code> (valid divisor of 360)</td>
+<td><code>cone-topology</code> + cone-dependent stages (<code>tPays</code> at <code>N=360</code> is <strong>not</strong> replayed)</td>
+</tr>
+<tr>
+<td>Curve point/radius parameters</td>
+<td>curve topology/geometry stages as required</td>
+</tr>
+<tr>
+<td>Country extrusion/opacity/visibility</td>
+<td>country geometry or view-only update depending on parameter</td>
+</tr>
+<tr>
+<td>Visibility, colors, labels, camera, selection, hover</td>
+<td>view-only (no scientific replay)</td>
+</tr>
+</tbody>
+</table>
+<p>The detailed spec refines this matrix per generator and per manifest trigger.</p>
+<h2 id="10-interaction-and-ui-behavior-functional-contract" class="tsd-anchor-link">10. Interaction and UI behavior (functional contract)<a href="#10-interaction-and-ui-behavior-functional-contract" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<h3 id="101-session-states" class="tsd-anchor-link">10.1 Session states<a href="#101-session-states" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>The UI must expose at least these states:</p>
+<ul>
+<li>no dataset loaded;</li>
+<li>loading/validating/preparing;</li>
+<li>dataset ready;</li>
+<li>replay/recompute in progress (previous valid scene remains visible);</li>
+<li>explicit error state.</li>
+</ul>
+<h3 id="102-loading-ux" class="tsd-anchor-link">10.2 Loading UX<a href="#102-loading-ux" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul>
+<li>User explicitly selects dataset and compute profile (<code>webgpu</code>/<code>webgl2</code>).</li>
+<li>Loading is user-triggered (no implicit autoload required).</li>
+<li>Progress/phase feedback is shown (parse/validate/prepare/boundaries/GPU setup/publish).</li>
+<li>Diagnostics are grouped by source file and severity.</li>
+<li>A structural error report includes file, line, column, and value.</li>
+</ul>
+<h3 id="103-visualization-controls" class="tsd-anchor-link">10.3 Visualization controls<a href="#103-visualization-controls" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>The UI must provide controls for:</p>
+<ul>
+<li>year selection (within dataset year span);</li>
+<li>projection selection/blend/parameters;</li>
+<li>cone visibility and parameters (precision, sector count, max length, restriction mode, scale);</li>
+<li>curve visibility and parameters (points/radius/opacity/color);</li>
+<li>country visibility and parameters (opacity/extrusion);</li>
+<li>labels/city markers visibility.</li>
+</ul>
+<p>Changing visibility/style/camera/selection does not trigger scientific recompute.</p>
+<h3 id="104-selection-search-inspection" class="tsd-anchor-link">10.4 Selection, search, inspection<a href="#104-selection-search-inspection" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul>
+<li>Hover shows compact city info (name/country/code) without camera movement.</li>
+<li>Click selects a city and opens inspection panel; camera moves only on explicit user action.</li>
+<li>Search/filter runs in a separate query worker (250 ms debounce, latest wins).</li>
+<li>Inspection data comes from compact prepared data/query indexes and published annual outputs, not renderer internals.</li>
+<li>Selection persists across year/projection/view changes and updates displayed values accordingly.</li>
+</ul>
+<h3 id="105-data-displayed-on-demand" class="tsd-anchor-link">10.5 Data displayed on demand<a href="#105-data-displayed-on-demand" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>The inspection/query UI must be able to display, for a selected city and current year:</p>
+<ul>
+<li>identity and coordinates;</li>
+<li>country/administrative context;</li>
+<li>enrichment fields;</li>
+<li>active transport edges and destinations;</li>
+<li>azimuth and alpha-related values used by the model;</li>
+<li>diagnostics-relevant metadata when available.</li>
+</ul>
+<h2 id="11-quality-testing-and-traceability-general" class="tsd-anchor-link">11. Quality, testing, and traceability (general)<a href="#11-quality-testing-and-traceability-general" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<h3 id="111-tdd-and-traceability" class="tsd-anchor-link">11.1 TDD and traceability<a href="#111-tdd-and-traceability" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>Implementation follows TDD. No lot is complete without implementation, tests, and documentation updates.</p>
+<p>The detailed spec defines numbered requirements (<code>REQ-*</code>) and a traceability matrix linking requirements to tests and work lots.</p>
+<h3 id="112-required-test-categories" class="tsd-anchor-link">11.2 Required test categories<a href="#112-required-test-categories" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul>
+<li>unit tests (math, parsing, normalization, indexing, manifest validation);</li>
+<li>integration tests (dataset load, DAG replay, worker flow, renderer adapters);</li>
+<li>parity tests (CPU oracle vs WebGL2/WebGPU) on deterministic datasets;</li>
+<li>performance/benchmark tests (including 20-city parity and 5000-city performance campaigns);</li>
+<li>browser E2E tests (Playwright) for user-visible flows;</li>
+<li>manual visual regression checklist (non-pixel semantic validation).</li>
+</ul>
+<h3 id="113-o7-validation-requirement" class="tsd-anchor-link">11.3 O7 validation requirement<a href="#113-o7-validation-requirement" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p><code>cone-intersections-o7</code> is accepted only after:</p>
+<ul>
+<li>parity against <code>cone-intersections-exhaustive</code> on deterministic cases (including wrap/border/equality/empty-sector/k-limit cases), and</li>
+<li>measured gain on the 5000-city benchmark in WebGPU/WebGL2 (or a documented decision to keep exhaustive per profile).</li>
+</ul>
+<h2 id="12-tooling-baseline-state-of-the-art-pragmatic" class="tsd-anchor-link">12. Tooling baseline (state of the art, pragmatic)<a href="#12-tooling-baseline-state-of-the-art-pragmatic" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>The project keeps a lightweight, modern browser stack:</p>
+<ul>
+<li><strong>Keep</strong>: Vite, TypeScript, Vue 3, Babylon.js, Three.js, Vitest, Playwright, Papa Parse, Delaunator.</li>
+<li><strong>Preferred additions</strong>: Biome (lint/format), Valibot (manifest/config/schema validation), dedicated benchmark harness (JSON output; GPU timing via timestamp queries when available, wall-clock fallback).</li>
+<li><strong>Do not add now</strong>: generic GPGPU frameworks, heavy reactive orchestration libs, extra 3D engines, WASM rewrite.</li>
+</ul>
+<p>Tool choices must remain replaceable behind core interfaces.</p>
+<h2 id="13-open-points-to-resolve-in-the-detailed-specification" class="tsd-anchor-link">13. Open points to resolve in the detailed specification<a href="#13-open-points-to-resolve-in-the-detailed-specification" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>The following must be fully specified (no ambiguity) in the detailed spec before implementation lots that depend on them:</p>
+<ul>
+<li>exact manifest schema and validation errors;</li>
+<li>complete generator catalog with full I/O contracts and numeric tolerances;</li>
+<li>projection list and parameter schemas;</li>
+<li>exact azimuth quantization/packing format (resolved in section 4.4: unsigned 32-bit ascending bits);</li>
+<li>exact curve tube topology and defaults;</li>
+<li>query/filter schema and indexing behavior;</li>
+<li>event model and error model;</li>
+<li>benchmark thresholds and pass/fail criteria per profile;</li>
+<li>zero-copy support matrix per renderer/profile and fallback behavior (implemented in <code>src/scene/zero-copy.ts</code>):
+<ul>
+<li><code>babylon</code> + <code>webgpu</code>: zero-copy when sharing <code>GPUDevice</code> (<code>GPUBuffer</code> with <code>VERTEX | STORAGE</code>); fallback to staged transfer otherwise.</li>
+<li><code>babylon</code> + <code>webgl2</code>: zero-copy when sharing <code>WebGL2RenderingContext</code>; fallback to staged upload otherwise.</li>
+<li><code>three</code> + <code>webgl2</code>: zero-copy when sharing <code>WebGL2RenderingContext</code> (<code>{ canvas, context: gl }</code>); fallback to staged upload otherwise.</li>
+<li><code>three</code> + <code>webgpu</code>: zero-copy only with <code>WebGPURenderer</code> sharing <code>GPUDevice</code>; <code>THREE.WebGLRenderer</code> uses documented cross-API staged fallback.</li>
+</ul>
+</li>
+</ul>
+</div></div>
+<div class="col-sidebar">
+<div class="page-menu">
+<div class="tsd-navigation settings">
+<details class="tsd-accordion"><summary class="tsd-accordion-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
+<h3>Settings</h3></summary>
+<div class="tsd-accordion-details">
+<div class="tsd-filter-visibility"><span class="settings-label">Member Visibility</span>
+<ul id="tsd-filter-options">
+<li class="tsd-filter-item"><label class="tsd-filter-input"><input type="checkbox" id="tsd-filter-protected" name="protected"/><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect class="tsd-checkbox-background" width="30" height="30" x="1" y="1" rx="6" fill="none"></rect><path class="tsd-checkbox-checkmark" d="M8.35422 16.8214L13.2143 21.75L24.6458 10.25" stroke="none" stroke-width="3.5" stroke-linejoin="round" fill="none"></path></svg><span>Protected</span></label></li>
+<li class="tsd-filter-item"><label class="tsd-filter-input"><input type="checkbox" id="tsd-filter-inherited" name="inherited" checked/><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect class="tsd-checkbox-background" width="30" height="30" x="1" y="1" rx="6" fill="none"></rect><path class="tsd-checkbox-checkmark" d="M8.35422 16.8214L13.2143 21.75L24.6458 10.25" stroke="none" stroke-width="3.5" stroke-linejoin="round" fill="none"></path></svg><span>Inherited</span></label></li>
+<li class="tsd-filter-item"><label class="tsd-filter-input"><input type="checkbox" id="tsd-filter-external" name="external"/><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect class="tsd-checkbox-background" width="30" height="30" x="1" y="1" rx="6" fill="none"></rect><path class="tsd-checkbox-checkmark" d="M8.35422 16.8214L13.2143 21.75L24.6458 10.25" stroke="none" stroke-width="3.5" stroke-linejoin="round" fill="none"></path></svg><span>External</span></label></li></ul></div>
+<div class="tsd-theme-toggle"><label class="settings-label" for="tsd-theme">Theme</label><select id="tsd-theme"><option value="os">OS</option><option value="light">Light</option><option value="dark">Dark</option></select></div></div></details></div>
+<details open class="tsd-accordion tsd-page-navigation"><summary class="tsd-accordion-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
+<h3>On This Page</h3></summary>
+<div class="tsd-accordion-details"><a href="#shriveling-world-general-specification-gpgpu-first-rebuild"><span>Shriveling <wbr/>World — <wbr/>General <wbr/>Specification (<wbr/>GPGPU-<wbr/>first rebuild)</span></a>
+<ul>
+<li><a href="#1-status-and-purpose"><span>1. <wbr/>Status and purpose</span></a></li>
+<li><a href="#2-product-scope"><span>2. <wbr/>Product scope</span></a></li>
+<li>
+<ul>
+<li><a href="#21-functional-parity-target"><span>2.1 <wbr/>Functional parity target</span></a></li>
+<li><a href="#22-non-goals-constraints"><span>2.2 <wbr/>Non-<wbr/>goals / constraints</span></a></li></ul></li>
+<li><a href="#3-core-display-boundary-reusable-core"><span>3. <wbr/>Core / display boundary (reusable core)</span></a></li>
+<li>
+<ul>
+<li><a href="#31-reusable-core-no-dom-no-vue-no-renderer-dependency"><span>3.1 <wbr/>Reusable core (no <wbr/>DOM, no <wbr/>Vue, no renderer dependency)</span></a></li>
+<li><a href="#32-display-layer-adaptersui"><span>3.2 <wbr/>Display layer (adapters/<wbr/>UI)</span></a></li>
+<li><a href="#33-public-api-surfaces-general"><span>3.3 <wbr/>Public <wbr/>API surfaces (general)</span></a></li>
+<li><a href="#34-target-module-layout"><span>3.4 <wbr/>Target module layout</span></a></li></ul></li>
+<li><a href="#4-canonical-scientific-model-and-formulas"><span>4. <wbr/>Canonical scientific model and formulas</span></a></li>
+<li>
+<ul>
+<li><a href="#41-coordinate-systems-and-conventions"><span>4.1 <wbr/>Coordinate systems and conventions</span></a></li>
+<li><a href="#42-units"><span>4.2 <wbr/>Units</span></a></li>
+<li><a href="#43-pair-metrics-city-pair"><span>4.3 <wbr/>Pair metrics (city pair)</span></a></li>
+<li><a href="#44-knn-sectors--spiral-ordering"><span>4.4 <wbr/>KNN / sectors / spiral ordering</span></a></li>
+<li><a href="#45-annual-transport-and-alpha-model"><span>4.5 <wbr/>Annual transport and alpha model</span></a></li>
+<li><a href="#46-cone-model"><span>4.6 <wbr/>Cone model</span></a></li>
+<li>
+<ul>
+<li><a href="#461-cone-cone-intersections"><span>4.6.1 <wbr/>Cone-<wbr/>cone intersections</span></a></li></ul></li>
+<li><a href="#47-country-border-intersection-and-cone-restriction"><span>4.7 <wbr/>Country border intersection () and cone restriction</span></a></li>
+<li><a href="#48-curve-model"><span>4.8 <wbr/>Curve model</span></a></li>
+<li><a href="#49-projection-model"><span>4.9 <wbr/>Projection model</span></a></li></ul></li>
+<li><a href="#5-dataset-model-and-validation-rules"><span>5. <wbr/>Dataset model and validation rules</span></a></li>
+<li>
+<ul>
+<li><a href="#51-operational-dataset-rule"><span>5.1 <wbr/>Operational dataset rule</span></a></li>
+<li><a href="#52-required-and-optional-inputs"><span>5.2 <wbr/>Required and optional inputs</span></a></li>
+<li><a href="#53-validation-and-diagnostics"><span>5.3 <wbr/>Validation and diagnostics</span></a></li>
+<li><a href="#54-normalization-and-prepared-data"><span>5.4 <wbr/>Normalization and prepared data</span></a></li>
+<li><a href="#55-worker-boundary-and-dataset-loading-controller"><span>5.5 <wbr/>Worker boundary and dataset loading controller</span></a></li>
+<li><a href="#56-static-geometry-generators"><span>5.6 <wbr/>Static geometry generators</span></a></li>
+<li><a href="#57-static-city-matrices-and-knn-base"><span>5.7 <wbr/>Static city matrices and <wbr/>KNN base</span></a></li>
+<li><a href="#58-annual-tables-edge-atlas-and-border-raycast"><span>5.8 <wbr/>Annual tables, edge atlas, and border raycast</span></a></li></ul></li>
+<li><a href="#6-runtime-architecture-and-orchestration"><span>6. <wbr/>Runtime architecture and orchestration</span></a></li>
+<li>
+<ul>
+<li><a href="#61-orchestrator-role"><span>6.1 <wbr/>Orchestrator role</span></a></li>
+<li><a href="#62-orchestrator-model-normative"><span>6.2 <wbr/>Orchestrator model (normative)</span></a></li>
+<li><a href="#63-dirty-data-and-replay-rules"><span>6.3 <wbr/>Dirty data and replay rules</span></a></li>
+<li><a href="#64-coalescing-and-timing"><span>6.4 <wbr/>Coalescing and timing</span></a></li>
+<li><a href="#65-atomic-publication-no-snapshot-copy"><span>6.5 <wbr/>Atomic publication (no snapshot copy)</span></a></li>
+<li><a href="#66-dataset-replacement-and-failure-behavior"><span>6.6 <wbr/>Dataset replacement and failure behavior</span></a></li></ul></li>
+<li><a href="#7-generator-system-and-manifest-requirements"><span>7. <wbr/>Generator system and manifest requirements</span></a></li>
+<li>
+<ul>
+<li><a href="#71-generator-definition"><span>7.1 <wbr/>Generator definition</span></a></li>
+<li><a href="#72-manifest-elements-required-in-general"><span>7.2 <wbr/>Manifest elements (required in general)</span></a></li>
+<li><a href="#73-contract-rule-profile-specific-implementation"><span>7.3 <wbr/>Contract rule (profile-<wbr/>specific implementation)</span></a></li>
+<li><a href="#74-generator-catalog-high-level"><span>7.4 <wbr/>Generator catalog (high-<wbr/>level)</span></a></li>
+<li><a href="#75-generator-package-layout-target-structure"><span>7.5 <wbr/>Generator package layout (target structure)</span></a></li>
+<li><a href="#76-manifest-discovery-and-generator-init-at-shrivelingcore-creation"><span>7.6 <wbr/>Manifest discovery and generator init at <wbr/>Shriveling<wbr/>Core creation</span></a></li></ul></li>
+<li><a href="#8-gpuruntime-contract"><span>8. <wbr/>GPU/runtime contract</span></a></li>
+<li>
+<ul>
+<li><a href="#81-profiles-and-execution"><span>8.1 <wbr/>Profiles and execution</span></a></li>
+<li><a href="#82-gpuframework-service-shared-profile-runtime"><span>8.2 gpu<wbr/>Framework service (shared profile runtime)</span></a></li>
+<li><a href="#83-no-readback-in-production"><span>8.3 <wbr/>No readback in production</span></a></li>
+<li><a href="#84-zero-copy-best-effort-validated"><span>8.4 <wbr/>Zero-<wbr/>copy (best effort, validated)</span></a></li>
+<li><a href="#85-buffer-ownership-and-lifetime"><span>8.5 <wbr/>Buffer ownership and lifetime</span></a></li></ul></li>
+<li><a href="#9-memory-and-replay-policy"><span>9. <wbr/>Memory and replay policy</span></a></li>
+<li>
+<ul>
+<li><a href="#91-memory-priorities"><span>9.1 <wbr/>Memory priorities</span></a></li>
+<li><a href="#92-replay-matrix-minimum"><span>9.2 <wbr/>Replay matrix (minimum)</span></a></li></ul></li>
+<li><a href="#10-interaction-and-ui-behavior-functional-contract"><span>10. <wbr/>Interaction and <wbr/>UI behavior (functional contract)</span></a></li>
+<li>
+<ul>
+<li><a href="#101-session-states"><span>10.1 <wbr/>Session states</span></a></li>
+<li><a href="#102-loading-ux"><span>10.2 <wbr/>Loading <wbr/>UX</span></a></li>
+<li><a href="#103-visualization-controls"><span>10.3 <wbr/>Visualization controls</span></a></li>
+<li><a href="#104-selection-search-inspection"><span>10.4 <wbr/>Selection, search, inspection</span></a></li>
+<li><a href="#105-data-displayed-on-demand"><span>10.5 <wbr/>Data displayed on demand</span></a></li></ul></li>
+<li><a href="#11-quality-testing-and-traceability-general"><span>11. <wbr/>Quality, testing, and traceability (general)</span></a></li>
+<li>
+<ul>
+<li><a href="#111-tdd-and-traceability"><span>11.1 <wbr/>TDD and traceability</span></a></li>
+<li><a href="#112-required-test-categories"><span>11.2 <wbr/>Required test categories</span></a></li>
+<li><a href="#113-o7-validation-requirement"><span>11.3 <wbr/>O7 validation requirement</span></a></li></ul></li>
+<li><a href="#12-tooling-baseline-state-of-the-art-pragmatic"><span>12. <wbr/>Tooling baseline (state of the art, pragmatic)</span></a></li>
+<li><a href="#13-open-points-to-resolve-in-the-detailed-specification"><span>13. <wbr/>Open points to resolve in the detailed specification</span></a></li></ul></div></details></div>
+<div class="site-menu">
+<nav class="tsd-navigation"><a href="../modules.html">Shriveling World API (TSDoc) - v0.1.0</a>
+<ul class="tsd-small-nested-navigation" id="tsd-nav-container">
+<li>Loading...</li></ul></nav></div></div></div><footer>
+<p class="tsd-generator">Generated using <a href="https://typedoc.org/" target="_blank">TypeDoc</a></p></footer>
+<div class="overlay"></div>
+<script type="module">
+import mermaid from "https://unpkg.com/mermaid@latest/dist/mermaid.esm.min.mjs";
+
+document.documentElement.classList.add("mermaid-enabled");
+
+mermaid.initialize({startOnLoad:true});
+
+requestAnimationFrame(function check() {
+  let some = false;
+  document.querySelectorAll("div.mermaid:not([data-inserted])").forEach(div => {
+    some = true;
+    if (div.querySelector("svg")) {
+      div.dataset.inserted = true;
+    }
+  });
+
+  if (some) {
+    requestAnimationFrame(check);
+  }
+});
+</script>
+</body></html>

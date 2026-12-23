@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 210" width="680" height="210" font-family="system-ui, -apple-system, sans-serif">
+  <rect width="680" height="210" rx="10" fill="#0f172a"/>
+  <!-- Left: Cone elevation alpha -->
+  <line x1="40" y1="45" x2="290" y2="45" stroke="#64748b" stroke-dasharray="4,3"/>
+  <circle cx="165" cy="45" r="5" fill="#ef4444"/>
+  <text x="165" y="32" fill="#f8fafc" font-size="12" font-weight="700" text-anchor="middle">City Apex (C_ecef)</text>
+  <polygon points="165,45 70,165 260,165" fill="rgba(245,158,11,0.18)" stroke="#f59e0b" stroke-width="2"/>
+  <path d="M 205 45 A 40 40 0 0 1 190 77" fill="none" stroke="#38bdf8" stroke-width="2"/>
+  <text x="215" y="70" fill="#38bdf8" font-size="12" font-weight="700">α(θ)</text>
+  <text x="165" y="188" fill="#94a3b8" font-size="11" text-anchor="middle">Slant length L = coneLengthMeters</text>
+
+  <!-- Right: O7 2D disk culling -->
+  <circle cx="500" cy="110" r="72" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+  <path d="M500 110 L558 68 A72 72 0 0 1 564 144 Z" fill="rgba(34,197,94,0.22)" stroke="#22c55e" stroke-width="1.5"/>
+  <line x1="360" y1="150" x2="620" y2="75" stroke="#38bdf8" stroke-width="2"/>
+  <circle cx="536" cy="99" r="4" fill="#38bdf8"/>
+  <text x="500" y="198" fill="#94a3b8" font-size="11" text-anchor="middle">O7: test only facets in [φ_A, φ_B]</text>
+  <text x="415" y="124" fill="#38bdf8" font-size="11">Ray O + t·D</text>
+  <text x="572" y="108" fill="#22c55e" font-size="11" font-weight="700">[tEnter, tExit]</text>
+</svg>
