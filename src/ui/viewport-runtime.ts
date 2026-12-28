@@ -54,7 +54,7 @@ import { createThreeSceneAdapter } from "../scene/three/index.js";
 import { exportSceneToGlb } from "./glb-exporter.js";
 import { createGpuO7Runner } from "./gpu-o7-runner.js";
 import { exportSceneToZip } from "./obj-exporter.js";
-import type { UiControlsState } from "./shell-state.js";
+import { getDefaultModeColor, type UiControlsState } from "./shell-state.js";
 
 const AZIMUTH_SAMPLES = 72;
 const CURVE_POINTS = 12;
@@ -247,9 +247,11 @@ export function createViewportRuntime(
   let cachedConesEcef: {
     coneFinalEcef: Float32Array;
     coneUvs: Float32Array;
+    coneModeIndexByRay: Uint8Array;
   } | null = null;
   let reusableConeUnprojected: Float32Array | null = null;
   let reusableConeUvs: Float32Array | null = null;
+  let reusableConeColors: Float32Array | null = null;
 
   let cachedCurvesKey = "";
   let cachedCurvesEcef: {
@@ -257,8 +259,10 @@ export function createViewportRuntime(
     pointsPerCurve: number;
     curveCenterlineEcef: Float32Array;
     curveIndexBuffer: Uint32Array;
+    curveModeDenseIndexes: Uint32Array;
   } | null = null;
   let reusableCurveUnprojected: Float32Array | null = null;
+  let reusableCurveColors: Float32Array | null = null;
 
   let lastProjectionKey = "";
   let lastVisibilityKey = "";
@@ -273,11 +277,13 @@ export function createViewportRuntime(
     vertices: Float32Array;
     indices: Uint32Array;
     uvs: Float32Array;
+    colors: Float32Array;
     gpuProjected?: boolean;
   } | null = null;
   let cachedCurvesProjected: {
     vertices: Float32Array;
     indices: Uint32Array;
+    colors: Float32Array;
     drawIndexCount?: number;
     gpuProjected?: boolean;
     isLineList?: boolean;
@@ -554,48 +560,60 @@ export function createViewportRuntime(
     });
   }
 
-  function framePoint(x: number, y: number, z: number, distance: number): void {
-    const startMode = lastControls?.projectionStart ?? "globe";
-    const endMode = lastControls?.projectionEnd ?? "globe";
-    const percent = lastControls?.projectionPercent ?? 0;
-    const zCoeff = lastControls?.zCoeff ?? 1;
+  function projectEcefPointForCamera(
+    x: number,
+    y: number,
+    z: number,
+    controls: UiControlsState | null,
+  ): { tx: number; ty: number; tz: number; isProjected: boolean } {
+    const startMode = controls?.projectionStart ?? "globe";
+    const endMode = controls?.projectionEnd ?? "globe";
+    const percent = controls?.projectionPercent ?? 0;
+    const zCoeff = controls?.zCoeff ?? 1;
     const isProjected =
       startMode !== "globe" || (percent > 0 && endMode !== "globe");
 
-    let tx: number;
-    let ty: number;
-    let tz: number;
     if (!isProjected) {
       const sceneVec = ecefToSceneCoords(new Float32Array([x, y, z]));
-      tx = sceneVec[0];
-      ty = sceneVec[1];
-      tz = sceneVec[2];
-    } else {
-      const r = Math.hypot(x, y, z) || EARTH_RADIUS_METERS;
-      const lon = Math.atan2(y, x);
-      const lat = Math.asin(Math.max(-1, Math.min(1, z / r)));
-      const h = (r - EARTH_RADIUS_METERS) * zCoeff;
-      const s =
-        startMode === "globe"
-          ? ([x, y, z] as [number, number, number])
-          : projectLonLatHeight(lon, lat, h, startMode, EARTH_RADIUS_METERS);
-      let px = s[0];
-      let py = s[1];
-      let pz = s[2];
-      const t = Math.max(0, Math.min(1, percent / 100));
-      if (t > 0 && startMode !== endMode) {
-        const e =
-          endMode === "globe"
-            ? ([x, y, z] as [number, number, number])
-            : projectLonLatHeight(lon, lat, h, endMode, EARTH_RADIUS_METERS);
-        px = s[0] + (e[0] - s[0]) * t;
-        py = s[1] + (e[1] - s[1]) * t;
-        pz = s[2] + (e[2] - s[2]) * t;
-      }
-      tx = px;
-      ty = pz;
-      tz = -py;
+      return {
+        tx: sceneVec[0],
+        ty: sceneVec[1],
+        tz: sceneVec[2],
+        isProjected: false,
+      };
     }
+
+    const r = Math.hypot(x, y, z) || EARTH_RADIUS_METERS;
+    const lon = Math.atan2(y, x);
+    const lat = Math.asin(Math.max(-1, Math.min(1, z / r)));
+    const h = (r - EARTH_RADIUS_METERS) * zCoeff;
+    const s =
+      startMode === "globe"
+        ? ([x, y, z] as [number, number, number])
+        : projectLonLatHeight(lon, lat, h, startMode, EARTH_RADIUS_METERS);
+    let px = s[0];
+    let py = s[1];
+    let pz = s[2];
+    const t = Math.max(0, Math.min(1, percent / 100));
+    if (t > 0 && startMode !== endMode) {
+      const e =
+        endMode === "globe"
+          ? ([x, y, z] as [number, number, number])
+          : projectLonLatHeight(lon, lat, h, endMode, EARTH_RADIUS_METERS);
+      px = s[0] + (e[0] - s[0]) * t;
+      py = s[1] + (e[1] - s[1]) * t;
+      pz = s[2] + (e[2] - s[2]) * t;
+    }
+    return { tx: px, ty: pz, tz: -py, isProjected: true };
+  }
+
+  function framePoint(x: number, y: number, z: number, distance: number): void {
+    const { tx, ty, tz, isProjected } = projectEcefPointForCamera(
+      x,
+      y,
+      z,
+      lastControls,
+    );
 
     if (threeCamera && threeControls) {
       threeControls.target.set(tx, ty, tz);
@@ -620,21 +638,77 @@ export function createViewportRuntime(
     }
   }
 
-  function frameDatasetCentroid(): void {
+  function frameDatasetCentroid(
+    controls: UiControlsState | null = lastControls,
+    fitDistance = true,
+  ): void {
     if (!cache || cache.cityCount === 0) return;
-    let sx = 0;
-    let sy = 0;
-    let sz = 0;
+    let sumX = 0;
+    let sumY = 0;
+    let sumZ = 0;
+    const pts = new Float32Array(cache.cityCount * 3);
+    let isProjected = false;
     for (let c = 0; c < cache.cityCount; c += 1) {
-      sx += cache.cityNedToEcef[c * 16 + 12];
-      sy += cache.cityNedToEcef[c * 16 + 13];
-      sz += cache.cityNedToEcef[c * 16 + 14];
+      const p = projectEcefPointForCamera(
+        cache.cityNedToEcef[c * 16 + 12],
+        cache.cityNedToEcef[c * 16 + 13],
+        cache.cityNedToEcef[c * 16 + 14],
+        controls,
+      );
+      isProjected = p.isProjected;
+      pts[c * 3 + 0] = p.tx;
+      pts[c * 3 + 1] = p.ty;
+      pts[c * 3 + 2] = p.tz;
+      sumX += p.tx;
+      sumY += p.ty;
+      sumZ += p.tz;
     }
-    const cx = sx / cache.cityCount;
-    const cy = sy / cache.cityCount;
-    const cz = sz / cache.cityCount;
-    const dist = Math.max(250_000, cache.knnBase.coneLengthMeters * 4);
-    framePoint(cx, cy, cz, dist);
+    const cx = sumX / cache.cityCount;
+    const cy = sumY / cache.cityCount;
+    const cz = sumZ / cache.cityCount;
+
+    let maxR = 0;
+    for (let c = 0; c < cache.cityCount; c += 1) {
+      const r = Math.hypot(
+        pts[c * 3 + 0] - cx,
+        pts[c * 3 + 1] - cy,
+        pts[c * 3 + 2] - cz,
+      );
+      if (r > maxR) maxR = r;
+    }
+    const conePad = Math.min(
+      EARTH_RADIUS_METERS * 0.35,
+      cache.knnBase.coneLengthMeters * 0.5,
+    );
+    const boundingRadius = Math.max(250_000, maxR + conePad);
+    const halfFov = (45 * Math.PI) / 360;
+    const dist = (boundingRadius / Math.sin(halfFov)) * 1.15;
+
+    if (threeCamera && threeControls) {
+      threeControls.target.set(cx, cy, cz);
+      if (fitDistance) {
+        if (isProjected) {
+          threeCamera.position.set(cx, cy + dist, cz);
+        } else {
+          const len = Math.hypot(cx, cy, cz) || 1;
+          threeCamera.position.set(
+            cx + (cx / len) * dist,
+            cy + (cy / len) * dist,
+            cz + (cz / len) * dist,
+          );
+        }
+      }
+      threeControls.update();
+    } else if (babylonCamera) {
+      babylonCamera.setTarget(new Vector3(cx, cy, cz));
+      if (fitDistance) {
+        if (isProjected) {
+          babylonCamera.alpha = -Math.PI / 2;
+          babylonCamera.beta = 0.05;
+        }
+        babylonCamera.radius = dist;
+      }
+    }
   }
 
   function packUnprojectedCountries(
@@ -716,6 +790,98 @@ export function createViewportRuntime(
     return out;
   }
 
+  function hexToRgb(hex: string): [number, number, number] {
+    const clean = hex.replace("#", "");
+    const num = Number.parseInt(clean, 16);
+    if (!Number.isFinite(num)) return [0.92, 0.87, 0.87];
+    return [
+      ((num >> 16) & 0xff) / 255,
+      ((num >> 8) & 0xff) / 255,
+      (num & 0xff) / 255,
+    ];
+  }
+
+  function resolveModeRgb(
+    prepared: PreparedDataset,
+    modeDenseIndex: number,
+    controls: UiControlsState,
+  ): [number, number, number] {
+    const mIdx =
+      modeDenseIndex === 255 ? prepared.roadDenseIndex : modeDenseIndex;
+    const code = prepared.modeCodes[mIdx] ?? 7;
+    const terrestrial = prepared.modeTerrestrialFlags[mIdx] === 1;
+    const isRoad = mIdx === prepared.roadDenseIndex;
+    const hex =
+      controls.modeColors[code] ??
+      getDefaultModeColor(code, terrestrial, isRoad);
+    return hexToRgb(hex);
+  }
+
+  function packConeColors(
+    cityCount: number,
+    coneModeIndexByRay: Uint8Array,
+    prepared: PreparedDataset,
+    controls: UiControlsState,
+  ): Float32Array {
+    const vertsPerCity = AZIMUTH_SAMPLES + 1;
+    const needed = cityCount * vertsPerCity * 3;
+    if (!reusableConeColors || reusableConeColors.length !== needed) {
+      reusableConeColors = new Float32Array(needed);
+    }
+    const out = reusableConeColors;
+    const roadRgb = resolveModeRgb(prepared, prepared.roadDenseIndex, controls);
+    for (let c = 0; c < cityCount; c += 1) {
+      const baseV = c * vertsPerCity;
+      out[baseV * 3 + 0] = roadRgb[0];
+      out[baseV * 3 + 1] = roadRgb[1];
+      out[baseV * 3 + 2] = roadRgb[2];
+      for (let a = 0; a < AZIMUTH_SAMPLES; a += 1) {
+        const mIdx = coneModeIndexByRay[c * AZIMUTH_SAMPLES + a] ?? 255;
+        const rgb = resolveModeRgb(prepared, mIdx, controls);
+        const dst = (baseV + 1 + a) * 3;
+        out[dst + 0] = rgb[0];
+        out[dst + 1] = rgb[1];
+        out[dst + 2] = rgb[2];
+      }
+    }
+    return out;
+  }
+
+  function packCurveColors(
+    maxCurves: number,
+    pointsPerCurve: number,
+    curveHeightByEdgeYear: Float32Array,
+    yearCount: number,
+    yearIndex: number,
+    curveModeDenseIndexes: Uint32Array,
+    prepared: PreparedDataset,
+    controls: UiControlsState,
+  ): Float32Array {
+    const needed = maxCurves * pointsPerCurve * 3;
+    if (!reusableCurveColors || reusableCurveColors.length !== needed) {
+      reusableCurveColors = new Float32Array(needed);
+    }
+    const out = reusableCurveColors;
+    let ai = 0;
+    for (let e = 0; e < maxCurves; e += 1) {
+      const h = curveHeightByEdgeYear[e * yearCount + yearIndex];
+      if (h === undefined || h < 0) continue;
+      const rgb = resolveModeRgb(
+        prepared,
+        curveModeDenseIndexes[e] ?? 0,
+        controls,
+      );
+      for (let s = 0; s < pointsPerCurve; s += 1) {
+        const dst = (ai * pointsPerCurve + s) * 3;
+        out[dst + 0] = rgb[0];
+        out[dst + 1] = rgb[1];
+        out[dst + 2] = rgb[2];
+      }
+      ai += 1;
+    }
+    return out;
+  }
+
   function packUnprojectedCurves(
     maxCurves: number,
     activeCurveCount: number,
@@ -773,10 +939,11 @@ export function createViewportRuntime(
     );
 
     const extDirty = controls.countryExtrusion !== cachedCountryExtrusion;
-    const conesKey = `${yearIndex}:${controls.coneSectorCount}:${controls.kSelectedNeighbor}:${controls.coneRestrictionMode}:${activeProfile}`;
+    const modeColorKey = JSON.stringify(controls.modeColors);
+    const conesKey = `${yearIndex}:${controls.coneSectorCount}:${controls.kSelectedNeighbor}:${controls.coneRestrictionMode}:${activeProfile}:${modeColorKey}`;
     const conesDirty = conesKey !== cachedConesKey;
     const curvePoints = controls.curveShape === "broken" ? 3 : CURVE_POINTS;
-    const curvesKey = `${yearIndex}:${controls.curveShape}`;
+    const curvesKey = `${yearIndex}:${controls.curveShape}:${modeColorKey}`;
     const curvesDirty = curvesKey !== cachedCurvesKey;
 
     if (
@@ -797,6 +964,12 @@ export function createViewportRuntime(
         colorHex: controls.coneColor,
       });
       adapter.setCurveAppearance?.({ colorHex: controls.curveColor });
+      adapter.setLighting?.({
+        ambient: controls.lightAmbient,
+        intensity: controls.lightIntensity,
+        azimuthDeg: controls.lightAzimuthDeg,
+      });
+      frameDatasetCentroid(controls, controls.autoFitScreen);
       return;
     }
 
@@ -907,6 +1080,7 @@ export function createViewportRuntime(
         cachedConesEcef = {
           coneFinalEcef: geom.coneFinalEcef,
           coneUvs: geom.coneUvs,
+          coneModeIndexByRay: raw.coneModeIndexByRay,
         };
         cachedConesKey = conesKey;
       }
@@ -922,6 +1096,12 @@ export function createViewportRuntime(
             cityCount,
             cityNedToEcef,
             cachedConesEcef.coneUvs,
+          ),
+          colors: packConeColors(
+            cityCount,
+            cachedConesEcef.coneModeIndexByRay,
+            prepared,
+            controls,
           ),
           gpuProjected: true,
         };
@@ -950,6 +1130,7 @@ export function createViewportRuntime(
           pointsPerCurve: curvePoints,
           curveCenterlineEcef: geom.curveCenterlineEcef,
           curveIndexBuffer: curveTopo.curveIndexBuffer,
+          curveModeDenseIndexes: atlas.curveModeDenseIndexes,
         };
         cachedCurvesKey = curvesKey;
       }
@@ -966,6 +1147,16 @@ export function createViewportRuntime(
             cachedCurvesEcef.curveCenterlineEcef,
           ),
           indices: cachedCurvesEcef.curveIndexBuffer,
+          colors: packCurveColors(
+            atlas.curveEdgeCount,
+            cachedCurvesEcef.pointsPerCurve,
+            curveHeights.curveHeightByEdgeYear,
+            prepared.yearSpan.yearCount,
+            yearIndex,
+            cachedCurvesEcef.curveModeDenseIndexes,
+            prepared,
+            controls,
+          ),
           drawIndexCount: idxCount,
           gpuProjected: true,
           isLineList: true,
@@ -1010,6 +1201,14 @@ export function createViewportRuntime(
       colorHex: controls.coneColor,
     });
     adapter.setCurveAppearance?.({ colorHex: controls.curveColor });
+    adapter.setLighting?.({
+      ambient: controls.lightAmbient,
+      intensity: controls.lightIntensity,
+      azimuthDeg: controls.lightAzimuthDeg,
+    });
+    if (projDirty) {
+      frameDatasetCentroid(controls, controls.autoFitScreen);
+    }
     if (!controls.visibility.labels) {
       clearLabelsOverlay();
     }

@@ -15,6 +15,7 @@ import {
   type CurveShapeMode,
   createUiShellStore,
   formatValidationReportTxt,
+  getDefaultModeColor,
   type ProjectionKind,
   VALID_CONE_SECTOR_COUNTS,
 } from "./ui/shell-state.js";
@@ -800,7 +801,9 @@ onUnmounted(() => {
               >
                 <span class="sw-mode-name">
                   {{ m.name }}
-                  <small>({{ m.terrestrial ? "terrestrial" : "aerial" }})</small>
+                  <small
+                    >({{ m.terrestrial ? "cones" : "curves" }})</small
+                  >
                 </span>
                 <span class="sw-mode-val">
                   <template v-if="m.active && m.speedKph !== null">
@@ -813,25 +816,88 @@ onUnmounted(() => {
                   class="sw-mode-color"
                   :title="`${m.name} color`"
                   :value="
-                    m.terrestrial
-                      ? ui.controls.coneColor
-                      : ui.controls.curveColor
+                    ui.controls.modeColors[m.code] ??
+                    getDefaultModeColor(m.code, m.terrestrial, m.isRoad)
                   "
                   @input="
-                    store.updateControls(
-                      m.terrestrial
-                        ? {
-                            coneColor: ($event.target as HTMLInputElement).value,
-                          }
-                        : {
-                            curveColor: ($event.target as HTMLInputElement)
-                              .value,
-                          },
-                    )
+                    store.updateControls({
+                      modeColors: {
+                        ...ui.controls.modeColors,
+                        [m.code]: ($event.target as HTMLInputElement).value,
+                      },
+                    })
                   "
                 />
               </li>
             </ul>
+          </div>
+
+          <div class="sw-modes-panel">
+            <h3>Navigation &amp; Light</h3>
+            <label class="sw-export-check">
+              <input
+                type="checkbox"
+                data-testid="auto-fit-screen-toggle"
+                :checked="ui.controls.autoFitScreen"
+                @change="
+                  store.updateControls({
+                    autoFitScreen: ($event.target as HTMLInputElement).checked,
+                  })
+                "
+              />
+              Keep geometries in screen
+            </label>
+            <label>
+              Ambient Light ({{ ui.controls.lightAmbient.toFixed(2) }})
+              <input
+                type="range"
+                min="0"
+                max="1"
+                step="0.05"
+                :value="ui.controls.lightAmbient"
+                @input="
+                  store.updateControls({
+                    lightAmbient: Number(
+                      ($event.target as HTMLInputElement).value,
+                    ),
+                  })
+                "
+              />
+            </label>
+            <label>
+              Relief Light ({{ ui.controls.lightIntensity.toFixed(2) }})
+              <input
+                type="range"
+                min="0"
+                max="1.5"
+                step="0.05"
+                :value="ui.controls.lightIntensity"
+                @input="
+                  store.updateControls({
+                    lightIntensity: Number(
+                      ($event.target as HTMLInputElement).value,
+                    ),
+                  })
+                "
+              />
+            </label>
+            <label>
+              Light Angle ({{ Math.round(ui.controls.lightAzimuthDeg) }}°)
+              <input
+                type="range"
+                min="0"
+                max="360"
+                step="5"
+                :value="ui.controls.lightAzimuthDeg"
+                @input="
+                  store.updateControls({
+                    lightAzimuthDeg: Number(
+                      ($event.target as HTMLInputElement).value,
+                    ),
+                  })
+                "
+              />
+            </label>
           </div>
         </section>
 

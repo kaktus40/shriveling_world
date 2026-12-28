@@ -69,6 +69,11 @@ export interface UiControlsState {
   readonly curveColor: string;
   readonly useConeTexture: boolean;
   readonly coneColor: string;
+  readonly modeColors: Readonly<Record<number, string>>;
+  readonly autoFitScreen: boolean;
+  readonly lightAmbient: number;
+  readonly lightIntensity: number;
+  readonly lightAzimuthDeg: number;
   readonly countryExtrusion: number;
   readonly zCoeff: number;
   readonly visibility: LayerVisibilityState;
@@ -157,6 +162,22 @@ export function formatValidationReportTxt(
   return lines.join("\n");
 }
 
+/** Returns the resolved `#rrggbb` color for a transport mode code. */
+export function getDefaultModeColor(
+  modeCode: number,
+  terrestrial: boolean,
+  isRoad = false,
+): string {
+  if (isRoad || modeCode === 7) return "#ebdede";
+  if (modeCode === 3) return "#10b981";
+  if (modeCode === 31) return "#ef4444";
+  if (modeCode === 6) return "#d97706";
+  if (modeCode === 1) return "#1000ff";
+  if (modeCode === 11) return "#8b5cf6";
+  if (modeCode === 12) return "#ec4899";
+  return terrestrial ? "#94a3b8" : "#0ea5e9";
+}
+
 function snapConeSectorCount(value: number): number {
   let best: number = VALID_CONE_SECTOR_COUNTS[0];
   let bestDiff = Math.abs(value - best);
@@ -193,6 +214,16 @@ export function clampUiControls(
     Math.min(90, patch.countryExtrusion ?? current.countryExtrusion),
   );
   const zCoeff = Math.max(0.05, Math.min(20, patch.zCoeff ?? current.zCoeff));
+  const lightAmbient = Math.max(
+    0,
+    Math.min(1, patch.lightAmbient ?? current.lightAmbient),
+  );
+  const lightIntensity = Math.max(
+    0,
+    Math.min(1.5, patch.lightIntensity ?? current.lightIntensity),
+  );
+  const lightAzimuthDeg =
+    (((patch.lightAzimuthDeg ?? current.lightAzimuthDeg) % 360) + 360) % 360;
 
   return {
     year,
@@ -208,6 +239,11 @@ export function clampUiControls(
     curveColor: patch.curveColor ?? current.curveColor,
     useConeTexture: patch.useConeTexture ?? current.useConeTexture,
     coneColor: patch.coneColor ?? current.coneColor,
+    modeColors: patch.modeColors ?? current.modeColors,
+    autoFitScreen: patch.autoFitScreen ?? current.autoFitScreen,
+    lightAmbient,
+    lightIntensity,
+    lightAzimuthDeg,
     countryExtrusion,
     zCoeff,
     visibility: patch.visibility ?? current.visibility,
@@ -248,6 +284,11 @@ export function createUiShellStore(
       curveColor: "#1000ff",
       useConeTexture: true,
       coneColor: "#ebdede",
+      modeColors: {},
+      autoFitScreen: true,
+      lightAmbient: 0.45,
+      lightIntensity: 0.75,
+      lightAzimuthDeg: 35,
       countryExtrusion: 0,
       zCoeff: 1,
       visibility: {

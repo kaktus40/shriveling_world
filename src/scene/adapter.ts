@@ -24,6 +24,7 @@ export interface PublishedMeshPayload {
   readonly vertices: Float32Array;
   readonly indices: Uint32Array;
   readonly uvs?: Float32Array;
+  readonly colors?: Float32Array;
   readonly shareHandle?: ZeroCopyShareHandle;
   readonly entityCount?: number;
   /** When true, `vertices` are unprojected ECEF or lon-lat-h and projected in GPU vertex shader. */
@@ -63,6 +64,11 @@ export interface SceneAdapter {
   setProjection?(projection: ProjectionConfig, zCoeff?: number): void;
   setConeAppearance?(options: { useTexture: boolean; colorHex: string }): void;
   setCurveAppearance?(options: { colorHex: string }): void;
+  setLighting?(options: {
+    ambient: number;
+    intensity: number;
+    azimuthDeg: number;
+  }): void;
   getPickingMetadata(meshName: string): PickingMetadata | undefined;
   clearPrimitives(): void;
   dispose(): void;

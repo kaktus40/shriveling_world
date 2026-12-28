@@ -20,6 +20,7 @@ import {
 } from "../adapter.js";
 import {
   createProjectionShaderMaterial,
+  setProjectionShaderLighting,
   setProjectionShaderTexture,
   updateProjectionShaderUniforms,
 } from "./projection-shader.js";
@@ -44,6 +45,9 @@ export function createThreeSceneAdapter(scene: THREE.Scene): SceneAdapter {
   let useConeTexture = true;
   let coneColorHex = "#ebdede";
   let curveColorHex = "#1000ff";
+  let lightAmbient = 0.45;
+  let lightIntensity = 0.75;
+  let lightAzimuthDeg = 35;
   let currentProjection: ProjectionConfig = {
     start: "globe",
     end: "globe",
@@ -178,6 +182,24 @@ export function createThreeSceneAdapter(scene: THREE.Scene): SceneAdapter {
           ecefToSceneCoords(payload.vertices, posAttr.array as Float32Array);
         }
         posAttr.needsUpdate = true;
+        if (payload.colors && payload.colors.length > 0) {
+          const colAttr = existing.geometry.getAttribute("a_color");
+          if (
+            colAttr instanceof THREE.BufferAttribute &&
+            colAttr.array.length === payload.colors.length
+          ) {
+            (colAttr.array as Float32Array).set(payload.colors);
+            colAttr.needsUpdate = true;
+          } else {
+            existing.geometry.setAttribute(
+              "a_color",
+              new THREE.BufferAttribute(new Float32Array(payload.colors), 3),
+            );
+          }
+          if (existing.material instanceof THREE.ShaderMaterial) {
+            existing.material.uniforms.u_useVertexColor.value = 1;
+          }
+        }
         if (!isPoints) {
           existing.geometry.setDrawRange(
             0,
@@ -200,6 +222,12 @@ export function createThreeSceneAdapter(scene: THREE.Scene): SceneAdapter {
     geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
     if (payload.uvs && payload.uvs.length > 0) {
       geometry.setAttribute("uv", new THREE.BufferAttribute(payload.uvs, 2));
+    }
+    if (payload.colors && payload.colors.length > 0) {
+      geometry.setAttribute(
+        "a_color",
+        new THREE.BufferAttribute(new Float32Array(payload.colors), 3),
+      );
     }
     geometry.setIndex(new THREE.BufferAttribute(payload.indices, 1));
     geometry.setDrawRange(0, payload.drawIndexCount ?? payload.indices.length);
@@ -230,11 +258,20 @@ export function createThreeSceneAdapter(scene: THREE.Scene): SceneAdapter {
         ? createProjectionShaderMaterial({
             color,
             isLonLat: Boolean(payload.isLonLat),
+            useVertexColor: Boolean(
+              payload.colors && payload.colors.length > 0,
+            ),
             texture: getGroupTexture(group),
           })
         : new THREE.LineBasicMaterial({ color });
       if (mat instanceof THREE.ShaderMaterial) {
         updateProjectionShaderUniforms(mat, currentProjection, currentZCoeff);
+        setProjectionShaderLighting(
+          mat,
+          lightAmbient,
+          lightIntensity,
+          lightAzimuthDeg,
+        );
       }
       obj = new THREE.LineSegments(geometry, mat);
     } else {
@@ -246,6 +283,10 @@ export function createThreeSceneAdapter(scene: THREE.Scene): SceneAdapter {
             color,
             isLonLat: Boolean(payload.isLonLat),
             doubleSide: true,
+            enableLighting: true,
+            useVertexColor: Boolean(
+              payload.colors && payload.colors.length > 0,
+            ),
             texture: getGroupTexture(group),
           })
         : new THREE.MeshStandardMaterial({
@@ -254,6 +295,12 @@ export function createThreeSceneAdapter(scene: THREE.Scene): SceneAdapter {
           });
       if (mat instanceof THREE.ShaderMaterial) {
         updateProjectionShaderUniforms(mat, currentProjection, currentZCoeff);
+        setProjectionShaderLighting(
+          mat,
+          lightAmbient,
+          lightIntensity,
+          lightAzimuthDeg,
+        );
       }
       obj = new THREE.Mesh(geometry, mat);
     }
@@ -354,6 +401,29 @@ export function createThreeSceneAdapter(scene: THREE.Scene): SceneAdapter {
             c.r,
             c.g,
             c.b,
+          );
+        }
+      }
+    },
+
+    setLighting(options: {
+      ambient: number;
+      intensity: number;
+      azimuthDeg: number;
+    }): void {
+      lightAmbient = options.ambient;
+      lightIntensity = options.intensity;
+      lightAzimuthDeg = options.azimuthDeg;
+      for (const obj of managedObjects.values()) {
+        if (
+          (obj instanceof THREE.Mesh || obj instanceof THREE.LineSegments) &&
+          obj.material instanceof THREE.ShaderMaterial
+        ) {
+          setProjectionShaderLighting(
+            obj.material,
+            lightAmbient,
+            lightIntensity,
+            lightAzimuthDeg,
           );
         }
       }

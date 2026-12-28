@@ -29,6 +29,7 @@ import {
 } from "../adapter.js";
 import {
   createBabylonProjectionShaderMaterial,
+  setBabylonProjectionShaderLighting,
   setBabylonProjectionShaderTexture,
   updateBabylonProjectionShaderUniforms,
 } from "./projection-shader.js";
@@ -87,6 +88,9 @@ export function createBabylonSceneAdapter(
   let useConeTexture = true;
   let coneColorHex = "#ebdede";
   let curveColorHex = "#1000ff";
+  let lightAmbient = 0.45;
+  let lightIntensity = 0.75;
+  let lightAzimuthDeg = 35;
   let currentProjection: ProjectionConfig = {
     start: "globe",
     end: "globe",
@@ -199,6 +203,14 @@ export function createBabylonSceneAdapter(
           positions,
           false,
         );
+        if (payload.colors && payload.colors.length > 0) {
+          if (existing.isVerticesDataPresent("a_color")) {
+            existing.updateVerticesData("a_color", payload.colors, false);
+          } else {
+            existing.setVerticesData("a_color", payload.colors, false, 3);
+          }
+          existingMat?.setInt("u_useVertexColor", 1);
+        }
         if (existing.subMeshes.length > 0) {
           existing.subMeshes[0].indexCount = drawCount;
         }
@@ -214,6 +226,9 @@ export function createBabylonSceneAdapter(
           vertexData.uvs = payload.uvs;
         }
         vertexData.applyToMesh(mesh, true);
+        if (payload.colors && payload.colors.length > 0) {
+          mesh.setVerticesData("a_color", payload.colors, false, 3);
+        }
         if (mesh.subMeshes.length > 0) {
           mesh.subMeshes[0].indexCount = drawCount;
         }
@@ -230,6 +245,10 @@ export function createBabylonSceneAdapter(
                     : GROUP_COLORS[group],
               isLonLat: Boolean(payload.isLonLat),
               doubleSide: group === "countries" || group === "cones",
+              enableLighting: group === "countries" || group === "cones",
+              useVertexColor: Boolean(
+                payload.colors && payload.colors.length > 0,
+              ),
               lineList: isLineList,
               pointSize: group === "cities" ? 7 : 0,
               texture: getGroupTexture(group),
@@ -239,6 +258,12 @@ export function createBabylonSceneAdapter(
             mat,
             currentProjection,
             currentZCoeff,
+          );
+          setBabylonProjectionShaderLighting(
+            mat,
+            lightAmbient,
+            lightIntensity,
+            lightAzimuthDeg,
           );
           mesh.material = mat;
           mesh.alwaysSelectAsActiveMesh = true;
@@ -317,6 +342,24 @@ export function createBabylonSceneAdapter(
       const mat = managedMaterials.get(MESH_NAMES.curves);
       if (mat) {
         mat.setColor3("u_color", Color3.FromHexString(curveColorHex));
+      }
+    },
+
+    setLighting(options: {
+      ambient: number;
+      intensity: number;
+      azimuthDeg: number;
+    }): void {
+      lightAmbient = options.ambient;
+      lightIntensity = options.intensity;
+      lightAzimuthDeg = options.azimuthDeg;
+      for (const mat of managedMaterials.values()) {
+        setBabylonProjectionShaderLighting(
+          mat,
+          lightAmbient,
+          lightIntensity,
+          lightAzimuthDeg,
+        );
       }
     },
 

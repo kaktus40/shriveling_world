@@ -30,6 +30,7 @@ export interface RawConesResult {
   readonly azimuthSampleCount: number;
   readonly rawConeRimEcef: Float32Array;
   readonly coneAlphaByRay: Float32Array;
+  readonly coneModeIndexByRay: Uint8Array;
 }
 
 const TWO_PI = Math.PI * 2;
@@ -46,6 +47,7 @@ export function computeRawCones(input: RawConesInput): RawConesResult {
   const N = input.azimuthSampleCount;
   const rawConeRimEcef = new Float32Array(input.cityCount * N * 4);
   const coneAlphaByRay = new Float32Array(input.cityCount * N);
+  const coneModeIndexByRay = new Uint8Array(input.cityCount * N);
 
   const roadAlpha = input.annualGlobals[input.yearIndex * 4 + 2] ?? 0;
   const modeRowOffset = input.yearIndex * input.modeCount;
@@ -62,8 +64,10 @@ export function computeRawCones(input: RawConesInput): RawConesResult {
 
       let distInf = Number.POSITIVE_INFINITY;
       let alphaInf = roadAlpha;
+      let modeInf = 255;
       let distSup = Number.POSITIVE_INFINITY;
       let alphaSup = roadAlpha;
+      let modeSup = 255;
 
       for (let k = 0; k < rangeCount; k += 1) {
         const idx = rangeOffset + k;
@@ -85,6 +89,7 @@ export function computeRawCones(input: RawConesInput): RawConesResult {
         if (dBack < distInf || (dBack === distInf && edgeAlpha < alphaInf)) {
           distInf = dBack;
           alphaInf = edgeAlpha;
+          modeInf = mIdx;
         }
 
         let dFwd = az - theta;
@@ -92,26 +97,33 @@ export function computeRawCones(input: RawConesInput): RawConesResult {
         if (dFwd < distSup || (dFwd === distSup && edgeAlpha < alphaSup)) {
           distSup = dFwd;
           alphaSup = edgeAlpha;
+          modeSup = mIdx;
         }
       }
 
       let alpha: number;
+      let dominantMode = 255;
       if (distInf === 0) {
         alpha = alphaInf;
+        dominantMode = modeInf;
       } else if (distSup === 0) {
         alpha = alphaSup;
+        dominantMode = modeSup;
       } else if (distInf > att && distSup > att) {
         alpha = roadAlpha;
       } else if (distInf <= att && distSup > att) {
         const tau = distInf / att;
         alpha = alphaInf + smoothstep01(tau) * (roadAlpha - alphaInf);
+        dominantMode = tau < 0.5 ? modeInf : 255;
       } else if (distInf > att && distSup <= att) {
         const tau = 1 - distSup / att;
         alpha = roadAlpha + smoothstep01(tau) * (alphaSup - roadAlpha);
+        dominantMode = tau > 0.5 ? modeSup : 255;
       } else {
         const span = distInf + distSup;
         const tau = span <= 1e-12 ? 0 : distInf / span;
         alpha = alphaInf + smoothstep01(tau) * (alphaSup - alphaInf);
+        dominantMode = tau <= 0.5 ? modeInf : modeSup;
       }
 
       const cosA = Math.cos(alpha);
@@ -138,6 +150,7 @@ export function computeRawCones(input: RawConesInput): RawConesResult {
 
       const rayIdx = c * N + r;
       coneAlphaByRay[rayIdx] = alpha;
+      coneModeIndexByRay[rayIdx] = dominantMode;
       rawConeRimEcef[rayIdx * 4 + 0] = rx;
       rawConeRimEcef[rayIdx * 4 + 1] = ry;
       rawConeRimEcef[rayIdx * 4 + 2] = rz;
@@ -150,5 +163,6 @@ export function computeRawCones(input: RawConesInput): RawConesResult {
     azimuthSampleCount: N,
     rawConeRimEcef,
     coneAlphaByRay,
+    coneModeIndexByRay,
   };
 }

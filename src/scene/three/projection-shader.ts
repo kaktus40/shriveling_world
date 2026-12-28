@@ -15,6 +15,7 @@ import {
 } from "../projection-glsl.js";
 
 const VERTEX_SHADER = /* glsl */ `
+attribute vec3 a_color;
 uniform int u_startMode;
 uniform int u_endMode;
 uniform float u_blendT;
@@ -24,11 +25,14 @@ uniform float u_pointSize;
 uniform float u_zCoeff;
 
 varying vec2 vUv;
+varying vec3 vColor;
+varying vec3 vWorldPos;
 
 ${PROJECTION_GLSL_FUNCTIONS}
 
 void main() {
   vUv = uv;
+  vColor = a_color;
   vec3 scenePos = computeProjectedScenePos(
     position,
     u_startMode,
@@ -38,6 +42,7 @@ void main() {
     u_isLonLat,
     u_zCoeff
   );
+  vWorldPos = scenePos;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(scenePos, 1.0);
   if (u_pointSize > 0.0) {
     gl_PointSize = u_pointSize;
@@ -47,15 +52,31 @@ void main() {
 
 const FRAGMENT_SHADER = /* glsl */ `
 uniform vec3 u_color;
+uniform int u_useVertexColor;
 uniform sampler2D u_map;
 uniform int u_hasMap;
+uniform int u_enableLighting;
+uniform float u_ambientIntensity;
+uniform float u_lightIntensity;
+uniform vec3 u_lightDir;
 varying vec2 vUv;
+varying vec3 vColor;
+varying vec3 vWorldPos;
 
 void main() {
-  if (u_hasMap == 1) {
-    gl_FragColor = texture2D(u_map, vUv);
+  vec3 baseColor = u_hasMap == 1
+    ? texture2D(u_map, vUv).rgb
+    : (u_useVertexColor == 1 ? vColor : u_color);
+  if (u_enableLighting == 1) {
+    vec3 dx = dFdx(vWorldPos);
+    vec3 dy = dFdy(vWorldPos);
+    vec3 n = cross(dx, dy);
+    float nLen = length(n);
+    float diff = nLen > 1e-4 ? abs(dot(n / nLen, normalize(u_lightDir))) : 1.0;
+    float shade = clamp(u_ambientIntensity + u_lightIntensity * diff, 0.0, 1.6);
+    gl_FragColor = vec4(baseColor * shade, 1.0);
   } else {
-    gl_FragColor = vec4(u_color, 1.0);
+    gl_FragColor = vec4(baseColor, 1.0);
   }
 }
 `;
@@ -67,6 +88,8 @@ export function createProjectionShaderMaterial(options: {
   readonly color: number;
   readonly isLonLat: boolean;
   readonly doubleSide?: boolean;
+  readonly enableLighting?: boolean;
+  readonly useVertexColor?: boolean;
   readonly pointSize?: number;
   readonly texture?: THREE.Texture | null;
 }): THREE.ShaderMaterial {
@@ -84,10 +107,30 @@ export function createProjectionShaderMaterial(options: {
       u_pointSize: { value: options.pointSize ?? 0 },
       u_zCoeff: { value: 1 },
       u_color: { value: new THREE.Vector3(c.r, c.g, c.b) },
+      u_useVertexColor: { value: options.useVertexColor ? 1 : 0 },
       u_map: { value: options.texture ?? null },
       u_hasMap: { value: options.texture ? 1 : 0 },
+      u_enableLighting: { value: options.enableLighting ? 1 : 0 },
+      u_ambientIntensity: { value: 0.45 },
+      u_lightIntensity: { value: 0.75 },
+      u_lightDir: { value: new THREE.Vector3(0.55, 0.7, 0.45).normalize() },
     },
   });
+}
+
+/** Updates lighting uniforms on a Three.js projection `ShaderMaterial`. */
+export function setProjectionShaderLighting(
+  material: THREE.ShaderMaterial,
+  ambient: number,
+  intensity: number,
+  azimuthDeg: number,
+): void {
+  material.uniforms.u_ambientIntensity.value = ambient;
+  material.uniforms.u_lightIntensity.value = intensity;
+  const rad = (azimuthDeg * Math.PI) / 180;
+  (material.uniforms.u_lightDir.value as THREE.Vector3)
+    .set(Math.cos(rad) * 0.7, 0.7, Math.sin(rad) * 0.7)
+    .normalize();
 }
 
 /** Attaches or clears a texture on a Three.js projection `ShaderMaterial`. */

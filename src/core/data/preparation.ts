@@ -182,11 +182,17 @@ export function prepareDataset(
 
   let firstYear = Number.POSITIVE_INFINITY;
   let lastYear = Number.NEGATIVE_INFINITY;
+  let firstAnyYear = Number.POSITIVE_INFINITY;
+  let lastAnyYear = Number.NEGATIVE_INFINITY;
   const modeSpeedSeries = new Map<number, SpeedSample[]>();
 
   for (const s of validated.speeds) {
-    firstYear = Math.min(firstYear, s.year);
-    lastYear = Math.max(lastYear, s.year);
+    firstAnyYear = Math.min(firstAnyYear, s.year);
+    lastAnyYear = Math.max(lastAnyYear, s.year);
+    if (s.year > 0) {
+      firstYear = Math.min(firstYear, s.year);
+      lastYear = Math.max(lastYear, s.year);
+    }
     const denseMode = modeDenseIndexByCode.get(s.transportModeCode) as number;
     let list = modeSpeedSeries.get(denseMode);
     if (!list) {
@@ -200,16 +206,23 @@ export function prepareDataset(
   }
 
   for (const e of validated.edges) {
-    firstYear = Math.min(firstYear, e.eYearBegin);
-    lastYear = Math.max(lastYear, e.eYearBegin);
+    firstAnyYear = Math.min(firstAnyYear, e.eYearBegin);
+    lastAnyYear = Math.max(lastAnyYear, e.eYearBegin);
+    if (e.eYearBegin > 0) {
+      firstYear = Math.min(firstYear, e.eYearBegin);
+      lastYear = Math.max(lastYear, e.eYearBegin);
+    }
     if (e.eYearEnd !== null) {
-      lastYear = Math.max(lastYear, e.eYearEnd);
+      lastAnyYear = Math.max(lastAnyYear, e.eYearEnd);
+      if (e.eYearEnd > 0) {
+        lastYear = Math.max(lastYear, e.eYearEnd);
+      }
     }
   }
 
   if (!Number.isFinite(firstYear)) {
-    firstYear = 0;
-    lastYear = 0;
+    firstYear = Number.isFinite(firstAnyYear) ? firstAnyYear : 0;
+    lastYear = Number.isFinite(lastAnyYear) ? lastAnyYear : 0;
   }
 
   const edgeCount = validated.edges.length;
