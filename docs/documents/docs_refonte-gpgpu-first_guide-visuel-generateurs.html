@@ -50,13 +50,13 @@ body.dark, :root[data-theme="dark"] {
 <div class="tsd-page-title">
 <ul class="tsd-breadcrumb" aria-label="Breadcrumb">
 <li><a href="" aria-current="page">docs/refonte-gpgpu-first/guide-visuel-generateurs</a></li></ul></div>
-<div class="tsd-panel tsd-typography"><h1 id="visual-guide-to-all-23-compute-generators" class="tsd-anchor-link">Visual Guide to All 23 Compute Generators<a href="#visual-guide-to-all-23-compute-generators" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h1>
+<div class="tsd-panel tsd-typography"><h1 id="visual-guide-to-all-24-compute-generators" class="tsd-anchor-link">Visual Guide to All 24 Compute Generators<a href="#visual-guide-to-all-24-compute-generators" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h1>
 <blockquote>
 <p><strong>Audience</strong>: Developers with <strong>zero prior knowledge</strong> of the codebase, spherical geometry, or GPGPU.</p>
 <p><strong>How to use this document</strong>: Each generator has a <strong>self-contained section</strong> (Goal, Why it exists, Visual diagram, Inputs/Outputs, Formula/Algorithm, Source &amp; Tests). You can jump directly to any generator and understand its purpose without reading the rest of the file.</p>
 </blockquote>
 <hr>
-<h2 id="1-big-picture-how-the-23-generators-fit-together" class="tsd-anchor-link">1. Big Picture: How the 23 Generators Fit Together<a href="#1-big-picture-how-the-23-generators-fit-together" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<h2 id="1-big-picture-how-the-24-generators-fit-together" class="tsd-anchor-link">1. Big Picture: How the 24 Generators Fit Together<a href="#1-big-picture-how-the-24-generators-fit-together" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <p>Shriveling World visualizes <strong>time-space deformation</strong>: cities connected by fast transport (high-speed rail, motorways, airlines) appear closer in travel time than cities connected only by slow roads. Each city emits a <strong>time-cone</strong> downward into the Earth; faster directions have steeper/shallower slopes ($\alpha$), and cones are clipped when they hit neighbor cones or country borders. Non-terrestrial (air) links are drawn as <strong>3D Bézier curves</strong> above the surface.</p>
 <div class="mermaid-block"><div class="mermaid dark">%%{init:{"theme":"dark"}}%%
 flowchart LR
@@ -87,15 +87,16 @@ flowchart LR
     CG[&quot;cone-geometry&quot;]
     CPR[&quot;cone-projection&quot;]
   end
-  subgraph Curves[&quot;5. Air / Non-Terrestrial Curves&quot;]
+  subgraph Curves[&quot;5. Air &amp; Terrestrial Network Curves&quot;]
     CBC[&quot;curve-base-controls&quot;]
     CHP[&quot;curve-height-precompute&quot;]
     CVT[&quot;curve-topology&quot;]
     CVG[&quot;curve-geometry&quot;]
+    TA[&quot;terrestrial-arcs&quot;]
     CVP[&quot;curve-projection&quot;]
   end
-  D --&gt; SCM &amp; CNV &amp; ETA &amp; SAT &amp; QIR
-  SCM --&gt; CLKB &amp; CCI &amp; BRT &amp; RC &amp; CBC
+  D --&gt; SCM &amp; CNV &amp; ETA &amp; SAT &amp; QIR &amp; TA
+  SCM --&gt; CLKB &amp; CCI &amp; BRT &amp; RC &amp; CBC &amp; TA
   CNV --&gt; CCI &amp; BRT &amp; CT
   CCI --&gt; BRT
   CLKB --&gt; KTR --&gt; CIO7 &amp; CIE
@@ -137,15 +138,16 @@ flowchart LR
     CG[&quot;cone-geometry&quot;]
     CPR[&quot;cone-projection&quot;]
   end
-  subgraph Curves[&quot;5. Air / Non-Terrestrial Curves&quot;]
+  subgraph Curves[&quot;5. Air &amp; Terrestrial Network Curves&quot;]
     CBC[&quot;curve-base-controls&quot;]
     CHP[&quot;curve-height-precompute&quot;]
     CVT[&quot;curve-topology&quot;]
     CVG[&quot;curve-geometry&quot;]
+    TA[&quot;terrestrial-arcs&quot;]
     CVP[&quot;curve-projection&quot;]
   end
-  D --&gt; SCM &amp; CNV &amp; ETA &amp; SAT &amp; QIR
-  SCM --&gt; CLKB &amp; CCI &amp; BRT &amp; RC &amp; CBC
+  D --&gt; SCM &amp; CNV &amp; ETA &amp; SAT &amp; QIR &amp; TA
+  SCM --&gt; CLKB &amp; CCI &amp; BRT &amp; RC &amp; CBC &amp; TA
   CNV --&gt; CCI &amp; BRT &amp; CT
   CCI --&gt; BRT
   CLKB --&gt; KTR --&gt; CIO7 &amp; CIE
@@ -186,15 +188,16 @@ flowchart LR
     CG[&quot;cone-geometry&quot;]
     CPR[&quot;cone-projection&quot;]
   end
-  subgraph Curves[&quot;5. Air / Non-Terrestrial Curves&quot;]
+  subgraph Curves[&quot;5. Air &amp; Terrestrial Network Curves&quot;]
     CBC[&quot;curve-base-controls&quot;]
     CHP[&quot;curve-height-precompute&quot;]
     CVT[&quot;curve-topology&quot;]
     CVG[&quot;curve-geometry&quot;]
+    TA[&quot;terrestrial-arcs&quot;]
     CVP[&quot;curve-projection&quot;]
   end
-  D --&gt; SCM &amp; CNV &amp; ETA &amp; SAT &amp; QIR
-  SCM --&gt; CLKB &amp; CCI &amp; BRT &amp; RC &amp; CBC
+  D --&gt; SCM &amp; CNV &amp; ETA &amp; SAT &amp; QIR &amp; TA
+  SCM --&gt; CLKB &amp; CCI &amp; BRT &amp; RC &amp; CBC &amp; TA
   CNV --&gt; CCI &amp; BRT &amp; CT
   CCI --&gt; BRT
   CLKB --&gt; KTR --&gt; CIO7 &amp; CIE
@@ -365,8 +368,8 @@ $$\alpha = \arctan!\left(\sqrt{\max!\left(0,; \left(\frac{V_{\max}}{v_{\text{mod
 <hr>
 <h3 id="43" class="tsd-anchor-link">4.3 <code>raw-cones</code><a href="#43" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul>
-<li><strong>Kind</strong>: <code>gpu</code> | <strong>Triggers</strong>: <code>year</code>, <code>attenuationRadians</code>, <code>coneAngularPrecision</code>, <code>dataset</code></li>
-<li><strong>Goal</strong>: For each city and each azimuth ray $r \in [0, N)$, scan active terrestrial edges in the city's CSR slice, interpolate $\alpha(\theta)$ toward <code>roadAlpha</code> using <code>smoothstep</code> within <code>attenuationRadians</code>, and emit the unclipped cone rim point in ECEF.</li>
+<li><strong>Kind</strong>: <code>gpu</code> | <strong>Triggers</strong>: <code>year</code>, <code>attenuationRadians</code>, <code>coneAngularPrecision</code>, <code>coneShapeMode</code>, <code>dataset</code></li>
+<li><strong>Goal</strong>: For each city and each azimuth ray $r \in [0, N)$, scan active terrestrial edges in the city's CSR slice, interpolate $\alpha(\theta)$ toward <code>roadAlpha</code> using <code>smoothstep</code> within <code>attenuationRadians</code>, and emit the unclipped cone rim point in ECEF. When <code>coneShapeMode === &quot;road-only&quot;</code>, every ray uses uniform <code>roadAlpha</code> (simple undeformed cones).</li>
 <li><strong>Visual</strong>:</li>
 </ul>
 <p><img src="../media/cone-alpha-o7.svg" alt="Raw time-cone slope angle alpha"></p>
@@ -479,6 +482,15 @@ $$\alpha = \arctan!\left(\sqrt{\max!\left(0,; \left(\frac{V_{\max}}{v_{\text{mod
 <li><strong>Outputs</strong>: <code>curveVertices</code> (<code>Float32Array</code>).</li>
 <li><strong>Source &amp; Tests</strong>: [curve-projection](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/curve-projection/generator.ts) | [test](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/geometry/projections.test.ts)</li>
 </ul>
+<hr>
+<h3 id="56" class="tsd-anchor-link">5.6 <code>terrestrial-arcs</code><a href="#56" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul>
+<li><strong>Kind</strong>: <code>cpu</code> | <strong>Triggers</strong>: <code>year</code>, <code>showTerrestrialArcs</code>, <code>pointsPerCurve</code>, <code>dataset</code></li>
+<li><strong>Goal</strong>: Build deduplicated great-circle surface arcs in ECEF (<code>R + 4000 m</code>) for active terrestrial transport edges faster than <code>Road</code> (e.g. <code>Expressway</code>, <code>Train</code>, <code>HST</code>), so they remain visible alongside cones and air curves with per-mode colors and configurable <code>arcThickness</code>.</li>
+<li><strong>Inputs</strong>: <code>cityNedToEcef</code>, <code>edgeOriginIndexes</code>, <code>edgeDestIndexes</code>, <code>edgeModeDenseIndexes</code>, <code>edgeYearBegins</code>, <code>edgeYearEnds</code>, <code>modeTerrestrialFlags</code>, <code>roadDenseIndex</code>, <code>year</code>, <code>pointsPerCurve</code>.</li>
+<li><strong>Outputs</strong>: <code>terrestrialArcCenterlineEcef</code> (<code>Float32Array[activeTerrestrialArcCount * P * 4]</code>), <code>terrestrialArcModeDenseIndexes</code> (<code>Uint32Array[activeTerrestrialArcCount]</code>), <code>activeTerrestrialArcCount</code>.</li>
+<li><strong>Source &amp; Tests</strong>: [terrestrial-arcs](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/terrestrial-arcs/generator.ts) | [test](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/terrestrial-arcs.test.ts)</li>
+</ul>
 </div></div>
 <div class="col-sidebar">
 <div class="page-menu">
@@ -494,9 +506,9 @@ $$\alpha = \arctan!\left(\sqrt{\max!\left(0,; \left(\frac{V_{\max}}{v_{\text{mod
 <div class="tsd-theme-toggle"><label class="settings-label" for="tsd-theme">Theme</label><select id="tsd-theme"><option value="os">OS</option><option value="light">Light</option><option value="dark">Dark</option></select></div></div></details></div>
 <details open class="tsd-accordion tsd-page-navigation"><summary class="tsd-accordion-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
 <h3>On This Page</h3></summary>
-<div class="tsd-accordion-details"><a href="#visual-guide-to-all-23-compute-generators"><span>Visual <wbr/>Guide to <wbr/>All 23 <wbr/>Compute <wbr/>Generators</span></a>
+<div class="tsd-accordion-details"><a href="#visual-guide-to-all-24-compute-generators"><span>Visual <wbr/>Guide to <wbr/>All 24 <wbr/>Compute <wbr/>Generators</span></a>
 <ul>
-<li><a href="#1-big-picture-how-the-23-generators-fit-together"><span>1. <wbr/>Big <wbr/>Picture: <wbr/>How the 23 <wbr/>Generators <wbr/>Fit <wbr/>Together</span></a></li>
+<li><a href="#1-big-picture-how-the-24-generators-fit-together"><span>1. <wbr/>Big <wbr/>Picture: <wbr/>How the 24 <wbr/>Generators <wbr/>Fit <wbr/>Together</span></a></li>
 <li>
 <ul>
 <li><a href="#coordinate-systems-used-everywhere"><span>Coordinate <wbr/>Systems <wbr/>Used <wbr/>Everywhere</span></a></li></ul></li>
@@ -534,7 +546,8 @@ $$\alpha = \arctan!\left(\sqrt{\max!\left(0,; \left(\frac{V_{\max}}{v_{\text{mod
 <li><a href="#52"><span>5.2 </span></a></li>
 <li><a href="#53"><span>5.3 </span></a></li>
 <li><a href="#54"><span>5.4 </span></a></li>
-<li><a href="#55"><span>5.5 </span></a></li></ul></li></ul></div></details></div>
+<li><a href="#55"><span>5.5 </span></a></li>
+<li><a href="#56"><span>5.6 </span></a></li></ul></li></ul></div></details></div>
 <div class="site-menu">
 <nav class="tsd-navigation"><a href="../modules.html">Shriveling World API (TSDoc) - v0.1.0</a>
 <ul class="tsd-small-nested-navigation" id="tsd-nav-container">

@@ -417,13 +417,13 @@ body.dark, :root[data-theme="dark"] {
 <tr>
 <td>REQ-UI-003</td>
 <td>MUST</td>
-<td>UI shall display globe 3D (right-handed in both Babylon.js and Three.js) with countries/cities/curves/cones/labels in the historical palette (<code>0xffffff</code> background, <code>#ebdede</code> cones/countries, <code>#1000ff</code> curves, <code>#ef4444</code> cities) after successful load.</td>
+<td>UI shall display globe 3D (right-handed in both Babylon.js and Three.js) with countries/cities/curves/cones/labels in the historical palette (<code>0xffffff</code> background, <code>#ebdede</code> cones/countries, <code>#1000ff</code> curves, <code>#ef4444</code> cities), per-mode <code>modeColors</code>, directional+ambient lighting relief (<code>lightAmbient</code>, <code>lightIntensity</code>, <code>lightAzimuthDeg</code>), and geometry-barycenter orbit with optional <code>autoFitScreen</code> on projection changes.</td>
 <td>Visual/manual + E2E assertions.</td>
 </tr>
 <tr>
 <td>REQ-UI-004</td>
 <td>MUST</td>
-<td>UI shall provide top year bar, right transparent vertical projection bar, left hover-expanding tab drawer (<code>kSelectedNeighbor</code> default 36, <code>coneRestrictionMode</code> default <code>countries-and-cones</code>, <code>countryExtrusion</code> 0..90% R), and interactive <code>AngleProtractor</code> tool.</td>
+<td>UI shall provide top year bar (bounded to <code>[firstYear, lastYear]</code>, <code>min = firstYear</code> not 0), right transparent vertical projection bar, left hover-expanding tab drawer (<code>kSelectedNeighbor</code> default 36, <code>coneRestrictionMode</code> default <code>countries-and-cones</code>, <code>coneShapeMode</code> default <code>deformed</code>, <code>showTerrestrialArcs</code>, <code>arcThickness</code> 1..10, <code>countryExtrusion</code> 0..90% R, <code>lightAmbient</code>/<code>lightIntensity</code>/<code>lightAzimuthDeg</code>), and interactive <code>AngleProtractor</code> tool.</td>
 <td>Control tests validate bounds and effects.</td>
 </tr>
 <tr>
@@ -881,6 +881,15 @@ body.dark, :root[data-theme="dark"] {
 <td>Each generator is a folder <code>&lt;generator-id&gt;/</code> with <code>manifest.json</code>, a uniform <code>index.ts</code> entry point exporting manifest + lifecycle factory, and profile shaders when <code>kind</code> is <code>gpu</code>/<code>hybrid</code>.</td>
 <td>folder structure/manifest change</td>
 <td><code>manifest.json</code> present; entry point matches <code>ownerModule</code>; shaders inside folder; undeclared resources rejected</td>
+</tr>
+<tr>
+<td>REQ-GEN-025</td>
+<td><code>terrestrial-arcs</code></td>
+<td><code>cityNedToEcef</code>, <code>edgeOriginIndexes</code>, <code>edgeDestIndexes</code>, <code>edgeModeDenseIndexes</code>, <code>edgeYearBegins</code>, <code>edgeYearEnds</code>, <code>modeTerrestrialFlags</code>, <code>roadDenseIndex</code>, <code>year</code>, <code>pointsPerCurve</code></td>
+<td><code>terrestrialArcCenterlineEcef:vec4[]/on-demand</code>, <code>terrestrialArcModeDenseIndexes:uint32[]/on-demand</code>, <code>activeTerrestrialArcCount:uint32/on-demand</code></td>
+<td>Compute deduplicated great-circle surface arcs in ECEF (<code>R + 4000 m</code>) for active terrestrial edges faster than <code>Road</code>.</td>
+<td>dataset/year/showTerrestrialArcs</td>
+<td>undirected edge deduplication; road &amp; non-terrestrial edges excluded; exact radius &amp; endpoints</td>
 </tr>
 </tbody>
 </table>
@@ -1546,6 +1555,11 @@ stateDiagram-v2
 <td>REQ-GEN-024</td>
 <td>generator package layout/discovery fixture tests</td>
 <td>L1-CONTRACTS, L2-CORE-SESSION, L8..L10</td>
+</tr>
+<tr>
+<td>REQ-GEN-025</td>
+<td><code>tests/generators/terrestrial-arcs.test.ts</code> + <code>catalog.test.ts</code></td>
+<td>L15-CURVES</td>
 </tr>
 <tr>
 <td>REQ-GPU</td>

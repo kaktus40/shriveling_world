@@ -95,7 +95,8 @@ body.dark, :root[data-theme="dark"] {
 <ul>
 <li>Vue UI controls and panels;</li>
 <li>Babylon.js and Three.js adapters;</li>
-<li>picking/hover/highlight/camera focus/tooltip rendering behavior;</li>
+<li>picking/hover/highlight/camera focus/barycenter orbit target/<code>autoFitScreen</code> on projection changes/tooltip rendering behavior;</li>
+<li>view-only scene controls (<code>lightAmbient</code>, <code>lightIntensity</code>, <code>lightAzimuthDeg</code>, per-mode <code>modeColors</code>);</li>
 <li>worker/UI wiring;</li>
 <li>consuming published outputs from the core.</li>
 </ul>
@@ -510,7 +511,8 @@ flowchart TD
 <li>neighborhood: cone-length + KNN/spiral base, KNN topology regrouping;</li>
 <li>annual transport: speed/alpha tables, edge transport atlas/active ranges;</li>
 <li>cones: cone topology, raw cones, cone intersections (<code>exhaustive</code> and <code>o7</code>), <code>cone-geometry</code> (ECEF + UVs), <code>cone-projection</code> (projected vertices);</li>
-<li>curves: curve base controls, curve height precompute, curve topology, <code>curve-geometry</code> (ECEF), <code>curve-projection</code> (projected vertices);</li>
+<li>curves: curve base controls, curve height precompute, curve topology, <code>curve-geometry</code> (ECEF), <code>terrestrial-arcs</code> (deduplicated great-circle surface arcs for active terrestrial modes faster than <code>Road</code>), <code>curve-projection</code> (projected vertices with configurable <code>arcThickness</code> ribbon width);</li>
+<li>cones: <code>raw-cones</code> supports <code>coneShapeMode</code> (<code>&quot;deformed&quot;</code> for faster terrestrial modes vs <code>&quot;road-only&quot;</code> for uniform road-slope cones);</li>
 <li>countries: border ray cast (<code>tPays</code> at <code>N=360</code>), <code>country-extrusion</code>, <code>country-projection</code>.</li>
 </ul>
 <h3 id="75-generator-package-layout-target-structure" class="tsd-anchor-link">7.5 Generator package layout (target structure)<a href="#75-generator-package-layout-target-structure" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
