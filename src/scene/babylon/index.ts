@@ -9,6 +9,7 @@
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight.js";
 import type { ShaderMaterial } from "@babylonjs/core/Materials/shaderMaterial.js";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture.js";
+import { Color3 } from "@babylonjs/core/Maths/math.color.js";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector.js";
 import { VertexBuffer } from "@babylonjs/core/Meshes/buffer.js";
 import { Mesh } from "@babylonjs/core/Meshes/mesh.js";
@@ -83,6 +84,8 @@ export function createBabylonSceneAdapter(
   let lightsPrepared = false;
   let earthTexture: Texture | null = null;
   let coneTexture: Texture | null = null;
+  let useConeTexture = true;
+  let coneColorHex = "#ebdede";
   let currentProjection: ProjectionConfig = {
     start: "globe",
     end: "globe",
@@ -95,7 +98,7 @@ export function createBabylonSceneAdapter(
     group: "countries" | "cones" | "curves" | "cities",
   ): Texture | null {
     if (group === "countries") return earthTexture;
-    if (group === "cones") return coneTexture;
+    if (group === "cones") return useConeTexture ? coneTexture : null;
     return null;
   }
 
@@ -111,7 +114,12 @@ export function createBabylonSceneAdapter(
       coneTexture?.dispose();
       coneTexture = new Texture(textures.coneTextureUrl, target);
       const mat = managedMaterials.get(MESH_NAMES.cones);
-      if (mat) setBabylonProjectionShaderTexture(mat, coneTexture);
+      if (mat) {
+        setBabylonProjectionShaderTexture(
+          mat,
+          useConeTexture ? coneTexture : null,
+        );
+      }
     }
   }
 
@@ -213,7 +221,7 @@ export function createBabylonSceneAdapter(
             `${name}-shader`,
             target,
             {
-              colorHex: GROUP_COLORS[group],
+              colorHex: group === "cones" ? coneColorHex : GROUP_COLORS[group],
               isLonLat: Boolean(payload.isLonLat),
               doubleSide: group === "countries" || group === "cones",
               lineList: isLineList,
@@ -279,6 +287,22 @@ export function createBabylonSceneAdapter(
       currentZCoeff = zCoeff;
       for (const mat of managedMaterials.values()) {
         updateBabylonProjectionShaderUniforms(mat, projection, zCoeff);
+      }
+    },
+
+    setConeAppearance(options: {
+      useTexture: boolean;
+      colorHex: string;
+    }): void {
+      useConeTexture = options.useTexture;
+      coneColorHex = options.colorHex;
+      const mat = managedMaterials.get(MESH_NAMES.cones);
+      if (mat) {
+        setBabylonProjectionShaderTexture(
+          mat,
+          useConeTexture ? coneTexture : null,
+        );
+        mat.setColor3("u_color", Color3.FromHexString(coneColorHex));
       }
     },
 

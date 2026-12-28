@@ -416,6 +416,11 @@ export function createGpuO7Runner(): GpuO7Runner {
     } else {
       gl.bindFramebuffer(gl.FRAMEBUFFER, state.fbo);
     }
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      webgl2Unavailable = true;
+      return computeConeIntersectionsO7(input).tConesMeters;
+    }
 
     gl.viewport(0, 0, azimuthSampleCount, cityCount);
     gl.useProgram(state.program);

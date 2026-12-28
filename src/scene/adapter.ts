@@ -61,6 +61,7 @@ export interface SceneAdapter {
   resetScene(textures?: SceneTexturesConfig): void;
   applyPublishedOutputs(payload: PublishedScenePayload): SceneApplySummary;
   setProjection?(projection: ProjectionConfig, zCoeff?: number): void;
+  setConeAppearance?(options: { useTexture: boolean; colorHex: string }): void;
   getPickingMetadata(meshName: string): PickingMetadata | undefined;
   clearPrimitives(): void;
   dispose(): void;

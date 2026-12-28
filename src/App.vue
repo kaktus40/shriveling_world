@@ -12,6 +12,7 @@ import { PROJECTION_IDS } from "./geometry/projections.js";
 import AngleProtractor from "./ui/AngleProtractor.vue";
 import {
   type CsvDiagnosticItem,
+  type CurveShapeMode,
   createUiShellStore,
   formatValidationReportTxt,
   type ProjectionKind,
@@ -634,8 +635,8 @@ onUnmounted(() => {
             </select>
           </label>
 
-          <label>
-            Cone Sectors
+          <label title="Angular sectors for KNN neighbor intersection grouping (does not change cone facet resolution)">
+            KNN Neighbor Sectors
             <select
               data-testid="cone-sector-select"
               :value="ui.controls.coneSectorCount"
@@ -736,6 +737,48 @@ onUnmounted(() => {
               {{ key }}
             </label>
           </div>
+          <label class="sw-export-check">
+            <input
+              type="checkbox"
+              data-testid="cone-texture-toggle"
+              :checked="ui.controls.useConeTexture"
+              @change="
+                store.updateControls({
+                  useConeTexture: ($event.target as HTMLInputElement).checked,
+                })
+              "
+            />
+            Cone texture
+          </label>
+          <label>
+            Cone color
+            <input
+              type="color"
+              data-testid="cone-color-input"
+              :value="ui.controls.coneColor"
+              @input="
+                store.updateControls({
+                  coneColor: ($event.target as HTMLInputElement).value,
+                })
+              "
+            />
+          </label>
+          <label>
+            Curve shape
+            <select
+              data-testid="curve-shape-select"
+              :value="ui.controls.curveShape"
+              @change="
+                store.updateControls({
+                  curveShape: ($event.target as HTMLSelectElement)
+                    .value as CurveShapeMode,
+                })
+              "
+            >
+              <option value="smooth">Smooth (Bezier)</option>
+              <option value="broken">Broken (2-segment)</option>
+            </select>
+          </label>
         </section>
 
         <section v-show="activeTab === 'cities'" class="sw-panel">

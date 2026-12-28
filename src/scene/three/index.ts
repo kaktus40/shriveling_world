@@ -41,6 +41,8 @@ export function createThreeSceneAdapter(scene: THREE.Scene): SceneAdapter {
   let sharedTextures: SceneTexturesConfig = {};
   let earthTexture: THREE.Texture | null = null;
   let coneTexture: THREE.Texture | null = null;
+  let useConeTexture = true;
+  let coneColorHex = "#ebdede";
   let currentProjection: ProjectionConfig = {
     start: "globe",
     end: "globe",
@@ -52,7 +54,7 @@ export function createThreeSceneAdapter(scene: THREE.Scene): SceneAdapter {
     group: "countries" | "cones" | "curves" | "cities",
   ): THREE.Texture | null {
     if (group === "countries") return earthTexture;
-    if (group === "cones") return coneTexture;
+    if (group === "cones") return useConeTexture ? coneTexture : null;
     return null;
   }
 
@@ -94,7 +96,10 @@ export function createThreeSceneAdapter(scene: THREE.Scene): SceneAdapter {
             obj instanceof THREE.Mesh &&
             obj.material instanceof THREE.ShaderMaterial
           ) {
-            setProjectionShaderTexture(obj.material, tex);
+            setProjectionShaderTexture(
+              obj.material,
+              useConeTexture ? tex : null,
+            );
           }
         },
         undefined,
@@ -203,7 +208,7 @@ export function createThreeSceneAdapter(scene: THREE.Scene): SceneAdapter {
       group === "countries"
         ? 0xebdede
         : group === "cones"
-          ? 0xebdede
+          ? new THREE.Color(coneColorHex).getHex()
           : group === "cities"
             ? 0xef4444
             : 0x1000ff;
@@ -305,6 +310,32 @@ export function createThreeSceneAdapter(scene: THREE.Scene): SceneAdapter {
           obj.material instanceof THREE.ShaderMaterial
         ) {
           updateProjectionShaderUniforms(obj.material, projection, zCoeff);
+        }
+      }
+    },
+
+    setConeAppearance(options: {
+      useTexture: boolean;
+      colorHex: string;
+    }): void {
+      useConeTexture = options.useTexture;
+      coneColorHex = options.colorHex;
+      const obj = managedObjects.get(MESH_NAMES.cones);
+      if (
+        obj instanceof THREE.Mesh &&
+        obj.material instanceof THREE.ShaderMaterial
+      ) {
+        setProjectionShaderTexture(
+          obj.material,
+          useConeTexture ? coneTexture : null,
+        );
+        const c = new THREE.Color(coneColorHex);
+        if (obj.material.uniforms.u_color) {
+          (obj.material.uniforms.u_color.value as THREE.Vector3).set(
+            c.r,
+            c.g,
+            c.b,
+          );
         }
       }
     },

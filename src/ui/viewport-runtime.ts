@@ -38,7 +38,10 @@ import type {
   SceneTexturesConfig,
 } from "../contracts/index.js";
 import type { PreparedDataset } from "../core/data/preparation.js";
-import { blendEcefPoint } from "../geometry/projections.js";
+import {
+  blendEcefPoint,
+  projectLonLatHeight,
+} from "../geometry/projections.js";
 import {
   buildContourNVectors,
   type CountryMeshTopology,
@@ -242,10 +245,12 @@ export function createViewportRuntime(
     coneUvs: Float32Array;
   } | null = null;
   let reusableConeUnprojected: Float32Array | null = null;
+  let reusableConeUvs: Float32Array | null = null;
 
   let cachedCurvesKey = "";
   let cachedCurvesEcef: {
     activeCurveCount: number;
+    pointsPerCurve: number;
     curveCenterlineEcef: Float32Array;
     curveIndexBuffer: Uint32Array;
   } | null = null;
@@ -546,22 +551,67 @@ export function createViewportRuntime(
   }
 
   function framePoint(x: number, y: number, z: number, distance: number): void {
-    const sceneVec = ecefToSceneCoords(new Float32Array([x, y, z]));
-    const tx = sceneVec[0];
-    const ty = sceneVec[1];
-    const tz = sceneVec[2];
+    const startMode = lastControls?.projectionStart ?? "globe";
+    const endMode = lastControls?.projectionEnd ?? "globe";
+    const percent = lastControls?.projectionPercent ?? 0;
+    const zCoeff = lastControls?.zCoeff ?? 1;
+    const isProjected =
+      startMode !== "globe" || (percent > 0 && endMode !== "globe");
+
+    let tx: number;
+    let ty: number;
+    let tz: number;
+    if (!isProjected) {
+      const sceneVec = ecefToSceneCoords(new Float32Array([x, y, z]));
+      tx = sceneVec[0];
+      ty = sceneVec[1];
+      tz = sceneVec[2];
+    } else {
+      const r = Math.hypot(x, y, z) || EARTH_RADIUS_METERS;
+      const lon = Math.atan2(y, x);
+      const lat = Math.asin(Math.max(-1, Math.min(1, z / r)));
+      const h = (r - EARTH_RADIUS_METERS) * zCoeff;
+      const s =
+        startMode === "globe"
+          ? ([x, y, z] as [number, number, number])
+          : projectLonLatHeight(lon, lat, h, startMode, EARTH_RADIUS_METERS);
+      let px = s[0];
+      let py = s[1];
+      let pz = s[2];
+      const t = Math.max(0, Math.min(1, percent / 100));
+      if (t > 0 && startMode !== endMode) {
+        const e =
+          endMode === "globe"
+            ? ([x, y, z] as [number, number, number])
+            : projectLonLatHeight(lon, lat, h, endMode, EARTH_RADIUS_METERS);
+        px = s[0] + (e[0] - s[0]) * t;
+        py = s[1] + (e[1] - s[1]) * t;
+        pz = s[2] + (e[2] - s[2]) * t;
+      }
+      tx = px;
+      ty = pz;
+      tz = -py;
+    }
 
     if (threeCamera && threeControls) {
       threeControls.target.set(tx, ty, tz);
-      const len = Math.hypot(tx, ty, tz) || 1;
-      threeCamera.position.set(
-        tx + (tx / len) * distance,
-        ty + (ty / len) * distance,
-        tz + (tz / len) * distance,
-      );
+      if (isProjected) {
+        threeCamera.position.set(tx, ty + distance, tz);
+      } else {
+        const len = Math.hypot(tx, ty, tz) || 1;
+        threeCamera.position.set(
+          tx + (tx / len) * distance,
+          ty + (ty / len) * distance,
+          tz + (tz / len) * distance,
+        );
+      }
       threeControls.update();
     } else if (babylonCamera) {
       babylonCamera.setTarget(new Vector3(tx, ty, tz));
+      if (isProjected) {
+        babylonCamera.alpha = -Math.PI / 2;
+        babylonCamera.beta = 0.05;
+      }
       babylonCamera.radius = distance;
     }
   }
@@ -630,12 +680,45 @@ export function createViewportRuntime(
     return out;
   }
 
+  function packUnprojectedConeUvs(
+    cityCount: number,
+    cityNedToEcef: Float64Array,
+    coneUvs: Float32Array,
+  ): Float32Array {
+    const vertsPerCity = AZIMUTH_SAMPLES + 1;
+    const needed = cityCount * vertsPerCity * 2;
+    if (!reusableConeUvs || reusableConeUvs.length !== needed) {
+      reusableConeUvs = new Float32Array(needed);
+    }
+    const out = reusableConeUvs;
+    const twoPi = Math.PI * 2;
+    for (let c = 0; c < cityCount; c += 1) {
+      const baseV = c * vertsPerCity;
+      const sx = cityNedToEcef[c * 16 + 12];
+      const sy = cityNedToEcef[c * 16 + 13];
+      const sz = cityNedToEcef[c * 16 + 14];
+      const sLen = Math.hypot(sx, sy, sz) || 1;
+      const lon = Math.atan2(sy, sx);
+      const lat = Math.asin(Math.max(-1, Math.min(1, sz / sLen)));
+      out[baseV * 2 + 0] = 0.5 + lon / twoPi;
+      out[baseV * 2 + 1] = 0.5 - lat / Math.PI;
+      for (let a = 0; a < AZIMUTH_SAMPLES; a += 1) {
+        const src = (c * AZIMUTH_SAMPLES + a) * 2;
+        const dst = (baseV + 1 + a) * 2;
+        out[dst + 0] = coneUvs[src + 0];
+        out[dst + 1] = coneUvs[src + 1];
+      }
+    }
+    return out;
+  }
+
   function packUnprojectedCurves(
     maxCurves: number,
     activeCurveCount: number,
+    pointsPerCurve: number,
     curveCenterlineEcef: Float32Array,
   ): Float32Array {
-    const needed = maxCurves * CURVE_POINTS * 3;
+    const needed = maxCurves * pointsPerCurve * 3;
     if (
       !reusableCurveUnprojected ||
       reusableCurveUnprojected.length !== needed
@@ -643,7 +726,7 @@ export function createViewportRuntime(
       reusableCurveUnprojected = new Float32Array(needed);
     }
     const out = reusableCurveUnprojected;
-    const count = activeCurveCount * CURVE_POINTS;
+    const count = activeCurveCount * pointsPerCurve;
     for (let i = 0; i < count; i += 1) {
       out[i * 3 + 0] = curveCenterlineEcef[i * 4 + 0];
       out[i * 3 + 1] = curveCenterlineEcef[i * 4 + 1];
@@ -688,7 +771,8 @@ export function createViewportRuntime(
     const extDirty = controls.countryExtrusion !== cachedCountryExtrusion;
     const conesKey = `${yearIndex}:${controls.coneSectorCount}:${controls.kSelectedNeighbor}:${controls.coneRestrictionMode}:${activeProfile}`;
     const conesDirty = conesKey !== cachedConesKey;
-    const curvesKey = `${yearIndex}`;
+    const curvePoints = controls.curveShape === "broken" ? 3 : CURVE_POINTS;
+    const curvesKey = `${yearIndex}:${controls.curveShape}`;
     const curvesDirty = curvesKey !== cachedCurvesKey;
 
     if (
@@ -704,6 +788,10 @@ export function createViewportRuntime(
     ) {
       lastProjectionKey = projKey;
       adapter.setProjection?.(projection, controls.zCoeff);
+      adapter.setConeAppearance?.({
+        useTexture: controls.useConeTexture,
+        colorHex: controls.coneColor,
+      });
       return;
     }
 
@@ -825,7 +913,11 @@ export function createViewportRuntime(
             cachedConesEcef.coneFinalEcef,
           ),
           indices: coneTopo.coneIndexBuffer,
-          uvs: cachedConesEcef.coneUvs,
+          uvs: packUnprojectedConeUvs(
+            cityCount,
+            cityNedToEcef,
+            cachedConesEcef.coneUvs,
+          ),
           gpuProjected: true,
         };
       }
@@ -835,7 +927,7 @@ export function createViewportRuntime(
       if (curvesDirty || !cachedCurvesEcef) {
         const curveTopo = buildCurveTopology({
           maxCurves: atlas.curveEdgeCount,
-          pointsPerCurve: CURVE_POINTS,
+          pointsPerCurve: curvePoints,
           radialSegments: 4,
           curveRenderMode: "polyline",
         });
@@ -843,13 +935,14 @@ export function createViewportRuntime(
           curveEdgeCount: atlas.curveEdgeCount,
           yearCount: prepared.yearSpan.yearCount,
           yearIndex,
-          pointsPerCurve: CURVE_POINTS,
+          pointsPerCurve: curvePoints,
           curveBaseControls: baseControls.curveBaseControls,
           curveHeightByEdgeYear: curveHeights.curveHeightByEdgeYear,
           bernsteinWeights: curveTopo.bernsteinWeights,
         });
         cachedCurvesEcef = {
           activeCurveCount: geom.activeCurveCount,
+          pointsPerCurve: curvePoints,
           curveCenterlineEcef: geom.curveCenterlineEcef,
           curveIndexBuffer: curveTopo.curveIndexBuffer,
         };
@@ -857,11 +950,14 @@ export function createViewportRuntime(
       }
       if (curvesDirty || !cachedCurvesProjected) {
         const idxCount =
-          cachedCurvesEcef.activeCurveCount * (CURVE_POINTS - 1) * 2;
+          cachedCurvesEcef.activeCurveCount *
+          (cachedCurvesEcef.pointsPerCurve - 1) *
+          2;
         cachedCurvesProjected = {
           vertices: packUnprojectedCurves(
             atlas.curveEdgeCount,
             cachedCurvesEcef.activeCurveCount,
+            cachedCurvesEcef.pointsPerCurve,
             cachedCurvesEcef.curveCenterlineEcef,
           ),
           indices: cachedCurvesEcef.curveIndexBuffer,
@@ -903,7 +999,11 @@ export function createViewportRuntime(
         ? (cachedCitiesProjected ?? undefined)
         : undefined,
     });
-    adapter.setProjection?.(projection);
+    adapter.setProjection?.(projection, controls.zCoeff);
+    adapter.setConeAppearance?.({
+      useTexture: controls.useConeTexture,
+      colorHex: controls.coneColor,
+    });
     if (!controls.visibility.labels) {
       clearLabelsOverlay();
     }
@@ -1115,7 +1215,7 @@ export function createViewportRuntime(
         curves: cachedCurvesEcef
           ? {
               activeCurveCount: cachedCurvesEcef.activeCurveCount,
-              pointsPerCurve: CURVE_POINTS,
+              pointsPerCurve: cachedCurvesEcef.pointsPerCurve,
               vertices: cachedCurvesProjected?.vertices ?? new Float32Array(0),
             }
           : null,
@@ -1139,7 +1239,7 @@ export function createViewportRuntime(
         curves: cachedCurvesEcef
           ? {
               activeCurveCount: cachedCurvesEcef.activeCurveCount,
-              pointsPerCurve: CURVE_POINTS,
+              pointsPerCurve: cachedCurvesEcef.pointsPerCurve,
               vertices: cachedCurvesProjected?.vertices ?? new Float32Array(0),
             }
           : null,

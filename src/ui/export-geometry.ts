@@ -8,6 +8,9 @@ import { EARTH_RADIUS_METERS } from "../compute/generators/static-city-matrices/
 import type { ProjectionConfig } from "../contracts/index.js";
 import { projectLonLatHeight } from "../geometry/projections.js";
 
+/** Scale factor converting meters to Blender-friendly units (`R = 100`). */
+export const EXPORT_SCENE_SCALE = 100 / EARTH_RADIUS_METERS;
+
 /** Shared input payload for scene model exporters. */
 export interface SceneExportInput {
   readonly projection: ProjectionConfig;
@@ -68,7 +71,11 @@ export function projectEcefToScene(
     py = s[1] + (e[1] - s[1]) * t;
     pz = s[2] + (e[2] - s[2]) * t;
   }
-  return [px, pz, -py];
+  return [
+    px * EXPORT_SCENE_SCALE,
+    pz * EXPORT_SCENE_SCALE,
+    -py * EXPORT_SCENE_SCALE,
+  ];
 }
 
 /** Projects `[lonRad, latRad, heightMeters]` into Y-up scene coordinates `(X, Z, -Y)`. */
@@ -99,7 +106,11 @@ export function projectLonLatHToScene(
     py = s[1] + (e[1] - s[1]) * t;
     pz = s[2] + (e[2] - s[2]) * t;
   }
-  return [px, pz, -py];
+  return [
+    px * EXPORT_SCENE_SCALE,
+    pz * EXPORT_SCENE_SCALE,
+    -py * EXPORT_SCENE_SCALE,
+  ];
 }
 
 /** Splits active curve indices into short-haul (`< 2000 km`) and long-haul (`>= 2000 km`). */

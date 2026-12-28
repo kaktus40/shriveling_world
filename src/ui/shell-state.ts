@@ -52,6 +52,9 @@ export interface LayerVisibilityState {
   readonly labels: boolean;
 }
 
+/** Curve display shape (`smooth` = 24-pt Bezier, `broken` = 3-pt 2-segment). */
+export type CurveShapeMode = "smooth" | "broken";
+
 /** Bounded model and scene controls (`REQ-UI-004`). */
 export interface UiControlsState {
   readonly year: number;
@@ -62,6 +65,9 @@ export interface UiControlsState {
   readonly coneSectorCount: number;
   readonly coneRestrictionMode: ConeRestrictionMode;
   readonly curveRenderMode: CurveRenderMode;
+  readonly curveShape: CurveShapeMode;
+  readonly useConeTexture: boolean;
+  readonly coneColor: string;
   readonly countryExtrusion: number;
   readonly zCoeff: number;
   readonly visibility: LayerVisibilityState;
@@ -197,6 +203,9 @@ export function clampUiControls(
     coneRestrictionMode:
       patch.coneRestrictionMode ?? current.coneRestrictionMode,
     curveRenderMode: patch.curveRenderMode ?? current.curveRenderMode,
+    curveShape: patch.curveShape ?? current.curveShape,
+    useConeTexture: patch.useConeTexture ?? current.useConeTexture,
+    coneColor: patch.coneColor ?? current.coneColor,
     countryExtrusion,
     zCoeff,
     visibility: patch.visibility ?? current.visibility,
@@ -233,6 +242,9 @@ export function createUiShellStore(
       coneSectorCount: 36,
       coneRestrictionMode: "countries-and-cones",
       curveRenderMode: "polyline",
+      curveShape: "smooth",
+      useConeTexture: true,
+      coneColor: "#ebdede",
       countryExtrusion: 0,
       zCoeff: 1,
       visibility: {
