@@ -171,9 +171,13 @@ export interface ViewportDatasetMetrics {
 }
 
 export interface YearAngleModeSpeed {
+  readonly code: number;
   readonly name: string;
-  readonly speedKph: number;
-  readonly alphaDeg: number;
+  readonly terrestrial: boolean;
+  readonly isRoad: boolean;
+  readonly active: boolean;
+  readonly speedKph: number | null;
+  readonly alphaDeg: number | null;
 }
 
 export interface YearAngleMetrics {
@@ -792,6 +796,7 @@ export function createViewportRuntime(
         useTexture: controls.useConeTexture,
         colorHex: controls.coneColor,
       });
+      adapter.setCurveAppearance?.({ colorHex: controls.curveColor });
       return;
     }
 
@@ -1004,6 +1009,7 @@ export function createViewportRuntime(
       useTexture: controls.useConeTexture,
       colorHex: controls.coneColor,
     });
+    adapter.setCurveAppearance?.({ colorHex: controls.curveColor });
     if (!controls.visibility.labels) {
       clearLabelsOverlay();
     }
@@ -1286,12 +1292,16 @@ export function createViewportRuntime(
       const rowOffset = yi * speedTable.modeCount;
       for (let m = 0; m < speedTable.modeCount; m += 1) {
         const speedMps = speedTable.modeSpeedMps[rowOffset + m] ?? -1;
-        if (speedMps < 0) continue;
+        const active = speedMps >= 0;
         const alphaRad = speedTable.modeAlpha[rowOffset + m] ?? 0;
         modeSpeeds.push({
+          code: prepared.modeCodes[m] ?? m,
           name: prepared.modeNames[m] ?? `Mode ${prepared.modeCodes[m]}`,
-          speedKph: speedMps * 3.6,
-          alphaDeg: (alphaRad * 180) / Math.PI,
+          terrestrial: prepared.modeTerrestrialFlags[m] === 1,
+          isRoad: m === prepared.roadDenseIndex,
+          active,
+          speedKph: active ? speedMps * 3.6 : null,
+          alphaDeg: active ? (alphaRad * 180) / Math.PI : null,
         });
       }
       return {

@@ -43,6 +43,7 @@ export function createThreeSceneAdapter(scene: THREE.Scene): SceneAdapter {
   let coneTexture: THREE.Texture | null = null;
   let useConeTexture = true;
   let coneColorHex = "#ebdede";
+  let curveColorHex = "#1000ff";
   let currentProjection: ProjectionConfig = {
     start: "globe",
     end: "globe",
@@ -211,7 +212,7 @@ export function createThreeSceneAdapter(scene: THREE.Scene): SceneAdapter {
           ? new THREE.Color(coneColorHex).getHex()
           : group === "cities"
             ? 0xef4444
-            : 0x1000ff;
+            : new THREE.Color(curveColorHex).getHex();
     if (isPoints) {
       const mat = payload.gpuProjected
         ? createProjectionShaderMaterial({
@@ -330,6 +331,24 @@ export function createThreeSceneAdapter(scene: THREE.Scene): SceneAdapter {
           useConeTexture ? coneTexture : null,
         );
         const c = new THREE.Color(coneColorHex);
+        if (obj.material.uniforms.u_color) {
+          (obj.material.uniforms.u_color.value as THREE.Vector3).set(
+            c.r,
+            c.g,
+            c.b,
+          );
+        }
+      }
+    },
+
+    setCurveAppearance(options: { colorHex: string }): void {
+      curveColorHex = options.colorHex;
+      const obj = managedObjects.get(MESH_NAMES.curves);
+      if (
+        obj instanceof THREE.LineSegments &&
+        obj.material instanceof THREE.ShaderMaterial
+      ) {
+        const c = new THREE.Color(curveColorHex);
         if (obj.material.uniforms.u_color) {
           (obj.material.uniforms.u_color.value as THREE.Vector3).set(
             c.r,

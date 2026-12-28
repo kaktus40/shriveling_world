@@ -66,6 +66,7 @@ export interface UiControlsState {
   readonly coneRestrictionMode: ConeRestrictionMode;
   readonly curveRenderMode: CurveRenderMode;
   readonly curveShape: CurveShapeMode;
+  readonly curveColor: string;
   readonly useConeTexture: boolean;
   readonly coneColor: string;
   readonly countryExtrusion: number;
@@ -191,7 +192,7 @@ export function clampUiControls(
     0,
     Math.min(90, patch.countryExtrusion ?? current.countryExtrusion),
   );
-  const zCoeff = Math.max(0.05, Math.min(5, patch.zCoeff ?? current.zCoeff));
+  const zCoeff = Math.max(0.05, Math.min(20, patch.zCoeff ?? current.zCoeff));
 
   return {
     year,
@@ -204,6 +205,7 @@ export function clampUiControls(
       patch.coneRestrictionMode ?? current.coneRestrictionMode,
     curveRenderMode: patch.curveRenderMode ?? current.curveRenderMode,
     curveShape: patch.curveShape ?? current.curveShape,
+    curveColor: patch.curveColor ?? current.curveColor,
     useConeTexture: patch.useConeTexture ?? current.useConeTexture,
     coneColor: patch.coneColor ?? current.coneColor,
     countryExtrusion,
@@ -243,6 +245,7 @@ export function createUiShellStore(
       coneRestrictionMode: "countries-and-cones",
       curveRenderMode: "polyline",
       curveShape: "smooth",
+      curveColor: "#1000ff",
       useConeTexture: true,
       coneColor: "#ebdede",
       countryExtrusion: 0,

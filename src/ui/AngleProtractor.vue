@@ -47,10 +47,12 @@ const tooltipText = computed(() => {
     `Opening 2(90°−α): ${openingDeg.value.toFixed(1)}°`,
     `Speed ratio: ${speedRatio.value.toFixed(2)} × road speed`,
     `Rotation: ${Math.round(rotationDeg.value)}°`,
-    ...props.metrics.modeSpeeds.map(
-      (m) =>
-        `${m.name}: ${Math.round(m.speedKph)} km/h (α=${m.alphaDeg.toFixed(1)}°)`,
-    ),
+    ...props.metrics.modeSpeeds
+      .filter((m) => m.active && m.speedKph !== null && m.alphaDeg !== null)
+      .map(
+        (m) =>
+          `${m.name}: ${Math.round(m.speedKph as number)} km/h (α=${(m.alphaDeg as number).toFixed(1)}°)`,
+      ),
   ];
   return lines.join("\n");
 });

@@ -86,6 +86,7 @@ export function createBabylonSceneAdapter(
   let coneTexture: Texture | null = null;
   let useConeTexture = true;
   let coneColorHex = "#ebdede";
+  let curveColorHex = "#1000ff";
   let currentProjection: ProjectionConfig = {
     start: "globe",
     end: "globe",
@@ -221,7 +222,12 @@ export function createBabylonSceneAdapter(
             `${name}-shader`,
             target,
             {
-              colorHex: group === "cones" ? coneColorHex : GROUP_COLORS[group],
+              colorHex:
+                group === "cones"
+                  ? coneColorHex
+                  : group === "curves"
+                    ? curveColorHex
+                    : GROUP_COLORS[group],
               isLonLat: Boolean(payload.isLonLat),
               doubleSide: group === "countries" || group === "cones",
               lineList: isLineList,
@@ -303,6 +309,14 @@ export function createBabylonSceneAdapter(
           useConeTexture ? coneTexture : null,
         );
         mat.setColor3("u_color", Color3.FromHexString(coneColorHex));
+      }
+    },
+
+    setCurveAppearance(options: { colorHex: string }): void {
+      curveColorHex = options.colorHex;
+      const mat = managedMaterials.get(MESH_NAMES.curves);
+      if (mat) {
+        mat.setColor3("u_color", Color3.FromHexString(curveColorHex));
       }
     },
 

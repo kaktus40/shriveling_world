@@ -699,7 +699,7 @@ onUnmounted(() => {
               type="range"
               data-testid="z-coeff-slider"
               min="0.05"
-              max="2"
+              max="10"
               step="0.05"
               :value="ui.controls.zCoeff"
               @input="
@@ -779,6 +779,60 @@ onUnmounted(() => {
               <option value="broken">Broken (2-segment)</option>
             </select>
           </label>
+
+          <div
+            v-if="angleMetrics"
+            class="sw-modes-panel"
+            data-testid="transport-modes-panel"
+          >
+            <h3>Transport Modes ({{ angleMetrics.year }})</h3>
+            <p class="sw-modes-globals">
+              Vmax: <strong>{{ Math.round(angleMetrics.vMaxKph) }} km/h</strong>
+              · Vroad:
+              <strong>{{ Math.round(angleMetrics.vRoadKph) }} km/h</strong>
+              (α={{ ((angleMetrics.roadAlphaRadians * 180) / Math.PI).toFixed(1) }}°)
+            </p>
+            <ul class="sw-modes-list">
+              <li
+                v-for="m in angleMetrics.modeSpeeds"
+                :key="m.code"
+                :class="{ 'is-inactive': !m.active }"
+              >
+                <span class="sw-mode-name">
+                  {{ m.name }}
+                  <small>({{ m.terrestrial ? "terrestrial" : "aerial" }})</small>
+                </span>
+                <span class="sw-mode-val">
+                  <template v-if="m.active && m.speedKph !== null">
+                    {{ Math.round(m.speedKph) }} km/h
+                  </template>
+                  <template v-else>inactive</template>
+                </span>
+                <input
+                  type="color"
+                  class="sw-mode-color"
+                  :title="`${m.name} color`"
+                  :value="
+                    m.terrestrial
+                      ? ui.controls.coneColor
+                      : ui.controls.curveColor
+                  "
+                  @input="
+                    store.updateControls(
+                      m.terrestrial
+                        ? {
+                            coneColor: ($event.target as HTMLInputElement).value,
+                          }
+                        : {
+                            curveColor: ($event.target as HTMLInputElement)
+                              .value,
+                          },
+                    )
+                  "
+                />
+              </li>
+            </ul>
+          </div>
         </section>
 
         <section v-show="activeTab === 'cities'" class="sw-panel">
@@ -951,6 +1005,47 @@ body,
 .sw-diagnostics-head h3 {
   margin: 0;
   font-size: 0.85rem;
+}
+.sw-modes-panel {
+  border-top: 1px solid #1e293b;
+  padding-top: 0.5rem;
+  margin-top: 0.25rem;
+}
+.sw-modes-panel h3 {
+  margin: 0 0 0.25rem;
+  font-size: 0.85rem;
+  color: #94a3b8;
+}
+.sw-modes-globals {
+  margin: 0 0 0.4rem;
+  font-size: 0.78rem;
+  color: #cbd5e1;
+}
+.sw-modes-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.sw-modes-list li {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.78rem;
+}
+.sw-modes-list li.is-inactive {
+  opacity: 0.55;
+}
+.sw-mode-color {
+  width: 24px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid #334155;
+  background: transparent;
+  cursor: pointer;
 }
 </style>
 
@@ -1237,5 +1332,46 @@ body,
 .sw-diagnostics-head h3 {
   margin: 0;
   font-size: 0.85rem;
+}
+.sw-modes-panel {
+  border-top: 1px solid #1e293b;
+  padding-top: 0.5rem;
+  margin-top: 0.25rem;
+}
+.sw-modes-panel h3 {
+  margin: 0 0 0.25rem;
+  font-size: 0.85rem;
+  color: #94a3b8;
+}
+.sw-modes-globals {
+  margin: 0 0 0.4rem;
+  font-size: 0.78rem;
+  color: #cbd5e1;
+}
+.sw-modes-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.sw-modes-list li {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.78rem;
+}
+.sw-modes-list li.is-inactive {
+  opacity: 0.55;
+}
+.sw-mode-color {
+  width: 24px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid #334155;
+  background: transparent;
+  cursor: pointer;
 }
 </style>
