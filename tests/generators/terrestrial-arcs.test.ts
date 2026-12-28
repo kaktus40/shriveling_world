@@ -36,10 +36,40 @@ describe("REQ-GEN-025: terrestrial-arcs", () => {
     expect(result.terrestrialArcModeDenseIndexes[0]).toBe(1);
     expect(result.terrestrialArcCenterlineEcef.length).toBe(3 * 4);
 
-    // Midpoint lies on radius = R + 4000 m
+    // Midpoint lies on radius = R + 4000 m when modeAlpha is omitted
     const mx = result.terrestrialArcCenterlineEcef[4];
     const my = result.terrestrialArcCenterlineEcef[5];
     const mz = result.terrestrialArcCenterlineEcef[6];
     expect(Math.hypot(mx, my, mz)).toBeCloseTo(EARTH_RADIUS_METERS + 4_000, -2);
+  });
+
+  it("depresses midpoint into a V-shaped broken arch when modeAlpha is provided", () => {
+    const cityNedToEcef = buildStaticCityMatrices(
+      new Float32Array([0, 0, 0.1, 0]),
+    );
+    const alpha = Math.PI / 4; // tan(pi/4) = 1
+    const result = computeTerrestrialArcs({
+      cityNedToEcef,
+      edgeOriginIndexes: new Uint32Array([0]),
+      edgeDestIndexes: new Uint32Array([1]),
+      edgeModeDenseIndexes: new Uint8Array([1]),
+      edgeYearBegins: new Int32Array([2000]),
+      edgeYearEnds: new Int32Array([2015]),
+      modeTerrestrialFlags: new Uint8Array([1, 1]),
+      roadDenseIndex: 0,
+      year: 2010,
+      pointsPerCurve: 3,
+      modeAlpha: new Float32Array([1.2, alpha]),
+      modeCount: 2,
+      yearIndex: 0,
+    });
+
+    const mx = result.terrestrialArcCenterlineEcef[4];
+    const my = result.terrestrialArcCenterlineEcef[5];
+    const mz = result.terrestrialArcCenterlineEcef[6];
+    const midR = Math.hypot(mx, my, mz);
+    const expectedMidR =
+      EARTH_RADIUS_METERS - 0.5 * EARTH_RADIUS_METERS * 0.1 * Math.tan(alpha);
+    expect(midR).toBeCloseTo(expectedMidR, -2);
   });
 });

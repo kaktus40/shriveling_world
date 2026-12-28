@@ -54,7 +54,7 @@ const tsdocUrl = `${import.meta.env.BASE_URL ?? "/"}docs/index.html`;
 type TabId = "general" | "cones" | "layers" | "cities" | "export";
 const MENU_TABS: readonly { id: TabId; icon: string; label: string }[] = [
   { id: "general", icon: "⚙", label: "General" },
-  { id: "cones", icon: "🔺", label: "Cones & Borders" },
+  { id: "cones", icon: "🔺", label: "Cones, Arcs & Borders" },
   { id: "layers", icon: "🎨", label: "Layers" },
   { id: "cities", icon: "🔍", label: "Cities" },
   { id: "export", icon: "📦", label: "Export" },
@@ -677,6 +677,24 @@ onUnmounted(() => {
             </select>
           </label>
 
+          <label title="Number of radial facets per cone (12 to 360; higher values eliminate seam gaps)">
+            Cone Facets ({{ ui.controls.coneFacetCount }})
+            <input
+              type="range"
+              min="12"
+              max="360"
+              step="12"
+              :value="ui.controls.coneFacetCount"
+              @input="
+                store.updateControls({
+                  coneFacetCount: Number(
+                    ($event.target as HTMLInputElement).value,
+                  ),
+                })
+              "
+            />
+          </label>
+
           <label>
             Neighbors (k = {{ ui.controls.kSelectedNeighbor }})
             <input
@@ -780,6 +798,7 @@ onUnmounted(() => {
               @input="
                 store.updateControls({
                   coneColor: ($event.target as HTMLInputElement).value,
+                  useConeTexture: false,
                 })
               "
             />
@@ -886,6 +905,23 @@ onUnmounted(() => {
 
           <div class="sw-modes-panel">
             <h3>Navigation &amp; Light</h3>
+            <label>
+              Camera view
+              <select
+                data-testid="camera-mode-select"
+                :value="ui.controls.cameraMode"
+                @change="
+                  store.updateControls({
+                    cameraMode: ($event.target as HTMLSelectElement).value as
+                      | 'orthographic'
+                      | 'perspective',
+                  })
+                "
+              >
+                <option value="orthographic">Orthographic</option>
+                <option value="perspective">Perspective</option>
+              </select>
+            </label>
             <label class="sw-export-check">
               <input
                 type="checkbox"

@@ -145,7 +145,7 @@ export function createThreeSceneAdapter(scene: THREE.Scene): SceneAdapter {
     payload: PublishedMeshPayload,
   ): void {
     const name = MESH_NAMES[group];
-    const isLine = group === "curves" && !payload.uvs;
+    const isLine = group === "curves" && (payload.isLineList ?? !payload.uvs);
     const isPoints = group === "cities";
     const existing = managedObjects.get(name);
     const kind: PickingMetadata["kind"] =

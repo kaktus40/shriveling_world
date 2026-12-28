@@ -330,7 +330,7 @@ flowchart LR
 
 ### 5.6 `terrestrial-arcs`
 * **Kind**: `cpu` | **Triggers**: `year`, `showTerrestrialArcs`, `pointsPerCurve`, `dataset`
-* **Goal**: Build deduplicated great-circle surface arcs in ECEF (`R + 4000 m`) for active terrestrial transport edges faster than `Road` (e.g. `Expressway`, `Train`, `HST`), so they remain visible alongside cones and air curves with per-mode colors and configurable `arcThickness`.
-* **Inputs**: `cityNedToEcef`, `edgeOriginIndexes`, `edgeDestIndexes`, `edgeModeDenseIndexes`, `edgeYearBegins`, `edgeYearEnds`, `modeTerrestrialFlags`, `roadDenseIndex`, `year`, `pointsPerCurve`.
+* **Goal**: Build deduplicated V-shaped broken arches (*arcs brisés*) in ECEF for active terrestrial transport edges faster than `Road` (e.g. `Expressway`, `Train`, `HST`), depressing the midpoint to `R - 0.5 * R * theta * tan(alpha)` when `modeAlpha` is provided (or `R + 4000 m` fallback) so they appear cleanly above simple `road-only` cones and as solid cylinders when `arcThickness > 1`.
+* **Inputs**: `cityNedToEcef`, `edgeOriginIndexes`, `edgeDestIndexes`, `edgeModeDenseIndexes`, `edgeYearBegins`, `edgeYearEnds`, `modeTerrestrialFlags`, `roadDenseIndex`, `year`, `pointsPerCurve`, optional `modeAlpha`, `modeCount`, `yearIndex`.
 * **Outputs**: `terrestrialArcCenterlineEcef` (`Float32Array[activeTerrestrialArcCount * P * 4]`), `terrestrialArcModeDenseIndexes` (`Uint32Array[activeTerrestrialArcCount]`), `activeTerrestrialArcCount`.
 * **Source & Tests**: [terrestrial-arcs](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/terrestrial-arcs/generator.ts) | [test](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/terrestrial-arcs.test.ts)

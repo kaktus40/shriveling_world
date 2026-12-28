@@ -102,7 +102,7 @@ describe("REQ-UI-003", () => {
   it("tracks layer visibility state for countries, cones, curves, cities, and labels", () => {
     const store = createUiShellStore();
     expect(store.state.controls.visibility).toEqual({
-      countries: true,
+      countries: false,
       cones: true,
       curves: true,
       cities: true,
@@ -112,7 +112,7 @@ describe("REQ-UI-003", () => {
       visibility: { ...store.state.controls.visibility, cones: false },
     });
     expect(store.state.controls.visibility.cones).toBe(false);
-    expect(store.state.controls.visibility.countries).toBe(true);
+    expect(store.state.controls.visibility.countries).toBe(false);
   });
 });
 
@@ -228,13 +228,18 @@ describe("REQ-UI-004 extended controls", () => {
     });
     expect(store.state.limits.firstYear).toBe(1923);
     expect(store.state.controls.year).toBe(2011);
-    expect(store.state.controls.coneShapeMode).toBe("deformed");
+    expect(store.state.controls.coneShapeMode).toBe("road-only");
+    expect(store.state.controls.coneFacetCount).toBe(180);
+    expect(store.state.controls.arcThickness).toBe(1);
+    expect(store.state.controls.cameraMode).toBe("orthographic");
     expect(store.state.controls.showTerrestrialArcs).toBe(true);
     expect(store.state.controls.autoFitScreen).toBe(true);
 
     store.updateControls({
       year: 0,
-      coneShapeMode: "road-only",
+      coneShapeMode: "deformed",
+      coneFacetCount: 500,
+      cameraMode: "perspective",
       showTerrestrialArcs: false,
       arcThickness: 25,
       lightAmbient: -1,
@@ -243,7 +248,9 @@ describe("REQ-UI-004 extended controls", () => {
       modeColors: { 2: "#16a34a" },
     });
     expect(store.state.controls.year).toBe(1923);
-    expect(store.state.controls.coneShapeMode).toBe("road-only");
+    expect(store.state.controls.coneShapeMode).toBe("deformed");
+    expect(store.state.controls.coneFacetCount).toBe(360);
+    expect(store.state.controls.cameraMode).toBe("perspective");
     expect(store.state.controls.showTerrestrialArcs).toBe(false);
     expect(store.state.controls.arcThickness).toBe(10);
     expect(store.state.controls.lightAmbient).toBe(0);

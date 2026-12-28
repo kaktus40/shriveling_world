@@ -19,6 +19,9 @@ export interface TerrestrialArcsInput {
   readonly roadDenseIndex: number;
   readonly year: number;
   readonly pointsPerCurve: number;
+  readonly modeAlpha?: Float32Array;
+  readonly modeCount?: number;
+  readonly yearIndex?: number;
   readonly earthRadiusMeters?: number;
   readonly surfaceOffsetMeters?: number;
 }
@@ -96,18 +99,62 @@ export function computeTerrestrialArcs(
     const vy = by / bLen;
     const vz = bz / bLen;
 
-    for (let s = 0; s < pointsPerCurve; s += 1) {
-      const t = s / denom;
-      const lx = ux + (vx - ux) * t;
-      const ly = uy + (vy - uy) * t;
-      const lz = uz + (vz - uz) * t;
-      const lLen = Math.hypot(lx, ly, lz) || 1;
-      const scale = radius / lLen;
-      const outBase = (i * pointsPerCurve + s) * 4;
-      terrestrialArcCenterlineEcef[outBase + 0] = lx * scale;
-      terrestrialArcCenterlineEcef[outBase + 1] = ly * scale;
-      terrestrialArcCenterlineEcef[outBase + 2] = lz * scale;
-      terrestrialArcCenterlineEcef[outBase + 3] = 1;
+    const dot = Math.max(-1, Math.min(1, ux * vx + uy * vy + uz * vz));
+    const theta = Math.acos(dot);
+    const alpha =
+      input.modeAlpha &&
+      input.modeCount !== undefined &&
+      input.yearIndex !== undefined
+        ? input.modeAlpha[input.yearIndex * input.modeCount + mIdx]
+        : undefined;
+
+    if (alpha !== undefined && alpha > 0 && Number.isFinite(alpha)) {
+      const depth = Math.min(R * 0.9, 0.5 * R * theta * Math.tan(alpha));
+      const mx0 = ux + vx;
+      const my0 = uy + vy;
+      const mz0 = uz + vz;
+      const mLen = Math.hypot(mx0, my0, mz0) || 1;
+      const midR = R - depth;
+      const mx = (mx0 / mLen) * midR;
+      const my = (my0 / mLen) * midR;
+      const mz = (mz0 / mLen) * midR;
+      const sx0 = ux * R;
+      const sy0 = uy * R;
+      const sz0 = uz * R;
+      const ex0 = vx * R;
+      const ey0 = vy * R;
+      const ez0 = vz * R;
+
+      for (let s = 0; s < pointsPerCurve; s += 1) {
+        const t = s / denom;
+        const outBase = (i * pointsPerCurve + s) * 4;
+        if (t <= 0.5) {
+          const u = t * 2;
+          terrestrialArcCenterlineEcef[outBase + 0] = sx0 + (mx - sx0) * u;
+          terrestrialArcCenterlineEcef[outBase + 1] = sy0 + (my - sy0) * u;
+          terrestrialArcCenterlineEcef[outBase + 2] = sz0 + (mz - sz0) * u;
+        } else {
+          const u = (t - 0.5) * 2;
+          terrestrialArcCenterlineEcef[outBase + 0] = mx + (ex0 - mx) * u;
+          terrestrialArcCenterlineEcef[outBase + 1] = my + (ey0 - my) * u;
+          terrestrialArcCenterlineEcef[outBase + 2] = mz + (ez0 - mz) * u;
+        }
+        terrestrialArcCenterlineEcef[outBase + 3] = 1;
+      }
+    } else {
+      for (let s = 0; s < pointsPerCurve; s += 1) {
+        const t = s / denom;
+        const lx = ux + (vx - ux) * t;
+        const ly = uy + (vy - uy) * t;
+        const lz = uz + (vz - uz) * t;
+        const lLen = Math.hypot(lx, ly, lz) || 1;
+        const scale = radius / lLen;
+        const outBase = (i * pointsPerCurve + s) * 4;
+        terrestrialArcCenterlineEcef[outBase + 0] = lx * scale;
+        terrestrialArcCenterlineEcef[outBase + 1] = ly * scale;
+        terrestrialArcCenterlineEcef[outBase + 2] = lz * scale;
+        terrestrialArcCenterlineEcef[outBase + 3] = 1;
+      }
     }
   }
 

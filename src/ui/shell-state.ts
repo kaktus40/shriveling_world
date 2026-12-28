@@ -55,6 +55,9 @@ export interface LayerVisibilityState {
 /** Curve display shape (`smooth` = 24-pt Bezier, `broken` = 3-pt 2-segment). */
 export type CurveShapeMode = "smooth" | "broken";
 
+/** Camera projection mode (`orthographic` by default, or `perspective`). */
+export type CameraMode = "orthographic" | "perspective";
+
 /** Cone geometry mode (`deformed` = shaped by fast terrestrial corridors, `road-only` = simple circular cones). */
 export type ConeShapeMode = "deformed" | "road-only";
 
@@ -66,6 +69,7 @@ export interface UiControlsState {
   readonly projectionPercent: number;
   readonly kSelectedNeighbor: number;
   readonly coneSectorCount: number;
+  readonly coneFacetCount: number;
   readonly coneRestrictionMode: ConeRestrictionMode;
   readonly coneShapeMode: ConeShapeMode;
   readonly curveRenderMode: CurveRenderMode;
@@ -76,6 +80,7 @@ export interface UiControlsState {
   readonly useConeTexture: boolean;
   readonly coneColor: string;
   readonly modeColors: Readonly<Record<number, string>>;
+  readonly cameraMode: CameraMode;
   readonly autoFitScreen: boolean;
   readonly lightAmbient: number;
   readonly lightIntensity: number;
@@ -215,6 +220,10 @@ export function clampUiControls(
   const coneSectorCount = snapConeSectorCount(
     patch.coneSectorCount ?? current.coneSectorCount,
   );
+  const coneFacetCount = Math.max(
+    12,
+    Math.min(360, Math.round(patch.coneFacetCount ?? current.coneFacetCount)),
+  );
   const countryExtrusion = Math.max(
     0,
     Math.min(90, patch.countryExtrusion ?? current.countryExtrusion),
@@ -242,6 +251,7 @@ export function clampUiControls(
     projectionPercent,
     kSelectedNeighbor,
     coneSectorCount,
+    coneFacetCount,
     coneRestrictionMode:
       patch.coneRestrictionMode ?? current.coneRestrictionMode,
     coneShapeMode: patch.coneShapeMode ?? current.coneShapeMode,
@@ -254,6 +264,7 @@ export function clampUiControls(
     useConeTexture: patch.useConeTexture ?? current.useConeTexture,
     coneColor: patch.coneColor ?? current.coneColor,
     modeColors: patch.modeColors ?? current.modeColors,
+    cameraMode: patch.cameraMode ?? current.cameraMode,
     autoFitScreen: patch.autoFitScreen ?? current.autoFitScreen,
     lightAmbient,
     lightIntensity,
@@ -292,16 +303,18 @@ export function createUiShellStore(
       projectionPercent: 0,
       kSelectedNeighbor: Math.min(36, limits.neighborLimit),
       coneSectorCount: 36,
+      coneFacetCount: 180,
       coneRestrictionMode: "countries-and-cones",
-      coneShapeMode: "deformed",
+      coneShapeMode: "road-only",
       curveRenderMode: "polyline",
       curveShape: "smooth",
       showTerrestrialArcs: true,
-      arcThickness: 2,
+      arcThickness: 1,
       curveColor: "#1000ff",
       useConeTexture: true,
       coneColor: "#ebdede",
       modeColors: {},
+      cameraMode: "orthographic",
       autoFitScreen: true,
       lightAmbient: 0.45,
       lightIntensity: 0.75,
@@ -309,7 +322,7 @@ export function createUiShellStore(
       countryExtrusion: 0,
       zCoeff: 1,
       visibility: {
-        countries: true,
+        countries: false,
         cones: true,
         curves: true,
         cities: true,

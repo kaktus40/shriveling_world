@@ -58,12 +58,12 @@ to GitHub Pages on pushes to `master` or `app-fluidity-rebuild`.
 
 - **Layout**: full-width top year slider, right-side transparent vertical
   projection-blend bar (`0%` top to `100%` bottom), and left-side
-  hover-expanding icon-tab drawer (`General`, `Cones & Borders`, `Layers`,
+  hover-expanding icon-tab drawer (`General`, `Cones, Arcs & Borders`, `Layers`,
   `Cities`, `Export`).
 - **Angle Protractor (`src/ui/AngleProtractor.vue`)**: draggable, rotatable,
   and proportionally scalable cone-angle protractor with adjustable `α` slider
   and active transport-mode speed tooltip.
-- **Cones & Arcs**: selectable `coneShapeMode` (`Deformed` by faster terrestrial modes vs `Road-only` simple cones), `showTerrestrialArcs` toggle with per-mode color pickers, and `arcThickness` visual width control.
+- **Cones & Arcs**: selectable `coneShapeMode` (`Road-only` simple cones by default vs `Deformed` by faster terrestrial modes), editable `coneFacetCount` (`12..360`, default `180`), `showTerrestrialArcs` toggle with per-mode color pickers (depressed V-shaped broken arches), `arcThickness` (`1` default, solid cylinder tube for `> 1`), `cameraMode` (`Orthographic` default vs `Perspective`), and `countries` layer deselected by default.
 - **Validation & Export**: lenient CSV loading records annulled/repaired rows
   as warnings exportable as `<dataset>-validation-report.txt`, alongside
   `.glb` and `.zip` (OBJ) 3D scene export.
