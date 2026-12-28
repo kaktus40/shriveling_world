@@ -55,7 +55,8 @@ The display layer owns:
 
 - Vue UI controls and panels;
 - Babylon.js and Three.js adapters;
-- picking/hover/highlight/camera focus/tooltip rendering behavior;
+- picking/hover/highlight/camera focus/barycenter orbit target/`autoFitScreen` on projection changes/tooltip rendering behavior;
+- view-only scene controls (`lightAmbient`, `lightIntensity`, `lightAzimuthDeg`, per-mode `modeColors`);
 - worker/UI wiring;
 - consuming published outputs from the core.
 
@@ -471,7 +472,8 @@ The detailed spec defines complete contracts for all generators. The expected ca
 - neighborhood: cone-length + KNN/spiral base, KNN topology regrouping;
 - annual transport: speed/alpha tables, edge transport atlas/active ranges;
 - cones: cone topology, raw cones, cone intersections (`exhaustive` and `o7`), `cone-geometry` (ECEF + UVs), `cone-projection` (projected vertices);
-- curves: curve base controls, curve height precompute, curve topology, `curve-geometry` (ECEF), `curve-projection` (projected vertices);
+- curves: curve base controls, curve height precompute, curve topology, `curve-geometry` (ECEF), `terrestrial-arcs` (deduplicated great-circle surface arcs for active terrestrial modes faster than `Road`), `curve-projection` (projected vertices with configurable `arcThickness` ribbon width);
+- cones: `raw-cones` supports `coneShapeMode` (`"deformed"` for faster terrestrial modes vs `"road-only"` for uniform road-slope cones);
 - countries: border ray cast (`tPays` at `N=360`), `country-extrusion`, `country-projection`.
 
 ### 7.5 Generator package layout (target structure)

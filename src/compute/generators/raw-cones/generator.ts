@@ -22,6 +22,7 @@ export interface RawConesInput {
   readonly coneLengthMeters: number;
   readonly attenuationRadians: number;
   readonly azimuthSampleCount: number;
+  readonly coneShapeMode?: "deformed" | "road-only";
 }
 
 /** Output of `computeRawCones`. */
@@ -69,35 +70,37 @@ export function computeRawCones(input: RawConesInput): RawConesResult {
       let alphaSup = roadAlpha;
       let modeSup = 255;
 
-      for (let k = 0; k < rangeCount; k += 1) {
-        const idx = rangeOffset + k;
-        if (
-          input.year < input.terrestrialYearBegin[idx] ||
-          input.year > input.terrestrialYearEnd[idx]
-        ) {
-          continue;
-        }
-        const mIdx = input.terrestrialModeDenseIndexes[idx];
-        const edgeAlpha = input.modeAlpha[modeRowOffset + mIdx];
-        if (edgeAlpha === undefined || edgeAlpha < 0) {
-          continue;
-        }
+      if (input.coneShapeMode !== "road-only") {
+        for (let k = 0; k < rangeCount; k += 1) {
+          const idx = rangeOffset + k;
+          if (
+            input.year < input.terrestrialYearBegin[idx] ||
+            input.year > input.terrestrialYearEnd[idx]
+          ) {
+            continue;
+          }
+          const mIdx = input.terrestrialModeDenseIndexes[idx];
+          const edgeAlpha = input.modeAlpha[modeRowOffset + mIdx];
+          if (edgeAlpha === undefined || edgeAlpha < 0) {
+            continue;
+          }
 
-        const az = input.terrestrialAzimuthRadians[idx];
-        let dBack = theta - az;
-        if (dBack < 0) dBack += TWO_PI;
-        if (dBack < distInf || (dBack === distInf && edgeAlpha < alphaInf)) {
-          distInf = dBack;
-          alphaInf = edgeAlpha;
-          modeInf = mIdx;
-        }
+          const az = input.terrestrialAzimuthRadians[idx];
+          let dBack = theta - az;
+          if (dBack < 0) dBack += TWO_PI;
+          if (dBack < distInf || (dBack === distInf && edgeAlpha < alphaInf)) {
+            distInf = dBack;
+            alphaInf = edgeAlpha;
+            modeInf = mIdx;
+          }
 
-        let dFwd = az - theta;
-        if (dFwd < 0) dFwd += TWO_PI;
-        if (dFwd < distSup || (dFwd === distSup && edgeAlpha < alphaSup)) {
-          distSup = dFwd;
-          alphaSup = edgeAlpha;
-          modeSup = mIdx;
+          let dFwd = az - theta;
+          if (dFwd < 0) dFwd += TWO_PI;
+          if (dFwd < distSup || (dFwd === distSup && edgeAlpha < alphaSup)) {
+            distSup = dFwd;
+            alphaSup = edgeAlpha;
+            modeSup = mIdx;
+          }
         }
       }
 

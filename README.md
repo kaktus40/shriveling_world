@@ -20,7 +20,7 @@ rendering adapters, and WebGPU/WebGL2 are compute profiles.
 - [`docs/refonte-gpgpu-first/lotissement-travaux.md`](docs/refonte-gpgpu-first/lotissement-travaux.md) — TDD-first work lots (checkboxes).
 - [`docs/refonte-gpgpu-first/carnet-tests-refonte-gpgpu.md`](docs/refonte-gpgpu-first/carnet-tests-refonte-gpgpu.md) — automated/parity/performance test notebook.
 - [`docs/refonte-gpgpu-first/carnet-tests-visuel-manuel.md`](docs/refonte-gpgpu-first/carnet-tests-visuel-manuel.md) — manual visual regression notebook.
-- [`docs/refonte-gpgpu-first/guide-visuel-generateurs.md`](docs/refonte-gpgpu-first/guide-visuel-generateurs.md) — zero-prerequisite visual guide to all 23 compute generators (diagrams, inputs/outputs, formulas).
+- [`docs/refonte-gpgpu-first/guide-visuel-generateurs.md`](docs/refonte-gpgpu-first/guide-visuel-generateurs.md) — zero-prerequisite visual guide to the compute generators (diagrams, inputs/outputs, formulas).
 
 ## Development
 
@@ -63,6 +63,7 @@ to GitHub Pages on pushes to `master` or `app-fluidity-rebuild`.
 - **Angle Protractor (`src/ui/AngleProtractor.vue`)**: draggable, rotatable,
   and proportionally scalable cone-angle protractor with adjustable `α` slider
   and active transport-mode speed tooltip.
+- **Cones & Arcs**: selectable `coneShapeMode` (`Deformed` by faster terrestrial modes vs `Road-only` simple cones), `showTerrestrialArcs` toggle with per-mode color pickers, and `arcThickness` visual width control.
 - **Validation & Export**: lenient CSV loading records annulled/repaired rows
   as warnings exportable as `<dataset>-validation-report.txt`, alongside
   `.glb` and `.zip` (OBJ) 3D scene export.

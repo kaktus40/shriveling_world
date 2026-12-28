@@ -251,4 +251,16 @@ describe("REQ-GEN-004..006 & REQ-GEN-024: generator folder catalog & DAG", () =>
     expect(orch.profile).toBe("webgl2");
     await orch.dispose();
   });
+
+  it("discovers, validates, and initializes terrestrial-arcs with static-city-matrices", async () => {
+    const core = createShrivelingCore();
+    const orch = await core.createOrchestrator({
+      sceneContext: { renderer: "three", scene: {} },
+      profile: "webgl2",
+      mode: "test",
+      generators: ["static-city-matrices", "terrestrial-arcs"],
+    });
+    expect(orch.profile).toBe("webgl2");
+    await orch.dispose();
+  });
 });

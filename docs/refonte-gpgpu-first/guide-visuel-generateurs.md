@@ -1,4 +1,4 @@
-# Visual Guide to All 23 Compute Generators
+# Visual Guide to All 24 Compute Generators
 
 > **Audience**: Developers with **zero prior knowledge** of the codebase, spherical geometry, or GPGPU.
 >
@@ -6,7 +6,7 @@
 
 ---
 
-## 1. Big Picture: How the 23 Generators Fit Together
+## 1. Big Picture: How the 24 Generators Fit Together
 
 Shriveling World visualizes **time-space deformation**: cities connected by fast transport (high-speed rail, motorways, airlines) appear closer in travel time than cities connected only by slow roads. Each city emits a **time-cone** downward into the Earth; faster directions have steeper/shallower slopes ($\alpha$), and cones are clipped when they hit neighbor cones or country borders. Non-terrestrial (air) links are drawn as **3D Bézier curves** above the surface.
 
@@ -39,15 +39,16 @@ flowchart LR
     CG["cone-geometry"]
     CPR["cone-projection"]
   end
-  subgraph Curves["5. Air / Non-Terrestrial Curves"]
+  subgraph Curves["5. Air & Terrestrial Network Curves"]
     CBC["curve-base-controls"]
     CHP["curve-height-precompute"]
     CVT["curve-topology"]
     CVG["curve-geometry"]
+    TA["terrestrial-arcs"]
     CVP["curve-projection"]
   end
-  D --> SCM & CNV & ETA & SAT & QIR
-  SCM --> CLKB & CCI & BRT & RC & CBC
+  D --> SCM & CNV & ETA & SAT & QIR & TA
+  SCM --> CLKB & CCI & BRT & RC & CBC & TA
   CNV --> CCI & BRT & CT
   CCI --> BRT
   CLKB --> KTR --> CIO7 & CIE
@@ -214,8 +215,8 @@ flowchart LR
 ---
 
 ### 4.3 `raw-cones`
-* **Kind**: `gpu` | **Triggers**: `year`, `attenuationRadians`, `coneAngularPrecision`, `dataset`
-* **Goal**: For each city and each azimuth ray $r \in [0, N)$, scan active terrestrial edges in the city's CSR slice, interpolate $\alpha(\theta)$ toward `roadAlpha` using `smoothstep` within `attenuationRadians`, and emit the unclipped cone rim point in ECEF.
+* **Kind**: `gpu` | **Triggers**: `year`, `attenuationRadians`, `coneAngularPrecision`, `coneShapeMode`, `dataset`
+* **Goal**: For each city and each azimuth ray $r \in [0, N)$, scan active terrestrial edges in the city's CSR slice, interpolate $\alpha(\theta)$ toward `roadAlpha` using `smoothstep` within `attenuationRadians`, and emit the unclipped cone rim point in ECEF. When `coneShapeMode === "road-only"`, every ray uses uniform `roadAlpha` (simple undeformed cones).
 * **Visual**:
 
 ![Raw time-cone slope angle alpha](assets/cone-alpha-o7.svg)
@@ -324,3 +325,12 @@ flowchart LR
 * **Inputs**: `curveCenterlineEcef`, `activeCurveCount`, `projection`.
 * **Outputs**: `curveVertices` (`Float32Array`).
 * **Source & Tests**: [curve-projection](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/curve-projection/generator.ts) | [test](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/geometry/projections.test.ts)
+
+---
+
+### 5.6 `terrestrial-arcs`
+* **Kind**: `cpu` | **Triggers**: `year`, `showTerrestrialArcs`, `pointsPerCurve`, `dataset`
+* **Goal**: Build deduplicated great-circle surface arcs in ECEF (`R + 4000 m`) for active terrestrial transport edges faster than `Road` (e.g. `Expressway`, `Train`, `HST`), so they remain visible alongside cones and air curves with per-mode colors and configurable `arcThickness`.
+* **Inputs**: `cityNedToEcef`, `edgeOriginIndexes`, `edgeDestIndexes`, `edgeModeDenseIndexes`, `edgeYearBegins`, `edgeYearEnds`, `modeTerrestrialFlags`, `roadDenseIndex`, `year`, `pointsPerCurve`.
+* **Outputs**: `terrestrialArcCenterlineEcef` (`Float32Array[activeTerrestrialArcCount * P * 4]`), `terrestrialArcModeDenseIndexes` (`Uint32Array[activeTerrestrialArcCount]`), `activeTerrestrialArcCount`.
+* **Source & Tests**: [terrestrial-arcs](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/terrestrial-arcs/generator.ts) | [test](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/terrestrial-arcs.test.ts)

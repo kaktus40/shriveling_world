@@ -218,3 +218,37 @@ describe("REQ-UI-007", () => {
     vi.useRealTimers();
   });
 });
+
+describe("REQ-UI-004 extended controls", () => {
+  it("clamps year to [firstYear, lastYear], arcThickness, and lighting controls", () => {
+    const store = createUiShellStore({
+      firstYear: 1923,
+      lastYear: 2011,
+      neighborLimit: 36,
+    });
+    expect(store.state.limits.firstYear).toBe(1923);
+    expect(store.state.controls.year).toBe(2011);
+    expect(store.state.controls.coneShapeMode).toBe("deformed");
+    expect(store.state.controls.showTerrestrialArcs).toBe(true);
+    expect(store.state.controls.autoFitScreen).toBe(true);
+
+    store.updateControls({
+      year: 0,
+      coneShapeMode: "road-only",
+      showTerrestrialArcs: false,
+      arcThickness: 25,
+      lightAmbient: -1,
+      lightIntensity: 5,
+      lightAzimuthDeg: -45,
+      modeColors: { 2: "#16a34a" },
+    });
+    expect(store.state.controls.year).toBe(1923);
+    expect(store.state.controls.coneShapeMode).toBe("road-only");
+    expect(store.state.controls.showTerrestrialArcs).toBe(false);
+    expect(store.state.controls.arcThickness).toBe(10);
+    expect(store.state.controls.lightAmbient).toBe(0);
+    expect(store.state.controls.lightIntensity).toBe(1.5);
+    expect(store.state.controls.lightAzimuthDeg).toBe(315);
+    expect(store.state.controls.modeColors[2]).toBe("#16a34a");
+  });
+});

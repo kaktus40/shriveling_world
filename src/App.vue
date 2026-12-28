@@ -11,6 +11,7 @@ import type {
 import { PROJECTION_IDS } from "./geometry/projections.js";
 import AngleProtractor from "./ui/AngleProtractor.vue";
 import {
+  type ConeShapeMode,
   type CsvDiagnosticItem,
   type CurveShapeMode,
   createUiShellStore,
@@ -618,6 +619,25 @@ onUnmounted(() => {
         <section v-show="activeTab === 'cones'" class="sw-panel">
           <h2>Cones &amp; Borders</h2>
           <label>
+            Cone Geometry
+            <select
+              data-testid="cone-shape-select"
+              :value="ui.controls.coneShapeMode"
+              @change="
+                store.updateControls({
+                  coneShapeMode: ($event.target as HTMLSelectElement)
+                    .value as ConeShapeMode,
+                })
+              "
+            >
+              <option value="deformed">
+                Deformed by fast terrestrial modes
+              </option>
+              <option value="road-only">Simple (Road slope only)</option>
+            </select>
+          </label>
+
+          <label>
             Cone Restriction
             <select
               data-testid="cone-restriction-select"
@@ -779,6 +799,38 @@ onUnmounted(() => {
               <option value="smooth">Smooth (Bezier)</option>
               <option value="broken">Broken (2-segment)</option>
             </select>
+          </label>
+          <label class="sw-export-check">
+            <input
+              type="checkbox"
+              data-testid="terrestrial-arcs-toggle"
+              :checked="ui.controls.showTerrestrialArcs"
+              @change="
+                store.updateControls({
+                  showTerrestrialArcs: ($event.target as HTMLInputElement)
+                    .checked,
+                })
+              "
+            />
+            Terrestrial arcs (Train/HST/Highway)
+          </label>
+          <label>
+            Arc Thickness ({{ ui.controls.arcThickness }})
+            <input
+              type="range"
+              data-testid="arc-thickness-slider"
+              min="1"
+              max="10"
+              step="1"
+              :value="ui.controls.arcThickness"
+              @input="
+                store.updateControls({
+                  arcThickness: Number(
+                    ($event.target as HTMLInputElement).value,
+                  ),
+                })
+              "
+            />
           </label>
 
           <div

@@ -166,6 +166,7 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 | REQ-GEN-022 | country-extrusion + country-projection | T-REQ-GEN-022-U01 | U + E2E | CPU/TS + WebGPU + WebGL2 | Split stages: `country-extrusion` and `country-projection` (projection-only replay) | 1.0 m (extrusion) / 1000.0 m (f32 trig at R_E) | PASS |
 | REQ-GEN-023 | query-index-runtime | T-REQ-GEN-023-I01 | I + E2E | CPU worker | Deterministic search/inspection, no stale | functional | PASS |
 | REQ-GEN-024 | generator package layout | T-REQ-GEN-024-U01 | U | Node fixture folders | One manifest + uniform `index.ts` per folder, shaders inside folder for gpu/hybrid | exact layout/validation | PASS |
+| REQ-GEN-025 | terrestrial-arcs | T-REQ-GEN-025-U01 | U | CPU/TS | Deduplicated great-circle surface arcs for active faster-than-road terrestrial edges at `R + 4000 m` | 1e-4 m / exact count | PASS |
 
 ## 8. Benchmarks (targets)
 

@@ -55,6 +55,9 @@ export interface LayerVisibilityState {
 /** Curve display shape (`smooth` = 24-pt Bezier, `broken` = 3-pt 2-segment). */
 export type CurveShapeMode = "smooth" | "broken";
 
+/** Cone geometry mode (`deformed` = shaped by fast terrestrial corridors, `road-only` = simple circular cones). */
+export type ConeShapeMode = "deformed" | "road-only";
+
 /** Bounded model and scene controls (`REQ-UI-004`). */
 export interface UiControlsState {
   readonly year: number;
@@ -64,8 +67,11 @@ export interface UiControlsState {
   readonly kSelectedNeighbor: number;
   readonly coneSectorCount: number;
   readonly coneRestrictionMode: ConeRestrictionMode;
+  readonly coneShapeMode: ConeShapeMode;
   readonly curveRenderMode: CurveRenderMode;
   readonly curveShape: CurveShapeMode;
+  readonly showTerrestrialArcs: boolean;
+  readonly arcThickness: number;
   readonly curveColor: string;
   readonly useConeTexture: boolean;
   readonly coneColor: string;
@@ -224,6 +230,10 @@ export function clampUiControls(
   );
   const lightAzimuthDeg =
     (((patch.lightAzimuthDeg ?? current.lightAzimuthDeg) % 360) + 360) % 360;
+  const arcThickness = Math.max(
+    1,
+    Math.min(10, Math.round(patch.arcThickness ?? current.arcThickness)),
+  );
 
   return {
     year,
@@ -234,8 +244,12 @@ export function clampUiControls(
     coneSectorCount,
     coneRestrictionMode:
       patch.coneRestrictionMode ?? current.coneRestrictionMode,
+    coneShapeMode: patch.coneShapeMode ?? current.coneShapeMode,
     curveRenderMode: patch.curveRenderMode ?? current.curveRenderMode,
     curveShape: patch.curveShape ?? current.curveShape,
+    showTerrestrialArcs:
+      patch.showTerrestrialArcs ?? current.showTerrestrialArcs,
+    arcThickness,
     curveColor: patch.curveColor ?? current.curveColor,
     useConeTexture: patch.useConeTexture ?? current.useConeTexture,
     coneColor: patch.coneColor ?? current.coneColor,
@@ -279,8 +293,11 @@ export function createUiShellStore(
       kSelectedNeighbor: Math.min(36, limits.neighborLimit),
       coneSectorCount: 36,
       coneRestrictionMode: "countries-and-cones",
+      coneShapeMode: "deformed",
       curveRenderMode: "polyline",
       curveShape: "smooth",
+      showTerrestrialArcs: true,
+      arcThickness: 2,
       curveColor: "#1000ff",
       useConeTexture: true,
       coneColor: "#ebdede",

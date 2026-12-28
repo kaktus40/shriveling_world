@@ -32,6 +32,7 @@ import {
   buildStaticCityMatrices,
   EARTH_RADIUS_METERS,
 } from "../compute/generators/static-city-matrices/generator.js";
+import { computeTerrestrialArcs } from "../compute/generators/terrestrial-arcs/generator.js";
 import type {
   ComputeProfile,
   SceneRendererKind,
@@ -882,6 +883,90 @@ export function createViewportRuntime(
     return out;
   }
 
+  function packRibbonFromCenterlines(
+    centerlines: Float32Array,
+    pointColors: Float32Array,
+    activeCount: number,
+    pointsPerCurve: number,
+    halfWidthMeters: number,
+  ): { vertices: Float32Array; colors: Float32Array } {
+    const outVerts = new Float32Array(activeCount * pointsPerCurve * 2 * 3);
+    const outColors = new Float32Array(activeCount * pointsPerCurve * 2 * 3);
+    for (let c = 0; c < activeCount; c += 1) {
+      const pBase = c * pointsPerCurve;
+      for (let s = 0; s < pointsPerCurve; s += 1) {
+        const cur = (pBase + s) * 4;
+        const px = centerlines[cur + 0];
+        const py = centerlines[cur + 1];
+        const pz = centerlines[cur + 2];
+
+        const prevIdx = s > 0 ? pBase + s - 1 : pBase + s;
+        const nextIdx = s < pointsPerCurve - 1 ? pBase + s + 1 : pBase + s;
+        const tx = centerlines[nextIdx * 4 + 0] - centerlines[prevIdx * 4 + 0];
+        const ty = centerlines[nextIdx * 4 + 1] - centerlines[prevIdx * 4 + 1];
+        const tz = centerlines[nextIdx * 4 + 2] - centerlines[prevIdx * 4 + 2];
+
+        // side = normalize(cross(T, U)) where U = normalize(P)
+        let sx = ty * pz - tz * py;
+        let sy = tz * px - tx * pz;
+        let sz = tx * py - ty * px;
+        const sLen = Math.hypot(sx, sy, sz);
+        if (sLen > 1e-6) {
+          const inv = halfWidthMeters / sLen;
+          sx *= inv;
+          sy *= inv;
+          sz *= inv;
+        } else {
+          sx = halfWidthMeters;
+          sy = 0;
+          sz = 0;
+        }
+
+        const cSrc = (pBase + s) * 3;
+        const r = pointColors[cSrc + 0];
+        const g = pointColors[cSrc + 1];
+        const b = pointColors[cSrc + 2];
+
+        const dst0 = (pBase + s) * 2 * 3;
+        const dst1 = dst0 + 3;
+        outVerts[dst0 + 0] = px - sx;
+        outVerts[dst0 + 1] = py - sy;
+        outVerts[dst0 + 2] = pz - sz;
+        outVerts[dst1 + 0] = px + sx;
+        outVerts[dst1 + 1] = py + sy;
+        outVerts[dst1 + 2] = pz + sz;
+
+        outColors[dst0 + 0] = r;
+        outColors[dst0 + 1] = g;
+        outColors[dst0 + 2] = b;
+        outColors[dst1 + 0] = r;
+        outColors[dst1 + 1] = g;
+        outColors[dst1 + 2] = b;
+      }
+    }
+    return { vertices: outVerts, colors: outColors };
+  }
+
+  function packTerrestrialArcColors(
+    count: number,
+    pointsPerCurve: number,
+    modeDenseIndexes: Uint32Array,
+    prepared: PreparedDataset,
+    controls: UiControlsState,
+  ): Float32Array {
+    const colors = new Float32Array(count * pointsPerCurve * 3);
+    for (let i = 0; i < count; i += 1) {
+      const rgb = resolveModeRgb(prepared, modeDenseIndexes[i], controls);
+      for (let s = 0; s < pointsPerCurve; s += 1) {
+        const cBase = (i * pointsPerCurve + s) * 3;
+        colors[cBase + 0] = rgb[0];
+        colors[cBase + 1] = rgb[1];
+        colors[cBase + 2] = rgb[2];
+      }
+    }
+    return colors;
+  }
+
   function packUnprojectedCurves(
     maxCurves: number,
     activeCurveCount: number,
@@ -940,10 +1025,10 @@ export function createViewportRuntime(
 
     const extDirty = controls.countryExtrusion !== cachedCountryExtrusion;
     const modeColorKey = JSON.stringify(controls.modeColors);
-    const conesKey = `${yearIndex}:${controls.coneSectorCount}:${controls.kSelectedNeighbor}:${controls.coneRestrictionMode}:${activeProfile}:${modeColorKey}`;
+    const conesKey = `${yearIndex}:${controls.coneSectorCount}:${controls.kSelectedNeighbor}:${controls.coneRestrictionMode}:${controls.coneShapeMode}:${activeProfile}:${modeColorKey}`;
     const conesDirty = conesKey !== cachedConesKey;
     const curvePoints = controls.curveShape === "broken" ? 3 : CURVE_POINTS;
-    const curvesKey = `${yearIndex}:${controls.curveShape}:${modeColorKey}`;
+    const curvesKey = `${yearIndex}:${controls.curveShape}:${controls.showTerrestrialArcs}:${controls.arcThickness}:${modeColorKey}`;
     const curvesDirty = curvesKey !== cachedCurvesKey;
 
     if (
@@ -1031,6 +1116,7 @@ export function createViewportRuntime(
           coneLengthMeters: knnBase.coneLengthMeters,
           attenuationRadians: Math.PI / 9,
           azimuthSampleCount: AZIMUTH_SAMPLES,
+          coneShapeMode: controls.coneShapeMode,
         });
         const needsConeIntersection =
           controls.coneRestrictionMode === "cones-only" ||
@@ -1108,59 +1194,154 @@ export function createViewportRuntime(
       }
     }
 
-    if (controls.visibility.curves && atlas.curveEdgeCount > 0) {
+    if (
+      controls.visibility.curves &&
+      (atlas.curveEdgeCount > 0 || controls.showTerrestrialArcs)
+    ) {
+      const useRibbon = controls.arcThickness > 1;
       if (curvesDirty || !cachedCurvesEcef) {
-        const curveTopo = buildCurveTopology({
-          maxCurves: atlas.curveEdgeCount,
+        const aerialTopo = buildCurveTopology({
+          maxCurves: Math.max(1, atlas.curveEdgeCount),
           pointsPerCurve: curvePoints,
           radialSegments: 4,
           curveRenderMode: "polyline",
         });
-        const geom = computeCurveGeometry({
-          curveEdgeCount: atlas.curveEdgeCount,
-          yearCount: prepared.yearSpan.yearCount,
-          yearIndex,
+        const aerialGeom =
+          atlas.curveEdgeCount > 0
+            ? computeCurveGeometry({
+                curveEdgeCount: atlas.curveEdgeCount,
+                yearCount: prepared.yearSpan.yearCount,
+                yearIndex,
+                pointsPerCurve: curvePoints,
+                curveBaseControls: baseControls.curveBaseControls,
+                curveHeightByEdgeYear: curveHeights.curveHeightByEdgeYear,
+                bernsteinWeights: aerialTopo.bernsteinWeights,
+              })
+            : {
+                activeCurveCount: 0,
+                pointsPerCurve: curvePoints,
+                curveCenterlineEcef: new Float32Array(0),
+              };
+        const aerialColors =
+          aerialGeom.activeCurveCount > 0
+            ? packCurveColors(
+                aerialGeom.activeCurveCount,
+                curvePoints,
+                curveHeights.curveHeightByEdgeYear,
+                prepared.yearSpan.yearCount,
+                yearIndex,
+                atlas.curveModeDenseIndexes,
+                prepared,
+                controls,
+              )
+            : new Float32Array(0);
+
+        const terrGeom = controls.showTerrestrialArcs
+          ? computeTerrestrialArcs({
+              cityNedToEcef,
+              edgeOriginIndexes: prepared.edgeOriginIndexes,
+              edgeDestIndexes: prepared.edgeDestIndexes,
+              edgeModeDenseIndexes: prepared.edgeModeDenseIndexes,
+              edgeYearBegins: prepared.edgeYearBegins,
+              edgeYearEnds: prepared.edgeYearEnds,
+              modeTerrestrialFlags: prepared.modeTerrestrialFlags,
+              roadDenseIndex: prepared.roadDenseIndex,
+              year: controls.year,
+              pointsPerCurve: curvePoints,
+            })
+          : {
+              activeTerrestrialArcCount: 0,
+              pointsPerCurve: curvePoints,
+              terrestrialArcCenterlineEcef: new Float32Array(0),
+              terrestrialArcModeDenseIndexes: new Uint32Array(0),
+            };
+        const terrColors =
+          terrGeom.activeTerrestrialArcCount > 0
+            ? packTerrestrialArcColors(
+                terrGeom.activeTerrestrialArcCount,
+                curvePoints,
+                terrGeom.terrestrialArcModeDenseIndexes,
+                prepared,
+                controls,
+              )
+            : new Float32Array(0);
+
+        const totalActive =
+          aerialGeom.activeCurveCount + terrGeom.activeTerrestrialArcCount;
+        const combinedCenterlines = new Float32Array(
+          totalActive * curvePoints * 4,
+        );
+        const combinedColors = new Float32Array(totalActive * curvePoints * 3);
+        const aerialFloats4 = aerialGeom.activeCurveCount * curvePoints * 4;
+        const aerialFloats3 = aerialGeom.activeCurveCount * curvePoints * 3;
+        if (aerialFloats4 > 0) {
+          combinedCenterlines.set(
+            aerialGeom.curveCenterlineEcef.subarray(0, aerialFloats4),
+            0,
+          );
+          combinedColors.set(aerialColors.subarray(0, aerialFloats3), 0);
+        }
+        if (terrGeom.activeTerrestrialArcCount > 0) {
+          combinedCenterlines.set(
+            terrGeom.terrestrialArcCenterlineEcef,
+            aerialFloats4,
+          );
+          combinedColors.set(terrColors, aerialFloats3);
+        }
+
+        const renderTopo = buildCurveTopology({
+          maxCurves: Math.max(1, totalActive),
           pointsPerCurve: curvePoints,
-          curveBaseControls: baseControls.curveBaseControls,
-          curveHeightByEdgeYear: curveHeights.curveHeightByEdgeYear,
-          bernsteinWeights: curveTopo.bernsteinWeights,
+          radialSegments: 4,
+          curveRenderMode: useRibbon ? "ribbon" : "polyline",
         });
+
         cachedCurvesEcef = {
-          activeCurveCount: geom.activeCurveCount,
+          activeCurveCount: totalActive,
           pointsPerCurve: curvePoints,
-          curveCenterlineEcef: geom.curveCenterlineEcef,
-          curveIndexBuffer: curveTopo.curveIndexBuffer,
+          curveCenterlineEcef: combinedCenterlines,
+          curveIndexBuffer: renderTopo.curveIndexBuffer,
           curveModeDenseIndexes: atlas.curveModeDenseIndexes,
         };
+        reusableCurveColors = combinedColors;
         cachedCurvesKey = curvesKey;
       }
       if (curvesDirty || !cachedCurvesProjected) {
-        const idxCount =
-          cachedCurvesEcef.activeCurveCount *
-          (cachedCurvesEcef.pointsPerCurve - 1) *
-          2;
-        cachedCurvesProjected = {
-          vertices: packUnprojectedCurves(
-            atlas.curveEdgeCount,
-            cachedCurvesEcef.activeCurveCount,
-            cachedCurvesEcef.pointsPerCurve,
+        const activeCount = cachedCurvesEcef.activeCurveCount;
+        const pts = cachedCurvesEcef.pointsPerCurve;
+        const segs = Math.max(0, pts - 1);
+        if (useRibbon) {
+          const ribbon = packRibbonFromCenterlines(
             cachedCurvesEcef.curveCenterlineEcef,
-          ),
-          indices: cachedCurvesEcef.curveIndexBuffer,
-          colors: packCurveColors(
-            atlas.curveEdgeCount,
-            cachedCurvesEcef.pointsPerCurve,
-            curveHeights.curveHeightByEdgeYear,
-            prepared.yearSpan.yearCount,
-            yearIndex,
-            cachedCurvesEcef.curveModeDenseIndexes,
-            prepared,
-            controls,
-          ),
-          drawIndexCount: idxCount,
-          gpuProjected: true,
-          isLineList: true,
-        };
+            reusableCurveColors ?? new Float32Array(activeCount * pts * 3),
+            activeCount,
+            pts,
+            controls.arcThickness * 4_000,
+          );
+          cachedCurvesProjected = {
+            vertices: ribbon.vertices,
+            indices: cachedCurvesEcef.curveIndexBuffer,
+            colors: ribbon.colors,
+            drawIndexCount: activeCount * segs * 6,
+            gpuProjected: true,
+            isLineList: false,
+          };
+        } else {
+          cachedCurvesProjected = {
+            vertices: packUnprojectedCurves(
+              Math.max(1, activeCount),
+              activeCount,
+              pts,
+              cachedCurvesEcef.curveCenterlineEcef,
+            ),
+            indices: cachedCurvesEcef.curveIndexBuffer,
+            colors:
+              reusableCurveColors ?? new Float32Array(activeCount * pts * 3),
+            drawIndexCount: activeCount * segs * 2,
+            gpuProjected: true,
+            isLineList: true,
+          };
+        }
       }
     }
 
@@ -1421,7 +1602,12 @@ export function createViewportRuntime(
           ? {
               activeCurveCount: cachedCurvesEcef.activeCurveCount,
               pointsPerCurve: cachedCurvesEcef.pointsPerCurve,
-              vertices: cachedCurvesProjected?.vertices ?? new Float32Array(0),
+              vertices: packUnprojectedCurves(
+                Math.max(1, cachedCurvesEcef.activeCurveCount),
+                cachedCurvesEcef.activeCurveCount,
+                cachedCurvesEcef.pointsPerCurve,
+                cachedCurvesEcef.curveCenterlineEcef,
+              ),
             }
           : null,
       });
@@ -1445,7 +1631,12 @@ export function createViewportRuntime(
           ? {
               activeCurveCount: cachedCurvesEcef.activeCurveCount,
               pointsPerCurve: cachedCurvesEcef.pointsPerCurve,
-              vertices: cachedCurvesProjected?.vertices ?? new Float32Array(0),
+              vertices: packUnprojectedCurves(
+                Math.max(1, cachedCurvesEcef.activeCurveCount),
+                cachedCurvesEcef.activeCurveCount,
+                cachedCurvesEcef.pointsPerCurve,
+                cachedCurvesEcef.curveCenterlineEcef,
+              ),
             }
           : null,
       });
