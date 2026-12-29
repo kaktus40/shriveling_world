@@ -74,6 +74,7 @@ export interface UiControlsState {
   readonly coneShapeMode: ConeShapeMode;
   readonly curveRenderMode: CurveRenderMode;
   readonly curveShape: CurveShapeMode;
+  readonly curvePointsPerCurve: number;
   readonly showTerrestrialArcs: boolean;
   readonly arcThickness: number;
   readonly curveColor: string;
@@ -241,7 +242,14 @@ export function clampUiControls(
     (((patch.lightAzimuthDeg ?? current.lightAzimuthDeg) % 360) + 360) % 360;
   const arcThickness = Math.max(
     1,
-    Math.min(10, Math.round(patch.arcThickness ?? current.arcThickness)),
+    Math.min(20, Math.round(patch.arcThickness ?? current.arcThickness)),
+  );
+  const curvePointsPerCurve = Math.max(
+    6,
+    Math.min(
+      64,
+      Math.round(patch.curvePointsPerCurve ?? current.curvePointsPerCurve),
+    ),
   );
 
   return {
@@ -257,6 +265,7 @@ export function clampUiControls(
     coneShapeMode: patch.coneShapeMode ?? current.coneShapeMode,
     curveRenderMode: patch.curveRenderMode ?? current.curveRenderMode,
     curveShape: patch.curveShape ?? current.curveShape,
+    curvePointsPerCurve,
     showTerrestrialArcs:
       patch.showTerrestrialArcs ?? current.showTerrestrialArcs,
     arcThickness,
@@ -308,6 +317,7 @@ export function createUiShellStore(
       coneShapeMode: "road-only",
       curveRenderMode: "polyline",
       curveShape: "smooth",
+      curvePointsPerCurve: 24,
       showTerrestrialArcs: true,
       arcThickness: 1,
       curveColor: "#1000ff",

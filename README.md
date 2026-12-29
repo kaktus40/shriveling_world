@@ -58,12 +58,12 @@ to GitHub Pages on pushes to `master` or `app-fluidity-rebuild`.
 
 - **Layout**: full-width top year slider, right-side transparent vertical
   projection-blend bar (`0%` top to `100%` bottom), and left-side
-  hover-expanding icon-tab drawer (`General`, `Cones, Arcs & Borders`, `Layers`,
+  hover-expanding icon-tab drawer (`General`, `Cones & Borders`, `Layers & Arcs`,
   `Cities`, `Export`).
 - **Angle Protractor (`src/ui/AngleProtractor.vue`)**: draggable, rotatable,
   and proportionally scalable cone-angle protractor with adjustable `α` slider
   and active transport-mode speed tooltip.
-- **Cones & Arcs**: selectable `coneShapeMode` (`Road-only` simple cones by default vs `Deformed` by faster terrestrial modes), editable `coneFacetCount` (`12..360`, default `180`), `showTerrestrialArcs` toggle with per-mode color pickers (depressed V-shaped broken arches), `arcThickness` (`1` default, solid cylinder tube for `> 1`), `cameraMode` (`Orthographic` default vs `Perspective`), and `countries` layer deselected by default.
+- **Cones & Arcs**: selectable `coneShapeMode` (`Road-only` simple cones by default vs `Deformed`), editable `coneFacetCount` (`12..360`, default `180`) with `cone-seam-stitch` 3D triple-junction stitching, `SMax`/`SRoad`/`SpeedRatio` summary in `Layers & Arcs`, `curvePointsPerCurve` (`6..64`, default `24`), `showTerrestrialArcs` with per-mode colors, `arcThickness` (`1..20`, `100 m` radius step, solid cylinder tubes with `facetCount / 3` radial segments + endpoint spheres for `> 1`), `cameraMode` (`Orthographic` default vs `Perspective`), and `countries` deselected by default.
 - **Validation & Export**: lenient CSV loading records annulled/repaired rows
   as warnings exportable as `<dataset>-validation-report.txt`, alongside
   `.glb` and `.zip` (OBJ) 3D scene export.

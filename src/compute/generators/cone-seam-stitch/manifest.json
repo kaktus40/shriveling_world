@@ -1,0 +1,62 @@
+{
+  "id": "cone-seam-stitch",
+  "version": "1.0.0",
+  "kind": "cpu",
+  "ownerModule": "src/compute/generators/cone-seam-stitch/index.ts",
+  "inputs": [
+    {
+      "name": "cityNedToEcef",
+      "type": "Float64Array",
+      "scope": "dataset",
+      "lifetime": "persistent",
+      "location": "shared",
+      "optional": false,
+      "publish": false
+    }
+  ],
+  "outputs": [
+    {
+      "name": "stitchedConePositionsEcef",
+      "type": "Float32Array",
+      "scope": "on-demand",
+      "lifetime": "persistent",
+      "location": "shared",
+      "optional": false,
+      "publish": true
+    },
+    {
+      "name": "stitchedConeIndexBuffer",
+      "type": "Uint32Array",
+      "scope": "on-demand",
+      "lifetime": "persistent",
+      "location": "shared",
+      "optional": false,
+      "publish": true
+    }
+  ],
+  "dependencies": ["static-city-matrices"],
+  "bindings": [],
+  "scopes": ["on-demand"],
+  "sizePolicy": {
+    "mode": "derived",
+    "owner": "orchestrator",
+    "maxElementsFormula": "C * (N + 1) + seamTransitions"
+  },
+  "numeric": {
+    "units": "ECEF meters",
+    "precision": "f32",
+    "tolerance": 1.0
+  },
+  "triggers": ["year", "coneRestrictionMode", "coneFacetCount", "kSelectedNeighbor"],
+  "validation": [
+    {
+      "kind": "finite",
+      "target": "stitchedConePositionsEcef",
+      "description": "All stitched vertices remain finite without triple-junction gaps"
+    },
+    {
+      "kind": "indexBounds",
+      "target": "stitchedConeIndexBuffer"
+    }
+  ]
+}

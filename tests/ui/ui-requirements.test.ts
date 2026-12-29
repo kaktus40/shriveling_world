@@ -230,6 +230,7 @@ describe("REQ-UI-004 extended controls", () => {
     expect(store.state.controls.year).toBe(2011);
     expect(store.state.controls.coneShapeMode).toBe("road-only");
     expect(store.state.controls.coneFacetCount).toBe(180);
+    expect(store.state.controls.curvePointsPerCurve).toBe(24);
     expect(store.state.controls.arcThickness).toBe(1);
     expect(store.state.controls.cameraMode).toBe("orthographic");
     expect(store.state.controls.showTerrestrialArcs).toBe(true);
@@ -239,6 +240,7 @@ describe("REQ-UI-004 extended controls", () => {
       year: 0,
       coneShapeMode: "deformed",
       coneFacetCount: 500,
+      curvePointsPerCurve: 100,
       cameraMode: "perspective",
       showTerrestrialArcs: false,
       arcThickness: 25,
@@ -250,9 +252,11 @@ describe("REQ-UI-004 extended controls", () => {
     expect(store.state.controls.year).toBe(1923);
     expect(store.state.controls.coneShapeMode).toBe("deformed");
     expect(store.state.controls.coneFacetCount).toBe(360);
+    expect(store.state.controls.curvePointsPerCurve).toBe(64);
+    expect(store.state.controls.arcThickness).toBe(20);
     expect(store.state.controls.cameraMode).toBe("perspective");
     expect(store.state.controls.showTerrestrialArcs).toBe(false);
-    expect(store.state.controls.arcThickness).toBe(10);
+    expect(store.state.controls.arcThickness).toBe(20);
     expect(store.state.controls.lightAmbient).toBe(0);
     expect(store.state.controls.lightIntensity).toBe(1.5);
     expect(store.state.controls.lightAzimuthDeg).toBe(315);

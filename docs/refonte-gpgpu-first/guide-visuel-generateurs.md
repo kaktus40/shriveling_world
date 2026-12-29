@@ -1,4 +1,4 @@
-# Visual Guide to All 24 Compute Generators
+# Visual Guide to All 25 Compute Generators
 
 > **Audience**: Developers with **zero prior knowledge** of the codebase, spherical geometry, or GPGPU.
 >
@@ -6,7 +6,7 @@
 
 ---
 
-## 1. Big Picture: How the 24 Generators Fit Together
+## 1. Big Picture: How the 25 Generators Fit Together
 
 Shriveling World visualizes **time-space deformation**: cities connected by fast transport (high-speed rail, motorways, airlines) appear closer in travel time than cities connected only by slow roads. Each city emits a **time-cone** downward into the Earth; faster directions have steeper/shallower slopes ($\alpha$), and cones are clipped when they hit neighbor cones or country borders. Non-terrestrial (air) links are drawn as **3D Bézier curves** above the surface.
 
@@ -37,6 +37,7 @@ flowchart LR
     CIE["cone-intersections-exhaustive (oracle)"]
     CTOP["cone-topology"]
     CG["cone-geometry"]
+    CSS["cone-seam-stitch"]
     CPR["cone-projection"]
   end
   subgraph Curves["5. Air & Terrestrial Network Curves"]

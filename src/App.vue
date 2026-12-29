@@ -54,8 +54,8 @@ const tsdocUrl = `${import.meta.env.BASE_URL ?? "/"}docs/index.html`;
 type TabId = "general" | "cones" | "layers" | "cities" | "export";
 const MENU_TABS: readonly { id: TabId; icon: string; label: string }[] = [
   { id: "general", icon: "⚙", label: "General" },
-  { id: "cones", icon: "🔺", label: "Cones, Arcs & Borders" },
-  { id: "layers", icon: "🎨", label: "Layers" },
+  { id: "cones", icon: "🔺", label: "Cones & Borders" },
+  { id: "layers", icon: "🎨", label: "Layers & Arcs" },
   { id: "cities", icon: "🔍", label: "Cities" },
   { id: "export", icon: "📦", label: "Export" },
 ];
@@ -752,33 +752,6 @@ onUnmounted(() => {
           <label class="sw-export-check">
             <input
               type="checkbox"
-              data-testid="angle-protractor-toggle"
-              v-model="showAngleProtractor"
-            />
-            Angle measurement tool
-          </label>
-        </section>
-
-        <section v-show="activeTab === 'layers'" class="sw-panel">
-          <h2>Layers</h2>
-          <div class="sw-layers">
-            <label v-for="(visible, key) in ui.controls.visibility" :key="key">
-              <input
-                type="checkbox"
-                :checked="visible"
-                @change="
-                  toggleLayer(
-                    key,
-                    ($event.target as HTMLInputElement).checked,
-                  )
-                "
-              />
-              {{ key }}
-            </label>
-          </div>
-          <label class="sw-export-check">
-            <input
-              type="checkbox"
               data-testid="cone-texture-toggle"
               :checked="ui.controls.useConeTexture"
               @change="
@@ -803,6 +776,48 @@ onUnmounted(() => {
               "
             />
           </label>
+          <label class="sw-export-check">
+            <input
+              type="checkbox"
+              data-testid="angle-protractor-toggle"
+              v-model="showAngleProtractor"
+            />
+            Angle measurement tool
+          </label>
+        </section>
+
+        <section v-show="activeTab === 'layers'" class="sw-panel">
+          <h2>Layers &amp; Arcs</h2>
+          <div class="sw-layers">
+            <label v-for="(visible, key) in ui.controls.visibility" :key="key">
+              <input
+                type="checkbox"
+                :checked="visible"
+                @change="
+                  toggleLayer(
+                    key,
+                    ($event.target as HTMLInputElement).checked,
+                  )
+                "
+              />
+              {{ key }}
+            </label>
+          </div>
+          <p
+            v-if="angleMetrics"
+            class="sw-modes-globals"
+            data-testid="layers-speed-summary"
+          >
+            <strong
+              >SMax: {{ Math.round(angleMetrics.vMaxKph) }} km/h · SRoad:
+              {{ Math.round(angleMetrics.vRoadKph) }} km/h · SpeedRatio:
+              {{
+                angleMetrics.vRoadKph > 0
+                  ? (angleMetrics.vMaxKph / angleMetrics.vRoadKph).toFixed(2)
+                  : "—"
+              }}</strong
+            >
+          </p>
           <label>
             Curve shape
             <select
@@ -819,6 +834,42 @@ onUnmounted(() => {
               <option value="broken">Broken (2-segment)</option>
             </select>
           </label>
+          <label v-if="ui.controls.curveShape === 'smooth'">
+            Bezier Anchor Points ({{ ui.controls.curvePointsPerCurve }})
+            <div style="display: flex; gap: 6px; align-items: center;">
+              <input
+                type="range"
+                data-testid="curve-points-slider"
+                min="6"
+                max="64"
+                step="2"
+                :value="ui.controls.curvePointsPerCurve"
+                @input="
+                  store.updateControls({
+                    curvePointsPerCurve: Number(
+                      ($event.target as HTMLInputElement).value,
+                    ),
+                  })
+                "
+              />
+              <input
+                type="number"
+                data-testid="curve-points-input"
+                min="6"
+                max="64"
+                step="1"
+                style="width: 54px;"
+                :value="ui.controls.curvePointsPerCurve"
+                @change="
+                  store.updateControls({
+                    curvePointsPerCurve: Number(
+                      ($event.target as HTMLInputElement).value,
+                    ),
+                  })
+                "
+              />
+            </div>
+          </label>
           <label class="sw-export-check">
             <input
               type="checkbox"
@@ -834,22 +885,45 @@ onUnmounted(() => {
             Terrestrial arcs (Train/HST/Highway)
           </label>
           <label>
-            Arc Thickness ({{ ui.controls.arcThickness }})
-            <input
-              type="range"
-              data-testid="arc-thickness-slider"
-              min="1"
-              max="10"
-              step="1"
-              :value="ui.controls.arcThickness"
-              @input="
-                store.updateControls({
-                  arcThickness: Number(
-                    ($event.target as HTMLInputElement).value,
-                  ),
-                })
-              "
-            />
+            Arc Thickness ({{ ui.controls.arcThickness }} ·
+            {{
+              ui.controls.arcThickness > 1
+                ? `${ui.controls.arcThickness * 100} m radius`
+                : "1 px"
+            }})
+            <div style="display: flex; gap: 6px; align-items: center;">
+              <input
+                type="range"
+                data-testid="arc-thickness-slider"
+                min="1"
+                max="20"
+                step="1"
+                :value="ui.controls.arcThickness"
+                @input="
+                  store.updateControls({
+                    arcThickness: Number(
+                      ($event.target as HTMLInputElement).value,
+                    ),
+                  })
+                "
+              />
+              <input
+                type="number"
+                data-testid="arc-thickness-input"
+                min="1"
+                max="20"
+                step="1"
+                style="width: 54px;"
+                :value="ui.controls.arcThickness"
+                @change="
+                  store.updateControls({
+                    arcThickness: Number(
+                      ($event.target as HTMLInputElement).value,
+                    ),
+                  })
+                "
+              />
+            </div>
           </label>
 
           <div
