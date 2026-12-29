@@ -286,6 +286,16 @@ export function exportSceneToGlb(input: SceneExportInput): Uint8Array {
     );
   }
 
+  if (input.saddles && input.saddles.vertices.length > 0) {
+    const pos = buildProjectedPositions(
+      input.saddles.vertices,
+      false,
+      input.projection,
+      input.zCoeff,
+    );
+    addPrimitiveMesh("saddles", pos, input.saddles.indices, null, 1, 4);
+  }
+
   if (input.curves && input.curves.activeCurveCount > 0) {
     const { shortIndices, longIndices } = splitCurveHaulIndices(input.curves);
     if (shortIndices.length > 0) {

@@ -10,6 +10,10 @@ import {
   groupCsvDiagnostics,
   VALID_CONE_SECTOR_COUNTS,
 } from "../../src/ui/shell-state.js";
+import {
+  computeTimeScaleTicks,
+  formatTimeScaleDuration,
+} from "../../src/ui/time-scale.js";
 import { createQueryController } from "../../src/workers/query-client.js";
 import { createQueryWorkerHandler } from "../../src/workers/query-worker.js";
 
@@ -230,6 +234,8 @@ describe("REQ-UI-004 extended controls", () => {
     expect(store.state.controls.year).toBe(2011);
     expect(store.state.controls.coneShapeMode).toBe("road-only");
     expect(store.state.controls.corridorProfileMode).toBe("smooth");
+    expect(store.state.controls.useSaddleTexture).toBe(true);
+    expect(store.state.controls.saddleWidthKm).toBe(80);
     expect(store.state.controls.coneFacetCount).toBe(180);
     expect(store.state.controls.curvePointsPerCurve).toBe(24);
     expect(store.state.controls.arcThickness).toBe(1);
@@ -239,28 +245,49 @@ describe("REQ-UI-004 extended controls", () => {
 
     store.updateControls({
       year: 0,
-      coneShapeMode: "deformed",
+      coneShapeMode: "fastest-terrestrial",
+      useSaddleTexture: false,
+      saddleColor: "#2563eb",
+      saddleWidthKm: 120,
       coneFacetCount: 500,
       curvePointsPerCurve: 100,
       cameraMode: "perspective",
       showTerrestrialArcs: false,
-      arcThickness: 25,
+      arcThickness: 75,
       lightAmbient: -1,
       lightIntensity: 5,
       lightAzimuthDeg: -45,
       modeColors: { 2: "#16a34a" },
+      modeCurveShapes: { 3: "invisible", 31: "broken" },
     });
     expect(store.state.controls.year).toBe(1923);
-    expect(store.state.controls.coneShapeMode).toBe("deformed");
+    expect(store.state.controls.coneShapeMode).toBe("fastest-terrestrial");
+    expect(store.state.controls.useSaddleTexture).toBe(false);
+    expect(store.state.controls.saddleColor).toBe("#2563eb");
+    expect(store.state.controls.saddleWidthKm).toBe(120);
     expect(store.state.controls.coneFacetCount).toBe(360);
     expect(store.state.controls.curvePointsPerCurve).toBe(64);
-    expect(store.state.controls.arcThickness).toBe(20);
+    expect(store.state.controls.arcThickness).toBe(50);
     expect(store.state.controls.cameraMode).toBe("perspective");
     expect(store.state.controls.showTerrestrialArcs).toBe(false);
-    expect(store.state.controls.arcThickness).toBe(20);
     expect(store.state.controls.lightAmbient).toBe(0);
     expect(store.state.controls.lightIntensity).toBe(1.5);
     expect(store.state.controls.lightAzimuthDeg).toBe(315);
     expect(store.state.controls.modeColors[2]).toBe("#16a34a");
+    expect(store.state.controls.modeCurveShapes[3]).toBe("invisible");
+    expect(store.state.controls.modeCurveShapes[31]).toBe("broken");
+  });
+
+  it("computes zoom-reactive time-space scale graduations in hours and minutes", () => {
+    expect(formatTimeScaleDuration(0)).toBe("0");
+    expect(formatTimeScaleDuration(30)).toBe("30 min");
+    expect(formatTimeScaleDuration(90)).toBe("1h30");
+    expect(formatTimeScaleDuration(120)).toBe("2 h");
+
+    const zoomedOut = computeTimeScaleTicks(15_000, 460);
+    const zoomedIn = computeTimeScaleTicks(1_500, 460);
+    expect(zoomedOut.totalMinutes).toBeGreaterThan(zoomedIn.totalMinutes);
+    expect(zoomedOut.ticks.length).toBe(5);
+    expect(zoomedOut.ticks[0].label).toBe("0");
   });
 });

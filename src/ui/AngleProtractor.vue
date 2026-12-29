@@ -24,7 +24,6 @@ const activeAlphaDeg = computed(
   () => customAlphaDeg.value ?? datasetAlphaDeg.value,
 );
 const activeAlphaRad = computed(() => (activeAlphaDeg.value * Math.PI) / 180);
-const openingDeg = computed(() => Math.max(0, 2 * (90 - activeAlphaDeg.value)));
 const speedRatio = computed(() => {
   const cosA = Math.cos(activeAlphaRad.value);
   return cosA > 1e-6 ? 1 / cosA : 1;
@@ -44,7 +43,6 @@ const geometry = computed(() => {
 const tooltipText = computed(() => {
   const lines = [
     `Slope (α): ${activeAlphaDeg.value.toFixed(1)}°${customAlphaDeg.value !== null ? ` (dataset: ${datasetAlphaDeg.value.toFixed(1)}°)` : ""}`,
-    `Opening 2(90°−α): ${openingDeg.value.toFixed(1)}°`,
     `Speed ratio: ${speedRatio.value.toFixed(2)} × road speed`,
     `Rotation: ${Math.round(rotationDeg.value)}°`,
     ...props.metrics.modeSpeeds
@@ -186,8 +184,7 @@ function resetAll(): void {
     </svg>
 
     <div class="sw-protractor-readout">
-      α {{ activeAlphaDeg.toFixed(1) }}° · {{ openingDeg.toFixed(1) }}°
-      ({{ speedRatio.toFixed(1) }}×)
+      α {{ activeAlphaDeg.toFixed(1) }}° ({{ speedRatio.toFixed(2) }}×)
     </div>
 
     <div class="sw-protractor-controls" @pointerdown.stop>

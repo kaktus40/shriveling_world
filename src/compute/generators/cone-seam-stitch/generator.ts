@@ -7,7 +7,7 @@
  */
 
 import type { ConeRestrictionMode } from "../../../contracts/index.js";
-import { sampleTpaysAtN } from "../border-raycast-tpays/generator.js";
+import { sampleTpaysContinuous } from "../border-raycast-tpays/generator.js";
 import { mollerTrumboreIntersect } from "../cone-intersections-exhaustive/generator.js";
 import { EARTH_RADIUS_METERS } from "../static-city-matrices/generator.js";
 
@@ -81,9 +81,7 @@ function evalRayWinner(
     input.coneRestrictionMode === "countries-only" ||
     input.coneRestrictionMode === "countries-and-cones";
   if (useBorder) {
-    const rFloat = ((theta % TWO_PI) + TWO_PI) % TWO_PI;
-    const rIdx = Math.floor((rFloat * N) / TWO_PI) % N;
-    const tPays = sampleTpaysAtN(input.tPaysRadians, cityIndex, rIdx, N);
+    const tPays = sampleTpaysContinuous(input.tPaysRadians, cityIndex, theta);
     if (Number.isFinite(tPays) && tPays < HALF_PI + alpha) {
       const vi = (R * Math.sin(tPays)) / Math.cos(tPays - alpha);
       if (vi < bestT) {
@@ -221,8 +219,9 @@ export function computeConeSeamStitch(
 
       if (
         skipStitch ||
-        rayTargets[r] === rayTargets[rNext] ||
-        (rayTargets[r] === -1 && rayTargets[rNext] === -1)
+        rayTargets[r] < 0 ||
+        rayTargets[rNext] < 0 ||
+        rayTargets[r] === rayTargets[rNext]
       ) {
         indices.push(vApex, v0, v1);
         continue;

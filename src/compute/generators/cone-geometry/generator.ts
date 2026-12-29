@@ -6,7 +6,7 @@
  */
 
 import type { ConeRestrictionMode } from "../../../contracts/index.js";
-import { sampleTpaysAtN } from "../border-raycast-tpays/generator.js";
+import { sampleTpaysContinuous } from "../border-raycast-tpays/generator.js";
 import { EARTH_RADIUS_METERS } from "../static-city-matrices/generator.js";
 
 /** Input payload for `computeConeGeometry`. */
@@ -65,7 +65,11 @@ export function computeConeGeometry(
       const uz = dz / tRaw;
 
       const alpha = input.coneAlphaByRay[rayIdx];
-      const tPays = sampleTpaysAtN(input.tPaysRadians, c, r, N);
+      const tPays = sampleTpaysContinuous(
+        input.tPaysRadians,
+        c,
+        (r * TWO_PI) / N,
+      );
       const vi =
         Number.isFinite(tPays) && tPays < HALF_PI + alpha
           ? (R * Math.sin(tPays)) / Math.cos(tPays - alpha)

@@ -26,6 +26,10 @@ export interface SceneExportInput {
     readonly indices: Uint32Array;
     readonly uvs: Float32Array;
   } | null;
+  readonly saddles?: {
+    readonly vertices: Float32Array;
+    readonly indices: Uint32Array;
+  } | null;
   readonly curves?: {
     readonly activeCurveCount: number;
     readonly pointsPerCurve: number;

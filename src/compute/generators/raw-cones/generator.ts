@@ -22,7 +22,7 @@ export interface RawConesInput {
   readonly coneLengthMeters: number;
   readonly attenuationRadians: number;
   readonly azimuthSampleCount: number;
-  readonly coneShapeMode?: "deformed" | "road-only";
+  readonly coneShapeMode?: "deformed" | "road-only" | "fastest-terrestrial";
 }
 
 /** Output of `computeRawCones`. */
@@ -60,6 +60,30 @@ export function computeRawCones(input: RawConesInput): RawConesResult {
     const rangeCount = input.edgeRangesByCity[c * 2 + 1] ?? 0;
     const matBase = c * 16;
 
+    let cityFastestAlpha = roadAlpha;
+    let cityFastestMode = 255;
+    if (input.coneShapeMode === "fastest-terrestrial") {
+      for (let k = 0; k < rangeCount; k += 1) {
+        const idx = rangeOffset + k;
+        if (
+          input.year < input.terrestrialYearBegin[idx] ||
+          input.year > input.terrestrialYearEnd[idx]
+        ) {
+          continue;
+        }
+        const mIdx = input.terrestrialModeDenseIndexes[idx];
+        const edgeAlpha = input.modeAlpha[modeRowOffset + mIdx];
+        if (
+          edgeAlpha !== undefined &&
+          edgeAlpha >= 0 &&
+          edgeAlpha < cityFastestAlpha
+        ) {
+          cityFastestAlpha = edgeAlpha;
+          cityFastestMode = mIdx;
+        }
+      }
+    }
+
     for (let r = 0; r < N; r += 1) {
       const theta = (r * TWO_PI) / N;
 
@@ -70,7 +94,10 @@ export function computeRawCones(input: RawConesInput): RawConesResult {
       let alphaSup = roadAlpha;
       let modeSup = 255;
 
-      if (input.coneShapeMode !== "road-only") {
+      if (
+        input.coneShapeMode === undefined ||
+        input.coneShapeMode === "deformed"
+      ) {
         for (let k = 0; k < rangeCount; k += 1) {
           const idx = rangeOffset + k;
           if (
@@ -127,6 +154,10 @@ export function computeRawCones(input: RawConesInput): RawConesResult {
         const tau = span <= 1e-12 ? 0 : distInf / span;
         alpha = alphaInf + smoothstep01(tau) * (alphaSup - alphaInf);
         dominantMode = tau <= 0.5 ? modeInf : modeSup;
+      }
+      if (input.coneShapeMode === "fastest-terrestrial") {
+        alpha = cityFastestAlpha;
+        dominantMode = cityFastestMode;
       }
 
       const cosA = Math.cos(alpha);

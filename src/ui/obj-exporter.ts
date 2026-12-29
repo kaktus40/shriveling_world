@@ -204,6 +204,21 @@ export function exportSceneToZip(input: ObjExportInput): Uint8Array {
     files.push({ name: "sceneCones.obj", content: "o cones\n" });
   }
 
+  if (input.saddles && input.saddles.vertices.length > 0) {
+    files.push({
+      name: "sceneSaddles.obj",
+      content: buildMeshObj(
+        "saddles",
+        input.saddles.vertices,
+        input.saddles.indices,
+        new Float32Array(0),
+        false,
+        input.projection,
+        input.zCoeff,
+      ),
+    });
+  }
+
   if (
     input.includeCountries &&
     input.countries &&

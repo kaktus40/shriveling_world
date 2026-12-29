@@ -66,6 +66,21 @@ describe("REQ-GEN-027: terrestrial-corridor-surface", () => {
         expect(res.indexBuffer[i]).toBeLessThan(res.vertexCount);
       }
       expect(res.modeIndexByVertex[0]).toBe(1);
+
+      // Outer skirt vertices at city node s=0 must tuck below EARTH_RADIUS_METERS (no gap above cone)
+      const cols = 6 * 2 + 1;
+      const rEdge = Math.hypot(
+        res.positionsEcef[0],
+        res.positionsEcef[1],
+        res.positionsEcef[2],
+      );
+      const rRightEdge = Math.hypot(
+        res.positionsEcef[(cols - 1) * 3 + 0],
+        res.positionsEcef[(cols - 1) * 3 + 1],
+        res.positionsEcef[(cols - 1) * 3 + 2],
+      );
+      expect(rEdge).toBeLessThan(EARTH_RADIUS_METERS);
+      expect(rRightEdge).toBeLessThan(EARTH_RADIUS_METERS);
     }
   });
 });

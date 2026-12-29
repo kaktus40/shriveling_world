@@ -52,8 +52,11 @@ export interface LayerVisibilityState {
   readonly labels: boolean;
 }
 
-/** Curve display shape (`smooth` = 24-pt Bezier, `broken` = 3-pt 2-segment). */
+/** Curve display shape (`smooth` = Bezier, `broken` = 2-segment). */
 export type CurveShapeMode = "smooth" | "broken";
+
+/** Per-mode curve display shape, including `invisible`. */
+export type ModeCurveShape = "smooth" | "broken" | "invisible";
 
 /** Camera projection mode (`orthographic` by default, or `perspective`). */
 export type CameraMode = "orthographic" | "perspective";
@@ -62,7 +65,7 @@ export type CameraMode = "orthographic" | "perspective";
 export type CorridorProfileMode = "ogive" | "smooth" | "angular" | "far-cone";
 
 /** Cone geometry mode (`deformed` = shaped by fast terrestrial corridors, `road-only` = simple circular cones). */
-export type ConeShapeMode = "deformed" | "road-only";
+export type ConeShapeMode = "deformed" | "road-only" | "fastest-terrestrial";
 
 /** Bounded model and scene controls (`REQ-UI-004`). */
 export interface UiControlsState {
@@ -84,7 +87,11 @@ export interface UiControlsState {
   readonly curveColor: string;
   readonly useConeTexture: boolean;
   readonly coneColor: string;
+  readonly useSaddleTexture: boolean;
+  readonly saddleColor: string;
+  readonly saddleWidthKm: number;
   readonly modeColors: Readonly<Record<number, string>>;
+  readonly modeCurveShapes: Readonly<Record<number, ModeCurveShape>>;
   readonly cameraMode: CameraMode;
   readonly autoFitScreen: boolean;
   readonly lightAmbient: number;
@@ -244,9 +251,13 @@ export function clampUiControls(
   );
   const lightAzimuthDeg =
     (((patch.lightAzimuthDeg ?? current.lightAzimuthDeg) % 360) + 360) % 360;
+  const saddleWidthKm = Math.max(
+    20,
+    Math.min(250, Math.round(patch.saddleWidthKm ?? current.saddleWidthKm)),
+  );
   const arcThickness = Math.max(
     1,
-    Math.min(20, Math.round(patch.arcThickness ?? current.arcThickness)),
+    Math.min(50, Math.round(patch.arcThickness ?? current.arcThickness)),
   );
   const curvePointsPerCurve = Math.max(
     6,
@@ -278,7 +289,11 @@ export function clampUiControls(
     curveColor: patch.curveColor ?? current.curveColor,
     useConeTexture: patch.useConeTexture ?? current.useConeTexture,
     coneColor: patch.coneColor ?? current.coneColor,
+    useSaddleTexture: patch.useSaddleTexture ?? current.useSaddleTexture,
+    saddleColor: patch.saddleColor ?? current.saddleColor,
+    saddleWidthKm,
     modeColors: patch.modeColors ?? current.modeColors,
+    modeCurveShapes: patch.modeCurveShapes ?? current.modeCurveShapes,
     cameraMode: patch.cameraMode ?? current.cameraMode,
     autoFitScreen: patch.autoFitScreen ?? current.autoFitScreen,
     lightAmbient,
@@ -330,7 +345,11 @@ export function createUiShellStore(
       curveColor: "#1000ff",
       useConeTexture: true,
       coneColor: "#ebdede",
+      useSaddleTexture: true,
+      saddleColor: "#16a34a",
+      saddleWidthKm: 80,
       modeColors: {},
+      modeCurveShapes: {},
       cameraMode: "orthographic",
       autoFitScreen: true,
       lightAmbient: 0.45,

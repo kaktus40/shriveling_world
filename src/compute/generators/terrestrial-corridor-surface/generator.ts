@@ -142,7 +142,11 @@ export function computeTerrestrialCorridorSurface(
         const rCone = Math.min(rArc, R - coneDepth);
 
         const f = evalProfileBlend(uAbs, input.profileMode);
-        const rSample = rArc - f * (rArc - rCone);
+        let rSample = rArc - f * (rArc - rCone);
+        // Ensure saddle outer skirts and node ends tuck slightly beneath the cone surface (zero gap)
+        if (uAbs >= 1 - 1e-6) {
+          rSample = Math.min(rSample, rCone - Math.max(2_500, rCone * 0.0015));
+        }
 
         const ang = latOffset / R;
         const dx = ux + sx * ang;

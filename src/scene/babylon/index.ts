@@ -89,6 +89,8 @@ export function createBabylonSceneAdapter(
   let coneTexture: Texture | null = null;
   let useConeTexture = true;
   let coneColorHex = "#ebdede";
+  let useSaddleTexture = true;
+  let saddleColorHex = "#16a34a";
   let curveColorHex = "#1000ff";
   let lightAmbient = 0.45;
   let lightIntensity = 0.75;
@@ -106,6 +108,7 @@ export function createBabylonSceneAdapter(
   ): Texture | null {
     if (group === "countries") return earthTexture;
     if (group === "cones") return useConeTexture ? coneTexture : null;
+    if (group === "corridors") return useSaddleTexture ? coneTexture : null;
     return null;
   }
 
@@ -348,6 +351,22 @@ export function createBabylonSceneAdapter(
           useConeTexture ? coneTexture : null,
         );
         mat.setColor3("u_color", Color3.FromHexString(coneColorHex));
+      }
+    },
+
+    setSaddleAppearance(options: {
+      useTexture: boolean;
+      colorHex: string;
+    }): void {
+      useSaddleTexture = options.useTexture;
+      saddleColorHex = options.colorHex;
+      const mat = managedMaterials.get(MESH_NAMES.corridors);
+      if (mat) {
+        setBabylonProjectionShaderTexture(
+          mat,
+          useSaddleTexture ? coneTexture : null,
+        );
+        mat.setColor3("u_color", Color3.FromHexString(saddleColorHex));
       }
     },
 

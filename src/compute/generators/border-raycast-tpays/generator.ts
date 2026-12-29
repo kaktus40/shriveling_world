@@ -152,3 +152,27 @@ export function sampleTpaysAtN(
   const degIndex = Math.floor(rayIndex * stride) % TPAYS_AZIMUTH_SAMPLE_COUNT;
   return tPaysRadians[cityIndex * TPAYS_AZIMUTH_SAMPLE_COUNT + degIndex];
 }
+
+/**
+ * Continuously interpolates `tPaysRadians` at an arbitrary azimuth `thetaRadians`
+ * to avoid 1-degree quantization steps ("crans") on outer border cones.
+ */
+export function sampleTpaysContinuous(
+  tPaysRadians: Float32Array,
+  cityIndex: number,
+  thetaRadians: number,
+): number {
+  const twoPi = Math.PI * 2;
+  const norm = ((thetaRadians % twoPi) + twoPi) % twoPi;
+  const fIdx = (norm / twoPi) * TPAYS_AZIMUTH_SAMPLE_COUNT;
+  const i0 = Math.floor(fIdx) % TPAYS_AZIMUTH_SAMPLE_COUNT;
+  const i1 = (i0 + 1) % TPAYS_AZIMUTH_SAMPLE_COUNT;
+  const frac = fIdx - Math.floor(fIdx);
+  const base = cityIndex * TPAYS_AZIMUTH_SAMPLE_COUNT;
+  const v0 = tPaysRadians[base + i0];
+  const v1 = tPaysRadians[base + i1];
+  if (!Number.isFinite(v0) || !Number.isFinite(v1)) {
+    return Number.isFinite(v0) ? v0 : v1;
+  }
+  return v0 + (v1 - v0) * frac;
+}

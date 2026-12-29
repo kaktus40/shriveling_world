@@ -45,6 +45,8 @@ export function createThreeSceneAdapter(scene: THREE.Scene): SceneAdapter {
   let coneTexture: THREE.Texture | null = null;
   let useConeTexture = true;
   let coneColorHex = "#ebdede";
+  let useSaddleTexture = true;
+  let saddleColorHex = "#16a34a";
   let curveColorHex = "#1000ff";
   let lightAmbient = 0.45;
   let lightIntensity = 0.75;
@@ -61,6 +63,7 @@ export function createThreeSceneAdapter(scene: THREE.Scene): SceneAdapter {
   ): THREE.Texture | null {
     if (group === "countries") return earthTexture;
     if (group === "cones") return useConeTexture ? coneTexture : null;
+    if (group === "corridors") return useSaddleTexture ? coneTexture : null;
     return null;
   }
 
@@ -391,6 +394,32 @@ export function createThreeSceneAdapter(scene: THREE.Scene): SceneAdapter {
           useConeTexture ? coneTexture : null,
         );
         const c = new THREE.Color(coneColorHex);
+        if (obj.material.uniforms.u_color) {
+          (obj.material.uniforms.u_color.value as THREE.Vector3).set(
+            c.r,
+            c.g,
+            c.b,
+          );
+        }
+      }
+    },
+
+    setSaddleAppearance(options: {
+      useTexture: boolean;
+      colorHex: string;
+    }): void {
+      useSaddleTexture = options.useTexture;
+      saddleColorHex = options.colorHex;
+      const obj = managedObjects.get(MESH_NAMES.corridors);
+      if (
+        obj instanceof THREE.Mesh &&
+        obj.material instanceof THREE.ShaderMaterial
+      ) {
+        setProjectionShaderTexture(
+          obj.material,
+          useSaddleTexture ? coneTexture : null,
+        );
+        const c = new THREE.Color(saddleColorHex);
         if (obj.material.uniforms.u_color) {
           (obj.material.uniforms.u_color.value as THREE.Vector3).set(
             c.r,

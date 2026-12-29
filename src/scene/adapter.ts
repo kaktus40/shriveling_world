@@ -65,6 +65,10 @@ export interface SceneAdapter {
   applyPublishedOutputs(payload: PublishedScenePayload): SceneApplySummary;
   setProjection?(projection: ProjectionConfig, zCoeff?: number): void;
   setConeAppearance?(options: { useTexture: boolean; colorHex: string }): void;
+  setSaddleAppearance?(options: {
+    useTexture: boolean;
+    colorHex: string;
+  }): void;
   setCurveAppearance?(options: { colorHex: string }): void;
   setLighting?(options: {
     ambient: number;

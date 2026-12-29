@@ -5,14 +5,13 @@
  * for fluid year & projection-blend sliders (`L20-SCENE-ADAPTERS`, `L21-UI-SHELL`).
  */
 
-import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera.js";
-import { Camera } from "@babylonjs/core/Cameras/camera.js";
-import { Engine as BabylonEngine } from "@babylonjs/core/Engines/engine.js";
-import { Color4 } from "@babylonjs/core/Maths/math.color.js";
-import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector.js";
-import { Scene as BabylonScene } from "@babylonjs/core/scene.js";
-import * as THREE from "three";
-import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import type { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera.js";
+import type { Camera } from "@babylonjs/core/Cameras/camera.js";
+import type { Engine as BabylonEngine } from "@babylonjs/core/Engines/engine.js";
+import type { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector.js";
+import type { Scene as BabylonScene } from "@babylonjs/core/scene.js";
+import type * as THREE from "three";
+import type { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { computeBorderRaycastTpays } from "../compute/generators/border-raycast-tpays/generator.js";
 import { computeConeGeometry } from "../compute/generators/cone-geometry/generator.js";
 import { computeConeLengthAndKnnBase } from "../compute/generators/cone-length-knn-base/generator.js";
@@ -53,8 +52,6 @@ import {
   tessellateContours,
 } from "../geometry/spherical.js";
 import { ecefToSceneCoords, type SceneAdapter } from "../scene/adapter.js";
-import { createBabylonSceneAdapter } from "../scene/babylon/index.js";
-import { createThreeSceneAdapter } from "../scene/three/index.js";
 import { exportSceneToGlb } from "./glb-exporter.js";
 import { createGpuO7Runner } from "./gpu-o7-runner.js";
 import { exportSceneToZip } from "./obj-exporter.js";
@@ -201,6 +198,7 @@ export interface ViewportRuntime {
     geojson: unknown | null,
   ): ViewportDatasetMetrics;
   getYearAngleMetrics(year: number): YearAngleMetrics | null;
+  getMetersPerPixel(): number;
   renderControls(controls: UiControlsState): void;
   focusCity(cityCode: number): void;
   exportModelObj(options?: { includeCountries?: boolean }): Uint8Array | null;
@@ -227,11 +225,16 @@ export function createViewportRuntime(
   let threeCamera: THREE.PerspectiveCamera | THREE.OrthographicCamera | null =
     null;
   let threeControls: OrbitControls | null = null;
+  let threeNs: typeof THREE | null = null;
   let activeCameraMode: CameraMode = "orthographic";
 
   let babylonEngine: BabylonEngine | null = null;
   let babylonScene: BabylonScene | null = null;
   let babylonCamera: ArcRotateCamera | null = null;
+  let babylonCameraConst: typeof Camera | null = null;
+  let babylonVector3: typeof Vector3 | null = null;
+  let babylonMatrix: typeof Matrix | null = null;
+  let rendererReady: Promise<void> = Promise.resolve();
 
   let adapter: SceneAdapter | null = null;
   let rafId = 0;
@@ -317,7 +320,7 @@ export function createViewportRuntime(
 
   let labelCanvas: HTMLCanvasElement | null = null;
   let labelCtx: CanvasRenderingContext2D | null = null;
-  const tmpThreeVec = new THREE.Vector3();
+  let tmpThreeVec: THREE.Vector3 | null = null;
 
   function ensureLabelOverlay(): CanvasRenderingContext2D | null {
     if (labelCtx) return labelCtx;
@@ -399,15 +402,21 @@ export function createViewportRuntime(
 
       let screenX = 0;
       let screenY = 0;
-      if (activeKind === "three" && threeCamera) {
+      if (activeKind === "three" && threeCamera && threeNs) {
+        if (!tmpThreeVec) tmpThreeVec = new threeNs.Vector3();
         tmpThreeVec.set(sx, sy, sz).project(threeCamera);
         if (tmpThreeVec.z < -1 || tmpThreeVec.z > 1) continue;
         screenX = (tmpThreeVec.x * 0.5 + 0.5) * width;
         screenY = (-tmpThreeVec.y * 0.5 + 0.5) * height;
-      } else if (babylonTransform && babylonViewport) {
-        const proj = Vector3.Project(
-          new Vector3(sx, sy, sz),
-          Matrix.Identity(),
+      } else if (
+        babylonTransform &&
+        babylonViewport &&
+        babylonVector3 &&
+        babylonMatrix
+      ) {
+        const proj = babylonVector3.Project(
+          new babylonVector3(sx, sy, sz),
+          babylonMatrix.Identity(),
           babylonTransform,
           babylonViewport,
         );
@@ -507,7 +516,7 @@ export function createViewportRuntime(
           targetCam.position.copy(threeCamera.position);
           targetCam.up.copy(threeCamera.up);
         }
-        if (targetCam instanceof THREE.OrthographicCamera) {
+        if (threeNs && targetCam instanceof threeNs.OrthographicCamera) {
           const { width, height } = syncCanvasSize();
           const aspect = width / Math.max(1, height);
           const dist = Math.max(
@@ -524,19 +533,19 @@ export function createViewportRuntime(
           targetCam.updateProjectionMatrix();
         } else {
           const { width, height } = syncCanvasSize();
-          targetCam.aspect = width / Math.max(1, height);
-          targetCam.updateProjectionMatrix();
+          threePerspectiveCamera.aspect = width / Math.max(1, height);
+          threePerspectiveCamera.updateProjectionMatrix();
         }
         threeCamera = targetCam;
         threeControls.object = targetCam;
         threeControls.update();
       }
     }
-    if (babylonCamera) {
+    if (babylonCamera && babylonCameraConst) {
       babylonCamera.mode =
         mode === "orthographic"
-          ? Camera.ORTHOGRAPHIC_CAMERA
-          : Camera.PERSPECTIVE_CAMERA;
+          ? babylonCameraConst.ORTHOGRAPHIC_CAMERA
+          : babylonCameraConst.PERSPECTIVE_CAMERA;
     }
   }
 
@@ -553,7 +562,7 @@ export function createViewportRuntime(
     return { width, height };
   }
 
-  function ensureBackend(kind: SceneRendererKind): void {
+  async function ensureBackend(kind: SceneRendererKind): Promise<void> {
     if (adapter && activeKind === kind) return;
     disposeBackend();
     activeKind = kind;
@@ -565,12 +574,20 @@ export function createViewportRuntime(
     };
 
     if (kind === "three") {
-      threeRenderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+      const [THREEMod, { OrbitControls }, { createThreeSceneAdapter }] =
+        await Promise.all([
+          import("three"),
+          import("three/examples/jsm/controls/OrbitControls.js"),
+          import("../scene/three/index.js"),
+        ]);
+      if (activeKind !== "three") return;
+      threeNs = THREEMod;
+      threeRenderer = new THREEMod.WebGLRenderer({ canvas, antialias: true });
       threeRenderer.setSize(width, height, false);
-      threeScene = new THREE.Scene();
-      threeScene.background = new THREE.Color(0xffffff);
+      threeScene = new THREEMod.Scene();
+      threeScene.background = new THREEMod.Color(0xffffff);
       const aspect = width / Math.max(1, height);
-      threePerspectiveCamera = new THREE.PerspectiveCamera(
+      threePerspectiveCamera = new THREEMod.PerspectiveCamera(
         45,
         aspect,
         100,
@@ -579,7 +596,7 @@ export function createViewportRuntime(
       threePerspectiveCamera.position.set(0, 0, EARTH_RADIUS_METERS * 2.5);
       const initHalfH =
         EARTH_RADIUS_METERS * 2.5 * Math.tan((45 * Math.PI) / 360);
-      threeOrthoCamera = new THREE.OrthographicCamera(
+      threeOrthoCamera = new THREEMod.OrthographicCamera(
         -initHalfH * aspect,
         initHalfH * aspect,
         initHalfH,
@@ -608,12 +625,12 @@ export function createViewportRuntime(
         ) {
           threeRenderer.setSize(sz.width, sz.height, false);
           const nextAspect = sz.width / Math.max(1, sz.height);
-          if (threeCamera instanceof THREE.PerspectiveCamera) {
+          if (threeNs && threeCamera instanceof threeNs.PerspectiveCamera) {
             threeCamera.aspect = nextAspect;
-          } else {
-            const halfH = Math.abs(threeCamera.top) || EARTH_RADIUS_METERS;
-            threeCamera.left = -halfH * nextAspect;
-            threeCamera.right = halfH * nextAspect;
+          } else if (threeOrthoCamera) {
+            const halfH = Math.abs(threeOrthoCamera.top) || EARTH_RADIUS_METERS;
+            threeOrthoCamera.left = -halfH * nextAspect;
+            threeOrthoCamera.right = halfH * nextAspect;
           }
           threeCamera.updateProjectionMatrix();
         }
@@ -626,6 +643,27 @@ export function createViewportRuntime(
       return;
     }
 
+    const [
+      { ArcRotateCamera },
+      { Camera },
+      { Engine: BabylonEngine },
+      { Color4 },
+      { Matrix, Vector3 },
+      { Scene: BabylonScene },
+      { createBabylonSceneAdapter },
+    ] = await Promise.all([
+      import("@babylonjs/core/Cameras/arcRotateCamera.js"),
+      import("@babylonjs/core/Cameras/camera.js"),
+      import("@babylonjs/core/Engines/engine.js"),
+      import("@babylonjs/core/Maths/math.color.js"),
+      import("@babylonjs/core/Maths/math.vector.js"),
+      import("@babylonjs/core/scene.js"),
+      import("../scene/babylon/index.js"),
+    ]);
+    if (activeKind !== "babylon") return;
+    babylonCameraConst = Camera;
+    babylonVector3 = Vector3;
+    babylonMatrix = Matrix;
     babylonEngine = new BabylonEngine(canvas, true);
     babylonScene = new BabylonScene(babylonEngine);
     babylonScene.useRightHandedSystem = true;
@@ -653,7 +691,11 @@ export function createViewportRuntime(
     adapter.resetScene(sceneTextures);
 
     babylonEngine.runRenderLoop(() => {
-      if (babylonCamera && babylonCamera.mode === Camera.ORTHOGRAPHIC_CAMERA) {
+      if (
+        babylonCamera &&
+        babylonCameraConst &&
+        babylonCamera.mode === babylonCameraConst.ORTHOGRAPHIC_CAMERA
+      ) {
         const { width, height } = syncCanvasSize();
         const aspect = width / Math.max(1, height);
         const halfH =
@@ -737,8 +779,8 @@ export function createViewportRuntime(
         );
       }
       threeControls.update();
-    } else if (babylonCamera) {
-      babylonCamera.setTarget(new Vector3(tx, ty, tz));
+    } else if (babylonCamera && babylonVector3) {
+      babylonCamera.setTarget(new babylonVector3(tx, ty, tz));
       if (isProjected) {
         babylonCamera.alpha = -Math.PI / 2;
         babylonCamera.beta = 0.05;
@@ -827,7 +869,7 @@ export function createViewportRuntime(
             cz + (cz / len) * dist,
           );
         }
-        if (threeCamera instanceof THREE.OrthographicCamera) {
+        if (threeNs && threeCamera instanceof threeNs.OrthographicCamera) {
           const { width, height } = syncCanvasSize();
           const aspect = width / Math.max(1, height);
           const halfH = dist * Math.tan(halfFov);
@@ -841,8 +883,8 @@ export function createViewportRuntime(
         }
       }
       threeControls.update();
-    } else if (babylonCamera) {
-      babylonCamera.setTarget(new Vector3(cx, cy, cz));
+    } else if (babylonCamera && babylonVector3) {
+      babylonCamera.setTarget(new babylonVector3(cx, cy, cz));
       if (fitDistance) {
         if (!preserveOrientation && isProjected) {
           babylonCamera.alpha = -Math.PI / 2;
@@ -943,6 +985,96 @@ export function createViewportRuntime(
       ((num >> 8) & 0xff) / 255,
       (num & 0xff) / 255,
     ];
+  }
+
+  function resolveModeCurveShape(
+    prepared: PreparedDataset,
+    modeDenseIndex: number,
+    controls: UiControlsState,
+  ): "smooth" | "broken" | "invisible" {
+    const mIdx =
+      modeDenseIndex === 255 ? prepared.roadDenseIndex : modeDenseIndex;
+    const code = prepared.modeCodes[mIdx] ?? 7;
+    return controls.modeCurveShapes[code] ?? controls.curveShape;
+  }
+
+  function filterAerialCurves(
+    aerialCenterlines: Float32Array,
+    curveHeightByEdgeYear: Float32Array,
+    yearCount: number,
+    yearIndex: number,
+    maxCurves: number,
+    pointsPerCurve: number,
+    curveModeDenseIndexes: Uint32Array,
+    prepared: PreparedDataset,
+    controls: UiControlsState,
+  ): { count: number; centerlines: Float32Array; colors: Float32Array } {
+    const activeEdges: { ai: number; mIdx: number; broken: boolean }[] = [];
+    let ai = 0;
+    for (let e = 0; e < maxCurves; e += 1) {
+      const h = curveHeightByEdgeYear[e * yearCount + yearIndex];
+      if (h === undefined || h < 0) continue;
+      const mIdx = curveModeDenseIndexes[e] ?? 0;
+      const shape = resolveModeCurveShape(prepared, mIdx, controls);
+      if (shape !== "invisible") {
+        activeEdges.push({ ai, mIdx, broken: shape === "broken" });
+      }
+      ai += 1;
+    }
+    const count = activeEdges.length;
+    const centerlines = new Float32Array(count * pointsPerCurve * 4);
+    const colors = new Float32Array(count * pointsPerCurve * 3);
+    const midIdx = Math.floor((pointsPerCurve - 1) / 2);
+    const denom = Math.max(1, pointsPerCurve - 1);
+
+    for (let outI = 0; outI < count; outI += 1) {
+      const { ai: srcI, mIdx, broken } = activeEdges[outI];
+      const srcBase = srcI * pointsPerCurve;
+      const dstBase = outI * pointsPerCurve;
+      const rgb = resolveModeRgb(prepared, mIdx, controls);
+      if (broken && pointsPerCurve > 3) {
+        const ax = aerialCenterlines[srcBase * 4 + 0];
+        const ay = aerialCenterlines[srcBase * 4 + 1];
+        const az = aerialCenterlines[srcBase * 4 + 2];
+        const mx = aerialCenterlines[(srcBase + midIdx) * 4 + 0];
+        const my = aerialCenterlines[(srcBase + midIdx) * 4 + 1];
+        const mz = aerialCenterlines[(srcBase + midIdx) * 4 + 2];
+        const bx = aerialCenterlines[(srcBase + pointsPerCurve - 1) * 4 + 0];
+        const by = aerialCenterlines[(srcBase + pointsPerCurve - 1) * 4 + 1];
+        const bz = aerialCenterlines[(srcBase + pointsPerCurve - 1) * 4 + 2];
+        for (let s = 0; s < pointsPerCurve; s += 1) {
+          const t = s / denom;
+          const out4 = (dstBase + s) * 4;
+          if (t <= 0.5) {
+            const u = t * 2;
+            centerlines[out4 + 0] = ax + (mx - ax) * u;
+            centerlines[out4 + 1] = ay + (my - ay) * u;
+            centerlines[out4 + 2] = az + (mz - az) * u;
+          } else {
+            const u = (t - 0.5) * 2;
+            centerlines[out4 + 0] = mx + (bx - mx) * u;
+            centerlines[out4 + 1] = my + (by - my) * u;
+            centerlines[out4 + 2] = mz + (bz - mz) * u;
+          }
+          centerlines[out4 + 3] = 1;
+        }
+      } else {
+        centerlines.set(
+          aerialCenterlines.subarray(
+            srcBase * 4,
+            (srcBase + pointsPerCurve) * 4,
+          ),
+          dstBase * 4,
+        );
+      }
+      for (let s = 0; s < pointsPerCurve; s += 1) {
+        const out3 = (dstBase + s) * 3;
+        colors[out3 + 0] = rgb[0];
+        colors[out3 + 1] = rgb[1];
+        colors[out3 + 2] = rgb[2];
+      }
+    }
+    return { count, centerlines, colors };
   }
 
   function resolveModeRgb(
@@ -1128,41 +1260,6 @@ export function createViewportRuntime(
     return out;
   }
 
-  function packCurveColors(
-    maxCurves: number,
-    pointsPerCurve: number,
-    curveHeightByEdgeYear: Float32Array,
-    yearCount: number,
-    yearIndex: number,
-    curveModeDenseIndexes: Uint32Array,
-    prepared: PreparedDataset,
-    controls: UiControlsState,
-  ): Float32Array {
-    const needed = maxCurves * pointsPerCurve * 3;
-    if (!reusableCurveColors || reusableCurveColors.length !== needed) {
-      reusableCurveColors = new Float32Array(needed);
-    }
-    const out = reusableCurveColors;
-    let ai = 0;
-    for (let e = 0; e < maxCurves; e += 1) {
-      const h = curveHeightByEdgeYear[e * yearCount + yearIndex];
-      if (h === undefined || h < 0) continue;
-      const rgb = resolveModeRgb(
-        prepared,
-        curveModeDenseIndexes[e] ?? 0,
-        controls,
-      );
-      for (let s = 0; s < pointsPerCurve; s += 1) {
-        const dst = (ai * pointsPerCurve + s) * 3;
-        out[dst + 0] = rgb[0];
-        out[dst + 1] = rgb[1];
-        out[dst + 2] = rgb[2];
-      }
-      ai += 1;
-    }
-    return out;
-  }
-
   function packTubeFromCenterlines(
     centerlines: Float32Array,
     pointColors: Float32Array,
@@ -1280,6 +1377,7 @@ export function createViewportRuntime(
   }
 
   async function applyControlsNow(controls: UiControlsState): Promise<void> {
+    await rendererReady;
     if (!cache || !adapter) return;
     const {
       prepared,
@@ -1314,11 +1412,16 @@ export function createViewportRuntime(
     const extDirty = controls.countryExtrusion !== cachedCountryExtrusion;
     const modeColorKey = JSON.stringify(controls.modeColors);
     const facetCount = controls.coneFacetCount;
-    const conesKey = `${yearIndex}:${controls.coneSectorCount}:${facetCount}:${controls.kSelectedNeighbor}:${controls.coneRestrictionMode}:${controls.coneShapeMode}:${controls.coneColor}:${activeProfile}:${modeColorKey}`;
+    const coneSlopeMode =
+      controls.coneShapeMode === "fastest-terrestrial"
+        ? "fastest-terrestrial"
+        : "road-only";
+    const conesKey = `${yearIndex}:${controls.coneSectorCount}:${facetCount}:${controls.kSelectedNeighbor}:${controls.coneRestrictionMode}:${coneSlopeMode}:${controls.coneColor}:${activeProfile}:${modeColorKey}`;
     const conesDirty = conesKey !== cachedConesKey;
+    const modeShapeKey = JSON.stringify(controls.modeCurveShapes);
     const curvePoints =
       controls.curveShape === "broken" ? 3 : controls.curvePointsPerCurve;
-    const curvesKey = `${yearIndex}:${controls.curveShape}:${curvePoints}:${controls.showTerrestrialArcs}:${controls.arcThickness}:${controls.coneShapeMode}:${controls.corridorProfileMode}:${facetCount}:${modeColorKey}`;
+    const curvesKey = `${yearIndex}:${controls.curveShape}:${modeShapeKey}:${curvePoints}:${controls.showTerrestrialArcs}:${controls.arcThickness}:${controls.coneShapeMode}:${controls.corridorProfileMode}:${controls.saddleWidthKm}:${facetCount}:${modeColorKey}`;
     const curvesDirty = curvesKey !== cachedCurvesKey;
 
     syncCameraMode(controls.cameraMode);
@@ -1339,6 +1442,10 @@ export function createViewportRuntime(
       adapter.setConeAppearance?.({
         useTexture: controls.useConeTexture,
         colorHex: controls.coneColor,
+      });
+      adapter.setSaddleAppearance?.({
+        useTexture: controls.useSaddleTexture,
+        colorHex: controls.saddleColor,
       });
       adapter.setCurveAppearance?.({ colorHex: controls.curveColor });
       adapter.setLighting?.({
@@ -1419,7 +1526,7 @@ export function createViewportRuntime(
           coneLengthMeters: effectiveConeLengthMeters,
           attenuationRadians: Math.PI / 9,
           azimuthSampleCount: facetCount,
-          coneShapeMode: "road-only",
+          coneShapeMode: coneSlopeMode,
         });
         const needsConeIntersection =
           controls.coneRestrictionMode === "cones-only" ||
@@ -1576,23 +1683,34 @@ export function createViewportRuntime(
                 pointsPerCurve: curvePoints,
                 curveCenterlineEcef: new Float32Array(0),
               };
-        const aerialColors =
+        const aerialFiltered =
           aerialGeom.activeCurveCount > 0
-            ? packCurveColors(
-                aerialGeom.activeCurveCount,
-                curvePoints,
+            ? filterAerialCurves(
+                aerialGeom.curveCenterlineEcef,
                 curveHeights.curveHeightByEdgeYear,
                 prepared.yearSpan.yearCount,
                 yearIndex,
+                atlas.curveEdgeCount,
+                curvePoints,
                 atlas.curveModeDenseIndexes,
                 prepared,
                 controls,
               )
-            : new Float32Array(0);
+            : {
+                count: 0,
+                centerlines: new Float32Array(0),
+                colors: new Float32Array(0),
+              };
 
         const needsTerrArcs =
           controls.showTerrestrialArcs || controls.coneShapeMode === "deformed";
-        const terrGeom = needsTerrArcs
+        const modeIsSmooth = new Uint8Array(prepared.modeCodes.length);
+        for (let m = 0; m < prepared.modeCodes.length; m += 1) {
+          if (resolveModeCurveShape(prepared, m, controls) === "smooth") {
+            modeIsSmooth[m] = 1;
+          }
+        }
+        const rawTerrGeom = needsTerrArcs
           ? computeTerrestrialArcs({
               cityNedToEcef,
               edgeOriginIndexes: prepared.edgeOriginIndexes,
@@ -1607,6 +1725,7 @@ export function createViewportRuntime(
               modeAlpha: speedTable.modeAlpha,
               modeCount: speedTable.modeCount,
               yearIndex,
+              modeIsSmooth,
             })
           : {
               activeTerrestrialArcCount: 0,
@@ -1614,6 +1733,39 @@ export function createViewportRuntime(
               terrestrialArcCenterlineEcef: new Float32Array(0),
               terrestrialArcModeDenseIndexes: new Uint32Array(0),
             };
+        let terrGeom = rawTerrGeom;
+        if (rawTerrGeom.activeTerrestrialArcCount > 0) {
+          const keep: number[] = [];
+          for (let i = 0; i < rawTerrGeom.activeTerrestrialArcCount; i += 1) {
+            const mIdx = rawTerrGeom.terrestrialArcModeDenseIndexes[i] ?? 255;
+            if (
+              resolveModeCurveShape(prepared, mIdx, controls) !== "invisible"
+            ) {
+              keep.push(i);
+            }
+          }
+          if (keep.length !== rawTerrGeom.activeTerrestrialArcCount) {
+            const nextCenter = new Float32Array(keep.length * curvePoints * 4);
+            const nextModes = new Uint32Array(keep.length);
+            for (let k = 0; k < keep.length; k += 1) {
+              const src = keep[k];
+              nextModes[k] = rawTerrGeom.terrestrialArcModeDenseIndexes[src];
+              nextCenter.set(
+                rawTerrGeom.terrestrialArcCenterlineEcef.subarray(
+                  src * curvePoints * 4,
+                  (src + 1) * curvePoints * 4,
+                ),
+                k * curvePoints * 4,
+              );
+            }
+            terrGeom = {
+              activeTerrestrialArcCount: keep.length,
+              pointsPerCurve: curvePoints,
+              terrestrialArcCenterlineEcef: nextCenter,
+              terrestrialArcModeDenseIndexes: nextModes,
+            };
+          }
+        }
         if (controls.coneShapeMode === "deformed") {
           const roadAlpha = speedTable.annualGlobals[yearIndex * 4 + 2] ?? 0;
           const corridor = computeTerrestrialCorridorSurface({
@@ -1625,6 +1777,8 @@ export function createViewportRuntime(
             cityNedToEcef,
             roadAlpha,
             profileMode: controls.corridorProfileMode,
+            lateralWidthMeters: controls.saddleWidthKm * 1_000,
+            crossSectionSteps: Math.max(2, Math.floor(facetCount / 2)),
           });
           cachedCorridorsProjected =
             corridor.vertexCount > 0
@@ -1662,19 +1816,16 @@ export function createViewportRuntime(
             : new Float32Array(0);
 
         const totalActive =
-          aerialGeom.activeCurveCount + terrVisGeom.activeTerrestrialArcCount;
+          aerialFiltered.count + terrVisGeom.activeTerrestrialArcCount;
         const combinedCenterlines = new Float32Array(
           totalActive * curvePoints * 4,
         );
         const combinedColors = new Float32Array(totalActive * curvePoints * 3);
-        const aerialFloats4 = aerialGeom.activeCurveCount * curvePoints * 4;
-        const aerialFloats3 = aerialGeom.activeCurveCount * curvePoints * 3;
+        const aerialFloats4 = aerialFiltered.count * curvePoints * 4;
+        const aerialFloats3 = aerialFiltered.count * curvePoints * 3;
         if (aerialFloats4 > 0) {
-          combinedCenterlines.set(
-            aerialGeom.curveCenterlineEcef.subarray(0, aerialFloats4),
-            0,
-          );
-          combinedColors.set(aerialColors.subarray(0, aerialFloats3), 0);
+          combinedCenterlines.set(aerialFiltered.centerlines, 0);
+          combinedColors.set(aerialFiltered.colors, 0);
         }
         if (terrVisGeom.activeTerrestrialArcCount > 0) {
           combinedCenterlines.set(
@@ -1795,6 +1946,10 @@ export function createViewportRuntime(
       useTexture: controls.useConeTexture,
       colorHex: controls.coneColor,
     });
+    adapter.setSaddleAppearance?.({
+      useTexture: controls.useSaddleTexture,
+      colorHex: controls.saddleColor,
+    });
     adapter.setCurveAppearance?.({ colorHex: controls.curveColor });
     adapter.setLighting?.({
       ambient: controls.lightAmbient,
@@ -1830,12 +1985,13 @@ export function createViewportRuntime(
   return {
     setRenderer(kind: SceneRendererKind): void {
       if (activeKind === kind) return;
-      ensureBackend(kind);
-      invalidateStageCaches();
-      if (cache && lastControls) {
-        frameDatasetCentroid();
-        this.renderControls(lastControls);
-      }
+      rendererReady = ensureBackend(kind).then(() => {
+        invalidateStageCaches();
+        if (cache && lastControls) {
+          frameDatasetCentroid();
+          this.renderControls(lastControls);
+        }
+      });
     },
 
     setProfile(profile: ComputeProfile): void {
@@ -1851,7 +2007,7 @@ export function createViewportRuntime(
       prepared: PreparedDataset,
       geojson: unknown | null,
     ): ViewportDatasetMetrics {
-      ensureBackend(activeKind);
+      rendererReady = ensureBackend(activeKind);
       const cityCount = prepared.cityCodes.length;
       const cityNedToEcef = buildStaticCityMatrices(
         prepared.cityLonLatRadians,
@@ -2007,6 +2163,10 @@ export function createViewportRuntime(
         includeCountries: options?.includeCountries ?? true,
         countries: cachedCountriesProjected,
         cones: cachedConesProjected,
+        saddles:
+          lastControls.coneShapeMode === "deformed"
+            ? cachedCorridorsProjected
+            : null,
         curves: cachedCurvesEcef
           ? {
               activeCurveCount: cachedCurvesEcef.activeCurveCount,
@@ -2036,6 +2196,10 @@ export function createViewportRuntime(
         includeCountries: options?.includeCountries ?? true,
         countries: cachedCountriesProjected,
         cones: cachedConesProjected,
+        saddles:
+          lastControls.coneShapeMode === "deformed"
+            ? cachedCorridorsProjected
+            : null,
         curves: cachedCurvesEcef
           ? {
               activeCurveCount: cachedCurvesEcef.activeCurveCount,
@@ -2067,6 +2231,40 @@ export function createViewportRuntime(
       labelCtx = null;
       gpuO7.dispose();
       disposeBackend();
+    },
+
+    getMetersPerPixel(): number {
+      const { height } = syncCanvasSize();
+      const h = Math.max(1, height);
+      if (activeKind === "three" && threeCamera && threeControls) {
+        if (threeNs && threeCamera instanceof threeNs.OrthographicCamera) {
+          return (
+            Math.abs(threeCamera.top - threeCamera.bottom) /
+            (Math.max(1e-3, threeCamera.zoom) * h)
+          );
+        }
+        const dist = threeCamera.position.distanceTo(threeControls.target);
+        return (2 * dist * Math.tan((45 * Math.PI) / 360)) / h;
+      }
+      if (activeKind === "babylon" && babylonCamera) {
+        if (
+          babylonCameraConst &&
+          babylonCamera.mode === babylonCameraConst.ORTHOGRAPHIC_CAMERA &&
+          babylonCamera.orthoTop !== null &&
+          babylonCamera.orthoBottom !== null
+        ) {
+          return (
+            Math.abs(babylonCamera.orthoTop - babylonCamera.orthoBottom) / h
+          );
+        }
+        return (
+          (2 *
+            babylonCamera.radius *
+            Math.tan((babylonCamera.fov || 0.8) * 0.5)) /
+          h
+        );
+      }
+      return 10_000;
     },
 
     getYearAngleMetrics(year: number): YearAngleMetrics | null {

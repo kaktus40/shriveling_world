@@ -10,6 +10,7 @@ import type {
 } from "./contracts/index.js";
 import { PROJECTION_IDS } from "./geometry/projections.js";
 import AngleProtractor from "./ui/AngleProtractor.vue";
+import ArcsLegend from "./ui/ArcsLegend.vue";
 import {
   type ConeShapeMode,
   type CorridorProfileMode,
@@ -18,9 +19,11 @@ import {
   createUiShellStore,
   formatValidationReportTxt,
   getDefaultModeColor,
+  type ModeCurveShape,
   type ProjectionKind,
   VALID_CONE_SECTOR_COUNTS,
 } from "./ui/shell-state.js";
+import TimeSpaceScale from "./ui/TimeSpaceScale.vue";
 import {
   createViewportRuntime,
   type ViewportRuntime,
@@ -62,12 +65,31 @@ const MENU_TABS: readonly { id: TabId; icon: string; label: string }[] = [
 ];
 const activeTab = ref<TabId | null>("general");
 const showAngleProtractor = ref(true);
+const showTimeScale = ref(true);
+const showArcsLegend = ref(true);
+const metersPerPixel = ref(10_000);
 const datasetVersion = ref(0);
 const angleMetrics = computed<YearAngleMetrics | null>(() => {
   void datasetVersion.value;
   if (!loadedSummary.value || !viewportRuntime) return null;
   return viewportRuntime.getYearAngleMetrics(ui.controls.year);
 });
+
+if (typeof window !== "undefined") {
+  setInterval(() => {
+    if (!showTimeScale.value || !viewportRuntime || !loadedSummary.value) {
+      return;
+    }
+    const next = viewportRuntime.getMetersPerPixel();
+    if (
+      Math.abs(next - metersPerPixel.value) /
+        Math.max(1, metersPerPixel.value) >
+      0.01
+    ) {
+      metersPerPixel.value = next;
+    }
+  }, 150);
+}
 
 function toggleTab(id: TabId): void {
   activeTab.value = activeTab.value === id ? null : id;
@@ -632,14 +654,17 @@ onUnmounted(() => {
               "
             >
               <option value="deformed">
-                Deformed by fast terrestrial modes
+                Saddles from fast terrestrial modes
               </option>
               <option value="road-only">Simple (Road slope only)</option>
+              <option value="fastest-terrestrial">
+                Cone slope by fastest terrestrial mode
+              </option>
             </select>
           </label>
 
           <label v-if="ui.controls.coneShapeMode === 'deformed'">
-            Corridor Profile
+            Saddle Profile
             <select
               data-testid="corridor-profile-select"
               :value="ui.controls.corridorProfileMode"
@@ -655,6 +680,25 @@ onUnmounted(() => {
               <option value="angular">Angular (sharp ridge)</option>
               <option value="far-cone">Far Cone (straight to far cone)</option>
             </select>
+          </label>
+
+          <label v-if="ui.controls.coneShapeMode === 'deformed'">
+            Saddle Width ({{ ui.controls.saddleWidthKm }} km)
+            <input
+              type="range"
+              data-testid="saddle-width-slider"
+              min="20"
+              max="250"
+              step="5"
+              :value="ui.controls.saddleWidthKm"
+              @input="
+                store.updateControls({
+                  saddleWidthKm: Number(
+                    ($event.target as HTMLInputElement).value,
+                  ),
+                })
+              "
+            />
           </label>
 
           <label>
@@ -799,10 +843,53 @@ onUnmounted(() => {
           <label class="sw-export-check">
             <input
               type="checkbox"
+              data-testid="saddle-texture-toggle"
+              :checked="ui.controls.useSaddleTexture"
+              @change="
+                store.updateControls({
+                  useSaddleTexture: ($event.target as HTMLInputElement).checked,
+                })
+              "
+            />
+            Saddle texture
+          </label>
+          <label>
+            Saddle color
+            <input
+              type="color"
+              data-testid="saddle-color-input"
+              :value="ui.controls.saddleColor"
+              @input="
+                store.updateControls({
+                  saddleColor: ($event.target as HTMLInputElement).value,
+                  useSaddleTexture: false,
+                })
+              "
+            />
+          </label>
+          <label class="sw-export-check">
+            <input
+              type="checkbox"
               data-testid="angle-protractor-toggle"
               v-model="showAngleProtractor"
             />
             Angle measurement tool
+          </label>
+          <label class="sw-export-check">
+            <input
+              type="checkbox"
+              data-testid="time-scale-toggle"
+              v-model="showTimeScale"
+            />
+            Time-space scale
+          </label>
+          <label class="sw-export-check">
+            <input
+              type="checkbox"
+              data-testid="arcs-legend-toggle"
+              v-model="showArcsLegend"
+            />
+            Arcs legend
           </label>
         </section>
 
@@ -830,7 +917,11 @@ onUnmounted(() => {
           >
             <strong
               >SMax: {{ Math.round(angleMetrics.vMaxKph) }} km/h · SRoad:
-              {{ Math.round(angleMetrics.vRoadKph) }} km/h · SpeedRatio:
+              {{ Math.round(angleMetrics.vRoadKph) }} km/h</strong
+            >
+            <br />
+            <strong
+              >SpeedRatio: x
               {{
                 angleMetrics.vRoadKph > 0
                   ? (angleMetrics.vMaxKph / angleMetrics.vRoadKph).toFixed(2)
@@ -916,7 +1007,7 @@ onUnmounted(() => {
                 type="range"
                 data-testid="arc-thickness-slider"
                 min="1"
-                max="20"
+                max="50"
                 step="1"
                 :value="ui.controls.arcThickness"
                 @input="
@@ -931,7 +1022,7 @@ onUnmounted(() => {
                 type="number"
                 data-testid="arc-thickness-input"
                 min="1"
-                max="20"
+                max="50"
                 step="1"
                 style="width: 54px;"
                 :value="ui.controls.arcThickness"
@@ -953,10 +1044,20 @@ onUnmounted(() => {
           >
             <h3>Transport Modes ({{ angleMetrics.year }})</h3>
             <p class="sw-modes-globals">
-              Vmax: <strong>{{ Math.round(angleMetrics.vMaxKph) }} km/h</strong>
-              · Vroad:
+              SMax: <strong>{{ Math.round(angleMetrics.vMaxKph) }} km/h</strong>
+              · SRoad:
               <strong>{{ Math.round(angleMetrics.vRoadKph) }} km/h</strong>
               (α={{ ((angleMetrics.roadAlphaRadians * 180) / Math.PI).toFixed(1) }}°)
+              <br />
+              SpeedRatio:
+              <strong
+                >x
+                {{
+                  angleMetrics.vRoadKph > 0
+                    ? (angleMetrics.vMaxKph / angleMetrics.vRoadKph).toFixed(2)
+                    : "—"
+                }}</strong
+              >
             </p>
             <ul class="sw-modes-list">
               <li
@@ -976,6 +1077,26 @@ onUnmounted(() => {
                   </template>
                   <template v-else>inactive</template>
                 </span>
+                <select
+                  class="sw-mode-shape"
+                  :title="`${m.name} shape`"
+                  :value="
+                    ui.controls.modeCurveShapes[m.code] ?? ui.controls.curveShape
+                  "
+                  @change="
+                    store.updateControls({
+                      modeCurveShapes: {
+                        ...ui.controls.modeCurveShapes,
+                        [m.code]: ($event.target as HTMLSelectElement)
+                          .value as ModeCurveShape,
+                      },
+                    })
+                  "
+                >
+                  <option value="smooth">Smooth</option>
+                  <option value="broken">Broken</option>
+                  <option value="invisible">Invisible</option>
+                </select>
                 <input
                   type="color"
                   class="sw-mode-color"
@@ -1167,6 +1288,24 @@ onUnmounted(() => {
       v-if="showAngleProtractor && angleMetrics"
       :metrics="angleMetrics"
       @close="showAngleProtractor = false"
+    />
+
+    <!-- Draggable/rotatable zoom-reactive time-space scale -->
+    <TimeSpaceScale
+      v-if="showTimeScale && angleMetrics"
+      :meters-per-pixel="metersPerPixel"
+      :v-max-kph="angleMetrics.vMaxKph"
+      @close="showTimeScale = false"
+    />
+
+    <!-- Semi-transparent arcs legend -->
+    <ArcsLegend
+      v-if="showArcsLegend && angleMetrics"
+      :metrics="angleMetrics"
+      :mode-colors="ui.controls.modeColors"
+      :mode-curve-shapes="ui.controls.modeCurveShapes"
+      :default-curve-shape="ui.controls.curveShape"
+      @close="showArcsLegend = false"
     />
 
     <!-- Right-side vertical projection bar (0% top = start, 100% bottom = end) -->
@@ -1369,10 +1508,11 @@ body,
 .sw-tab-btn {
   display: flex;
   align-items: center;
-  gap: 0.55rem;
+  justify-content: center;
+  gap: 0;
   width: 42px;
   height: 40px;
-  padding: 0 0.65rem;
+  padding: 0;
   overflow: hidden;
   white-space: nowrap;
   background: rgba(15, 23, 42, 0.9);
@@ -1380,10 +1520,13 @@ body,
   border: 1px solid #1e293b;
   border-radius: 8px;
   cursor: pointer;
-  transition: width 160ms ease, border-color 160ms ease, background 160ms ease;
+  transition: width 160ms ease, border-color 160ms ease, background 160ms ease, padding 160ms ease;
 }
 .sw-tab-btn:hover,
 .sw-tab-btn:focus-visible {
+  justify-content: flex-start;
+  gap: 0.55rem;
+  padding: 0 0.65rem;
   width: 158px;
   border-color: #38bdf8;
   color: #f8fafc;
@@ -1400,6 +1543,15 @@ body,
 .sw-tab-label {
   font-size: 0.82rem;
   font-weight: 600;
+  opacity: 0;
+  max-width: 0;
+  overflow: hidden;
+  transition: opacity 120ms ease, max-width 160ms ease;
+}
+.sw-tab-btn:hover .sw-tab-label,
+.sw-tab-btn:focus-visible .sw-tab-label {
+  opacity: 1;
+  max-width: 120px;
 }
 .sw-drawer {
   pointer-events: auto;

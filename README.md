@@ -61,9 +61,12 @@ to GitHub Pages on pushes to `master` or `app-fluidity-rebuild`.
   hover-expanding icon-tab drawer (`General`, `Cones & Borders`, `Layers & Arcs`,
   `Cities`, `Export`).
 - **Angle Protractor (`src/ui/AngleProtractor.vue`)**: draggable, rotatable,
-  and proportionally scalable cone-angle protractor with adjustable `α` slider
-  and active transport-mode speed tooltip.
-- **Cones & Arcs**: selectable `coneShapeMode` (`Road-only` simple cones by default vs `Deformed`, which keeps base cones `road-only` and adds `terrestrial-corridor-surface` with 4 cross-section profiles `smooth`/`ogive`/`angular`/`far-cone`), editable `coneFacetCount` (`12..360`, default `180`) with `cone-seam-stitch` 3D triple-junction stitching, `SMax`/`SRoad`/`SpeedRatio` summary in `Layers & Arcs`, `curvePointsPerCurve` (`6..64`, default `24`), `showTerrestrialArcs` with per-mode colors, `arcThickness` (`1..20`, `100 m` radius step, solid cylinder tubes with `facetCount / 3` radial segments + endpoint spheres for `> 1`), `cameraMode` (`Orthographic` default vs `Perspective`), and `countries` deselected by default.
+  and proportionally scalable cone-angle protractor with adjustable `α` slider,
+  speed ratio, and active transport-mode speed tooltip.
+- **Time-Space Scale & Arcs Legend (`src/ui/TimeSpaceScale.vue`, `src/ui/ArcsLegend.vue`)**:
+  draggable, rotatable zoom-reactive time-space scale bar graduated in hours/minutes
+  from `SMax`, and semi-transparent active-arcs legend (both toggleable).
+- **Cones, Saddles & Arcs**: selectable `coneShapeMode` (`Road-only`, `Saddles from fast terrestrial modes` with 4 `Saddle Profile` modes, saddle texture/color/width and `coneFacetCount` transverse resolution, or `Cone slope by fastest terrestrial mode`), continuous `tPays` border interpolation + 3-cone `cone-seam-stitch`, `SMax`/`SRoad`/`SpeedRatio: x ...` summary, per-mode `Smooth`/`Broken`/`Invisible` curve shape, `curvePointsPerCurve` (`6..64`), `arcThickness` (`1..50`, `100 m` radius step + endpoint spheres), `cameraMode` (`Orthographic` default vs `Perspective`), and `countries` deselected by default.
 - **Validation & Export**: lenient CSV loading records annulled/repaired rows
   as warnings exportable as `<dataset>-validation-report.txt`, alongside
   `.glb` and `.zip` (OBJ) 3D scene export.
