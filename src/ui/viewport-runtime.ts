@@ -58,6 +58,7 @@ import { exportSceneToZip } from "./obj-exporter.js";
 import {
   type CameraMode,
   getDefaultModeColor,
+  type ModeCurveShape,
   type UiControlsState,
 } from "./shell-state.js";
 
@@ -158,10 +159,19 @@ interface PreparedGpuSceneCache {
   readonly cityCount: number;
   readonly cityNedToEcef: Float64Array;
   readonly knnBase: ReturnType<typeof computeConeLengthAndKnnBase>;
-  readonly speedTable: ReturnType<typeof computeSpeedAlphaTable>;
+  speedTable: ReturnType<typeof computeSpeedAlphaTable>;
+  readonly speedInput: {
+    readonly modes: { code: number; terrestrial: boolean }[];
+    readonly speedSeries: readonly {
+      modeDenseIndex: number;
+      points: readonly { year: number; speedKph: number }[];
+    }[];
+    readonly activeYearsByMode: { startYear: number; endYear: number }[];
+  };
+  excludedModesKey: string;
   readonly atlas: ReturnType<typeof buildEdgeTransportAtlas>;
   readonly baseControls: ReturnType<typeof computeCurveBaseControls>;
-  readonly curveHeights: ReturnType<typeof computeCurveHeightPrecompute>;
+  curveHeights: ReturnType<typeof computeCurveHeightPrecompute>;
   readonly tPaysInf: Float32Array;
   readonly countryMesh: ExtrudedCountryCache | null;
 }
@@ -197,7 +207,10 @@ export interface ViewportRuntime {
     prepared: PreparedDataset,
     geojson: unknown | null,
   ): ViewportDatasetMetrics;
-  getYearAngleMetrics(year: number): YearAngleMetrics | null;
+  getYearAngleMetrics(
+    year: number,
+    modeCurveShapes?: Readonly<Record<number, ModeCurveShape>>,
+  ): YearAngleMetrics | null;
   getMetersPerPixel(): number;
   renderControls(controls: UiControlsState): void;
   focusCity(cityCode: number): void;
@@ -300,7 +313,8 @@ export function createViewportRuntime(
   let cachedCorridorsProjected: {
     vertices: Float32Array;
     indices: Uint32Array;
-    colors: Float32Array;
+    uvs?: Float32Array;
+    colors?: Float32Array;
     gpuProjected?: boolean;
   } | null = null;
   let cachedCurvesProjected: {
@@ -991,11 +1005,56 @@ export function createViewportRuntime(
     prepared: PreparedDataset,
     modeDenseIndex: number,
     controls: UiControlsState,
-  ): "smooth" | "broken" | "invisible" {
+  ): "smooth" | "broken" | "ignore" {
     const mIdx =
       modeDenseIndex === 255 ? prepared.roadDenseIndex : modeDenseIndex;
     const code = prepared.modeCodes[mIdx] ?? 7;
     return controls.modeCurveShapes[code] ?? controls.curveShape;
+  }
+
+  function ensureExcludedSpeedTable(
+    modeCurveShapes?: Readonly<Record<number, ModeCurveShape>>,
+  ): void {
+    if (!cache) return;
+    const { prepared, speedInput, atlas, baseControls } = cache;
+    const excluded: number[] = [];
+    if (modeCurveShapes) {
+      for (let m = 0; m < prepared.modeCodes.length; m += 1) {
+        if (
+          m !== prepared.roadDenseIndex &&
+          modeCurveShapes[prepared.modeCodes[m]] === "ignore"
+        ) {
+          excluded.push(m);
+        }
+      }
+    }
+    const nextKey = excluded.join(",");
+    if (nextKey === cache.excludedModesKey) return;
+    cache.excludedModesKey = nextKey;
+    cache.speedTable = computeSpeedAlphaTable({
+      firstYear: prepared.yearSpan.firstYear,
+      lastYear: prepared.yearSpan.lastYear,
+      roadModeDenseIndex: prepared.roadDenseIndex,
+      modes: speedInput.modes,
+      speedSeries: speedInput.speedSeries,
+      activeYearsByMode: speedInput.activeYearsByMode,
+      excludedModeDenseIndexes: excluded,
+    });
+    cache.curveHeights = computeCurveHeightPrecompute({
+      curveEdgeCount: atlas.curveEdgeCount,
+      curveYearBegin: atlas.curveYearBegin,
+      curveYearEnd: atlas.curveYearEnd,
+      curveModeDenseIndexes: atlas.curveModeDenseIndexes,
+      curveThetaRadians: atlas.curveThetaRadians,
+      curveBaseControls: baseControls.curveBaseControls,
+      annualGlobals: cache.speedTable.annualGlobals,
+      modeSpeedMps: cache.speedTable.modeSpeedMps,
+      modeCount: cache.speedTable.modeCount,
+      firstYear: prepared.yearSpan.firstYear,
+      lastYear: prepared.yearSpan.lastYear,
+    });
+    cachedConesKey = "";
+    cachedCurvesKey = "";
   }
 
   function filterAerialCurves(
@@ -1016,7 +1075,7 @@ export function createViewportRuntime(
       if (h === undefined || h < 0) continue;
       const mIdx = curveModeDenseIndexes[e] ?? 0;
       const shape = resolveModeCurveShape(prepared, mIdx, controls);
-      if (shape !== "invisible") {
+      if (shape !== "ignore") {
         activeEdges.push({ ai, mIdx, broken: shape === "broken" });
       }
       ai += 1;
@@ -1124,6 +1183,7 @@ export function createViewportRuntime(
     pointColors: Float32Array,
     activeCount: number,
     pointsPerCurve: number,
+    radialSegments: number,
     radiusMeters: number,
   ): {
     vertices: Float32Array;
@@ -1139,8 +1199,8 @@ export function createViewportRuntime(
         drawIndexCount: tubeIndexCount,
       };
     }
-    const stacks = 6;
-    const slices = 10;
+    const slices = Math.max(6, radialSegments);
+    const stacks = Math.max(4, Math.round(slices / 2));
     const vertsPerSphere = (stacks + 1) * (slices + 1);
     const trisPerSphere = stacks * slices * 2;
 
@@ -1379,6 +1439,7 @@ export function createViewportRuntime(
   async function applyControlsNow(controls: UiControlsState): Promise<void> {
     await rendererReady;
     if (!cache || !adapter) return;
+    ensureExcludedSpeedTable(controls.modeCurveShapes);
     const {
       prepared,
       cityCount,
@@ -1421,7 +1482,7 @@ export function createViewportRuntime(
     const modeShapeKey = JSON.stringify(controls.modeCurveShapes);
     const curvePoints =
       controls.curveShape === "broken" ? 3 : controls.curvePointsPerCurve;
-    const curvesKey = `${yearIndex}:${controls.curveShape}:${modeShapeKey}:${curvePoints}:${controls.showTerrestrialArcs}:${controls.arcThickness}:${controls.coneShapeMode}:${controls.corridorProfileMode}:${controls.saddleWidthKm}:${facetCount}:${modeColorKey}`;
+    const curvesKey = `${yearIndex}:${controls.curveShape}:${modeShapeKey}:${curvePoints}:${controls.showTerrestrialArcs}:${controls.arcThickness}:${controls.coneShapeMode}:${controls.corridorProfileMode}:${controls.saddleWidthKm}:${controls.useSaddleTexture}:${controls.saddleColor}:${facetCount}:${modeColorKey}`;
     const curvesDirty = curvesKey !== cachedCurvesKey;
 
     syncCameraMode(controls.cameraMode);
@@ -1560,6 +1621,9 @@ export function createViewportRuntime(
             neighborLimit: limit,
             kSelectedNeighbor: kMax,
             azimuthSampleCount: facetCount,
+            coneAlphaByRay: raw.coneAlphaByRay,
+            ignoreSteeperEngulfed:
+              controls.coneShapeMode === "fastest-terrestrial",
           });
           if (!cache || !adapter) return;
         }
@@ -1738,9 +1802,7 @@ export function createViewportRuntime(
           const keep: number[] = [];
           for (let i = 0; i < rawTerrGeom.activeTerrestrialArcCount; i += 1) {
             const mIdx = rawTerrGeom.terrestrialArcModeDenseIndexes[i] ?? 255;
-            if (
-              resolveModeCurveShape(prepared, mIdx, controls) !== "invisible"
-            ) {
+            if (resolveModeCurveShape(prepared, mIdx, controls) !== "ignore") {
               keep.push(i);
             }
           }
@@ -1775,6 +1837,7 @@ export function createViewportRuntime(
             terrestrialArcModeDenseIndexes:
               terrGeom.terrestrialArcModeDenseIndexes,
             cityNedToEcef,
+            cityCount,
             roadAlpha,
             profileMode: controls.corridorProfileMode,
             lateralWidthMeters: controls.saddleWidthKm * 1_000,
@@ -1785,11 +1848,14 @@ export function createViewportRuntime(
               ? {
                   vertices: corridor.positionsEcef,
                   indices: corridor.indexBuffer,
-                  colors: packStitchedConeColors(
-                    corridor.modeIndexByVertex,
-                    prepared,
-                    controls,
-                  ),
+                  uvs: corridor.uvs,
+                  colors: controls.useSaddleTexture
+                    ? packStitchedConeColors(
+                        corridor.modeIndexByVertex,
+                        prepared,
+                        controls,
+                      )
+                    : undefined,
                   gpuProjected: true,
                 }
               : null;
@@ -1877,6 +1943,7 @@ export function createViewportRuntime(
             tubeColorsInput,
             activeCount,
             pts,
+            tubeRadialSegments,
             tubeRadius,
           );
           cachedCurvesProjected = {
@@ -1970,7 +2037,7 @@ export function createViewportRuntime(
       return;
     }
     const next = pendingControls;
-    if (!next || !cache || !adapter) return;
+    if (!next || !cache) return;
     lastControls = next;
     applyInFlight = true;
     void applyControlsNow(next).finally(() => {
@@ -2116,6 +2183,8 @@ export function createViewportRuntime(
         cityNedToEcef,
         knnBase,
         speedTable,
+        speedInput: { modes, speedSeries, activeYearsByMode },
+        excludedModesKey: "",
         atlas,
         baseControls,
         curveHeights,
@@ -2123,7 +2192,11 @@ export function createViewportRuntime(
         countryMesh,
       };
       invalidateStageCaches();
-      frameDatasetCentroid();
+      void rendererReady.then(() => {
+        if (!cache) return;
+        frameDatasetCentroid();
+        if (pendingControls) flushPendingControls();
+      });
       return {
         coneLengthMeters: knnBase.coneLengthMeters,
         coneLengthRatio: knnBase.coneLengthMeters / EARTH_RADIUS_METERS,
@@ -2267,8 +2340,12 @@ export function createViewportRuntime(
       return 10_000;
     },
 
-    getYearAngleMetrics(year: number): YearAngleMetrics | null {
+    getYearAngleMetrics(
+      year: number,
+      modeCurveShapes?: Readonly<Record<number, ModeCurveShape>>,
+    ): YearAngleMetrics | null {
       if (!cache) return null;
+      ensureExcludedSpeedTable(modeCurveShapes);
       const { prepared, speedTable } = cache;
       const clampedYear = Math.max(
         prepared.yearSpan.firstYear,

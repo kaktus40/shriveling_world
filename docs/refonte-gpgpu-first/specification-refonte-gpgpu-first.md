@@ -55,8 +55,8 @@ The display layer owns:
 
 - Vue UI controls and panels;
 - Babylon.js and Three.js adapters;
-- picking/hover/highlight/camera focus/barycenter orbit target/`autoFitScreen` on projection changes/camera mode (`orthographic` default vs `perspective`)/zoom-reactive `TimeSpaceScale`/semi-transparent `ArcsLegend`/tooltip rendering behavior;
-- view-only scene controls (`lightAmbient`, `lightIntensity`, `lightAzimuthDeg`, per-mode `modeColors` and `modeCurveShapes` `smooth`/`broken`/`invisible`, `SMax`/`SRoad`/`SpeedRatio: x ...` display, `useSaddleTexture`/`saddleColor`);
+- picking/hover/highlight/camera focus/barycenter orbit target/`autoFitScreen` on projection changes/camera mode (`orthographic` default vs `perspective`)/zoom-reactive resizable `TimeSpaceScale`/draggable semi-transparent `ArcsLegend`/tooltip rendering behavior;
+- view-only scene controls (`lightAmbient`, `lightIntensity`, `lightAzimuthDeg`, per-mode `modeColors` and `modeCurveShapes` `smooth`/`broken`/`ignore` where `ignore` excludes the mode from `SMax` and the time-space model, `SMax`/`SRoad`/`SpeedRatio: x ...` display, `useSaddleTexture`/`saddleColor`);
 - worker/UI wiring;
 - consuming published outputs from the core.
 

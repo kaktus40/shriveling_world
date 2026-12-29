@@ -64,9 +64,9 @@ to GitHub Pages on pushes to `master` or `app-fluidity-rebuild`.
   and proportionally scalable cone-angle protractor with adjustable `α` slider,
   speed ratio, and active transport-mode speed tooltip.
 - **Time-Space Scale & Arcs Legend (`src/ui/TimeSpaceScale.vue`, `src/ui/ArcsLegend.vue`)**:
-  draggable, rotatable zoom-reactive time-space scale bar graduated in hours/minutes
-  from `SMax`, and semi-transparent active-arcs legend (both toggleable).
-- **Cones, Saddles & Arcs**: selectable `coneShapeMode` (`Road-only`, `Saddles from fast terrestrial modes` with 4 `Saddle Profile` modes, saddle texture/color/width and `coneFacetCount` transverse resolution, or `Cone slope by fastest terrestrial mode`), continuous `tPays` border interpolation + 3-cone `cone-seam-stitch`, `SMax`/`SRoad`/`SpeedRatio: x ...` summary, per-mode `Smooth`/`Broken`/`Invisible` curve shape, `curvePointsPerCurve` (`6..64`), `arcThickness` (`1..50`, `100 m` radius step + endpoint spheres), `cameraMode` (`Orthographic` default vs `Perspective`), and `countries` deselected by default.
+  draggable, rotatable, and resizable (`⤡`) zoom-reactive time-space scale bar graduated in hours/minutes
+  from `SMax`, and draggable semi-transparent active-arcs legend (both toggleable).
+- **Cones, Saddles & Arcs**: selectable `coneShapeMode` (`Road-only`, `Saddles from fast terrestrial modes` with 4 `Saddle Profile` modes, saddle texture/color/width, angular city-node transitions, cone-intersection clamping, and `coneFacetCount` transverse resolution, or `Cone slope by fastest terrestrial mode` with engulfed-cone gap filling), continuous `tPays` border interpolation + 3-cone `cone-seam-stitch`, `SMax`/`SRoad`/`SpeedRatio: x ...` summary, per-mode `Smooth`/`Broken`/`Ignore` (excluding ignored modes from `SMax` and model), `curvePointsPerCurve` (`6..64`), `arcThickness` (`1..50`, `100 m` radius step + endpoint spheres matching tube facets), `cameraMode` (`Orthographic` default vs `Perspective`), and `countries` deselected by default.
 - **Validation & Export**: lenient CSV loading records annulled/repaired rows
   as warnings exportable as `<dataset>-validation-report.txt`, alongside
   `.glb` and `.zip` (OBJ) 3D scene export.

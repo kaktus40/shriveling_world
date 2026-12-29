@@ -55,8 +55,8 @@ export interface LayerVisibilityState {
 /** Curve display shape (`smooth` = Bezier, `broken` = 2-segment). */
 export type CurveShapeMode = "smooth" | "broken";
 
-/** Per-mode curve display shape, including `invisible`. */
-export type ModeCurveShape = "smooth" | "broken" | "invisible";
+/** Per-mode curve display shape, including `ignore` (excluded from model). */
+export type ModeCurveShape = "smooth" | "broken" | "ignore";
 
 /** Camera projection mode (`orthographic` by default, or `perspective`). */
 export type CameraMode = "orthographic" | "perspective";

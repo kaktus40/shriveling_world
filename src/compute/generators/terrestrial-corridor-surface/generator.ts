@@ -18,6 +18,7 @@ export interface TerrestrialCorridorSurfaceInput {
   readonly terrestrialArcCenterlineEcef: Float32Array;
   readonly terrestrialArcModeDenseIndexes: Uint32Array;
   readonly cityNedToEcef: Float64Array | Float32Array;
+  readonly cityCount?: number;
   readonly roadAlpha: number;
   readonly profileMode: CorridorProfileMode;
   readonly lateralWidthMeters?: number;
@@ -29,6 +30,7 @@ export interface TerrestrialCorridorSurfaceInput {
 export interface TerrestrialCorridorSurfaceResult {
   readonly vertexCount: number;
   readonly positionsEcef: Float32Array;
+  readonly uvs: Float32Array;
   readonly modeIndexByVertex: Uint8Array;
   readonly indexBuffer: Uint32Array;
 }
@@ -57,6 +59,7 @@ export function computeTerrestrialCorridorSurface(
     return {
       vertexCount: 0,
       positionsEcef: new Float32Array(0),
+      uvs: new Float32Array(0),
       modeIndexByVertex: new Uint8Array(0),
       indexBuffer: new Uint32Array(0),
     };
@@ -68,10 +71,23 @@ export function computeTerrestrialCorridorSurface(
   const baseWidth = input.lateralWidthMeters ?? 80_000;
   const width = input.profileMode === "far-cone" ? baseWidth * 2.5 : baseWidth;
   const tanRoad = Math.tan(Math.max(0, Math.min(1.55, input.roadAlpha)));
+  const totalCities =
+    input.cityCount ?? Math.floor(input.cityNedToEcef.length / 16);
+  const cityDirs: [number, number, number][] = [];
+  if (totalCities > 0 && totalCities <= 200) {
+    for (let c = 0; c < totalCities; c += 1) {
+      const cx = input.cityNedToEcef[c * 16 + 12];
+      const cy = input.cityNedToEcef[c * 16 + 13];
+      const cz = input.cityNedToEcef[c * 16 + 14];
+      const cLen = Math.hypot(cx, cy, cz) || 1;
+      cityDirs.push([cx / cLen, cy / cLen, cz / cLen]);
+    }
+  }
 
   const vertsPerArc = P * cols;
   const totalVerts = A * vertsPerArc;
   const positionsEcef = new Float32Array(totalVerts * 3);
+  const uvs = new Float32Array(totalVerts * 2);
   const modeIndexByVertex = new Uint8Array(totalVerts);
   const segs = P - 1;
   const colsMinus1 = cols - 1;
@@ -141,12 +157,11 @@ export function computeTerrestrialCorridorSurface(
         const coneDepth = Math.min(R * 0.9, coneHoriz * tanRoad);
         const rCone = Math.min(rArc, R - coneDepth);
 
-        const f = evalProfileBlend(uAbs, input.profileMode);
+        // Blend from strictly angular (uAbs) at city nodes (t=0,1) to selected profile at mid-span
+        const wMid = Math.sin(Math.PI * t);
+        const f =
+          uAbs + wMid * (evalProfileBlend(uAbs, input.profileMode) - uAbs);
         let rSample = rArc - f * (rArc - rCone);
-        // Ensure saddle outer skirts and node ends tuck slightly beneath the cone surface (zero gap)
-        if (uAbs >= 1 - 1e-6) {
-          rSample = Math.min(rSample, rCone - Math.max(2_500, rCone * 0.0015));
-        }
 
         const ang = latOffset / R;
         const dx = ux + sx * ang;
@@ -155,9 +170,37 @@ export function computeTerrestrialCorridorSurface(
         const dLen = Math.hypot(dx, dy, dz) || 1;
 
         const vIdx = vArcBase + s * cols + colIdx;
-        positionsEcef[vIdx * 3 + 0] = (dx / dLen) * rSample;
-        positionsEcef[vIdx * 3 + 1] = (dy / dLen) * rSample;
-        positionsEcef[vIdx * 3 + 2] = (dz / dLen) * rSample;
+        const nx = dx / dLen;
+        const ny = dy / dLen;
+        const nz = dz / dLen;
+
+        // Interrupt/clamp saddle at intersection with underlying city cones so nothing protrudes below
+        if (cityDirs.length > 0) {
+          let maxConeR = rCone;
+          for (let c = 0; c < cityDirs.length; c += 1) {
+            const [cdx, cdy, cdz] = cityDirs[c];
+            const dotC = Math.max(
+              -1,
+              Math.min(1, nx * cdx + ny * cdy + nz * cdz),
+            );
+            const distC = Math.acos(dotC) * R;
+            const rc = R - Math.min(R * 0.9, distC * tanRoad);
+            if (rc > maxConeR) maxConeR = rc;
+          }
+          if (rSample < maxConeR) {
+            rSample = maxConeR;
+          }
+        }
+        if (uAbs >= 1 - 1e-6) {
+          rSample = Math.min(rSample, rCone);
+        }
+        positionsEcef[vIdx * 3 + 0] = nx * rSample;
+        positionsEcef[vIdx * 3 + 1] = ny * rSample;
+        positionsEcef[vIdx * 3 + 2] = nz * rSample;
+        const lon = Math.atan2(ny, nx);
+        const lat = Math.asin(Math.max(-1, Math.min(1, nz)));
+        uvs[vIdx * 2 + 0] = 0.5 + lon / (Math.PI * 2);
+        uvs[vIdx * 2 + 1] = 0.5 - lat / Math.PI;
         modeIndexByVertex[vIdx] = mIdx;
       }
     }
@@ -181,6 +224,7 @@ export function computeTerrestrialCorridorSurface(
   return {
     vertexCount: totalVerts,
     positionsEcef,
+    uvs,
     modeIndexByVertex,
     indexBuffer,
   };

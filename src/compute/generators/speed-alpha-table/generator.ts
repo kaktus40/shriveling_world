@@ -36,6 +36,7 @@ export interface SpeedAlphaTableInput {
   readonly modes: readonly SpeedTableModeInput[];
   readonly speedSeries: readonly SpeedTableSeriesInput[];
   readonly activeYearsByMode?: readonly ModeActiveYearRange[];
+  readonly excludedModeDenseIndexes?: ReadonlySet<number> | readonly number[];
 }
 
 /** Diagnostic emitted when an active terrestrial mode is clamped up to `Vroad`. */
@@ -79,6 +80,7 @@ export function computeSpeedAlphaTable(
     const series = input.speedSeries.find((s) => s.modeDenseIndex === m);
     interpolators[m] = createSpeedInterpolator(series?.points ?? []);
   }
+  const excluded = new Set<number>(input.excludedModeDenseIndexes ?? []);
 
   for (let yi = 0; yi < yearCount; yi += 1) {
     const year = input.firstYear + yi;
@@ -90,8 +92,10 @@ export function computeSpeedAlphaTable(
 
     for (let m = 0; m < modeCount; m += 1) {
       const range = input.activeYearsByMode?.[m];
+      const isExcluded = m !== input.roadModeDenseIndex && excluded.has(m);
       const isActive =
-        !range || (year >= range.startYear && year <= range.endYear);
+        !isExcluded &&
+        (!range || (year >= range.startYear && year <= range.endYear));
       if (!isActive) {
         modeSpeedMps[rowOffset + m] = -1;
         modeAlpha[rowOffset + m] = -1;

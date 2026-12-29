@@ -71,4 +71,29 @@ describe("REQ-GEN-010: speed-alpha-table", () => {
     expect(result.modeAlpha[y10 + 0]).toBeCloseTo(expectedRoadAlpha, 5);
     expect(result.modeAlpha[y10 + 2]).toBeCloseTo(0, 5);
   });
+
+  it("excludes ignored modes from SMax and marks them inactive", () => {
+    const result = computeSpeedAlphaTable({
+      firstYear: 2010,
+      lastYear: 2010,
+      roadModeDenseIndex: 0,
+      modes: [
+        { code: 7, terrestrial: true },
+        { code: 31, terrestrial: true },
+        { code: 1, terrestrial: false },
+      ],
+      speedSeries: [
+        { modeDenseIndex: 0, points: [{ year: 2010, speedKph: 80 }] },
+        { modeDenseIndex: 1, points: [{ year: 2010, speedKph: 250 }] },
+        { modeDenseIndex: 2, points: [{ year: 2010, speedKph: 460 }] },
+      ],
+      excludedModeDenseIndexes: [2],
+    });
+
+    // Air (idx 2) is ignored => SMax becomes HST (250 km/h = 69.444... m/s)
+    expect(result.annualGlobals[0]).toBeCloseTo(250 / 3.6, 4);
+    expect(result.modeAlpha[1]).toBeCloseTo(0, 3);
+    expect(result.modeAlpha[2]).toBe(-1);
+    expect(result.modeSpeedMps[2]).toBeLessThan(0);
+  });
 });

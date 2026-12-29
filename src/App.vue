@@ -72,7 +72,10 @@ const datasetVersion = ref(0);
 const angleMetrics = computed<YearAngleMetrics | null>(() => {
   void datasetVersion.value;
   if (!loadedSummary.value || !viewportRuntime) return null;
-  return viewportRuntime.getYearAngleMetrics(ui.controls.year);
+  return viewportRuntime.getYearAngleMetrics(
+    ui.controls.year,
+    ui.controls.modeCurveShapes,
+  );
 });
 
 if (typeof window !== "undefined") {
@@ -891,6 +894,90 @@ onUnmounted(() => {
             />
             Arcs legend
           </label>
+          <div class="sw-modes-panel">
+            <h3>Navigation &amp; Light</h3>
+            <label>
+              Camera view
+              <select
+                data-testid="camera-mode-select"
+                :value="ui.controls.cameraMode"
+                @change="
+                  store.updateControls({
+                    cameraMode: ($event.target as HTMLSelectElement).value as
+                      | 'orthographic'
+                      | 'perspective',
+                  })
+                "
+              >
+                <option value="orthographic">Orthographic</option>
+                <option value="perspective">Perspective</option>
+              </select>
+            </label>
+            <label class="sw-export-check">
+              <input
+                type="checkbox"
+                data-testid="auto-fit-screen-toggle"
+                :checked="ui.controls.autoFitScreen"
+                @change="
+                  store.updateControls({
+                    autoFitScreen: ($event.target as HTMLInputElement).checked,
+                  })
+                "
+              />
+              Keep geometries in screen
+            </label>
+            <label>
+              Ambient Light ({{ ui.controls.lightAmbient.toFixed(2) }})
+              <input
+                type="range"
+                min="0"
+                max="1"
+                step="0.05"
+                :value="ui.controls.lightAmbient"
+                @input="
+                  store.updateControls({
+                    lightAmbient: Number(
+                      ($event.target as HTMLInputElement).value,
+                    ),
+                  })
+                "
+              />
+            </label>
+            <label>
+              Relief Light ({{ ui.controls.lightIntensity.toFixed(2) }})
+              <input
+                type="range"
+                min="0"
+                max="1.5"
+                step="0.05"
+                :value="ui.controls.lightIntensity"
+                @input="
+                  store.updateControls({
+                    lightIntensity: Number(
+                      ($event.target as HTMLInputElement).value,
+                    ),
+                  })
+                "
+              />
+            </label>
+            <label>
+              Light Angle ({{ Math.round(ui.controls.lightAzimuthDeg) }}°)
+              <input
+                type="range"
+                min="0"
+                max="360"
+                step="5"
+                :value="ui.controls.lightAzimuthDeg"
+                @input="
+                  store.updateControls({
+                    lightAzimuthDeg: Number(
+                      ($event.target as HTMLInputElement).value,
+                    ),
+                  })
+                "
+              />
+            </label>
+          </div>
         </section>
 
         <section v-show="activeTab === 'layers'" class="sw-panel">
@@ -1079,7 +1166,7 @@ onUnmounted(() => {
                 </span>
                 <select
                   class="sw-mode-shape"
-                  :title="`${m.name} shape`"
+                  title="ignore this transport mode in the geographical time-space model"
                   :value="
                     ui.controls.modeCurveShapes[m.code] ?? ui.controls.curveShape
                   "
@@ -1095,7 +1182,10 @@ onUnmounted(() => {
                 >
                   <option value="smooth">Smooth</option>
                   <option value="broken">Broken</option>
-                  <option value="invisible">Invisible</option>
+                  <option
+                    value="ignore"
+                    title="ignore this transport mode in the geographical time-space model"
+                  >Ignore</option>
                 </select>
                 <input
                   type="color"
@@ -1118,90 +1208,6 @@ onUnmounted(() => {
             </ul>
           </div>
 
-          <div class="sw-modes-panel">
-            <h3>Navigation &amp; Light</h3>
-            <label>
-              Camera view
-              <select
-                data-testid="camera-mode-select"
-                :value="ui.controls.cameraMode"
-                @change="
-                  store.updateControls({
-                    cameraMode: ($event.target as HTMLSelectElement).value as
-                      | 'orthographic'
-                      | 'perspective',
-                  })
-                "
-              >
-                <option value="orthographic">Orthographic</option>
-                <option value="perspective">Perspective</option>
-              </select>
-            </label>
-            <label class="sw-export-check">
-              <input
-                type="checkbox"
-                data-testid="auto-fit-screen-toggle"
-                :checked="ui.controls.autoFitScreen"
-                @change="
-                  store.updateControls({
-                    autoFitScreen: ($event.target as HTMLInputElement).checked,
-                  })
-                "
-              />
-              Keep geometries in screen
-            </label>
-            <label>
-              Ambient Light ({{ ui.controls.lightAmbient.toFixed(2) }})
-              <input
-                type="range"
-                min="0"
-                max="1"
-                step="0.05"
-                :value="ui.controls.lightAmbient"
-                @input="
-                  store.updateControls({
-                    lightAmbient: Number(
-                      ($event.target as HTMLInputElement).value,
-                    ),
-                  })
-                "
-              />
-            </label>
-            <label>
-              Relief Light ({{ ui.controls.lightIntensity.toFixed(2) }})
-              <input
-                type="range"
-                min="0"
-                max="1.5"
-                step="0.05"
-                :value="ui.controls.lightIntensity"
-                @input="
-                  store.updateControls({
-                    lightIntensity: Number(
-                      ($event.target as HTMLInputElement).value,
-                    ),
-                  })
-                "
-              />
-            </label>
-            <label>
-              Light Angle ({{ Math.round(ui.controls.lightAzimuthDeg) }}°)
-              <input
-                type="range"
-                min="0"
-                max="360"
-                step="5"
-                :value="ui.controls.lightAzimuthDeg"
-                @input="
-                  store.updateControls({
-                    lightAzimuthDeg: Number(
-                      ($event.target as HTMLInputElement).value,
-                    ),
-                  })
-                "
-              />
-            </label>
-          </div>
         </section>
 
         <section v-show="activeTab === 'cities'" class="sw-panel">

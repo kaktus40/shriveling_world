@@ -1,7 +1,27 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { getDefaultModeColor, type ModeCurveShape } from "./shell-state.js";
 import type { YearAngleMetrics } from "./viewport-runtime.js";
+
+const offsetX = ref(0);
+const offsetY = ref(0);
+
+function startDrag(ev: PointerEvent): void {
+  if (ev.button !== 0) return;
+  ev.preventDefault();
+  const startX = ev.clientX - offsetX.value;
+  const startY = ev.clientY - offsetY.value;
+  const onMove = (moveEv: PointerEvent) => {
+    offsetX.value = moveEv.clientX - startX;
+    offsetY.value = moveEv.clientY - startY;
+  };
+  const onUp = () => {
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", onUp);
+  };
+  window.addEventListener("pointermove", onMove);
+  window.addEventListener("pointerup", onUp);
+}
 
 const props = defineProps<{
   metrics: YearAngleMetrics;
@@ -20,8 +40,7 @@ const visibleModes = computed(() =>
       (m) =>
         m.active &&
         m.speedKph !== null &&
-        (props.modeCurveShapes[m.code] ?? props.defaultCurveShape) !==
-          "invisible",
+        (props.modeCurveShapes[m.code] ?? props.defaultCurveShape) !== "ignore",
     )
     .map((m) => ({
       code: m.code,
@@ -39,6 +58,8 @@ const visibleModes = computed(() =>
     v-if="visibleModes.length > 0"
     class="sw-arcs-legend"
     data-testid="arcs-legend"
+    :style="{ transform: `translate(${offsetX}px, ${offsetY}px)` }"
+    @pointerdown="startDrag"
   >
     <div class="sw-legend-header">
       <span class="sw-legend-title">Arcs ({{ metrics.year }})</span>
@@ -46,6 +67,7 @@ const visibleModes = computed(() =>
         type="button"
         class="sw-legend-close"
         title="Hide legend"
+        @pointerdown.stop
         @click="emit('close')"
       >
         ✕
@@ -79,6 +101,11 @@ const visibleModes = computed(() =>
   color: #f8fafc;
   box-shadow: 0 6px 20px rgba(2, 6, 23, 0.4);
   font-size: 0.75rem;
+  cursor: grab;
+  user-select: none;
+}
+.sw-arcs-legend:active {
+  cursor: grabbing;
 }
 .sw-legend-header {
   display: flex;

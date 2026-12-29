@@ -131,6 +131,14 @@ export function computeConeIntersectionsO7(
 
         for (let step = 0; step < span; step += 1) {
           const f = (startF + step) % N;
+          if (
+            input.ignoreSteeperEngulfed &&
+            input.coneAlphaByRay &&
+            input.coneAlphaByRay[rayIdx] + 0.05 <
+              input.coneAlphaByRay[nb * N + f]
+          ) {
+            continue;
+          }
           const i1 = (nb * N + f) * 4;
           const i2 = (nb * N + ((f + 1) % N)) * 4;
           const t = mollerTrumboreIntersect(

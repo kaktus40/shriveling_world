@@ -13,6 +13,7 @@ const emit = defineEmits<{
 
 const offsetX = ref(0);
 const offsetY = ref(0);
+const scale = ref(1);
 const rotationDeg = ref(0);
 const rootEl = ref<HTMLElement | null>(null);
 
@@ -57,6 +58,33 @@ function startRotate(ev: PointerEvent): void {
   window.addEventListener("pointermove", onMove);
   window.addEventListener("pointerup", onUp);
 }
+
+function startScale(ev: PointerEvent): void {
+  if (ev.button !== 0 || !rootEl.value) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  const rect = rootEl.value.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  const startDist = Math.max(12, Math.hypot(ev.clientX - cx, ev.clientY - cy));
+  const startScaleVal = scale.value;
+  const onMove = (moveEv: PointerEvent) => {
+    const curDist = Math.max(
+      12,
+      Math.hypot(moveEv.clientX - cx, moveEv.clientY - cy),
+    );
+    scale.value = Math.max(
+      0.6,
+      Math.min(2.8, startScaleVal * (curDist / startDist)),
+    );
+  };
+  const onUp = () => {
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", onUp);
+  };
+  window.addEventListener("pointermove", onMove);
+  window.addEventListener("pointerup", onUp);
+}
 </script>
 
 <template>
@@ -65,7 +93,7 @@ function startRotate(ev: PointerEvent): void {
     class="sw-timescale"
     data-testid="time-space-scale"
     :style="{
-      transform: `translate(${offsetX}px, ${offsetY}px) rotate(${rotationDeg}deg)`,
+      transform: `translate(${offsetX}px, ${offsetY}px) rotate(${rotationDeg}deg) scale(${scale})`,
     }"
     @pointerdown="startDrag"
   >
@@ -82,9 +110,20 @@ function startRotate(ev: PointerEvent): void {
       <button
         type="button"
         class="sw-timescale-btn"
-        title="Reset orientation"
+        title="Drag to resize"
+        @pointerdown="startScale"
+      >
+        ⤡
+      </button>
+      <button
+        type="button"
+        class="sw-timescale-btn"
+        title="Reset orientation & size"
         @pointerdown.stop
-        @click="rotationDeg = 0"
+        @click="
+          rotationDeg = 0;
+          scale = 1;
+        "
       >
         ↺
       </button>

@@ -14,6 +14,8 @@ export interface ConeIntersectionsInput {
   readonly neighborLimit: number;
   readonly kSelectedNeighbor: number;
   readonly azimuthSampleCount: number;
+  readonly coneAlphaByRay?: Float32Array;
+  readonly ignoreSteeperEngulfed?: boolean;
 }
 
 /** Output of `computeConeIntersectionsExhaustive` and `cone-intersections-o7`. */

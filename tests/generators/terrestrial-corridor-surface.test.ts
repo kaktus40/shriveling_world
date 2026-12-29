@@ -81,6 +81,15 @@ describe("REQ-GEN-027: terrestrial-corridor-surface", () => {
       );
       expect(rEdge).toBeLessThan(EARTH_RADIUS_METERS);
       expect(rRightEdge).toBeLessThan(EARTH_RADIUS_METERS);
+
+      // Angular node transition: at s=0, intermediate lateral steps match linear cone slope
+      const midCol = 3; // half-way between center (6) and left edge (0)
+      const rQuarter = Math.hypot(
+        res.positionsEcef[midCol * 3 + 0],
+        res.positionsEcef[midCol * 3 + 1],
+        res.positionsEcef[midCol * 3 + 2],
+      );
+      expect(rQuarter).toBeGreaterThanOrEqual(rEdge - 1);
     }
   });
 });

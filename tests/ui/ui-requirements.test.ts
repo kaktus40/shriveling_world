@@ -258,7 +258,7 @@ describe("REQ-UI-004 extended controls", () => {
       lightIntensity: 5,
       lightAzimuthDeg: -45,
       modeColors: { 2: "#16a34a" },
-      modeCurveShapes: { 3: "invisible", 31: "broken" },
+      modeCurveShapes: { 3: "ignore", 31: "broken" },
     });
     expect(store.state.controls.year).toBe(1923);
     expect(store.state.controls.coneShapeMode).toBe("fastest-terrestrial");
@@ -274,7 +274,7 @@ describe("REQ-UI-004 extended controls", () => {
     expect(store.state.controls.lightIntensity).toBe(1.5);
     expect(store.state.controls.lightAzimuthDeg).toBe(315);
     expect(store.state.controls.modeColors[2]).toBe("#16a34a");
-    expect(store.state.controls.modeCurveShapes[3]).toBe("invisible");
+    expect(store.state.controls.modeCurveShapes[3]).toBe("ignore");
     expect(store.state.controls.modeCurveShapes[31]).toBe("broken");
   });
 
