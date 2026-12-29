@@ -1,0 +1,80 @@
+{
+  "id": "terrestrial-corridor-surface",
+  "version": "1.0.0",
+  "kind": "cpu",
+  "ownerModule": "src/compute/generators/terrestrial-corridor-surface/index.ts",
+  "inputs": [
+    {
+      "name": "terrestrialArcCenterlineEcef",
+      "type": "Float32Array",
+      "scope": "on-demand",
+      "lifetime": "persistent",
+      "location": "shared",
+      "optional": false,
+      "publish": false
+    },
+    {
+      "name": "terrestrialArcModeDenseIndexes",
+      "type": "Uint32Array",
+      "scope": "on-demand",
+      "lifetime": "persistent",
+      "location": "shared",
+      "optional": false,
+      "publish": false
+    },
+    {
+      "name": "activeTerrestrialArcCount",
+      "type": "u32",
+      "scope": "on-demand",
+      "lifetime": "persistent",
+      "location": "shared",
+      "optional": false,
+      "publish": false
+    }
+  ],
+  "outputs": [
+    {
+      "name": "corridorPositionsEcef",
+      "type": "Float32Array",
+      "scope": "on-demand",
+      "lifetime": "persistent",
+      "location": "shared",
+      "optional": false,
+      "publish": true
+    },
+    {
+      "name": "corridorIndexBuffer",
+      "type": "Uint32Array",
+      "scope": "on-demand",
+      "lifetime": "persistent",
+      "location": "shared",
+      "optional": false,
+      "publish": true
+    }
+  ],
+  "dependencies": ["terrestrial-arcs"],
+  "bindings": [],
+  "scopes": ["on-demand"],
+  "sizePolicy": {
+    "mode": "derived",
+    "owner": "orchestrator",
+    "maxElementsFormula": "activeTerrestrialArcCount * pointsPerCurve * 13 * 3"
+  },
+  "numeric": {
+    "units": "ECEF meters",
+    "precision": "f32",
+    "tolerance": 1.0
+  },
+  "triggers": ["year", "coneShapeMode", "corridorProfileMode", "showTerrestrialArcs"],
+  "validation": [
+    {
+      "kind": "finite",
+      "target": "corridorPositionsEcef",
+      "description": "All corridor vertices remain finite across all 4 cross-section profiles"
+    },
+    {
+      "kind": "indexBounds",
+      "target": "corridorIndexBuffer"
+    }
+  ]
+}

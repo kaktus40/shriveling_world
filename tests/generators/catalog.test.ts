@@ -258,7 +258,12 @@ describe("REQ-GEN-004..006 & REQ-GEN-024: generator folder catalog & DAG", () =>
       sceneContext: { renderer: "three", scene: {} },
       profile: "webgl2",
       mode: "test",
-      generators: ["static-city-matrices", "terrestrial-arcs"],
+      generators: [
+        "static-city-matrices",
+        "terrestrial-arcs",
+        "cone-seam-stitch",
+        "terrestrial-corridor-surface",
+      ],
     });
     expect(orch.profile).toBe("webgl2");
     await orch.dispose();

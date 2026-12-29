@@ -168,6 +168,7 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 | REQ-GEN-024 | generator package layout | T-REQ-GEN-024-U01 | U | Node fixture folders | One manifest + uniform `index.ts` per folder, shaders inside folder for gpu/hybrid | exact layout/validation | PASS |
 | REQ-GEN-025 | terrestrial-arcs | T-REQ-GEN-025-U01 | U | CPU/TS | Deduplicated great-circle / V-shaped broken arches for active faster-than-road terrestrial edges | 1e-4 m / exact count | PASS |
 | REQ-GEN-026 | cone-seam-stitch | T-REQ-GEN-026-U01 | U | CPU/TS | Insert 3D triple-junction seam vertices at neighbor/border transitions | < 1.0 m | PASS |
+| REQ-GEN-027 | terrestrial-corridor-surface | T-REQ-GEN-027-U01 | U | CPU/TS | Volumetric corridor meshes onto `road-only` cones across all 4 profiles (`ogive`, `smooth`, `angular`, `far-cone`) | finite / valid indices | PASS |
 
 ## 8. Benchmarks (targets)
 

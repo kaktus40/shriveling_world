@@ -28,6 +28,7 @@ import {
 const MESH_NAMES = {
   countries: "sw-countries",
   cones: "sw-cones",
+  corridors: "sw-corridors",
   curves: "sw-curves",
   cities: "sw-cities",
 } as const;
@@ -56,7 +57,7 @@ export function createThreeSceneAdapter(scene: THREE.Scene): SceneAdapter {
   let currentZCoeff = 1;
 
   function getGroupTexture(
-    group: "countries" | "cones" | "curves" | "cities",
+    group: "countries" | "cones" | "corridors" | "curves" | "cities",
   ): THREE.Texture | null {
     if (group === "countries") return earthTexture;
     if (group === "cones") return useConeTexture ? coneTexture : null;
@@ -141,7 +142,7 @@ export function createThreeSceneAdapter(scene: THREE.Scene): SceneAdapter {
   }
 
   function upsertMeshGroup(
-    group: "countries" | "cones" | "curves" | "cities",
+    group: "countries" | "cones" | "corridors" | "curves" | "cities",
     payload: PublishedMeshPayload,
   ): void {
     const name = MESH_NAMES[group];
@@ -333,8 +334,20 @@ export function createThreeSceneAdapter(scene: THREE.Scene): SceneAdapter {
     },
 
     applyPublishedOutputs(payload: PublishedScenePayload): SceneApplySummary {
-      const appliedGroups: ("countries" | "cones" | "curves" | "cities")[] = [];
-      for (const group of ["countries", "cones", "curves", "cities"] as const) {
+      const appliedGroups: (
+        | "countries"
+        | "cones"
+        | "corridors"
+        | "curves"
+        | "cities"
+      )[] = [];
+      for (const group of [
+        "countries",
+        "cones",
+        "corridors",
+        "curves",
+        "cities",
+      ] as const) {
         const item = payload[group];
         if (item) {
           upsertMeshGroup(group, item);

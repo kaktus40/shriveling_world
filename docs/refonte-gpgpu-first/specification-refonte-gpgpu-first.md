@@ -55,8 +55,8 @@ The display layer owns:
 
 - Vue UI controls and panels;
 - Babylon.js and Three.js adapters;
-- picking/hover/highlight/camera focus/barycenter orbit target/`autoFitScreen` on projection changes/tooltip rendering behavior;
-- view-only scene controls (`lightAmbient`, `lightIntensity`, `lightAzimuthDeg`, per-mode `modeColors`);
+- picking/hover/highlight/camera focus/barycenter orbit target/`autoFitScreen` on projection changes/camera mode (`orthographic` default vs `perspective`)/tooltip rendering behavior;
+- view-only scene controls (`lightAmbient`, `lightIntensity`, `lightAzimuthDeg`, per-mode `modeColors`, `SMax`/`SRoad`/`SpeedRatio` display);
 - worker/UI wiring;
 - consuming published outputs from the core.
 
@@ -471,9 +471,8 @@ The detailed spec defines complete contracts for all generators. The expected ca
 - static geo: contour n-vectors, city-contour index, country tessellation, static city basis matrices;
 - neighborhood: cone-length + KNN/spiral base, KNN topology regrouping;
 - annual transport: speed/alpha tables, edge transport atlas/active ranges;
-- cones: cone topology, raw cones, cone intersections (`exhaustive` and `o7`), `cone-geometry` (ECEF + UVs), `cone-projection` (projected vertices);
-- curves: curve base controls, curve height precompute, curve topology, `curve-geometry` (ECEF), `terrestrial-arcs` (deduplicated great-circle surface arcs for active terrestrial modes faster than `Road`), `curve-projection` (projected vertices with configurable `arcThickness` ribbon width);
-- cones: `raw-cones` supports `coneShapeMode` (`"deformed"` for faster terrestrial modes vs `"road-only"` for uniform road-slope cones);
+- cones: cone topology, raw cones (`road-only` base cones), cone intersections (`exhaustive` and `o7`), `cone-geometry` (ECEF + UVs), `cone-seam-stitch` (`REQ-GEN-026`, 3D triple-junction seam stitching), `cone-projection` (projected vertices);
+- curves: curve base controls, curve height precompute, curve topology, `curve-geometry` (ECEF), `terrestrial-arcs` (`REQ-GEN-025`, V-shaped broken arches for active terrestrial modes faster than `Road`), `terrestrial-corridor-surface` (`REQ-GEN-027`, volumetric corridor meshes onto `road-only` cones for `smooth`/`ogive`/`angular`/`far-cone` profiles), `curve-projection` (projected vertices with configurable `curvePointsPerCurve` `6..64` and `arcThickness` `1..20` at `100 m` radius step + `coneFacetCount / 3` tube segments + endpoint spheres);
 - countries: border ray cast (`tPays` at `N=360`), `country-extrusion`, `country-projection`.
 
 ### 7.5 Generator package layout (target structure)

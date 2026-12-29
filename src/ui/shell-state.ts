@@ -58,6 +58,9 @@ export type CurveShapeMode = "smooth" | "broken";
 /** Camera projection mode (`orthographic` by default, or `perspective`). */
 export type CameraMode = "orthographic" | "perspective";
 
+/** Cross-section profile for volumetric terrestrial corridor surfaces. */
+export type CorridorProfileMode = "ogive" | "smooth" | "angular" | "far-cone";
+
 /** Cone geometry mode (`deformed` = shaped by fast terrestrial corridors, `road-only` = simple circular cones). */
 export type ConeShapeMode = "deformed" | "road-only";
 
@@ -72,6 +75,7 @@ export interface UiControlsState {
   readonly coneFacetCount: number;
   readonly coneRestrictionMode: ConeRestrictionMode;
   readonly coneShapeMode: ConeShapeMode;
+  readonly corridorProfileMode: CorridorProfileMode;
   readonly curveRenderMode: CurveRenderMode;
   readonly curveShape: CurveShapeMode;
   readonly curvePointsPerCurve: number;
@@ -263,6 +267,8 @@ export function clampUiControls(
     coneRestrictionMode:
       patch.coneRestrictionMode ?? current.coneRestrictionMode,
     coneShapeMode: patch.coneShapeMode ?? current.coneShapeMode,
+    corridorProfileMode:
+      patch.corridorProfileMode ?? current.corridorProfileMode,
     curveRenderMode: patch.curveRenderMode ?? current.curveRenderMode,
     curveShape: patch.curveShape ?? current.curveShape,
     curvePointsPerCurve,
@@ -315,6 +321,7 @@ export function createUiShellStore(
       coneFacetCount: 180,
       coneRestrictionMode: "countries-and-cones",
       coneShapeMode: "road-only",
+      corridorProfileMode: "smooth",
       curveRenderMode: "polyline",
       curveShape: "smooth",
       curvePointsPerCurve: 24,

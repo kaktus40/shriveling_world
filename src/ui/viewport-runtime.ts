@@ -35,6 +35,7 @@ import {
   EARTH_RADIUS_METERS,
 } from "../compute/generators/static-city-matrices/generator.js";
 import { computeTerrestrialArcs } from "../compute/generators/terrestrial-arcs/generator.js";
+import { computeTerrestrialCorridorSurface } from "../compute/generators/terrestrial-corridor-surface/generator.js";
 import type {
   ComputeProfile,
   SceneRendererKind,
@@ -293,6 +294,12 @@ export function createViewportRuntime(
     colors: Float32Array;
     gpuProjected?: boolean;
   } | null = null;
+  let cachedCorridorsProjected: {
+    vertices: Float32Array;
+    indices: Uint32Array;
+    colors: Float32Array;
+    gpuProjected?: boolean;
+  } | null = null;
   let cachedCurvesProjected: {
     vertices: Float32Array;
     indices: Uint32Array;
@@ -455,6 +462,7 @@ export function createViewportRuntime(
     lastVisibilityKey = "";
     cachedCountriesProjected = null;
     cachedConesProjected = null;
+    cachedCorridorsProjected = null;
     cachedCurvesProjected = null;
     cachedCitiesProjected = null;
   }
@@ -1310,7 +1318,7 @@ export function createViewportRuntime(
     const conesDirty = conesKey !== cachedConesKey;
     const curvePoints =
       controls.curveShape === "broken" ? 3 : controls.curvePointsPerCurve;
-    const curvesKey = `${yearIndex}:${controls.curveShape}:${curvePoints}:${controls.showTerrestrialArcs}:${controls.arcThickness}:${facetCount}:${modeColorKey}`;
+    const curvesKey = `${yearIndex}:${controls.curveShape}:${curvePoints}:${controls.showTerrestrialArcs}:${controls.arcThickness}:${controls.coneShapeMode}:${controls.corridorProfileMode}:${facetCount}:${modeColorKey}`;
     const curvesDirty = curvesKey !== cachedCurvesKey;
 
     syncCameraMode(controls.cameraMode);
@@ -1411,7 +1419,7 @@ export function createViewportRuntime(
           coneLengthMeters: effectiveConeLengthMeters,
           attenuationRadians: Math.PI / 9,
           azimuthSampleCount: facetCount,
-          coneShapeMode: controls.coneShapeMode,
+          coneShapeMode: "road-only",
         });
         const needsConeIntersection =
           controls.coneRestrictionMode === "cones-only" ||
@@ -1539,8 +1547,9 @@ export function createViewportRuntime(
     }
 
     if (
-      controls.visibility.curves &&
-      (atlas.curveEdgeCount > 0 || controls.showTerrestrialArcs)
+      (controls.visibility.curves &&
+        (atlas.curveEdgeCount > 0 || controls.showTerrestrialArcs)) ||
+      (controls.visibility.cones && controls.coneShapeMode === "deformed")
     ) {
       const useTube = controls.arcThickness > 1;
       const tubeRadialSegments = Math.max(3, Math.round(facetCount / 3));
@@ -1581,7 +1590,9 @@ export function createViewportRuntime(
               )
             : new Float32Array(0);
 
-        const terrGeom = controls.showTerrestrialArcs
+        const needsTerrArcs =
+          controls.showTerrestrialArcs || controls.coneShapeMode === "deformed";
+        const terrGeom = needsTerrArcs
           ? computeTerrestrialArcs({
               cityNedToEcef,
               edgeOriginIndexes: prepared.edgeOriginIndexes,
@@ -1603,19 +1614,55 @@ export function createViewportRuntime(
               terrestrialArcCenterlineEcef: new Float32Array(0),
               terrestrialArcModeDenseIndexes: new Uint32Array(0),
             };
+        if (controls.coneShapeMode === "deformed") {
+          const roadAlpha = speedTable.annualGlobals[yearIndex * 4 + 2] ?? 0;
+          const corridor = computeTerrestrialCorridorSurface({
+            activeTerrestrialArcCount: terrGeom.activeTerrestrialArcCount,
+            pointsPerCurve: curvePoints,
+            terrestrialArcCenterlineEcef: terrGeom.terrestrialArcCenterlineEcef,
+            terrestrialArcModeDenseIndexes:
+              terrGeom.terrestrialArcModeDenseIndexes,
+            cityNedToEcef,
+            roadAlpha,
+            profileMode: controls.corridorProfileMode,
+          });
+          cachedCorridorsProjected =
+            corridor.vertexCount > 0
+              ? {
+                  vertices: corridor.positionsEcef,
+                  indices: corridor.indexBuffer,
+                  colors: packStitchedConeColors(
+                    corridor.modeIndexByVertex,
+                    prepared,
+                    controls,
+                  ),
+                  gpuProjected: true,
+                }
+              : null;
+        } else {
+          cachedCorridorsProjected = null;
+        }
+        const terrVisGeom = controls.showTerrestrialArcs
+          ? terrGeom
+          : {
+              activeTerrestrialArcCount: 0,
+              pointsPerCurve: curvePoints,
+              terrestrialArcCenterlineEcef: new Float32Array(0),
+              terrestrialArcModeDenseIndexes: new Uint32Array(0),
+            };
         const terrColors =
-          terrGeom.activeTerrestrialArcCount > 0
+          terrVisGeom.activeTerrestrialArcCount > 0
             ? packTerrestrialArcColors(
-                terrGeom.activeTerrestrialArcCount,
+                terrVisGeom.activeTerrestrialArcCount,
                 curvePoints,
-                terrGeom.terrestrialArcModeDenseIndexes,
+                terrVisGeom.terrestrialArcModeDenseIndexes,
                 prepared,
                 controls,
               )
             : new Float32Array(0);
 
         const totalActive =
-          aerialGeom.activeCurveCount + terrGeom.activeTerrestrialArcCount;
+          aerialGeom.activeCurveCount + terrVisGeom.activeTerrestrialArcCount;
         const combinedCenterlines = new Float32Array(
           totalActive * curvePoints * 4,
         );
@@ -1629,9 +1676,9 @@ export function createViewportRuntime(
           );
           combinedColors.set(aerialColors.subarray(0, aerialFloats3), 0);
         }
-        if (terrGeom.activeTerrestrialArcCount > 0) {
+        if (terrVisGeom.activeTerrestrialArcCount > 0) {
           combinedCenterlines.set(
-            terrGeom.terrestrialArcCenterlineEcef,
+            terrVisGeom.terrestrialArcCenterlineEcef,
             aerialFloats4,
           );
           combinedColors.set(terrColors, aerialFloats3);
@@ -1732,6 +1779,10 @@ export function createViewportRuntime(
       cones: controls.visibility.cones
         ? (cachedConesProjected ?? undefined)
         : undefined,
+      corridors:
+        controls.visibility.cones && controls.coneShapeMode === "deformed"
+          ? (cachedCorridorsProjected ?? undefined)
+          : undefined,
       curves: controls.visibility.curves
         ? (cachedCurvesProjected ?? undefined)
         : undefined,

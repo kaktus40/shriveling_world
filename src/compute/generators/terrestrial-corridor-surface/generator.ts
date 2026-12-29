@@ -1,0 +1,183 @@
+/**
+ * @module src/compute/generators/terrestrial-corridor-surface/generator
+ * CPU generator for `REQ-GEN-027` (`terrestrial-corridor-surface`):
+ * builds a volumetric surface structure descending from each active terrestrial
+ * arc (`terrestrial-arcs`) down onto the underlying `road-only` cone surface
+ * without diluting colors on the base cones.
+ */
+
+import { EARTH_RADIUS_METERS } from "../static-city-matrices/generator.js";
+
+/** Cross-section profile connecting a terrestrial arc to the underlying cone. */
+export type CorridorProfileMode = "ogive" | "smooth" | "angular" | "far-cone";
+
+/** Input payload for `computeTerrestrialCorridorSurface`. */
+export interface TerrestrialCorridorSurfaceInput {
+  readonly activeTerrestrialArcCount: number;
+  readonly pointsPerCurve: number;
+  readonly terrestrialArcCenterlineEcef: Float32Array;
+  readonly terrestrialArcModeDenseIndexes: Uint32Array;
+  readonly cityNedToEcef: Float64Array | Float32Array;
+  readonly roadAlpha: number;
+  readonly profileMode: CorridorProfileMode;
+  readonly lateralWidthMeters?: number;
+  readonly crossSectionSteps?: number;
+  readonly earthRadiusMeters?: number;
+}
+
+/** Output of `computeTerrestrialCorridorSurface`. */
+export interface TerrestrialCorridorSurfaceResult {
+  readonly vertexCount: number;
+  readonly positionsEcef: Float32Array;
+  readonly modeIndexByVertex: Uint8Array;
+  readonly indexBuffer: Uint32Array;
+}
+
+function evalProfileBlend(uAbs: number, mode: CorridorProfileMode): number {
+  const u = Math.max(0, Math.min(1, uAbs));
+  if (mode === "ogive") {
+    return u * u;
+  }
+  if (mode === "smooth") {
+    return u * u * (3 - 2 * u);
+  }
+  return u;
+}
+
+/**
+ * Generates volumetric corridor triangles connecting terrestrial arcs to the
+ * underlying `road-only` cones for the selected cross-section profile.
+ */
+export function computeTerrestrialCorridorSurface(
+  input: TerrestrialCorridorSurfaceInput,
+): TerrestrialCorridorSurfaceResult {
+  const A = input.activeTerrestrialArcCount;
+  const P = Math.max(2, input.pointsPerCurve);
+  if (A === 0) {
+    return {
+      vertexCount: 0,
+      positionsEcef: new Float32Array(0),
+      modeIndexByVertex: new Uint8Array(0),
+      indexBuffer: new Uint32Array(0),
+    };
+  }
+
+  const R = input.earthRadiusMeters ?? EARTH_RADIUS_METERS;
+  const K = Math.max(2, input.crossSectionSteps ?? 6);
+  const cols = K * 2 + 1;
+  const baseWidth = input.lateralWidthMeters ?? 80_000;
+  const width = input.profileMode === "far-cone" ? baseWidth * 2.5 : baseWidth;
+  const tanRoad = Math.tan(Math.max(0, Math.min(1.55, input.roadAlpha)));
+
+  const vertsPerArc = P * cols;
+  const totalVerts = A * vertsPerArc;
+  const positionsEcef = new Float32Array(totalVerts * 3);
+  const modeIndexByVertex = new Uint8Array(totalVerts);
+  const segs = P - 1;
+  const colsMinus1 = cols - 1;
+  const indexBuffer = new Uint32Array(A * segs * colsMinus1 * 6);
+
+  let iCursor = 0;
+
+  for (let a = 0; a < A; a += 1) {
+    const mIdx = input.terrestrialArcModeDenseIndexes[a] ?? 255;
+    const pBase = a * P;
+    const vArcBase = a * vertsPerArc;
+
+    const p0x = input.terrestrialArcCenterlineEcef[pBase * 4 + 0];
+    const p0y = input.terrestrialArcCenterlineEcef[pBase * 4 + 1];
+    const p0z = input.terrestrialArcCenterlineEcef[pBase * 4 + 2];
+    const p1x = input.terrestrialArcCenterlineEcef[(pBase + P - 1) * 4 + 0];
+    const p1y = input.terrestrialArcCenterlineEcef[(pBase + P - 1) * 4 + 1];
+    const p1z = input.terrestrialArcCenterlineEcef[(pBase + P - 1) * 4 + 2];
+    const l0 = Math.hypot(p0x, p0y, p0z) || 1;
+    const l1 = Math.hypot(p1x, p1y, p1z) || 1;
+    const dot = Math.max(
+      -1,
+      Math.min(1, (p0x * p1x + p0y * p1y + p0z * p1z) / (l0 * l1)),
+    );
+    const arcSpan = Math.acos(dot) * R;
+    const effWidth = Math.min(width, Math.max(25_000, arcSpan * 0.45));
+
+    for (let s = 0; s < P; s += 1) {
+      const t = s / segs;
+      const sFromEnd = Math.min(t, 1 - t) * arcSpan;
+
+      const cur = (pBase + s) * 4;
+      const px = input.terrestrialArcCenterlineEcef[cur + 0];
+      const py = input.terrestrialArcCenterlineEcef[cur + 1];
+      const pz = input.terrestrialArcCenterlineEcef[cur + 2];
+      const rArc = Math.hypot(px, py, pz) || R;
+      const ux = px / rArc;
+      const uy = py / rArc;
+      const uz = pz / rArc;
+
+      const prevIdx = s > 0 ? pBase + s - 1 : pBase + s;
+      const nextIdx = s < P - 1 ? pBase + s + 1 : pBase + s;
+      const tx =
+        input.terrestrialArcCenterlineEcef[nextIdx * 4 + 0] -
+        input.terrestrialArcCenterlineEcef[prevIdx * 4 + 0];
+      const ty =
+        input.terrestrialArcCenterlineEcef[nextIdx * 4 + 1] -
+        input.terrestrialArcCenterlineEcef[prevIdx * 4 + 1];
+      const tz =
+        input.terrestrialArcCenterlineEcef[nextIdx * 4 + 2] -
+        input.terrestrialArcCenterlineEcef[prevIdx * 4 + 2];
+
+      let sx = ty * uz - tz * uy;
+      let sy = tz * ux - tx * uz;
+      let sz = tx * uy - ty * ux;
+      const sLen = Math.hypot(sx, sy, sz) || 1;
+      sx /= sLen;
+      sy /= sLen;
+      sz /= sLen;
+
+      for (let j = -K; j <= K; j += 1) {
+        const colIdx = j + K;
+        const uSigned = j / K;
+        const uAbs = Math.abs(uSigned);
+        const latOffset = uSigned * effWidth;
+        const coneHoriz = Math.hypot(sFromEnd, latOffset);
+        const coneDepth = Math.min(R * 0.9, coneHoriz * tanRoad);
+        const rCone = Math.min(rArc, R - coneDepth);
+
+        const f = evalProfileBlend(uAbs, input.profileMode);
+        const rSample = rArc - f * (rArc - rCone);
+
+        const ang = latOffset / R;
+        const dx = ux + sx * ang;
+        const dy = uy + sy * ang;
+        const dz = uz + sz * ang;
+        const dLen = Math.hypot(dx, dy, dz) || 1;
+
+        const vIdx = vArcBase + s * cols + colIdx;
+        positionsEcef[vIdx * 3 + 0] = (dx / dLen) * rSample;
+        positionsEcef[vIdx * 3 + 1] = (dy / dLen) * rSample;
+        positionsEcef[vIdx * 3 + 2] = (dz / dLen) * rSample;
+        modeIndexByVertex[vIdx] = mIdx;
+      }
+    }
+
+    for (let s = 0; s < segs; s += 1) {
+      for (let c = 0; c < colsMinus1; c += 1) {
+        const a0 = vArcBase + s * cols + c;
+        const b0 = a0 + 1;
+        const a1 = a0 + cols;
+        const b1 = a1 + 1;
+        indexBuffer[iCursor++] = a0;
+        indexBuffer[iCursor++] = a1;
+        indexBuffer[iCursor++] = b0;
+        indexBuffer[iCursor++] = b0;
+        indexBuffer[iCursor++] = a1;
+        indexBuffer[iCursor++] = b1;
+      }
+    }
+  }
+
+  return {
+    vertexCount: totalVerts,
+    positionsEcef,
+    modeIndexByVertex,
+    indexBuffer,
+  };
+}

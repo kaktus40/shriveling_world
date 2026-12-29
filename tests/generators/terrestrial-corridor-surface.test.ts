@@ -1,0 +1,71 @@
+/**
+ * @module tests/generators/terrestrial-corridor-surface.test
+ * Unit tests for `REQ-GEN-027` (`terrestrial-corridor-surface`):
+ * builds volumetric corridor meshes connecting active terrestrial broken arches
+ * down to the underlying `road-only` cones across all 4 cross-section profiles.
+ */
+
+import { describe, expect, it } from "vitest";
+import {
+  buildStaticCityMatrices,
+  EARTH_RADIUS_METERS,
+} from "../../src/compute/generators/static-city-matrices/generator.js";
+import { computeTerrestrialArcs } from "../../src/compute/generators/terrestrial-arcs/generator.js";
+import {
+  type CorridorProfileMode,
+  computeTerrestrialCorridorSurface,
+} from "../../src/compute/generators/terrestrial-corridor-surface/generator.js";
+
+describe("REQ-GEN-027: terrestrial-corridor-surface", () => {
+  it("builds finite volumetric corridor meshes for all 4 cross-section profiles", () => {
+    const cityNedToEcef = buildStaticCityMatrices(
+      new Float32Array([0, 0, 0.08, 0]),
+    );
+    const arcs = computeTerrestrialArcs({
+      cityNedToEcef,
+      edgeOriginIndexes: new Uint32Array([0]),
+      edgeDestIndexes: new Uint32Array([1]),
+      edgeModeDenseIndexes: new Uint8Array([1]),
+      edgeYearBegins: new Int32Array([2000]),
+      edgeYearEnds: new Int32Array([2020]),
+      modeTerrestrialFlags: new Uint8Array([1, 1]),
+      roadDenseIndex: 0,
+      year: 2010,
+      pointsPerCurve: 5,
+      modeAlpha: new Float32Array([1.3, 0.5]),
+      modeCount: 2,
+      yearIndex: 0,
+    });
+
+    const profiles: CorridorProfileMode[] = [
+      "ogive",
+      "smooth",
+      "angular",
+      "far-cone",
+    ];
+    for (const profile of profiles) {
+      const res = computeTerrestrialCorridorSurface({
+        activeTerrestrialArcCount: arcs.activeTerrestrialArcCount,
+        pointsPerCurve: arcs.pointsPerCurve,
+        terrestrialArcCenterlineEcef: arcs.terrestrialArcCenterlineEcef,
+        terrestrialArcModeDenseIndexes: arcs.terrestrialArcModeDenseIndexes,
+        cityNedToEcef,
+        roadAlpha: 1.3,
+        profileMode: profile,
+        earthRadiusMeters: EARTH_RADIUS_METERS,
+      });
+
+      expect(res.vertexCount).toBeGreaterThan(0);
+      expect(res.positionsEcef.length).toBe(res.vertexCount * 3);
+      expect(res.indexBuffer.length).toBeGreaterThan(0);
+      expect(res.modeIndexByVertex.length).toBe(res.vertexCount);
+      for (let i = 0; i < res.positionsEcef.length; i += 1) {
+        expect(Number.isFinite(res.positionsEcef[i])).toBe(true);
+      }
+      for (let i = 0; i < res.indexBuffer.length; i += 1) {
+        expect(res.indexBuffer[i]).toBeLessThan(res.vertexCount);
+      }
+      expect(res.modeIndexByVertex[0]).toBe(1);
+    }
+  });
+});

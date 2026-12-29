@@ -12,6 +12,7 @@ import { PROJECTION_IDS } from "./geometry/projections.js";
 import AngleProtractor from "./ui/AngleProtractor.vue";
 import {
   type ConeShapeMode,
+  type CorridorProfileMode,
   type CsvDiagnosticItem,
   type CurveShapeMode,
   createUiShellStore,
@@ -634,6 +635,25 @@ onUnmounted(() => {
                 Deformed by fast terrestrial modes
               </option>
               <option value="road-only">Simple (Road slope only)</option>
+            </select>
+          </label>
+
+          <label v-if="ui.controls.coneShapeMode === 'deformed'">
+            Corridor Profile
+            <select
+              data-testid="corridor-profile-select"
+              :value="ui.controls.corridorProfileMode"
+              @change="
+                store.updateControls({
+                  corridorProfileMode: ($event.target as HTMLSelectElement)
+                    .value as CorridorProfileMode,
+                })
+              "
+            >
+              <option value="smooth">Smooth (arc &amp; cone fillet)</option>
+              <option value="ogive">Ogive (rounded arc, angled cone)</option>
+              <option value="angular">Angular (sharp ridge)</option>
+              <option value="far-cone">Far Cone (straight to far cone)</option>
             </select>
           </label>
 

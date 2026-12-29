@@ -229,6 +229,7 @@ describe("REQ-UI-004 extended controls", () => {
     expect(store.state.limits.firstYear).toBe(1923);
     expect(store.state.controls.year).toBe(2011);
     expect(store.state.controls.coneShapeMode).toBe("road-only");
+    expect(store.state.controls.corridorProfileMode).toBe("smooth");
     expect(store.state.controls.coneFacetCount).toBe(180);
     expect(store.state.controls.curvePointsPerCurve).toBe(24);
     expect(store.state.controls.arcThickness).toBe(1);

@@ -41,6 +41,7 @@ export interface PublishedMeshPayload {
 export interface PublishedScenePayload {
   readonly countries?: PublishedMeshPayload;
   readonly cones?: PublishedMeshPayload;
+  readonly corridors?: PublishedMeshPayload;
   readonly curves?: PublishedMeshPayload;
   readonly cities?: PublishedMeshPayload;
 }
@@ -51,6 +52,7 @@ export interface SceneApplySummary {
   readonly appliedGroups: readonly (
     | "countries"
     | "cones"
+    | "corridors"
     | "curves"
     | "cities"
   )[];

@@ -1,4 +1,4 @@
-# Visual Guide to All 25 Compute Generators
+# Visual Guide to All 26 Compute Generators
 
 > **Audience**: Developers with **zero prior knowledge** of the codebase, spherical geometry, or GPGPU.
 >
@@ -6,7 +6,7 @@
 
 ---
 
-## 1. Big Picture: How the 25 Generators Fit Together
+## 1. Big Picture: How the 26 Generators Fit Together
 
 Shriveling World visualizes **time-space deformation**: cities connected by fast transport (high-speed rail, motorways, airlines) appear closer in travel time than cities connected only by slow roads. Each city emits a **time-cone** downward into the Earth; faster directions have steeper/shallower slopes ($\alpha$), and cones are clipped when they hit neighbor cones or country borders. Non-terrestrial (air) links are drawn as **3D Bézier curves** above the surface.
 
@@ -46,6 +46,7 @@ flowchart LR
     CVT["curve-topology"]
     CVG["curve-geometry"]
     TA["terrestrial-arcs"]
+    TCS["terrestrial-corridor-surface"]
     CVP["curve-projection"]
   end
   D --> SCM & CNV & ETA & SAT & QIR & TA
@@ -269,6 +270,15 @@ flowchart LR
 
 ---
 
+### 4.7b `cone-seam-stitch`
+* **Kind**: `cpu` | **Triggers**: `year`, `coneRestrictionMode`, `coneFacetCount`, `kSelectedNeighbor`
+* **Goal**: Eliminate white triangular holes at 3-cone (and 2-cone + border) triple junctions by binary-searching the exact 3D intersection vertex `P*` where adjacent cone rays switch hit targets and splitting the boundary triangle.
+* **Inputs**: `cityNedToEcef`, `rawConeRimEcef`, `coneAlphaByRay`, `coneModeIndexByRay`, `coneFinalEcef`, `coneUvs`, `baseIndexBuffer`, `knnSelectedBySector`, `tPaysRadians`, `coneRestrictionMode`.
+* **Outputs**: `positionsEcef`, `uvs`, `modeIndexByVertex`, `indexBuffer`.
+* **Source & Tests**: [cone-seam-stitch](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/cone-seam-stitch/generator.ts) | [test](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/cone-seam-stitch.test.ts)
+
+---
+
 ### 4.8 `cone-projection`
 * **Kind**: `gpu` (also executed in the Three.js / Babylon.js vertex shader) | **Triggers**: `projection`, `coneFinalEcef`
 * **Goal**: Project cone apexes and clipped rim ECEF vertices through the active `start`/`end` projection and blend percentage.
@@ -335,3 +345,12 @@ flowchart LR
 * **Inputs**: `cityNedToEcef`, `edgeOriginIndexes`, `edgeDestIndexes`, `edgeModeDenseIndexes`, `edgeYearBegins`, `edgeYearEnds`, `modeTerrestrialFlags`, `roadDenseIndex`, `year`, `pointsPerCurve`, optional `modeAlpha`, `modeCount`, `yearIndex`.
 * **Outputs**: `terrestrialArcCenterlineEcef` (`Float32Array[activeTerrestrialArcCount * P * 4]`), `terrestrialArcModeDenseIndexes` (`Uint32Array[activeTerrestrialArcCount]`), `activeTerrestrialArcCount`.
 * **Source & Tests**: [terrestrial-arcs](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/terrestrial-arcs/generator.ts) | [test](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/terrestrial-arcs.test.ts)
+
+---
+
+### 5.7 `terrestrial-corridor-surface`
+* **Kind**: `cpu` | **Triggers**: `year`, `coneShapeMode`, `corridorProfileMode`, `showTerrestrialArcs`
+* **Goal**: When `coneShapeMode === "deformed"`, keep base cones `road-only` of uniform color and build a volumetric surface structure descending from each active terrestrial broken arch onto the underlying cone surface in each transport mode's color, supporting 4 cross-section profiles (`smooth`, `ogive`, `angular`, `far-cone`).
+* **Inputs**: `activeTerrestrialArcCount`, `pointsPerCurve`, `terrestrialArcCenterlineEcef`, `terrestrialArcModeDenseIndexes`, `cityNedToEcef`, `roadAlpha`, `profileMode`.
+* **Outputs**: `positionsEcef`, `modeIndexByVertex`, `indexBuffer`.
+* **Source & Tests**: [terrestrial-corridor-surface](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/terrestrial-corridor-surface/generator.ts) | [test](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/terrestrial-corridor-surface.test.ts)

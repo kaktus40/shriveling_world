@@ -52,16 +52,18 @@ export interface MockBabylonSceneTarget {
 const MESH_NAMES = {
   countries: "sw-countries",
   cones: "sw-cones",
+  corridors: "sw-corridors",
   curves: "sw-curves",
   cities: "sw-cities",
 } as const;
 
 const GROUP_COLORS: Record<
-  "countries" | "cones" | "curves" | "cities",
+  "countries" | "cones" | "corridors" | "curves" | "cities",
   string
 > = {
   countries: "#ebdede",
   cones: "#ebdede",
+  corridors: "#16a34a",
   curves: "#1000ff",
   cities: "#ef4444",
 };
@@ -100,7 +102,7 @@ export function createBabylonSceneAdapter(
   let _sharedTextures: SceneTexturesConfig = {};
 
   function getGroupTexture(
-    group: "countries" | "cones" | "curves" | "cities",
+    group: "countries" | "cones" | "corridors" | "curves" | "cities",
   ): Texture | null {
     if (group === "countries") return earthTexture;
     if (group === "cones") return useConeTexture ? coneTexture : null;
@@ -153,7 +155,7 @@ export function createBabylonSceneAdapter(
   }
 
   function upsertGroup(
-    group: "countries" | "cones" | "curves" | "cities",
+    group: "countries" | "cones" | "corridors" | "curves" | "cities",
     payload: PublishedMeshPayload,
   ): void {
     const name = MESH_NAMES[group];
@@ -299,8 +301,20 @@ export function createBabylonSceneAdapter(
     },
 
     applyPublishedOutputs(payload: PublishedScenePayload): SceneApplySummary {
-      const appliedGroups: ("countries" | "cones" | "curves" | "cities")[] = [];
-      for (const group of ["countries", "cones", "curves", "cities"] as const) {
+      const appliedGroups: (
+        | "countries"
+        | "cones"
+        | "corridors"
+        | "curves"
+        | "cities"
+      )[] = [];
+      for (const group of [
+        "countries",
+        "cones",
+        "corridors",
+        "curves",
+        "cities",
+      ] as const) {
         const item = payload[group];
         if (item) {
           upsertGroup(group, item);
