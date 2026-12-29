@@ -423,7 +423,7 @@ body.dark, :root[data-theme="dark"] {
 <tr>
 <td>REQ-UI-004</td>
 <td>MUST</td>
-<td>UI shall provide top year bar (bounded to <code>[firstYear, lastYear]</code>, <code>min = firstYear</code> not 0), right transparent vertical projection bar, left hover-expanding tab drawer (<code>Cones, Arcs &amp; Borders</code> with <code>kSelectedNeighbor</code> default 36, <code>coneFacetCount</code> 12..360 default 180, <code>coneRestrictionMode</code> default <code>countries-and-cones</code>, <code>coneShapeMode</code> default <code>road-only</code>, <code>showTerrestrialArcs</code>, <code>arcThickness</code> 1..10 default 1, <code>countryExtrusion</code> 0..90% R, <code>cameraMode</code> <code>orthographic</code> default vs <code>perspective</code>, <code>visibility.countries</code> default <code>false</code>, <code>lightAmbient</code>/<code>lightIntensity</code>/<code>lightAzimuthDeg</code>), and interactive <code>AngleProtractor</code> tool.</td>
+<td>UI shall provide top year bar (bounded to <code>[firstYear, lastYear]</code>, <code>min = firstYear</code> not 0), right transparent vertical projection bar, left hover-expanding tab drawer (<code>Cones &amp; Borders</code> with <code>useConeTexture</code>, <code>coneColor</code>, <code>kSelectedNeighbor</code> default 36, <code>coneFacetCount</code> 12..360 default 180, <code>coneRestrictionMode</code> default <code>countries-and-cones</code>, <code>coneShapeMode</code> default <code>road-only</code>, <code>countryExtrusion</code> 0..90% R; <code>Layers &amp; Arcs</code> with <code>SMax</code>/<code>SRoad</code>/<code>SpeedRatio</code> summary, <code>curvePointsPerCurve</code> 6..64 default 24, <code>showTerrestrialArcs</code>, <code>arcThickness</code> 1..20 default 1 at 100 m radius step with endpoint spheres, <code>cameraMode</code> <code>orthographic</code> default vs <code>perspective</code>, <code>visibility.countries</code> default <code>false</code>, <code>lightAmbient</code>/<code>lightIntensity</code>/<code>lightAzimuthDeg</code>), and interactive <code>AngleProtractor</code> tool.</td>
 <td>Control tests validate bounds and effects.</td>
 </tr>
 <tr>
@@ -890,6 +890,15 @@ body.dark, :root[data-theme="dark"] {
 <td>Compute deduplicated V-shaped broken arches in ECEF (<code>R - 0.5*R*theta*tan(alpha)</code> when <code>modeAlpha</code> is present, else <code>R + 4000 m</code>) for active terrestrial edges faster than <code>Road</code>.</td>
 <td>dataset/year/showTerrestrialArcs</td>
 <td>undirected edge deduplication; road &amp; non-terrestrial edges excluded; exact midpoint depth</td>
+</tr>
+<tr>
+<td>REQ-GEN-026</td>
+<td><code>cone-seam-stitch</code></td>
+<td><code>cityNedToEcef</code>, <code>rawConeRimEcef</code>, <code>coneAlphaByRay</code>, <code>coneModeIndexByRay</code>, <code>coneFinalEcef</code>, <code>coneUvs</code>, <code>baseIndexBuffer</code>, <code>knnSelectedBySector</code>, <code>tPaysRadians</code>, <code>coneRestrictionMode</code></td>
+<td><code>stitchedConePositionsEcef:f32[]/on-demand</code>, <code>stitchedConeIndexBuffer:u32[]/on-demand</code></td>
+<td>Insert exact 3D triple-junction vertices where adjacent cone rays switch hit targets, eliminating triangular seam holes at any facet count.</td>
+<td>year/coneRestrictionMode/coneFacetCount/kSelectedNeighbor</td>
+<td>finite stitched vertices; valid indices; zero triple-junction gaps</td>
 </tr>
 </tbody>
 </table>
@@ -1560,6 +1569,11 @@ stateDiagram-v2
 <td>REQ-GEN-025</td>
 <td><code>tests/generators/terrestrial-arcs.test.ts</code> + <code>catalog.test.ts</code></td>
 <td>L15-CURVES</td>
+</tr>
+<tr>
+<td>REQ-GEN-026</td>
+<td><code>tests/generators/cone-seam-stitch.test.ts</code></td>
+<td>L11-CONE-BASE</td>
 </tr>
 <tr>
 <td>REQ-GPU</td>

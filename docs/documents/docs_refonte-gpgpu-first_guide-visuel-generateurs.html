@@ -50,13 +50,13 @@ body.dark, :root[data-theme="dark"] {
 <div class="tsd-page-title">
 <ul class="tsd-breadcrumb" aria-label="Breadcrumb">
 <li><a href="" aria-current="page">docs/refonte-gpgpu-first/guide-visuel-generateurs</a></li></ul></div>
-<div class="tsd-panel tsd-typography"><h1 id="visual-guide-to-all-24-compute-generators" class="tsd-anchor-link">Visual Guide to All 24 Compute Generators<a href="#visual-guide-to-all-24-compute-generators" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h1>
+<div class="tsd-panel tsd-typography"><h1 id="visual-guide-to-all-25-compute-generators" class="tsd-anchor-link">Visual Guide to All 25 Compute Generators<a href="#visual-guide-to-all-25-compute-generators" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h1>
 <blockquote>
 <p><strong>Audience</strong>: Developers with <strong>zero prior knowledge</strong> of the codebase, spherical geometry, or GPGPU.</p>
 <p><strong>How to use this document</strong>: Each generator has a <strong>self-contained section</strong> (Goal, Why it exists, Visual diagram, Inputs/Outputs, Formula/Algorithm, Source &amp; Tests). You can jump directly to any generator and understand its purpose without reading the rest of the file.</p>
 </blockquote>
 <hr>
-<h2 id="1-big-picture-how-the-24-generators-fit-together" class="tsd-anchor-link">1. Big Picture: How the 24 Generators Fit Together<a href="#1-big-picture-how-the-24-generators-fit-together" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<h2 id="1-big-picture-how-the-25-generators-fit-together" class="tsd-anchor-link">1. Big Picture: How the 25 Generators Fit Together<a href="#1-big-picture-how-the-25-generators-fit-together" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <p>Shriveling World visualizes <strong>time-space deformation</strong>: cities connected by fast transport (high-speed rail, motorways, airlines) appear closer in travel time than cities connected only by slow roads. Each city emits a <strong>time-cone</strong> downward into the Earth; faster directions have steeper/shallower slopes ($\alpha$), and cones are clipped when they hit neighbor cones or country borders. Non-terrestrial (air) links are drawn as <strong>3D Bézier curves</strong> above the surface.</p>
 <div class="mermaid-block"><div class="mermaid dark">%%{init:{"theme":"dark"}}%%
 flowchart LR
@@ -85,6 +85,7 @@ flowchart LR
     CIE[&quot;cone-intersections-exhaustive (oracle)&quot;]
     CTOP[&quot;cone-topology&quot;]
     CG[&quot;cone-geometry&quot;]
+    CSS[&quot;cone-seam-stitch&quot;]
     CPR[&quot;cone-projection&quot;]
   end
   subgraph Curves[&quot;5. Air &amp; Terrestrial Network Curves&quot;]
@@ -136,6 +137,7 @@ flowchart LR
     CIE[&quot;cone-intersections-exhaustive (oracle)&quot;]
     CTOP[&quot;cone-topology&quot;]
     CG[&quot;cone-geometry&quot;]
+    CSS[&quot;cone-seam-stitch&quot;]
     CPR[&quot;cone-projection&quot;]
   end
   subgraph Curves[&quot;5. Air &amp; Terrestrial Network Curves&quot;]
@@ -186,6 +188,7 @@ flowchart LR
     CIE[&quot;cone-intersections-exhaustive (oracle)&quot;]
     CTOP[&quot;cone-topology&quot;]
     CG[&quot;cone-geometry&quot;]
+    CSS[&quot;cone-seam-stitch&quot;]
     CPR[&quot;cone-projection&quot;]
   end
   subgraph Curves[&quot;5. Air &amp; Terrestrial Network Curves&quot;]
@@ -506,9 +509,9 @@ $$\alpha = \arctan!\left(\sqrt{\max!\left(0,; \left(\frac{V_{\max}}{v_{\text{mod
 <div class="tsd-theme-toggle"><label class="settings-label" for="tsd-theme">Theme</label><select id="tsd-theme"><option value="os">OS</option><option value="light">Light</option><option value="dark">Dark</option></select></div></div></details></div>
 <details open class="tsd-accordion tsd-page-navigation"><summary class="tsd-accordion-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
 <h3>On This Page</h3></summary>
-<div class="tsd-accordion-details"><a href="#visual-guide-to-all-24-compute-generators"><span>Visual <wbr/>Guide to <wbr/>All 24 <wbr/>Compute <wbr/>Generators</span></a>
+<div class="tsd-accordion-details"><a href="#visual-guide-to-all-25-compute-generators"><span>Visual <wbr/>Guide to <wbr/>All 25 <wbr/>Compute <wbr/>Generators</span></a>
 <ul>
-<li><a href="#1-big-picture-how-the-24-generators-fit-together"><span>1. <wbr/>Big <wbr/>Picture: <wbr/>How the 24 <wbr/>Generators <wbr/>Fit <wbr/>Together</span></a></li>
+<li><a href="#1-big-picture-how-the-25-generators-fit-together"><span>1. <wbr/>Big <wbr/>Picture: <wbr/>How the 25 <wbr/>Generators <wbr/>Fit <wbr/>Together</span></a></li>
 <li>
 <ul>
 <li><a href="#coordinate-systems-used-everywhere"><span>Coordinate <wbr/>Systems <wbr/>Used <wbr/>Everywhere</span></a></li></ul></li>

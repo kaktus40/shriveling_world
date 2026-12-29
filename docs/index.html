@@ -51,12 +51,12 @@ to GitHub Pages on pushes to <code>master</code> or <code>app-fluidity-rebuild</
 <ul>
 <li><strong>Layout</strong>: full-width top year slider, right-side transparent vertical
 projection-blend bar (<code>0%</code> top to <code>100%</code> bottom), and left-side
-hover-expanding icon-tab drawer (<code>General</code>, <code>Cones, Arcs &amp; Borders</code>, <code>Layers</code>,
+hover-expanding icon-tab drawer (<code>General</code>, <code>Cones &amp; Borders</code>, <code>Layers &amp; Arcs</code>,
 <code>Cities</code>, <code>Export</code>).</li>
 <li><strong>Angle Protractor (<code>src/ui/AngleProtractor.vue</code>)</strong>: draggable, rotatable,
 and proportionally scalable cone-angle protractor with adjustable <code>α</code> slider
 and active transport-mode speed tooltip.</li>
-<li><strong>Cones &amp; Arcs</strong>: selectable <code>coneShapeMode</code> (<code>Road-only</code> simple cones by default vs <code>Deformed</code> by faster terrestrial modes), editable <code>coneFacetCount</code> (<code>12..360</code>, default <code>180</code>), <code>showTerrestrialArcs</code> toggle with per-mode color pickers (depressed V-shaped broken arches), <code>arcThickness</code> (<code>1</code> default, solid cylinder tube for <code>&gt; 1</code>), <code>cameraMode</code> (<code>Orthographic</code> default vs <code>Perspective</code>), and <code>countries</code> layer deselected by default.</li>
+<li><strong>Cones &amp; Arcs</strong>: selectable <code>coneShapeMode</code> (<code>Road-only</code> simple cones by default vs <code>Deformed</code>), editable <code>coneFacetCount</code> (<code>12..360</code>, default <code>180</code>) with <code>cone-seam-stitch</code> 3D triple-junction stitching, <code>SMax</code>/<code>SRoad</code>/<code>SpeedRatio</code> summary in <code>Layers &amp; Arcs</code>, <code>curvePointsPerCurve</code> (<code>6..64</code>, default <code>24</code>), <code>showTerrestrialArcs</code> with per-mode colors, <code>arcThickness</code> (<code>1..20</code>, <code>100 m</code> radius step, solid cylinder tubes with <code>facetCount / 3</code> radial segments + endpoint spheres for <code>&gt; 1</code>), <code>cameraMode</code> (<code>Orthographic</code> default vs <code>Perspective</code>), and <code>countries</code> deselected by default.</li>
 <li><strong>Validation &amp; Export</strong>: lenient CSV loading records annulled/repaired rows
 as warnings exportable as <code>&lt;dataset&gt;-validation-report.txt</code>, alongside
 <code>.glb</code> and <code>.zip</code> (OBJ) 3D scene export.</li>
