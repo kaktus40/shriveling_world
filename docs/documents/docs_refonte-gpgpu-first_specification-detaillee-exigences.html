@@ -900,6 +900,15 @@ body.dark, :root[data-theme="dark"] {
 <td>year/coneRestrictionMode/coneFacetCount/kSelectedNeighbor</td>
 <td>finite stitched vertices; valid indices; zero triple-junction gaps</td>
 </tr>
+<tr>
+<td>REQ-GEN-027</td>
+<td><code>terrestrial-corridor-surface</code></td>
+<td><code>terrestrialArcCenterlineEcef</code>, <code>terrestrialArcModeDenseIndexes</code>, <code>activeTerrestrialArcCount</code>, <code>cityNedToEcef</code>, <code>roadAlpha</code>, <code>corridorProfileMode</code></td>
+<td><code>corridorPositionsEcef:f32[]/on-demand</code>, <code>corridorIndexBuffer:u32[]/on-demand</code>, <code>corridorModeIndexByVertex:u8[]/on-demand</code></td>
+<td>Build volumetric corridor meshes descending from terrestrial arcs onto <code>road-only</code> cones for 4 cross-section profiles (<code>smooth</code>, <code>ogive</code>, <code>angular</code>, <code>far-cone</code>) without diluting cone colors.</td>
+<td>year/coneShapeMode/corridorProfileMode</td>
+<td>finite vertices; valid indices; mode colors preserved</td>
+</tr>
 </tbody>
 </table>
 <h3 id="101-detailed-generator-contracts-cpugpu-residency-expected-pseudocode" class="tsd-anchor-link">10.1 Detailed generator contracts (CPU/GPU residency &amp; expected pseudocode)<a href="#101-detailed-generator-contracts-cpugpu-residency-expected-pseudocode" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
@@ -1574,6 +1583,11 @@ stateDiagram-v2
 <td>REQ-GEN-026</td>
 <td><code>tests/generators/cone-seam-stitch.test.ts</code></td>
 <td>L11-CONE-BASE</td>
+</tr>
+<tr>
+<td>REQ-GEN-027</td>
+<td><code>tests/generators/terrestrial-corridor-surface.test.ts</code></td>
+<td>L15-CURVES</td>
 </tr>
 <tr>
 <td>REQ-GPU</td>

@@ -50,13 +50,13 @@ body.dark, :root[data-theme="dark"] {
 <div class="tsd-page-title">
 <ul class="tsd-breadcrumb" aria-label="Breadcrumb">
 <li><a href="" aria-current="page">docs/refonte-gpgpu-first/guide-visuel-generateurs</a></li></ul></div>
-<div class="tsd-panel tsd-typography"><h1 id="visual-guide-to-all-25-compute-generators" class="tsd-anchor-link">Visual Guide to All 25 Compute Generators<a href="#visual-guide-to-all-25-compute-generators" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h1>
+<div class="tsd-panel tsd-typography"><h1 id="visual-guide-to-all-26-compute-generators" class="tsd-anchor-link">Visual Guide to All 26 Compute Generators<a href="#visual-guide-to-all-26-compute-generators" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h1>
 <blockquote>
 <p><strong>Audience</strong>: Developers with <strong>zero prior knowledge</strong> of the codebase, spherical geometry, or GPGPU.</p>
 <p><strong>How to use this document</strong>: Each generator has a <strong>self-contained section</strong> (Goal, Why it exists, Visual diagram, Inputs/Outputs, Formula/Algorithm, Source &amp; Tests). You can jump directly to any generator and understand its purpose without reading the rest of the file.</p>
 </blockquote>
 <hr>
-<h2 id="1-big-picture-how-the-25-generators-fit-together" class="tsd-anchor-link">1. Big Picture: How the 25 Generators Fit Together<a href="#1-big-picture-how-the-25-generators-fit-together" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<h2 id="1-big-picture-how-the-26-generators-fit-together" class="tsd-anchor-link">1. Big Picture: How the 26 Generators Fit Together<a href="#1-big-picture-how-the-26-generators-fit-together" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <p>Shriveling World visualizes <strong>time-space deformation</strong>: cities connected by fast transport (high-speed rail, motorways, airlines) appear closer in travel time than cities connected only by slow roads. Each city emits a <strong>time-cone</strong> downward into the Earth; faster directions have steeper/shallower slopes ($\alpha$), and cones are clipped when they hit neighbor cones or country borders. Non-terrestrial (air) links are drawn as <strong>3D Bézier curves</strong> above the surface.</p>
 <div class="mermaid-block"><div class="mermaid dark">%%{init:{"theme":"dark"}}%%
 flowchart LR
@@ -94,6 +94,7 @@ flowchart LR
     CVT[&quot;curve-topology&quot;]
     CVG[&quot;curve-geometry&quot;]
     TA[&quot;terrestrial-arcs&quot;]
+    TCS[&quot;terrestrial-corridor-surface&quot;]
     CVP[&quot;curve-projection&quot;]
   end
   D --&gt; SCM &amp; CNV &amp; ETA &amp; SAT &amp; QIR &amp; TA
@@ -146,6 +147,7 @@ flowchart LR
     CVT[&quot;curve-topology&quot;]
     CVG[&quot;curve-geometry&quot;]
     TA[&quot;terrestrial-arcs&quot;]
+    TCS[&quot;terrestrial-corridor-surface&quot;]
     CVP[&quot;curve-projection&quot;]
   end
   D --&gt; SCM &amp; CNV &amp; ETA &amp; SAT &amp; QIR &amp; TA
@@ -197,6 +199,7 @@ flowchart LR
     CVT[&quot;curve-topology&quot;]
     CVG[&quot;curve-geometry&quot;]
     TA[&quot;terrestrial-arcs&quot;]
+    TCS[&quot;terrestrial-corridor-surface&quot;]
     CVP[&quot;curve-projection&quot;]
   end
   D --&gt; SCM &amp; CNV &amp; ETA &amp; SAT &amp; QIR &amp; TA
@@ -426,6 +429,15 @@ $$\alpha = \arctan!\left(\sqrt{\max!\left(0,; \left(\frac{V_{\max}}{v_{\text{mod
 <li><strong>Source &amp; Tests</strong>: [cone-geometry](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/cone-geometry/generator.ts) | [test](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/cone-geometry-projection.test.ts)</li>
 </ul>
 <hr>
+<h3 id="47b" class="tsd-anchor-link">4.7b <code>cone-seam-stitch</code><a href="#47b" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul>
+<li><strong>Kind</strong>: <code>cpu</code> | <strong>Triggers</strong>: <code>year</code>, <code>coneRestrictionMode</code>, <code>coneFacetCount</code>, <code>kSelectedNeighbor</code></li>
+<li><strong>Goal</strong>: Eliminate white triangular holes at 3-cone (and 2-cone + border) triple junctions by binary-searching the exact 3D intersection vertex <code>P*</code> where adjacent cone rays switch hit targets and splitting the boundary triangle.</li>
+<li><strong>Inputs</strong>: <code>cityNedToEcef</code>, <code>rawConeRimEcef</code>, <code>coneAlphaByRay</code>, <code>coneModeIndexByRay</code>, <code>coneFinalEcef</code>, <code>coneUvs</code>, <code>baseIndexBuffer</code>, <code>knnSelectedBySector</code>, <code>tPaysRadians</code>, <code>coneRestrictionMode</code>.</li>
+<li><strong>Outputs</strong>: <code>positionsEcef</code>, <code>uvs</code>, <code>modeIndexByVertex</code>, <code>indexBuffer</code>.</li>
+<li><strong>Source &amp; Tests</strong>: [cone-seam-stitch](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/cone-seam-stitch/generator.ts) | [test](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/cone-seam-stitch.test.ts)</li>
+</ul>
+<hr>
 <h3 id="48" class="tsd-anchor-link">4.8 <code>cone-projection</code><a href="#48" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul>
 <li><strong>Kind</strong>: <code>gpu</code> (also executed in the Three.js / Babylon.js vertex shader) | <strong>Triggers</strong>: <code>projection</code>, <code>coneFinalEcef</code></li>
@@ -494,6 +506,15 @@ $$\alpha = \arctan!\left(\sqrt{\max!\left(0,; \left(\frac{V_{\max}}{v_{\text{mod
 <li><strong>Outputs</strong>: <code>terrestrialArcCenterlineEcef</code> (<code>Float32Array[activeTerrestrialArcCount * P * 4]</code>), <code>terrestrialArcModeDenseIndexes</code> (<code>Uint32Array[activeTerrestrialArcCount]</code>), <code>activeTerrestrialArcCount</code>.</li>
 <li><strong>Source &amp; Tests</strong>: [terrestrial-arcs](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/terrestrial-arcs/generator.ts) | [test](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/terrestrial-arcs.test.ts)</li>
 </ul>
+<hr>
+<h3 id="57" class="tsd-anchor-link">5.7 <code>terrestrial-corridor-surface</code><a href="#57" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul>
+<li><strong>Kind</strong>: <code>cpu</code> | <strong>Triggers</strong>: <code>year</code>, <code>coneShapeMode</code>, <code>corridorProfileMode</code>, <code>showTerrestrialArcs</code></li>
+<li><strong>Goal</strong>: When <code>coneShapeMode === &quot;deformed&quot;</code>, keep base cones <code>road-only</code> of uniform color and build a volumetric surface structure descending from each active terrestrial broken arch onto the underlying cone surface in each transport mode's color, supporting 4 cross-section profiles (<code>smooth</code>, <code>ogive</code>, <code>angular</code>, <code>far-cone</code>).</li>
+<li><strong>Inputs</strong>: <code>activeTerrestrialArcCount</code>, <code>pointsPerCurve</code>, <code>terrestrialArcCenterlineEcef</code>, <code>terrestrialArcModeDenseIndexes</code>, <code>cityNedToEcef</code>, <code>roadAlpha</code>, <code>profileMode</code>.</li>
+<li><strong>Outputs</strong>: <code>positionsEcef</code>, <code>modeIndexByVertex</code>, <code>indexBuffer</code>.</li>
+<li><strong>Source &amp; Tests</strong>: [terrestrial-corridor-surface](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/terrestrial-corridor-surface/generator.ts) | [test](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/terrestrial-corridor-surface.test.ts)</li>
+</ul>
 </div></div>
 <div class="col-sidebar">
 <div class="page-menu">
@@ -509,9 +530,9 @@ $$\alpha = \arctan!\left(\sqrt{\max!\left(0,; \left(\frac{V_{\max}}{v_{\text{mod
 <div class="tsd-theme-toggle"><label class="settings-label" for="tsd-theme">Theme</label><select id="tsd-theme"><option value="os">OS</option><option value="light">Light</option><option value="dark">Dark</option></select></div></div></details></div>
 <details open class="tsd-accordion tsd-page-navigation"><summary class="tsd-accordion-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
 <h3>On This Page</h3></summary>
-<div class="tsd-accordion-details"><a href="#visual-guide-to-all-25-compute-generators"><span>Visual <wbr/>Guide to <wbr/>All 25 <wbr/>Compute <wbr/>Generators</span></a>
+<div class="tsd-accordion-details"><a href="#visual-guide-to-all-26-compute-generators"><span>Visual <wbr/>Guide to <wbr/>All 26 <wbr/>Compute <wbr/>Generators</span></a>
 <ul>
-<li><a href="#1-big-picture-how-the-25-generators-fit-together"><span>1. <wbr/>Big <wbr/>Picture: <wbr/>How the 25 <wbr/>Generators <wbr/>Fit <wbr/>Together</span></a></li>
+<li><a href="#1-big-picture-how-the-26-generators-fit-together"><span>1. <wbr/>Big <wbr/>Picture: <wbr/>How the 26 <wbr/>Generators <wbr/>Fit <wbr/>Together</span></a></li>
 <li>
 <ul>
 <li><a href="#coordinate-systems-used-everywhere"><span>Coordinate <wbr/>Systems <wbr/>Used <wbr/>Everywhere</span></a></li></ul></li>
@@ -541,6 +562,7 @@ $$\alpha = \arctan!\left(\sqrt{\max!\left(0,; \left(\frac{V_{\max}}{v_{\text{mod
 <li><a href="#45"><span>4.5 </span></a></li>
 <li><a href="#46"><span>4.6 </span></a></li>
 <li><a href="#47"><span>4.7 </span></a></li>
+<li><a href="#47b"><span>4.7b </span></a></li>
 <li><a href="#48"><span>4.8 </span></a></li></ul></li>
 <li><a href="#5-non-terrestrial-air-curve-generators"><span>5. <wbr/>Non-<wbr/>Terrestrial (<wbr/>Air) <wbr/>Curve <wbr/>Generators</span></a></li>
 <li>
@@ -550,7 +572,8 @@ $$\alpha = \arctan!\left(\sqrt{\max!\left(0,; \left(\frac{V_{\max}}{v_{\text{mod
 <li><a href="#53"><span>5.3 </span></a></li>
 <li><a href="#54"><span>5.4 </span></a></li>
 <li><a href="#55"><span>5.5 </span></a></li>
-<li><a href="#56"><span>5.6 </span></a></li></ul></li></ul></div></details></div>
+<li><a href="#56"><span>5.6 </span></a></li>
+<li><a href="#57"><span>5.7 </span></a></li></ul></li></ul></div></details></div>
 <div class="site-menu">
 <nav class="tsd-navigation"><a href="../modules.html">Shriveling World API (TSDoc) - v0.1.0</a>
 <ul class="tsd-small-nested-navigation" id="tsd-nav-container">

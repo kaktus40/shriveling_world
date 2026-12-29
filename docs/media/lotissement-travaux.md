@@ -61,14 +61,14 @@ Every generator lot below creates one folder per generator under
 
 ## Phase 4 — Cones (exhaustive first, then O7)
 
-- [x] L11-CONE-BASE — Generator folders `knn-topology-regroup/` (REQ-GEN-009), `cone-topology/` (REQ-GEN-013), `raw-cones/` (REQ-GEN-014, circular scan on static atlas + `coneShapeMode: "deformed" | "road-only"`), `cone-geometry/` + `cone-projection/` (REQ-GEN-017 split ECEF/UV vs projection-only) with manifests, entry points, shader files for GPU/hybrid kinds, restriction modes, and `VI` rule.
+- [x] L11-CONE-BASE — Generator folders `knn-topology-regroup/` (REQ-GEN-009), `cone-topology/` (REQ-GEN-013), `raw-cones/` (REQ-GEN-014, circular scan on static atlas + `coneShapeMode: "deformed" | "road-only"`), `cone-geometry/` + `cone-projection/` (REQ-GEN-017 split ECEF/UV vs projection-only), and `cone-seam-stitch/` (REQ-GEN-026 3D triple-junction seam stitching) with manifests, entry points, shader files for GPU/hybrid kinds, restriction modes, and `VI` rule.
 - [x] L12-CONE-EXHAUSTIVE — Generator folder `cone-intersections-exhaustive/` (REQ-GEN-015, correctness/benchmark reference).
 - [x] L13-CONE-O7 — Generator folder `cone-intersections-o7/` (REQ-GEN-016, direct face addressing + adjacent faces), same contract as exhaustive.
 - [x] L14-CONE-PARITY-BENCH — Exhaustive vs O7 benchmark harness (WebGPU/WebGL2, 20 then 5000 cities), documented decision.
 
 ## Phase 5 — Curves and countries
 
-- [x] L15-CURVES — Generator folders `curve-base-controls/`, `curve-height-precompute/` (5-pt Gauss-Legendre + 50-iter secant `10 m` tol), `curve-topology/` (Bernstein weights + polyline/ribbon/tube topology), `curve-geometry/` + `curve-projection/` (REQ-GEN-018..021 split ECEF vs projection-only), and `terrestrial-arcs/` (REQ-GEN-025 great-circle surface arcs for faster-than-road terrestrial modes + `arcThickness`).
+- [x] L15-CURVES — Generator folders `curve-base-controls/`, `curve-height-precompute/` (5-pt Gauss-Legendre + 50-iter secant `10 m` tol), `curve-topology/` (Bernstein weights + polyline/ribbon/tube topology), `curve-geometry/` + `curve-projection/` (REQ-GEN-018..021 split ECEF vs projection-only), `terrestrial-arcs/` (REQ-GEN-025 V-shaped broken arches for faster-than-road terrestrial modes + `arcThickness` `100 m` tubes + endpoint spheres), and `terrestrial-corridor-surface/` (REQ-GEN-027 volumetric corridor meshes across `smooth`/`ogive`/`angular`/`far-cone` profiles).
 - [x] L16-COUNTRIES — Generator folders `country-extrusion/` + `country-projection/` (REQ-GEN-022 split extrusion vs projection-only).
 
 ## Phase 6 — Renderer sharing & scene adapters
