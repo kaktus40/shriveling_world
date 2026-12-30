@@ -337,7 +337,7 @@ flowchart LR
 Each edge may be rendered as a V-shaped broken arch (<code>smooth == false</code>) or cubic-interpolated curve (<code>smooth == true</code>), or excluded when set to <code>ignore</code>.</li>
 </ul>
 </li>
-<li><strong>Volumetric saddles (<code>terrestrial-corridor-surface</code>, <code>REQ-GEN-027</code>)</strong>: in <code>deformed</code> (<em>Saddles from fast terrestrial modes</em>) mode, a transverse corridor mesh descends from each active terrestrial arc onto the underlying <code>road-only</code> cones (<code>r_cone = min(r_arc, R - min(0.9 * R, hypot(s_end, latOffset) * tan(roadAlpha)))</code>):
+<li><strong>Volumetric saddles (<code>terrestrial-corridor-surface</code>, <code>REQ-GEN-027</code>)</strong>: in <code>deformed</code> (<em>Saddles from fast terrestrial modes</em>) mode, a transverse corridor mesh descends from each active terrestrial arc drawn <strong>below</strong> the city plane (<code>modeArcElevations != &quot;above&quot;</code>) onto the underlying <code>road-only</code> cones (<code>r_cone = min(r_arc, R - min(0.9 * R, hypot(s_end, latOffset) * tan(roadAlpha)))</code>):
 <ul>
 <li>normalized transverse coordinate <code>u = |j| / K ∈ [0, 1]</code>, with 4 selectable cross-section profiles:
 <ul>
@@ -347,8 +347,8 @@ Each edge may be rendered as a V-shaped broken arch (<code>smooth == false</code
 <li><code>far-cone</code>: <code>f_prof(u) = u</code> with <code>2.5x</code> lateral corridor width</li>
 </ul>
 </li>
-<li><strong>Node junction continuity</strong>: at city endpoints (<code>t = 0, 1</code>), the section blends smoothly to strictly angular (<code>u</code>) via <code>w_mid = sin(pi * t)</code>, <code>f = u + w_mid * (f_prof(u) - u)</code>, eliminating gaps at city nodes.</li>
-<li><strong>Cone-intersection clamping</strong>: every saddle sample radial distance <code>r_sample</code> is clamped to <code>max(r_sample, max_c r_cone_c)</code> over underlying city cones so no saddle facet protrudes beneath the cone surface.</li>
+<li><strong>2-segment cone-wall alignment</strong>: at both city endpoints (<code>s &lt;= 2</code> and <code>s &gt;= P - 3</code> when <code>P &gt;= 6</code>), <code>w_mid = 0</code> so the first two and last two longitudinal segments remain strictly aligned on the cone walls (<code>f = u</code>), then blend smoothly (<code>w_mid = sin(pi * (s - 2) / (P - 5))</code>) to the selected profile at mid-span.</li>
+<li><strong>Node junction continuity &amp; cone clamping</strong>: every saddle sample radial distance <code>r_sample</code> is clamped to <code>max(r_sample, max_c r_cone_c)</code> over underlying city cones so no saddle facet protrudes beneath the cone surface.</li>
 </ul>
 </li>
 </ul>
@@ -805,14 +805,14 @@ sequenceDiagram
 <li><em>Cities</em>: search/filter, city inspection, explicit camera focus, and visual <strong>2D Cross-Section</strong> picker (click two cities directly on the 3D scene to display their cone slopes, intersection depth, and active terrestrial link in a draggable/resizable SVG profile).</li>
 </ul>
 </li>
-<li><strong>Top full-width year bar</strong>: bounded to <code>[firstYear, lastYear]</code> (excluding sentinel year <code>0</code>), with Play/Pause temporal animation and selectable playback speed (<code>1x</code>, <code>2x</code>, <code>5x</code> years/s).</li>
-<li><strong>Right transparent vertical projection bar</strong>: <code>0%</code> (top) to <code>100%</code> (bottom) blend between <code>start</code> and <code>end</code> projections, preserving user camera orientation across blend changes (with barycenter orbit target and optional <code>autoFitScreen</code>).</li>
+<li><strong>Top full-width year bar</strong>: bounded to <code>[firstYear, lastYear]</code> (excluding sentinel year <code>0</code>), with <code>requestAnimationFrame</code> Play/Pause smooth fractional-year interpolation (<code>1x</code>, <code>2x</code>, <code>5x</code> years/s) and continuous slider scrubbing (<code>step = 0.1</code>).</li>
+<li><strong>Right transparent vertical projection bar</strong>: <code>0%</code> (top) to <code>100%</code> (bottom) blend between <code>start</code> and <code>end</code> projections, strictly preserving user camera angle and zoom across blend changes (<code>preserveOrientation</code>), with barycenter orbit target.</li>
 <li><strong>Floating HUD tools</strong>:
 <ul>
 <li><code>YearBadge</code>: semi-transparent, draggable, proportionally resizable (<code>⤡</code>) floating current-year card for articles and animations;</li>
 <li><code>AngleProtractor</code>: draggable/rotatable protractor displaying <code>alpha</code> and speed ratio;</li>
-<li><code>TimeSpaceScale</code>: zoom-reactive temporal scale (hours/minutes computed from <code>SMax</code>), draggable and proportionally resizable (<code>⤡</code>);</li>
-<li><code>ArcsLegend</code>: semi-transparent draggable legend showing active mode segments, names, and speeds.</li>
+<li><code>TimeSpaceScale</code>: zoom-reactive temporal scale (hours/minutes computed from <code>SMax</code>), draggable, proportionally resizable (<code>⤡</code>), and extensible in duration range via <code>−</code> / <code>+</code> buttons (<code>scaleMultiplier</code>);</li>
+<li><code>ArcsLegend</code>: semi-transparent draggable legend showing active mode segments ordered from fastest to slowest, names, and speeds.</li>
 </ul>
 </li>
 </ul>

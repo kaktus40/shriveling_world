@@ -16,7 +16,7 @@
 </div></section>
 <div class="tsd-signature"><span class="tsd-signature-keyword">interface</span> <span class="tsd-kind-interface">Orchestrator</span> <span class="tsd-signature-symbol">{</span><br/>    <a class="tsd-kind-property" href="#mode">mode</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">&quot;debug&quot;</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;production&quot;</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;test&quot;</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#profile">profile</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">&quot;webgpu&quot;</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;webgl2&quot;</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-call-signature" href="#dispose-1">dispose</a><span class="tsd-signature-symbol">()</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-call-signature" href="#focuscity-1">focusCity</a><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">cityIndex</span><span class="tsd-signature-symbol">:</span> <a href="../types/contracts.CityIndex.html" class="tsd-signature-type tsd-kind-type-alias">CityIndex</a><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-call-signature" href="#getcityinspection-1">getCityInspection</a><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">cityIndex</span><span class="tsd-signature-symbol">:</span> <a href="../types/contracts.CityIndex.html" class="tsd-signature-type tsd-kind-type-alias">CityIndex</a><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <a href="contracts.CityInspection.html" class="tsd-signature-type tsd-kind-interface">CityInspection</a> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">null</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-call-signature" href="#getpublishedstate-1">getPublishedState</a><span class="tsd-signature-symbol">()</span><span class="tsd-signature-symbol">:</span> <a href="contracts.PublishedState.html" class="tsd-signature-type tsd-kind-interface">PublishedState</a><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-call-signature" href="#loaddataset-1">loadDataset</a><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">source</span><span class="tsd-signature-symbol">:</span> <a href="contracts.DatasetSource.html" class="tsd-signature-type tsd-kind-interface">DatasetSource</a><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-call-signature" href="#replacedataset-1">replaceDataset</a><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">source</span><span class="tsd-signature-symbol">:</span> <a href="contracts.DatasetSource.html" class="tsd-signature-type tsd-kind-interface">DatasetSource</a><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-call-signature" href="#searchcities-1">searchCities</a><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">query</span><span class="tsd-signature-symbol">:</span> <a href="contracts.CityQueryRequest.html" class="tsd-signature-type tsd-kind-interface">CityQueryRequest</a><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><a href="contracts.CityQueryResult.html" class="tsd-signature-type tsd-kind-interface">CityQueryResult</a><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-call-signature" href="#selectcity-1">selectCity</a><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">cityIndex</span><span class="tsd-signature-symbol">:</span> <a href="../types/contracts.CityIndex.html" class="tsd-signature-type tsd-kind-type-alias">CityIndex</a> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">null</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-call-signature" href="#setactiveyear-1">setActiveYear</a><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">year</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-call-signature" href="#setprojection-1">setProjection</a><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">projection</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Partial</span><span class="tsd-signature-symbol">&lt;</span><a href="contracts.ProjectionConfig.html" class="tsd-signature-type tsd-kind-interface">ProjectionConfig</a><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-call-signature" href="#subscribe-1">subscribe</a><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">listener</span><span class="tsd-signature-symbol">:</span> <a href="../types/contracts.CoreEventListener.html" class="tsd-signature-type tsd-kind-type-alias">CoreEventListener</a><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-symbol">()</span> <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-call-signature" href="#updatemodelparams-1">updateModelParams</a><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">params</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Partial</span><span class="tsd-signature-symbol">&lt;</span><a href="contracts.ModelParameters.html" class="tsd-signature-type tsd-kind-interface">ModelParameters</a><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-call-signature" href="#updatesceneparams-1">updateSceneParams</a><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">params</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Partial</span><span class="tsd-signature-symbol">&lt;</span><a href="contracts.SceneParameters.html" class="tsd-signature-type tsd-kind-interface">SceneParameters</a><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">;</span><br/><span class="tsd-signature-symbol">}</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/kaktus40/shriveling_world/blob/a2da4859da44f4f157cd600e505e1474854d14e6/src/contracts/session.ts#L202">contracts/session.ts:202</a></li></ul></aside>
+<li>Defined in <a href="https://github.com/kaktus40/shriveling_world/blob/02d0435bd14da0ee4c2c3911549ef68d4af956e8/src/contracts/session.ts#L202">contracts/session.ts:202</a></li></ul></aside>
 <section class="tsd-panel-group tsd-index-group">
 <section class="tsd-panel tsd-index-panel">
 <details class="tsd-index-content tsd-accordion" open><summary class="tsd-accordion-summary tsd-index-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
@@ -50,12 +50,12 @@
 <h3 class="tsd-anchor-link" id="mode"><code class="tsd-tag">Readonly</code><span>mode</span><a href="#mode" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">mode</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">&quot;debug&quot;</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;production&quot;</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;test&quot;</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/kaktus40/shriveling_world/blob/a2da4859da44f4f157cd600e505e1474854d14e6/src/contracts/session.ts#L204">contracts/session.ts:204</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/kaktus40/shriveling_world/blob/02d0435bd14da0ee4c2c3911549ef68d4af956e8/src/contracts/session.ts#L204">contracts/session.ts:204</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="profile"><code class="tsd-tag">Readonly</code><span>profile</span><a href="#profile" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">profile</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">&quot;webgpu&quot;</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;webgl2&quot;</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/kaktus40/shriveling_world/blob/a2da4859da44f4f157cd600e505e1474854d14e6/src/contracts/session.ts#L203">contracts/session.ts:203</a></li></ul></aside></section></section></details>
+<li>Defined in <a href="https://github.com/kaktus40/shriveling_world/blob/02d0435bd14da0ee4c2c3911549ef68d4af956e8/src/contracts/session.ts#L203">contracts/session.ts:203</a></li></ul></aside></section></section></details>
 <details class="tsd-panel-group tsd-member-group tsd-accordion" open><summary class="tsd-accordion-summary" data-key="section-Methods"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
 <h2 class="tsd-anchor-link" id="methods-1">Methods<a href="#methods-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2></summary>
 <section>
@@ -67,7 +67,7 @@
 <div class="tsd-description">
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">&gt;</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/kaktus40/shriveling_world/blob/a2da4859da44f4f157cd600e505e1474854d14e6/src/contracts/session.ts#L217">contracts/session.ts:217</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/kaktus40/shriveling_world/blob/02d0435bd14da0ee4c2c3911549ef68d4af956e8/src/contracts/session.ts#L217">contracts/session.ts:217</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="focuscity"><span>focus<wbr/>City</span><a href="#focuscity" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -80,7 +80,7 @@
 <li><span><span class="tsd-kind-parameter">cityIndex</span>: <a href="../types/contracts.CityIndex.html" class="tsd-signature-type tsd-kind-type-alias">CityIndex</a></span></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/kaktus40/shriveling_world/blob/a2da4859da44f4f157cd600e505e1474854d14e6/src/contracts/session.ts#L213">contracts/session.ts:213</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/kaktus40/shriveling_world/blob/02d0435bd14da0ee4c2c3911549ef68d4af956e8/src/contracts/session.ts#L213">contracts/session.ts:213</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="getcityinspection"><span>get<wbr/>City<wbr/>Inspection</span><a href="#getcityinspection" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -93,7 +93,7 @@
 <li><span><span class="tsd-kind-parameter">cityIndex</span>: <a href="../types/contracts.CityIndex.html" class="tsd-signature-type tsd-kind-type-alias">CityIndex</a></span></li></ul></div>
 <h4 class="tsd-returns-title">Returns <a href="contracts.CityInspection.html" class="tsd-signature-type tsd-kind-interface">CityInspection</a> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">null</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/kaktus40/shriveling_world/blob/a2da4859da44f4f157cd600e505e1474854d14e6/src/contracts/session.ts#L215">contracts/session.ts:215</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/kaktus40/shriveling_world/blob/02d0435bd14da0ee4c2c3911549ef68d4af956e8/src/contracts/session.ts#L215">contracts/session.ts:215</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="getpublishedstate"><span>get<wbr/>Published<wbr/>State</span><a href="#getpublishedstate" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -102,7 +102,7 @@
 <div class="tsd-description">
 <h4 class="tsd-returns-title">Returns <a href="contracts.PublishedState.html" class="tsd-signature-type tsd-kind-interface">PublishedState</a></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/kaktus40/shriveling_world/blob/a2da4859da44f4f157cd600e505e1474854d14e6/src/contracts/session.ts#L207">contracts/session.ts:207</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/kaktus40/shriveling_world/blob/02d0435bd14da0ee4c2c3911549ef68d4af956e8/src/contracts/session.ts#L207">contracts/session.ts:207</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="loaddataset"><span>load<wbr/>Dataset</span><a href="#loaddataset" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -115,7 +115,7 @@
 <li><span><span class="tsd-kind-parameter">source</span>: <a href="contracts.DatasetSource.html" class="tsd-signature-type tsd-kind-interface">DatasetSource</a></span></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">&gt;</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/kaktus40/shriveling_world/blob/a2da4859da44f4f157cd600e505e1474854d14e6/src/contracts/session.ts#L205">contracts/session.ts:205</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/kaktus40/shriveling_world/blob/02d0435bd14da0ee4c2c3911549ef68d4af956e8/src/contracts/session.ts#L205">contracts/session.ts:205</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="replacedataset"><span>replace<wbr/>Dataset</span><a href="#replacedataset" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -128,7 +128,7 @@
 <li><span><span class="tsd-kind-parameter">source</span>: <a href="contracts.DatasetSource.html" class="tsd-signature-type tsd-kind-interface">DatasetSource</a></span></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">&gt;</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/kaktus40/shriveling_world/blob/a2da4859da44f4f157cd600e505e1474854d14e6/src/contracts/session.ts#L206">contracts/session.ts:206</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/kaktus40/shriveling_world/blob/02d0435bd14da0ee4c2c3911549ef68d4af956e8/src/contracts/session.ts#L206">contracts/session.ts:206</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="searchcities"><span>search<wbr/>Cities</span><a href="#searchcities" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -141,7 +141,7 @@
 <li><span><span class="tsd-kind-parameter">query</span>: <a href="contracts.CityQueryRequest.html" class="tsd-signature-type tsd-kind-interface">CityQueryRequest</a></span></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><a href="contracts.CityQueryResult.html" class="tsd-signature-type tsd-kind-interface">CityQueryResult</a><span class="tsd-signature-symbol">&gt;</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/kaktus40/shriveling_world/blob/a2da4859da44f4f157cd600e505e1474854d14e6/src/contracts/session.ts#L214">contracts/session.ts:214</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/kaktus40/shriveling_world/blob/02d0435bd14da0ee4c2c3911549ef68d4af956e8/src/contracts/session.ts#L214">contracts/session.ts:214</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="selectcity"><span>select<wbr/>City</span><a href="#selectcity" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -154,7 +154,7 @@
 <li><span><span class="tsd-kind-parameter">cityIndex</span>: <a href="../types/contracts.CityIndex.html" class="tsd-signature-type tsd-kind-type-alias">CityIndex</a> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">null</span></span></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/kaktus40/shriveling_world/blob/a2da4859da44f4f157cd600e505e1474854d14e6/src/contracts/session.ts#L212">contracts/session.ts:212</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/kaktus40/shriveling_world/blob/02d0435bd14da0ee4c2c3911549ef68d4af956e8/src/contracts/session.ts#L212">contracts/session.ts:212</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="setactiveyear"><span>set<wbr/>Active<wbr/>Year</span><a href="#setactiveyear" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -167,7 +167,7 @@
 <li><span><span class="tsd-kind-parameter">year</span>: <span class="tsd-signature-type">number</span></span></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/kaktus40/shriveling_world/blob/a2da4859da44f4f157cd600e505e1474854d14e6/src/contracts/session.ts#L210">contracts/session.ts:210</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/kaktus40/shriveling_world/blob/02d0435bd14da0ee4c2c3911549ef68d4af956e8/src/contracts/session.ts#L210">contracts/session.ts:210</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="setprojection"><span>set<wbr/>Projection</span><a href="#setprojection" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -180,7 +180,7 @@
 <li><span><span class="tsd-kind-parameter">projection</span>: <span class="tsd-signature-type">Partial</span><span class="tsd-signature-symbol">&lt;</span><a href="contracts.ProjectionConfig.html" class="tsd-signature-type tsd-kind-interface">ProjectionConfig</a><span class="tsd-signature-symbol">&gt;</span></span></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/kaktus40/shriveling_world/blob/a2da4859da44f4f157cd600e505e1474854d14e6/src/contracts/session.ts#L211">contracts/session.ts:211</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/kaktus40/shriveling_world/blob/02d0435bd14da0ee4c2c3911549ef68d4af956e8/src/contracts/session.ts#L211">contracts/session.ts:211</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="subscribe"><span>subscribe</span><a href="#subscribe" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -193,7 +193,7 @@
 <li><span><span class="tsd-kind-parameter">listener</span>: <a href="../types/contracts.CoreEventListener.html" class="tsd-signature-type tsd-kind-type-alias">CoreEventListener</a></span></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-symbol">()</span> <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">void</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/kaktus40/shriveling_world/blob/a2da4859da44f4f157cd600e505e1474854d14e6/src/contracts/session.ts#L216">contracts/session.ts:216</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/kaktus40/shriveling_world/blob/02d0435bd14da0ee4c2c3911549ef68d4af956e8/src/contracts/session.ts#L216">contracts/session.ts:216</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="updatemodelparams"><span>update<wbr/>Model<wbr/>Params</span><a href="#updatemodelparams" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -206,7 +206,7 @@
 <li><span><span class="tsd-kind-parameter">params</span>: <span class="tsd-signature-type">Partial</span><span class="tsd-signature-symbol">&lt;</span><a href="contracts.ModelParameters.html" class="tsd-signature-type tsd-kind-interface">ModelParameters</a><span class="tsd-signature-symbol">&gt;</span></span></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/kaktus40/shriveling_world/blob/a2da4859da44f4f157cd600e505e1474854d14e6/src/contracts/session.ts#L208">contracts/session.ts:208</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/kaktus40/shriveling_world/blob/02d0435bd14da0ee4c2c3911549ef68d4af956e8/src/contracts/session.ts#L208">contracts/session.ts:208</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="updatesceneparams"><span>update<wbr/>Scene<wbr/>Params</span><a href="#updatesceneparams" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -219,7 +219,7 @@
 <li><span><span class="tsd-kind-parameter">params</span>: <span class="tsd-signature-type">Partial</span><span class="tsd-signature-symbol">&lt;</span><a href="contracts.SceneParameters.html" class="tsd-signature-type tsd-kind-interface">SceneParameters</a><span class="tsd-signature-symbol">&gt;</span></span></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/kaktus40/shriveling_world/blob/a2da4859da44f4f157cd600e505e1474854d14e6/src/contracts/session.ts#L209">contracts/session.ts:209</a></li></ul></aside></div></li></ul></section></section></details></div>
+<li>Defined in <a href="https://github.com/kaktus40/shriveling_world/blob/02d0435bd14da0ee4c2c3911549ef68d4af956e8/src/contracts/session.ts#L209">contracts/session.ts:209</a></li></ul></aside></div></li></ul></section></section></details></div>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">

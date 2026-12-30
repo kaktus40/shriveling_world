@@ -1090,15 +1090,16 @@ coneVertices[v] = mix(projStart(coneFinalEcef[v]), projEnd(coneFinalEcef[v]), pe
 
 <h4 id="req-gen-026-cpu---gpu" class="tsd-anchor-link"><code>cone-seam-stitch</code> (REQ-GEN-026) — CPU -&gt; GPU, <code>on-demand</code><a href="#req-gen-026-cpu---gpu" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4>
 <ul>
-<li><strong>Role &amp; residency</strong>: Post-processes <code>coneFinalEcef</code> and <code>baseIndexBuffer</code> to eliminate triangular seam holes at triple junctions (where adjacent cone rays <code>f</code> and <code>f+1</code> switch hit target between different neighbor cones or borders, especially visible at low <code>coneFacetCount</code> or in Blender).</li>
-<li><strong>Formula &amp; algorithm</strong>: When <code>evalRayWinner(f).targetId != evalRayWinner(f+1).targetId</code>, binary-search (14 iterations) the azimuth <code>theta* ∈ [theta_f, theta_{f+1}]</code> where the two winning surfaces meet, compute <code>P*</code> at <code>theta*</code>, append <code>P*</code> to <code>positionsEcef</code>/<code>uvs</code>/<code>modeIndexByVertex</code>, and split triangle <code>(apex, f, f+1)</code> into <code>(apex, f, P*)</code> and <code>(apex, P*, f+1)</code>.</li>
+<li><strong>Role &amp; residency</strong>: Post-processes <code>coneFinalEcef</code> and <code>baseIndexBuffer</code> to eliminate triangular seam holes at triple junctions (where adjacent cone rays <code>f</code> and <code>f+1</code> switch hit target between different neighbor cones or borders, especially visible at low <code>coneFacetCount</code> or in Blender), respecting <code>ignoreSteeperEngulfed</code> in <code>fastest-terrestrial</code> mode.</li>
+<li><strong>Formula &amp; algorithm</strong>: When <code>evalRayWinner(f).targetId != evalRayWinner(f+1).targetId</code> (excluding raw <code>-1</code>), binary-search (10 iterations) the azimuth <code>theta* ∈ [theta_f, theta_{f+1}]</code> where the two winning surfaces meet; when both rays hit a border (<code>targetId == -2</code>) with a sharp radial jump (<code>|tEff_f - tEff_next| &gt; 0.005 * R</code>, <code>isBorderStep</code>), insert the midpoint border vertex <code>P*</code>; split triangle <code>(apex, f, f+1)</code> into <code>(apex, f, P*)</code> and <code>(apex, P*, f+1)</code>.</li>
 <li><strong>Pseudocode</strong>:</li>
 </ul>
 <pre><code class="text">copy base vertices and baseIndexBuffer
 for each city c and base sector triangle (apex, f, fNext):
-  wA = evalRayWinner(c, theta_f); wB = evalRayWinner(c, theta_fNext)
-  if wA.targetId != wB.targetId:
-    thetaStar = binarySearchTransition(theta_f, theta_fNext, 14 iters)
+  wA = evalRayWinner(c, theta_f, ignoreSteeperEngulfed); wB = evalRayWinner(c, theta_fNext, ignoreSteeperEngulfed)
+  isBorderStep = (wA.targetId == -2 &amp;&amp; wB.targetId == -2 &amp;&amp; abs(wA.tEff - wB.tEff) &gt; 0.005 * R)
+  if wA.targetId != -1 and wB.targetId != -1 and (wA.targetId != wB.targetId or isBorderStep):
+    thetaStar = isBorderStep ? 0.5*(theta_f + theta_fNext) : binarySearchTransition(theta_f, theta_fNext, 10 iters)
     P_star = evalSurfacePoint(c, thetaStar)
     idxStar = appendVertex(P_star, uv(P_star), mode(f))
     replace triangle with (apex, f, idxStar) and (apex, idxStar, fNext)
@@ -1131,10 +1132,10 @@ for each city c and base sector triangle (apex, f, fNext):
 
 <h4 id="req-gen-025-cpu---gpu" class="tsd-anchor-link"><code>terrestrial-arcs</code> (REQ-GEN-025) — CPU -&gt; GPU, <code>on-demand</code><a href="#req-gen-025-cpu---gpu" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4>
 <ul>
-<li><strong>Role &amp; residency</strong>: Computes deduplicated undirected great-circle centerlines in ECEF for active terrestrial edges faster than <code>Road</code> (<code>Expressway</code>, <code>Train</code>, <code>HST</code>) in the selected year, excluding modes marked <code>ignore</code>.</li>
+<li><strong>Role &amp; residency</strong>: Computes deduplicated undirected great-circle centerlines in ECEF for active terrestrial edges faster than <code>Road</code> (<code>Expressway</code>, <code>Train</code>, <code>HST</code>) in the selected year, excluding modes marked <code>ignore</code>, and placing each mode either below (<code>modeArcAbove[m] == 0</code>, default) or above (<code>modeArcAbove[m] == 1</code>) the city plane.</li>
 <li><strong>Formulas</strong>:
 <ul>
-<li>Midpoint radial depression: <code>depth = min(0.9 * R, 0.5 * R * theta * tan(alpha(y, m)))</code>, <code>r_mid = R - depth</code> (fallback <code>R + 4000 m</code> if <code>alpha</code> unavailable).</li>
+<li>Midpoint radial offset: <code>depth = min(0.9 * R, 0.5 * R * theta * tan(alpha(y, m)))</code>, <code>r_mid = (modeArcAbove[m] == 1) ? (R + depth) : (R - depth)</code> (fallback <code>R + 4000 m</code> if <code>alpha</code> unavailable).</li>
 <li>Sampled along <code>pointsPerCurve</code> points as either V-shaped broken arch (<code>modeIsSmooth[m] == 0</code>) or smooth quadratic/cubic arch (<code>modeIsSmooth[m] == 1</code>).</li>
 </ul>
 </li>
@@ -1149,6 +1150,7 @@ for each edge e:
   theta = acos(clamp(dot(u_a, u_b), -1, 1))
   alpha = modeAlpha[yearIndex * modeCount + m]
   depth = (alpha &gt; 0) ? min(0.9 * R, 0.5 * R * theta * tan(alpha)) : -4000
+  midR = modeArcAbove[m] == 1 ? R + depth : R - depth
   emit pointsPerCurve ECEF samples (V-shaped broken or smooth arch) + modeDenseIndex
 </code><button type="button">Copy</button></pre>
 
@@ -1160,8 +1162,8 @@ for each edge e:
 <li>Transverse normalized coordinate <code>u_abs = |j| / K ∈ [0, 1]</code>, lateral half-width <code>effWidth = min(width, max(25_000, arcSpan * 0.45))</code> (<code>2.5x</code> for <code>far-cone</code>).</li>
 <li>Road cone radius at sample: <code>r_cone = min(r_arc, R - min(0.9 * R, hypot(s_from_end, latOffset) * tan(roadAlpha)))</code>.</li>
 <li>Cross-section profile <code>evalProfileBlend(u_abs, mode)</code>: <code>ogive = u^2</code>, <code>smooth = 3u^2 - 2u^3</code>, <code>angular = u</code>, <code>far-cone = u</code>.</li>
-<li>City-node angular blending: <code>w_mid = sin(pi * t)</code>, <code>f = u_abs + w_mid * (evalProfileBlend(u_abs, mode) - u_abs)</code>, <code>r_sample = r_arc - f * (r_arc - r_cone)</code>.</li>
-<li>Underlying cone clamping: <code>r_sample = max(r_sample, max_c (R - min(0.9 * R, dist_c * tan(roadAlpha))))</code> so no saddle facet protrudes beneath city cones.</li>
+<li>City-node 2-segment alignment: for <code>P &gt;= 6</code>, <code>w_mid = 0</code> for <code>s &lt;= 2</code> and <code>s &gt;= P - 3</code> (first 2 and last 2 segments strictly aligned on cone walls), else <code>w_mid = sin(pi * (s - 2) / (P - 5))</code>, <code>f = u_abs + w_mid * (evalProfileBlend(u_abs, mode) - u_abs)</code>.</li>
+<li>Underlying cone clamping: <code>r_sample = max(r_sample, max_c (R - min(0.9 * R, dist_c * tan(roadAlpha))))</code> so no saddle facet protrudes beneath city cones. Modes set to <code>above</code> (<code>modeArcAbove == 1</code>) are excluded from saddle generation.</li>
 </ul>
 </li>
 <li><strong>Pseudocode</strong>:</li>
@@ -1181,7 +1183,7 @@ for each edge e:
 <li><strong>Role &amp; residency</strong>: Computes ETG-preserving spherical MDS city displacements and directional cone slopes (<code>deformedCityNedToEcef</code>, <code>cityDisplacementMeters</code>, <code>pinnedMask</code>, <code>cityEffectiveAlphaByAzimuth</code>) when <code>anamorphosisPercent &gt; 0</code>.</li>
 <li><strong>Formulas</strong>:
 <ul>
-<li><code>pinnedMask[c] = 1</code> if any active edge at <code>c</code> has <code>speed &gt;= 0.999 * Vmax(y)</code>.</li>
+<li><code>pinnedMask[c] = 1</code> if any active (<code>modeAlpha &gt;= 0</code>) edge at <code>c</code> has <code>speed &gt;= 0.999 * Vmax(y)</code> (ignored modes with <code>modeAlpha &lt; 0</code> are excluded).</li>
 <li>Target ETG angular distance: <code>targetTheta = min(0.85 * pi, origTheta * (Vmax / V_m))</code>.</li>
 <li>Blend: <code>u'_c = normalize((1 - lambda) * u_c + lambda * u_mds_c)</code>, <code>lambda = anamorphosisPercent / 100</code> (exact <code>origMatrices</code> copied for pinned cities).</li>
 <li>Directional slope coupling: <code>cos(alpha'_ij) = clamp((d'_ij / d_ij) * cos(alpha_ij), cos(89.8 deg), 1.0)</code>.</li>

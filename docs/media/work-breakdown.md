@@ -96,6 +96,9 @@ Every generator lot below creates one folder per generator under
 - [x] LOT-5C — Adjustable cone opacity (`20%..100%`) & shader fragment masking of cone triangles occluded beneath active saddles (`a_saddleMask`).
 - [x] LOT-5D — Visual 2-city picking on the 3D scene & interactive SVG 2D vertical cross-section (`CrossSection2D`).
 - [x] LOT-6 — New dedicated generator `time-space-anamorphosis` (`REQ-GEN-028`): ETG-preserving spherical MDS + Shriveling hybrid with `SMax` pinning and directional cone slope coupling.
+- [x] LOT-7A — Preserve user camera angle/zoom on projection blend, propagate `ignoreSteeperEngulfed` to `cone-seam-stitch` (Köln/Bonn void), and refine `conicEquidistant` projection stability.
+- [x] LOT-7B — Sync `time-space-anamorphosis` with `Ignore` modes (`modeAlpha >= 0`), sort `ArcsLegend` fastest-to-slowest, and add `−`/`+` duration range controls to `TimeSpaceScale`.
+- [x] LOT-7C — Enforce 2-segment cone-wall alignment on saddles, add per-mode `Under`/`Above` terrestrial arc elevation, and enable smooth fractional-year cone slope interpolation during `Play`.
 
 ## TDD exit criteria per lot
 
