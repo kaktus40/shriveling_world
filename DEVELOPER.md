@@ -189,6 +189,14 @@ The `datasets/` source folder is preserved. `npm run prepare:datasets` creates
 matching the historical format) plus `datasets.json`; generated Git output is
 ignored.
 
+## Recent interactive & compute additions (Lots 5A–6)
+
+- **Temporal animation (`src/ui/year-animation.ts`, `src/ui/YearBadge.vue`)**: top-bar Play/Pause (`1x`/`2x`/`5x` years/s) synchronized with a draggable/resizable semi-transparent year badge.
+- **Publication export & presets (`src/ui/png-exporter.ts`, `src/ui/article-preset.ts`)**: `1x`/`2x`/`4x` PNG capture with optional HUD overlays and `CC-BY — Software: F. Abdou | Data: A. L'Hostis` attribution, plus `.json` article presets (`ArticlePresetV1`) storing controls, HUD state, and exact camera snapshot.
+- **Cone opacity & saddle occlusion masking (`src/compute/generators/terrestrial-corridor-surface/generator.ts`, projection shaders)**: `coneOpacity` (`0.2..1.0`) with `a_saddleMask` discarding cone fragments occluded beneath active saddles.
+- **Visual 2D cross-section (`src/ui/cross-section.ts`, `src/ui/CrossSection2D.vue`)**: direct 2-city picking on the 3D canvas rendering an interactive SVG vertical profile of cone slopes and active terrestrial links.
+- **ETG-preserving MDS anamorphosis (`src/compute/generators/time-space-anamorphosis/`)**: pins `SMax`-connected cities, displaces unpinned cities via spherical MDS (`anamorphosisPercent` `0..100%`), and recomputes directional cone slopes `alpha'(i, theta)` to preserve 3D ETG segment lengths.
+
 ## Canonical docs
 
 - `docs/refonte-gpgpu-first/specification-refonte-gpgpu-first.md`

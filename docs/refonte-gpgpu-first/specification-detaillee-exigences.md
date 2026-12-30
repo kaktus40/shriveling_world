@@ -90,7 +90,7 @@ This document is normative for implementation and tests. If a conflict exists, t
 | REQ-UI-001 | MUST | UI shall provide explicit dataset/profile selection and explicit load action. | E2E test confirms no autoload and profile choice. |
 | REQ-UI-002 | MUST | UI shall show loading phases and grouped diagnostics with file/line/column/value for structural errors, plus lenient-mode annulled/repaired warnings exportable as `.txt` (`formatValidationReportTxt`). | E2E fixtures + `.txt` report unit test. |
 | REQ-UI-003 | MUST | UI shall display globe 3D (right-handed in both Babylon.js and Three.js) with countries/cities/curves/cones/labels in the historical palette (`0xffffff` background, `#ebdede` cones/countries, `#1000ff` curves, `#ef4444` cities), per-mode `modeColors`, directional+ambient lighting relief (`lightAmbient`, `lightIntensity`, `lightAzimuthDeg`), and geometry-barycenter orbit with optional `autoFitScreen` on projection changes. | Visual/manual + E2E assertions. |
-| REQ-UI-004 | MUST | UI shall provide top year bar (bounded to `[firstYear, lastYear]`, `min = firstYear` not 0), right transparent vertical projection bar, left hover-expanding tab drawer (`Cones & Borders` with `useConeTexture`, `coneColor`, `useSaddleTexture`, `saddleColor`, `saddleWidthKm`, `kSelectedNeighbor` default 36, `coneFacetCount` 12..360 default 180, `coneRestrictionMode` default `countries-and-cones`, `coneShapeMode` `road-only`/`deformed` (`Saddles from fast terrestrial modes`)/`fastest-terrestrial`, `countryExtrusion` 0..90% R, and `Navigation & Light` controls; `Layers & Arcs` with `SMax`/`SRoad`/`SpeedRatio: x ...`, `curvePointsPerCurve` 6..64 default 24, per-mode `modeCurveShapes` `smooth`/`broken`/`ignore`, `showTerrestrialArcs`, `arcThickness` 1..50 default 1 at 100 m radius step with endpoint spheres matching cylinder facets, `cameraMode` `orthographic` default vs `perspective`, `visibility.countries` default `false`), `AngleProtractor`, resizable `TimeSpaceScale`, and draggable `ArcsLegend` tools. | Control tests validate bounds and effects. |
+| REQ-UI-004 | MUST | UI shall provide top year bar (bounded to `[firstYear, lastYear]`, `min = firstYear` not 0, with Play/Pause temporal animation at `1x`/`2x`/`5x` years/s), right transparent vertical projection bar, left hover-expanding tab drawer (`Cones & Borders` with `useConeTexture`, `coneColor`, `useSaddleTexture`, `saddleColor`, `saddleWidthKm`, `kSelectedNeighbor` default 36, `coneFacetCount` 12..360 default 180, `coneRestrictionMode` default `countries-and-cones`, `coneShapeMode` `road-only`/`deformed` (`Saddles from fast terrestrial modes`)/`fastest-terrestrial`, `countryExtrusion` 0..90% R, and `Navigation & Light` controls; `Layers & Arcs` with `SMax`/`SRoad`/`SpeedRatio: x ...`, `curvePointsPerCurve` 6..64 default 24, per-mode `modeCurveShapes` `smooth`/`broken`/`ignore`, `showTerrestrialArcs`, `arcThickness` 1..50 default 1 at 100 m radius step with endpoint spheres matching cylinder facets, `cameraMode` `orthographic` default vs `perspective`, `visibility.countries` default `false`), `YearBadge` (draggable/resizable semi-transparent year overlay), `AngleProtractor`, resizable `TimeSpaceScale`, and draggable `ArcsLegend` tools. | Control tests validate bounds and effects. |
 | REQ-UI-005 | MUST | Hover shall show compact city info without camera move; click shall select and open inspection; camera focus shall be explicit. | E2E interaction tests. |
 | REQ-UI-006 | MUST | Selection shall persist across year/projection/view changes and inspection values shall refresh for current year. | E2E state tests. |
 | REQ-UI-007 | MUST | Query/search shall support text and typed filters, run asynchronously, and never publish stale results. | Worker/UI tests. |
@@ -219,6 +219,7 @@ The following contracts are normative. All generators must provide implementatio
 | REQ-GEN-025 | `terrestrial-arcs` | `cityNedToEcef`, `edgeOriginIndexes`, `edgeDestIndexes`, `edgeModeDenseIndexes`, `edgeYearBegins`, `edgeYearEnds`, `modeTerrestrialFlags`, `roadDenseIndex`, `year`, `pointsPerCurve`, optional `modeAlpha`/`modeCount`/`yearIndex` | `terrestrialArcCenterlineEcef:vec4[]/on-demand`, `terrestrialArcModeDenseIndexes:uint32[]/on-demand`, `activeTerrestrialArcCount:uint32/on-demand` | Compute deduplicated V-shaped broken arches in ECEF (`R - 0.5*R*theta*tan(alpha)` when `modeAlpha` is present, else `R + 4000 m`) for active terrestrial edges faster than `Road`. | dataset/year/showTerrestrialArcs | undirected edge deduplication; road & non-terrestrial edges excluded; exact midpoint depth |
 | REQ-GEN-026 | `cone-seam-stitch` | `cityNedToEcef`, `rawConeRimEcef`, `coneAlphaByRay`, `coneModeIndexByRay`, `coneFinalEcef`, `coneUvs`, `baseIndexBuffer`, `knnSelectedBySector`, `tPaysRadians`, `coneRestrictionMode` | `stitchedConePositionsEcef:f32[]/on-demand`, `stitchedConeIndexBuffer:u32[]/on-demand` | Insert exact 3D triple-junction vertices where adjacent cone rays switch hit targets, eliminating triangular seam holes at any facet count. | year/coneRestrictionMode/coneFacetCount/kSelectedNeighbor | finite stitched vertices; valid indices; zero triple-junction gaps |
 | REQ-GEN-027 | `terrestrial-corridor-surface` | `terrestrialArcCenterlineEcef`, `terrestrialArcModeDenseIndexes`, `activeTerrestrialArcCount`, `cityNedToEcef`, `roadAlpha`, `corridorProfileMode` | `corridorPositionsEcef:f32[]/on-demand`, `corridorIndexBuffer:u32[]/on-demand`, `corridorModeIndexByVertex:u8[]/on-demand` | Build volumetric corridor meshes descending from terrestrial arcs onto `road-only` cones for 4 cross-section profiles (`smooth`, `ogive`, `angular`, `far-cone`) without diluting cone colors. | year/coneShapeMode/corridorProfileMode | finite vertices; valid indices; mode colors preserved |
+| REQ-GEN-028 | `time-space-anamorphosis` | `cityNedToEcef`, `edgeAtlasStatic`, `speedAlphaTable`, `year`, `anamorphosisPercent` | `deformedCityNedToEcef:mat4[]/on-demand`, `cityDisplacementMeters:f32[]/on-demand`, `pinnedMask:u8[]/on-demand` | Pin cities on `SMax` (`0` move), apply spherical MDS to unpinned cities blended by `anamorphosisPercent/100`, and recompute directional `cos(alpha') = clamp((d'/d)*cos(alpha), cos(89.8°), 1)` so 3D ETG segment lengths match travel durations. | year, anamorphosisPercent | pinned `SMax` cities move `0`; finite matrices on sphere `R` |
 
 ### 10.1 Detailed generator contracts (CPU/GPU residency & expected pseudocode)
 
@@ -438,6 +439,25 @@ for each active terrestrial arc a:
       f = u_abs + sin(pi * t) * (evalProfileBlend(u_abs, profileMode) - u_abs)
       r_sample = clampAboveCityCones(r_arc - f * (r_arc - r_cone), cityDirs, roadAlpha)
       emit ECEF position, equirectangular UV, and modeIndexByVertex
+```
+
+#### `time-space-anamorphosis` (REQ-GEN-028) — CPU, `on-demand`
+- **Role & residency**: Computes ETG-preserving spherical MDS city displacements and directional cone slopes (`deformedCityNedToEcef`, `cityDisplacementMeters`, `pinnedMask`, `cityEffectiveAlphaByAzimuth`) when `anamorphosisPercent > 0`.
+- **Formulas**:
+  - `pinnedMask[c] = 1` if any active edge at `c` has `speed >= 0.999 * Vmax(y)`.
+  - Target ETG angular distance: `targetTheta = min(0.85 * pi, origTheta * (Vmax / V_m))`.
+  - Blend: `u'_c = normalize((1 - lambda) * u_c + lambda * u_mds_c)`, `lambda = anamorphosisPercent / 100` (exact `origMatrices` copied for pinned cities).
+  - Directional slope coupling: `cos(alpha'_ij) = clamp((d'_ij / d_ij) * cos(alpha_ij), cos(89.8 deg), 1.0)`.
+- **Pseudocode**:
+```text
+mark cities connected to Vmax as pinnedMask[c] = 1
+if lambda == 0 or all cities pinned: return origMatrices (0 displacement)
+for iter in 0..39:
+  for each unpinned city i:
+    accumulate spherical spring toward neighbor j at targetTheta = origTheta * (Vmax / V_m)
+    update curDir[i] with damped step 0.25 and re-normalize onto unit sphere
+blend origDir -> curDir by lambda, rebuild NED->ECEF matrices (copy exact orig for pinned)
+for each city i and active link j: compute directional alpha'_ij = acos(clamp(d'_ij / d_ij * cos(alpha_ij), cos(89.8°), 1))
 ```
 
 ## 11. Diagrams
@@ -662,6 +682,7 @@ flowchart LR
 | REQ-GEN-025 | `tests/generators/terrestrial-arcs.test.ts` + `catalog.test.ts` | L15-CURVES |
 | REQ-GEN-026 | `tests/generators/cone-seam-stitch.test.ts` | L11-CONE-BASE |
 | REQ-GEN-027 | `tests/generators/terrestrial-corridor-surface.test.ts` | L15-CURVES |
+| REQ-GEN-028 | `tests/generators/time-space-anamorphosis.test.ts` + `catalog.test.ts` | LOT-6 |
 | REQ-GPU | runtime capability/fallback/memory tests | L17-WEBGPU, L18-WEBGL2, L19-ZERO-COPY, L24-PARITY |
 | REQ-UI/QUERY | Playwright E2E + query worker tests | L21-UI-SHELL, L22-QUERY, L23-E2E |
 | REQ-TEST (global) | benchmark harness + manual visual notebook run | L24-PARITY..L27-DOCS |

@@ -48,6 +48,7 @@ precision highp float;
 attribute vec3 position;
 attribute vec2 uv;
 attribute vec3 a_color;
+attribute float a_saddleMask;
 uniform mat4 worldViewProjection;
 uniform int u_startMode;
 uniform int u_endMode;
@@ -60,12 +61,14 @@ uniform float u_zCoeff;
 varying vec2 vUv;
 varying vec3 vColor;
 varying vec3 vWorldPos;
+varying float vSaddleMask;
 
 ${PROJECTION_GLSL_FUNCTIONS}
 
 void main(void) {
   vUv = uv;
   vColor = a_color;
+  vSaddleMask = a_saddleMask;
   vec3 scenePos = computeProjectedScenePos(
     position,
     u_startMode,
@@ -93,11 +96,17 @@ uniform int u_enableLighting;
 uniform float u_ambientIntensity;
 uniform float u_lightIntensity;
 uniform vec3 u_lightDir;
+uniform float u_opacity;
+uniform int u_maskUnderSaddle;
 varying vec2 vUv;
 varying vec3 vColor;
 varying vec3 vWorldPos;
+varying float vSaddleMask;
 
 void main(void) {
+  if (u_maskUnderSaddle == 1 && vSaddleMask > 0.5) {
+    discard;
+  }
   vec3 baseColor = u_hasMap == 1
     ? texture2D(u_map, vUv).rgb
     : (u_useVertexColor == 1 ? vColor : u_color);
@@ -108,9 +117,9 @@ void main(void) {
     float nLen = length(n);
     float diff = nLen > 1e-4 ? abs(dot(n / nLen, normalize(u_lightDir))) : 1.0;
     float shade = clamp(u_ambientIntensity + u_lightIntensity * diff, 0.0, 1.6);
-    gl_FragColor = vec4(baseColor * shade, 1.0);
+    gl_FragColor = vec4(baseColor * shade, u_opacity);
   } else {
-    gl_FragColor = vec4(baseColor, 1.0);
+    gl_FragColor = vec4(baseColor, u_opacity);
   }
 }
 `;
@@ -136,7 +145,7 @@ export function createBabylonProjectionShaderMaterial(
 ): ShaderMaterial {
   ensureShadersRegistered();
   const mat = new ShaderMaterial(name, scene, SHADER_NAME, {
-    attributes: ["position", "uv", "a_color"],
+    attributes: ["position", "uv", "a_color", "a_saddleMask"],
     uniforms: [
       "worldViewProjection",
       "u_startMode",
@@ -153,6 +162,8 @@ export function createBabylonProjectionShaderMaterial(
       "u_ambientIntensity",
       "u_lightIntensity",
       "u_lightDir",
+      "u_opacity",
+      "u_maskUnderSaddle",
     ],
     samplers: ["u_map"],
   });
@@ -177,6 +188,8 @@ export function createBabylonProjectionShaderMaterial(
   mat.setFloat("u_ambientIntensity", 0.45);
   mat.setFloat("u_lightIntensity", 0.75);
   mat.setVector3("u_lightDir", new Vector3(0.55, 0.7, 0.45).normalize());
+  mat.setFloat("u_opacity", 1.0);
+  mat.setInt("u_maskUnderSaddle", 0);
   if (options.texture) {
     mat.setTexture("u_map", options.texture);
     mat.setInt("u_hasMap", 1);

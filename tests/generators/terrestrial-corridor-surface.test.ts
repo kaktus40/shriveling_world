@@ -13,6 +13,7 @@ import {
 import { computeTerrestrialArcs } from "../../src/compute/generators/terrestrial-arcs/generator.js";
 import {
   type CorridorProfileMode,
+  computeConeSaddleOcclusionMask,
   computeTerrestrialCorridorSurface,
 } from "../../src/compute/generators/terrestrial-corridor-surface/generator.js";
 
@@ -91,5 +92,47 @@ describe("REQ-GEN-027: terrestrial-corridor-surface", () => {
       );
       expect(rQuarter).toBeGreaterThanOrEqual(rEdge - 1);
     }
+  });
+
+  it("masks cone vertices occluded under active saddle corridors", () => {
+    const R = EARTH_RADIUS_METERS;
+    const arcs = computeTerrestrialArcs({
+      cityNedToEcef: buildStaticCityMatrices(
+        new Float32Array([0, 0, (1 * Math.PI) / 180, 0]),
+      ),
+      edgeOriginIndexes: new Uint32Array([0]),
+      edgeDestIndexes: new Uint32Array([1]),
+      edgeModeDenseIndexes: new Uint8Array([1]),
+      edgeYearBegins: new Int32Array([1900]),
+      edgeYearEnds: new Int32Array([2020]),
+      modeTerrestrialFlags: new Uint8Array([1, 1]),
+      roadDenseIndex: 0,
+      year: 2010,
+      pointsPerCurve: 9,
+      modeAlpha: new Float32Array([1.2, 0.4]),
+      modeCount: 2,
+      yearIndex: 0,
+    });
+    const lon0 = (0.5 * Math.PI) / 180;
+    const lon1 = (20 * Math.PI) / 180;
+    const lat1 = (20 * Math.PI) / 180;
+    const conePos = new Float32Array([
+      Math.cos(lon0) * (R - 50_000),
+      Math.sin(lon0) * (R - 50_000),
+      0,
+      Math.cos(lat1) * Math.cos(lon1) * (R - 50_000),
+      Math.cos(lat1) * Math.sin(lon1) * (R - 50_000),
+      Math.sin(lat1) * (R - 50_000),
+    ]);
+    const mask = computeConeSaddleOcclusionMask({
+      conePositionsEcef: conePos,
+      activeTerrestrialArcCount: arcs.activeTerrestrialArcCount,
+      pointsPerCurve: arcs.pointsPerCurve,
+      terrestrialArcCenterlineEcef: arcs.terrestrialArcCenterlineEcef,
+      lateralWidthMeters: 80_000,
+    });
+    expect(mask.length).toBe(2);
+    expect(mask[0]).toBe(1);
+    expect(mask[1]).toBe(0);
   });
 });

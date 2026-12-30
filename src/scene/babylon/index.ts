@@ -216,6 +216,22 @@ export function createBabylonSceneAdapter(
           }
           existingMat?.setInt("u_useVertexColor", 1);
         }
+        if (payload.saddleMask && payload.saddleMask.length > 0) {
+          if (existing.isVerticesDataPresent("a_saddleMask")) {
+            existing.updateVerticesData(
+              "a_saddleMask",
+              payload.saddleMask,
+              false,
+            );
+          } else {
+            existing.setVerticesData(
+              "a_saddleMask",
+              payload.saddleMask,
+              false,
+              1,
+            );
+          }
+        }
         if (existing.subMeshes.length > 0) {
           existing.subMeshes[0].indexCount = drawCount;
         }
@@ -233,6 +249,9 @@ export function createBabylonSceneAdapter(
         vertexData.applyToMesh(mesh, true);
         if (payload.colors && payload.colors.length > 0) {
           mesh.setVerticesData("a_color", payload.colors, false, 3);
+        }
+        if (payload.saddleMask && payload.saddleMask.length > 0) {
+          mesh.setVerticesData("a_saddleMask", payload.saddleMask, false, 1);
         }
         if (mesh.subMeshes.length > 0) {
           mesh.subMeshes[0].indexCount = drawCount;
@@ -341,9 +360,13 @@ export function createBabylonSceneAdapter(
     setConeAppearance(options: {
       useTexture: boolean;
       colorHex: string;
+      opacity?: number;
+      maskUnderSaddle?: boolean;
     }): void {
       useConeTexture = options.useTexture;
       coneColorHex = options.colorHex;
+      const opacity = options.opacity ?? 1;
+      const maskUnderSaddle = options.maskUnderSaddle ? 1 : 0;
       const mat = managedMaterials.get(MESH_NAMES.cones);
       if (mat) {
         setBabylonProjectionShaderTexture(
@@ -351,6 +374,13 @@ export function createBabylonSceneAdapter(
           useConeTexture ? coneTexture : null,
         );
         mat.setColor3("u_color", Color3.FromHexString(coneColorHex));
+        mat.setFloat("u_opacity", opacity);
+        mat.setInt("u_maskUnderSaddle", maskUnderSaddle);
+        mat.alpha = opacity;
+      }
+      const mesh = managedMeshes.get(MESH_NAMES.cones);
+      if (mesh) {
+        mesh.renderingGroupId = opacity < 0.999 ? 1 : 0;
       }
     },
 

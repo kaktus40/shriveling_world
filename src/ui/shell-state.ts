@@ -87,6 +87,8 @@ export interface UiControlsState {
   readonly curveColor: string;
   readonly useConeTexture: boolean;
   readonly coneColor: string;
+  readonly coneOpacity: number;
+  readonly anamorphosisPercent: number;
   readonly useSaddleTexture: boolean;
   readonly saddleColor: string;
   readonly saddleWidthKm: number;
@@ -232,6 +234,17 @@ export function clampUiControls(
   const coneSectorCount = snapConeSectorCount(
     patch.coneSectorCount ?? current.coneSectorCount,
   );
+  const anamorphosisPercent = Math.max(
+    0,
+    Math.min(
+      100,
+      Math.round(patch.anamorphosisPercent ?? current.anamorphosisPercent),
+    ),
+  );
+  const coneOpacity = Math.max(
+    0.2,
+    Math.min(1, patch.coneOpacity ?? current.coneOpacity),
+  );
   const coneFacetCount = Math.max(
     12,
     Math.min(360, Math.round(patch.coneFacetCount ?? current.coneFacetCount)),
@@ -289,6 +302,8 @@ export function clampUiControls(
     curveColor: patch.curveColor ?? current.curveColor,
     useConeTexture: patch.useConeTexture ?? current.useConeTexture,
     coneColor: patch.coneColor ?? current.coneColor,
+    coneOpacity,
+    anamorphosisPercent,
     useSaddleTexture: patch.useSaddleTexture ?? current.useSaddleTexture,
     saddleColor: patch.saddleColor ?? current.saddleColor,
     saddleWidthKm,
@@ -345,6 +360,8 @@ export function createUiShellStore(
       curveColor: "#1000ff",
       useConeTexture: true,
       coneColor: "#ebdede",
+      coneOpacity: 1,
+      anamorphosisPercent: 0,
       useSaddleTexture: true,
       saddleColor: "#16a34a",
       saddleWidthKm: 80,

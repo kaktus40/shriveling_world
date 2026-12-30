@@ -25,6 +25,7 @@ export interface PublishedMeshPayload {
   readonly indices: Uint32Array;
   readonly uvs?: Float32Array;
   readonly colors?: Float32Array;
+  readonly saddleMask?: Float32Array;
   readonly shareHandle?: ZeroCopyShareHandle;
   readonly entityCount?: number;
   /** When true, `vertices` are unprojected ECEF or lon-lat-h and projected in GPU vertex shader. */
@@ -64,7 +65,12 @@ export interface SceneAdapter {
   resetScene(textures?: SceneTexturesConfig): void;
   applyPublishedOutputs(payload: PublishedScenePayload): SceneApplySummary;
   setProjection?(projection: ProjectionConfig, zCoeff?: number): void;
-  setConeAppearance?(options: { useTexture: boolean; colorHex: string }): void;
+  setConeAppearance?(options: {
+    useTexture: boolean;
+    colorHex: string;
+    opacity?: number;
+    maskUnderSaddle?: boolean;
+  }): void;
   setSaddleAppearance?(options: {
     useTexture: boolean;
     colorHex: string;

@@ -16,6 +16,7 @@ import {
 
 const VERTEX_SHADER = /* glsl */ `
 attribute vec3 a_color;
+attribute float a_saddleMask;
 uniform int u_startMode;
 uniform int u_endMode;
 uniform float u_blendT;
@@ -27,12 +28,14 @@ uniform float u_zCoeff;
 varying vec2 vUv;
 varying vec3 vColor;
 varying vec3 vWorldPos;
+varying float vSaddleMask;
 
 ${PROJECTION_GLSL_FUNCTIONS}
 
 void main() {
   vUv = uv;
   vColor = a_color;
+  vSaddleMask = a_saddleMask;
   vec3 scenePos = computeProjectedScenePos(
     position,
     u_startMode,
@@ -59,11 +62,17 @@ uniform int u_enableLighting;
 uniform float u_ambientIntensity;
 uniform float u_lightIntensity;
 uniform vec3 u_lightDir;
+uniform float u_opacity;
+uniform int u_maskUnderSaddle;
 varying vec2 vUv;
 varying vec3 vColor;
 varying vec3 vWorldPos;
+varying float vSaddleMask;
 
 void main() {
+  if (u_maskUnderSaddle == 1 && vSaddleMask > 0.5) {
+    discard;
+  }
   vec3 baseColor = u_hasMap == 1
     ? texture2D(u_map, vUv).rgb
     : (u_useVertexColor == 1 ? vColor : u_color);
@@ -74,9 +83,9 @@ void main() {
     float nLen = length(n);
     float diff = nLen > 1e-4 ? abs(dot(n / nLen, normalize(u_lightDir))) : 1.0;
     float shade = clamp(u_ambientIntensity + u_lightIntensity * diff, 0.0, 1.6);
-    gl_FragColor = vec4(baseColor * shade, 1.0);
+    gl_FragColor = vec4(baseColor * shade, u_opacity);
   } else {
-    gl_FragColor = vec4(baseColor, 1.0);
+    gl_FragColor = vec4(baseColor, u_opacity);
   }
 }
 `;
@@ -114,6 +123,8 @@ export function createProjectionShaderMaterial(options: {
       u_ambientIntensity: { value: 0.45 },
       u_lightIntensity: { value: 0.75 },
       u_lightDir: { value: new THREE.Vector3(0.55, 0.7, 0.45).normalize() },
+      u_opacity: { value: 1.0 },
+      u_maskUnderSaddle: { value: 0 },
     },
   });
 }

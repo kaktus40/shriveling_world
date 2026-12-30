@@ -204,6 +204,24 @@ export function createThreeSceneAdapter(scene: THREE.Scene): SceneAdapter {
             existing.material.uniforms.u_useVertexColor.value = 1;
           }
         }
+        if (payload.saddleMask && payload.saddleMask.length > 0) {
+          const maskAttr = existing.geometry.getAttribute("a_saddleMask");
+          if (
+            maskAttr instanceof THREE.BufferAttribute &&
+            maskAttr.array.length === payload.saddleMask.length
+          ) {
+            (maskAttr.array as Float32Array).set(payload.saddleMask);
+            maskAttr.needsUpdate = true;
+          } else {
+            existing.geometry.setAttribute(
+              "a_saddleMask",
+              new THREE.BufferAttribute(
+                new Float32Array(payload.saddleMask),
+                1,
+              ),
+            );
+          }
+        }
         if (!isPoints) {
           existing.geometry.setDrawRange(
             0,
@@ -231,6 +249,12 @@ export function createThreeSceneAdapter(scene: THREE.Scene): SceneAdapter {
       geometry.setAttribute(
         "a_color",
         new THREE.BufferAttribute(new Float32Array(payload.colors), 3),
+      );
+    }
+    if (payload.saddleMask && payload.saddleMask.length > 0) {
+      geometry.setAttribute(
+        "a_saddleMask",
+        new THREE.BufferAttribute(new Float32Array(payload.saddleMask), 1),
       );
     }
     geometry.setIndex(new THREE.BufferAttribute(payload.indices, 1));
@@ -381,9 +405,13 @@ export function createThreeSceneAdapter(scene: THREE.Scene): SceneAdapter {
     setConeAppearance(options: {
       useTexture: boolean;
       colorHex: string;
+      opacity?: number;
+      maskUnderSaddle?: boolean;
     }): void {
       useConeTexture = options.useTexture;
       coneColorHex = options.colorHex;
+      const opacity = options.opacity ?? 1;
+      const maskUnderSaddle = options.maskUnderSaddle ? 1 : 0;
       const obj = managedObjects.get(MESH_NAMES.cones);
       if (
         obj instanceof THREE.Mesh &&
@@ -401,6 +429,17 @@ export function createThreeSceneAdapter(scene: THREE.Scene): SceneAdapter {
             c.b,
           );
         }
+        if (obj.material.uniforms.u_opacity) {
+          obj.material.uniforms.u_opacity.value = opacity;
+        }
+        if (obj.material.uniforms.u_maskUnderSaddle) {
+          obj.material.uniforms.u_maskUnderSaddle.value = maskUnderSaddle;
+        }
+        const isTransparent = opacity < 0.999;
+        obj.material.transparent = isTransparent;
+        obj.material.depthWrite = !isTransparent;
+        obj.renderOrder = isTransparent ? 2 : 0;
+        obj.material.needsUpdate = true;
       }
     },
 

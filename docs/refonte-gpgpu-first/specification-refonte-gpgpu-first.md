@@ -303,6 +303,17 @@ The system supports blending between two projections (`start`, `end`) with `perc
 
 The detailed spec defines the supported projection list, parameter schemas, and numerical fallbacks.
 
+### 4.10 Time-Space Anamorphosis + Shriveling hybrid (`time-space-anamorphosis`)
+
+When `anamorphosisPercent` (`0..100%`, default `0%`) is greater than `0`, `time-space-anamorphosis` (`REQ-GEN-028`) couples horizontal MDS displacement with vertical cone slopes while preserving the **Geographical Time-Space (ETG)** invariant (3D segment lengths remain proportional to travel durations):
+
+1. **Pinning on `SMax`**: any city connected to an active edge at the yearly maximum speed `SMax(y)` (`speed >= 0.999 * Vmax(y)`) is **pinned** (`0` horizontal displacement, pure `100%` Shriveling). If all cities are connected to `SMax`, MDS cannot deploy (`movedCityCount = 0`).
+2. **Spherical MDS on unpinned cities**: unpinned cities undergo damped spherical stress-majorization toward their ETG travel-time distances `d*_ij = d_geo(i,j) * (Vmax(y) / V(y,m))`, blended by `lambda = anamorphosisPercent / 100` (`u'_i = normalize((1 - lambda) u_i + lambda u^MDS_i)`).
+3. **Directional cone slope coupling**: for each active terrestrial link `(i -> j)` with original distance `d_ij` and deformed distance `d'_ij`, the directional slope becomes:
+   - `cos(alpha'_ij) = clamp((d'_ij / d_ij) * cos(alpha_ij), cos(89.8 deg), 1.0)`
+   - `alpha'_ij = acos(cos(alpha'_ij))`
+   so outward MDS displacement (`d'_ij > d_ij`) lowers the cone slope (`alpha'_ij < alpha_ij`, tending to `0` at full ETG anamorphosis), producing directionally deformed cones consistent with ETG.
+
 ## 5. Dataset model and validation rules
 
 ### 5.1 Operational dataset rule
@@ -506,7 +517,7 @@ The same applies to O7 cone-intersection optimization: exhaustive and O7 are dis
 The detailed spec defines complete contracts for all generators. The expected catalog includes (names may be refined, contracts must remain traceable):
 
 - dataset/preparation: CSV analysis, prepared-data normalization, enrichment indexing/query support structures;
-- static geo: contour n-vectors, city-contour index, country tessellation, static city basis matrices;
+- static geo: contour n-vectors, city-contour index, country tessellation, static city basis matrices, `time-space-anamorphosis` (`REQ-GEN-028`, ETG-preserving MDS displacement + directional slope coupling);
 - neighborhood: cone-length + KNN/spiral base, KNN topology regrouping;
 - annual transport: speed/alpha tables, edge transport atlas/active ranges;
 - cones: cone topology, raw cones (`road-only` base cones), cone intersections (`exhaustive` and `o7`), `cone-geometry` (ECEF + UVs), `cone-seam-stitch` (`REQ-GEN-026`, 3D triple-junction seam stitching), `cone-projection` (projected vertices);
@@ -671,13 +682,14 @@ The UI must expose at least these states:
 The UI layout organizes controls around the full-bleed 3D canvas:
 
 - **Left collapsible icon-rail drawer**: dormant icon column expanding on hover to show labels and opening the corresponding panel on click (*General* open by default on startup):
-  - *General*: dataset selection/load, compute profile (`webgpu` / `webgl2`), `.txt` validation report download, Blender-scaled `.obj` / `.glb` (`1 / 6371000`) geometry export.
-  - *Cones & Borders*: `useConeTexture`, `coneColor`, `useSaddleTexture`, `saddleColor`, `coneShapeMode` (`road-only`, `deformed`, `fastest-terrestrial`), `corridorProfileMode` (`ogive`, `smooth`, `angular`, `far-cone`), `saddleWidthKm`, `kSelectedNeighbor` (default `36`), `coneFacetCount` (`12..360`, default `180`), `coneSectorCount` (factors of `36`, default `36`), `coneRestrictionMode` (`raw`, `cones-only`, `countries-only`, `countries-and-cones`), `countryExtrusion` (`0..90% R`), `zCoeff` (inactive in `globe` projection), and *Navigation & Light* (`autoFitScreen`, `lightAmbient`, `lightIntensity`, `lightAzimuthDeg`, `focusCity`).
+  - *General*: dataset selection/load, compute profile (`webgpu` / `webgl2`), `.txt` validation report download, Blender-scaled `.obj` / `.glb` (`1 / 6371000`) geometry export, high-resolution `.png` export (`1x` / `2x` / `4x`, optional HUD overlays and `CC-BY — Software: F. Abdou | Data: A. L'Hostis` attribution), and reproducible `.json` article presets (controls, HUD state, exact camera snapshot).
+  - *Cones & Borders*: `useConeTexture`, `coneColor`, `coneOpacity` (`0.2..1.0`, default `1.0`, automatically discarding cone fragments occluded under active saddles when `coneOpacity < 1` and `coneShapeMode == "deformed"`), `useSaddleTexture`, `saddleColor`, `coneShapeMode` (`road-only`, `deformed`, `fastest-terrestrial`), `corridorProfileMode` (`ogive`, `smooth`, `angular`, `far-cone`), `saddleWidthKm`, `kSelectedNeighbor` (default `36`), `coneFacetCount` (`12..360`, default `180`), `coneSectorCount` (factors of `36`, default `36`), `coneRestrictionMode` (`raw`, `cones-only`, `countries-only`, `countries-and-cones`), `countryExtrusion` (`0..90% R`), `zCoeff` (inactive in `globe` projection), `anamorphosisPercent` (`0..100%`, default `0%`), and *Navigation & Light* (`autoFitScreen`, `lightAmbient`, `lightIntensity`, `lightAzimuthDeg`, `focusCity`).
   - *Layers & Arcs*: `SMax`, `SRoad`, bold **`SpeedRatio: x <ratio>`**, `curvePointsPerCurve` (`6..64`, default `24`), per-mode `modeColors` and `modeCurveShapes` (`smooth`, `broken`, `ignore` with tooltip `"ignore this transport mode in the geographical time-space model"`), `showTerrestrialArcs`, `arcThickness` (`1..50`, default `1`, `100 m` radius step with `coneFacetCount / 3` cylinder facets and matching endpoint spheres), `cameraMode` (`orthographic` default vs `perspective`), layer visibility (`countries` default `false`, `cones`, `curves`, `cities`, `labels`), and HUD toggles.
-  - *Cities*: search/filter, city inspection, and explicit camera focus.
-- **Top full-width year bar**: bounded to `[firstYear, lastYear]` (excluding sentinel year `0`).
+  - *Cities*: search/filter, city inspection, explicit camera focus, and visual **2D Cross-Section** picker (click two cities directly on the 3D scene to display their cone slopes, intersection depth, and active terrestrial link in a draggable/resizable SVG profile).
+- **Top full-width year bar**: bounded to `[firstYear, lastYear]` (excluding sentinel year `0`), with Play/Pause temporal animation and selectable playback speed (`1x`, `2x`, `5x` years/s).
 - **Right transparent vertical projection bar**: `0%` (top) to `100%` (bottom) blend between `start` and `end` projections, preserving user camera orientation across blend changes (with barycenter orbit target and optional `autoFitScreen`).
 - **Floating HUD tools**:
+  - `YearBadge`: semi-transparent, draggable, proportionally resizable (`⤡`) floating current-year card for articles and animations;
   - `AngleProtractor`: draggable/rotatable protractor displaying `alpha` and speed ratio;
   - `TimeSpaceScale`: zoom-reactive temporal scale (hours/minutes computed from `SMax`), draggable and proportionally resizable (`⤡`);
   - `ArcsLegend`: semi-transparent draggable legend showing active mode segments, names, and speeds.

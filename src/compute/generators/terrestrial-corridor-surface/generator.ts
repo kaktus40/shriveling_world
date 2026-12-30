@@ -229,3 +229,99 @@ export function computeTerrestrialCorridorSurface(
     indexBuffer,
   };
 }
+
+/**
+ * Computes a per-vertex mask (`1` = occluded under an active saddle corridor,
+ * `0` = visible) for `conePositionsEcef` so transparent cones can discard
+ * triangles hidden beneath saddles from any viewing angle.
+ */
+export function computeConeSaddleOcclusionMask(input: {
+  readonly conePositionsEcef: Float32Array;
+  readonly activeTerrestrialArcCount: number;
+  readonly pointsPerCurve: number;
+  readonly terrestrialArcCenterlineEcef: Float32Array;
+  readonly lateralWidthMeters?: number;
+  readonly earthRadiusMeters?: number;
+}): Float32Array {
+  const vCount = Math.floor(input.conePositionsEcef.length / 3);
+  const mask = new Float32Array(vCount);
+  const A = input.activeTerrestrialArcCount;
+  const P = Math.max(2, input.pointsPerCurve);
+  if (vCount === 0 || A === 0) return mask;
+
+  const R = input.earthRadiusMeters ?? EARTH_RADIUS_METERS;
+  const baseWidth = input.lateralWidthMeters ?? 80_000;
+  const centerline = input.terrestrialArcCenterlineEcef;
+
+  // Precompute arc bounding spans & sample unit directions
+  const arcWidths = new Float64Array(A);
+  for (let a = 0; a < A; a += 1) {
+    const pBase = a * P;
+    const p0x = centerline[pBase * 4 + 0];
+    const p0y = centerline[pBase * 4 + 1];
+    const p0z = centerline[pBase * 4 + 2];
+    const p1x = centerline[(pBase + P - 1) * 4 + 0];
+    const p1y = centerline[(pBase + P - 1) * 4 + 1];
+    const p1z = centerline[(pBase + P - 1) * 4 + 2];
+    const l0 = Math.hypot(p0x, p0y, p0z) || 1;
+    const l1 = Math.hypot(p1x, p1y, p1z) || 1;
+    const dot = Math.max(
+      -1,
+      Math.min(1, (p0x * p1x + p0y * p1y + p0z * p1z) / (l0 * l1)),
+    );
+    const arcSpan = Math.acos(dot) * R;
+    arcWidths[a] = Math.min(baseWidth, Math.max(25_000, arcSpan * 0.45));
+  }
+
+  for (let v = 0; v < vCount; v += 1) {
+    const vx = input.conePositionsEcef[v * 3 + 0];
+    const vy = input.conePositionsEcef[v * 3 + 1];
+    const vz = input.conePositionsEcef[v * 3 + 2];
+    const rV = Math.hypot(vx, vy, vz);
+    if (rV < 1) continue;
+    const ux = vx / rV;
+    const uy = vy / rV;
+    const uz = vz / rV;
+
+    for (let a = 0; a < A; a += 1) {
+      const pBase = a * P;
+      const cosMaxAng = Math.cos(arcWidths[a] / R);
+      let hit = false;
+      for (let s = 0; s < P - 1; s += 1) {
+        const i0 = (pBase + s) * 4;
+        const i1 = (pBase + s + 1) * 4;
+        const ax = centerline[i0];
+        const ay = centerline[i0 + 1];
+        const az = centerline[i0 + 2];
+        const bx = centerline[i1];
+        const by = centerline[i1 + 1];
+        const bz = centerline[i1 + 2];
+        const abx = bx - ax;
+        const aby = by - ay;
+        const abz = bz - az;
+        const abLen2 = abx * abx + aby * aby + abz * abz || 1;
+        const t = Math.max(
+          0,
+          Math.min(
+            1,
+            ((vx - ax) * abx + (vy - ay) * aby + (vz - az) * abz) / abLen2,
+          ),
+        );
+        const sx = ax + t * abx;
+        const sy = ay + t * aby;
+        const sz = az + t * abz;
+        const rS = Math.hypot(sx, sy, sz) || 1;
+        const dot = (ux * sx + uy * sy + uz * sz) / rS;
+        if (dot >= cosMaxAng && rV <= rS + 2_000) {
+          hit = true;
+          break;
+        }
+      }
+      if (hit) {
+        mask[v] = 1;
+        break;
+      }
+    }
+  }
+  return mask;
+}

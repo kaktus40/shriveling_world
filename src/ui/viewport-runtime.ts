@@ -34,7 +34,11 @@ import {
   EARTH_RADIUS_METERS,
 } from "../compute/generators/static-city-matrices/generator.js";
 import { computeTerrestrialArcs } from "../compute/generators/terrestrial-arcs/generator.js";
-import { computeTerrestrialCorridorSurface } from "../compute/generators/terrestrial-corridor-surface/generator.js";
+import {
+  computeConeSaddleOcclusionMask,
+  computeTerrestrialCorridorSurface,
+} from "../compute/generators/terrestrial-corridor-surface/generator.js";
+import { computeTimeSpaceAnamorphosis } from "../compute/generators/time-space-anamorphosis/generator.js";
 import type {
   ComputeProfile,
   SceneRendererKind,
@@ -52,13 +56,20 @@ import {
   tessellateContours,
 } from "../geometry/spherical.js";
 import { ecefToSceneCoords, type SceneAdapter } from "../scene/adapter.js";
+import type { CameraSnapshot } from "./article-preset.js";
+import {
+  type CrossSection2DResult,
+  computeCrossSection2D,
+} from "./cross-section.js";
 import { exportSceneToGlb } from "./glb-exporter.js";
 import { createGpuO7Runner } from "./gpu-o7-runner.js";
 import { exportSceneToZip } from "./obj-exporter.js";
 import {
   type CameraMode,
+  type ConeShapeMode,
   getDefaultModeColor,
   type ModeCurveShape,
+  type ProjectionKind,
   type UiControlsState,
 } from "./shell-state.js";
 
@@ -212,6 +223,30 @@ export interface ViewportRuntime {
     modeCurveShapes?: Readonly<Record<number, ModeCurveShape>>,
   ): YearAngleMetrics | null;
   getMetersPerPixel(): number;
+  captureCanvasPng(scaleFactor: 1 | 2 | 4): {
+    dataUrl: string;
+    width: number;
+    height: number;
+  } | null;
+  getCameraSnapshot(): CameraSnapshot | null;
+  applyCameraSnapshot(snap: CameraSnapshot): void;
+  pickCityAtScreen(
+    clientX: number,
+    clientY: number,
+    maxRadiusPx?: number,
+  ): { cityIndex: number; cityCode: number; cityName: string } | null;
+  setCrossSectionCities(
+    cityAIndex: number | null,
+    cityBIndex: number | null,
+  ): void;
+  getCrossSectionData(
+    cityAIndex: number,
+    cityBIndex: number,
+    year: number,
+    coneShapeMode: ConeShapeMode,
+    modeCurveShapes?: Readonly<Record<number, ModeCurveShape>>,
+    modeColors?: Readonly<Record<number, string>>,
+  ): CrossSection2DResult | null;
   renderControls(controls: UiControlsState): void;
   focusCity(cityCode: number): void;
   exportModelObj(options?: { includeCountries?: boolean }): Uint8Array | null;
@@ -308,6 +343,7 @@ export function createViewportRuntime(
     indices: Uint32Array;
     uvs: Float32Array;
     colors: Float32Array;
+    saddleMask?: Float32Array;
     gpuProjected?: boolean;
   } | null = null;
   let cachedCorridorsProjected: {
@@ -360,8 +396,71 @@ export function createViewportRuntime(
     }
   }
 
+  let crossSectionCityA: number | null = null;
+  let crossSectionCityB: number | null = null;
+
+  function projectCityToScreen(
+    c: number,
+    width: number,
+    height: number,
+    projection: {
+      start: ProjectionKind;
+      end: ProjectionKind;
+      percent: number;
+    },
+  ): { x: number; y: number } | null {
+    if (!cache) return null;
+    const { cityNedToEcef } = cache;
+    const ex = cityNedToEcef[c * 16 + 12];
+    const ey = cityNedToEcef[c * 16 + 13];
+    const ez = cityNedToEcef[c * 16 + 14];
+    const [px, py, pz] = blendEcefPoint(
+      ex,
+      ey,
+      ez,
+      projection,
+      EARTH_RADIUS_METERS,
+    );
+    const sx = px;
+    const sy = pz;
+    const sz = -py;
+
+    if (activeKind === "three" && threeCamera && threeNs) {
+      if (!tmpThreeVec) tmpThreeVec = new threeNs.Vector3();
+      tmpThreeVec.set(sx, sy, sz).project(threeCamera);
+      if (tmpThreeVec.z < -1 || tmpThreeVec.z > 1) return null;
+      return {
+        x: (tmpThreeVec.x * 0.5 + 0.5) * width,
+        y: (-tmpThreeVec.y * 0.5 + 0.5) * height,
+      };
+    }
+    if (
+      activeKind === "babylon" &&
+      babylonScene &&
+      babylonCamera &&
+      babylonVector3 &&
+      babylonMatrix
+    ) {
+      const proj = babylonVector3.Project(
+        new babylonVector3(sx, sy, sz),
+        babylonMatrix.Identity(),
+        babylonScene.getTransformMatrix(),
+        babylonCamera.viewport.toGlobal(width, height),
+      );
+      if (proj.z < 0 || proj.z > 1) return null;
+      return { x: proj.x, y: proj.y };
+    }
+    return null;
+  }
+
   function drawLabelsOverlay(): void {
-    if (!cache || !lastControls || !lastControls.visibility.labels) {
+    const hasCrossPins =
+      crossSectionCityA !== null || crossSectionCityB !== null;
+    if (
+      !cache ||
+      !lastControls ||
+      (!lastControls.visibility.labels && !hasCrossPins)
+    ) {
       clearLabelsOverlay();
       return;
     }
@@ -379,92 +478,93 @@ export function createViewportRuntime(
       end: lastControls.projectionEnd,
       percent: lastControls.projectionPercent,
     };
-    const { cityCount, cityNedToEcef, prepared } = cache;
-    const maxLabels = 90;
-    const step = Math.max(1, Math.floor(cityCount / maxLabels));
-    const placed: [number, number][] = [];
+    const { cityCount, prepared } = cache;
 
-    ctx.font = "11px system-ui, sans-serif";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = "#1e293b";
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.88)";
-    ctx.lineWidth = 3;
+    if (lastControls.visibility.labels) {
+      const maxLabels = 90;
+      const step = Math.max(1, Math.floor(cityCount / maxLabels));
+      const placed: [number, number][] = [];
 
-    const babylonTransform =
-      activeKind === "babylon" && babylonScene
-        ? babylonScene.getTransformMatrix()
-        : null;
-    const babylonViewport =
-      activeKind === "babylon" && babylonCamera
-        ? babylonCamera.viewport.toGlobal(width, height)
-        : null;
+      ctx.font = "11px system-ui, sans-serif";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#1e293b";
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.88)";
+      ctx.lineWidth = 3;
 
-    for (let c = 0; c < cityCount; c += step) {
-      const ex = cityNedToEcef[c * 16 + 12];
-      const ey = cityNedToEcef[c * 16 + 13];
-      const ez = cityNedToEcef[c * 16 + 14];
-      const [px, py, pz] = blendEcefPoint(
-        ex,
-        ey,
-        ez,
-        projection,
-        EARTH_RADIUS_METERS,
-      );
-      const sx = px;
-      const sy = pz;
-      const sz = -py;
-
-      let screenX = 0;
-      let screenY = 0;
-      if (activeKind === "three" && threeCamera && threeNs) {
-        if (!tmpThreeVec) tmpThreeVec = new threeNs.Vector3();
-        tmpThreeVec.set(sx, sy, sz).project(threeCamera);
-        if (tmpThreeVec.z < -1 || tmpThreeVec.z > 1) continue;
-        screenX = (tmpThreeVec.x * 0.5 + 0.5) * width;
-        screenY = (-tmpThreeVec.y * 0.5 + 0.5) * height;
-      } else if (
-        babylonTransform &&
-        babylonViewport &&
-        babylonVector3 &&
-        babylonMatrix
-      ) {
-        const proj = babylonVector3.Project(
-          new babylonVector3(sx, sy, sz),
-          babylonMatrix.Identity(),
-          babylonTransform,
-          babylonViewport,
-        );
-        if (proj.z < 0 || proj.z > 1) continue;
-        screenX = proj.x;
-        screenY = proj.y;
-      } else {
-        continue;
-      }
-
-      if (
-        screenX < 10 ||
-        screenX > width - 40 ||
-        screenY < 10 ||
-        screenY > height - 10
-      ) {
-        continue;
-      }
-      let overlaps = false;
-      for (let p = 0; p < placed.length; p += 1) {
+      for (let c = 0; c < cityCount; c += step) {
+        const pt = projectCityToScreen(c, width, height, projection);
+        if (!pt) continue;
+        const { x: screenX, y: screenY } = pt;
         if (
-          Math.abs(placed[p][0] - screenX) < 56 &&
-          Math.abs(placed[p][1] - screenY) < 16
+          screenX < 10 ||
+          screenX > width - 40 ||
+          screenY < 10 ||
+          screenY > height - 10
         ) {
-          overlaps = true;
-          break;
+          continue;
         }
-      }
-      if (overlaps) continue;
-      placed.push([screenX, screenY]);
+        let overlaps = false;
+        for (let p = 0; p < placed.length; p += 1) {
+          if (
+            Math.abs(placed[p][0] - screenX) < 56 &&
+            Math.abs(placed[p][1] - screenY) < 16
+          ) {
+            overlaps = true;
+            break;
+          }
+        }
+        if (overlaps) continue;
+        placed.push([screenX, screenY]);
 
-      const name = prepared.cityNames[c] ?? `#${prepared.cityCodes[c]}`;
-      ctx.strokeText(name, screenX + 6, screenY);
-      ctx.fillText(name, screenX + 6, screenY);
+        const name = prepared.cityNames[c] ?? `#${prepared.cityCodes[c]}`;
+        ctx.strokeText(name, screenX + 6, screenY);
+        ctx.fillText(name, screenX + 6, screenY);
+      }
+    }
+
+    if (hasCrossPins) {
+      const ptA =
+        crossSectionCityA !== null
+          ? projectCityToScreen(crossSectionCityA, width, height, projection)
+          : null;
+      const ptB =
+        crossSectionCityB !== null
+          ? projectCityToScreen(crossSectionCityB, width, height, projection)
+          : null;
+      if (ptA && ptB) {
+        ctx.save();
+        ctx.strokeStyle = "#f59e0b";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.moveTo(ptA.x, ptA.y);
+        ctx.lineTo(ptB.x, ptB.y);
+        ctx.stroke();
+        ctx.restore();
+      }
+      const drawPin = (
+        pt: { x: number; y: number } | null,
+        tag: string,
+        color: string,
+      ) => {
+        if (!pt) return;
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 10px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(tag, pt.x, pt.y + 0.5);
+        ctx.restore();
+      };
+      drawPin(ptA, "A", "#f59e0b");
+      drawPin(ptB, "B", "#38bdf8");
     }
   }
 
@@ -596,7 +696,11 @@ export function createViewportRuntime(
         ]);
       if (activeKind !== "three") return;
       threeNs = THREEMod;
-      threeRenderer = new THREEMod.WebGLRenderer({ canvas, antialias: true });
+      threeRenderer = new THREEMod.WebGLRenderer({
+        canvas,
+        antialias: true,
+        preserveDrawingBuffer: true,
+      });
       threeRenderer.setSize(width, height, false);
       threeScene = new THREEMod.Scene();
       threeScene.background = new THREEMod.Color(0xffffff);
@@ -678,7 +782,9 @@ export function createViewportRuntime(
     babylonCameraConst = Camera;
     babylonVector3 = Vector3;
     babylonMatrix = Matrix;
-    babylonEngine = new BabylonEngine(canvas, true);
+    babylonEngine = new BabylonEngine(canvas, true, {
+      preserveDrawingBuffer: true,
+    });
     babylonScene = new BabylonScene(babylonEngine);
     babylonScene.useRightHandedSystem = true;
     babylonScene.clearColor = new Color4(1, 1, 1, 1);
@@ -1477,12 +1583,12 @@ export function createViewportRuntime(
       controls.coneShapeMode === "fastest-terrestrial"
         ? "fastest-terrestrial"
         : "road-only";
-    const conesKey = `${yearIndex}:${controls.coneSectorCount}:${facetCount}:${controls.kSelectedNeighbor}:${controls.coneRestrictionMode}:${coneSlopeMode}:${controls.coneColor}:${activeProfile}:${modeColorKey}`;
+    const conesKey = `${yearIndex}:${controls.coneSectorCount}:${facetCount}:${controls.kSelectedNeighbor}:${controls.coneRestrictionMode}:${coneSlopeMode}:${controls.coneColor}:${controls.anamorphosisPercent}:${activeProfile}:${modeColorKey}`;
     const conesDirty = conesKey !== cachedConesKey;
     const modeShapeKey = JSON.stringify(controls.modeCurveShapes);
     const curvePoints =
       controls.curveShape === "broken" ? 3 : controls.curvePointsPerCurve;
-    const curvesKey = `${yearIndex}:${controls.curveShape}:${modeShapeKey}:${curvePoints}:${controls.showTerrestrialArcs}:${controls.arcThickness}:${controls.coneShapeMode}:${controls.corridorProfileMode}:${controls.saddleWidthKm}:${controls.useSaddleTexture}:${controls.saddleColor}:${facetCount}:${modeColorKey}`;
+    const curvesKey = `${yearIndex}:${controls.curveShape}:${modeShapeKey}:${curvePoints}:${controls.showTerrestrialArcs}:${controls.arcThickness}:${controls.coneShapeMode}:${controls.corridorProfileMode}:${controls.saddleWidthKm}:${controls.useSaddleTexture}:${controls.saddleColor}:${controls.anamorphosisPercent}:${facetCount}:${modeColorKey}`;
     const curvesDirty = curvesKey !== cachedCurvesKey;
 
     syncCameraMode(controls.cameraMode);
@@ -1503,6 +1609,9 @@ export function createViewportRuntime(
       adapter.setConeAppearance?.({
         useTexture: controls.useConeTexture,
         colorHex: controls.coneColor,
+        opacity: controls.coneOpacity,
+        maskUnderSaddle:
+          controls.coneOpacity < 0.999 && controls.coneShapeMode === "deformed",
       });
       adapter.setSaddleAppearance?.({
         useTexture: controls.useSaddleTexture,
@@ -1542,6 +1651,32 @@ export function createViewportRuntime(
       }
     }
 
+    let activeCityMatrices: Float64Array | Float32Array = cityNedToEcef;
+    let anamorphRes: ReturnType<typeof computeTimeSpaceAnamorphosis> | null =
+      null;
+    if (controls.anamorphosisPercent > 0 && cityCount > 0) {
+      const gBase = yearIndex * 4;
+      anamorphRes = computeTimeSpaceAnamorphosis({
+        cityCount,
+        cityNedToEcef,
+        edgeOriginIndexes: atlas.terrestrialOriginIndexes,
+        edgeDestIndexes: atlas.terrestrialDestIndexes,
+        edgeModeDenseIndexes: atlas.terrestrialModeDenseIndexes,
+        edgeYearBegins: atlas.terrestrialYearBegin,
+        edgeYearEnds: atlas.terrestrialYearEnd,
+        modeTerrestrialFlags: prepared.modeTerrestrialFlags,
+        modeAlpha: speedTable.modeAlpha,
+        modeSpeedMps: speedTable.modeSpeedMps,
+        vMaxMps: speedTable.annualGlobals[gBase + 0] ?? 1,
+        roadAlpha: speedTable.annualGlobals[gBase + 2] ?? 0,
+        modeCount: speedTable.modeCount,
+        year: controls.year,
+        yearIndex,
+        anamorphosisPercent: controls.anamorphosisPercent,
+      });
+      activeCityMatrices = anamorphRes.deformedCityNedToEcef;
+    }
+
     if (controls.visibility.cones && cityCount > 0) {
       if (facetCount !== cachedConeFacetCount || !cachedConeTopo) {
         cachedConeTopo = buildConeTopology({
@@ -1573,7 +1708,7 @@ export function createViewportRuntime(
             : Math.max(knnBase.coneLengthMeters, EARTH_RADIUS_METERS * 2);
         const raw = computeRawCones({
           cityCount,
-          cityNedToEcef,
+          cityNedToEcef: activeCityMatrices,
           annualGlobals: speedTable.annualGlobals,
           modeAlpha: speedTable.modeAlpha,
           modeCount: speedTable.modeCount,
@@ -1589,6 +1724,45 @@ export function createViewportRuntime(
           azimuthSampleCount: facetCount,
           coneShapeMode: coneSlopeMode,
         });
+        if (
+          anamorphRes &&
+          anamorphRes.movedCityCount > 0 &&
+          anamorphRes.cityEffectiveAlphaByAzimuth
+        ) {
+          for (let c = 0; c < cityCount; c += 1) {
+            if (anamorphRes.pinnedMask[c] === 1) continue;
+            const mBase = c * 16;
+            const sx = activeCityMatrices[mBase + 12];
+            const sy = activeCityMatrices[mBase + 13];
+            const sz = activeCityMatrices[mBase + 14];
+            for (let i = 0; i < facetCount; i += 1) {
+              const theta = (Math.PI * 2 * i) / facetCount;
+              const alpha = anamorphRes.cityEffectiveAlphaByAzimuth(c, theta);
+              const ray = c * facetCount + i;
+              raw.coneAlphaByRay[ray] = alpha;
+              const cosA = Math.cos(alpha);
+              const sinA = Math.sin(alpha);
+              const vx = effectiveConeLengthMeters * cosA * Math.cos(theta);
+              const vy = effectiveConeLengthMeters * cosA * Math.sin(theta);
+              const vz = effectiveConeLengthMeters * sinA;
+              raw.rawConeRimEcef[ray * 4 + 0] =
+                activeCityMatrices[mBase + 0] * vx +
+                activeCityMatrices[mBase + 4] * vy +
+                activeCityMatrices[mBase + 8] * vz +
+                sx;
+              raw.rawConeRimEcef[ray * 4 + 1] =
+                activeCityMatrices[mBase + 1] * vx +
+                activeCityMatrices[mBase + 5] * vy +
+                activeCityMatrices[mBase + 9] * vz +
+                sy;
+              raw.rawConeRimEcef[ray * 4 + 2] =
+                activeCityMatrices[mBase + 2] * vx +
+                activeCityMatrices[mBase + 6] * vy +
+                activeCityMatrices[mBase + 10] * vz +
+                sz;
+            }
+          }
+        }
         const needsConeIntersection =
           controls.coneRestrictionMode === "cones-only" ||
           controls.coneRestrictionMode === "countries-and-cones";
@@ -1615,7 +1789,7 @@ export function createViewportRuntime(
           }
           tConesMeters = await gpuO7.run(activeProfile, {
             cityCount,
-            cityNedToEcef,
+            cityNedToEcef: activeCityMatrices,
             rawConeRimEcef: raw.rawConeRimEcef,
             knnSelectedBySector: knnForGpu,
             neighborLimit: limit,
@@ -1630,7 +1804,7 @@ export function createViewportRuntime(
         const geom = computeConeGeometry({
           cityCount,
           azimuthSampleCount: facetCount,
-          cityNedToEcef,
+          cityNedToEcef: activeCityMatrices,
           rawConeRimEcef: raw.rawConeRimEcef,
           coneAlphaByRay: raw.coneAlphaByRay,
           tConesMeters,
@@ -1643,7 +1817,7 @@ export function createViewportRuntime(
           ? computeConeSeamStitch({
               cityCount,
               azimuthSampleCount: facetCount,
-              cityNedToEcef,
+              cityNedToEcef: activeCityMatrices,
               rawConeRimEcef: raw.rawConeRimEcef,
               coneAlphaByRay: raw.coneAlphaByRay,
               coneModeIndexByRay: raw.coneModeIndexByRay,
@@ -1694,14 +1868,14 @@ export function createViewportRuntime(
             vertices: packUnprojectedCones(
               cityCount,
               facetCount,
-              cityNedToEcef,
+              activeCityMatrices,
               cachedConesEcef.coneFinalEcef,
             ),
             indices: cachedConeTopo.coneIndexBuffer,
             uvs: packUnprojectedConeUvs(
               cityCount,
               facetCount,
-              cityNedToEcef,
+              activeCityMatrices,
               cachedConesEcef.coneUvs,
             ),
             colors: packConeColors(
@@ -1776,7 +1950,7 @@ export function createViewportRuntime(
         }
         const rawTerrGeom = needsTerrArcs
           ? computeTerrestrialArcs({
-              cityNedToEcef,
+              cityNedToEcef: activeCityMatrices,
               edgeOriginIndexes: prepared.edgeOriginIndexes,
               edgeDestIndexes: prepared.edgeDestIndexes,
               edgeModeDenseIndexes: prepared.edgeModeDenseIndexes,
@@ -1859,6 +2033,19 @@ export function createViewportRuntime(
                   gpuProjected: true,
                 }
               : null;
+          if (cachedConesProjected && terrGeom.activeTerrestrialArcCount > 0) {
+            cachedConesProjected = {
+              ...cachedConesProjected,
+              saddleMask: computeConeSaddleOcclusionMask({
+                conePositionsEcef: cachedConesProjected.vertices,
+                activeTerrestrialArcCount: terrGeom.activeTerrestrialArcCount,
+                pointsPerCurve: curvePoints,
+                terrestrialArcCenterlineEcef:
+                  terrGeom.terrestrialArcCenterlineEcef,
+                lateralWidthMeters: controls.saddleWidthKm * 1_000,
+              }),
+            };
+          }
         } else {
           cachedCorridorsProjected = null;
         }
@@ -2012,6 +2199,9 @@ export function createViewportRuntime(
     adapter.setConeAppearance?.({
       useTexture: controls.useConeTexture,
       colorHex: controls.coneColor,
+      opacity: controls.coneOpacity,
+      maskUnderSaddle:
+        controls.coneOpacity < 0.999 && controls.coneShapeMode === "deformed",
     });
     adapter.setSaddleAppearance?.({
       useTexture: controls.useSaddleTexture,
@@ -2385,6 +2575,243 @@ export function createViewportRuntime(
         vRoadKph: vRoadMps * 3.6,
         modeSpeeds,
       };
+    },
+    captureCanvasPng(scaleFactor: 1 | 2 | 4) {
+      const sz = syncCanvasSize();
+      if (
+        activeKind === "three" &&
+        threeRenderer &&
+        threeScene &&
+        threeCamera
+      ) {
+        const prevRatio = threeRenderer.getPixelRatio();
+        threeRenderer.setPixelRatio(scaleFactor);
+        threeRenderer.setSize(sz.width, sz.height, false);
+        threeRenderer.render(threeScene, threeCamera);
+        const dataUrl = canvas.toDataURL("image/png");
+        const outW = canvas.width;
+        const outH = canvas.height;
+        threeRenderer.setPixelRatio(prevRatio);
+        threeRenderer.setSize(sz.width, sz.height, false);
+        threeRenderer.render(threeScene, threeCamera);
+        return { dataUrl, width: outW, height: outH };
+      }
+      if (activeKind === "babylon" && babylonEngine && babylonScene) {
+        const prevScale = babylonEngine.getHardwareScalingLevel();
+        babylonEngine.setHardwareScalingLevel(1 / scaleFactor);
+        babylonEngine.resize();
+        babylonScene.render();
+        const dataUrl = canvas.toDataURL("image/png");
+        const outW = canvas.width;
+        const outH = canvas.height;
+        babylonEngine.setHardwareScalingLevel(prevScale);
+        babylonEngine.resize();
+        babylonScene.render();
+        return { dataUrl, width: outW, height: outH };
+      }
+      return null;
+    },
+    getCameraSnapshot(): CameraSnapshot | null {
+      if (activeKind === "three" && threeCamera && threeControls) {
+        const pos = threeCamera.position;
+        const tgt = threeControls.target;
+        return {
+          mode: activeCameraMode,
+          position: [pos.x, pos.y, pos.z],
+          target: [tgt.x, tgt.y, tgt.z],
+          orthoHalfHeight: threeOrthoCamera
+            ? Math.abs(threeOrthoCamera.top)
+            : undefined,
+        };
+      }
+      if (activeKind === "babylon" && babylonCamera) {
+        const pos = babylonCamera.position;
+        const tgt = babylonCamera.target;
+        return {
+          mode: activeCameraMode,
+          position: [pos.x, pos.y, pos.z],
+          target: [tgt.x, tgt.y, tgt.z],
+          alpha: babylonCamera.alpha,
+          beta: babylonCamera.beta,
+          radius: babylonCamera.radius,
+        };
+      }
+      return null;
+    },
+    applyCameraSnapshot(snap: CameraSnapshot): void {
+      syncCameraMode(snap.mode);
+      if (activeKind === "three" && threeCamera && threeControls) {
+        threeCamera.position.set(
+          snap.position[0],
+          snap.position[1],
+          snap.position[2],
+        );
+        threeControls.target.set(
+          snap.target[0],
+          snap.target[1],
+          snap.target[2],
+        );
+        if (
+          threeOrthoCamera &&
+          snap.orthoHalfHeight !== undefined &&
+          snap.orthoHalfHeight > 0
+        ) {
+          const sz = syncCanvasSize();
+          const aspect = sz.width / Math.max(1, sz.height);
+          threeOrthoCamera.top = snap.orthoHalfHeight;
+          threeOrthoCamera.bottom = -snap.orthoHalfHeight;
+          threeOrthoCamera.left = -snap.orthoHalfHeight * aspect;
+          threeOrthoCamera.right = snap.orthoHalfHeight * aspect;
+          threeOrthoCamera.updateProjectionMatrix();
+        }
+        threeControls.update();
+      } else if (activeKind === "babylon" && babylonCamera) {
+        const bCam = babylonCamera;
+        bCam.target.x = snap.target[0];
+        bCam.target.y = snap.target[1];
+        bCam.target.z = snap.target[2];
+        if (
+          snap.alpha !== undefined &&
+          snap.beta !== undefined &&
+          snap.radius !== undefined
+        ) {
+          bCam.alpha = snap.alpha;
+          bCam.beta = snap.beta;
+          bCam.radius = snap.radius;
+        }
+      }
+    },
+    pickCityAtScreen(
+      clientX: number,
+      clientY: number,
+      maxRadiusPx = 20,
+    ): { cityIndex: number; cityCode: number; cityName: string } | null {
+      if (!cache || !lastControls) return null;
+      const rect = canvas.getBoundingClientRect();
+      const px = clientX - rect.left;
+      const py = clientY - rect.top;
+      const { width, height } = syncCanvasSize();
+      const projection = {
+        start: lastControls.projectionStart,
+        end: lastControls.projectionEnd,
+        percent: lastControls.projectionPercent,
+      };
+      let bestIdx = -1;
+      let bestDist = maxRadiusPx;
+      for (let c = 0; c < cache.cityCount; c += 1) {
+        const pt = projectCityToScreen(c, width, height, projection);
+        if (!pt) continue;
+        const d = Math.hypot(pt.x - px, pt.y - py);
+        if (d <= bestDist) {
+          bestDist = d;
+          bestIdx = c;
+        }
+      }
+      if (bestIdx < 0) return null;
+      const code = cache.prepared.cityCodes[bestIdx] ?? bestIdx;
+      const name = cache.prepared.cityNames[bestIdx] ?? `#${code}`;
+      return { cityIndex: bestIdx, cityCode: code, cityName: name };
+    },
+    setCrossSectionCities(
+      cityAIndex: number | null,
+      cityBIndex: number | null,
+    ): void {
+      crossSectionCityA = cityAIndex;
+      crossSectionCityB = cityBIndex;
+      drawLabelsOverlay();
+    },
+    getCrossSectionData(
+      cityAIndex: number,
+      cityBIndex: number,
+      year: number,
+      coneShapeMode: ConeShapeMode,
+      modeCurveShapes?: Readonly<Record<number, ModeCurveShape>>,
+      modeColors?: Readonly<Record<number, string>>,
+    ): CrossSection2DResult | null {
+      if (!cache) return null;
+      ensureExcludedSpeedTable(modeCurveShapes);
+      const { prepared, cityNedToEcef, atlas: edgeAtlas, speedTable } = cache;
+      const clampedYear = Math.max(
+        prepared.yearSpan.firstYear,
+        Math.min(prepared.yearSpan.lastYear, Math.round(year)),
+      );
+      const yi = Math.max(
+        0,
+        Math.min(
+          speedTable.yearCount - 1,
+          clampedYear - prepared.yearSpan.firstYear,
+        ),
+      );
+      const roadAlpha = speedTable.annualGlobals[yi * 4 + 2] ?? 0;
+
+      const resolveCityAlpha = (cIdx: number): number => {
+        if (coneShapeMode !== "fastest-terrestrial") return roadAlpha;
+        let best = roadAlpha;
+        const off = edgeAtlas.edgeRangesByCity[cIdx * 2] ?? 0;
+        const cnt = edgeAtlas.edgeRangesByCity[cIdx * 2 + 1] ?? 0;
+        for (let k = 0; k < cnt; k += 1) {
+          const e = off + k;
+          const m = edgeAtlas.terrestrialModeDenseIndexes[e];
+          if (prepared.modeTerrestrialFlags[m] !== 1) continue;
+          const yb = edgeAtlas.terrestrialYearBegin[e];
+          const ye = edgeAtlas.terrestrialYearEnd[e];
+          if (clampedYear < yb || clampedYear > ye) continue;
+          const a = speedTable.modeAlpha[yi * speedTable.modeCount + m] ?? -1;
+          if (a >= 0 && a < best) best = a;
+        }
+        return best;
+      };
+
+      // Find fastest active terrestrial edge connecting A and B
+      let bestEdgeAlpha: number | undefined;
+      let bestEdgeModeName: string | undefined;
+      let bestEdgeColor: string | undefined;
+      let bestEdgeSmooth = false;
+      const offA = edgeAtlas.edgeRangesByCity[cityAIndex * 2] ?? 0;
+      const cntA = edgeAtlas.edgeRangesByCity[cityAIndex * 2 + 1] ?? 0;
+      for (let k = 0; k < cntA; k += 1) {
+        const e = offA + k;
+        if (edgeAtlas.terrestrialDestIndexes[e] !== cityBIndex) continue;
+        const m = edgeAtlas.terrestrialModeDenseIndexes[e];
+        if (
+          m === prepared.roadDenseIndex ||
+          prepared.modeTerrestrialFlags[m] !== 1
+        ) {
+          continue;
+        }
+        if (
+          clampedYear < edgeAtlas.terrestrialYearBegin[e] ||
+          clampedYear > edgeAtlas.terrestrialYearEnd[e]
+        ) {
+          continue;
+        }
+        const a = speedTable.modeAlpha[yi * speedTable.modeCount + m] ?? -1;
+        if (a >= 0 && (bestEdgeAlpha === undefined || a < bestEdgeAlpha)) {
+          bestEdgeAlpha = a;
+          const code = prepared.modeCodes[m] ?? m;
+          bestEdgeModeName = prepared.modeNames[m] ?? `Mode ${code}`;
+          bestEdgeColor = modeColors?.[code];
+          bestEdgeSmooth = modeCurveShapes?.[code] === "smooth";
+        }
+      }
+
+      return computeCrossSection2D({
+        cityAIndex,
+        cityBIndex,
+        cityAName:
+          prepared.cityNames[cityAIndex] ??
+          `#${prepared.cityCodes[cityAIndex]}`,
+        cityBName:
+          prepared.cityNames[cityBIndex] ??
+          `#${prepared.cityCodes[cityBIndex]}`,
+        cityNedToEcef,
+        alphaARad: resolveCityAlpha(cityAIndex),
+        alphaBRad: resolveCityAlpha(cityBIndex),
+        activeEdgeAlphaRad: bestEdgeAlpha,
+        activeEdgeModeName: bestEdgeModeName,
+        activeEdgeColor: bestEdgeColor,
+        activeEdgeSmooth: bestEdgeSmooth,
+      });
     },
   };
 }

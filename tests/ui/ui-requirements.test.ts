@@ -14,6 +14,7 @@ import {
   computeTimeScaleTicks,
   formatTimeScaleDuration,
 } from "../../src/ui/time-scale.js";
+import { advanceAnimationYear } from "../../src/ui/year-animation.js";
 import { createQueryController } from "../../src/workers/query-client.js";
 import { createQueryWorkerHandler } from "../../src/workers/query-worker.js";
 
@@ -289,5 +290,23 @@ describe("REQ-UI-004 extended controls", () => {
     expect(zoomedOut.totalMinutes).toBeGreaterThan(zoomedIn.totalMinutes);
     expect(zoomedOut.ticks.length).toBe(5);
     expect(zoomedOut.ticks[0].label).toBe("0");
+  });
+
+  it("advances temporal animation year within [firstYear, lastYear] and wraps at end", () => {
+    expect(advanceAnimationYear(1900, 1900, 2020, 1)).toBe(1901);
+    expect(advanceAnimationYear(2020, 1900, 2020, 1)).toBe(1900);
+    expect(advanceAnimationYear(1950, 1900, 1950, 2)).toBe(1900);
+    expect(advanceAnimationYear(1900, 1900, 1900, 1)).toBe(1900);
+  });
+
+  it("clamps coneOpacity between 0.2 and 1.0", () => {
+    const store = createUiShellStore();
+    expect(store.state.controls.coneOpacity).toBe(1);
+    store.updateControls({ coneOpacity: 0.05 });
+    expect(store.state.controls.coneOpacity).toBe(0.2);
+    store.updateControls({ coneOpacity: 0.55 });
+    expect(store.state.controls.coneOpacity).toBe(0.55);
+    store.updateControls({ coneOpacity: 1.5 });
+    expect(store.state.controls.coneOpacity).toBe(1);
   });
 });

@@ -12,6 +12,13 @@ import { PROJECTION_IDS } from "./geometry/projections.js";
 import AngleProtractor from "./ui/AngleProtractor.vue";
 import ArcsLegend from "./ui/ArcsLegend.vue";
 import {
+  parseArticlePreset,
+  serializeArticlePreset,
+} from "./ui/article-preset.js";
+import CrossSection2D from "./ui/CrossSection2D.vue";
+import type { CrossSection2DResult } from "./ui/cross-section.js";
+import { composeHighResPng } from "./ui/png-exporter.js";
+import {
   type ConeShapeMode,
   type CorridorProfileMode,
   type CsvDiagnosticItem,
@@ -29,6 +36,12 @@ import {
   type ViewportRuntime,
   type YearAngleMetrics,
 } from "./ui/viewport-runtime.js";
+import YearBadge from "./ui/YearBadge.vue";
+import {
+  advanceAnimationYear,
+  YEAR_ANIMATION_SPEEDS,
+  type YearAnimationSpeed,
+} from "./ui/year-animation.js";
 import {
   createBrowserWorkerDatasetClient,
   createDatasetController,
@@ -53,6 +66,10 @@ const queryText = ref("");
 const queryResults = ref<readonly CityQueryResultItem[]>([]);
 const viewportRef = ref<HTMLCanvasElement | null>(null);
 const exportWithCountries = ref(true);
+const pngScaleFactor = ref<1 | 2 | 4>(2);
+const pngIncludeOverlays = ref(true);
+const pngIncludeAttribution = ref(true);
+const presetStatus = ref("");
 const tsdocUrl = `${import.meta.env.BASE_URL ?? "/"}docs/index.html`;
 
 type TabId = "general" | "cones" | "layers" | "cities" | "export";
@@ -67,6 +84,126 @@ const activeTab = ref<TabId | null>("general");
 const showAngleProtractor = ref(true);
 const showTimeScale = ref(true);
 const showArcsLegend = ref(true);
+const showYearBadge = ref(true);
+const crossSectionPickActive = ref(false);
+const crossSectionCityA = ref<{ cityIndex: number; cityName: string } | null>(
+  null,
+);
+const crossSectionCityB = ref<{ cityIndex: number; cityName: string } | null>(
+  null,
+);
+const crossSectionData = computed<CrossSection2DResult | null>(() => {
+  void datasetVersion.value;
+  if (
+    !viewportRuntime ||
+    !loadedSummary.value ||
+    !crossSectionCityA.value ||
+    !crossSectionCityB.value
+  ) {
+    return null;
+  }
+  return viewportRuntime.getCrossSectionData(
+    crossSectionCityA.value.cityIndex,
+    crossSectionCityB.value.cityIndex,
+    ui.controls.year,
+    ui.controls.coneShapeMode,
+    ui.controls.modeCurveShapes,
+    ui.controls.modeColors,
+  );
+});
+
+function toggleCrossSectionMode(): void {
+  crossSectionPickActive.value = !crossSectionPickActive.value;
+  if (!crossSectionPickActive.value) {
+    crossSectionCityA.value = null;
+    crossSectionCityB.value = null;
+    viewportRuntime?.setCrossSectionCities(null, null);
+  }
+}
+
+function resetCrossSectionPick(): void {
+  crossSectionCityA.value = null;
+  crossSectionCityB.value = null;
+  crossSectionPickActive.value = true;
+  viewportRuntime?.setCrossSectionCities(null, null);
+}
+
+let pointerDownPos: { x: number; y: number } | null = null;
+function onViewportPointerDown(ev: PointerEvent): void {
+  pointerDownPos = { x: ev.clientX, y: ev.clientY };
+}
+function onViewportPointerUp(ev: PointerEvent): void {
+  if (!pointerDownPos || !crossSectionPickActive.value || !viewportRuntime) {
+    pointerDownPos = null;
+    return;
+  }
+  const dist = Math.hypot(
+    ev.clientX - pointerDownPos.x,
+    ev.clientY - pointerDownPos.y,
+  );
+  pointerDownPos = null;
+  if (dist > 5) return;
+  const hit = viewportRuntime.pickCityAtScreen(ev.clientX, ev.clientY);
+  if (!hit) return;
+  if (!crossSectionCityA.value || crossSectionCityB.value) {
+    crossSectionCityA.value = {
+      cityIndex: hit.cityIndex,
+      cityName: hit.cityName,
+    };
+    crossSectionCityB.value = null;
+    viewportRuntime.setCrossSectionCities(hit.cityIndex, null);
+  } else if (hit.cityIndex !== crossSectionCityA.value.cityIndex) {
+    crossSectionCityB.value = {
+      cityIndex: hit.cityIndex,
+      cityName: hit.cityName,
+    };
+    viewportRuntime.setCrossSectionCities(
+      crossSectionCityA.value.cityIndex,
+      hit.cityIndex,
+    );
+  }
+}
+const isYearPlaying = ref(false);
+const yearPlaySpeed = ref<YearAnimationSpeed>(1);
+let yearPlayTimer: ReturnType<typeof setInterval> | null = null;
+
+function stopYearPlay(): void {
+  if (yearPlayTimer !== null) {
+    clearInterval(yearPlayTimer);
+    yearPlayTimer = null;
+  }
+  isYearPlaying.value = false;
+}
+
+function startYearPlay(): void {
+  stopYearPlay();
+  isYearPlaying.value = true;
+  const intervalMs = Math.max(120, Math.round(1000 / yearPlaySpeed.value));
+  yearPlayTimer = setInterval(() => {
+    const nextYear = advanceAnimationYear(
+      ui.controls.year,
+      ui.limits.firstYear,
+      ui.limits.lastYear,
+      1,
+    );
+    store.updateControls({ year: nextYear });
+  }, intervalMs);
+}
+
+function toggleYearPlay(): void {
+  if (isYearPlaying.value) {
+    stopYearPlay();
+  } else {
+    startYearPlay();
+  }
+}
+
+function onYearSpeedChange(speed: number): void {
+  yearPlaySpeed.value = speed as YearAnimationSpeed;
+  if (isYearPlaying.value) {
+    startYearPlay();
+  }
+}
 const metersPerPixel = ref(10_000);
 const datasetVersion = ref(0);
 const angleMetrics = computed<YearAngleMetrics | null>(() => {
@@ -302,6 +439,10 @@ function loadDatasetsManifest(): Promise<void> {
 }
 
 async function onLoadDataset(): Promise<void> {
+  stopYearPlay();
+  crossSectionCityA.value = null;
+  crossSectionCityB.value = null;
+  viewportRuntime?.setCrossSectionCities(null, null);
   await loadDatasetsManifest();
   const ds = ui.selectedDatasetId;
   const fileNames = (filesByDataset.value[ds] ?? []).filter((f) =>
@@ -417,6 +558,89 @@ function downloadBinary(
   URL.revokeObjectURL(url);
 }
 
+async function onExportPng(): Promise<void> {
+  if (!viewportRuntime || !loadedSummary.value) return;
+  const frame = viewportRuntime.captureCanvasPng(pngScaleFactor.value);
+  if (!frame) return;
+  const blob = await composeHighResPng({
+    baseImageDataUrl: frame.dataUrl,
+    width: frame.width,
+    height: frame.height,
+    scaleFactor: pngScaleFactor.value,
+    includeOverlays: pngIncludeOverlays.value,
+    includeAttribution: pngIncludeAttribution.value,
+    year: ui.controls.year,
+    angleMetrics: angleMetrics.value,
+    metersPerPixel: metersPerPixel.value,
+    modeColors: ui.controls.modeColors,
+    modeCurveShapes: ui.controls.modeCurveShapes,
+    defaultCurveShape: ui.controls.curveShape,
+    showYearBadge: showYearBadge.value,
+    showTimeScale: showTimeScale.value,
+    showArcsLegend: showArcsLegend.value,
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `shriveling-${loadedSummary.value.datasetId}-${ui.controls.year}-${pngScaleFactor.value}x.png`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function onExportPreset(): void {
+  if (!loadedSummary.value) return;
+  const json = serializeArticlePreset({
+    datasetId: loadedSummary.value.datasetId,
+    controls: ui.controls,
+    camera: viewportRuntime?.getCameraSnapshot() ?? null,
+    hud: {
+      showAngleProtractor: showAngleProtractor.value,
+      showTimeScale: showTimeScale.value,
+      showArcsLegend: showArcsLegend.value,
+      showYearBadge: showYearBadge.value,
+    },
+  });
+  const bytes = new TextEncoder().encode(json);
+  downloadBinary(
+    bytes,
+    `preset-${loadedSummary.value.datasetId}-${ui.controls.year}.json`,
+    "application/json;charset=utf-8",
+  );
+  presetStatus.value = "Preset saved.";
+}
+
+async function onImportPreset(ev: Event): Promise<void> {
+  const input = ev.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = "";
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const preset = parseArticlePreset(text);
+    if (
+      preset.datasetId &&
+      preset.datasetId !== ui.selectedDatasetId &&
+      availableDatasets.value.includes(preset.datasetId)
+    ) {
+      store.setDatasetId(preset.datasetId);
+      await onLoadDataset();
+    }
+    store.updateControls(preset.controls);
+    if (preset.hud) {
+      showAngleProtractor.value = preset.hud.showAngleProtractor;
+      showTimeScale.value = preset.hud.showTimeScale;
+      showArcsLegend.value = preset.hud.showArcsLegend;
+      showYearBadge.value = preset.hud.showYearBadge;
+    }
+    if (preset.camera) {
+      viewportRuntime?.applyCameraSnapshot(preset.camera);
+    }
+    presetStatus.value = `Preset loaded (${preset.datasetId}, ${preset.controls.year ?? ui.controls.year}).`;
+  } catch (err) {
+    presetStatus.value = `Preset error: ${String(err)}`;
+  }
+}
+
 function onExportObj(): void {
   const zip = viewportRuntime?.exportModelObj({
     includeCountries: exportWithCountries.value,
@@ -475,6 +699,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  stopYearPlay();
   viewportRuntime?.dispose();
   queryController?.dispose();
   queryWorker?.terminate();
@@ -489,6 +714,27 @@ onUnmounted(() => {
     <header class="sw-topbar" aria-label="Time & Status">
       <h1 class="sw-brand">Shriveling World</h1>
       <div class="sw-timebar">
+        <button
+          type="button"
+          class="sw-year-play-btn"
+          data-testid="year-play-toggle"
+          :title="isYearPlaying ? 'Pause temporal animation' : 'Play temporal animation'"
+          :disabled="!loadedSummary"
+          @click="toggleYearPlay"
+        >
+          {{ isYearPlaying ? "⏸" : "▶" }}
+        </button>
+        <select
+          class="sw-year-speed-select"
+          data-testid="year-speed-select"
+          aria-label="Animation speed"
+          :value="yearPlaySpeed"
+          @change="onYearSpeedChange(Number(($event.target as HTMLSelectElement).value))"
+        >
+          <option v-for="spd in YEAR_ANIMATION_SPEEDS" :key="spd" :value="spd">
+            {{ spd }}x
+          </option>
+        </select>
         <span class="sw-year-bound">{{ ui.limits.firstYear }}</span>
         <input
           type="range"
@@ -843,6 +1089,40 @@ onUnmounted(() => {
               "
             />
           </label>
+          <label>
+            Cone opacity ({{ Math.round(ui.controls.coneOpacity * 100) }}%)
+            <input
+              type="range"
+              min="0.2"
+              max="1"
+              step="0.05"
+              data-testid="cone-opacity-slider"
+              :value="ui.controls.coneOpacity"
+              @input="
+                store.updateControls({
+                  coneOpacity: Number(($event.target as HTMLInputElement).value),
+                })
+              "
+            />
+          </label>
+          <label>
+            Shrivel ↔ Anamorphosis ({{ ui.controls.anamorphosisPercent }}%)
+            <input
+              type="range"
+              min="0"
+              max="100"
+              step="5"
+              data-testid="anamorphosis-slider"
+              :value="ui.controls.anamorphosisPercent"
+              @input="
+                store.updateControls({
+                  anamorphosisPercent: Number(
+                    ($event.target as HTMLInputElement).value,
+                  ),
+                })
+              "
+            />
+          </label>
           <label class="sw-export-check">
             <input
               type="checkbox"
@@ -893,6 +1173,14 @@ onUnmounted(() => {
               v-model="showArcsLegend"
             />
             Arcs legend
+          </label>
+          <label class="sw-export-check">
+            <input
+              type="checkbox"
+              data-testid="year-badge-toggle"
+              v-model="showYearBadge"
+            />
+            Year overlay
           </label>
           <div class="sw-modes-panel">
             <h3>Navigation &amp; Light</h3>
@@ -1253,6 +1541,31 @@ onUnmounted(() => {
               ui.cameraFocusCount
             }}</span>
           </div>
+          <hr />
+          <div class="sw-modes-panel">
+            <h3>2D Cross-Section</h3>
+            <button
+              type="button"
+              data-testid="cross-section-toggle"
+              :disabled="!loadedSummary"
+              @click="toggleCrossSectionMode"
+            >
+              {{
+                crossSectionPickActive
+                  ? "Disable 2D Cross-Section"
+                  : "Pick 2 Cities on Map"
+              }}
+            </button>
+            <p v-if="crossSectionPickActive" class="sw-hint">
+              {{
+                !crossSectionCityA
+                  ? "Click City A on the 3D view…"
+                  : !crossSectionCityB
+                    ? `City A: ${crossSectionCityA.cityName} — click City B…`
+                    : `${crossSectionCityA.cityName} ↔ ${crossSectionCityB.cityName}`
+              }}
+            </p>
+          </div>
         </section>
 
         <section v-show="activeTab === 'export'" class="sw-panel">
@@ -1285,6 +1598,72 @@ onUnmounted(() => {
           >
             Export Validation Report (.txt)
           </button>
+
+          <hr />
+          <h3>Image Export (.png)</h3>
+          <label>
+            Resolution scale
+            <select
+              data-testid="export-png-scale"
+              :value="pngScaleFactor"
+              @change="
+                pngScaleFactor = Number(
+                  ($event.target as HTMLSelectElement).value,
+                ) as 1 | 2 | 4
+              "
+            >
+              <option :value="1">1x (Screen)</option>
+              <option :value="2">2x (Publication)</option>
+              <option :value="4">4x (Poster)</option>
+            </select>
+          </label>
+          <label class="sw-export-check">
+            <input
+              type="checkbox"
+              data-testid="export-png-overlays"
+              v-model="pngIncludeOverlays"
+            />
+            Include floating HUD boxes
+          </label>
+          <label class="sw-export-check">
+            <input
+              type="checkbox"
+              data-testid="export-png-attribution"
+              v-model="pngIncludeAttribution"
+            />
+            Include CC-BY attribution
+          </label>
+          <button
+            type="button"
+            data-testid="export-png-btn"
+            :disabled="!loadedSummary"
+            @click="onExportPng"
+          >
+            Export Image (.png)
+          </button>
+
+          <hr />
+          <h3>Article Preset (.json)</h3>
+          <button
+            type="button"
+            data-testid="export-preset-btn"
+            :disabled="!loadedSummary"
+            @click="onExportPreset"
+          >
+            Save Article Preset (.json)
+          </button>
+          <label>
+            Load Article Preset (.json)
+            <input
+              type="file"
+              accept=".json,application/json"
+              data-testid="import-preset-input"
+              @change="onImportPreset"
+            />
+          </label>
+          <p v-if="presetStatus" class="sw-hint" data-testid="preset-status">
+            {{ presetStatus }}
+          </p>
         </section>
       </aside>
     </div>
@@ -1312,6 +1691,21 @@ onUnmounted(() => {
       :mode-curve-shapes="ui.controls.modeCurveShapes"
       :default-curve-shape="ui.controls.curveShape"
       @close="showArcsLegend = false"
+    />
+
+    <!-- Floating draggable/resizable current year badge -->
+    <YearBadge
+      v-if="showYearBadge && loadedSummary"
+      :year="ui.controls.year"
+      @close="showYearBadge = false"
+    />
+
+    <!-- Visual 2D vertical cross-section between 2 picked cities -->
+    <CrossSection2D
+      v-if="crossSectionData"
+      :section="crossSectionData"
+      @reset-pick="resetCrossSectionPick"
+      @close="toggleCrossSectionMode"
     />
 
     <!-- Right-side vertical projection bar (0% top = start, 100% bottom = end) -->
@@ -1369,7 +1763,13 @@ onUnmounted(() => {
     </aside>
 
     <main class="sw-viewport-wrap">
-      <canvas ref="viewportRef" class="sw-viewport" data-testid="viewport-canvas" />
+      <canvas
+        ref="viewportRef"
+        class="sw-viewport"
+        data-testid="viewport-canvas"
+        @pointerdown="onViewportPointerDown"
+        @pointerup="onViewportPointerUp"
+      />
       <div v-if="ui.hoveredCity" class="sw-tooltip" data-testid="hover-tooltip">
         {{ ui.hoveredCity.name }} (#{{ ui.hoveredCity.cityCode }})
       </div>
@@ -1493,6 +1893,31 @@ body,
   border-radius: 4px;
   background: #1e293b;
   color: #38bdf8;
+}
+.sw-year-play-btn {
+  padding: 0.15rem 0.45rem;
+  border-radius: 4px;
+  border: 1px solid #334155;
+  background: #1e293b;
+  color: #e2e8f0;
+  cursor: pointer;
+  font-size: 0.8rem;
+  line-height: 1.2;
+}
+.sw-year-play-btn:hover:not(:disabled) {
+  background: #334155;
+}
+.sw-year-play-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.sw-year-speed-select {
+  padding: 0.12rem 0.3rem;
+  border-radius: 4px;
+  border: 1px solid #334155;
+  background: #1e293b;
+  color: #e2e8f0;
+  font-size: 0.75rem;
 }
 .sw-left-dock {
   position: absolute;
