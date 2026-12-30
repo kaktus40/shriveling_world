@@ -4,11 +4,11 @@ This folder contains the rebuild documentation for the GPGPU-first Shriveling Wo
 
 ## Current documents
 
-1. [`specification-refonte-gpgpu-first.md`](./specification-refonte-gpgpu-first.md) — **single normative general specification** (scope, scientific model/formulas, core/display boundary, orchestration, memory/replay, GPU/runtime contract, UI interaction contract, tooling baseline).
-2. [`specification-detaillee-exigences.md`](./specification-detaillee-exigences.md) — detailed numbered requirements (`REQ-*`), generator manifest contract, full per-generator contracts, diagrams, and traceability.
-3. [`lotissement-travaux.md`](./lotissement-travaux.md) — TDD-first work lots (checkboxes).
-4. [`carnet-tests-refonte-gpgpu.md`](./carnet-tests-refonte-gpgpu.md) — automated/parity/performance test notebook.
-5. [`carnet-tests-visuel-manuel.md`](./carnet-tests-visuel-manuel.md) — manual visual regression notebook.
+1. [`general-specification.md`](./general-specification.md) — **single normative general specification** (scope, scientific model/formulas, core/display boundary, orchestration, memory/replay, GPU/runtime contract, UI interaction contract, tooling baseline).
+2. [`detailed-specification.md`](./detailed-specification.md) — detailed numbered requirements (`REQ-*`), generator manifest contract, full per-generator contracts, diagrams, and traceability.
+3. [`work-breakdown.md`](./work-breakdown.md) — TDD-first work lots (checkboxes).
+4. [`automated-test-notebook.md`](./automated-test-notebook.md) — automated/parity/performance test notebook.
+5. [`manual-visual-test-notebook.md`](./manual-visual-test-notebook.md) — manual visual regression notebook.
 
 ## Working rules (this rebuild phase)
 
@@ -23,4 +23,4 @@ This folder contains the rebuild documentation for the GPGPU-first Shriveling Wo
 
 - Legacy source code and tests were removed to restart from a clean slate (tooling kept).
 - On 2026-12-22, the partial implementation and tests from L1–L10 were also removed to restart directly on the generator package architecture. Only documentation and tooling remain.
-- The work breakdown (`lotissement-travaux.md`) is reset: every implementation lot is unchecked and starts again from L1-CONTRACTS.
+- The work breakdown (`work-breakdown.md`) is reset: every implementation lot is unchecked and starts again from L1-CONTRACTS.

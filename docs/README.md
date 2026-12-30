@@ -4,14 +4,14 @@ The GPGPU-first rebuild documentation is intentionally compact.
 
 ## Current documentation
 
-- [General specification (normative)](refonte-gpgpu-first/specification-refonte-gpgpu-first.md)
-- [Detailed numbered specification](refonte-gpgpu-first/specification-detaillee-exigences.md)
-- [Work breakdown (TDD checkboxes)](refonte-gpgpu-first/lotissement-travaux.md)
-- [Automated test notebook](refonte-gpgpu-first/carnet-tests-refonte-gpgpu.md)
-- [Manual visual regression notebook](refonte-gpgpu-first/carnet-tests-visuel-manuel.md)
-- [Refonte folder index](refonte-gpgpu-first/README.md)
+- [General specification (normative)](gpgpu-first/general-specification.md)
+- [Detailed numbered specification](gpgpu-first/detailed-specification.md)
+- [Work breakdown (TDD checkboxes)](gpgpu-first/work-breakdown.md)
+- [Automated test notebook](gpgpu-first/automated-test-notebook.md)
+- [Manual visual regression notebook](gpgpu-first/manual-visual-test-notebook.md)
+- [Refonte folder index](gpgpu-first/README.md)
 - [`process/`](process/) — repository process templates only.
 
 ## Documentation rule
 
-`docs/refonte-gpgpu-first/specification-refonte-gpgpu-first.md` is the single normative general specification for the rebuild. Detailed numbered requirements, full generator contracts, diagrams, and traceability are in `specification-detaillee-exigences.md`. Git history remains the archive for removed historical material.
+`docs/gpgpu-first/general-specification.md` is the single normative general specification for the rebuild. Detailed numbered requirements, full generator contracts, diagrams, and traceability are in `detailed-specification.md`. Git history remains the archive for removed historical material.

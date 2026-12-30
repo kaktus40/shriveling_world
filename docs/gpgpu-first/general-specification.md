@@ -6,7 +6,7 @@ This document is the **single normative general specification** for the Shriveli
 
 This is a blank-slate rebuild. Historical code and historical documents may be used only as source material for recovering product behavior and scientific intent. They are not implementation constraints.
 
-Detailed per-generator contracts, numbered requirements, acceptance criteria, and requirement-to-test traceability belong to `specification-detaillee-exigences.md`. Test execution records belong to the test notebooks.
+Detailed per-generator contracts, numbered requirements, acceptance criteria, and requirement-to-test traceability belong to `detailed-specification.md`. Test execution records belong to the test notebooks.
 
 ## 2. Product scope
 

@@ -15,12 +15,12 @@ rendering adapters, and WebGPU/WebGL2 are compute profiles.
 
 ## Canonical documentation
 
-- [`docs/refonte-gpgpu-first/specification-refonte-gpgpu-first.md`](docs/refonte-gpgpu-first/specification-refonte-gpgpu-first.md) — single normative general specification.
-- [`docs/refonte-gpgpu-first/specification-detaillee-exigences.md`](docs/refonte-gpgpu-first/specification-detaillee-exigences.md) — numbered requirements, full generator contracts, diagrams, traceability.
-- [`docs/refonte-gpgpu-first/lotissement-travaux.md`](docs/refonte-gpgpu-first/lotissement-travaux.md) — TDD-first work lots (checkboxes).
-- [`docs/refonte-gpgpu-first/carnet-tests-refonte-gpgpu.md`](docs/refonte-gpgpu-first/carnet-tests-refonte-gpgpu.md) — automated/parity/performance test notebook.
-- [`docs/refonte-gpgpu-first/carnet-tests-visuel-manuel.md`](docs/refonte-gpgpu-first/carnet-tests-visuel-manuel.md) — manual visual regression notebook.
-- [`docs/refonte-gpgpu-first/guide-visuel-generateurs.md`](docs/refonte-gpgpu-first/guide-visuel-generateurs.md) — zero-prerequisite visual guide to the compute generators (diagrams, inputs/outputs, formulas).
+- [`docs/gpgpu-first/general-specification.md`](docs/gpgpu-first/general-specification.md) — single normative general specification.
+- [`docs/gpgpu-first/detailed-specification.md`](docs/gpgpu-first/detailed-specification.md) — numbered requirements, full generator contracts, diagrams, traceability.
+- [`docs/gpgpu-first/work-breakdown.md`](docs/gpgpu-first/work-breakdown.md) — TDD-first work lots (checkboxes).
+- [`docs/gpgpu-first/automated-test-notebook.md`](docs/gpgpu-first/automated-test-notebook.md) — automated/parity/performance test notebook.
+- [`docs/gpgpu-first/manual-visual-test-notebook.md`](docs/gpgpu-first/manual-visual-test-notebook.md) — manual visual regression notebook.
+- [`docs/gpgpu-first/generators-visual-guide.md`](docs/gpgpu-first/generators-visual-guide.md) — zero-prerequisite visual guide to the compute generators (diagrams, inputs/outputs, formulas).
 
 ## Development
 

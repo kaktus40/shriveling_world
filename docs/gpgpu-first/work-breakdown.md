@@ -13,9 +13,9 @@ Every implementation lot below is unchecked and will be rebuilt in order.
 
 ## Global lots
 
-- [x] L0-DOC — Single merged general normative specification (`specification-refonte-gpgpu-first.md`) and aligned documentation index.
+- [x] L0-DOC — Single merged general normative specification (`general-specification.md`) and aligned documentation index.
 - [x] L0-RESET — `src/` and `tests/` removed, tooling preserved.
-- [x] L0-SPEC — Numbered detailed specification (`specification-detaillee-exigences.md`) with REQ, generator contracts, diagrams, traceability.
+- [x] L0-SPEC — Numbered detailed specification (`detailed-specification.md`) with REQ, generator contracts, diagrams, traceability.
 - [x] L0-ALIGN — `README.md`, `DEVELOPER.md`, `AGENTS.md`, test notebooks, and tooling scripts aligned with the blank-slate/TDD state.
 - [x] L0-TOOLING — Biome (lint/format), Valibot (manifest validation), Vitest coverage, npm scripts (`check/test/test:coverage/build:pages/prepare:datasets`), Vite base path via `VITE_BASE_PATH`, GitHub Pages workflow.
 

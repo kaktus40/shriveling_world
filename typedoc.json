@@ -34,11 +34,11 @@
     "**/node_modules/**"
   ],
   "projectDocuments": [
-    "docs/refonte-gpgpu-first/guide-visuel-generateurs.md",
+    "docs/gpgpu-first/generators-visual-guide.md",
     "DEVELOPER.md",
-    "docs/refonte-gpgpu-first/specification-refonte-gpgpu-first.md",
-    "docs/refonte-gpgpu-first/specification-detaillee-exigences.md",
-    "docs/refonte-gpgpu-first/carnet-tests-refonte-gpgpu.md"
+    "docs/gpgpu-first/general-specification.md",
+    "docs/gpgpu-first/detailed-specification.md",
+    "docs/gpgpu-first/automated-test-notebook.md"
   ],
   "out": "docs/api",
   "readme": "README.md",

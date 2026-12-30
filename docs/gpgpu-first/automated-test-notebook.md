@@ -5,8 +5,8 @@
 This notebook defines automated tests (unit, integration, parity, performance,
 E2E) for the rebuild. It is aligned with:
 
-- `specification-refonte-gpgpu-first.md` (single general normative specification)
-- `specification-detaillee-exigences.md` (detailed numbered REQ)
+- `general-specification.md` (single general normative specification)
+- `detailed-specification.md` (detailed numbered REQ)
 
 Status: **restarted from zero** (no legacy tests retained). Before each lot's
 implementation, its atomic `it.todo` placeholders become failing RED assertions;

@@ -1,6 +1,6 @@
 # Developer guide
 
-> **New to the project?** Start with [`docs/refonte-gpgpu-first/guide-visuel-generateurs.md`](docs/refonte-gpgpu-first/guide-visuel-generateurs.md) for a self-contained visual explanation (diagrams, inputs/outputs, formulas) of all 23 compute generators, or run `npm run docs:tsdoc:view` to generate and browse the full HTML API reference (`dist/docs/` on GitHub Pages).
+> **New to the project?** Start with [`docs/gpgpu-first/generators-visual-guide.md`](docs/gpgpu-first/generators-visual-guide.md) for a self-contained visual explanation (diagrams, inputs/outputs, formulas) of all 23 compute generators, or run `npm run docs:tsdoc:view` to generate and browse the full HTML API reference (`dist/docs/` on GitHub Pages).
 
 ## Status (`L15-CURVES` complete)
 
@@ -199,8 +199,8 @@ ignored.
 
 ## Canonical docs
 
-- `docs/refonte-gpgpu-first/specification-refonte-gpgpu-first.md`
-- `docs/refonte-gpgpu-first/specification-detaillee-exigences.md`
-- `docs/refonte-gpgpu-first/lotissement-travaux.md`
-- `docs/refonte-gpgpu-first/carnet-tests-refonte-gpgpu.md`
-- `docs/refonte-gpgpu-first/carnet-tests-visuel-manuel.md`
+- `docs/gpgpu-first/general-specification.md`
+- `docs/gpgpu-first/detailed-specification.md`
+- `docs/gpgpu-first/work-breakdown.md`
+- `docs/gpgpu-first/automated-test-notebook.md`
+- `docs/gpgpu-first/manual-visual-test-notebook.md`
