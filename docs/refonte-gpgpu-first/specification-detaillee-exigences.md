@@ -641,10 +641,13 @@ stateDiagram-v2
 
 ```mermaid
 flowchart LR
+  SCM["static-city-matrices"] --> TSA["time-space-anamorphosis\nREQ-GEN-028\nETG-MDS + directional alpha"]
   EA["edge-transport-atlas"] --> TA["terrestrial-arcs\nREQ-GEN-025"]
-  SA["speed-alpha-table\nwith ignore exclusions"] --> TA
-  SA --> RC["raw-cones\nconeShapeMode"]
-  TA --> TCS["terrestrial-corridor-surface\nREQ-GEN-027\n4 profiles + cone clamp"]
+  SA["speed-alpha-table\nwith ignore exclusions"] --> TSA
+  SA --> TA
+  TSA --> RC["raw-cones\nconeShapeMode"]
+  TSA --> TA
+  TA --> TCS["terrestrial-corridor-surface\nREQ-GEN-027\n4 profiles + cone clamp + mask"]
   RC --> CI["cone-intersections-o7\nignoreSteeperEngulfed"]
   CI --> CG["cone-geometry\ncontinuous tPays"]
   CG --> CSS["cone-seam-stitch\nREQ-GEN-026\n3D triple-junctions"]

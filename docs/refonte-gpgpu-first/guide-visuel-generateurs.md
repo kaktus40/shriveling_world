@@ -352,5 +352,17 @@ flowchart LR
 * **Kind**: `cpu` | **Triggers**: `year`, `coneShapeMode`, `corridorProfileMode`, `showTerrestrialArcs`
 * **Goal**: When `coneShapeMode === "deformed"`, keep base cones `road-only` of uniform color and build a volumetric surface structure descending from each active terrestrial broken arch onto the underlying cone surface in each transport mode's color, supporting 4 cross-section profiles (`smooth`, `ogive`, `angular`, `far-cone`).
 * **Inputs**: `activeTerrestrialArcCount`, `pointsPerCurve`, `terrestrialArcCenterlineEcef`, `terrestrialArcModeDenseIndexes`, `cityNedToEcef`, `roadAlpha`, `profileMode`.
-* **Outputs**: `positionsEcef`, `modeIndexByVertex`, `indexBuffer`.
+* **Outputs**: `positionsEcef`, `modeIndexByVertex`, `indexBuffer` (plus `computeConeSaddleOcclusionMask` for transparent cones).
 * **Source & Tests**: [terrestrial-corridor-surface](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/terrestrial-corridor-surface/generator.ts) | [test](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/terrestrial-corridor-surface.test.ts)
+
+---
+
+### 5.8 `time-space-anamorphosis` (`REQ-GEN-028`)
+* **Kind**: `cpu` | **Triggers**: `year`, `anamorphosisPercent` (`0..100%`)
+* **Goal**: Couple horizontal MDS cartogram displacement with vertical cone slopes while preserving the **Geographical Time-Space (ETG)** invariant (`L_3D ∝ T`):
+  - Cities connected to `SMax` remain **pinned** (`0` displacement, `100%` Shriveling).
+  - Unpinned cities undergo damped spherical MDS toward their ETG travel-time distances `d*_ij = d_geo(i,j) * (Vmax / V_m)`, blended by `anamorphosisPercent / 100`.
+  - Directional cone slopes are recomputed via `cos(alpha'_ij) = clamp((d'_ij / d_ij) * cos(alpha_ij), cos(89.8°), 1)` so stretched directions produce flatter, directionally deformed cones.
+* **Inputs**: `cityNedToEcef`, `edgeAtlas`, `speedAlphaTable`, `year`, `anamorphosisPercent`.
+* **Outputs**: `deformedCityNedToEcef`, `pinnedMask`, `cityDisplacementMeters`, `cityEffectiveAlphaByAzimuth`.
+* **Source & Tests**: [time-space-anamorphosis](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/time-space-anamorphosis/generator.ts) | [test](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/time-space-anamorphosis.test.ts)

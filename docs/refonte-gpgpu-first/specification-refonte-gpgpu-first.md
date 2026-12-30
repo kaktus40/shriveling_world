@@ -206,12 +206,16 @@ To eliminate triangular gaps at triple junctions (where adjacent cone rays switc
 
 ```mermaid
 flowchart LR
-  RC["raw-cones"] --> CI["cone-intersections-o7 / exhaustive"]
+  SCM["static-city-matrices"] --> TSA["time-space-anamorphosis\n(0..100% ETG-MDS)"]
+  SA["speed-alpha-table\n(ignore exclusions)"] --> TSA
+  TSA --> RC["raw-cones"]
+  RC --> CI["cone-intersections-o7 / exhaustive"]
   CI --> CG["cone-geometry\nmin(tRaw, tCones, VI)"]
   TP["border-raycast-tpays\nN=360 continuous"] --> CG
   CG --> CSS["cone-seam-stitch\n3D triple-junctions"]
   CSS --> CP["cone-projection"]
-  TA["terrestrial-arcs"] --> TCS["terrestrial-corridor-surface\n4 saddle profiles"]
+  TSA --> TA["terrestrial-arcs"]
+  TA --> TCS["terrestrial-corridor-surface\n4 saddle profiles + mask"]
   TCS --> CP
 ```
 

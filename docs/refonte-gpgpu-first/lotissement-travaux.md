@@ -89,6 +89,14 @@ Every generator lot below creates one folder per generator under
 - [x] L26-VISUAL — Manual visual notebook executed and recorded.
 - [x] L27-DOCS — README/DEVELOPER/specs/notebooks coherent; no references to removed legacy paths.
 
+## Phase 9 — Post-rebuild evolutions (Lots 5A–6)
+
+- [x] LOT-5A — Temporal playback (Play/Pause, `1x`/`2x`/`5x`) & floating draggable/resizable `YearBadge`.
+- [x] LOT-5B — High-res `.png` export (`1x`/`2x`/`4x`, HUD overlays, `CC-BY — Software: F. Abdou | Data: A. L'Hostis`) & reproducible `.json` article presets (`ArticlePresetV1`).
+- [x] LOT-5C — Adjustable cone opacity (`20%..100%`) & shader fragment masking of cone triangles occluded beneath active saddles (`a_saddleMask`).
+- [x] LOT-5D — Visual 2-city picking on the 3D scene & interactive SVG 2D vertical cross-section (`CrossSection2D`).
+- [x] LOT-6 — New dedicated generator `time-space-anamorphosis` (`REQ-GEN-028`): ETG-preserving spherical MDS + Shriveling hybrid with `SMax` pinning and directional cone slope coupling.
+
 ## TDD exit criteria per lot
 
 - Atomic REQ test written (RED) before or with implementation, then GREEN.
