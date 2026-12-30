@@ -512,8 +512,23 @@ $$\alpha = \arctan!\left(\sqrt{\max!\left(0,; \left(\frac{V_{\max}}{v_{\text{mod
 <li><strong>Kind</strong>: <code>cpu</code> | <strong>Triggers</strong>: <code>year</code>, <code>coneShapeMode</code>, <code>corridorProfileMode</code>, <code>showTerrestrialArcs</code></li>
 <li><strong>Goal</strong>: When <code>coneShapeMode === &quot;deformed&quot;</code>, keep base cones <code>road-only</code> of uniform color and build a volumetric surface structure descending from each active terrestrial broken arch onto the underlying cone surface in each transport mode's color, supporting 4 cross-section profiles (<code>smooth</code>, <code>ogive</code>, <code>angular</code>, <code>far-cone</code>).</li>
 <li><strong>Inputs</strong>: <code>activeTerrestrialArcCount</code>, <code>pointsPerCurve</code>, <code>terrestrialArcCenterlineEcef</code>, <code>terrestrialArcModeDenseIndexes</code>, <code>cityNedToEcef</code>, <code>roadAlpha</code>, <code>profileMode</code>.</li>
-<li><strong>Outputs</strong>: <code>positionsEcef</code>, <code>modeIndexByVertex</code>, <code>indexBuffer</code>.</li>
+<li><strong>Outputs</strong>: <code>positionsEcef</code>, <code>modeIndexByVertex</code>, <code>indexBuffer</code> (plus <code>computeConeSaddleOcclusionMask</code> for transparent cones).</li>
 <li><strong>Source &amp; Tests</strong>: [terrestrial-corridor-surface](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/terrestrial-corridor-surface/generator.ts) | [test](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/terrestrial-corridor-surface.test.ts)</li>
+</ul>
+<hr>
+<h3 id="58-" class="tsd-anchor-link">5.8 <code>time-space-anamorphosis</code> (<code>REQ-GEN-028</code>)<a href="#58-" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul>
+<li><strong>Kind</strong>: <code>cpu</code> | <strong>Triggers</strong>: <code>year</code>, <code>anamorphosisPercent</code> (<code>0..100%</code>)</li>
+<li><strong>Goal</strong>: Couple horizontal MDS cartogram displacement with vertical cone slopes while preserving the <strong>Geographical Time-Space (ETG)</strong> invariant (<code>L_3D ∝ T</code>):
+<ul>
+<li>Cities connected to <code>SMax</code> remain <strong>pinned</strong> (<code>0</code> displacement, <code>100%</code> Shriveling).</li>
+<li>Unpinned cities undergo damped spherical MDS toward their ETG travel-time distances <code>d*_ij = d_geo(i,j) * (Vmax / V_m)</code>, blended by <code>anamorphosisPercent / 100</code>.</li>
+<li>Directional cone slopes are recomputed via <code>cos(alpha'_ij) = clamp((d'_ij / d_ij) * cos(alpha_ij), cos(89.8°), 1)</code> so stretched directions produce flatter, directionally deformed cones.</li>
+</ul>
+</li>
+<li><strong>Inputs</strong>: <code>cityNedToEcef</code>, <code>edgeAtlas</code>, <code>speedAlphaTable</code>, <code>year</code>, <code>anamorphosisPercent</code>.</li>
+<li><strong>Outputs</strong>: <code>deformedCityNedToEcef</code>, <code>pinnedMask</code>, <code>cityDisplacementMeters</code>, <code>cityEffectiveAlphaByAzimuth</code>.</li>
+<li><strong>Source &amp; Tests</strong>: [time-space-anamorphosis](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/time-space-anamorphosis/generator.ts) | [test](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/time-space-anamorphosis.test.ts)</li>
 </ul>
 </div></div>
 <div class="col-sidebar">
@@ -573,7 +588,8 @@ $$\alpha = \arctan!\left(\sqrt{\max!\left(0,; \left(\frac{V_{\max}}{v_{\text{mod
 <li><a href="#54"><span>5.4 </span></a></li>
 <li><a href="#55"><span>5.5 </span></a></li>
 <li><a href="#56"><span>5.6 </span></a></li>
-<li><a href="#57"><span>5.7 </span></a></li></ul></li></ul></div></details></div>
+<li><a href="#57"><span>5.7 </span></a></li>
+<li><a href="#58-"><span>5.8  ()</span></a></li></ul></li></ul></div></details></div>
 <div class="site-menu">
 <nav class="tsd-navigation"><a href="../modules.html">Shriveling World API (TSDoc) - v0.1.0</a>
 <ul class="tsd-small-nested-navigation" id="tsd-nav-container">

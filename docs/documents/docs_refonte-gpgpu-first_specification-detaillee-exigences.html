@@ -1622,29 +1622,38 @@ stateDiagram-v2
 <h3 id="115-terrestrial-arcs-saddles-and-seam-stitching-dataflow" class="tsd-anchor-link">11.5 Terrestrial arcs, saddles, and seam-stitching dataflow<a href="#115-terrestrial-arcs-saddles-and-seam-stitching-dataflow" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="mermaid-block"><div class="mermaid dark">%%{init:{"theme":"dark"}}%%
 flowchart LR
+  SCM[&quot;static-city-matrices&quot;] --&gt; TSA[&quot;time-space-anamorphosis\nREQ-GEN-028\nETG-MDS + directional alpha&quot;]
   EA[&quot;edge-transport-atlas&quot;] --&gt; TA[&quot;terrestrial-arcs\nREQ-GEN-025&quot;]
-  SA[&quot;speed-alpha-table\nwith ignore exclusions&quot;] --&gt; TA
-  SA --&gt; RC[&quot;raw-cones\nconeShapeMode&quot;]
-  TA --&gt; TCS[&quot;terrestrial-corridor-surface\nREQ-GEN-027\n4 profiles + cone clamp&quot;]
+  SA[&quot;speed-alpha-table\nwith ignore exclusions&quot;] --&gt; TSA
+  SA --&gt; TA
+  TSA --&gt; RC[&quot;raw-cones\nconeShapeMode&quot;]
+  TSA --&gt; TA
+  TA --&gt; TCS[&quot;terrestrial-corridor-surface\nREQ-GEN-027\n4 profiles + cone clamp + mask&quot;]
   RC --&gt; CI[&quot;cone-intersections-o7\nignoreSteeperEngulfed&quot;]
   CI --&gt; CG[&quot;cone-geometry\ncontinuous tPays&quot;]
   CG --&gt; CSS[&quot;cone-seam-stitch\nREQ-GEN-026\n3D triple-junctions&quot;]
   CSS --&gt; OUT[&quot;SceneAdapter\nBabylon / Three&quot;]
   TCS --&gt; OUT</div><div class="mermaid light">%%{init:{"theme":"default"}}%%
 flowchart LR
+  SCM[&quot;static-city-matrices&quot;] --&gt; TSA[&quot;time-space-anamorphosis\nREQ-GEN-028\nETG-MDS + directional alpha&quot;]
   EA[&quot;edge-transport-atlas&quot;] --&gt; TA[&quot;terrestrial-arcs\nREQ-GEN-025&quot;]
-  SA[&quot;speed-alpha-table\nwith ignore exclusions&quot;] --&gt; TA
-  SA --&gt; RC[&quot;raw-cones\nconeShapeMode&quot;]
-  TA --&gt; TCS[&quot;terrestrial-corridor-surface\nREQ-GEN-027\n4 profiles + cone clamp&quot;]
+  SA[&quot;speed-alpha-table\nwith ignore exclusions&quot;] --&gt; TSA
+  SA --&gt; TA
+  TSA --&gt; RC[&quot;raw-cones\nconeShapeMode&quot;]
+  TSA --&gt; TA
+  TA --&gt; TCS[&quot;terrestrial-corridor-surface\nREQ-GEN-027\n4 profiles + cone clamp + mask&quot;]
   RC --&gt; CI[&quot;cone-intersections-o7\nignoreSteeperEngulfed&quot;]
   CI --&gt; CG[&quot;cone-geometry\ncontinuous tPays&quot;]
   CG --&gt; CSS[&quot;cone-seam-stitch\nREQ-GEN-026\n3D triple-junctions&quot;]
   CSS --&gt; OUT[&quot;SceneAdapter\nBabylon / Three&quot;]
   TCS --&gt; OUT</div><pre><code class="language-mermaid">flowchart LR
+  SCM[&quot;static-city-matrices&quot;] --&gt; TSA[&quot;time-space-anamorphosis\nREQ-GEN-028\nETG-MDS + directional alpha&quot;]
   EA[&quot;edge-transport-atlas&quot;] --&gt; TA[&quot;terrestrial-arcs\nREQ-GEN-025&quot;]
-  SA[&quot;speed-alpha-table\nwith ignore exclusions&quot;] --&gt; TA
-  SA --&gt; RC[&quot;raw-cones\nconeShapeMode&quot;]
-  TA --&gt; TCS[&quot;terrestrial-corridor-surface\nREQ-GEN-027\n4 profiles + cone clamp&quot;]
+  SA[&quot;speed-alpha-table\nwith ignore exclusions&quot;] --&gt; TSA
+  SA --&gt; TA
+  TSA --&gt; RC[&quot;raw-cones\nconeShapeMode&quot;]
+  TSA --&gt; TA
+  TA --&gt; TCS[&quot;terrestrial-corridor-surface\nREQ-GEN-027\n4 profiles + cone clamp + mask&quot;]
   RC --&gt; CI[&quot;cone-intersections-o7\nignoreSteeperEngulfed&quot;]
   CI --&gt; CG[&quot;cone-geometry\ncontinuous tPays&quot;]
   CG --&gt; CSS[&quot;cone-seam-stitch\nREQ-GEN-026\n3D triple-junctions&quot;]

@@ -233,27 +233,39 @@ body.dark, :root[data-theme="dark"] {
 <p>To eliminate triangular gaps at triple junctions (where adjacent cone rays switch hit targets between neighbor cones or country borders, especially at lower <code>coneFacetCount</code>), <code>cone-seam-stitch</code> (<code>REQ-GEN-026</code>) binary-searches the exact 3D transition point <code>P*</code> along the arc <code>[theta_i, theta_{i+1}]</code> and splits the boundary triangle so adjacent cones share identical 3D corner vertices.</p>
 <div class="mermaid-block"><div class="mermaid dark">%%{init:{"theme":"dark"}}%%
 flowchart LR
-  RC[&quot;raw-cones&quot;] --&gt; CI[&quot;cone-intersections-o7 / exhaustive&quot;]
+  SCM[&quot;static-city-matrices&quot;] --&gt; TSA[&quot;time-space-anamorphosis\n(0..100% ETG-MDS)&quot;]
+  SA[&quot;speed-alpha-table\n(ignore exclusions)&quot;] --&gt; TSA
+  TSA --&gt; RC[&quot;raw-cones&quot;]
+  RC --&gt; CI[&quot;cone-intersections-o7 / exhaustive&quot;]
   CI --&gt; CG[&quot;cone-geometry\nmin(tRaw, tCones, VI)&quot;]
   TP[&quot;border-raycast-tpays\nN=360 continuous&quot;] --&gt; CG
   CG --&gt; CSS[&quot;cone-seam-stitch\n3D triple-junctions&quot;]
   CSS --&gt; CP[&quot;cone-projection&quot;]
-  TA[&quot;terrestrial-arcs&quot;] --&gt; TCS[&quot;terrestrial-corridor-surface\n4 saddle profiles&quot;]
+  TSA --&gt; TA[&quot;terrestrial-arcs&quot;]
+  TA --&gt; TCS[&quot;terrestrial-corridor-surface\n4 saddle profiles + mask&quot;]
   TCS --&gt; CP</div><div class="mermaid light">%%{init:{"theme":"default"}}%%
 flowchart LR
-  RC[&quot;raw-cones&quot;] --&gt; CI[&quot;cone-intersections-o7 / exhaustive&quot;]
+  SCM[&quot;static-city-matrices&quot;] --&gt; TSA[&quot;time-space-anamorphosis\n(0..100% ETG-MDS)&quot;]
+  SA[&quot;speed-alpha-table\n(ignore exclusions)&quot;] --&gt; TSA
+  TSA --&gt; RC[&quot;raw-cones&quot;]
+  RC --&gt; CI[&quot;cone-intersections-o7 / exhaustive&quot;]
   CI --&gt; CG[&quot;cone-geometry\nmin(tRaw, tCones, VI)&quot;]
   TP[&quot;border-raycast-tpays\nN=360 continuous&quot;] --&gt; CG
   CG --&gt; CSS[&quot;cone-seam-stitch\n3D triple-junctions&quot;]
   CSS --&gt; CP[&quot;cone-projection&quot;]
-  TA[&quot;terrestrial-arcs&quot;] --&gt; TCS[&quot;terrestrial-corridor-surface\n4 saddle profiles&quot;]
+  TSA --&gt; TA[&quot;terrestrial-arcs&quot;]
+  TA --&gt; TCS[&quot;terrestrial-corridor-surface\n4 saddle profiles + mask&quot;]
   TCS --&gt; CP</div><pre><code class="language-mermaid">flowchart LR
-  RC[&quot;raw-cones&quot;] --&gt; CI[&quot;cone-intersections-o7 / exhaustive&quot;]
+  SCM[&quot;static-city-matrices&quot;] --&gt; TSA[&quot;time-space-anamorphosis\n(0..100% ETG-MDS)&quot;]
+  SA[&quot;speed-alpha-table\n(ignore exclusions)&quot;] --&gt; TSA
+  TSA --&gt; RC[&quot;raw-cones&quot;]
+  RC --&gt; CI[&quot;cone-intersections-o7 / exhaustive&quot;]
   CI --&gt; CG[&quot;cone-geometry\nmin(tRaw, tCones, VI)&quot;]
   TP[&quot;border-raycast-tpays\nN=360 continuous&quot;] --&gt; CG
   CG --&gt; CSS[&quot;cone-seam-stitch\n3D triple-junctions&quot;]
   CSS --&gt; CP[&quot;cone-projection&quot;]
-  TA[&quot;terrestrial-arcs&quot;] --&gt; TCS[&quot;terrestrial-corridor-surface\n4 saddle profiles&quot;]
+  TSA --&gt; TA[&quot;terrestrial-arcs&quot;]
+  TA --&gt; TCS[&quot;terrestrial-corridor-surface\n4 saddle profiles + mask&quot;]
   TCS --&gt; CP</code></pre></div>
 <h3 id="47-country-border-intersection-and-cone-restriction" class="tsd-anchor-link">4.7 Country border intersection (<code>tPays</code>) and cone restriction<a href="#47-country-border-intersection-and-cone-restriction" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <p><code>tPays</code> is the angular distance from the city to the nearest relevant country contour intersection for a given azimuth, expressed in radians. To avoid recomputing raycasts on <code>azimuthSampleCount</code> changes, <code>tPays</code> is computed once at <code>dataset</code> scope for <code>N = 360</code> (1° steps) and sampled continuously (<code>sampleTpaysContinuous</code>: linear interpolation between adjacent degree bins with <code>0°/360°</code> wrap-around) so borders remain smooth at any <code>coneFacetCount</code> and in all projections.</p>
