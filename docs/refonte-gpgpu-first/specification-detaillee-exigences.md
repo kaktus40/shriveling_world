@@ -297,20 +297,28 @@ for each city i:
 ```
 
 #### `speed-alpha-table` / `edge-transport-atlas` (REQ-GEN-010..011) — CPU -> GPU, `dataset`
-- **Inputs**: `modeTable`, `speedSeries`, `yearSpan`, `networkEdges`, `cityNedToEcef`.
+- **Role & residency**: `speed-alpha-table` precomputes yearly mode speeds, `Vmax`/`SMax`, `SRoad`, and `alpha` angles across `[firstYear, lastYear]` (supporting `excludedModeDenseIndexes` when modes are set to `ignore`). `edge-transport-atlas` builds compact static terrestrial and non-terrestrial edge tables with precomputed `theta` and `azimuthBits`.
+- **Formulas**:
+  - Excluded non-road mode `m ∈ excludedModeDenseIndexes`: `modeAlpha[y, m] = -1` (inactive sentinel) and excluded from `Vmax(y)`.
+  - `Vmax(y) = max_{m active, m ∉ excluded} V(y, m)`; `SpeedRatio(y) = Vmax(y) / V(y, road)`.
+  - `modeAlpha[y, m] = atan(sqrt((Vmax(y) / V(y, m))^2 - 1))` when active, else `-1.0`.
 - **Outputs (CPU & GPU)**:
-  - `annualGlobals` (`vec4<f32>[Y]`: `Vmax, Vroad, roadAlpha, pad`), `modeSpeedMps` (`f32[Y*M]`), `modeAlpha` (`f32[Y*M]`, `< 0` when inactive).
+  - `annualGlobals` (`vec4<f32>[Y]`: `Vmax, Vroad, roadAlpha, pad`), `modeSpeedMps` (`f32[Y*M]`), `modeAlpha` (`f32[Y*M]`, `< 0` when inactive/ignored).
   - `edgeAtlasStatic` (terrestrial bidirectional edges sorted by `(origin, dest, mode)` + non-terrestrial curve edges with `theta`, `yearsPacked`, `modeDense`), `edgeRangesByCity` (`offset, count`).
 - **Pseudocode**:
 ```text
 for each year y in yearSpan:
   interpolate/extrapolate mode speeds (linear between points, hold before first, linear extrap after last)
-  clamp active terrestrial modes < Vroad to Vroad (+ diagnostic); compute Vmax(y)
-  modeAlpha[y, m] = active ? atan(sqrt((Vmax/V)^2 - 1)) : -1.0
+  clamp active terrestrial modes < Vroad to Vroad (+ diagnostic)
+  Vmax = max over active modes NOT in excludedModeDenseIndexes
+  for each mode m:
+    if (m != road and m in excludedModeDenseIndexes) or inactive: modeAlpha[y, m] = -1.0
+    else: modeAlpha[y, m] = atan(sqrt((Vmax / V[y, m])^2 - 1))
 split networkEdges: terrestrial -> emit (o->d, d->o) with pairMetrics(o,d) sorted by origin; non-terrestrial -> curve atlas
 ```
 
 #### `border-raycast-tpays` (REQ-GEN-012) — GPU, `dataset` (fixed `N = 360`)
+- **Role & residency**: Precomputes great-circle ray distances from each city to its containing country contour at `N = 360` (1° steps) once per dataset; downstream consumers sample it continuously via `sampleTpaysContinuous` (linear interpolation with `0°/360°` wrap-around).
 - **Inputs (GPU)**: `cityNedToEcef`, `cityContourIndex`, `contourPoints`, `contourMeta`.
 - **Outputs (GPU)**: `tPaysRadians` (`f32[C * 360]`, `+Infinity` if no forward hit).
 - **Pseudocode**:
@@ -329,40 +337,108 @@ tPaysRadians[c * 360 + d] = minAngle
 ```
 
 #### `cone-topology` / `raw-cones` / `cone-intersections-*` (REQ-GEN-013..016)
-- `cone-topology` (CPU -> GPU, `topology`): generates shared `coneIndexBuffer` (`C * N * 3` `u32`) and `coneBaseUv`.
-- `raw-cones` (GPU, `on-demand`):
+- **`cone-topology` (CPU -> GPU, `topology`)**: builds shared `coneIndexBuffer` (`C * N * 3` `u32`) and `coneBaseUv` for `N = coneFacetCount` (`12..360`).
+- **`raw-cones` (GPU, `on-demand`)**: evaluates per-ray slope `alpha` according to `coneShapeMode`:
+  - `road-only` / `deformed`: uniform `roadAlpha(y)` on all rays (`coneModeIndexByRay = roadDenseIndex`);
+  - `fastest-terrestrial`: uniform `min_{e active terrestrial at city c} modeAlpha[y, mode(e)]` (fallback `roadAlpha`);
+  - directional mode (when azimuthal interpolation is active): smoothstep between circular inf/sup active terrestrial edges clamped by `attenuation`.
 ```text
-// 1 thread per ray (c, i in 0..N-1); no separate annual filter pass
+// 1 thread per ray (c, i in 0..N-1)
 theta_i = f32(2*pi*i / N)
-scan edgeAtlasStatic[edgeRangesByCity[c]] where eYearBegin <= year <= eYearEnd and modeAlpha[year, mode] >= 0:
-  track circular inf (max az <= theta_i) and sup (min az > theta_i) with min(alpha) on az tie
-  clamp side > attenuation to roadAlpha; alpha = alpha_inf + smoothstep(tau)*(alpha_sup - alpha_inf)
+alpha = resolveAlphaByConeShapeMode(c, theta_i, year, edgeAtlasStatic, modeAlpha, roadAlpha, attenuation)
 v_ned = L * [cos(alpha)*cos(theta_i), cos(alpha)*sin(theta_i), sin(alpha)]
 rawConeRimEcef[ray] = M_c * vec4(v_ned, 1.0); coneAlphaByRay[ray] = alpha
 ```
-- `cone-intersections-exhaustive` / `cone-intersections-o7` (GPU, `on-demand`): Möller–Trumbore against `kSelectedNeighbor` neighbors from `knnSelectedBySector`; O7 intersects the ray with the neighbor's horizontal bounding disk (`r_2d <= L`) to obtain `[tEnter, tExit]` and tests only the `cross2d`-oriented azimuth arc `[fA, fB]` (±1 face) -> `tConesMeters[ray]`.
+- **`cone-intersections-exhaustive` / `cone-intersections-o7` (GPU, `on-demand`)**: Möller–Trumbore against `kSelectedNeighbor` neighbors (`default 36`) from `knnSelectedBySector`. O7 intersects the ray with the neighbor's horizontal bounding disk (`r_2d <= L`) to obtain `[tEnter, tExit]` and tests only the `cross2d`-oriented azimuth arc `[fA, fB]` (±1 face). When `ignoreSteeperEngulfed` is enabled (`fastest-terrestrial`), a ray skips clipping against neighbor `nb` if `nb` is steeper (`alpha_nb > alpha_ray + 1e-4`) and `nb`'s apex lies inside/below the ray's cone (`dot(u_c, u_nb) * cos(alpha_ray) ...` / geometric engulfment test) -> `tConesMeters[ray]`.
 
 #### `cone-geometry` & `cone-projection` (REQ-GEN-017) — GPU, `on-demand`
-- `cone-geometry`:
+- **Role & residency**: `cone-geometry` applies `coneRestrictionMode` (`raw`, `cones-only`, `countries-only`, `countries-and-cones`) in ECEF using `sampleTpaysContinuous`; `cone-projection` projects final ECEF positions to the blended 3D projection (`mix(projStart, projEnd, percent/100)`), keeping `zCoeff` inactive in `globe` projection.
 ```text
-tPays = tPaysRadians[c * 360 + i * (360 / N)]
+// cone-geometry
+tPays = sampleTpaysContinuous(tPaysRadians, c, theta_i)
 VI = (tPays < pi/2 + alpha) ? R * sin(tPays) / cos(tPays - alpha) : +Infinity
 t_eff = selectByRestrictionMode(t_raw, tConesMeters[ray], VI)
 coneFinalEcef[ray] = summit_c + normalize(rawRim - summit_c) * t_eff
 coneUvs[ray] = ecefToEquirectangularUv(coneFinalEcef[ray])
+// cone-projection
+coneVertices[v] = mix(projStart(coneFinalEcef[v]), projEnd(coneFinalEcef[v]), percent/100)
 ```
-- `cone-projection`: projects `coneFinalEcef` (plus apexes) via `mix(projStart(p), projEnd(p), percent/100)` -> `coneVertices` (bound directly to Babylon/Three).
+
+#### `cone-seam-stitch` (REQ-GEN-026) — CPU -> GPU, `on-demand`
+- **Role & residency**: Post-processes `coneFinalEcef` and `baseIndexBuffer` to eliminate triangular seam holes at triple junctions (where adjacent cone rays `f` and `f+1` switch hit target between different neighbor cones or borders, especially visible at low `coneFacetCount` or in Blender).
+- **Formula & algorithm**: When `evalRayWinner(f).targetId != evalRayWinner(f+1).targetId`, binary-search (14 iterations) the azimuth `theta* ∈ [theta_f, theta_{f+1}]` where the two winning surfaces meet, compute `P*` at `theta*`, append `P*` to `positionsEcef`/`uvs`/`modeIndexByVertex`, and split triangle `(apex, f, f+1)` into `(apex, f, P*)` and `(apex, P*, f+1)`.
+- **Pseudocode**:
+```text
+copy base vertices and baseIndexBuffer
+for each city c and base sector triangle (apex, f, fNext):
+  wA = evalRayWinner(c, theta_f); wB = evalRayWinner(c, theta_fNext)
+  if wA.targetId != wB.targetId:
+    thetaStar = binarySearchTransition(theta_f, theta_fNext, 14 iters)
+    P_star = evalSurfacePoint(c, thetaStar)
+    idxStar = appendVertex(P_star, uv(P_star), mode(f))
+    replace triangle with (apex, f, idxStar) and (apex, idxStar, fNext)
+```
 
 #### `curve-base-controls` / `curve-height-precompute` / `curve-topology` / `curve-geometry` & `curve-projection` (REQ-GEN-018..021)
 - `curve-base-controls` (CPU -> GPU, `dataset`): `P0_hat = normalize(A + (B-A)*0.25)`, `Q0_hat = normalize(A + (B-A)*0.75)`.
 - `curve-height-precompute` (GPU, `dataset`): for each `(edge, year)`: if inactive `h = -1`; else `Vmodel` (2000 km rule), `speedRatio = Vmax*theta/(2*Vmodel)`, if `speedRatio <= 1` then `h = 0`, else 50-iter secant (`tol = 10 m`) with 5-pt Gauss-Legendre `bezierArcLength` -> `curveHeightByEdgeYear[edge * Y + year]`.
-- `curve-topology` (CPU -> GPU, `topology`): builds `curveIndexBuffer`, `curveUv`, and `bernsteinWeights` per sample.
+- `curve-topology` (CPU -> GPU, `topology`): builds `curveIndexBuffer`, `curveUv`, and `bernsteinWeights` per sample (`curvePointsPerCurve` in `6..64`, default `24`).
 - `curve-geometry` (GPU, `on-demand`): compacts active curves for `year`, reads `h`, builds `P = P0_hat*(R+h)`, `Q = Q0_hat*(R+h)`, evaluates `B(t)` with precomputed Bernstein weights -> `curveCenterlineEcef` + `activeCurveCount`.
-- `curve-projection` (GPU, `on-demand`): emits polyline (with line width as in `master`), 2-vertex ribbon, or extruded tube (`radialSegments`, `tubeRadius`) from `curveCenterlineEcef` and applies `mix(projStart, projEnd, percent/100)` -> `curveVertices`.
+- `curve-projection` (GPU, `on-demand`): emits polyline (line width), 2-vertex ribbon, or solid extruded tube (`tubeRadius = arcThickness * 100 m` for `arcThickness` in `1..50`, `radialSegments = max(6, round(coneFacetCount / 3))`, plus endpoint spheres with matching `slices = radialSegments` and `stacks = max(4, round(slices / 2))`) and applies `mix(projStart, projEnd, percent/100)` -> `curveVertices`.
 
 #### `country-extrusion` & `country-projection` (REQ-GEN-022) — GPU, `on-demand`
-- `country-extrusion`: applies `extrusion` height to top vertices (`isExtruded == 1`) -> `countryExtrudedLonLat`.
+- `country-extrusion`: applies `extrusion` height (`0..90%` of `R`) to bottom/extruded vertices -> `countryExtrudedLonLat`.
 - `country-projection`: applies `mix(projStart, projEnd, percent/100)` -> `countryVertices`.
+
+#### `query-index-runtime` (REQ-GEN-023) — CPU Worker, `runtime`
+- **Role & residency**: Runs in a dedicated query worker (`250 ms` debounce, latest-wins) over compact prepared SoA tables and enrichment CSR arrays (`enrichmentIndex`) to answer city search, typed filtering, and per-city annual inspection (`city.transportNet(year)`, `SMax`, `SRoad`, `SpeedRatio`) without touching renderer state.
+- **Pseudocode**:
+```text
+on search/inspect(query, year, excludedModes):
+  filter cities by text/attributes over preparedData + enrichmentIndex
+  compute active edges for year from edgeAtlasStatic[edgeRangesByCity[c]]
+  resolve SMax, SRoad, SpeedRatio excluding ignored modes
+  return compact read-only InspectionView (discard if superseded by newer requestId)
+```
+
+#### `terrestrial-arcs` (REQ-GEN-025) — CPU -> GPU, `on-demand`
+- **Role & residency**: Computes deduplicated undirected great-circle centerlines in ECEF for active terrestrial edges faster than `Road` (`Expressway`, `Train`, `HST`) in the selected year, excluding modes marked `ignore`.
+- **Formulas**:
+  - Midpoint radial depression: `depth = min(0.9 * R, 0.5 * R * theta * tan(alpha(y, m)))`, `r_mid = R - depth` (fallback `R + 4000 m` if `alpha` unavailable).
+  - Sampled along `pointsPerCurve` points as either V-shaped broken arch (`modeIsSmooth[m] == 0`) or smooth quadratic/cubic arch (`modeIsSmooth[m] == 1`).
+- **Pseudocode**:
+```text
+seen = Set()
+for each edge e:
+  m = edgeModeDenseIndexes[e]
+  if m == roadDenseIndex or modeTerrestrialFlags[m] != 1 or inactive(e, year): continue
+  key = `${min(o, d)}:${max(o, d)}:${m}`
+  if key in seen: continue; seen.add(key)
+  theta = acos(clamp(dot(u_a, u_b), -1, 1))
+  alpha = modeAlpha[yearIndex * modeCount + m]
+  depth = (alpha > 0) ? min(0.9 * R, 0.5 * R * theta * tan(alpha)) : -4000
+  emit pointsPerCurve ECEF samples (V-shaped broken or smooth arch) + modeDenseIndex
+```
+
+#### `terrestrial-corridor-surface` (REQ-GEN-027) — CPU -> GPU, `on-demand`
+- **Role & residency**: Builds volumetric saddle corridor meshes descending from each active terrestrial arc (`terrestrial-arcs`) down onto the underlying `road-only` cones (`coneShapeMode == "deformed"`), preserving per-mode colors on the saddle without diluting base cone textures/colors.
+- **Formulas**:
+  - Transverse normalized coordinate `u_abs = |j| / K ∈ [0, 1]`, lateral half-width `effWidth = min(width, max(25_000, arcSpan * 0.45))` (`2.5x` for `far-cone`).
+  - Road cone radius at sample: `r_cone = min(r_arc, R - min(0.9 * R, hypot(s_from_end, latOffset) * tan(roadAlpha)))`.
+  - Cross-section profile `evalProfileBlend(u_abs, mode)`: `ogive = u^2`, `smooth = 3u^2 - 2u^3`, `angular = u`, `far-cone = u`.
+  - City-node angular blending: `w_mid = sin(pi * t)`, `f = u_abs + w_mid * (evalProfileBlend(u_abs, mode) - u_abs)`, `r_sample = r_arc - f * (r_arc - r_cone)`.
+  - Underlying cone clamping: `r_sample = max(r_sample, max_c (R - min(0.9 * R, dist_c * tan(roadAlpha))))` so no saddle facet protrudes beneath city cones.
+- **Pseudocode**:
+```text
+for each active terrestrial arc a:
+  for s in 0..P-1 (t = s / (P - 1)):
+    compute local tangent T and lateral binormal S = normalize(cross(T, u_arc))
+    for j in -K..K (u_abs = |j|/K):
+      r_cone = min(r_arc, R - min(0.9*R, hypot(sFromEnd, j/K * effWidth) * tan(roadAlpha)))
+      f = u_abs + sin(pi * t) * (evalProfileBlend(u_abs, profileMode) - u_abs)
+      r_sample = clampAboveCityCones(r_arc - f * (r_arc - r_cone), cityDirs, roadAlpha)
+      emit ECEF position, equirectangular UV, and modeIndexByVertex
+```
 
 ## 11. Diagrams
 
@@ -539,6 +615,21 @@ stateDiagram-v2
   Error --> LoadingDataset: loadDataset retry
   Ready --> Disposed: dispose
   Error --> Disposed: dispose
+```
+
+### 11.5 Terrestrial arcs, saddles, and seam-stitching dataflow
+
+```mermaid
+flowchart LR
+  EA["edge-transport-atlas"] --> TA["terrestrial-arcs\nREQ-GEN-025"]
+  SA["speed-alpha-table\nwith ignore exclusions"] --> TA
+  SA --> RC["raw-cones\nconeShapeMode"]
+  TA --> TCS["terrestrial-corridor-surface\nREQ-GEN-027\n4 profiles + cone clamp"]
+  RC --> CI["cone-intersections-o7\nignoreSteeperEngulfed"]
+  CI --> CG["cone-geometry\ncontinuous tPays"]
+  CG --> CSS["cone-seam-stitch\nREQ-GEN-026\n3D triple-junctions"]
+  CSS --> OUT["SceneAdapter\nBabylon / Three"]
+  TCS --> OUT
 ```
 
 ## 12. Acceptance criteria (global)

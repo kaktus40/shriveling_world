@@ -156,13 +156,15 @@ The global cone length is `L = R * min(0.99, 2 * maxPairDistanceRadians)`, where
 For a year `y` and transport mode `m`:
 
 - Mode speed is a yearly value after dataset preparation/equation (missing-year interpolation/extrapolation as defined in section 5.4).
-- `Vmax(y)` is the maximum modeled speed over active modes in year `y`.
-- `Road` is the terrestrial reference mode. Terrestrial modes are clamped to road speed rules as required by the model diagnostics/normalization rules.
-- Alpha (slope parameter) for a mode:
+- **Mode exclusion (`ignore`)**: modes selected as `ignore` (`excludedModeDenseIndexes`) are excluded from the time-space model for that configuration; non-road ignored modes are assigned `modeAlpha = -1` (inactive sentinel) and do not contribute to `Vmax(y)` (`SMax`). Thus, ignoring `Air` promotes the fastest remaining active mode (e.g., `HST`) to `SMax(y)`.
+- `Vmax(y)` (`SMax(y)`) is the maximum modeled speed over active, non-ignored modes in year `y`.
+- `Road` (`SRoad(y)`) is the terrestrial reference mode. Active terrestrial modes slower than `Road` are clamped to `SRoad(y)` (with diagnostic counts).
+- `SpeedRatio(y) = SMax(y) / SRoad(y)` (displayed in bold as `SpeedRatio: x <ratio>` under `Layers & Arcs`).
+- Alpha (slope parameter) for an active mode:
   - `alpha(y,m) = atan(sqrt((Vmax(y) / V(y,m))^2 - 1))` when `V(y,m) > 0` and `V(y,m) <= Vmax(y)`.
-- `roadAlpha(y)` is the alpha of the road/reference mode for year `y`.
+- `roadAlpha(y)` is the alpha of the road/reference mode for year `y` (fallback `pi / 2` when inactive).
 
-Inactive modes for a year are represented by a documented sentinel (negative value) in prepared annual tables.
+Inactive or ignored modes for a year are represented by a negative sentinel (`-1`) in prepared annual tables.
 
 Edge activity rule: an edge is active in year `y` when `eYearBegin <= y <= eYearEnd` (with `eYearEnd = dataset lastYear` when source end is empty).
 
@@ -181,7 +183,13 @@ A cone is sampled by azimuth rings around the city local frame.
 
 `smoothstep` is used for azimuthal interpolation between selected link alphas (same mathematical behavior as historical model), with a documented epsilon policy.
 
-#### 4.6.1 Cone-cone intersections
+Three `coneShapeMode` variants control how city cones are shaped:
+
+- `road-only` (default): every city cone uses uniform `roadAlpha(y)` on all azimuths, keeping terrestrial arcs clearly visible.
+- `deformed` (*Saddles from fast terrestrial modes*): base cones remain `road-only` (`roadAlpha(y)`) with uniform cone texture/color, and `terrestrial-corridor-surface` adds volumetric saddle meshes descending from active terrestrial arcs onto the base cones.
+- `fastest-terrestrial` (*Cone slope by fastest terrestrial mode*): each city cone takes uniformly the slope `min_m alpha(y, m)` of its fastest active connected terrestrial mode (or `roadAlpha(y)` if none).
+
+#### 4.6.1 Cone-cone intersections and seam stitching
 
 For each city ray, intersections with selected neighboring cones are evaluated and the nearest valid intersection distance is kept (`tCones`).
 
@@ -190,11 +198,26 @@ Two generator implementations are maintained for this stage:
 - `cone-intersections-exhaustive` (reference): exhaustive face/ray evaluation.
 - `cone-intersections-o7` (optimized): exact 2D horizontal-disk (`r_2d <= L`) `[tEnter, tExit]` azimuth-arc culling in neighbor local NED (`cross2d`-oriented), guaranteeing exact parity with exhaustive even when `alpha` varies strongly around a cone (`0..89.8 deg`).
 
-Both generators must share the same manifest contract and produce equivalent outputs within documented tolerances. The exhaustive generator remains available for parity tests and benchmarks.
+In `fastest-terrestrial` mode, `ignoreSteeperEngulfed` is enabled: a shallower cone (e.g., connected to `HST`) skips clipping against an engulfed steeper neighbor cone (e.g., `Road`-only) whose apex lies inside/below its surface, filling the void beyond the engulfed city.
+
+Both intersection generators share the same manifest contract and produce equivalent outputs within documented tolerances. The exhaustive generator remains available for parity tests and benchmarks.
+
+To eliminate triangular gaps at triple junctions (where adjacent cone rays switch hit targets between neighbor cones or country borders, especially at lower `coneFacetCount`), `cone-seam-stitch` (`REQ-GEN-026`) binary-searches the exact 3D transition point `P*` along the arc `[theta_i, theta_{i+1}]` and splits the boundary triangle so adjacent cones share identical 3D corner vertices.
+
+```mermaid
+flowchart LR
+  RC["raw-cones"] --> CI["cone-intersections-o7 / exhaustive"]
+  CI --> CG["cone-geometry\nmin(tRaw, tCones, VI)"]
+  TP["border-raycast-tpays\nN=360 continuous"] --> CG
+  CG --> CSS["cone-seam-stitch\n3D triple-junctions"]
+  CSS --> CP["cone-projection"]
+  TA["terrestrial-arcs"] --> TCS["terrestrial-corridor-surface\n4 saddle profiles"]
+  TCS --> CP
+```
 
 ### 4.7 Country border intersection (`tPays`) and cone restriction
 
-`tPays` is the angular distance from the city to the nearest relevant country contour intersection for a given azimuth, expressed in radians. To avoid recomputing raycasts on `azimuthSampleCount` changes, `tPays` is computed once at `dataset` scope for `N = 360` (1° steps) and subsampled by stride `360 / N` for standard precisions (`1°, 5°, 15°, 30°`, i.e., `N ∈ {360, 72, 24, 12}`).
+`tPays` is the angular distance from the city to the nearest relevant country contour intersection for a given azimuth, expressed in radians. To avoid recomputing raycasts on `azimuthSampleCount` changes, `tPays` is computed once at `dataset` scope for `N = 360` (1° steps) and sampled continuously (`sampleTpaysContinuous`: linear interpolation between adjacent degree bins with `0°/360°` wrap-around) so borders remain smooth at any `coneFacetCount` and in all projections.
 
 For contour edge `A -> B` and great-circle plane normal `N_gc` for azimuth `theta`:
 
@@ -254,7 +277,22 @@ Modeled speed rules:
 - aerial short links (threshold equivalent to 2000 km) use the adjusted modeled speed:
   - `Vmodel = R_earth_km * theta * speed / 2000` (unit-consistent form in detailed spec).
 
-The renderer receives final curve geometry (polyline with line width as in `master`, 2-vertex-per-sample ribbon, or extruded tube as specified by generator/topology contracts) without changing `curve-geometry`. Curve projection follows the same projection-stage rules as other geometries.
+The renderer receives final curve geometry (polyline with line width as in `master`, 2-vertex-per-sample ribbon, or extruded tube with `arcThickness` in `1..50` at `100 m` radius step, `coneFacetCount / 3` cylinder facets, and matching endpoint spheres when `arcThickness > 1`) without changing `curve-geometry`. Curve projection follows the same projection-stage rules as other geometries.
+
+#### 4.8.1 Terrestrial broken arches and Saddle corridor surfaces
+
+- **Terrestrial broken arches (`terrestrial-arcs`, `REQ-GEN-025`)**: for each active undirected terrestrial edge faster than `Road` (`mIdx != roadDenseIndex` and `terrestrial == 1`), deduplicated by `(min(o, d), max(o, d), mode)`, the midpoint is depressed radially to:
+  - `depth = min(0.9 * R, 0.5 * R * theta * tan(alpha(y, m)))` (`r_mid = R - depth`) when `alpha > 0`;
+  - fallback `R + 4000 m` when `alpha` is unavailable.
+  Each edge may be rendered as a V-shaped broken arch (`smooth == false`) or cubic-interpolated curve (`smooth == true`), or excluded when set to `ignore`.
+- **Volumetric saddles (`terrestrial-corridor-surface`, `REQ-GEN-027`)**: in `deformed` (*Saddles from fast terrestrial modes*) mode, a transverse corridor mesh descends from each active terrestrial arc onto the underlying `road-only` cones (`r_cone = min(r_arc, R - min(0.9 * R, hypot(s_end, latOffset) * tan(roadAlpha)))`):
+  - normalized transverse coordinate `u = |j| / K ∈ [0, 1]`, with 4 selectable cross-section profiles:
+    - `ogive`: `f_prof(u) = u^2`
+    - `smooth`: `f_prof(u) = 3u^2 - 2u^3`
+    - `angular`: `f_prof(u) = u`
+    - `far-cone`: `f_prof(u) = u` with `2.5x` lateral corridor width
+  - **Node junction continuity**: at city endpoints (`t = 0, 1`), the section blends smoothly to strictly angular (`u`) via `w_mid = sin(pi * t)`, `f = u + w_mid * (f_prof(u) - u)`, eliminating gaps at city nodes.
+  - **Cone-intersection clamping**: every saddle sample radial distance `r_sample` is clamped to `max(r_sample, max_c r_cone_c)` over underlying city cones so no saddle facet protrudes beneath the cone surface.
 
 ### 4.9 Projection model
 
@@ -630,16 +668,21 @@ The UI must expose at least these states:
 
 ### 10.3 Visualization controls
 
-The UI must provide controls for:
+The UI layout organizes controls around the full-bleed 3D canvas:
 
-- year selection (within dataset year span);
-- projection selection/blend/parameters;
-- cone visibility and parameters (precision, sector count, max length, restriction mode, scale);
-- curve visibility and parameters (points/radius/opacity/color);
-- country visibility and parameters (opacity/extrusion);
-- labels/city markers visibility.
+- **Left collapsible icon-rail drawer**: dormant icon column expanding on hover to show labels and opening the corresponding panel on click (*General* open by default on startup):
+  - *General*: dataset selection/load, compute profile (`webgpu` / `webgl2`), `.txt` validation report download, Blender-scaled `.obj` / `.glb` (`1 / 6371000`) geometry export.
+  - *Cones & Borders*: `useConeTexture`, `coneColor`, `useSaddleTexture`, `saddleColor`, `coneShapeMode` (`road-only`, `deformed`, `fastest-terrestrial`), `corridorProfileMode` (`ogive`, `smooth`, `angular`, `far-cone`), `saddleWidthKm`, `kSelectedNeighbor` (default `36`), `coneFacetCount` (`12..360`, default `180`), `coneSectorCount` (factors of `36`, default `36`), `coneRestrictionMode` (`raw`, `cones-only`, `countries-only`, `countries-and-cones`), `countryExtrusion` (`0..90% R`), `zCoeff` (inactive in `globe` projection), and *Navigation & Light* (`autoFitScreen`, `lightAmbient`, `lightIntensity`, `lightAzimuthDeg`, `focusCity`).
+  - *Layers & Arcs*: `SMax`, `SRoad`, bold **`SpeedRatio: x <ratio>`**, `curvePointsPerCurve` (`6..64`, default `24`), per-mode `modeColors` and `modeCurveShapes` (`smooth`, `broken`, `ignore` with tooltip `"ignore this transport mode in the geographical time-space model"`), `showTerrestrialArcs`, `arcThickness` (`1..50`, default `1`, `100 m` radius step with `coneFacetCount / 3` cylinder facets and matching endpoint spheres), `cameraMode` (`orthographic` default vs `perspective`), layer visibility (`countries` default `false`, `cones`, `curves`, `cities`, `labels`), and HUD toggles.
+  - *Cities*: search/filter, city inspection, and explicit camera focus.
+- **Top full-width year bar**: bounded to `[firstYear, lastYear]` (excluding sentinel year `0`).
+- **Right transparent vertical projection bar**: `0%` (top) to `100%` (bottom) blend between `start` and `end` projections, preserving user camera orientation across blend changes (with barycenter orbit target and optional `autoFitScreen`).
+- **Floating HUD tools**:
+  - `AngleProtractor`: draggable/rotatable protractor displaying `alpha` and speed ratio;
+  - `TimeSpaceScale`: zoom-reactive temporal scale (hours/minutes computed from `SMax`), draggable and proportionally resizable (`⤡`);
+  - `ArcsLegend`: semi-transparent draggable legend showing active mode segments, names, and speeds.
 
-Changing visibility/style/camera/selection does not trigger scientific recompute.
+Changing visibility, colors, lighting, camera mode, or selection does not trigger scientific recompute.
 
 ### 10.4 Selection, search, inspection
 
