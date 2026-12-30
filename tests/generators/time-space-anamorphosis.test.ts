@@ -119,4 +119,35 @@ describe("REQ-GEN-028: time-space-anamorphosis (ETG-preserving MDS + Shrivel)", 
     store.updateControls({ anamorphosisPercent: 150 });
     expect(store.state.controls.anamorphosisPercent).toBe(100);
   });
+
+  it("ignores modes with modeAlpha < 0 (ignore) when determining pinned SMax cities", () => {
+    // Mode 2 (Air, 200 m/s) has modeAlpha = -1 (ignored), Mode 1 (HST, 100 m/s) is new SMax
+    // Cities 0 & 1 connected by HST (pinned), Cities 2 & 3 connected by Air(ignored)+Road (unpinned!)
+    const cityNedToEcef = buildStaticCityMatrices(
+      new Float32Array([0, 0, 0.02, 0, 0, 0.02, 0.02, 0.02]),
+    );
+    const roadAlpha = Math.atan(Math.sqrt(15));
+    const res = computeTimeSpaceAnamorphosis({
+      cityCount: 4,
+      cityNedToEcef,
+      edgeOriginIndexes: new Uint32Array([0, 1, 2, 3, 1, 2]),
+      edgeDestIndexes: new Uint32Array([1, 0, 3, 2, 2, 1]),
+      edgeModeDenseIndexes: new Uint8Array([1, 1, 2, 2, 0, 0]),
+      edgeYearBegins: new Int32Array([1990, 1990, 1990, 1990, 1990, 1990]),
+      edgeYearEnds: new Int32Array([2020, 2020, 2020, 2020, 2020, 2020]),
+      modeTerrestrialFlags: new Uint8Array([1, 1, 0]),
+      modeAlpha: new Float32Array([roadAlpha, 0, -1]),
+      modeSpeedMps: new Float32Array([25, 100, 200]),
+      vMaxMps: 100,
+      roadAlpha,
+      modeCount: 3,
+      year: 1996,
+      yearIndex: 0,
+      anamorphosisPercent: 100,
+    });
+    expect(res.pinnedMask[0]).toBe(1);
+    expect(res.pinnedMask[1]).toBe(1);
+    expect(res.pinnedMask[2]).toBe(0);
+    expect(res.pinnedMask[3]).toBe(0);
+  });
 });

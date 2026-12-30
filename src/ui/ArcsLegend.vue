@@ -49,7 +49,8 @@ const visibleModes = computed(() =>
       color:
         props.modeColors[m.code] ??
         getDefaultModeColor(m.code, m.terrestrial, m.isRoad),
-    })),
+    }))
+    .sort((a, b) => b.speedKph - a.speedKph),
 );
 </script>
 

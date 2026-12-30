@@ -58,6 +58,9 @@ export type CurveShapeMode = "smooth" | "broken";
 /** Per-mode curve display shape, including `ignore` (excluded from model). */
 export type ModeCurveShape = "smooth" | "broken" | "ignore";
 
+/** Per-terrestrial-mode vertical placement relative to the city plane. */
+export type ModeArcElevation = "below" | "above";
+
 /** Camera projection mode (`orthographic` by default, or `perspective`). */
 export type CameraMode = "orthographic" | "perspective";
 
@@ -94,6 +97,7 @@ export interface UiControlsState {
   readonly saddleWidthKm: number;
   readonly modeColors: Readonly<Record<number, string>>;
   readonly modeCurveShapes: Readonly<Record<number, ModeCurveShape>>;
+  readonly modeArcElevations: Readonly<Record<number, ModeArcElevation>>;
   readonly cameraMode: CameraMode;
   readonly autoFitScreen: boolean;
   readonly lightAmbient: number;
@@ -309,6 +313,7 @@ export function clampUiControls(
     saddleWidthKm,
     modeColors: patch.modeColors ?? current.modeColors,
     modeCurveShapes: patch.modeCurveShapes ?? current.modeCurveShapes,
+    modeArcElevations: patch.modeArcElevations ?? current.modeArcElevations,
     cameraMode: patch.cameraMode ?? current.cameraMode,
     autoFitScreen: patch.autoFitScreen ?? current.autoFitScreen,
     lightAmbient,
@@ -367,6 +372,7 @@ export function createUiShellStore(
       saddleWidthKm: 80,
       modeColors: {},
       modeCurveShapes: {},
+      modeArcElevations: {},
       cameraMode: "orthographic",
       autoFitScreen: true,
       lightAmbient: 0.45,

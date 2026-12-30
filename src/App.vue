@@ -26,6 +26,7 @@ import {
   createUiShellStore,
   formatValidationReportTxt,
   getDefaultModeColor,
+  type ModeArcElevation,
   type ModeCurveShape,
   type ProjectionKind,
   VALID_CONE_SECTOR_COUNTS,
@@ -38,7 +39,7 @@ import {
 } from "./ui/viewport-runtime.js";
 import YearBadge from "./ui/YearBadge.vue";
 import {
-  advanceAnimationYear,
+  advanceAnimationYearFloat,
   YEAR_ANIMATION_SPEEDS,
   type YearAnimationSpeed,
 } from "./ui/year-animation.js";
@@ -165,11 +166,12 @@ function onViewportPointerUp(ev: PointerEvent): void {
 }
 const isYearPlaying = ref(false);
 const yearPlaySpeed = ref<YearAnimationSpeed>(1);
-let yearPlayTimer: ReturnType<typeof setInterval> | null = null;
+let yearPlayTimer: number | null = null;
+let lastYearFrameTs = 0;
 
 function stopYearPlay(): void {
   if (yearPlayTimer !== null) {
-    clearInterval(yearPlayTimer);
+    cancelAnimationFrame(yearPlayTimer);
     yearPlayTimer = null;
   }
   isYearPlaying.value = false;
@@ -178,16 +180,23 @@ function stopYearPlay(): void {
 function startYearPlay(): void {
   stopYearPlay();
   isYearPlaying.value = true;
-  const intervalMs = Math.max(120, Math.round(1000 / yearPlaySpeed.value));
-  yearPlayTimer = setInterval(() => {
-    const nextYear = advanceAnimationYear(
-      ui.controls.year,
-      ui.limits.firstYear,
-      ui.limits.lastYear,
-      1,
-    );
-    store.updateControls({ year: nextYear });
-  }, intervalMs);
+  lastYearFrameTs = performance.now();
+  const stepFrame = (now: number) => {
+    if (!isYearPlaying.value) return;
+    const dtSec = (now - lastYearFrameTs) / 1000;
+    if (dtSec >= 0.033) {
+      lastYearFrameTs = now;
+      const nextYear = advanceAnimationYearFloat(
+        ui.controls.year,
+        ui.limits.firstYear,
+        ui.limits.lastYear,
+        dtSec * yearPlaySpeed.value,
+      );
+      store.updateControls({ year: nextYear });
+    }
+    yearPlayTimer = requestAnimationFrame(stepFrame);
+  };
+  yearPlayTimer = requestAnimationFrame(stepFrame);
 }
 
 function toggleYearPlay(): void {
@@ -519,7 +528,7 @@ function onYearInput(year: number): void {
   if (loadedSummary.value) {
     queryController?.search({
       text: queryText.value,
-      year,
+      year: Math.round(year),
       limit: 50,
     });
   }
@@ -569,7 +578,7 @@ async function onExportPng(): Promise<void> {
     scaleFactor: pngScaleFactor.value,
     includeOverlays: pngIncludeOverlays.value,
     includeAttribution: pngIncludeAttribution.value,
-    year: ui.controls.year,
+    year: Math.round(ui.controls.year),
     angleMetrics: angleMetrics.value,
     metersPerPixel: metersPerPixel.value,
     modeColors: ui.controls.modeColors,
@@ -582,7 +591,7 @@ async function onExportPng(): Promise<void> {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `shriveling-${loadedSummary.value.datasetId}-${ui.controls.year}-${pngScaleFactor.value}x.png`;
+  a.download = `shriveling-${loadedSummary.value.datasetId}-${Math.round(ui.controls.year)}-${pngScaleFactor.value}x.png`;
   a.click();
   URL.revokeObjectURL(url);
 }
@@ -742,11 +751,12 @@ onUnmounted(() => {
           data-testid="year-slider"
           :min="ui.limits.firstYear"
           :max="ui.limits.lastYear"
+          step="0.1"
           :value="ui.controls.year"
           @input="onYearInput(Number(($event.target as HTMLInputElement).value))"
         />
         <span class="sw-year-bound">{{ ui.limits.lastYear }}</span>
-        <span class="sw-year-current">{{ ui.controls.year }}</span>
+        <span class="sw-year-current">{{ Math.round(ui.controls.year) }}</span>
       </div>
       <div class="sw-header-actions">
         <a class="sw-doc-link" :href="tsdocUrl" target="_blank" rel="noopener">TSDoc</a>
@@ -1475,6 +1485,25 @@ onUnmounted(() => {
                     title="ignore this transport mode in the geographical time-space model"
                   >Ignore</option>
                 </select>
+                <select
+                  v-if="m.terrestrial && !m.isRoad"
+                  class="sw-mode-shape"
+                  :data-testid="`mode-elev-${m.code}`"
+                  title="Draw terrestrial arc below or above the city plane"
+                  :value="ui.controls.modeArcElevations[m.code] ?? 'below'"
+                  @change="
+                    store.updateControls({
+                      modeArcElevations: {
+                        ...ui.controls.modeArcElevations,
+                        [m.code]: ($event.target as HTMLSelectElement)
+                          .value as ModeArcElevation,
+                      },
+                    })
+                  "
+                >
+                  <option value="below">Under</option>
+                  <option value="above">Above</option>
+                </select>
                 <input
                   type="color"
                   class="sw-mode-color"
@@ -1696,7 +1725,7 @@ onUnmounted(() => {
     <!-- Floating draggable/resizable current year badge -->
     <YearBadge
       v-if="showYearBadge && loadedSummary"
-      :year="ui.controls.year"
+      :year="Math.round(ui.controls.year)"
       @close="showYearBadge = false"
     />
 

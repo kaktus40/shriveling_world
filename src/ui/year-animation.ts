@@ -33,3 +33,20 @@ export function advanceAnimationYear(
   const next = Math.round(currentYear) + step;
   return next > maxY ? minY : Math.max(minY, next);
 }
+
+/**
+ * Advances a fractional year for smooth continuous temporal animation,
+ * wrapping back to `firstYear` when passing `lastYear`.
+ */
+export function advanceAnimationYearFloat(
+  currentYear: number,
+  firstYear: number,
+  lastYear: number,
+  deltaYears: number,
+): number {
+  const minY = Math.min(firstYear, lastYear);
+  const maxY = Math.max(firstYear, lastYear);
+  if (minY === maxY) return minY;
+  const next = currentYear + Math.max(0, deltaYears);
+  return next > maxY ? minY : Math.max(minY, next);
+}

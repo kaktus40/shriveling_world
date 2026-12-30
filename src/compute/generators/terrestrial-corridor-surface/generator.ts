@@ -157,8 +157,13 @@ export function computeTerrestrialCorridorSurface(
         const coneDepth = Math.min(R * 0.9, coneHoriz * tanRoad);
         const rCone = Math.min(rArc, R - coneDepth);
 
-        // Blend from strictly angular (uAbs) at city nodes (t=0,1) to selected profile at mid-span
-        const wMid = Math.sin(Math.PI * t);
+        // Keep first 2 and last 2 saddle segments strictly aligned on the cone walls
+        const wMid =
+          P >= 6
+            ? s <= 2 || s >= P - 3
+              ? 0
+              : Math.sin((Math.PI * (s - 2)) / (P - 5))
+            : Math.sin(Math.PI * t);
         const f =
           uAbs + wMid * (evalProfileBlend(uAbs, input.profileMode) - uAbs);
         let rSample = rArc - f * (rArc - rCone);

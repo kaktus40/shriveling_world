@@ -289,14 +289,14 @@ The renderer receives final curve geometry (polyline with line width as in `mast
   - `depth = min(0.9 * R, 0.5 * R * theta * tan(alpha(y, m)))` (`r_mid = R - depth`) when `alpha > 0`;
   - fallback `R + 4000 m` when `alpha` is unavailable.
   Each edge may be rendered as a V-shaped broken arch (`smooth == false`) or cubic-interpolated curve (`smooth == true`), or excluded when set to `ignore`.
-- **Volumetric saddles (`terrestrial-corridor-surface`, `REQ-GEN-027`)**: in `deformed` (*Saddles from fast terrestrial modes*) mode, a transverse corridor mesh descends from each active terrestrial arc onto the underlying `road-only` cones (`r_cone = min(r_arc, R - min(0.9 * R, hypot(s_end, latOffset) * tan(roadAlpha)))`):
+- **Volumetric saddles (`terrestrial-corridor-surface`, `REQ-GEN-027`)**: in `deformed` (*Saddles from fast terrestrial modes*) mode, a transverse corridor mesh descends from each active terrestrial arc drawn **below** the city plane (`modeArcElevations != "above"`) onto the underlying `road-only` cones (`r_cone = min(r_arc, R - min(0.9 * R, hypot(s_end, latOffset) * tan(roadAlpha)))`):
   - normalized transverse coordinate `u = |j| / K ∈ [0, 1]`, with 4 selectable cross-section profiles:
     - `ogive`: `f_prof(u) = u^2`
     - `smooth`: `f_prof(u) = 3u^2 - 2u^3`
     - `angular`: `f_prof(u) = u`
     - `far-cone`: `f_prof(u) = u` with `2.5x` lateral corridor width
-  - **Node junction continuity**: at city endpoints (`t = 0, 1`), the section blends smoothly to strictly angular (`u`) via `w_mid = sin(pi * t)`, `f = u + w_mid * (f_prof(u) - u)`, eliminating gaps at city nodes.
-  - **Cone-intersection clamping**: every saddle sample radial distance `r_sample` is clamped to `max(r_sample, max_c r_cone_c)` over underlying city cones so no saddle facet protrudes beneath the cone surface.
+  - **2-segment cone-wall alignment**: at both city endpoints (`s <= 2` and `s >= P - 3` when `P >= 6`), `w_mid = 0` so the first two and last two longitudinal segments remain strictly aligned on the cone walls (`f = u`), then blend smoothly (`w_mid = sin(pi * (s - 2) / (P - 5))`) to the selected profile at mid-span.
+  - **Node junction continuity & cone clamping**: every saddle sample radial distance `r_sample` is clamped to `max(r_sample, max_c r_cone_c)` over underlying city cones so no saddle facet protrudes beneath the cone surface.
 
 ### 4.9 Projection model
 
@@ -690,13 +690,13 @@ The UI layout organizes controls around the full-bleed 3D canvas:
   - *Cones & Borders*: `useConeTexture`, `coneColor`, `coneOpacity` (`0.2..1.0`, default `1.0`, automatically discarding cone fragments occluded under active saddles when `coneOpacity < 1` and `coneShapeMode == "deformed"`), `useSaddleTexture`, `saddleColor`, `coneShapeMode` (`road-only`, `deformed`, `fastest-terrestrial`), `corridorProfileMode` (`ogive`, `smooth`, `angular`, `far-cone`), `saddleWidthKm`, `kSelectedNeighbor` (default `36`), `coneFacetCount` (`12..360`, default `180`), `coneSectorCount` (factors of `36`, default `36`), `coneRestrictionMode` (`raw`, `cones-only`, `countries-only`, `countries-and-cones`), `countryExtrusion` (`0..90% R`), `zCoeff` (inactive in `globe` projection), `anamorphosisPercent` (`0..100%`, default `0%`), and *Navigation & Light* (`autoFitScreen`, `lightAmbient`, `lightIntensity`, `lightAzimuthDeg`, `focusCity`).
   - *Layers & Arcs*: `SMax`, `SRoad`, bold **`SpeedRatio: x <ratio>`**, `curvePointsPerCurve` (`6..64`, default `24`), per-mode `modeColors` and `modeCurveShapes` (`smooth`, `broken`, `ignore` with tooltip `"ignore this transport mode in the geographical time-space model"`), `showTerrestrialArcs`, `arcThickness` (`1..50`, default `1`, `100 m` radius step with `coneFacetCount / 3` cylinder facets and matching endpoint spheres), `cameraMode` (`orthographic` default vs `perspective`), layer visibility (`countries` default `false`, `cones`, `curves`, `cities`, `labels`), and HUD toggles.
   - *Cities*: search/filter, city inspection, explicit camera focus, and visual **2D Cross-Section** picker (click two cities directly on the 3D scene to display their cone slopes, intersection depth, and active terrestrial link in a draggable/resizable SVG profile).
-- **Top full-width year bar**: bounded to `[firstYear, lastYear]` (excluding sentinel year `0`), with Play/Pause temporal animation and selectable playback speed (`1x`, `2x`, `5x` years/s).
-- **Right transparent vertical projection bar**: `0%` (top) to `100%` (bottom) blend between `start` and `end` projections, preserving user camera orientation across blend changes (with barycenter orbit target and optional `autoFitScreen`).
+- **Top full-width year bar**: bounded to `[firstYear, lastYear]` (excluding sentinel year `0`), with `requestAnimationFrame` Play/Pause smooth fractional-year interpolation (`1x`, `2x`, `5x` years/s) and continuous slider scrubbing (`step = 0.1`).
+- **Right transparent vertical projection bar**: `0%` (top) to `100%` (bottom) blend between `start` and `end` projections, strictly preserving user camera angle and zoom across blend changes (`preserveOrientation`), with barycenter orbit target.
 - **Floating HUD tools**:
   - `YearBadge`: semi-transparent, draggable, proportionally resizable (`⤡`) floating current-year card for articles and animations;
   - `AngleProtractor`: draggable/rotatable protractor displaying `alpha` and speed ratio;
-  - `TimeSpaceScale`: zoom-reactive temporal scale (hours/minutes computed from `SMax`), draggable and proportionally resizable (`⤡`);
-  - `ArcsLegend`: semi-transparent draggable legend showing active mode segments, names, and speeds.
+  - `TimeSpaceScale`: zoom-reactive temporal scale (hours/minutes computed from `SMax`), draggable, proportionally resizable (`⤡`), and extensible in duration range via `−` / `+` buttons (`scaleMultiplier`);
+  - `ArcsLegend`: semi-transparent draggable legend showing active mode segments ordered from fastest to slowest, names, and speeds.
 
 Changing visibility, colors, lighting, camera mode, or selection does not trigger scientific recompute.
 

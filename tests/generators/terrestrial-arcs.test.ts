@@ -72,4 +72,34 @@ describe("REQ-GEN-025: terrestrial-arcs", () => {
       EARTH_RADIUS_METERS - 0.5 * EARTH_RADIUS_METERS * 0.1 * Math.tan(alpha);
     expect(midR).toBeCloseTo(expectedMidR, -2);
   });
+
+  it("elevates midpoint above the city plane when modeArcAbove is set for a terrestrial mode", () => {
+    const cityNedToEcef = buildStaticCityMatrices(
+      new Float32Array([0, 0, 0.1, 0]),
+    );
+    const alpha = Math.PI / 4;
+    const result = computeTerrestrialArcs({
+      cityNedToEcef,
+      edgeOriginIndexes: new Uint32Array([0]),
+      edgeDestIndexes: new Uint32Array([1]),
+      edgeModeDenseIndexes: new Uint8Array([1]),
+      edgeYearBegins: new Int32Array([2000]),
+      edgeYearEnds: new Int32Array([2015]),
+      modeTerrestrialFlags: new Uint8Array([1, 1]),
+      roadDenseIndex: 0,
+      year: 2010,
+      pointsPerCurve: 3,
+      modeAlpha: new Float32Array([1.2, alpha]),
+      modeCount: 2,
+      yearIndex: 0,
+      modeArcAbove: new Uint8Array([0, 1]),
+    });
+    const mx = result.terrestrialArcCenterlineEcef[4];
+    const my = result.terrestrialArcCenterlineEcef[5];
+    const mz = result.terrestrialArcCenterlineEcef[6];
+    const midR = Math.hypot(mx, my, mz);
+    const expectedMidR =
+      EARTH_RADIUS_METERS + 0.5 * EARTH_RADIUS_METERS * 0.1 * Math.tan(alpha);
+    expect(midR).toBeCloseTo(expectedMidR, -2);
+  });
 });

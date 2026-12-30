@@ -138,11 +138,13 @@ export async function composeHighResPng(
 
     // 3. Arcs legend (bottom-left above scale, or bottom-right)
     if (options.showArcsLegend && options.angleMetrics) {
-      const activeModes = options.angleMetrics.modeSpeeds.filter((m) => {
-        const shape =
-          options.modeCurveShapes[m.code] ?? options.defaultCurveShape;
-        return m.speedKph !== null && shape !== "ignore";
-      });
+      const activeModes = options.angleMetrics.modeSpeeds
+        .filter((m) => {
+          const shape =
+            options.modeCurveShapes[m.code] ?? options.defaultCurveShape;
+          return m.speedKph !== null && shape !== "ignore";
+        })
+        .sort((a, b) => (b.speedKph ?? 0) - (a.speedKph ?? 0));
       if (activeModes.length > 0) {
         const lw = 210;
         const lh = 26 + activeModes.length * 18;

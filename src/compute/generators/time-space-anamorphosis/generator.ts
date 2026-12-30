@@ -101,8 +101,9 @@ export function computeTimeSpaceAnamorphosis(
     const d = input.edgeDestIndexes[e];
     const m = input.edgeModeDenseIndexes[e];
     if (o < 0 || o >= C || d < 0 || d >= C || o === d) continue;
+    const alpha = input.modeAlpha[rowOff + m] ?? -1;
     const speed = input.modeSpeedMps[rowOff + m] ?? -1;
-    if (speed <= 0) continue;
+    if (alpha < 0 || speed <= 0) continue;
 
     if (speed >= vMax * 0.999) {
       pinnedMask[o] = 1;

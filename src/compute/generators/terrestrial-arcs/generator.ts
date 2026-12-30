@@ -23,6 +23,7 @@ export interface TerrestrialArcsInput {
   readonly modeCount?: number;
   readonly yearIndex?: number;
   readonly modeIsSmooth?: Uint8Array;
+  readonly modeArcAbove?: Uint8Array;
   readonly earthRadiusMeters?: number;
   readonly surfaceOffsetMeters?: number;
 }
@@ -112,11 +113,12 @@ export function computeTerrestrialArcs(
     if (alpha !== undefined && alpha > 0 && Number.isFinite(alpha)) {
       const depth = Math.min(R * 0.9, 0.5 * R * theta * Math.tan(alpha));
       const isSmooth = input.modeIsSmooth?.[mIdx] === 1;
+      const isAbove = input.modeArcAbove?.[mIdx] === 1;
       const mx0 = ux + vx;
       const my0 = uy + vy;
       const mz0 = uz + vz;
       const mLen = Math.hypot(mx0, my0, mz0) || 1;
-      const midR = R - depth;
+      const midR = isAbove ? R + depth : R - depth;
       const mx = (mx0 / mLen) * midR;
       const my = (my0 / mLen) * midR;
       const mz = (mz0 / mLen) * midR;

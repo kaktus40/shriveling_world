@@ -27,6 +27,7 @@ export interface ConeSeamStitchInput {
   readonly kSelectedNeighbor: number;
   readonly tPaysRadians: Float32Array;
   readonly coneRestrictionMode: ConeRestrictionMode;
+  readonly ignoreSteeperEngulfed?: boolean;
   readonly earthRadiusMeters?: number;
 }
 
@@ -106,6 +107,12 @@ function evalRayWinner(
       const v0z = input.cityNedToEcef[nbMat + 14];
       const nbRimBase = nb * N;
       for (let f = 0; f < N; f += 1) {
+        if (
+          input.ignoreSteeperEngulfed &&
+          alpha + 0.05 < input.coneAlphaByRay[nb * N + f]
+        ) {
+          continue;
+        }
         const fNext = (f + 1) % N;
         const i1 = (nbRimBase + f) * 4;
         const i2 = (nbRimBase + fNext) * 4;
@@ -189,6 +196,7 @@ export function computeConeSeamStitch(
     const oz = input.cityNedToEcef[matBase + 14];
 
     const rayTargets = new Int32Array(N);
+    const rayTEff = new Float64Array(N);
     const rayTRaw = new Float64Array(N);
     if (!skipStitch) {
       for (let r = 0; r < N; r += 1) {
@@ -199,7 +207,7 @@ export function computeConeSeamStitch(
         const tRaw = Math.hypot(dx, dy, dz) || 1;
         rayTRaw[r] = tRaw;
         const theta = (r * TWO_PI) / N;
-        rayTargets[r] = evalRayWinner(
+        const winner = evalRayWinner(
           c,
           theta,
           input.coneAlphaByRay[rayIdx],
@@ -207,7 +215,9 @@ export function computeConeSeamStitch(
           N,
           R,
           input,
-        ).targetId;
+        );
+        rayTargets[r] = winner.targetId;
+        rayTEff[r] = winner.tEff;
       }
     }
 
@@ -217,11 +227,15 @@ export function computeConeSeamStitch(
       const v0 = baseV + 1 + r;
       const v1 = baseV + 1 + rNext;
 
+      const isBorderStep =
+        rayTargets[r] === -2 &&
+        rayTargets[rNext] === -2 &&
+        Math.abs(rayTEff[r] - rayTEff[rNext]) > R * 0.005;
       if (
         skipStitch ||
-        rayTargets[r] < 0 ||
-        rayTargets[rNext] < 0 ||
-        rayTargets[r] === rayTargets[rNext]
+        rayTargets[r] === -1 ||
+        rayTargets[rNext] === -1 ||
+        (rayTargets[r] === rayTargets[rNext] && !isBorderStep)
       ) {
         indices.push(vApex, v0, v1);
         continue;
@@ -237,15 +251,28 @@ export function computeConeSeamStitch(
 
       let bestMidT = tRawMid;
       let bestMidTheta = 0.5 * (lo + hi);
-      for (let it = 0; it < 10; it += 1) {
-        const mid = 0.5 * (lo + hi);
-        const res = evalRayWinner(c, mid, alphaMid, tRawMid, N, R, input);
-        bestMidTheta = mid;
+      if (isBorderStep) {
+        const res = evalRayWinner(
+          c,
+          bestMidTheta,
+          alphaMid,
+          tRawMid,
+          N,
+          R,
+          input,
+        );
         bestMidT = res.tEff;
-        if (res.targetId === targetLo) {
-          lo = mid;
-        } else {
-          hi = mid;
+      } else {
+        for (let it = 0; it < 10; it += 1) {
+          const mid = 0.5 * (lo + hi);
+          const res = evalRayWinner(c, mid, alphaMid, tRawMid, N, R, input);
+          bestMidTheta = mid;
+          bestMidT = res.tEff;
+          if (res.targetId === targetLo) {
+            lo = mid;
+          } else {
+            hi = mid;
+          }
         }
       }
 

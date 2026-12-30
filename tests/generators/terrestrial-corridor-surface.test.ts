@@ -135,4 +135,81 @@ describe("REQ-GEN-027: terrestrial-corridor-surface", () => {
     expect(mask[0]).toBe(1);
     expect(mask[1]).toBe(0);
   });
+
+  it("aligns the first two and last two saddle segments strictly on the cone walls", () => {
+    const R = EARTH_RADIUS_METERS;
+    const cityNedToEcef = buildStaticCityMatrices(
+      new Float32Array([0, 0, (2 * Math.PI) / 180, 0]),
+    );
+    const roadAlpha = 0.9;
+    const arcs = computeTerrestrialArcs({
+      cityNedToEcef,
+      edgeOriginIndexes: new Uint32Array([0]),
+      edgeDestIndexes: new Uint32Array([1]),
+      edgeModeDenseIndexes: new Uint8Array([1]),
+      edgeYearBegins: new Int32Array([1900]),
+      edgeYearEnds: new Int32Array([2020]),
+      modeTerrestrialFlags: new Uint8Array([1, 1]),
+      roadDenseIndex: 0,
+      year: 2010,
+      pointsPerCurve: 9,
+      modeAlpha: new Float32Array([roadAlpha, 0.25]),
+      modeCount: 2,
+      yearIndex: 0,
+    });
+
+    const ogive = computeTerrestrialCorridorSurface({
+      activeTerrestrialArcCount: arcs.activeTerrestrialArcCount,
+      pointsPerCurve: 9,
+      terrestrialArcCenterlineEcef: arcs.terrestrialArcCenterlineEcef,
+      terrestrialArcModeDenseIndexes: arcs.terrestrialArcModeDenseIndexes,
+      cityNedToEcef,
+      cityCount: 2,
+      roadAlpha,
+      profileMode: "ogive",
+      crossSectionSteps: 4,
+    });
+    const angular = computeTerrestrialCorridorSurface({
+      activeTerrestrialArcCount: arcs.activeTerrestrialArcCount,
+      pointsPerCurve: 9,
+      terrestrialArcCenterlineEcef: arcs.terrestrialArcCenterlineEcef,
+      terrestrialArcModeDenseIndexes: arcs.terrestrialArcModeDenseIndexes,
+      cityNedToEcef,
+      cityCount: 2,
+      roadAlpha,
+      profileMode: "angular",
+      crossSectionSteps: 4,
+    });
+
+    const cols = 4 * 2 + 1;
+    // At s=0, s=1, s=2 (first 2 segments) and s=6, s=7, s=8 (last 2 segments),
+    // ogive must match angular (cone-wall aligned) exactly, while at s=4 (mid-span) they differ
+    for (const s of [0, 1, 2, 6, 7, 8]) {
+      const idx = (s * cols + 2) * 3;
+      const rOgive = Math.hypot(
+        ogive.positionsEcef[idx],
+        ogive.positionsEcef[idx + 1],
+        ogive.positionsEcef[idx + 2],
+      );
+      const rAng = Math.hypot(
+        angular.positionsEcef[idx],
+        angular.positionsEcef[idx + 1],
+        angular.positionsEcef[idx + 2],
+      );
+      expect(rOgive).toBeCloseTo(rAng, 1);
+      expect(rOgive).toBeLessThanOrEqual(R);
+    }
+    const midIdx = (4 * cols + 2) * 3;
+    const rMidOgive = Math.hypot(
+      ogive.positionsEcef[midIdx],
+      ogive.positionsEcef[midIdx + 1],
+      ogive.positionsEcef[midIdx + 2],
+    );
+    const rMidAng = Math.hypot(
+      angular.positionsEcef[midIdx],
+      angular.positionsEcef[midIdx + 1],
+      angular.positionsEcef[midIdx + 2],
+    );
+    expect(rMidOgive).toBeGreaterThan(rMidAng + 100);
+  });
 });

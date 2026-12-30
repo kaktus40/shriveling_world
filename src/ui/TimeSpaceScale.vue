@@ -14,11 +14,16 @@ const emit = defineEmits<{
 const offsetX = ref(0);
 const offsetY = ref(0);
 const scale = ref(1);
+const spanMultiplier = ref(1);
 const rotationDeg = ref(0);
 const rootEl = ref<HTMLElement | null>(null);
 
 const layout = computed(() =>
-  computeTimeScaleTicks(props.metersPerPixel, props.vMaxKph),
+  computeTimeScaleTicks(
+    props.metersPerPixel,
+    props.vMaxKph,
+    spanMultiplier.value,
+  ),
 );
 
 function startDrag(ev: PointerEvent): void {
@@ -102,6 +107,26 @@ function startScale(ev: PointerEvent): void {
       <button
         type="button"
         class="sw-timescale-btn"
+        data-testid="time-scale-shorter"
+        title="Shorten scale range"
+        @pointerdown.stop
+        @click="spanMultiplier = Math.max(0.5, Number((spanMultiplier / 1.5).toFixed(2)))"
+      >
+        −
+      </button>
+      <button
+        type="button"
+        class="sw-timescale-btn"
+        data-testid="time-scale-longer"
+        title="Extend scale range"
+        @pointerdown.stop
+        @click="spanMultiplier = Math.min(4, Number((spanMultiplier * 1.5).toFixed(2)))"
+      >
+        +
+      </button>
+      <button
+        type="button"
+        class="sw-timescale-btn"
         title="Drag to rotate"
         @pointerdown="startRotate"
       >
@@ -123,6 +148,7 @@ function startScale(ev: PointerEvent): void {
         @click="
           rotationDeg = 0;
           scale = 1;
+          spanMultiplier = 1;
         "
       >
         ↺

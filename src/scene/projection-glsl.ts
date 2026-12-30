@@ -21,6 +21,37 @@ const float PI = 3.14159265358979323846;
 const float ECKERT_CONST = 2.267508027238226;
 const float ECKERT_DELTA_CONST = 2.5707963267948966;
 
+vec2 dfTwoSum(float a, float b) {
+  float s = a + b;
+  float v = s - a;
+  float e = (a - (s - v)) + (b - v);
+  return vec2(s, e);
+}
+
+vec2 dfTwoProd(float a, float b) {
+  float p = a * b;
+  float ca = 4097.0 * a;
+  float aHi = ca - (ca - a);
+  float aLo = a - aHi;
+  float cb = 4097.0 * b;
+  float bHi = cb - (cb - b);
+  float bLo = b - bHi;
+  float e = ((aHi * bHi - p) + aHi * bLo + aLo * bHi) + aLo * bLo;
+  return vec2(p, e);
+}
+
+vec2 dfSub(vec2 a, vec2 b) {
+  vec2 s = dfTwoSum(a.x, -b.x);
+  s.y += a.y - b.y;
+  return dfTwoSum(s.x, s.y);
+}
+
+vec2 dfMul(vec2 a, vec2 b) {
+  vec2 p = dfTwoProd(a.x, b.x);
+  p.y += a.x * b.y + a.y * b.x;
+  return dfTwoSum(p.x, p.y);
+}
+
 vec3 projectLonLatH(float lon, float lat, float h, int mode, float R) {
   if (mode == 1) {
     return vec3(R * lon, R * lat, h);
@@ -72,14 +103,22 @@ vec3 projectLonLatH(float lon, float lat, float h, int mode, float R) {
     return vec3(x, y, h);
   }
   if (mode == 6) {
+    // Emulated double-float (df64) arithmetic for smooth conicEquidistant
     float sp1 = PI / 6.0;
     float sp2 = PI / 3.0;
     float n = (cos(sp1) - cos(sp2)) / (sp2 - sp1);
     float G = cos(sp1) / n + sp1;
-    float rho0 = G;
+    vec2 rho0 = vec2(G, 0.0);
     float theta = n * lon;
-    float rho = G - lat;
-    return vec3(rho * sin(theta) * R, (rho0 - rho * cos(theta)) * R, h);
+    vec2 rho = dfSub(vec2(G, 0.0), vec2(lat, 0.0));
+    float s = sin(theta);
+    float c = cos(theta);
+    vec2 rhoS = dfMul(rho, vec2(s, 0.0));
+    vec2 rhoC = dfMul(rho, vec2(c, 0.0));
+    vec2 dRho = dfSub(rho0, rhoC);
+    vec2 xDf = dfMul(rhoS, vec2(R, 0.0));
+    vec2 yDf = dfMul(dRho, vec2(R, 0.0));
+    return vec3(xDf.x + xDf.y, yDf.x + yDf.y, h);
   }
   // mode == 0: globe (ECEF)
   float r = R + h;

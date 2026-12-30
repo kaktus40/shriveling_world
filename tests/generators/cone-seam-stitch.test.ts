@@ -96,4 +96,98 @@ describe("REQ-GEN-026: cone-seam-stitch", () => {
     expect(stitched.positionsEcef.length).toBe(stitched.vertexCount * 3);
     expect(stitched.uvs.length).toBe(stitched.vertexCount * 2);
   });
+
+  it("respects ignoreSteeperEngulfed so shallow cones extend past engulfed steeper cones", () => {
+    const N = 16;
+    const cityNedToEcef = buildStaticCityMatrices(
+      new Float32Array([0, 0, 0.03, 0]),
+    );
+    const cityCount = 2;
+    const coneLengthMeters = EARTH_RADIUS_METERS * 0.4;
+    const shallowA = 0.25;
+    const steepA = 1.1;
+
+    const rawConeRimEcef = new Float32Array(cityCount * N * 4);
+    const coneAlphaByRay = new Float32Array(cityCount * N);
+    const coneModeIndexByRay = new Uint8Array(cityCount * N);
+    for (let c = 0; c < cityCount; c += 1) {
+      const a = c === 0 ? shallowA : steepA;
+      const mBase = c * 16;
+      for (let i = 0; i < N; i += 1) {
+        const theta = (Math.PI * 2 * i) / N;
+        const ray = c * N + i;
+        coneAlphaByRay[ray] = a;
+        const vx = coneLengthMeters * Math.cos(a) * Math.cos(theta);
+        const vy = coneLengthMeters * Math.cos(a) * Math.sin(theta);
+        const vz = coneLengthMeters * Math.sin(a);
+        rawConeRimEcef[ray * 4 + 0] =
+          cityNedToEcef[mBase + 0] * vx +
+          cityNedToEcef[mBase + 4] * vy +
+          cityNedToEcef[mBase + 8] * vz +
+          cityNedToEcef[mBase + 12];
+        rawConeRimEcef[ray * 4 + 1] =
+          cityNedToEcef[mBase + 1] * vx +
+          cityNedToEcef[mBase + 5] * vy +
+          cityNedToEcef[mBase + 9] * vz +
+          cityNedToEcef[mBase + 13];
+        rawConeRimEcef[ray * 4 + 2] =
+          cityNedToEcef[mBase + 2] * vx +
+          cityNedToEcef[mBase + 6] * vy +
+          cityNedToEcef[mBase + 10] * vz +
+          cityNedToEcef[mBase + 14];
+        rawConeRimEcef[ray * 4 + 3] = 1;
+      }
+    }
+
+    const knnSelectedBySector = new Int32Array([1, 0]);
+    const o7 = computeConeIntersectionsO7({
+      cityCount,
+      cityNedToEcef,
+      rawConeRimEcef,
+      knnSelectedBySector,
+      neighborLimit: 1,
+      kSelectedNeighbor: 1,
+      azimuthSampleCount: N,
+      coneAlphaByRay,
+      ignoreSteeperEngulfed: true,
+    });
+    // City 0 (shallow) must NOT be clipped by City 1 (steeper engulfed)
+    expect(o7.tConesMeters[0]).toBe(Number.POSITIVE_INFINITY);
+
+    const tPaysRadians = new Float32Array(cityCount * 360).fill(
+      Number.POSITIVE_INFINITY,
+    );
+    const geom = computeConeGeometry({
+      cityCount,
+      cityNedToEcef,
+      rawConeRimEcef,
+      coneAlphaByRay,
+      tConesMeters: o7.tConesMeters,
+      tPaysRadians,
+      coneRestrictionMode: "cones-only",
+      azimuthSampleCount: N,
+    });
+    const topo = buildConeTopology({ cityCount, azimuthSampleCount: N });
+
+    const stitched = computeConeSeamStitch({
+      cityCount,
+      azimuthSampleCount: N,
+      cityNedToEcef,
+      rawConeRimEcef,
+      coneAlphaByRay,
+      coneModeIndexByRay,
+      coneFinalEcef: geom.coneFinalEcef,
+      coneUvs: geom.coneUvs,
+      baseIndexBuffer: topo.coneIndexBuffer,
+      knnSelectedBySector,
+      neighborLimit: 1,
+      kSelectedNeighbor: 1,
+      tPaysRadians,
+      coneRestrictionMode: "cones-only",
+      ignoreSteeperEngulfed: true,
+    });
+    // No seam vertices should be inserted for City 0 against engulfed City 1
+    // (City 1 still gets clipped by City 0 at full ring, so no targetId switches on City 0)
+    expect(stitched.vertexCount).toBe(cityCount * (N + 1));
+  });
 });

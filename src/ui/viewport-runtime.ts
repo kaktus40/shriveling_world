@@ -957,56 +957,48 @@ export function createViewportRuntime(
     const dist = (boundingRadius / Math.sin(halfFov)) * 1.15;
 
     if (threeCamera && threeControls) {
-      let dirX = 0;
-      let dirY = 1;
-      let dirZ = 0;
       if (preserveOrientation) {
-        const dx = threeCamera.position.x - threeControls.target.x;
-        const dy = threeCamera.position.y - threeControls.target.y;
-        const dz = threeCamera.position.z - threeControls.target.z;
-        const dLen = Math.hypot(dx, dy, dz);
-        if (dLen > 1e-3) {
-          dirX = dx / dLen;
-          dirY = dy / dLen;
-          dirZ = dz / dLen;
-        }
-      }
-      threeControls.target.set(cx, cy, cz);
-      if (fitDistance) {
-        if (preserveOrientation) {
-          threeCamera.position.set(
-            cx + dirX * dist,
-            cy + dirY * dist,
-            cz + dirZ * dist,
-          );
-        } else if (isProjected) {
-          threeCamera.position.set(cx, cy + dist, cz);
-        } else {
-          const len = Math.hypot(cx, cy, cz) || 1;
-          threeCamera.position.set(
-            cx + (cx / len) * dist,
-            cy + (cy / len) * dist,
-            cz + (cz / len) * dist,
-          );
-        }
-        if (threeNs && threeCamera instanceof threeNs.OrthographicCamera) {
-          const { width, height } = syncCanvasSize();
-          const aspect = width / Math.max(1, height);
-          const halfH = dist * Math.tan(halfFov);
-          const halfW = halfH * aspect;
-          threeCamera.left = -halfW;
-          threeCamera.right = halfW;
-          threeCamera.top = halfH;
-          threeCamera.bottom = -halfH;
-          threeCamera.zoom = 1;
-          threeCamera.updateProjectionMatrix();
+        const deltaX = cx - threeControls.target.x;
+        const deltaY = cy - threeControls.target.y;
+        const deltaZ = cz - threeControls.target.z;
+        threeControls.target.set(cx, cy, cz);
+        threeCamera.position.set(
+          threeCamera.position.x + deltaX,
+          threeCamera.position.y + deltaY,
+          threeCamera.position.z + deltaZ,
+        );
+      } else {
+        threeControls.target.set(cx, cy, cz);
+        if (fitDistance) {
+          if (isProjected) {
+            threeCamera.position.set(cx, cy + dist, cz);
+          } else {
+            const len = Math.hypot(cx, cy, cz) || 1;
+            threeCamera.position.set(
+              cx + (cx / len) * dist,
+              cy + (cy / len) * dist,
+              cz + (cz / len) * dist,
+            );
+          }
+          if (threeNs && threeCamera instanceof threeNs.OrthographicCamera) {
+            const { width, height } = syncCanvasSize();
+            const aspect = width / Math.max(1, height);
+            const halfH = dist * Math.tan(halfFov);
+            const halfW = halfH * aspect;
+            threeCamera.left = -halfW;
+            threeCamera.right = halfW;
+            threeCamera.top = halfH;
+            threeCamera.bottom = -halfH;
+            threeCamera.zoom = 1;
+            threeCamera.updateProjectionMatrix();
+          }
         }
       }
       threeControls.update();
     } else if (babylonCamera && babylonVector3) {
       babylonCamera.setTarget(new babylonVector3(cx, cy, cz));
-      if (fitDistance) {
-        if (!preserveOrientation && isProjected) {
+      if (fitDistance && !preserveOrientation) {
+        if (isProjected) {
           babylonCamera.alpha = -Math.PI / 2;
           babylonCamera.beta = 0.05;
         }
@@ -1568,27 +1560,75 @@ export function createViewportRuntime(
     const projDirty = projKey !== lastProjectionKey;
     const visKey = `${controls.visibility.countries}:${controls.visibility.cones}:${controls.visibility.curves}:${controls.visibility.cities}:${controls.visibility.labels}`;
     const visDirty = visKey !== lastVisibilityKey;
-    const yearIndex = Math.max(
+    const yearFloat = Math.max(
       0,
       Math.min(
         prepared.yearSpan.yearCount - 1,
         controls.year - prepared.yearSpan.firstYear,
       ),
     );
+    const yearIndex = Math.floor(yearFloat);
+    const yearNext = Math.min(prepared.yearSpan.yearCount - 1, yearIndex + 1);
+    const yearFrac = yearFloat - yearIndex;
+    const activeAnnualGlobals =
+      yearFrac > 1e-4 && yearNext > yearIndex
+        ? (() => {
+            const out = new Float32Array(speedTable.annualGlobals);
+            const b0 = yearIndex * 4;
+            const b1 = yearNext * 4;
+            for (let k = 0; k < 4; k += 1) {
+              out[b0 + k] =
+                speedTable.annualGlobals[b0 + k] * (1 - yearFrac) +
+                speedTable.annualGlobals[b1 + k] * yearFrac;
+            }
+            return out;
+          })()
+        : speedTable.annualGlobals;
+    const activeModeAlpha =
+      yearFrac > 1e-4 && yearNext > yearIndex
+        ? (() => {
+            const out = new Float32Array(speedTable.modeAlpha);
+            const r0 = yearIndex * speedTable.modeCount;
+            const r1 = yearNext * speedTable.modeCount;
+            for (let m = 0; m < speedTable.modeCount; m += 1) {
+              const a0 = speedTable.modeAlpha[r0 + m];
+              const a1 = speedTable.modeAlpha[r1 + m];
+              out[r0 + m] =
+                a0 >= 0 && a1 >= 0 ? a0 * (1 - yearFrac) + a1 * yearFrac : a0;
+            }
+            return out;
+          })()
+        : speedTable.modeAlpha;
+    const activeModeSpeedMps =
+      yearFrac > 1e-4 && yearNext > yearIndex
+        ? (() => {
+            const out = new Float32Array(speedTable.modeSpeedMps);
+            const r0 = yearIndex * speedTable.modeCount;
+            const r1 = yearNext * speedTable.modeCount;
+            for (let m = 0; m < speedTable.modeCount; m += 1) {
+              const s0 = speedTable.modeSpeedMps[r0 + m];
+              const s1 = speedTable.modeSpeedMps[r1 + m];
+              out[r0 + m] =
+                s0 >= 0 && s1 >= 0 ? s0 * (1 - yearFrac) + s1 * yearFrac : s0;
+            }
+            return out;
+          })()
+        : speedTable.modeSpeedMps;
 
     const extDirty = controls.countryExtrusion !== cachedCountryExtrusion;
     const modeColorKey = JSON.stringify(controls.modeColors);
+    const modeElevKey = JSON.stringify(controls.modeArcElevations);
     const facetCount = controls.coneFacetCount;
     const coneSlopeMode =
       controls.coneShapeMode === "fastest-terrestrial"
         ? "fastest-terrestrial"
         : "road-only";
-    const conesKey = `${yearIndex}:${controls.coneSectorCount}:${facetCount}:${controls.kSelectedNeighbor}:${controls.coneRestrictionMode}:${coneSlopeMode}:${controls.coneColor}:${controls.anamorphosisPercent}:${activeProfile}:${modeColorKey}`;
+    const conesKey = `${yearFloat.toFixed(2)}:${controls.coneSectorCount}:${facetCount}:${controls.kSelectedNeighbor}:${controls.coneRestrictionMode}:${coneSlopeMode}:${controls.coneColor}:${controls.anamorphosisPercent}:${activeProfile}:${modeColorKey}`;
     const conesDirty = conesKey !== cachedConesKey;
     const modeShapeKey = JSON.stringify(controls.modeCurveShapes);
     const curvePoints =
       controls.curveShape === "broken" ? 3 : controls.curvePointsPerCurve;
-    const curvesKey = `${yearIndex}:${controls.curveShape}:${modeShapeKey}:${curvePoints}:${controls.showTerrestrialArcs}:${controls.arcThickness}:${controls.coneShapeMode}:${controls.corridorProfileMode}:${controls.saddleWidthKm}:${controls.useSaddleTexture}:${controls.saddleColor}:${controls.anamorphosisPercent}:${facetCount}:${modeColorKey}`;
+    const curvesKey = `${yearFloat.toFixed(2)}:${controls.curveShape}:${modeShapeKey}:${modeElevKey}:${curvePoints}:${controls.showTerrestrialArcs}:${controls.arcThickness}:${controls.coneShapeMode}:${controls.corridorProfileMode}:${controls.saddleWidthKm}:${controls.useSaddleTexture}:${controls.saddleColor}:${controls.anamorphosisPercent}:${facetCount}:${modeColorKey}`;
     const curvesDirty = curvesKey !== cachedCurvesKey;
 
     syncCameraMode(controls.cameraMode);
@@ -1665,12 +1705,12 @@ export function createViewportRuntime(
         edgeYearBegins: atlas.terrestrialYearBegin,
         edgeYearEnds: atlas.terrestrialYearEnd,
         modeTerrestrialFlags: prepared.modeTerrestrialFlags,
-        modeAlpha: speedTable.modeAlpha,
-        modeSpeedMps: speedTable.modeSpeedMps,
-        vMaxMps: speedTable.annualGlobals[gBase + 0] ?? 1,
-        roadAlpha: speedTable.annualGlobals[gBase + 2] ?? 0,
+        modeAlpha: activeModeAlpha,
+        modeSpeedMps: activeModeSpeedMps,
+        vMaxMps: activeAnnualGlobals[gBase + 0] ?? 1,
+        roadAlpha: activeAnnualGlobals[gBase + 2] ?? 0,
         modeCount: speedTable.modeCount,
-        year: controls.year,
+        year: Math.floor(controls.year),
         yearIndex,
         anamorphosisPercent: controls.anamorphosisPercent,
       });
@@ -1709,11 +1749,11 @@ export function createViewportRuntime(
         const raw = computeRawCones({
           cityCount,
           cityNedToEcef: activeCityMatrices,
-          annualGlobals: speedTable.annualGlobals,
-          modeAlpha: speedTable.modeAlpha,
+          annualGlobals: activeAnnualGlobals,
+          modeAlpha: activeModeAlpha,
           modeCount: speedTable.modeCount,
           yearIndex,
-          year: controls.year,
+          year: Math.floor(controls.year),
           edgeRangesByCity: atlas.edgeRangesByCity,
           terrestrialModeDenseIndexes: atlas.terrestrialModeDenseIndexes,
           terrestrialYearBegin: atlas.terrestrialYearBegin,
@@ -1832,6 +1872,8 @@ export function createViewportRuntime(
               ),
               tPaysRadians: tPaysInf,
               coneRestrictionMode: controls.coneRestrictionMode,
+              ignoreSteeperEngulfed:
+                controls.coneShapeMode === "fastest-terrestrial",
             })
           : null;
         cachedConesEcef = {
@@ -1943,9 +1985,14 @@ export function createViewportRuntime(
         const needsTerrArcs =
           controls.showTerrestrialArcs || controls.coneShapeMode === "deformed";
         const modeIsSmooth = new Uint8Array(prepared.modeCodes.length);
+        const modeArcAbove = new Uint8Array(prepared.modeCodes.length);
         for (let m = 0; m < prepared.modeCodes.length; m += 1) {
           if (resolveModeCurveShape(prepared, m, controls) === "smooth") {
             modeIsSmooth[m] = 1;
+          }
+          const code = prepared.modeCodes[m];
+          if (controls.modeArcElevations[code] === "above") {
+            modeArcAbove[m] = 1;
           }
         }
         const rawTerrGeom = needsTerrArcs
@@ -1958,12 +2005,13 @@ export function createViewportRuntime(
               edgeYearEnds: prepared.edgeYearEnds,
               modeTerrestrialFlags: prepared.modeTerrestrialFlags,
               roadDenseIndex: prepared.roadDenseIndex,
-              year: controls.year,
+              year: Math.floor(controls.year),
               pointsPerCurve: curvePoints,
-              modeAlpha: speedTable.modeAlpha,
+              modeAlpha: activeModeAlpha,
               modeCount: speedTable.modeCount,
               yearIndex,
               modeIsSmooth,
+              modeArcAbove,
             })
           : {
               activeTerrestrialArcCount: 0,
@@ -2003,14 +2051,33 @@ export function createViewportRuntime(
           }
         }
         if (controls.coneShapeMode === "deformed") {
-          const roadAlpha = speedTable.annualGlobals[yearIndex * 4 + 2] ?? 0;
+          const roadAlpha = activeAnnualGlobals[yearIndex * 4 + 2] ?? 0;
+          const belowIndices: number[] = [];
+          for (let i = 0; i < terrGeom.activeTerrestrialArcCount; i += 1) {
+            const mIdx = terrGeom.terrestrialArcModeDenseIndexes[i] ?? 255;
+            if (modeArcAbove[mIdx] !== 1) belowIndices.push(i);
+          }
+          const saddleCenter = new Float32Array(
+            belowIndices.length * curvePoints * 4,
+          );
+          const saddleModes = new Uint32Array(belowIndices.length);
+          for (let k = 0; k < belowIndices.length; k += 1) {
+            const src = belowIndices[k];
+            saddleModes[k] = terrGeom.terrestrialArcModeDenseIndexes[src];
+            saddleCenter.set(
+              terrGeom.terrestrialArcCenterlineEcef.subarray(
+                src * curvePoints * 4,
+                (src + 1) * curvePoints * 4,
+              ),
+              k * curvePoints * 4,
+            );
+          }
           const corridor = computeTerrestrialCorridorSurface({
-            activeTerrestrialArcCount: terrGeom.activeTerrestrialArcCount,
+            activeTerrestrialArcCount: belowIndices.length,
             pointsPerCurve: curvePoints,
-            terrestrialArcCenterlineEcef: terrGeom.terrestrialArcCenterlineEcef,
-            terrestrialArcModeDenseIndexes:
-              terrGeom.terrestrialArcModeDenseIndexes,
-            cityNedToEcef,
+            terrestrialArcCenterlineEcef: saddleCenter,
+            terrestrialArcModeDenseIndexes: saddleModes,
+            cityNedToEcef: activeCityMatrices,
             cityCount,
             roadAlpha,
             profileMode: controls.corridorProfileMode,

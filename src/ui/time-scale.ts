@@ -12,7 +12,8 @@ export interface TimeSpaceScaleLayout {
 }
 
 const NICE_MINUTES = [
-  5, 10, 15, 30, 60, 120, 180, 300, 600, 1200, 1800, 3000, 6000, 12000, 30000,
+  5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 300, 600, 1200, 1800, 3000, 6000,
+  12000, 30000,
 ] as const;
 
 /** Formats a duration in minutes cleanly as `min` or `h` + `min`. */
@@ -33,21 +34,23 @@ export function formatTimeScaleDuration(minutes: number): string {
 export function computeTimeScaleTicks(
   metersPerPixel: number,
   vMaxKph: number,
+  scaleMultiplier = 1,
 ): TimeSpaceScaleLayout {
   const safeMpp = Math.max(1, metersPerPixel);
   const safeVMaxMps = Math.max(1, vMaxKph / 3.6);
   const minutesPerPixel = safeMpp / safeVMaxMps / 60;
-  const targetMinutes = minutesPerPixel * 140;
+  const mult = Math.max(0.35, Math.min(4, scaleMultiplier));
+  const targetMinutes = minutesPerPixel * 140 * mult;
 
   let chosen = NICE_MINUTES[NICE_MINUTES.length - 1];
   for (const cand of NICE_MINUTES) {
-    if (cand >= targetMinutes * 0.75) {
+    if (cand >= targetMinutes * 0.85) {
       chosen = cand;
       break;
     }
   }
 
-  const widthPx = Math.max(60, Math.min(240, chosen / minutesPerPixel));
+  const widthPx = Math.max(60, Math.min(480, chosen / minutesPerPixel));
   const steps = 4;
   const ticks = Array.from({ length: steps + 1 }, (_, i) => {
     const frac = i / steps;

@@ -14,7 +14,10 @@ import {
   computeTimeScaleTicks,
   formatTimeScaleDuration,
 } from "../../src/ui/time-scale.js";
-import { advanceAnimationYear } from "../../src/ui/year-animation.js";
+import {
+  advanceAnimationYear,
+  advanceAnimationYearFloat,
+} from "../../src/ui/year-animation.js";
 import { createQueryController } from "../../src/workers/query-client.js";
 import { createQueryWorkerHandler } from "../../src/workers/query-worker.js";
 
@@ -290,6 +293,11 @@ describe("REQ-UI-004 extended controls", () => {
     expect(zoomedOut.totalMinutes).toBeGreaterThan(zoomedIn.totalMinutes);
     expect(zoomedOut.ticks.length).toBe(5);
     expect(zoomedOut.ticks[0].label).toBe("0");
+
+    const base = computeTimeScaleTicks(5_000, 400, 1);
+    const extended = computeTimeScaleTicks(5_000, 400, 3);
+    expect(extended.totalMinutes).toBeGreaterThan(base.totalMinutes);
+    expect(extended.widthPx).toBeGreaterThan(base.widthPx);
   });
 
   it("advances temporal animation year within [firstYear, lastYear] and wraps at end", () => {
@@ -308,5 +316,22 @@ describe("REQ-UI-004 extended controls", () => {
     expect(store.state.controls.coneOpacity).toBe(0.55);
     store.updateControls({ coneOpacity: 1.5 });
     expect(store.state.controls.coneOpacity).toBe(1);
+  });
+
+  it("supports fractional year interpolation and per-mode below/above arc elevation", () => {
+    expect(advanceAnimationYearFloat(1950.5, 1950, 1960, 0.25)).toBeCloseTo(
+      1950.75,
+      6,
+    );
+    expect(advanceAnimationYearFloat(1960, 1950, 1960, 0.5)).toBe(1950);
+
+    const store = createUiShellStore({ firstYear: 1950, lastYear: 2020 });
+    store.updateControls({
+      year: 2005.5,
+      modeArcElevations: { 2: "above", 3: "below" },
+    });
+    expect(store.state.controls.year).toBeCloseTo(2005.5, 6);
+    expect(store.state.controls.modeArcElevations[2]).toBe("above");
+    expect(store.state.controls.modeArcElevations[3]).toBe("below");
   });
 });

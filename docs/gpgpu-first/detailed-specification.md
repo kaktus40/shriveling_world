@@ -427,8 +427,8 @@ for each edge e:
   - Transverse normalized coordinate `u_abs = |j| / K ∈ [0, 1]`, lateral half-width `effWidth = min(width, max(25_000, arcSpan * 0.45))` (`2.5x` for `far-cone`).
   - Road cone radius at sample: `r_cone = min(r_arc, R - min(0.9 * R, hypot(s_from_end, latOffset) * tan(roadAlpha)))`.
   - Cross-section profile `evalProfileBlend(u_abs, mode)`: `ogive = u^2`, `smooth = 3u^2 - 2u^3`, `angular = u`, `far-cone = u`.
-  - City-node angular blending: `w_mid = sin(pi * t)`, `f = u_abs + w_mid * (evalProfileBlend(u_abs, mode) - u_abs)`, `r_sample = r_arc - f * (r_arc - r_cone)`.
-  - Underlying cone clamping: `r_sample = max(r_sample, max_c (R - min(0.9 * R, dist_c * tan(roadAlpha))))` so no saddle facet protrudes beneath city cones.
+  - City-node 2-segment alignment: for `P >= 6`, `w_mid = 0` for `s <= 2` and `s >= P - 3` (first 2 and last 2 segments strictly aligned on cone walls), else `w_mid = sin(pi * (s - 2) / (P - 5))`, `f = u_abs + w_mid * (evalProfileBlend(u_abs, mode) - u_abs)`.
+  - Underlying cone clamping: `r_sample = max(r_sample, max_c (R - min(0.9 * R, dist_c * tan(roadAlpha))))` so no saddle facet protrudes beneath city cones. Modes set to `above` (`modeArcAbove == 1`) are excluded from saddle generation.
 - **Pseudocode**:
 ```text
 for each active terrestrial arc a:
@@ -444,7 +444,7 @@ for each active terrestrial arc a:
 #### `time-space-anamorphosis` (REQ-GEN-028) — CPU, `on-demand`
 - **Role & residency**: Computes ETG-preserving spherical MDS city displacements and directional cone slopes (`deformedCityNedToEcef`, `cityDisplacementMeters`, `pinnedMask`, `cityEffectiveAlphaByAzimuth`) when `anamorphosisPercent > 0`.
 - **Formulas**:
-  - `pinnedMask[c] = 1` if any active edge at `c` has `speed >= 0.999 * Vmax(y)`.
+  - `pinnedMask[c] = 1` if any active (`modeAlpha >= 0`) edge at `c` has `speed >= 0.999 * Vmax(y)` (ignored modes with `modeAlpha < 0` are excluded).
   - Target ETG angular distance: `targetTheta = min(0.85 * pi, origTheta * (Vmax / V_m))`.
   - Blend: `u'_c = normalize((1 - lambda) * u_c + lambda * u_mds_c)`, `lambda = anamorphosisPercent / 100` (exact `origMatrices` copied for pinned cities).
   - Directional slope coupling: `cos(alpha'_ij) = clamp((d'_ij / d_ij) * cos(alpha_ij), cos(89.8 deg), 1.0)`.
