@@ -366,15 +366,16 @@ coneVertices[v] = mix(projStart(coneFinalEcef[v]), projEnd(coneFinalEcef[v]), pe
 ```
 
 #### `cone-seam-stitch` (REQ-GEN-026) — CPU -> GPU, `on-demand`
-- **Role & residency**: Post-processes `coneFinalEcef` and `baseIndexBuffer` to eliminate triangular seam holes at triple junctions (where adjacent cone rays `f` and `f+1` switch hit target between different neighbor cones or borders, especially visible at low `coneFacetCount` or in Blender).
-- **Formula & algorithm**: When `evalRayWinner(f).targetId != evalRayWinner(f+1).targetId`, binary-search (14 iterations) the azimuth `theta* ∈ [theta_f, theta_{f+1}]` where the two winning surfaces meet, compute `P*` at `theta*`, append `P*` to `positionsEcef`/`uvs`/`modeIndexByVertex`, and split triangle `(apex, f, f+1)` into `(apex, f, P*)` and `(apex, P*, f+1)`.
+- **Role & residency**: Post-processes `coneFinalEcef` and `baseIndexBuffer` to eliminate triangular seam holes at triple junctions (where adjacent cone rays `f` and `f+1` switch hit target between different neighbor cones or borders, especially visible at low `coneFacetCount` or in Blender), respecting `ignoreSteeperEngulfed` in `fastest-terrestrial` mode.
+- **Formula & algorithm**: When `evalRayWinner(f).targetId != evalRayWinner(f+1).targetId` (excluding raw `-1`), binary-search (10 iterations) the azimuth `theta* ∈ [theta_f, theta_{f+1}]` where the two winning surfaces meet; when both rays hit a border (`targetId == -2`) with a sharp radial jump (`|tEff_f - tEff_next| > 0.005 * R`, `isBorderStep`), insert the midpoint border vertex `P*`; split triangle `(apex, f, f+1)` into `(apex, f, P*)` and `(apex, P*, f+1)`.
 - **Pseudocode**:
 ```text
 copy base vertices and baseIndexBuffer
 for each city c and base sector triangle (apex, f, fNext):
-  wA = evalRayWinner(c, theta_f); wB = evalRayWinner(c, theta_fNext)
-  if wA.targetId != wB.targetId:
-    thetaStar = binarySearchTransition(theta_f, theta_fNext, 14 iters)
+  wA = evalRayWinner(c, theta_f, ignoreSteeperEngulfed); wB = evalRayWinner(c, theta_fNext, ignoreSteeperEngulfed)
+  isBorderStep = (wA.targetId == -2 && wB.targetId == -2 && abs(wA.tEff - wB.tEff) > 0.005 * R)
+  if wA.targetId != -1 and wB.targetId != -1 and (wA.targetId != wB.targetId or isBorderStep):
+    thetaStar = isBorderStep ? 0.5*(theta_f + theta_fNext) : binarySearchTransition(theta_f, theta_fNext, 10 iters)
     P_star = evalSurfacePoint(c, thetaStar)
     idxStar = appendVertex(P_star, uv(P_star), mode(f))
     replace triangle with (apex, f, idxStar) and (apex, idxStar, fNext)
@@ -403,9 +404,9 @@ on search/inspect(query, year, excludedModes):
 ```
 
 #### `terrestrial-arcs` (REQ-GEN-025) — CPU -> GPU, `on-demand`
-- **Role & residency**: Computes deduplicated undirected great-circle centerlines in ECEF for active terrestrial edges faster than `Road` (`Expressway`, `Train`, `HST`) in the selected year, excluding modes marked `ignore`.
+- **Role & residency**: Computes deduplicated undirected great-circle centerlines in ECEF for active terrestrial edges faster than `Road` (`Expressway`, `Train`, `HST`) in the selected year, excluding modes marked `ignore`, and placing each mode either below (`modeArcAbove[m] == 0`, default) or above (`modeArcAbove[m] == 1`) the city plane.
 - **Formulas**:
-  - Midpoint radial depression: `depth = min(0.9 * R, 0.5 * R * theta * tan(alpha(y, m)))`, `r_mid = R - depth` (fallback `R + 4000 m` if `alpha` unavailable).
+  - Midpoint radial offset: `depth = min(0.9 * R, 0.5 * R * theta * tan(alpha(y, m)))`, `r_mid = (modeArcAbove[m] == 1) ? (R + depth) : (R - depth)` (fallback `R + 4000 m` if `alpha` unavailable).
   - Sampled along `pointsPerCurve` points as either V-shaped broken arch (`modeIsSmooth[m] == 0`) or smooth quadratic/cubic arch (`modeIsSmooth[m] == 1`).
 - **Pseudocode**:
 ```text
@@ -418,6 +419,7 @@ for each edge e:
   theta = acos(clamp(dot(u_a, u_b), -1, 1))
   alpha = modeAlpha[yearIndex * modeCount + m]
   depth = (alpha > 0) ? min(0.9 * R, 0.5 * R * theta * tan(alpha)) : -4000
+  midR = modeArcAbove[m] == 1 ? R + depth : R - depth
   emit pointsPerCurve ECEF samples (V-shaped broken or smooth arch) + modeDenseIndex
 ```
 
