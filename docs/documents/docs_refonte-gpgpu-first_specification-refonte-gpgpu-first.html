@@ -347,6 +347,19 @@ Each edge may be rendered as a V-shaped broken arch (<code>smooth == false</code
 <li><code>mix(startProjection(p), endProjection(p), percent/100)</code> is applied consistently to projected outputs.</li>
 </ul>
 <p>The detailed spec defines the supported projection list, parameter schemas, and numerical fallbacks.</p>
+<h3 id="410-time-space-anamorphosis-shriveling-hybrid-" class="tsd-anchor-link">4.10 Time-Space Anamorphosis + Shriveling hybrid (<code>time-space-anamorphosis</code>)<a href="#410-time-space-anamorphosis-shriveling-hybrid-" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>When <code>anamorphosisPercent</code> (<code>0..100%</code>, default <code>0%</code>) is greater than <code>0</code>, <code>time-space-anamorphosis</code> (<code>REQ-GEN-028</code>) couples horizontal MDS displacement with vertical cone slopes while preserving the <strong>Geographical Time-Space (ETG)</strong> invariant (3D segment lengths remain proportional to travel durations):</p>
+<ol>
+<li><strong>Pinning on <code>SMax</code></strong>: any city connected to an active edge at the yearly maximum speed <code>SMax(y)</code> (<code>speed &gt;= 0.999 * Vmax(y)</code>) is <strong>pinned</strong> (<code>0</code> horizontal displacement, pure <code>100%</code> Shriveling). If all cities are connected to <code>SMax</code>, MDS cannot deploy (<code>movedCityCount = 0</code>).</li>
+<li><strong>Spherical MDS on unpinned cities</strong>: unpinned cities undergo damped spherical stress-majorization toward their ETG travel-time distances <code>d*_ij = d_geo(i,j) * (Vmax(y) / V(y,m))</code>, blended by <code>lambda = anamorphosisPercent / 100</code> (<code>u'_i = normalize((1 - lambda) u_i + lambda u^MDS_i)</code>).</li>
+<li><strong>Directional cone slope coupling</strong>: for each active terrestrial link <code>(i -&gt; j)</code> with original distance <code>d_ij</code> and deformed distance <code>d'_ij</code>, the directional slope becomes:
+<ul>
+<li><code>cos(alpha'_ij) = clamp((d'_ij / d_ij) * cos(alpha_ij), cos(89.8 deg), 1.0)</code></li>
+<li><code>alpha'_ij = acos(cos(alpha'_ij))</code>
+so outward MDS displacement (<code>d'_ij &gt; d_ij</code>) lowers the cone slope (<code>alpha'_ij &lt; alpha_ij</code>, tending to <code>0</code> at full ETG anamorphosis), producing directionally deformed cones consistent with ETG.</li>
+</ul>
+</li>
+</ol>
 <h2 id="5-dataset-model-and-validation-rules" class="tsd-anchor-link">5. Dataset model and validation rules<a href="#5-dataset-model-and-validation-rules" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <h3 id="51-operational-dataset-rule" class="tsd-anchor-link">5.1 Operational dataset rule<a href="#51-operational-dataset-rule" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <p>Exactly one dataset is operational at a time. No <code>datasetVersion</code> is required in runtime contracts.</p>
@@ -565,7 +578,7 @@ flowchart TD
 <p>The detailed spec defines complete contracts for all generators. The expected catalog includes (names may be refined, contracts must remain traceable):</p>
 <ul>
 <li>dataset/preparation: CSV analysis, prepared-data normalization, enrichment indexing/query support structures;</li>
-<li>static geo: contour n-vectors, city-contour index, country tessellation, static city basis matrices;</li>
+<li>static geo: contour n-vectors, city-contour index, country tessellation, static city basis matrices, <code>time-space-anamorphosis</code> (<code>REQ-GEN-028</code>, ETG-preserving MDS displacement + directional slope coupling);</li>
 <li>neighborhood: cone-length + KNN/spiral base, KNN topology regrouping;</li>
 <li>annual transport: speed/alpha tables, edge transport atlas/active ranges;</li>
 <li>cones: cone topology, raw cones (<code>road-only</code> base cones), cone intersections (<code>exhaustive</code> and <code>o7</code>), <code>cone-geometry</code> (ECEF + UVs), <code>cone-seam-stitch</code> (<code>REQ-GEN-026</code>, 3D triple-junction seam stitching), <code>cone-projection</code> (projected vertices);</li>
@@ -774,16 +787,17 @@ sequenceDiagram
 <ul>
 <li><strong>Left collapsible icon-rail drawer</strong>: dormant icon column expanding on hover to show labels and opening the corresponding panel on click (<em>General</em> open by default on startup):
 <ul>
-<li><em>General</em>: dataset selection/load, compute profile (<code>webgpu</code> / <code>webgl2</code>), <code>.txt</code> validation report download, Blender-scaled <code>.obj</code> / <code>.glb</code> (<code>1 / 6371000</code>) geometry export.</li>
-<li><em>Cones &amp; Borders</em>: <code>useConeTexture</code>, <code>coneColor</code>, <code>useSaddleTexture</code>, <code>saddleColor</code>, <code>coneShapeMode</code> (<code>road-only</code>, <code>deformed</code>, <code>fastest-terrestrial</code>), <code>corridorProfileMode</code> (<code>ogive</code>, <code>smooth</code>, <code>angular</code>, <code>far-cone</code>), <code>saddleWidthKm</code>, <code>kSelectedNeighbor</code> (default <code>36</code>), <code>coneFacetCount</code> (<code>12..360</code>, default <code>180</code>), <code>coneSectorCount</code> (factors of <code>36</code>, default <code>36</code>), <code>coneRestrictionMode</code> (<code>raw</code>, <code>cones-only</code>, <code>countries-only</code>, <code>countries-and-cones</code>), <code>countryExtrusion</code> (<code>0..90% R</code>), <code>zCoeff</code> (inactive in <code>globe</code> projection), and <em>Navigation &amp; Light</em> (<code>autoFitScreen</code>, <code>lightAmbient</code>, <code>lightIntensity</code>, <code>lightAzimuthDeg</code>, <code>focusCity</code>).</li>
+<li><em>General</em>: dataset selection/load, compute profile (<code>webgpu</code> / <code>webgl2</code>), <code>.txt</code> validation report download, Blender-scaled <code>.obj</code> / <code>.glb</code> (<code>1 / 6371000</code>) geometry export, high-resolution <code>.png</code> export (<code>1x</code> / <code>2x</code> / <code>4x</code>, optional HUD overlays and <code>CC-BY — Software: F. Abdou | Data: A. L'Hostis</code> attribution), and reproducible <code>.json</code> article presets (controls, HUD state, exact camera snapshot).</li>
+<li><em>Cones &amp; Borders</em>: <code>useConeTexture</code>, <code>coneColor</code>, <code>coneOpacity</code> (<code>0.2..1.0</code>, default <code>1.0</code>, automatically discarding cone fragments occluded under active saddles when <code>coneOpacity &lt; 1</code> and <code>coneShapeMode == &quot;deformed&quot;</code>), <code>useSaddleTexture</code>, <code>saddleColor</code>, <code>coneShapeMode</code> (<code>road-only</code>, <code>deformed</code>, <code>fastest-terrestrial</code>), <code>corridorProfileMode</code> (<code>ogive</code>, <code>smooth</code>, <code>angular</code>, <code>far-cone</code>), <code>saddleWidthKm</code>, <code>kSelectedNeighbor</code> (default <code>36</code>), <code>coneFacetCount</code> (<code>12..360</code>, default <code>180</code>), <code>coneSectorCount</code> (factors of <code>36</code>, default <code>36</code>), <code>coneRestrictionMode</code> (<code>raw</code>, <code>cones-only</code>, <code>countries-only</code>, <code>countries-and-cones</code>), <code>countryExtrusion</code> (<code>0..90% R</code>), <code>zCoeff</code> (inactive in <code>globe</code> projection), <code>anamorphosisPercent</code> (<code>0..100%</code>, default <code>0%</code>), and <em>Navigation &amp; Light</em> (<code>autoFitScreen</code>, <code>lightAmbient</code>, <code>lightIntensity</code>, <code>lightAzimuthDeg</code>, <code>focusCity</code>).</li>
 <li><em>Layers &amp; Arcs</em>: <code>SMax</code>, <code>SRoad</code>, bold <strong><code>SpeedRatio: x &lt;ratio&gt;</code></strong>, <code>curvePointsPerCurve</code> (<code>6..64</code>, default <code>24</code>), per-mode <code>modeColors</code> and <code>modeCurveShapes</code> (<code>smooth</code>, <code>broken</code>, <code>ignore</code> with tooltip <code>&quot;ignore this transport mode in the geographical time-space model&quot;</code>), <code>showTerrestrialArcs</code>, <code>arcThickness</code> (<code>1..50</code>, default <code>1</code>, <code>100 m</code> radius step with <code>coneFacetCount / 3</code> cylinder facets and matching endpoint spheres), <code>cameraMode</code> (<code>orthographic</code> default vs <code>perspective</code>), layer visibility (<code>countries</code> default <code>false</code>, <code>cones</code>, <code>curves</code>, <code>cities</code>, <code>labels</code>), and HUD toggles.</li>
-<li><em>Cities</em>: search/filter, city inspection, and explicit camera focus.</li>
+<li><em>Cities</em>: search/filter, city inspection, explicit camera focus, and visual <strong>2D Cross-Section</strong> picker (click two cities directly on the 3D scene to display their cone slopes, intersection depth, and active terrestrial link in a draggable/resizable SVG profile).</li>
 </ul>
 </li>
-<li><strong>Top full-width year bar</strong>: bounded to <code>[firstYear, lastYear]</code> (excluding sentinel year <code>0</code>).</li>
+<li><strong>Top full-width year bar</strong>: bounded to <code>[firstYear, lastYear]</code> (excluding sentinel year <code>0</code>), with Play/Pause temporal animation and selectable playback speed (<code>1x</code>, <code>2x</code>, <code>5x</code> years/s).</li>
 <li><strong>Right transparent vertical projection bar</strong>: <code>0%</code> (top) to <code>100%</code> (bottom) blend between <code>start</code> and <code>end</code> projections, preserving user camera orientation across blend changes (with barycenter orbit target and optional <code>autoFitScreen</code>).</li>
 <li><strong>Floating HUD tools</strong>:
 <ul>
+<li><code>YearBadge</code>: semi-transparent, draggable, proportionally resizable (<code>⤡</code>) floating current-year card for articles and animations;</li>
 <li><code>AngleProtractor</code>: draggable/rotatable protractor displaying <code>alpha</code> and speed ratio;</li>
 <li><code>TimeSpaceScale</code>: zoom-reactive temporal scale (hours/minutes computed from <code>SMax</code>), draggable and proportionally resizable (<code>⤡</code>);</li>
 <li><code>ArcsLegend</code>: semi-transparent draggable legend showing active mode segments, names, and speeds.</li>
@@ -903,7 +917,8 @@ sequenceDiagram
 <li>
 <ul>
 <li><a href="#481-terrestrial-broken-arches-and-saddle-corridor-surfaces"><span>4.8.1 <wbr/>Terrestrial broken arches and <wbr/>Saddle corridor surfaces</span></a></li></ul></li>
-<li><a href="#49-projection-model"><span>4.9 <wbr/>Projection model</span></a></li></ul></li>
+<li><a href="#49-projection-model"><span>4.9 <wbr/>Projection model</span></a></li>
+<li><a href="#410-time-space-anamorphosis-shriveling-hybrid-"><span>4.10 <wbr/>Time-<wbr/>Space <wbr/>Anamorphosis + <wbr/>Shriveling hybrid ()</span></a></li></ul></li>
 <li><a href="#5-dataset-model-and-validation-rules"><span>5. <wbr/>Dataset model and validation rules</span></a></li>
 <li>
 <ul>

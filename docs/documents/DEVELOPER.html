@@ -236,6 +236,14 @@ static site.</li>
 <code>public/datasets/raw/</code> (raw files) and <code>public/datasets/legacy/</code> (zipped blobs
 matching the historical format) plus <code>datasets.json</code>; generated Git output is
 ignored.</p>
+<h2 id="recent-interactive-compute-additions-lots-5a6" class="tsd-anchor-link">Recent interactive &amp; compute additions (Lots 5A–6)<a href="#recent-interactive-compute-additions-lots-5a6" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<ul>
+<li><strong>Temporal animation (<code>src/ui/year-animation.ts</code>, <code>src/ui/YearBadge.vue</code>)</strong>: top-bar Play/Pause (<code>1x</code>/<code>2x</code>/<code>5x</code> years/s) synchronized with a draggable/resizable semi-transparent year badge.</li>
+<li><strong>Publication export &amp; presets (<code>src/ui/png-exporter.ts</code>, <code>src/ui/article-preset.ts</code>)</strong>: <code>1x</code>/<code>2x</code>/<code>4x</code> PNG capture with optional HUD overlays and <code>CC-BY — Software: F. Abdou | Data: A. L'Hostis</code> attribution, plus <code>.json</code> article presets (<code>ArticlePresetV1</code>) storing controls, HUD state, and exact camera snapshot.</li>
+<li><strong>Cone opacity &amp; saddle occlusion masking (<code>src/compute/generators/terrestrial-corridor-surface/generator.ts</code>, projection shaders)</strong>: <code>coneOpacity</code> (<code>0.2..1.0</code>) with <code>a_saddleMask</code> discarding cone fragments occluded beneath active saddles.</li>
+<li><strong>Visual 2D cross-section (<code>src/ui/cross-section.ts</code>, <code>src/ui/CrossSection2D.vue</code>)</strong>: direct 2-city picking on the 3D canvas rendering an interactive SVG vertical profile of cone slopes and active terrestrial links.</li>
+<li><strong>ETG-preserving MDS anamorphosis (<code>src/compute/generators/time-space-anamorphosis/</code>)</strong>: pins <code>SMax</code>-connected cities, displaces unpinned cities via spherical MDS (<code>anamorphosisPercent</code> <code>0..100%</code>), and recomputes directional cone slopes <code>alpha'(i, theta)</code> to preserve 3D ETG segment lengths.</li>
+</ul>
 <h2 id="canonical-docs" class="tsd-anchor-link">Canonical docs<a href="#canonical-docs" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <ul>
 <li><code>docs/refonte-gpgpu-first/specification-refonte-gpgpu-first.md</code></li>
@@ -276,6 +284,7 @@ ignored.</p>
 <li><a href="#data-flow-and-lifecycle"><span>Data flow and lifecycle</span></a></li>
 <li><a href="#tdd-and-coverage-conventions"><span>TDD and coverage conventions</span></a></li>
 <li><a href="#commands"><span>Commands</span></a></li>
+<li><a href="#recent-interactive-compute-additions-lots-5a6"><span>Recent interactive &amp; compute additions (<wbr/>Lots 5<wbr/>A–6)</span></a></li>
 <li><a href="#canonical-docs"><span>Canonical docs</span></a></li></ul></div></details></div>
 <div class="site-menu">
 <nav class="tsd-navigation"><a href="../modules.html">Shriveling World API (TSDoc) - v0.1.0</a>
