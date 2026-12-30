@@ -998,10 +998,17 @@ spiral-collect across 36 sectors (depth 0, 1, ...) -&gt; knnBasePool[i * neighbo
 
 <h4 id="-req-gen-010011--cpu---gpu" class="tsd-anchor-link"><code>speed-alpha-table</code> / <code>edge-transport-atlas</code> (REQ-GEN-010..011) — CPU -&gt; GPU, <code>dataset</code><a href="#-req-gen-010011--cpu---gpu" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4>
 <ul>
-<li><strong>Inputs</strong>: <code>modeTable</code>, <code>speedSeries</code>, <code>yearSpan</code>, <code>networkEdges</code>, <code>cityNedToEcef</code>.</li>
+<li><strong>Role &amp; residency</strong>: <code>speed-alpha-table</code> precomputes yearly mode speeds, <code>Vmax</code>/<code>SMax</code>, <code>SRoad</code>, and <code>alpha</code> angles across <code>[firstYear, lastYear]</code> (supporting <code>excludedModeDenseIndexes</code> when modes are set to <code>ignore</code>). <code>edge-transport-atlas</code> builds compact static terrestrial and non-terrestrial edge tables with precomputed <code>theta</code> and <code>azimuthBits</code>.</li>
+<li><strong>Formulas</strong>:
+<ul>
+<li>Excluded non-road mode <code>m ∈ excludedModeDenseIndexes</code>: <code>modeAlpha[y, m] = -1</code> (inactive sentinel) and excluded from <code>Vmax(y)</code>.</li>
+<li><code>Vmax(y) = max_{m active, m ∉ excluded} V(y, m)</code>; <code>SpeedRatio(y) = Vmax(y) / V(y, road)</code>.</li>
+<li><code>modeAlpha[y, m] = atan(sqrt((Vmax(y) / V(y, m))^2 - 1))</code> when active, else <code>-1.0</code>.</li>
+</ul>
+</li>
 <li><strong>Outputs (CPU &amp; GPU)</strong>:
 <ul>
-<li><code>annualGlobals</code> (<code>vec4&lt;f32&gt;[Y]</code>: <code>Vmax, Vroad, roadAlpha, pad</code>), <code>modeSpeedMps</code> (<code>f32[Y*M]</code>), <code>modeAlpha</code> (<code>f32[Y*M]</code>, <code>&lt; 0</code> when inactive).</li>
+<li><code>annualGlobals</code> (<code>vec4&lt;f32&gt;[Y]</code>: <code>Vmax, Vroad, roadAlpha, pad</code>), <code>modeSpeedMps</code> (<code>f32[Y*M]</code>), <code>modeAlpha</code> (<code>f32[Y*M]</code>, <code>&lt; 0</code> when inactive/ignored).</li>
 <li><code>edgeAtlasStatic</code> (terrestrial bidirectional edges sorted by <code>(origin, dest, mode)</code> + non-terrestrial curve edges with <code>theta</code>, <code>yearsPacked</code>, <code>modeDense</code>), <code>edgeRangesByCity</code> (<code>offset, count</code>).</li>
 </ul>
 </li>
@@ -1009,13 +1016,17 @@ spiral-collect across 36 sectors (depth 0, 1, ...) -&gt; knnBasePool[i * neighbo
 </ul>
 <pre><code class="text">for each year y in yearSpan:
   interpolate/extrapolate mode speeds (linear between points, hold before first, linear extrap after last)
-  clamp active terrestrial modes &lt; Vroad to Vroad (+ diagnostic); compute Vmax(y)
-  modeAlpha[y, m] = active ? atan(sqrt((Vmax/V)^2 - 1)) : -1.0
+  clamp active terrestrial modes &lt; Vroad to Vroad (+ diagnostic)
+  Vmax = max over active modes NOT in excludedModeDenseIndexes
+  for each mode m:
+    if (m != road and m in excludedModeDenseIndexes) or inactive: modeAlpha[y, m] = -1.0
+    else: modeAlpha[y, m] = atan(sqrt((Vmax / V[y, m])^2 - 1))
 split networkEdges: terrestrial -&gt; emit (o-&gt;d, d-&gt;o) with pairMetrics(o,d) sorted by origin; non-terrestrial -&gt; curve atlas
 </code><button type="button">Copy</button></pre>
 
 <h4 id="req-gen-012-gpu--fixed-" class="tsd-anchor-link"><code>border-raycast-tpays</code> (REQ-GEN-012) — GPU, <code>dataset</code> (fixed <code>N = 360</code>)<a href="#req-gen-012-gpu--fixed-" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4>
 <ul>
+<li><strong>Role &amp; residency</strong>: Precomputes great-circle ray distances from each city to its containing country contour at <code>N = 360</code> (1° steps) once per dataset; downstream consumers sample it continuously via <code>sampleTpaysContinuous</code> (linear interpolation with <code>0°/360°</code> wrap-around).</li>
 <li><strong>Inputs (GPU)</strong>: <code>cityNedToEcef</code>, <code>cityContourIndex</code>, <code>contourPoints</code>, <code>contourMeta</code>.</li>
 <li><strong>Outputs (GPU)</strong>: <code>tPaysRadians</code> (<code>f32[C * 360]</code>, <code>+Infinity</code> if no forward hit).</li>
 <li><strong>Pseudocode</strong>:</li>
@@ -1035,48 +1046,127 @@ tPaysRadians[c * 360 + d] = minAngle
 
 <h4 id="-req-gen-013016" class="tsd-anchor-link"><code>cone-topology</code> / <code>raw-cones</code> / <code>cone-intersections-*</code> (REQ-GEN-013..016)<a href="#-req-gen-013016" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4>
 <ul>
-<li><code>cone-topology</code> (CPU -&gt; GPU, <code>topology</code>): generates shared <code>coneIndexBuffer</code> (<code>C * N * 3</code> <code>u32</code>) and <code>coneBaseUv</code>.</li>
-<li><code>raw-cones</code> (GPU, <code>on-demand</code>):</li>
+<li><strong><code>cone-topology</code> (CPU -&gt; GPU, <code>topology</code>)</strong>: builds shared <code>coneIndexBuffer</code> (<code>C * N * 3</code> <code>u32</code>) and <code>coneBaseUv</code> for <code>N = coneFacetCount</code> (<code>12..360</code>).</li>
+<li><strong><code>raw-cones</code> (GPU, <code>on-demand</code>)</strong>: evaluates per-ray slope <code>alpha</code> according to <code>coneShapeMode</code>:
+<ul>
+<li><code>road-only</code> / <code>deformed</code>: uniform <code>roadAlpha(y)</code> on all rays (<code>coneModeIndexByRay = roadDenseIndex</code>);</li>
+<li><code>fastest-terrestrial</code>: uniform <code>min_{e active terrestrial at city c} modeAlpha[y, mode(e)]</code> (fallback <code>roadAlpha</code>);</li>
+<li>directional mode (when azimuthal interpolation is active): smoothstep between circular inf/sup active terrestrial edges clamped by <code>attenuation</code>.</li>
 </ul>
-<pre><code class="text">// 1 thread per ray (c, i in 0..N-1); no separate annual filter pass
+</li>
+</ul>
+<pre><code class="text">// 1 thread per ray (c, i in 0..N-1)
 theta_i = f32(2*pi*i / N)
-scan edgeAtlasStatic[edgeRangesByCity[c]] where eYearBegin &lt;= year &lt;= eYearEnd and modeAlpha[year, mode] &gt;= 0:
-  track circular inf (max az &lt;= theta_i) and sup (min az &gt; theta_i) with min(alpha) on az tie
-  clamp side &gt; attenuation to roadAlpha; alpha = alpha_inf + smoothstep(tau)*(alpha_sup - alpha_inf)
+alpha = resolveAlphaByConeShapeMode(c, theta_i, year, edgeAtlasStatic, modeAlpha, roadAlpha, attenuation)
 v_ned = L * [cos(alpha)*cos(theta_i), cos(alpha)*sin(theta_i), sin(alpha)]
 rawConeRimEcef[ray] = M_c * vec4(v_ned, 1.0); coneAlphaByRay[ray] = alpha
 </code><button type="button">Copy</button></pre>
 
 <ul>
-<li><code>cone-intersections-exhaustive</code> / <code>cone-intersections-o7</code> (GPU, <code>on-demand</code>): Möller–Trumbore against <code>kSelectedNeighbor</code> neighbors from <code>knnSelectedBySector</code>; O7 intersects the ray with the neighbor's horizontal bounding disk (<code>r_2d &lt;= L</code>) to obtain <code>[tEnter, tExit]</code> and tests only the <code>cross2d</code>-oriented azimuth arc <code>[fA, fB]</code> (±1 face) -&gt; <code>tConesMeters[ray]</code>.</li>
+<li><strong><code>cone-intersections-exhaustive</code> / <code>cone-intersections-o7</code> (GPU, <code>on-demand</code>)</strong>: Möller–Trumbore against <code>kSelectedNeighbor</code> neighbors (<code>default 36</code>) from <code>knnSelectedBySector</code>. O7 intersects the ray with the neighbor's horizontal bounding disk (<code>r_2d &lt;= L</code>) to obtain <code>[tEnter, tExit]</code> and tests only the <code>cross2d</code>-oriented azimuth arc <code>[fA, fB]</code> (±1 face). When <code>ignoreSteeperEngulfed</code> is enabled (<code>fastest-terrestrial</code>), a ray skips clipping against neighbor <code>nb</code> if <code>nb</code> is steeper (<code>alpha_nb &gt; alpha_ray + 1e-4</code>) and <code>nb</code>'s apex lies inside/below the ray's cone (<code>dot(u_c, u_nb) * cos(alpha_ray) ...</code> / geometric engulfment test) -&gt; <code>tConesMeters[ray]</code>.</li>
 </ul>
 <h4 id="-req-gen-017--gpu" class="tsd-anchor-link"><code>cone-geometry</code> &amp; <code>cone-projection</code> (REQ-GEN-017) — GPU, <code>on-demand</code><a href="#-req-gen-017--gpu" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4>
 <ul>
-<li><code>cone-geometry</code>:</li>
+<li><strong>Role &amp; residency</strong>: <code>cone-geometry</code> applies <code>coneRestrictionMode</code> (<code>raw</code>, <code>cones-only</code>, <code>countries-only</code>, <code>countries-and-cones</code>) in ECEF using <code>sampleTpaysContinuous</code>; <code>cone-projection</code> projects final ECEF positions to the blended 3D projection (<code>mix(projStart, projEnd, percent/100)</code>), keeping <code>zCoeff</code> inactive in <code>globe</code> projection.</li>
 </ul>
-<pre><code class="text">tPays = tPaysRadians[c * 360 + i * (360 / N)]
+<pre><code class="text">// cone-geometry
+tPays = sampleTpaysContinuous(tPaysRadians, c, theta_i)
 VI = (tPays &lt; pi/2 + alpha) ? R * sin(tPays) / cos(tPays - alpha) : +Infinity
 t_eff = selectByRestrictionMode(t_raw, tConesMeters[ray], VI)
 coneFinalEcef[ray] = summit_c + normalize(rawRim - summit_c) * t_eff
 coneUvs[ray] = ecefToEquirectangularUv(coneFinalEcef[ray])
+// cone-projection
+coneVertices[v] = mix(projStart(coneFinalEcef[v]), projEnd(coneFinalEcef[v]), percent/100)
 </code><button type="button">Copy</button></pre>
 
+<h4 id="req-gen-026-cpu---gpu" class="tsd-anchor-link"><code>cone-seam-stitch</code> (REQ-GEN-026) — CPU -&gt; GPU, <code>on-demand</code><a href="#req-gen-026-cpu---gpu" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4>
 <ul>
-<li><code>cone-projection</code>: projects <code>coneFinalEcef</code> (plus apexes) via <code>mix(projStart(p), projEnd(p), percent/100)</code> -&gt; <code>coneVertices</code> (bound directly to Babylon/Three).</li>
+<li><strong>Role &amp; residency</strong>: Post-processes <code>coneFinalEcef</code> and <code>baseIndexBuffer</code> to eliminate triangular seam holes at triple junctions (where adjacent cone rays <code>f</code> and <code>f+1</code> switch hit target between different neighbor cones or borders, especially visible at low <code>coneFacetCount</code> or in Blender).</li>
+<li><strong>Formula &amp; algorithm</strong>: When <code>evalRayWinner(f).targetId != evalRayWinner(f+1).targetId</code>, binary-search (14 iterations) the azimuth <code>theta* ∈ [theta_f, theta_{f+1}]</code> where the two winning surfaces meet, compute <code>P*</code> at <code>theta*</code>, append <code>P*</code> to <code>positionsEcef</code>/<code>uvs</code>/<code>modeIndexByVertex</code>, and split triangle <code>(apex, f, f+1)</code> into <code>(apex, f, P*)</code> and <code>(apex, P*, f+1)</code>.</li>
+<li><strong>Pseudocode</strong>:</li>
 </ul>
+<pre><code class="text">copy base vertices and baseIndexBuffer
+for each city c and base sector triangle (apex, f, fNext):
+  wA = evalRayWinner(c, theta_f); wB = evalRayWinner(c, theta_fNext)
+  if wA.targetId != wB.targetId:
+    thetaStar = binarySearchTransition(theta_f, theta_fNext, 14 iters)
+    P_star = evalSurfacePoint(c, thetaStar)
+    idxStar = appendVertex(P_star, uv(P_star), mode(f))
+    replace triangle with (apex, f, idxStar) and (apex, idxStar, fNext)
+</code><button type="button">Copy</button></pre>
+
 <h4 id="-req-gen-018021" class="tsd-anchor-link"><code>curve-base-controls</code> / <code>curve-height-precompute</code> / <code>curve-topology</code> / <code>curve-geometry</code> &amp; <code>curve-projection</code> (REQ-GEN-018..021)<a href="#-req-gen-018021" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4>
 <ul>
 <li><code>curve-base-controls</code> (CPU -&gt; GPU, <code>dataset</code>): <code>P0_hat = normalize(A + (B-A)*0.25)</code>, <code>Q0_hat = normalize(A + (B-A)*0.75)</code>.</li>
 <li><code>curve-height-precompute</code> (GPU, <code>dataset</code>): for each <code>(edge, year)</code>: if inactive <code>h = -1</code>; else <code>Vmodel</code> (2000 km rule), <code>speedRatio = Vmax*theta/(2*Vmodel)</code>, if <code>speedRatio &lt;= 1</code> then <code>h = 0</code>, else 50-iter secant (<code>tol = 10 m</code>) with 5-pt Gauss-Legendre <code>bezierArcLength</code> -&gt; <code>curveHeightByEdgeYear[edge * Y + year]</code>.</li>
-<li><code>curve-topology</code> (CPU -&gt; GPU, <code>topology</code>): builds <code>curveIndexBuffer</code>, <code>curveUv</code>, and <code>bernsteinWeights</code> per sample.</li>
+<li><code>curve-topology</code> (CPU -&gt; GPU, <code>topology</code>): builds <code>curveIndexBuffer</code>, <code>curveUv</code>, and <code>bernsteinWeights</code> per sample (<code>curvePointsPerCurve</code> in <code>6..64</code>, default <code>24</code>).</li>
 <li><code>curve-geometry</code> (GPU, <code>on-demand</code>): compacts active curves for <code>year</code>, reads <code>h</code>, builds <code>P = P0_hat*(R+h)</code>, <code>Q = Q0_hat*(R+h)</code>, evaluates <code>B(t)</code> with precomputed Bernstein weights -&gt; <code>curveCenterlineEcef</code> + <code>activeCurveCount</code>.</li>
-<li><code>curve-projection</code> (GPU, <code>on-demand</code>): emits polyline (with line width as in <code>master</code>), 2-vertex ribbon, or extruded tube (<code>radialSegments</code>, <code>tubeRadius</code>) from <code>curveCenterlineEcef</code> and applies <code>mix(projStart, projEnd, percent/100)</code> -&gt; <code>curveVertices</code>.</li>
+<li><code>curve-projection</code> (GPU, <code>on-demand</code>): emits polyline (line width), 2-vertex ribbon, or solid extruded tube (<code>tubeRadius = arcThickness * 100 m</code> for <code>arcThickness</code> in <code>1..50</code>, <code>radialSegments = max(6, round(coneFacetCount / 3))</code>, plus endpoint spheres with matching <code>slices = radialSegments</code> and <code>stacks = max(4, round(slices / 2))</code>) and applies <code>mix(projStart, projEnd, percent/100)</code> -&gt; <code>curveVertices</code>.</li>
 </ul>
 <h4 id="-req-gen-022--gpu" class="tsd-anchor-link"><code>country-extrusion</code> &amp; <code>country-projection</code> (REQ-GEN-022) — GPU, <code>on-demand</code><a href="#-req-gen-022--gpu" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4>
 <ul>
-<li><code>country-extrusion</code>: applies <code>extrusion</code> height to top vertices (<code>isExtruded == 1</code>) -&gt; <code>countryExtrudedLonLat</code>.</li>
+<li><code>country-extrusion</code>: applies <code>extrusion</code> height (<code>0..90%</code> of <code>R</code>) to bottom/extruded vertices -&gt; <code>countryExtrudedLonLat</code>.</li>
 <li><code>country-projection</code>: applies <code>mix(projStart, projEnd, percent/100)</code> -&gt; <code>countryVertices</code>.</li>
 </ul>
+<h4 id="req-gen-023-cpu-worker" class="tsd-anchor-link"><code>query-index-runtime</code> (REQ-GEN-023) — CPU Worker, <code>runtime</code><a href="#req-gen-023-cpu-worker" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4>
+<ul>
+<li><strong>Role &amp; residency</strong>: Runs in a dedicated query worker (<code>250 ms</code> debounce, latest-wins) over compact prepared SoA tables and enrichment CSR arrays (<code>enrichmentIndex</code>) to answer city search, typed filtering, and per-city annual inspection (<code>city.transportNet(year)</code>, <code>SMax</code>, <code>SRoad</code>, <code>SpeedRatio</code>) without touching renderer state.</li>
+<li><strong>Pseudocode</strong>:</li>
+</ul>
+<pre><code class="text">on search/inspect(query, year, excludedModes):
+  filter cities by text/attributes over preparedData + enrichmentIndex
+  compute active edges for year from edgeAtlasStatic[edgeRangesByCity[c]]
+  resolve SMax, SRoad, SpeedRatio excluding ignored modes
+  return compact read-only InspectionView (discard if superseded by newer requestId)
+</code><button type="button">Copy</button></pre>
+
+<h4 id="req-gen-025-cpu---gpu" class="tsd-anchor-link"><code>terrestrial-arcs</code> (REQ-GEN-025) — CPU -&gt; GPU, <code>on-demand</code><a href="#req-gen-025-cpu---gpu" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4>
+<ul>
+<li><strong>Role &amp; residency</strong>: Computes deduplicated undirected great-circle centerlines in ECEF for active terrestrial edges faster than <code>Road</code> (<code>Expressway</code>, <code>Train</code>, <code>HST</code>) in the selected year, excluding modes marked <code>ignore</code>.</li>
+<li><strong>Formulas</strong>:
+<ul>
+<li>Midpoint radial depression: <code>depth = min(0.9 * R, 0.5 * R * theta * tan(alpha(y, m)))</code>, <code>r_mid = R - depth</code> (fallback <code>R + 4000 m</code> if <code>alpha</code> unavailable).</li>
+<li>Sampled along <code>pointsPerCurve</code> points as either V-shaped broken arch (<code>modeIsSmooth[m] == 0</code>) or smooth quadratic/cubic arch (<code>modeIsSmooth[m] == 1</code>).</li>
+</ul>
+</li>
+<li><strong>Pseudocode</strong>:</li>
+</ul>
+<pre><code class="text">seen = Set()
+for each edge e:
+  m = edgeModeDenseIndexes[e]
+  if m == roadDenseIndex or modeTerrestrialFlags[m] != 1 or inactive(e, year): continue
+  key = `${min(o, d)}:${max(o, d)}:${m}`
+  if key in seen: continue; seen.add(key)
+  theta = acos(clamp(dot(u_a, u_b), -1, 1))
+  alpha = modeAlpha[yearIndex * modeCount + m]
+  depth = (alpha &gt; 0) ? min(0.9 * R, 0.5 * R * theta * tan(alpha)) : -4000
+  emit pointsPerCurve ECEF samples (V-shaped broken or smooth arch) + modeDenseIndex
+</code><button type="button">Copy</button></pre>
+
+<h4 id="req-gen-027-cpu---gpu" class="tsd-anchor-link"><code>terrestrial-corridor-surface</code> (REQ-GEN-027) — CPU -&gt; GPU, <code>on-demand</code><a href="#req-gen-027-cpu---gpu" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4>
+<ul>
+<li><strong>Role &amp; residency</strong>: Builds volumetric saddle corridor meshes descending from each active terrestrial arc (<code>terrestrial-arcs</code>) down onto the underlying <code>road-only</code> cones (<code>coneShapeMode == &quot;deformed&quot;</code>), preserving per-mode colors on the saddle without diluting base cone textures/colors.</li>
+<li><strong>Formulas</strong>:
+<ul>
+<li>Transverse normalized coordinate <code>u_abs = |j| / K ∈ [0, 1]</code>, lateral half-width <code>effWidth = min(width, max(25_000, arcSpan * 0.45))</code> (<code>2.5x</code> for <code>far-cone</code>).</li>
+<li>Road cone radius at sample: <code>r_cone = min(r_arc, R - min(0.9 * R, hypot(s_from_end, latOffset) * tan(roadAlpha)))</code>.</li>
+<li>Cross-section profile <code>evalProfileBlend(u_abs, mode)</code>: <code>ogive = u^2</code>, <code>smooth = 3u^2 - 2u^3</code>, <code>angular = u</code>, <code>far-cone = u</code>.</li>
+<li>City-node angular blending: <code>w_mid = sin(pi * t)</code>, <code>f = u_abs + w_mid * (evalProfileBlend(u_abs, mode) - u_abs)</code>, <code>r_sample = r_arc - f * (r_arc - r_cone)</code>.</li>
+<li>Underlying cone clamping: <code>r_sample = max(r_sample, max_c (R - min(0.9 * R, dist_c * tan(roadAlpha))))</code> so no saddle facet protrudes beneath city cones.</li>
+</ul>
+</li>
+<li><strong>Pseudocode</strong>:</li>
+</ul>
+<pre><code class="text">for each active terrestrial arc a:
+  for s in 0..P-1 (t = s / (P - 1)):
+    compute local tangent T and lateral binormal S = normalize(cross(T, u_arc))
+    for j in -K..K (u_abs = |j|/K):
+      r_cone = min(r_arc, R - min(0.9*R, hypot(sFromEnd, j/K * effWidth) * tan(roadAlpha)))
+      f = u_abs + sin(pi * t) * (evalProfileBlend(u_abs, profileMode) - u_abs)
+      r_sample = clampAboveCityCones(r_arc - f * (r_arc - r_cone), cityDirs, roadAlpha)
+      emit ECEF position, equirectangular UV, and modeIndexByVertex
+</code><button type="button">Copy</button></pre>
+
 <h2 id="11-diagrams" class="tsd-anchor-link">11. Diagrams<a href="#11-diagrams" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <h3 id="111-use-cases" class="tsd-anchor-link">11.1 Use cases<a href="#111-use-cases" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="mermaid-block"><div class="mermaid dark">%%{init:{"theme":"dark"}}%%
@@ -1497,6 +1587,37 @@ stateDiagram-v2
   Error --&gt; LoadingDataset: loadDataset retry
   Ready --&gt; Disposed: dispose
   Error --&gt; Disposed: dispose</code></pre></div>
+<h3 id="115-terrestrial-arcs-saddles-and-seam-stitching-dataflow" class="tsd-anchor-link">11.5 Terrestrial arcs, saddles, and seam-stitching dataflow<a href="#115-terrestrial-arcs-saddles-and-seam-stitching-dataflow" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<div class="mermaid-block"><div class="mermaid dark">%%{init:{"theme":"dark"}}%%
+flowchart LR
+  EA[&quot;edge-transport-atlas&quot;] --&gt; TA[&quot;terrestrial-arcs\nREQ-GEN-025&quot;]
+  SA[&quot;speed-alpha-table\nwith ignore exclusions&quot;] --&gt; TA
+  SA --&gt; RC[&quot;raw-cones\nconeShapeMode&quot;]
+  TA --&gt; TCS[&quot;terrestrial-corridor-surface\nREQ-GEN-027\n4 profiles + cone clamp&quot;]
+  RC --&gt; CI[&quot;cone-intersections-o7\nignoreSteeperEngulfed&quot;]
+  CI --&gt; CG[&quot;cone-geometry\ncontinuous tPays&quot;]
+  CG --&gt; CSS[&quot;cone-seam-stitch\nREQ-GEN-026\n3D triple-junctions&quot;]
+  CSS --&gt; OUT[&quot;SceneAdapter\nBabylon / Three&quot;]
+  TCS --&gt; OUT</div><div class="mermaid light">%%{init:{"theme":"default"}}%%
+flowchart LR
+  EA[&quot;edge-transport-atlas&quot;] --&gt; TA[&quot;terrestrial-arcs\nREQ-GEN-025&quot;]
+  SA[&quot;speed-alpha-table\nwith ignore exclusions&quot;] --&gt; TA
+  SA --&gt; RC[&quot;raw-cones\nconeShapeMode&quot;]
+  TA --&gt; TCS[&quot;terrestrial-corridor-surface\nREQ-GEN-027\n4 profiles + cone clamp&quot;]
+  RC --&gt; CI[&quot;cone-intersections-o7\nignoreSteeperEngulfed&quot;]
+  CI --&gt; CG[&quot;cone-geometry\ncontinuous tPays&quot;]
+  CG --&gt; CSS[&quot;cone-seam-stitch\nREQ-GEN-026\n3D triple-junctions&quot;]
+  CSS --&gt; OUT[&quot;SceneAdapter\nBabylon / Three&quot;]
+  TCS --&gt; OUT</div><pre><code class="language-mermaid">flowchart LR
+  EA[&quot;edge-transport-atlas&quot;] --&gt; TA[&quot;terrestrial-arcs\nREQ-GEN-025&quot;]
+  SA[&quot;speed-alpha-table\nwith ignore exclusions&quot;] --&gt; TA
+  SA --&gt; RC[&quot;raw-cones\nconeShapeMode&quot;]
+  TA --&gt; TCS[&quot;terrestrial-corridor-surface\nREQ-GEN-027\n4 profiles + cone clamp&quot;]
+  RC --&gt; CI[&quot;cone-intersections-o7\nignoreSteeperEngulfed&quot;]
+  CI --&gt; CG[&quot;cone-geometry\ncontinuous tPays&quot;]
+  CG --&gt; CSS[&quot;cone-seam-stitch\nREQ-GEN-026\n3D triple-junctions&quot;]
+  CSS --&gt; OUT[&quot;SceneAdapter\nBabylon / Three&quot;]
+  TCS --&gt; OUT</code></pre></div>
 <h2 id="12-acceptance-criteria-global" class="tsd-anchor-link">12. Acceptance criteria (global)<a href="#12-acceptance-criteria-global" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <ul>
 <li>A1: No scientific logic in Vue/renderer adapters.</li>
@@ -1654,8 +1775,12 @@ stateDiagram-v2
 <li><a href="#req-gen-012-gpu--fixed-"><span> (<wbr/>REQ-<wbr/>GEN-<wbr/>012) — <wbr/>GPU,  (fixed )</span></a></li>
 <li><a href="#-req-gen-013016"><span> /  /  (<wbr/>REQ-<wbr/>GEN-<wbr/>013..016)</span></a></li>
 <li><a href="#-req-gen-017--gpu"><span> &amp;  (<wbr/>REQ-<wbr/>GEN-<wbr/>017) — <wbr/>GPU, </span></a></li>
+<li><a href="#req-gen-026-cpu---gpu"><span> (<wbr/>REQ-<wbr/>GEN-<wbr/>026) — <wbr/>CPU -<wbr/>&gt; <wbr/>GPU, </span></a></li>
 <li><a href="#-req-gen-018021"><span> /  /  /  &amp;  (<wbr/>REQ-<wbr/>GEN-<wbr/>018..021)</span></a></li>
-<li><a href="#-req-gen-022--gpu"><span> &amp;  (<wbr/>REQ-<wbr/>GEN-<wbr/>022) — <wbr/>GPU, </span></a></li></ul></li></ul></li>
+<li><a href="#-req-gen-022--gpu"><span> &amp;  (<wbr/>REQ-<wbr/>GEN-<wbr/>022) — <wbr/>GPU, </span></a></li>
+<li><a href="#req-gen-023-cpu-worker"><span> (<wbr/>REQ-<wbr/>GEN-<wbr/>023) — <wbr/>CPU <wbr/>Worker, </span></a></li>
+<li><a href="#req-gen-025-cpu---gpu"><span> (<wbr/>REQ-<wbr/>GEN-<wbr/>025) — <wbr/>CPU -<wbr/>&gt; <wbr/>GPU, </span></a></li>
+<li><a href="#req-gen-027-cpu---gpu"><span> (<wbr/>REQ-<wbr/>GEN-<wbr/>027) — <wbr/>CPU -<wbr/>&gt; <wbr/>GPU, </span></a></li></ul></li></ul></li>
 <li><a href="#11-diagrams"><span>11. <wbr/>Diagrams</span></a></li>
 <li>
 <ul>
@@ -1663,7 +1788,8 @@ stateDiagram-v2
 <li><a href="#112-class-diagram-high-level"><span>11.2 <wbr/>Class diagram (high-<wbr/>level)</span></a></li>
 <li><a href="#113-sequence-diagram-creation-dataset-load-and-split-geometryprojection-replay"><span>11.3 <wbr/>Sequence diagram (creation, dataset load, and split geometry/projection replay)</span></a></li>
 <li><a href="#113-activity-diagram-dataset-load-replay"><span>11.3 <wbr/>Activity diagram (dataset load / replay)</span></a></li>
-<li><a href="#114-state-diagram-sessionruntime"><span>11.4 <wbr/>State diagram (session/runtime)</span></a></li></ul></li>
+<li><a href="#114-state-diagram-sessionruntime"><span>11.4 <wbr/>State diagram (session/runtime)</span></a></li>
+<li><a href="#115-terrestrial-arcs-saddles-and-seam-stitching-dataflow"><span>11.5 <wbr/>Terrestrial arcs, saddles, and seam-<wbr/>stitching dataflow</span></a></li></ul></li>
 <li><a href="#12-acceptance-criteria-global"><span>12. <wbr/>Acceptance criteria (global)</span></a></li>
 <li><a href="#13-traceability-matrix-requirements-tests---lots"><span>13. <wbr/>Traceability matrix (requirements -<wbr/>&gt; tests -<wbr/>&gt; lots)</span></a></li></ul></div></details></div>
 <div class="site-menu">

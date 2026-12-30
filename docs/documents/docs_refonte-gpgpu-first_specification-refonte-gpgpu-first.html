@@ -190,16 +190,18 @@ body.dark, :root[data-theme="dark"] {
 <p>For a year <code>y</code> and transport mode <code>m</code>:</p>
 <ul>
 <li>Mode speed is a yearly value after dataset preparation/equation (missing-year interpolation/extrapolation as defined in section 5.4).</li>
-<li><code>Vmax(y)</code> is the maximum modeled speed over active modes in year <code>y</code>.</li>
-<li><code>Road</code> is the terrestrial reference mode. Terrestrial modes are clamped to road speed rules as required by the model diagnostics/normalization rules.</li>
-<li>Alpha (slope parameter) for a mode:
+<li><strong>Mode exclusion (<code>ignore</code>)</strong>: modes selected as <code>ignore</code> (<code>excludedModeDenseIndexes</code>) are excluded from the time-space model for that configuration; non-road ignored modes are assigned <code>modeAlpha = -1</code> (inactive sentinel) and do not contribute to <code>Vmax(y)</code> (<code>SMax</code>). Thus, ignoring <code>Air</code> promotes the fastest remaining active mode (e.g., <code>HST</code>) to <code>SMax(y)</code>.</li>
+<li><code>Vmax(y)</code> (<code>SMax(y)</code>) is the maximum modeled speed over active, non-ignored modes in year <code>y</code>.</li>
+<li><code>Road</code> (<code>SRoad(y)</code>) is the terrestrial reference mode. Active terrestrial modes slower than <code>Road</code> are clamped to <code>SRoad(y)</code> (with diagnostic counts).</li>
+<li><code>SpeedRatio(y) = SMax(y) / SRoad(y)</code> (displayed in bold as <code>SpeedRatio: x &lt;ratio&gt;</code> under <code>Layers &amp; Arcs</code>).</li>
+<li>Alpha (slope parameter) for an active mode:
 <ul>
 <li><code>alpha(y,m) = atan(sqrt((Vmax(y) / V(y,m))^2 - 1))</code> when <code>V(y,m) &gt; 0</code> and <code>V(y,m) &lt;= Vmax(y)</code>.</li>
 </ul>
 </li>
-<li><code>roadAlpha(y)</code> is the alpha of the road/reference mode for year <code>y</code>.</li>
+<li><code>roadAlpha(y)</code> is the alpha of the road/reference mode for year <code>y</code> (fallback <code>pi / 2</code> when inactive).</li>
 </ul>
-<p>Inactive modes for a year are represented by a documented sentinel (negative value) in prepared annual tables.</p>
+<p>Inactive or ignored modes for a year are represented by a negative sentinel (<code>-1</code>) in prepared annual tables.</p>
 <p>Edge activity rule: an edge is active in year <code>y</code> when <code>eYearBegin &lt;= y &lt;= eYearEnd</code> (with <code>eYearEnd = dataset lastYear</code> when source end is empty).</p>
 <p>For terrestrial link selection toward a cone azimuth, the selected alpha is the minimum alpha among active matching candidates (fastest effective mode), with deterministic tie-break rules.</p>
 <h3 id="46-cone-model" class="tsd-anchor-link">4.6 Cone model<a href="#46-cone-model" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
@@ -213,16 +215,48 @@ body.dark, :root[data-theme="dark"] {
 <li>Rim point in ECEF: <code>rim = M_city * (v_ned, 1)</code> where <code>M_city</code> is the city NED-&gt;ECEF matrix.</li>
 </ul>
 <p><code>smoothstep</code> is used for azimuthal interpolation between selected link alphas (same mathematical behavior as historical model), with a documented epsilon policy.</p>
-<h4 id="461-cone-cone-intersections" class="tsd-anchor-link">4.6.1 Cone-cone intersections<a href="#461-cone-cone-intersections" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4>
+<p>Three <code>coneShapeMode</code> variants control how city cones are shaped:</p>
+<ul>
+<li><code>road-only</code> (default): every city cone uses uniform <code>roadAlpha(y)</code> on all azimuths, keeping terrestrial arcs clearly visible.</li>
+<li><code>deformed</code> (<em>Saddles from fast terrestrial modes</em>): base cones remain <code>road-only</code> (<code>roadAlpha(y)</code>) with uniform cone texture/color, and <code>terrestrial-corridor-surface</code> adds volumetric saddle meshes descending from active terrestrial arcs onto the base cones.</li>
+<li><code>fastest-terrestrial</code> (<em>Cone slope by fastest terrestrial mode</em>): each city cone takes uniformly the slope <code>min_m alpha(y, m)</code> of its fastest active connected terrestrial mode (or <code>roadAlpha(y)</code> if none).</li>
+</ul>
+<h4 id="461-cone-cone-intersections-and-seam-stitching" class="tsd-anchor-link">4.6.1 Cone-cone intersections and seam stitching<a href="#461-cone-cone-intersections-and-seam-stitching" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4>
 <p>For each city ray, intersections with selected neighboring cones are evaluated and the nearest valid intersection distance is kept (<code>tCones</code>).</p>
 <p>Two generator implementations are maintained for this stage:</p>
 <ul>
 <li><code>cone-intersections-exhaustive</code> (reference): exhaustive face/ray evaluation.</li>
 <li><code>cone-intersections-o7</code> (optimized): exact 2D horizontal-disk (<code>r_2d &lt;= L</code>) <code>[tEnter, tExit]</code> azimuth-arc culling in neighbor local NED (<code>cross2d</code>-oriented), guaranteeing exact parity with exhaustive even when <code>alpha</code> varies strongly around a cone (<code>0..89.8 deg</code>).</li>
 </ul>
-<p>Both generators must share the same manifest contract and produce equivalent outputs within documented tolerances. The exhaustive generator remains available for parity tests and benchmarks.</p>
+<p>In <code>fastest-terrestrial</code> mode, <code>ignoreSteeperEngulfed</code> is enabled: a shallower cone (e.g., connected to <code>HST</code>) skips clipping against an engulfed steeper neighbor cone (e.g., <code>Road</code>-only) whose apex lies inside/below its surface, filling the void beyond the engulfed city.</p>
+<p>Both intersection generators share the same manifest contract and produce equivalent outputs within documented tolerances. The exhaustive generator remains available for parity tests and benchmarks.</p>
+<p>To eliminate triangular gaps at triple junctions (where adjacent cone rays switch hit targets between neighbor cones or country borders, especially at lower <code>coneFacetCount</code>), <code>cone-seam-stitch</code> (<code>REQ-GEN-026</code>) binary-searches the exact 3D transition point <code>P*</code> along the arc <code>[theta_i, theta_{i+1}]</code> and splits the boundary triangle so adjacent cones share identical 3D corner vertices.</p>
+<div class="mermaid-block"><div class="mermaid dark">%%{init:{"theme":"dark"}}%%
+flowchart LR
+  RC[&quot;raw-cones&quot;] --&gt; CI[&quot;cone-intersections-o7 / exhaustive&quot;]
+  CI --&gt; CG[&quot;cone-geometry\nmin(tRaw, tCones, VI)&quot;]
+  TP[&quot;border-raycast-tpays\nN=360 continuous&quot;] --&gt; CG
+  CG --&gt; CSS[&quot;cone-seam-stitch\n3D triple-junctions&quot;]
+  CSS --&gt; CP[&quot;cone-projection&quot;]
+  TA[&quot;terrestrial-arcs&quot;] --&gt; TCS[&quot;terrestrial-corridor-surface\n4 saddle profiles&quot;]
+  TCS --&gt; CP</div><div class="mermaid light">%%{init:{"theme":"default"}}%%
+flowchart LR
+  RC[&quot;raw-cones&quot;] --&gt; CI[&quot;cone-intersections-o7 / exhaustive&quot;]
+  CI --&gt; CG[&quot;cone-geometry\nmin(tRaw, tCones, VI)&quot;]
+  TP[&quot;border-raycast-tpays\nN=360 continuous&quot;] --&gt; CG
+  CG --&gt; CSS[&quot;cone-seam-stitch\n3D triple-junctions&quot;]
+  CSS --&gt; CP[&quot;cone-projection&quot;]
+  TA[&quot;terrestrial-arcs&quot;] --&gt; TCS[&quot;terrestrial-corridor-surface\n4 saddle profiles&quot;]
+  TCS --&gt; CP</div><pre><code class="language-mermaid">flowchart LR
+  RC[&quot;raw-cones&quot;] --&gt; CI[&quot;cone-intersections-o7 / exhaustive&quot;]
+  CI --&gt; CG[&quot;cone-geometry\nmin(tRaw, tCones, VI)&quot;]
+  TP[&quot;border-raycast-tpays\nN=360 continuous&quot;] --&gt; CG
+  CG --&gt; CSS[&quot;cone-seam-stitch\n3D triple-junctions&quot;]
+  CSS --&gt; CP[&quot;cone-projection&quot;]
+  TA[&quot;terrestrial-arcs&quot;] --&gt; TCS[&quot;terrestrial-corridor-surface\n4 saddle profiles&quot;]
+  TCS --&gt; CP</code></pre></div>
 <h3 id="47-country-border-intersection-and-cone-restriction" class="tsd-anchor-link">4.7 Country border intersection (<code>tPays</code>) and cone restriction<a href="#47-country-border-intersection-and-cone-restriction" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<p><code>tPays</code> is the angular distance from the city to the nearest relevant country contour intersection for a given azimuth, expressed in radians. To avoid recomputing raycasts on <code>azimuthSampleCount</code> changes, <code>tPays</code> is computed once at <code>dataset</code> scope for <code>N = 360</code> (1° steps) and subsampled by stride <code>360 / N</code> for standard precisions (<code>1°, 5°, 15°, 30°</code>, i.e., <code>N ∈ {360, 72, 24, 12}</code>).</p>
+<p><code>tPays</code> is the angular distance from the city to the nearest relevant country contour intersection for a given azimuth, expressed in radians. To avoid recomputing raycasts on <code>azimuthSampleCount</code> changes, <code>tPays</code> is computed once at <code>dataset</code> scope for <code>N = 360</code> (1° steps) and sampled continuously (<code>sampleTpaysContinuous</code>: linear interpolation between adjacent degree bins with <code>0°/360°</code> wrap-around) so borders remain smooth at any <code>coneFacetCount</code> and in all projections.</p>
 <p>For contour edge <code>A -&gt; B</code> and great-circle plane normal <code>N_gc</code> for azimuth <code>theta</code>:</p>
 <ul>
 <li><code>N_gc = normalize(n x (cos(theta)*north + sin(theta)*east))</code> (with city local basis)</li>
@@ -281,7 +315,31 @@ body.dark, :root[data-theme="dark"] {
 </ul>
 </li>
 </ul>
-<p>The renderer receives final curve geometry (polyline with line width as in <code>master</code>, 2-vertex-per-sample ribbon, or extruded tube as specified by generator/topology contracts) without changing <code>curve-geometry</code>. Curve projection follows the same projection-stage rules as other geometries.</p>
+<p>The renderer receives final curve geometry (polyline with line width as in <code>master</code>, 2-vertex-per-sample ribbon, or extruded tube with <code>arcThickness</code> in <code>1..50</code> at <code>100 m</code> radius step, <code>coneFacetCount / 3</code> cylinder facets, and matching endpoint spheres when <code>arcThickness &gt; 1</code>) without changing <code>curve-geometry</code>. Curve projection follows the same projection-stage rules as other geometries.</p>
+<h4 id="481-terrestrial-broken-arches-and-saddle-corridor-surfaces" class="tsd-anchor-link">4.8.1 Terrestrial broken arches and Saddle corridor surfaces<a href="#481-terrestrial-broken-arches-and-saddle-corridor-surfaces" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4>
+<ul>
+<li><strong>Terrestrial broken arches (<code>terrestrial-arcs</code>, <code>REQ-GEN-025</code>)</strong>: for each active undirected terrestrial edge faster than <code>Road</code> (<code>mIdx != roadDenseIndex</code> and <code>terrestrial == 1</code>), deduplicated by <code>(min(o, d), max(o, d), mode)</code>, the midpoint is depressed radially to:
+<ul>
+<li><code>depth = min(0.9 * R, 0.5 * R * theta * tan(alpha(y, m)))</code> (<code>r_mid = R - depth</code>) when <code>alpha &gt; 0</code>;</li>
+<li>fallback <code>R + 4000 m</code> when <code>alpha</code> is unavailable.
+Each edge may be rendered as a V-shaped broken arch (<code>smooth == false</code>) or cubic-interpolated curve (<code>smooth == true</code>), or excluded when set to <code>ignore</code>.</li>
+</ul>
+</li>
+<li><strong>Volumetric saddles (<code>terrestrial-corridor-surface</code>, <code>REQ-GEN-027</code>)</strong>: in <code>deformed</code> (<em>Saddles from fast terrestrial modes</em>) mode, a transverse corridor mesh descends from each active terrestrial arc onto the underlying <code>road-only</code> cones (<code>r_cone = min(r_arc, R - min(0.9 * R, hypot(s_end, latOffset) * tan(roadAlpha)))</code>):
+<ul>
+<li>normalized transverse coordinate <code>u = |j| / K ∈ [0, 1]</code>, with 4 selectable cross-section profiles:
+<ul>
+<li><code>ogive</code>: <code>f_prof(u) = u^2</code></li>
+<li><code>smooth</code>: <code>f_prof(u) = 3u^2 - 2u^3</code></li>
+<li><code>angular</code>: <code>f_prof(u) = u</code></li>
+<li><code>far-cone</code>: <code>f_prof(u) = u</code> with <code>2.5x</code> lateral corridor width</li>
+</ul>
+</li>
+<li><strong>Node junction continuity</strong>: at city endpoints (<code>t = 0, 1</code>), the section blends smoothly to strictly angular (<code>u</code>) via <code>w_mid = sin(pi * t)</code>, <code>f = u + w_mid * (f_prof(u) - u)</code>, eliminating gaps at city nodes.</li>
+<li><strong>Cone-intersection clamping</strong>: every saddle sample radial distance <code>r_sample</code> is clamped to <code>max(r_sample, max_c r_cone_c)</code> over underlying city cones so no saddle facet protrudes beneath the cone surface.</li>
+</ul>
+</li>
+</ul>
 <h3 id="49-projection-model" class="tsd-anchor-link">4.9 Projection model<a href="#49-projection-model" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <p>The system supports blending between two projections (<code>start</code>, <code>end</code>) with <code>percent</code> in <code>[0,100]</code>.</p>
 <ul>
@@ -712,16 +770,27 @@ sequenceDiagram
 <li>A structural error report includes file, line, column, and value.</li>
 </ul>
 <h3 id="103-visualization-controls" class="tsd-anchor-link">10.3 Visualization controls<a href="#103-visualization-controls" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<p>The UI must provide controls for:</p>
+<p>The UI layout organizes controls around the full-bleed 3D canvas:</p>
 <ul>
-<li>year selection (within dataset year span);</li>
-<li>projection selection/blend/parameters;</li>
-<li>cone visibility and parameters (precision, sector count, max length, restriction mode, scale);</li>
-<li>curve visibility and parameters (points/radius/opacity/color);</li>
-<li>country visibility and parameters (opacity/extrusion);</li>
-<li>labels/city markers visibility.</li>
+<li><strong>Left collapsible icon-rail drawer</strong>: dormant icon column expanding on hover to show labels and opening the corresponding panel on click (<em>General</em> open by default on startup):
+<ul>
+<li><em>General</em>: dataset selection/load, compute profile (<code>webgpu</code> / <code>webgl2</code>), <code>.txt</code> validation report download, Blender-scaled <code>.obj</code> / <code>.glb</code> (<code>1 / 6371000</code>) geometry export.</li>
+<li><em>Cones &amp; Borders</em>: <code>useConeTexture</code>, <code>coneColor</code>, <code>useSaddleTexture</code>, <code>saddleColor</code>, <code>coneShapeMode</code> (<code>road-only</code>, <code>deformed</code>, <code>fastest-terrestrial</code>), <code>corridorProfileMode</code> (<code>ogive</code>, <code>smooth</code>, <code>angular</code>, <code>far-cone</code>), <code>saddleWidthKm</code>, <code>kSelectedNeighbor</code> (default <code>36</code>), <code>coneFacetCount</code> (<code>12..360</code>, default <code>180</code>), <code>coneSectorCount</code> (factors of <code>36</code>, default <code>36</code>), <code>coneRestrictionMode</code> (<code>raw</code>, <code>cones-only</code>, <code>countries-only</code>, <code>countries-and-cones</code>), <code>countryExtrusion</code> (<code>0..90% R</code>), <code>zCoeff</code> (inactive in <code>globe</code> projection), and <em>Navigation &amp; Light</em> (<code>autoFitScreen</code>, <code>lightAmbient</code>, <code>lightIntensity</code>, <code>lightAzimuthDeg</code>, <code>focusCity</code>).</li>
+<li><em>Layers &amp; Arcs</em>: <code>SMax</code>, <code>SRoad</code>, bold <strong><code>SpeedRatio: x &lt;ratio&gt;</code></strong>, <code>curvePointsPerCurve</code> (<code>6..64</code>, default <code>24</code>), per-mode <code>modeColors</code> and <code>modeCurveShapes</code> (<code>smooth</code>, <code>broken</code>, <code>ignore</code> with tooltip <code>&quot;ignore this transport mode in the geographical time-space model&quot;</code>), <code>showTerrestrialArcs</code>, <code>arcThickness</code> (<code>1..50</code>, default <code>1</code>, <code>100 m</code> radius step with <code>coneFacetCount / 3</code> cylinder facets and matching endpoint spheres), <code>cameraMode</code> (<code>orthographic</code> default vs <code>perspective</code>), layer visibility (<code>countries</code> default <code>false</code>, <code>cones</code>, <code>curves</code>, <code>cities</code>, <code>labels</code>), and HUD toggles.</li>
+<li><em>Cities</em>: search/filter, city inspection, and explicit camera focus.</li>
 </ul>
-<p>Changing visibility/style/camera/selection does not trigger scientific recompute.</p>
+</li>
+<li><strong>Top full-width year bar</strong>: bounded to <code>[firstYear, lastYear]</code> (excluding sentinel year <code>0</code>).</li>
+<li><strong>Right transparent vertical projection bar</strong>: <code>0%</code> (top) to <code>100%</code> (bottom) blend between <code>start</code> and <code>end</code> projections, preserving user camera orientation across blend changes (with barycenter orbit target and optional <code>autoFitScreen</code>).</li>
+<li><strong>Floating HUD tools</strong>:
+<ul>
+<li><code>AngleProtractor</code>: draggable/rotatable protractor displaying <code>alpha</code> and speed ratio;</li>
+<li><code>TimeSpaceScale</code>: zoom-reactive temporal scale (hours/minutes computed from <code>SMax</code>), draggable and proportionally resizable (<code>⤡</code>);</li>
+<li><code>ArcsLegend</code>: semi-transparent draggable legend showing active mode segments, names, and speeds.</li>
+</ul>
+</li>
+</ul>
+<p>Changing visibility, colors, lighting, camera mode, or selection does not trigger scientific recompute.</p>
 <h3 id="104-selection-search-inspection" class="tsd-anchor-link">10.4 Selection, search, inspection<a href="#104-selection-search-inspection" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul>
 <li>Hover shows compact city info (name/country/code) without camera movement.</li>
@@ -828,9 +897,12 @@ sequenceDiagram
 <li><a href="#46-cone-model"><span>4.6 <wbr/>Cone model</span></a></li>
 <li>
 <ul>
-<li><a href="#461-cone-cone-intersections"><span>4.6.1 <wbr/>Cone-<wbr/>cone intersections</span></a></li></ul></li>
+<li><a href="#461-cone-cone-intersections-and-seam-stitching"><span>4.6.1 <wbr/>Cone-<wbr/>cone intersections and seam stitching</span></a></li></ul></li>
 <li><a href="#47-country-border-intersection-and-cone-restriction"><span>4.7 <wbr/>Country border intersection () and cone restriction</span></a></li>
 <li><a href="#48-curve-model"><span>4.8 <wbr/>Curve model</span></a></li>
+<li>
+<ul>
+<li><a href="#481-terrestrial-broken-arches-and-saddle-corridor-surfaces"><span>4.8.1 <wbr/>Terrestrial broken arches and <wbr/>Saddle corridor surfaces</span></a></li></ul></li>
 <li><a href="#49-projection-model"><span>4.9 <wbr/>Projection model</span></a></li></ul></li>
 <li><a href="#5-dataset-model-and-validation-rules"><span>5. <wbr/>Dataset model and validation rules</span></a></li>
 <li>
