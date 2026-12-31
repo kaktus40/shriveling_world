@@ -67,14 +67,13 @@ export function packRimAlpha(
 ): Float32Array {
   const out = new Float32Array(C * N * 4);
   for (let c = 0; c < C; c += 1) {
-    const vBase = c * (N + 1);
     for (let r = 0; r < N; r += 1) {
-      const src = (vBase + 1 + r) * 3;
-      const dst = (c * N + r) * 4;
-      out[dst + 0] = coneFinalEcef[src + 0];
-      out[dst + 1] = coneFinalEcef[src + 1];
-      out[dst + 2] = coneFinalEcef[src + 2];
-      out[dst + 3] = coneAlphaByRay[c * N + r] ?? 1;
+      const idx = c * N + r;
+      const src = idx * 4;
+      out[src + 0] = coneFinalEcef[src + 0];
+      out[src + 1] = coneFinalEcef[src + 1];
+      out[src + 2] = coneFinalEcef[src + 2];
+      out[src + 3] = coneAlphaByRay[idx] ?? 1;
     }
   }
   return out;

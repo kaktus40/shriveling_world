@@ -130,7 +130,6 @@ export function computeConeFlatJunction(
     if (flatNbs.length === 0) continue;
     foldApplied = true;
 
-    const cityVertBase = c * (N + 1);
     const midOuterX = new Float32Array(N);
     const midOuterY = new Float32Array(N);
     const midOuterZ = new Float32Array(N);
@@ -138,7 +137,7 @@ export function computeConeFlatJunction(
 
     for (let r = 0; r < N; r += 1) {
       const theta = (r * TWO_PI) / N;
-      const rimIdx = (cityVertBase + 1 + r) * 3;
+      const rimIdx = (c * N + r) * 4;
       const rx = outEcef[rimIdx + 0];
       const ry = outEcef[rimIdx + 1];
       const rz = outEcef[rimIdx + 2];
@@ -203,7 +202,7 @@ export function computeConeFlatJunction(
     // Build ascending V-fold strip triangles for active rays
     const baseVertOffset = stripPositions.length / 3;
     for (let r = 0; r < N; r += 1) {
-      const rimIdx = (cityVertBase + 1 + r) * 3;
+      const rimIdx = (c * N + r) * 4;
       stripPositions.push(
         outEcef[rimIdx + 0],
         outEcef[rimIdx + 1],

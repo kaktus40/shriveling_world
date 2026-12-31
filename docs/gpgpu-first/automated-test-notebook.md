@@ -201,10 +201,10 @@ This section is included in the online TypeDoc documentation (`docs/index.html` 
 
 | Benchmark | Profile | Generator | Median (ms) | Cold Start (ms) | p95 (ms) | Target (`< 100 ms`) |
 |---|---|---|---:|---:|---:|---|
-| `B2` (`DS-PERF-5000`) | `webgpu` | `static-city-frames` | 1.90 | — | — | PASS |
-| `B2` (`DS-PERF-5000`) | `webgpu` | `cone-intersections-o7` | 49.00 | 241.60 | 54.70 | PASS |
-| `B2` (`DS-PERF-5000`) | `webgl2` | `static-city-frames` | 1.90 | — | — | PASS |
-| `B2` (`DS-PERF-5000`) | `webgl2` | `cone-intersections-o7` | 44.30 | 108.40 | 62.30 | PASS |
+| `B2` (`DS-PERF-5000`) | `webgpu` | `static-city-frames` | 6.30 | — | — | PASS |
+| `B2` (`DS-PERF-5000`) | `webgpu` | `cone-intersections-o7` | 69.90 | 241.50 | 94.80 | PASS |
+| `B2` (`DS-PERF-5000`) | `webgl2` | `static-city-frames` | 6.30 | — | — | PASS |
+| `B2` (`DS-PERF-5000`) | `webgl2` | `cone-intersections-o7` | 44.50 | 141.30 | 52.40 | PASS |
 
 - `B1` (`DS-PARITY-20`, `src/compute/benchmarks/parity-20-campaign.ts`) also records `perGeneratorMs` (`GeneratorTimingEntry[]`) for every generator in the 20-city, 10-year pipeline on CPU oracle, WebGPU, and WebGL2 (`tests/gpu/parity-20-campaign.test.ts`, `tests/e2e/parity-20.spec.ts`).
 - Reproduce locally at any time with: `npx playwright test tests/e2e/perf-5000.spec.ts tests/e2e/parity-20.spec.ts --reporter=list`.
@@ -248,3 +248,4 @@ This section is included in the online TypeDoc documentation (`docs/index.html` 
 | 2026-12-31 | pending approval | ENV-NODE-ORACLE + Chromium | `tests/generators/cone-flat-junction.test.ts`, `tests/generators/terrestrial-arcs.test.ts`, `tests/ui/ui-requirements.test.ts`, `npm run test:coverage`, `npm run test:e2e` | PASS | Lot 10 (`cone-flat-junction` `REQ-GEN-030`, exact 3D cone-ray broken arc midpoint, `fastest-terrestrial` O7/flat-cone handling, GTS labels/tooltips, compact inline controls, non-overlapping HUD): `48 passed \| 3 skipped (51)` Vitest (`142 passed`), `16 passed` E2E |
 | 2026-12-31 | pending approval | ENV-NODE-ORACLE + Chromium | `tests/generators/cone-flat-junction-dual-ring.test.ts`, `tests/ui/ui-requirements.test.ts`, `npm run test:coverage`, `npm run test:e2e` | PASS | Lot 11 (GPU `fastest-terrestrial` in `cone-intersections-o7` WGSL/GLSL via `.w`, Piste A WGSL/GLSL shaders, Piste B `cone-flat-junction-dual-ring` `REQ-GEN-031` in `variantGroup: "cone-flat-junction"`): `49 passed \| 3 skipped (52)` Vitest (`143 passed`), `16 passed` E2E |
 | 2026-12-31 | pending approval | ENV-NODE-ORACLE + Chromium | `tests/e2e/fastest-terrestrial-gpu.spec.ts`, `npm run check`, `npm run test:coverage`, `npm run test:e2e`, `npm run build:pages` | PASS | Lot 12 (Vite `vendor-*` chunk splitting + lazy `smoke-hook`, `gpu-flat-junction-runner.ts` WebGPU/WebGL2 MRT, `viewport-benchmarks.ts` `Compare Piste A vs Piste B`, E2E `fastest-terrestrial` WebGL2 `.w` parity) |
+| 2026-12-31 | pending approval | ENV-NODE-ORACLE + Chromium | `tests/generators/{cone-flat-junction,cone-flat-junction-dual-ring,terrestrial-corridor-surface}.test.ts`, `npm run test:coverage`, `npm run test:e2e` | PASS | Lot 14 (fix `coneFinalEcef` `C * N * 4` stride in Piste A/B + linear folded-paper saddle flare `2 * min(t, 1-t)`): `49 passed \| 3 skipped (52)` Vitest (`144 passed`), `17 passed` E2E |

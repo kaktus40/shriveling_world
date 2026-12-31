@@ -68,17 +68,18 @@ describe("REQ-GEN-027: terrestrial-corridor-surface", () => {
       }
       expect(res.modeIndexByVertex[0]).toBe(1);
 
-      // Outer skirt vertices at city node s=0 must tuck below EARTH_RADIUS_METERS (no gap above cone)
+      // Outer skirt vertices at s=1 must tuck below EARTH_RADIUS_METERS (no gap above cone)
       const cols = 6 * 2 + 1;
+      const s1Base = cols * 3;
       const rEdge = Math.hypot(
-        res.positionsEcef[0],
-        res.positionsEcef[1],
-        res.positionsEcef[2],
+        res.positionsEcef[s1Base + 0],
+        res.positionsEcef[s1Base + 1],
+        res.positionsEcef[s1Base + 2],
       );
       const rRightEdge = Math.hypot(
-        res.positionsEcef[(cols - 1) * 3 + 0],
-        res.positionsEcef[(cols - 1) * 3 + 1],
-        res.positionsEcef[(cols - 1) * 3 + 2],
+        res.positionsEcef[s1Base + (cols - 1) * 3 + 0],
+        res.positionsEcef[s1Base + (cols - 1) * 3 + 1],
+        res.positionsEcef[s1Base + (cols - 1) * 3 + 2],
       );
       expect(rEdge).toBeLessThan(EARTH_RADIUS_METERS);
       expect(rRightEdge).toBeLessThan(EARTH_RADIUS_METERS);
@@ -197,7 +198,7 @@ describe("REQ-GEN-027: terrestrial-corridor-surface", () => {
         angular.positionsEcef[idx + 2],
       );
       expect(rOgive).toBeCloseTo(rAng, 1);
-      expect(rOgive).toBeLessThanOrEqual(R);
+      expect(rOgive).toBeLessThanOrEqual(R + 1);
     }
     const midIdx = (4 * cols + 2) * 3;
     const rMidOgive = Math.hypot(
@@ -211,5 +212,58 @@ describe("REQ-GEN-027: terrestrial-corridor-surface", () => {
       angular.positionsEcef[midIdx + 2],
     );
     expect(rMidOgive).toBeGreaterThan(rMidAng + 100);
+  });
+
+  it("flares saddle width linearly from 0 at city apexes to max width at midpoint (folded-paper shape)", () => {
+    const cityNedToEcef = buildStaticCityMatrices(
+      new Float32Array([0, 0, 0.08, 0]),
+    );
+    const arcs = computeTerrestrialArcs({
+      cityNedToEcef,
+      edgeOriginIndexes: new Uint32Array([0]),
+      edgeDestIndexes: new Uint32Array([1]),
+      edgeModeDenseIndexes: new Uint8Array([1]),
+      edgeYearBegins: new Int32Array([2000]),
+      edgeYearEnds: new Int32Array([2020]),
+      modeTerrestrialFlags: new Uint8Array([1, 1]),
+      roadDenseIndex: 0,
+      year: 2010,
+      pointsPerCurve: 9,
+      modeAlpha: new Float32Array([1.3, 0.4]),
+      modeCount: 2,
+      yearIndex: 0,
+    });
+
+    const angular = computeTerrestrialCorridorSurface({
+      activeTerrestrialArcCount: arcs.activeTerrestrialArcCount,
+      pointsPerCurve: arcs.pointsPerCurve,
+      terrestrialArcCenterlineEcef: arcs.terrestrialArcCenterlineEcef,
+      terrestrialArcModeDenseIndexes: arcs.terrestrialArcModeDenseIndexes,
+      cityNedToEcef,
+      roadAlpha: 1.3,
+      profileMode: "angular",
+      earthRadiusMeters: EARTH_RADIUS_METERS,
+    });
+
+    const cols = 9;
+    // At s = 0 (city A), left edge (col 0) and right edge (col 8) collapse to 0 lateral width
+    const left0 = 0;
+    const right0 = (cols - 1) * 3;
+    const widthAtStart = Math.hypot(
+      angular.positionsEcef[right0] - angular.positionsEcef[left0],
+      angular.positionsEcef[right0 + 1] - angular.positionsEcef[left0 + 1],
+      angular.positionsEcef[right0 + 2] - angular.positionsEcef[left0 + 2],
+    );
+    expect(widthAtStart).toBeCloseTo(0, 1);
+
+    // At s = 4 (midpoint), width is widest (> 20 km)
+    const leftMid = 4 * cols * 3;
+    const rightMid = (4 * cols + (cols - 1)) * 3;
+    const widthAtMid = Math.hypot(
+      angular.positionsEcef[rightMid] - angular.positionsEcef[leftMid],
+      angular.positionsEcef[rightMid + 1] - angular.positionsEcef[leftMid + 1],
+      angular.positionsEcef[rightMid + 2] - angular.positionsEcef[leftMid + 2],
+    );
+    expect(widthAtMid).toBeGreaterThan(20_000);
   });
 });

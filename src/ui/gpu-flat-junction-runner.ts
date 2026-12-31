@@ -113,11 +113,11 @@ export function createGpuFlatJunctionRunner(): GpuFlatJunctionRunner {
           if (ridgeBuf[(c * N + r) * 4 + 3] > 1e-4) {
             cityHasFold = true;
             foldApplied = true;
-            const dst = (c * (N + 1) + 1 + r) * 3;
             const src = (c * N + r) * 4;
-            outEcef[dst + 0] = valleyBuf[src + 0];
-            outEcef[dst + 1] = valleyBuf[src + 1];
-            outEcef[dst + 2] = valleyBuf[src + 2];
+            outEcef[src + 0] = valleyBuf[src + 0];
+            outEcef[src + 1] = valleyBuf[src + 1];
+            outEcef[src + 2] = valleyBuf[src + 2];
+            outEcef[src + 3] = 1;
           }
         }
         if (!cityHasFold) continue;
@@ -192,14 +192,20 @@ export function createGpuFlatJunctionRunner(): GpuFlatJunctionRunner {
       const indexBuffer = new Uint32Array(C * N * 3 * 3);
       let idxWrite = 0;
 
+      const twoPi = Math.PI * 2;
       for (let c = 0; c < C; c += 1) {
-        const srcBase = c * (N + 1);
         const dstBase = c * strideVerts;
-        positionsEcef[dstBase * 3 + 0] = input.coneFinalEcef[srcBase * 3 + 0];
-        positionsEcef[dstBase * 3 + 1] = input.coneFinalEcef[srcBase * 3 + 1];
-        positionsEcef[dstBase * 3 + 2] = input.coneFinalEcef[srcBase * 3 + 2];
-        uvs[dstBase * 2 + 0] = input.coneUvs[srcBase * 2 + 0];
-        uvs[dstBase * 2 + 1] = input.coneUvs[srcBase * 2 + 1];
+        const ax = input.cityNedToEcef[c * 16 + 12];
+        const ay = input.cityNedToEcef[c * 16 + 13];
+        const az = input.cityNedToEcef[c * 16 + 14];
+        const aLen = Math.hypot(ax, ay, az) || 1;
+        const aLon = Math.atan2(ay, ax);
+        const aLat = Math.asin(Math.max(-1, Math.min(1, az / aLen)));
+        positionsEcef[dstBase * 3 + 0] = ax;
+        positionsEcef[dstBase * 3 + 1] = ay;
+        positionsEcef[dstBase * 3 + 2] = az;
+        uvs[dstBase * 2 + 0] = 0.5 + aLon / twoPi;
+        uvs[dstBase * 2 + 1] = 0.5 - aLat / Math.PI;
         modeIndexByVertex[dstBase] = 255;
 
         for (let r = 0; r < N; r += 1) {
@@ -213,7 +219,7 @@ export function createGpuFlatJunctionRunner(): GpuFlatJunctionRunner {
           positionsEcef[outVert * 3 + 1] = outBuf[src + 1];
           positionsEcef[outVert * 3 + 2] = outBuf[src + 2];
 
-          const srcRim = srcBase + 1 + r;
+          const srcRim = c * N + r;
           const u = input.coneUvs[srcRim * 2 + 0];
           const v = input.coneUvs[srcRim * 2 + 1];
           uvs[midVert * 2 + 0] = u;

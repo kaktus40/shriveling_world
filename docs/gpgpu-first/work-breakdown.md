@@ -105,6 +105,7 @@ Every generator lot below creates one folder per generator under
 - [x] LOT-11 — GPU port of `fastest-terrestrial` into `cone-intersections-o7` (`webgpu.wgsl` + `webgl2.frag` via `.w` alpha packing), Piste A GPU shaders (`cone-flat-junction`), and Piste B `cone-flat-junction-dual-ring` (`REQ-GEN-031`) in `variantGroup: "cone-flat-junction"` for live UI evaluation.
 - [x] LOT-12 — Bundle code-splitting (`vendor-three`, `vendor-babylon`, `vendor-vue`, lazy `smoke-hook.ts`), `gpu-flat-junction-runner.ts` (WebGPU/WebGL2 MRT for Piste A & Piste B), `viewport-benchmarks.ts` (`Compare Piste A vs Piste B`), and `tests/e2e/fastest-terrestrial-gpu.spec.ts`.
 - [x] LOT-13 — Modularize oversized UI/GPU files (`gpu-flat-junction-backends.ts`, `viewport-geometry-packers.ts`, `viewport-tube-packers.ts`, `viewport-queries.ts`, `app-shell.css`, `app-shell-global.css`), reducing `gpu-flat-junction-runner.ts` below 600 lines and extracting >1,200 lines from `viewport-runtime.ts` and `App.vue`.
+- [x] LOT-14 — Fix `coneFinalEcef` `C * N * 4` stride in `cone-flat-junction` (Piste A), `cone-flat-junction-dual-ring` (Piste B), and `gpu-flat-junction-runner.ts`, and flare `terrestrial-corridor-surface` saddles linearly from `0` at city apexes to `effWidth` at midpoint (folded-paper simple saddle).
 
 ## TDD exit criteria per lot
 

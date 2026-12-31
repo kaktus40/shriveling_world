@@ -148,22 +148,28 @@ export function computeTerrestrialCorridorSurface(
       sy /= sLen;
       sz /= sLen;
 
+      // Linearly flare lateral saddle width from 0 at city apexes (t=0,1) to effWidth at midpoint (t=0.5)
+      // so the outer edges stay straight and aligned on the two cones (folded-paper shape).
+      const localWidth = effWidth * (2 * Math.min(t, 1 - t));
       for (let j = -K; j <= K; j += 1) {
         const colIdx = j + K;
         const uSigned = j / K;
         const uAbs = Math.abs(uSigned);
-        const latOffset = uSigned * effWidth;
+        const latOffset = uSigned * localWidth;
         const coneHoriz = Math.hypot(sFromEnd, latOffset);
         const coneDepth = Math.min(R * 0.9, coneHoriz * tanRoad);
         const rCone = Math.min(rArc, R - coneDepth);
 
-        // Keep first 2 and last 2 saddle segments strictly aligned on the cone walls
+        // Keep first 2 and last 2 saddle segments strictly aligned on the cone walls;
+        // for "angular" (simple folded paper), uAbs is linear everywhere.
         const wMid =
-          P >= 6
-            ? s <= 2 || s >= P - 3
-              ? 0
-              : Math.sin((Math.PI * (s - 2)) / (P - 5))
-            : Math.sin(Math.PI * t);
+          input.profileMode === "angular"
+            ? 0
+            : P >= 6
+              ? s <= 2 || s >= P - 3
+                ? 0
+                : Math.sin((Math.PI * (s - 2)) / (P - 5))
+              : Math.sin(Math.PI * t);
         const f =
           uAbs + wMid * (evalProfileBlend(uAbs, input.profileMode) - uAbs);
         let rSample = rArc - f * (rArc - rCone);

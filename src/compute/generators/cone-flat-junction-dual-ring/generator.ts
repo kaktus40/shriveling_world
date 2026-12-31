@@ -90,25 +90,28 @@ export function computeConeFlatJunctionDualRing(
 
   let stripCursor = 0;
   let idxWrite = 0;
+  const twoPi = Math.PI * 2;
   for (let c = 0; c < C; c += 1) {
-    const srcBase = c * (N + 1);
     const dstBase = c * strideVerts;
-    const ax = baseFold.coneFinalEcef[srcBase * 3 + 0];
-    const ay = baseFold.coneFinalEcef[srcBase * 3 + 1];
-    const az = baseFold.coneFinalEcef[srcBase * 3 + 2];
+    const ax = input.cityNedToEcef[c * 16 + 12];
+    const ay = input.cityNedToEcef[c * 16 + 13];
+    const az = input.cityNedToEcef[c * 16 + 14];
+    const aLen = Math.hypot(ax, ay, az) || 1;
+    const aLon = Math.atan2(ay, ax);
+    const aLat = Math.asin(Math.max(-1, Math.min(1, az / aLen)));
     positionsEcef[dstBase * 3 + 0] = ax;
     positionsEcef[dstBase * 3 + 1] = ay;
     positionsEcef[dstBase * 3 + 2] = az;
-    uvs[dstBase * 2 + 0] = input.coneUvs[srcBase * 2 + 0];
-    uvs[dstBase * 2 + 1] = input.coneUvs[srcBase * 2 + 1];
+    uvs[dstBase * 2 + 0] = 0.5 + aLon / twoPi;
+    uvs[dstBase * 2 + 1] = 0.5 - aLat / Math.PI;
     modeIndexByVertex[dstBase] = 255;
 
     const cityFolded = hasFlatNeighbor[c] === 1;
     for (let r = 0; r < N; r += 1) {
-      const srcRim = srcBase + 1 + r;
-      const vx = baseFold.coneFinalEcef[srcRim * 3 + 0];
-      const vy = baseFold.coneFinalEcef[srcRim * 3 + 1];
-      const vz = baseFold.coneFinalEcef[srcRim * 3 + 2];
+      const srcRim = c * N + r;
+      const vx = baseFold.coneFinalEcef[srcRim * 4 + 0];
+      const vy = baseFold.coneFinalEcef[srcRim * 4 + 1];
+      const vz = baseFold.coneFinalEcef[srcRim * 4 + 2];
       const u = input.coneUvs[srcRim * 2 + 0];
       const v = input.coneUvs[srcRim * 2 + 1];
       const modeIdx = input.coneModeIndexByRay[c * N + r] ?? 255;

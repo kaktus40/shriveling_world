@@ -70,17 +70,19 @@ describe("REQ-GEN-030: cone-flat-junction", () => {
       earthRadiusMeters: EARTH_RADIUS_METERS,
     });
 
-    // Flat city 0 remains flat (unchanged)
+    // Flat city 0 remains flat (unchanged) with C * N * 4 stride
+    expect(folded.coneFinalEcef.length).toBe(2 * N * 4);
     for (let r = 0; r < N; r += 1) {
-      const idx = (0 * (N + 1) + 1 + r) * 3;
+      const idx = (0 * N + r) * 4;
       expect(folded.coneFinalEcef[idx + 0]).toBeCloseTo(beforeRim[idx + 0], 1);
       expect(folded.coneFinalEcef[idx + 1]).toBeCloseTo(beforeRim[idx + 1], 1);
       expect(folded.coneFinalEcef[idx + 2]).toBeCloseTo(beforeRim[idx + 2], 1);
+      expect(folded.coneFinalEcef[idx + 3]).toBe(1);
     }
 
     // Steep city 1 ray pointing West (toward city 0, r = 3*N/4 = 18) descends to valley at d/4
     // and the ascending junction strip returns to altitude ~ 0 (radius R) at midpoint d/2
-    const westIdx = (1 * (N + 1) + 1 + (3 * N) / 4) * 3;
+    const westIdx = (1 * N + (3 * N) / 4) * 4;
     const westR = Math.hypot(
       folded.coneFinalEcef[westIdx + 0],
       folded.coneFinalEcef[westIdx + 1],
@@ -98,7 +100,7 @@ describe("REQ-GEN-030: cone-flat-junction", () => {
     expect(westMidR).toBeCloseTo(EARTH_RADIUS_METERS, -2);
 
     // Steep city 1 outer ray pointing East (away from city 0, r = N/4 = 6) stays deep/regular
-    const eastIdx = (1 * (N + 1) + 1 + N / 4) * 3;
+    const eastIdx = (1 * N + N / 4) * 4;
     const eastR = Math.hypot(
       folded.coneFinalEcef[eastIdx + 0],
       folded.coneFinalEcef[eastIdx + 1],
