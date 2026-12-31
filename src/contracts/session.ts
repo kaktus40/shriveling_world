@@ -91,11 +91,28 @@ export interface DatasetSource {
   readonly geojson?: string | ArrayBuffer | Record<string, unknown>;
 }
 
+/** GPU-resident resource descriptor held by `gpuFramework` within a GPU island. */
+export interface GpuResidentResource {
+  readonly gpuBuffer?: GPUBuffer;
+  readonly glTexture?: WebGLTexture;
+  readonly byteLength?: number;
+  readonly width?: number;
+  readonly height?: number;
+}
+
 /** Shared `gpuFramework` runtime service injected into GPU/hybrid generators. */
 export interface GpuFrameworkService {
   readonly profile: ComputeProfile;
   compileFromBindingManifest(manifest: GeneratorManifest): unknown;
   readbackInTestMode?(handle: OpaqueResourceHandle): Promise<ArrayBufferView>;
+  getWebGpuDevice?(): Promise<GPUDevice | null>;
+  getWebGl2Context?(): WebGL2RenderingContext | null;
+  beginGpuIsland?(): void;
+  getActiveCommandEncoder?(): GPUCommandEncoder | null;
+  endGpuIsland?(): Promise<void> | void;
+  setGpuResource?(name: string, resource: GpuResidentResource): void;
+  getGpuResource?(name: string): GpuResidentResource | undefined;
+  clearGpuResources?(): void;
   dispose(): void;
 }
 
@@ -107,6 +124,10 @@ export interface GeneratorContext {
   readonly gpuFramework: GpuFrameworkService;
   readonly logger?: CoreLogger;
   getResource(name: string): OpaqueResourceHandle;
+  getInputPayload?<T = unknown>(name: string): T | undefined;
+  setOutput?(name: string, payload: unknown): void;
+  getParameter?<T = unknown>(name: string): T | undefined;
+  shouldReadbackOutput?(name: string): boolean;
 }
 
 /** Uniform generator contract implemented by every `src/compute/generators/<id>/index.ts`. */
@@ -213,15 +234,60 @@ export interface VariantGroupState {
   readonly options: readonly VariantGroupOption[];
 }
 
+/** Single generator node in a left-to-right `DagSnapshot`. */
+export interface DagSnapshotNode {
+  readonly id: string;
+  readonly kind: GeneratorManifest["kind"];
+  readonly scopes: GeneratorManifest["scopes"];
+  readonly level: number;
+  readonly inputs: readonly string[];
+  readonly outputs: readonly string[];
+  readonly publishedOutputs: readonly string[];
+  readonly variantGroup?: string;
+  readonly variantLabel?: string;
+  readonly isActive: boolean;
+  readonly gpuIslandId?: number;
+}
+
+/** Directed data-flow edge between two generators in `DagSnapshot`. */
+export interface DagSnapshotEdge {
+  readonly from: string;
+  readonly to: string;
+  readonly resource: string;
+}
+
+/** Full left-to-right DAG topology snapshot for UI visualization & control. */
+export interface DagSnapshot {
+  readonly externalSources: readonly {
+    readonly name: string;
+    readonly consumers: readonly string[];
+  }[];
+  readonly nodes: readonly DagSnapshotNode[];
+  readonly edges: readonly DagSnapshotEdge[];
+  readonly finalSinks: readonly {
+    readonly name: string;
+    readonly producer: string;
+    readonly targetScene: "three/babylon" | "query-worker";
+  }[];
+  readonly variantGroups: readonly VariantGroupState[];
+}
+
 /** Orchestrator instance managing one dataset, DAG, and 3D scene context. */
 export interface Orchestrator {
   readonly profile: ComputeProfile;
   readonly mode: ExecutionMode;
+  readonly gpuFramework?: GpuFrameworkService;
   loadDataset(source: DatasetSource): Promise<void>;
   replaceDataset(source: DatasetSource): Promise<void>;
   getPublishedState(): PublishedState;
   getVariantGroups?(): readonly VariantGroupState[];
   selectVariant?(group: string, generatorId: string): void;
+  getDagSnapshot?(): DagSnapshot;
+  replayNow?(dirtyTriggers: readonly string[]): Promise<readonly string[]>;
+  getResourcePayload?<T = unknown>(name: string): T | undefined;
+  setResourcePayload?(name: string, payload: unknown): void;
+  setParameter?(name: string, value: unknown): void;
+  runGenerator?(id: string): Promise<number | undefined>;
   updateModelParams(params: Partial<ModelParameters>): void;
   updateSceneParams(params: Partial<SceneParameters>): void;
   setActiveYear(year: number): void;

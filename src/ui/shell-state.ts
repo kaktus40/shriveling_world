@@ -375,10 +375,7 @@ export function createUiShellStore(
       modeColors: {},
       modeCurveShapes: {},
       modeArcElevations: {},
-      activeVariants: {
-        "cone-intersections": "cone-intersections-o7",
-        anamorphosis: "time-space-anamorphosis",
-      },
+      activeVariants: {},
       cameraMode: "orthographic",
       autoFitScreen: true,
       lightAmbient: 0.45,

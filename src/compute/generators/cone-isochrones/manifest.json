@@ -1,0 +1,66 @@
+{
+  "id": "cone-isochrones",
+  "version": "1.0.0",
+  "kind": "cpu",
+  "ownerModule": "src/compute/generators/cone-isochrones/index.ts",
+  "inputs": [
+    {
+      "name": "cityNedToEcef",
+      "type": "Float64Array",
+      "scope": "dataset",
+      "lifetime": "persistent",
+      "location": "shared",
+      "optional": false,
+      "publish": false
+    },
+    {
+      "name": "coneFinalEcef",
+      "type": "Float32Array",
+      "scope": "on-demand",
+      "lifetime": "persistent",
+      "location": "shared",
+      "optional": false,
+      "publish": false
+    }
+  ],
+  "outputs": [
+    {
+      "name": "isochroneLineVerticesEcef",
+      "type": "Float32Array",
+      "scope": "on-demand",
+      "lifetime": "persistent",
+      "location": "cpu",
+      "optional": false,
+      "publish": true
+    },
+    {
+      "name": "isochroneLineIndices",
+      "type": "Uint32Array",
+      "scope": "on-demand",
+      "lifetime": "persistent",
+      "location": "cpu",
+      "optional": false,
+      "publish": true
+    }
+  ],
+  "dependencies": ["static-city-matrices", "cone-geometry"],
+  "bindings": [],
+  "scopes": ["on-demand"],
+  "sizePolicy": {
+    "mode": "derived",
+    "owner": "orchestrator",
+    "maxElementsFormula": "cityCount * azimuthSampleCount * 6"
+  },
+  "numeric": {
+    "units": "seconds / ECEF meters",
+    "precision": "f32",
+    "tolerance": 1.0
+  },
+  "triggers": ["year", "centerCityIndex", "coneFinalEcef"],
+  "validation": [
+    {
+      "kind": "finite",
+      "target": "isochroneLineVerticesEcef"
+    }
+  ]
+}

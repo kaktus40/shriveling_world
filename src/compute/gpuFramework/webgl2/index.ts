@@ -10,6 +10,7 @@ import type {
   ExecutionMode,
   GeneratorManifest,
   GpuFrameworkService,
+  GpuResidentResource,
   OpaqueResourceHandle,
 } from "../../../contracts/index.js";
 
@@ -140,6 +141,7 @@ export function createWebGl2Framework(
   const buffersByName = new Map<string, TrackedGlBuffer>();
   const texturesByName = new Map<string, TrackedGlTexture>();
   const programCache = new Map<string, CachedProgram>();
+  const islandResources = new Map<string, GpuResidentResource>();
 
   function assertAlive(): WebGL2RenderingContext {
     if (disposed) {
@@ -475,6 +477,39 @@ export function createWebGl2Framework(
   return {
     profile: "webgl2",
     initContext,
+    getWebGpuDevice: async () => null,
+    getWebGl2Context(): WebGL2RenderingContext | null {
+      if (disposed) return null;
+      const resolved =
+        gl ??
+        (() => {
+          try {
+            return initContext();
+          } catch {
+            return null;
+          }
+        })();
+      if (resolved) {
+        resolved.getExtension("EXT_color_buffer_float");
+      }
+      return resolved;
+    },
+    beginGpuIsland(): void {
+      // WebGL2 FBO island scope begins; intermediate textures stay resident on GPU.
+    },
+    getActiveCommandEncoder: () => null,
+    endGpuIsland(): void {
+      // WebGL2 commands flush naturally on boundary readback or end of island.
+    },
+    setGpuResource(name: string, resource: GpuResidentResource): void {
+      islandResources.set(name, resource);
+    },
+    getGpuResource(name: string): GpuResidentResource | undefined {
+      return islandResources.get(name);
+    },
+    clearGpuResources(): void {
+      islandResources.clear();
+    },
     createStorageBuffer,
     createTextureBuffer,
     writeBuffer,
@@ -512,6 +547,7 @@ export function createWebGl2Framework(
       buffersByName.clear();
       texturesByName.clear();
       programCache.clear();
+      islandResources.clear();
       gl = null;
     },
   };

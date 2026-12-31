@@ -23,7 +23,10 @@ import {
   type GeneratorModuleLoader,
 } from "./manifest-loader.js";
 import { CoreOrchestrator } from "./orchestrator.js";
-import { ResourceRegistry } from "./resource-registry.js";
+import {
+  createGeneratorContext,
+  ResourceRegistry,
+} from "./resource-registry.js";
 
 export {
   computeDirtySubgraph,
@@ -118,6 +121,10 @@ export function createShrivelingCore(
       const initialized: Generator[] = [];
       const logger =
         mode === "debug" ? (config.logger ?? console.log) : undefined;
+      const stagingOverlay = new Map<string, unknown>();
+      const parameters = new Map<string, unknown>();
+      const replayState = { active: false };
+      const readbackOutputsSink = new Set<string>();
 
       try {
         for (const id of dag.orderedIds) {
@@ -126,14 +133,20 @@ export function createShrivelingCore(
             continue;
           }
           const instance = mod.createGenerator();
-          await instance.init({
-            profile: config.profile,
-            mode,
-            manifest: mod.manifest,
-            gpuFramework,
-            logger,
-            getResource: (name) => registry.resolve(name),
-          });
+          await instance.init(
+            createGeneratorContext({
+              profile: config.profile,
+              mode,
+              manifest: mod.manifest,
+              gpuFramework,
+              registry,
+              stagingOverlay,
+              parameters,
+              replayState,
+              readbackOutputsSink,
+              logger,
+            }),
+          );
           initialized.push(instance);
         }
       } catch (error) {
@@ -157,6 +170,10 @@ export function createShrivelingCore(
         gpuFramework,
         generators: initialized,
         dag,
+        stagingOverlay,
+        parameters,
+        replayState,
+        readbackOutputsSink,
       });
     },
   };

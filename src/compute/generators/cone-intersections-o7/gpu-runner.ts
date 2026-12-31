@@ -1,28 +1,31 @@
 /**
- * @module src/ui/gpu-o7-runner
+ * @module src/compute/generators/cone-intersections-o7/gpu-runner
  * GPU-first executor for `cone-intersections-o7` (`REQ-GEN-016`) supporting
  * WebGPU compute (`webgpu.wgsl`) and WebGL2 RGBA32F fragment (`webgl2.frag`),
  * with automatic fallback when a browser context lacks a backend.
  */
 
-import type { ConeIntersectionsInput } from "../compute/generators/cone-intersections-exhaustive/generator.js";
-import { computeConeIntersectionsO7 } from "../compute/generators/cone-intersections-o7/generator.js";
-import webgl2FragSource from "../compute/generators/cone-intersections-o7/shaders/webgl2.frag?raw";
-import webgpuWgslSource from "../compute/generators/cone-intersections-o7/shaders/webgpu.wgsl?raw";
-import type { ComputeProfile } from "../contracts/index.js";
+import type {
+  ComputeProfile,
+  GpuFrameworkService,
+} from "../../../contracts/index.js";
+import {
+  compileWebGl2Program,
+  FULLSCREEN_QUAD_VERT_300_ES,
+  resolveSharedWebGl2Context,
+  resolveSharedWebGpuDevice,
+} from "../../gpuFramework/shared-gpu-runner.js";
+import type { ConeIntersectionsInput } from "../cone-intersections-exhaustive/generator.js";
+import { computeConeIntersectionsO7 } from "./generator.js";
+import webgl2FragSource from "./shaders/webgl2.frag?raw";
 
-const WEBGL2_VERT_SOURCE = `#version 300 es
-precision highp float;
-const vec2 POS[4] = vec2[4](
-  vec2(-1.0, -1.0),
-  vec2( 1.0, -1.0),
-  vec2(-1.0,  1.0),
-  vec2( 1.0,  1.0)
-);
-void main() {
-  gl_Position = vec4(POS[gl_VertexID], 0.0, 1.0);
-}
-`;
+const BUF =
+  typeof GPUBufferUsage !== "undefined"
+    ? GPUBufferUsage
+    : { STORAGE: 0x80, COPY_DST: 0x08, COPY_SRC: 0x04, MAP_READ: 0x01 };
+const MAP_READ = typeof GPUMapMode !== "undefined" ? GPUMapMode.READ : 1;
+
+import webgpuWgslSource from "./shaders/webgpu.wgsl?raw";
 
 export interface GpuO7Runner {
   run(
@@ -67,23 +70,6 @@ interface WebGl2State {
   uNeighborLimit: WebGLUniformLocation | null;
 }
 
-function compileShader(
-  gl: WebGL2RenderingContext,
-  type: number,
-  source: string,
-): WebGLShader {
-  const shader = gl.createShader(type);
-  if (!shader) throw new Error("Failed to create WebGL2 shader");
-  gl.shaderSource(shader, source);
-  gl.compileShader(shader);
-  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-    const info = gl.getShaderInfoLog(shader) ?? "unknown";
-    gl.deleteShader(shader);
-    throw new Error(`WebGL2 shader compile error: ${info}`);
-  }
-  return shader;
-}
-
 function packCityMatricesF32(
   src: Float32Array | Float64Array,
   dst?: Float32Array,
@@ -98,7 +84,9 @@ function packCityMatricesF32(
 }
 
 /** Creates a reusable GPU O7 intersection runner for the interactive viewport. */
-export function createGpuO7Runner(): GpuO7Runner {
+export function createGpuO7Runner(
+  gpuFramework?: GpuFrameworkService,
+): GpuO7Runner {
   let webgpuInitPromise: Promise<WebGpuState | null> | null = null;
   let webgpuState: WebGpuState | null = null;
   let webgl2State: WebGl2State | null = null;
@@ -137,16 +125,8 @@ export function createGpuO7Runner(): GpuO7Runner {
     if (webgpuState) return webgpuState;
     if (webgpuInitPromise) return webgpuInitPromise;
     webgpuInitPromise = (async () => {
-      if (
-        typeof navigator === "undefined" ||
-        !("gpu" in navigator) ||
-        !navigator.gpu
-      ) {
-        return null;
-      }
-      const adapter = await navigator.gpu.requestAdapter();
-      if (!adapter) return null;
-      const device = await adapter.requestDevice();
+      const device = await resolveSharedWebGpuDevice(gpuFramework);
+      if (!device) return null;
       const module = device.createShaderModule({ code: webgpuWgslSource });
       const pipeline = device.createComputePipeline({
         layout: "auto",
@@ -174,33 +154,16 @@ export function createGpuO7Runner(): GpuO7Runner {
     if (webgl2State) return webgl2State;
     if (webgl2Unavailable) return null;
     try {
-      const canvas =
-        typeof OffscreenCanvas !== "undefined"
-          ? new OffscreenCanvas(1, 1)
-          : document.createElement("canvas");
-      const gl = canvas.getContext("webgl2", {
-        antialias: false,
-        depth: false,
-        stencil: false,
-      }) as WebGL2RenderingContext | null;
-      if (!gl || !gl.getExtension("EXT_color_buffer_float")) {
+      const gl = resolveSharedWebGl2Context(gpuFramework);
+      if (!gl) {
         webgl2Unavailable = true;
         return null;
       }
-      const vs = compileShader(gl, gl.VERTEX_SHADER, WEBGL2_VERT_SOURCE);
-      const fs = compileShader(gl, gl.FRAGMENT_SHADER, webgl2FragSource);
-      const program = gl.createProgram();
-      if (!program) throw new Error("Failed to create WebGL2 program");
-      gl.attachShader(program, vs);
-      gl.attachShader(program, fs);
-      gl.linkProgram(program);
-      gl.deleteShader(vs);
-      gl.deleteShader(fs);
-      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-        const info = gl.getProgramInfoLog(program) ?? "unknown";
-        gl.deleteProgram(program);
-        throw new Error(`WebGL2 link error: ${info}`);
-      }
+      const program = compileWebGl2Program(
+        gl,
+        FULLSCREEN_QUAD_VERT_300_ES,
+        webgl2FragSource,
+      );
 
       const vao = gl.createVertexArray();
       const fbo = gl.createFramebuffer();
@@ -221,7 +184,7 @@ export function createGpuO7Runner(): GpuO7Runner {
       }
 
       webgl2State = {
-        canvas,
+        canvas: gl.canvas,
         gl,
         program,
         vao,
@@ -267,7 +230,7 @@ export function createGpuO7Runner(): GpuO7Runner {
       state.cityMatricesBuf?.destroy();
       state.cityMatricesBuf = device.createBuffer({
         size: Math.max(16, cityBytes),
-        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+        usage: BUF.STORAGE | BUF.COPY_DST,
       });
       state.cityMatricesCap = cityBytes;
     }
@@ -275,7 +238,7 @@ export function createGpuO7Runner(): GpuO7Runner {
       state.rawRimBuf?.destroy();
       state.rawRimBuf = device.createBuffer({
         size: Math.max(16, rimBytes),
-        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+        usage: BUF.STORAGE | BUF.COPY_DST,
       });
       state.rawRimCap = rimBytes;
     }
@@ -283,7 +246,7 @@ export function createGpuO7Runner(): GpuO7Runner {
       state.knnBuf?.destroy();
       state.knnBuf = device.createBuffer({
         size: Math.max(16, knnBytes),
-        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+        usage: BUF.STORAGE | BUF.COPY_DST,
       });
       state.knnCap = knnBytes;
     }
@@ -292,11 +255,11 @@ export function createGpuO7Runner(): GpuO7Runner {
       state.stagingBuf?.destroy();
       state.outBuf = device.createBuffer({
         size: Math.max(16, outBytes),
-        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
+        usage: BUF.STORAGE | BUF.COPY_SRC,
       });
       state.stagingBuf = device.createBuffer({
         size: Math.max(16, outBytes),
-        usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
+        usage: BUF.MAP_READ | BUF.COPY_DST,
       });
       state.outCap = outBytes;
     }
@@ -343,7 +306,7 @@ export function createGpuO7Runner(): GpuO7Runner {
     encoder.copyBufferToBuffer(state.outBuf, 0, state.stagingBuf, 0, outBytes);
     device.queue.submit([encoder.finish()]);
 
-    await state.stagingBuf.mapAsync(GPUMapMode.READ, 0, outBytes);
+    await state.stagingBuf.mapAsync(MAP_READ, 0, outBytes);
     const mapped = new Float32Array(
       state.stagingBuf.getMappedRange(0, outBytes),
     );
@@ -502,7 +465,6 @@ export function createGpuO7Runner(): GpuO7Runner {
         webgpuState.knnBuf?.destroy();
         webgpuState.outBuf?.destroy();
         webgpuState.stagingBuf?.destroy();
-        webgpuState.device.destroy();
         webgpuState = null;
       }
       if (webgl2State) {

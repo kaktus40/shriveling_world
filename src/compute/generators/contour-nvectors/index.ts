@@ -1,6 +1,6 @@
 /**
  * @module src/compute/generators/contour-nvectors/index
- * Generator entry point for `contour-nvectors` (`REQ-GEN-004`).
+ * Generator entry point for `contour-nvectors` (`REQ-GEN-005`).
  */
 
 import type {
@@ -8,6 +8,7 @@ import type {
   GeneratorContext,
   GeneratorManifest,
 } from "../../../contracts/index.js";
+import { buildContourNVectors } from "../../../geometry/spherical.js";
 import manifestJson from "./manifest.json" with { type: "json" };
 
 export const manifest = manifestJson as GeneratorManifest;
@@ -23,7 +24,19 @@ export function createGenerator(): Generator {
       ctx.logger?.("init contour-nvectors");
     },
     run() {
-      if (!ctx) throw new Error("contour-nvectors not initialized");
+      if (!ctx) {
+        throw new Error("contour-nvectors not initialized");
+      }
+      const geojsonContours = ctx.getInputPayload?.<unknown>("geojsonContours");
+      if (!geojsonContours) {
+        return 0;
+      }
+      const maxSegmentRad =
+        ctx.getParameter?.<number>("maxSegmentRad") ?? (1 * Math.PI) / 180;
+      const contourNVectors = buildContourNVectors(geojsonContours, {
+        maxSegmentRad,
+      });
+      ctx.setOutput?.("contourNVectors", contourNVectors);
       return 0;
     },
     dispose() {

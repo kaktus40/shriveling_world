@@ -8,6 +8,10 @@ import type {
   GeneratorContext,
   GeneratorManifest,
 } from "../../../contracts/index.js";
+import {
+  type ContourNVectorsResult,
+  tessellateContours,
+} from "../../../geometry/spherical.js";
 import manifestJson from "./manifest.json" with { type: "json" };
 
 export const manifest = manifestJson as GeneratorManifest;
@@ -23,7 +27,21 @@ export function createGenerator(): Generator {
       ctx.logger?.("init country-tessellation");
     },
     run() {
-      if (!ctx) throw new Error("country-tessellation not initialized");
+      if (!ctx) {
+        throw new Error("country-tessellation not initialized");
+      }
+      const contourNVectors =
+        ctx.getInputPayload?.<ContourNVectorsResult>("contourNVectors");
+      if (!contourNVectors) {
+        return 0;
+      }
+      const spacingRadians =
+        ctx.getParameter?.<number>("countryInteriorPointSpacing") ??
+        (2 * Math.PI) / 180;
+      const countryMeshTopology = tessellateContours(contourNVectors, {
+        spacingRadians,
+      });
+      ctx.setOutput?.("countryMeshTopology", countryMeshTopology);
       return 0;
     },
     dispose() {

@@ -4,9 +4,11 @@
  * Wavefront OBJ and binary glTF 2.0 (`.glb`) scene exports.
  */
 
-import { EARTH_RADIUS_METERS } from "../compute/generators/static-city-matrices/generator.js";
-import type { ProjectionConfig } from "../contracts/index.js";
-import { projectLonLatHeight } from "../geometry/projections.js";
+import {
+  EARTH_RADIUS_METERS,
+  type ProjectionConfig,
+} from "../contracts/index.js";
+import { projectLonLatHeight } from "../core/orchestrator/viewport-facade.js";
 
 /** Scale factor converting meters to Blender-friendly units (`R = 100`). */
 export const EXPORT_SCENE_SCALE = 100 / EARTH_RADIUS_METERS;

@@ -293,6 +293,32 @@ export function createBabylonSceneAdapter(
           mesh.alwaysSelectAsActiveMesh = true;
           managedMaterials.set(name, mat);
         }
+        if (group === "corridors") {
+          mesh.renderingGroupId = 1;
+          const eng = target.getEngine?.();
+          if (eng) {
+            mesh.onBeforeRenderObservable.add(() => {
+              eng.setStencilBuffer(true);
+              eng.setStencilFunction(0x0207); // GL_ALWAYS
+              eng.setStencilFunctionReference(1);
+              eng.setStencilOperationPass(0x1e01); // GL_REPLACE
+            });
+          }
+        } else if (group === "cones") {
+          mesh.renderingGroupId = 2;
+          const eng = target.getEngine?.();
+          if (eng) {
+            mesh.onBeforeRenderObservable.add(() => {
+              eng.setStencilBuffer(true);
+              eng.setStencilFunction(0x0205); // GL_NOTEQUAL
+              eng.setStencilFunctionReference(1);
+              eng.setStencilOperationPass(0x1e00); // GL_KEEP
+            });
+            mesh.onAfterRenderObservable.add(() => {
+              eng.setStencilBuffer(false);
+            });
+          }
+        }
         mesh.metadata = metadata;
         managedMeshes.set(name, mesh);
       }

@@ -77,6 +77,15 @@
       "location": "gpu",
       "optional": false,
       "publish": false
+    },
+    {
+      "name": "coneModeIndexByRay",
+      "type": "Uint8Array",
+      "scope": "on-demand",
+      "lifetime": "persistent",
+      "location": "cpu",
+      "optional": false,
+      "publish": false
     }
   ],
   "dependencies": [

@@ -1,0 +1,57 @@
+{
+  "id": "temporal-differential",
+  "version": "1.0.0",
+  "kind": "cpu",
+  "ownerModule": "src/compute/generators/temporal-differential/index.ts",
+  "inputs": [
+    {
+      "name": "cityNedToEcef",
+      "type": "Float64Array",
+      "scope": "dataset",
+      "lifetime": "persistent",
+      "location": "shared",
+      "optional": false,
+      "publish": false
+    }
+  ],
+  "outputs": [
+    {
+      "name": "deltaTSeconds",
+      "type": "Float32Array",
+      "scope": "on-demand",
+      "lifetime": "persistent",
+      "location": "cpu",
+      "optional": false,
+      "publish": true
+    },
+    {
+      "name": "deltaColorsRgb",
+      "type": "Float32Array",
+      "scope": "on-demand",
+      "lifetime": "persistent",
+      "location": "cpu",
+      "optional": false,
+      "publish": true
+    }
+  ],
+  "dependencies": ["static-city-matrices"],
+  "bindings": [],
+  "scopes": ["on-demand"],
+  "sizePolicy": {
+    "mode": "derived",
+    "owner": "orchestrator",
+    "maxElementsFormula": "cityCount * 3"
+  },
+  "numeric": {
+    "units": "seconds",
+    "precision": "f32",
+    "tolerance": 1e-3
+  },
+  "triggers": ["year"],
+  "validation": [
+    {
+      "kind": "finite",
+      "target": "deltaColorsRgb"
+    }
+  ]
+}

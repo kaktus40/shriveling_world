@@ -1,6 +1,6 @@
 /**
  * @module src/compute/generators/border-raycast-tpays/index
- * Generator entry point for `border-raycast-tpays` (`REQ-GEN-012`).
+ * Generator entry point for `border-raycast-tpays` (`REQ-GEN-008`).
  */
 
 import type {
@@ -8,6 +8,8 @@ import type {
   GeneratorContext,
   GeneratorManifest,
 } from "../../../contracts/index.js";
+import type { ContourNVectorsResult } from "../../../geometry/spherical.js";
+import { computeBorderRaycastTpays } from "./generator.js";
 import manifestJson from "./manifest.json" with { type: "json" };
 
 export const manifest = manifestJson as GeneratorManifest;
@@ -24,7 +26,27 @@ export function createGenerator(): Generator {
       ctx.logger?.("init border-raycast-tpays");
     },
     run() {
-      if (!ctx) throw new Error("border-raycast-tpays not initialized");
+      if (!ctx) {
+        throw new Error("border-raycast-tpays not initialized");
+      }
+      const cityNedToEcef = ctx.getInputPayload?.<Float64Array | Float32Array>(
+        "cityNedToEcef",
+      );
+      const cityContourIndex =
+        ctx.getInputPayload?.<Int32Array>("cityContourIndex");
+      const contourNVectors =
+        ctx.getInputPayload?.<ContourNVectorsResult>("contourNVectors");
+      if (!cityNedToEcef || !cityContourIndex || !contourNVectors) {
+        return 0;
+      }
+      const result = computeBorderRaycastTpays({
+        cityCount: cityContourIndex.length,
+        cityNedToEcef,
+        cityContourIndex,
+        contourPoints: contourNVectors.contourPoints,
+        contourMeta: contourNVectors.contourMeta,
+      });
+      ctx.setOutput?.("tPaysRadians", result.tPaysRadians);
       return 0;
     },
     dispose() {

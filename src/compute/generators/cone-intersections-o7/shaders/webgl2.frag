@@ -60,6 +60,14 @@ void main() {
     float l2 = coneL * coneL * 1.0001;
 
     vec3 w = o - v0;
+    if (selfAlpha <= 1e-4) {
+      float dDotW = -dot(d, w);
+      if (dDotW > 1e-6) {
+        float tVor = 0.5 * dot(w, w) / dDotW;
+        if (tVor < bestT) bestT = tVor;
+      }
+      continue;
+    }
     float wN = dot(w, nbN), wE = dot(w, nbE);
     float dN = dot(d, nbN), dE = dot(d, nbE);
 

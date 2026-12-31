@@ -20,9 +20,10 @@ describe("REQ-GPU / B1: L24-PARITY 20-city 10-year CPU oracle campaign", () => {
     expect(ds.sampledYears[9]).toBe(ds.lastYear);
 
     const report = runCpuOracleParity20Campaign({ seed: 42 });
+    console.log("B1 PER-GENERATOR MS:", JSON.stringify(report.perGeneratorMs));
     expect(report.cityCount).toBe(20);
     expect(report.sampledYears).toEqual(ds.sampledYears);
-    expect(report.perGeneratorMs.length).toBeGreaterThanOrEqual(8);
+    expect(report.perGeneratorMs.length).toBeGreaterThanOrEqual(27);
     expect(report.totalMs).toBeGreaterThan(0);
     expect(report.maxMemoryBytes).toBeGreaterThan(0);
     expect(report.coneO7MaxMismatches).toBe(0);

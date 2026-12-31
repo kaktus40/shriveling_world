@@ -5,7 +5,7 @@
  * terrestrial arc depth for SVG visualization.
  */
 
-import { EARTH_RADIUS_METERS } from "../compute/generators/static-city-matrices/generator.js";
+import { EARTH_RADIUS_METERS } from "../contracts/index.js";
 
 export interface CrossSectionSamplePoint {
   readonly xKm: number;

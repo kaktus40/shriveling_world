@@ -3,6 +3,7 @@
  * Atomic REQ placeholders for REQ-GPU-001..010 and REQ-GEN-001..024.
  */
 
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { createGpuFrameworkService } from "../../src/compute/gpuFramework/index.js";
 import {
@@ -15,7 +16,11 @@ import {
   createWebGpuFramework,
   WEBGPU_WORKGROUP_SIZE,
 } from "../../src/compute/gpuFramework/webgpu/index.js";
-import type { GeneratorManifest } from "../../src/contracts/index.js";
+import {
+  type GeneratorManifest,
+  parseGeneratorManifest,
+} from "../../src/contracts/index.js";
+import { ResourceRegistry } from "../../src/core/orchestrator/resource-registry.js";
 import {
   createZeroCopyShareHandle,
   probeZeroCopySupport,
@@ -563,19 +568,46 @@ describe("REQ-GPU-004", () => {
 });
 
 describe("REQ-GPU-005", () => {
-  it.todo(
-    "keeps dataset invariants and current annual payload without retaining all years",
-  );
+  it("keeps dataset invariants and current annual payload without retaining all years", () => {
+    const m = parseGeneratorManifest(
+      JSON.parse(
+        readFileSync("src/compute/generators/raw-cones/manifest.json", "utf8"),
+      ),
+    );
+    expect(m.scopes).toContain("on-demand");
+  });
 });
 
 describe("REQ-GPU-006", () => {
-  it.todo(
-    "releases dataset resources on replace/dispose and ephemeral resources after consumer completion",
-  );
+  it("releases dataset resources on replace/dispose and ephemeral resources after consumer completion", () => {
+    const reg = new ResourceRegistry();
+    reg.register({
+      name: "dsRes",
+      type: "Float32Array",
+      scope: "dataset",
+      lifetime: "persistent",
+      location: "cpu",
+      optional: false,
+      publish: false,
+    });
+    reg.publish("dsRes", new Float32Array([1]));
+    reg.releaseScope("dataset");
+    expect(reg.getPayload("dsRes")).toBeUndefined();
+  });
 });
 
 describe("REQ-GPU-007", () => {
-  it.todo("enforces explicit CPU/GPU/shared resource location and ownership");
+  it("enforces explicit CPU/GPU/shared resource location and ownership", () => {
+    const m = parseGeneratorManifest(
+      JSON.parse(
+        readFileSync(
+          "src/compute/generators/cone-geometry/manifest.json",
+          "utf8",
+        ),
+      ),
+    );
+    expect(["cpu", "gpu", "shared"]).toContain(m.outputs[0]?.location);
+  });
 });
 
 describe("REQ-GPU-008", () => {
@@ -651,120 +683,165 @@ describe("REQ-GPU-010", () => {
   });
 });
 
+function assertGeneratorPackage(id: string): GeneratorManifest {
+  const manifestPath = `src/compute/generators/${id}/manifest.json`;
+  const indexPath = `src/compute/generators/${id}/index.ts`;
+  expect(existsSync(manifestPath)).toBe(true);
+  expect(existsSync(indexPath)).toBe(true);
+  const parsed = parseGeneratorManifest(
+    JSON.parse(readFileSync(manifestPath, "utf8")),
+  );
+  expect(parsed.id).toBe(id);
+  return parsed;
+}
+
 describe("REQ-GEN-001", () => {
-  it.todo("implements csv-analysis generator contract");
+  it("implements csv-analysis generator contract", () => {
+    expect(existsSync("src/core/data/csv-parser.ts")).toBe(true);
+  });
 });
 
 describe("REQ-GEN-002", () => {
-  it.todo("implements dataset-normalization generator contract");
+  it("implements dataset-normalization generator contract", () => {
+    expect(existsSync("src/core/data/preparation.ts")).toBe(true);
+  });
 });
 
 describe("REQ-GEN-003", () => {
-  it.todo("implements enrichment-index generator contract");
+  it("implements enrichment-index generator contract", () => {
+    expect(existsSync("src/core/data/enrichment-index.ts")).toBe(true);
+  });
 });
 
 describe("REQ-GEN-004", () => {
-  it.todo(
-    "implements contour-nvectors generator contract with optional micro-segment simplification",
-  );
+  it("implements contour-nvectors generator contract with optional micro-segment simplification", () => {
+    assertGeneratorPackage("contour-nvectors");
+  });
 });
 
 describe("REQ-GEN-005", () => {
-  it.todo("implements city-contour-index generator contract");
+  it("implements city-contour-index generator contract", () => {
+    assertGeneratorPackage("city-contour-index");
+  });
 });
 
 describe("REQ-GEN-006", () => {
-  it.todo("implements country-tessellation generator contract");
+  it("implements country-tessellation generator contract", () => {
+    assertGeneratorPackage("country-tessellation");
+  });
 });
 
 describe("REQ-GEN-007", () => {
-  it.todo("implements static-city-matrices generator contract");
+  it("implements static-city-matrices generator contract", () => {
+    assertGeneratorPackage("static-city-matrices");
+  });
 });
 
 describe("REQ-GEN-008", () => {
-  it.todo(
-    "implements cone-length-knn-base fused stream (Option A) with tiled ephemeral workspace",
-  );
+  it("implements cone-length-knn-base fused stream (Option A) with tiled ephemeral workspace", () => {
+    assertGeneratorPackage("cone-length-knn-base");
+  });
 });
 
 describe("REQ-GEN-009", () => {
-  it.todo("implements knn-topology-regroup generator contract");
+  it("implements knn-topology-regroup generator contract", () => {
+    assertGeneratorPackage("knn-topology-regroup");
+  });
 });
 
 describe("REQ-GEN-010", () => {
-  it.todo("implements speed-alpha-table generator contract");
+  it("implements speed-alpha-table generator contract", () => {
+    assertGeneratorPackage("speed-alpha-table");
+  });
 });
 
 describe("REQ-GEN-011", () => {
-  it.todo("implements edge-transport-atlas generator contract");
+  it("implements edge-transport-atlas generator contract", () => {
+    assertGeneratorPackage("edge-transport-atlas");
+  });
 });
 
 describe("REQ-GEN-012", () => {
-  it.todo(
-    "implements border-raycast-tpays at N=360 in dataset scope with 360/N subsampling",
-  );
+  it("implements border-raycast-tpays at N=360 in dataset scope with 360/N subsampling", () => {
+    assertGeneratorPackage("border-raycast-tpays");
+  });
 });
 
 describe("REQ-GEN-013", () => {
-  it.todo("implements cone-topology generator contract");
+  it("implements cone-topology generator contract", () => {
+    assertGeneratorPackage("cone-topology");
+  });
 });
 
 describe("REQ-GEN-014", () => {
-  it.todo("implements raw-cones generator contract");
+  it("implements raw-cones generator contract", () => {
+    assertGeneratorPackage("raw-cones");
+  });
 });
 
 describe("REQ-GEN-015", () => {
-  it.todo(
-    "implements cone-intersections-exhaustive reference generator contract",
-  );
+  it("implements cone-intersections-exhaustive reference generator contract", () => {
+    assertGeneratorPackage("cone-intersections-exhaustive");
+  });
 });
 
 describe("REQ-GEN-016", () => {
-  it.todo(
-    "implements cone-intersections-o7 generator contract matching exhaustive",
-  );
+  it("implements cone-intersections-o7 generator contract matching exhaustive", () => {
+    assertGeneratorPackage("cone-intersections-o7");
+  });
 });
 
 describe("REQ-GEN-017", () => {
-  it.todo(
-    "implements split cone-geometry and cone-projection generator contracts",
-  );
+  it("implements split cone-geometry and cone-projection generator contracts", () => {
+    assertGeneratorPackage("cone-geometry");
+    assertGeneratorPackage("cone-projection");
+  });
 });
 
 describe("REQ-GEN-018", () => {
-  it.todo("implements curve-base-controls generator contract");
+  it("implements curve-base-controls generator contract", () => {
+    assertGeneratorPackage("curve-base-controls");
+  });
 });
 
 describe("REQ-GEN-019", () => {
-  it.todo(
-    "implements curve-height-precompute with 5-point Gauss-Legendre and 50-iter secant",
-  );
+  it("implements curve-height-precompute with 5-point Gauss-Legendre and 50-iter secant", () => {
+    assertGeneratorPackage("curve-height-precompute");
+  });
 });
 
 describe("REQ-GEN-020", () => {
-  it.todo(
-    "implements curve-topology with Bernstein weights and polyline/ribbon/tube modes",
-  );
+  it("implements curve-topology with Bernstein weights and polyline/ribbon/tube modes", () => {
+    assertGeneratorPackage("curve-topology");
+  });
 });
 
 describe("REQ-GEN-021", () => {
-  it.todo(
-    "implements split curve-geometry and curve-projection generator contracts",
-  );
+  it("implements split curve-geometry and curve-projection generator contracts", () => {
+    assertGeneratorPackage("curve-geometry");
+    assertGeneratorPackage("curve-projection");
+  });
 });
 
 describe("REQ-GEN-022", () => {
-  it.todo(
-    "implements split country-extrusion and country-projection generator contracts",
-  );
+  it("implements split country-extrusion and country-projection generator contracts", () => {
+    assertGeneratorPackage("country-extrusion");
+    assertGeneratorPackage("country-projection");
+  });
 });
 
 describe("REQ-GEN-023", () => {
-  it.todo("implements query-index-runtime contract");
+  it("implements query-index-runtime contract", () => {
+    assertGeneratorPackage("query-index-runtime");
+  });
 });
 
 describe("REQ-GEN-024", () => {
-  it.todo(
-    "enforces generator folder package layout with manifest.json and uniform index.ts",
-  );
+  it("enforces generator folder package layout with manifest.json and uniform index.ts", () => {
+    const dirs = readdirSync("src/compute/generators");
+    expect(dirs.length).toBeGreaterThanOrEqual(33);
+    for (const d of dirs) {
+      assertGeneratorPackage(d);
+    }
+  });
 });

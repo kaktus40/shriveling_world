@@ -1,20 +1,29 @@
 /**
- * @module src/ui/gpu-flat-junction-backends
- * Shared WebGPU compute and WebGL2 MRT backend helpers for `gpu-flat-junction-runner.ts`.
+ * @module src/compute/generators/cone-flat-junction/gpu-backends
+ * Shared WebGPU compute and WebGL2 MRT backend helpers for `cone-flat-junction`
+ * (`REQ-GEN-030`) and `cone-flat-junction-dual-ring` (`REQ-GEN-031`).
  */
 
-import pisteAWebgl2Frag from "../compute/generators/cone-flat-junction/shaders/webgl2.frag?raw";
-import pisteAWebgpuWgsl from "../compute/generators/cone-flat-junction/shaders/webgpu.wgsl?raw";
-import pisteBWebgl2Frag from "../compute/generators/cone-flat-junction-dual-ring/shaders/webgl2.frag?raw";
-import pisteBWebgpuWgsl from "../compute/generators/cone-flat-junction-dual-ring/shaders/webgpu.wgsl?raw";
+import type { GpuFrameworkService } from "../../../contracts/index.js";
+import {
+  compileWebGl2Program,
+  ensureWebGpuBuffer,
+  FULLSCREEN_QUAD_VERT_300_ES,
+  resolveSharedWebGl2Context,
+  resolveSharedWebGpuDevice,
+} from "../../gpuFramework/shared-gpu-runner.js";
 
-const WEBGL2_VERT_SOURCE = `#version 300 es
-precision highp float;
-const vec2 POS[4] = vec2[4](
-  vec2(-1.0, -1.0), vec2(1.0, -1.0), vec2(-1.0, 1.0), vec2(1.0, 1.0)
-);
-void main() { gl_Position = vec4(POS[gl_VertexID], 0.0, 1.0); }
-`;
+const BUF = typeof GPUBufferUsage !== "undefined" ? GPUBufferUsage : null;
+const GPU_BUF_STORAGE = BUF ? BUF.STORAGE : 0x0080;
+const GPU_BUF_COPY_DST = BUF ? BUF.COPY_DST : 0x0008;
+const GPU_BUF_COPY_SRC = BUF ? BUF.COPY_SRC : 0x0004;
+const GPU_BUF_MAP_READ = BUF ? BUF.MAP_READ : 0x0001;
+const GPU_MAP_READ = typeof GPUMapMode !== "undefined" ? GPUMapMode.READ : 1;
+
+import pisteBWebgl2Frag from "../cone-flat-junction-dual-ring/shaders/webgl2.frag?raw";
+import pisteBWebgpuWgsl from "../cone-flat-junction-dual-ring/shaders/webgpu.wgsl?raw";
+import pisteAWebgl2Frag from "./shaders/webgl2.frag?raw";
+import pisteAWebgpuWgsl from "./shaders/webgpu.wgsl?raw";
 
 interface GlProgramBundle {
   program: WebGLProgram;
@@ -87,7 +96,9 @@ function packMatricesF32(src: Float32Array | Float64Array): Float32Array {
 }
 
 /** Creates reusable WebGPU and WebGL2 MRT backend dispatchers for flat-junction kernels. */
-export function createFlatJunctionBackends(): FlatJunctionBackendContext {
+export function createFlatJunctionBackends(
+  gpuFramework?: GpuFrameworkService,
+): FlatJunctionBackendContext {
   let glState: {
     gl: WebGL2RenderingContext;
     vao: WebGLVertexArrayObject;
@@ -107,15 +118,58 @@ export function createFlatJunctionBackends(): FlatJunctionBackendContext {
     pisteBPipe: GPUComputePipeline;
   } | null> | null = null;
 
+  let gpuPool: {
+    matBuf: GPUBuffer | null;
+    matCap: number;
+    alphaBuf: GPUBuffer | null;
+    alphaCap: number;
+    knnBuf: GPUBuffer | null;
+    knnCap: number;
+    rimBuf: GPUBuffer | null;
+    rimCap: number;
+    midBuf: GPUBuffer | null;
+    midCap: number;
+    outGpu: GPUBuffer | null;
+    outGpuCap: number;
+    stg0: GPUBuffer | null;
+    stg0Cap: number;
+    stg1: GPUBuffer | null;
+    stg1Cap: number;
+    bgA: GPUBindGroup | null;
+    bgB: GPUBindGroup | null;
+    lastMatSrc: Float32Array | Float64Array | null;
+    lastKnnSrc: Int32Array | null;
+    lastKnnLen: number;
+  } = {
+    matBuf: null,
+    matCap: 0,
+    alphaBuf: null,
+    alphaCap: 0,
+    knnBuf: null,
+    knnCap: 0,
+    rimBuf: null,
+    rimCap: 0,
+    midBuf: null,
+    midCap: 0,
+    outGpu: null,
+    outGpuCap: 0,
+    stg0: null,
+    stg0Cap: 0,
+    stg1: null,
+    stg1Cap: 0,
+    bgA: null,
+    bgB: null,
+    lastMatSrc: null,
+    lastKnnSrc: null,
+    lastKnnLen: 0,
+  };
+
   async function ensureWebGpu() {
     if (gpuPromise) return gpuPromise;
     gpuPromise = (async () => {
-      if (typeof navigator === "undefined" || !("gpu" in navigator))
-        return null;
       try {
-        const adapter = await navigator.gpu.requestAdapter();
-        if (!adapter) return null;
-        const device = await adapter.requestDevice();
+        const device = await resolveSharedWebGpuDevice(gpuFramework);
+        if (!device) return null;
         const pisteAPipe = device.createComputePipeline({
           layout: "auto",
           compute: {
@@ -142,22 +196,11 @@ export function createFlatJunctionBackends(): FlatJunctionBackendContext {
     gl: WebGL2RenderingContext,
     fragSrc: string,
   ): GlProgramBundle {
-    const vs = gl.createShader(gl.VERTEX_SHADER);
-    const fs = gl.createShader(gl.FRAGMENT_SHADER);
-    const program = gl.createProgram();
-    if (!vs || !fs || !program) throw new Error("WebGL2 alloc failed");
-    gl.shaderSource(vs, WEBGL2_VERT_SOURCE);
-    gl.compileShader(vs);
-    gl.shaderSource(fs, fragSrc);
-    gl.compileShader(fs);
-    gl.attachShader(program, vs);
-    gl.attachShader(program, fs);
-    gl.linkProgram(program);
-    gl.deleteShader(vs);
-    gl.deleteShader(fs);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-      throw new Error(gl.getProgramInfoLog(program) ?? "link failed");
-    }
+    const program = compileWebGl2Program(
+      gl,
+      FULLSCREEN_QUAD_VERT_300_ES,
+      fragSrc,
+    );
     return {
       program,
       uCity: gl.getUniformLocation(program, "u_cityMatrices"),
@@ -172,14 +215,9 @@ export function createFlatJunctionBackends(): FlatJunctionBackendContext {
   function ensureGl() {
     if (glUnavailable) return null;
     if (glState) return glState;
-    if (typeof document === "undefined") {
-      glUnavailable = true;
-      return null;
-    }
     try {
-      const canvas = document.createElement("canvas");
-      const gl = canvas.getContext("webgl2");
-      if (!gl || !gl.getExtension("EXT_color_buffer_float")) {
+      const gl = resolveSharedWebGl2Context(gpuFramework);
+      if (!gl) {
         glUnavailable = true;
         return null;
       }
@@ -234,63 +272,150 @@ export function createFlatJunctionBackends(): FlatJunctionBackendContext {
       if (!gpu) return null;
       const { device } = gpu;
       const pipe = mode === "pisteA" ? gpu.pisteAPipe : gpu.pisteBPipe;
-      const matF32 = packMatricesF32(cityNedToEcef);
       const totalRays = C * N;
-      const matBuf = device.createBuffer({
-        size: matF32.byteLength,
-        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-      });
-      const alphaBuf = device.createBuffer({
-        size: coneAlphaByRay.byteLength,
-        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-      });
-      const knnBuf = device.createBuffer({
-        size: knnSelectedBySector.byteLength,
-        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-      });
-      const rimBuf = device.createBuffer({
-        size: rimAlpha.byteLength,
-        usage:
-          GPUBufferUsage.STORAGE |
-          GPUBufferUsage.COPY_DST |
-          (mode === "pisteA" ? GPUBufferUsage.COPY_SRC : 0),
-      });
-      const midBuf = device.createBuffer({
-        size: totalRays * 16,
-        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
-      });
-      const outGpu =
+      const matByteLen = C * 16 * 4;
+      const rMat = ensureWebGpuBuffer(
+        device,
+        gpuPool.matBuf,
+        gpuPool.matCap,
+        matByteLen,
+        GPU_BUF_STORAGE | GPU_BUF_COPY_DST,
+      );
+      const rAlpha = ensureWebGpuBuffer(
+        device,
+        gpuPool.alphaBuf,
+        gpuPool.alphaCap,
+        coneAlphaByRay.byteLength,
+        GPU_BUF_STORAGE | GPU_BUF_COPY_DST,
+      );
+      const rKnn = ensureWebGpuBuffer(
+        device,
+        gpuPool.knnBuf,
+        gpuPool.knnCap,
+        knnSelectedBySector.byteLength,
+        GPU_BUF_STORAGE | GPU_BUF_COPY_DST,
+      );
+      const rRim = ensureWebGpuBuffer(
+        device,
+        gpuPool.rimBuf,
+        gpuPool.rimCap,
+        rimAlpha.byteLength,
+        GPU_BUF_STORAGE | GPU_BUF_COPY_DST | GPU_BUF_COPY_SRC,
+      );
+      const rMid = ensureWebGpuBuffer(
+        device,
+        gpuPool.midBuf,
+        gpuPool.midCap,
+        totalRays * 16,
+        GPU_BUF_STORAGE | GPU_BUF_COPY_SRC,
+      );
+      const rOutGpu =
         mode === "pisteB"
-          ? device.createBuffer({
-              size: totalRays * 16,
-              usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
-            })
+          ? ensureWebGpuBuffer(
+              device,
+              gpuPool.outGpu,
+              gpuPool.outGpuCap,
+              totalRays * 16,
+              GPU_BUF_STORAGE | GPU_BUF_COPY_SRC,
+            )
           : null;
-      const stg0 = device.createBuffer({
-        size: totalRays * 16,
-        usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
-      });
-      const stg1 = device.createBuffer({
-        size: totalRays * 16,
-        usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
-      });
-      device.queue.writeBuffer(matBuf, 0, matF32);
+      const rStg0 = ensureWebGpuBuffer(
+        device,
+        gpuPool.stg0,
+        gpuPool.stg0Cap,
+        totalRays * 16,
+        GPU_BUF_MAP_READ | GPU_BUF_COPY_DST,
+      );
+      const rStg1 = ensureWebGpuBuffer(
+        device,
+        gpuPool.stg1,
+        gpuPool.stg1Cap,
+        totalRays * 16,
+        GPU_BUF_MAP_READ | GPU_BUF_COPY_DST,
+      );
+
+      const bufResized =
+        rMat.resized ||
+        rAlpha.resized ||
+        rKnn.resized ||
+        rRim.resized ||
+        rMid.resized ||
+        Boolean(rOutGpu?.resized);
+      if (bufResized) {
+        gpuPool.bgA = null;
+        gpuPool.bgB = null;
+      }
+
+      gpuPool.matBuf = rMat.buffer;
+      gpuPool.matCap = rMat.capacity;
+      gpuPool.alphaBuf = rAlpha.buffer;
+      gpuPool.alphaCap = rAlpha.capacity;
+      gpuPool.knnBuf = rKnn.buffer;
+      gpuPool.knnCap = rKnn.capacity;
+      gpuPool.rimBuf = rRim.buffer;
+      gpuPool.rimCap = rRim.capacity;
+      gpuPool.midBuf = rMid.buffer;
+      gpuPool.midCap = rMid.capacity;
+      if (rOutGpu) {
+        gpuPool.outGpu = rOutGpu.buffer;
+        gpuPool.outGpuCap = rOutGpu.capacity;
+      }
+      gpuPool.stg0 = rStg0.buffer;
+      gpuPool.stg0Cap = rStg0.capacity;
+      gpuPool.stg1 = rStg1.buffer;
+      gpuPool.stg1Cap = rStg1.capacity;
+
+      const matBuf = rMat.buffer;
+      const alphaBuf = rAlpha.buffer;
+      const knnBuf = rKnn.buffer;
+      const rimBuf = rRim.buffer;
+      const midBuf = rMid.buffer;
+      const outGpu = rOutGpu?.buffer ?? null;
+      const stg0 = rStg0.buffer;
+      const stg1 = rStg1.buffer;
+
+      if (rMat.resized || gpuPool.lastMatSrc !== cityNedToEcef) {
+        const matF32 = packMatricesF32(cityNedToEcef);
+        device.queue.writeBuffer(matBuf, 0, matF32);
+        gpuPool.lastMatSrc = cityNedToEcef;
+      }
       device.queue.writeBuffer(alphaBuf, 0, coneAlphaByRay);
-      device.queue.writeBuffer(knnBuf, 0, knnSelectedBySector);
-      device.queue.writeBuffer(rimBuf, 0, rimAlpha);
-      const entries: GPUBindGroupEntry[] = [
-        { binding: 0, resource: { buffer: matBuf } },
-        { binding: 1, resource: { buffer: alphaBuf } },
-        { binding: 2, resource: { buffer: knnBuf } },
-        { binding: 3, resource: { buffer: rimBuf } },
-        { binding: 4, resource: { buffer: midBuf } },
-      ];
-      if (outGpu) entries.push({ binding: 5, resource: { buffer: outGpu } });
-      const bg = device.createBindGroup({
-        layout: pipe.getBindGroupLayout(0),
-        entries,
-      });
-      const enc = device.createCommandEncoder();
+      if (
+        rKnn.resized ||
+        gpuPool.lastKnnSrc !== knnSelectedBySector ||
+        gpuPool.lastKnnLen !== knnSelectedBySector.length
+      ) {
+        device.queue.writeBuffer(knnBuf, 0, knnSelectedBySector);
+        gpuPool.lastKnnSrc = knnSelectedBySector;
+        gpuPool.lastKnnLen = knnSelectedBySector.length;
+      }
+      const sharedRim =
+        gpuFramework?.getGpuResource?.("coneSubclippedEcef")?.gpuBuffer ?? null;
+      if (!sharedRim) {
+        device.queue.writeBuffer(rimBuf, 0, rimAlpha);
+      }
+      let bg = mode === "pisteA" ? gpuPool.bgA : gpuPool.bgB;
+      if (!bg) {
+        const entries: GPUBindGroupEntry[] = [
+          { binding: 0, resource: { buffer: matBuf } },
+          { binding: 1, resource: { buffer: alphaBuf } },
+          { binding: 2, resource: { buffer: knnBuf } },
+          { binding: 3, resource: { buffer: rimBuf } },
+          { binding: 4, resource: { buffer: midBuf } },
+        ];
+        if (outGpu) entries.push({ binding: 5, resource: { buffer: outGpu } });
+        bg = device.createBindGroup({
+          layout: pipe.getBindGroupLayout(0),
+          entries,
+        });
+        if (mode === "pisteA") gpuPool.bgA = bg;
+        else gpuPool.bgB = bg;
+      }
+      const sharedEnc = gpuFramework?.getActiveCommandEncoder?.() ?? null;
+      const enc = sharedEnc ?? device.createCommandEncoder();
+      if (sharedRim) {
+        enc.copyBufferToBuffer(sharedRim, 0, rimBuf, 0, totalRays * 16);
+      }
       const pass = enc.beginComputePass();
       pass.setPipeline(pipe);
       pass.setBindGroup(0, bg);
@@ -303,23 +428,23 @@ export function createFlatJunctionBackends(): FlatJunctionBackendContext {
         enc.copyBufferToBuffer(midBuf, 0, stg0, 0, totalRays * 16);
         enc.copyBufferToBuffer(outGpu, 0, stg1, 0, totalRays * 16);
       }
-      device.queue.submit([enc.finish()]);
+      if (sharedEnc) {
+        await gpuFramework?.endGpuIsland?.();
+      } else {
+        device.queue.submit([enc.finish()]);
+      }
       await Promise.all([
-        stg0.mapAsync(GPUMapMode.READ),
-        stg1.mapAsync(GPUMapMode.READ),
+        stg0.mapAsync(GPU_MAP_READ),
+        stg1.mapAsync(GPU_MAP_READ),
       ]);
-      const out0 = new Float32Array(stg0.getMappedRange()).slice();
-      const out1 = new Float32Array(stg1.getMappedRange()).slice();
+      const out0 = new Float32Array(
+        stg0.getMappedRange(0, totalRays * 16),
+      ).slice();
+      const out1 = new Float32Array(
+        stg1.getMappedRange(0, totalRays * 16),
+      ).slice();
       stg0.unmap();
       stg1.unmap();
-      matBuf.destroy();
-      alphaBuf.destroy();
-      knnBuf.destroy();
-      rimBuf.destroy();
-      midBuf.destroy();
-      outGpu?.destroy();
-      stg0.destroy();
-      stg1.destroy();
       return { out0, out1 };
     },
 
@@ -424,6 +549,37 @@ export function createFlatJunctionBackends(): FlatJunctionBackendContext {
     },
 
     dispose() {
+      gpuPool.matBuf?.destroy();
+      gpuPool.alphaBuf?.destroy();
+      gpuPool.knnBuf?.destroy();
+      gpuPool.rimBuf?.destroy();
+      gpuPool.midBuf?.destroy();
+      gpuPool.outGpu?.destroy();
+      gpuPool.stg0?.destroy();
+      gpuPool.stg1?.destroy();
+      gpuPool = {
+        matBuf: null,
+        matCap: 0,
+        alphaBuf: null,
+        alphaCap: 0,
+        knnBuf: null,
+        knnCap: 0,
+        rimBuf: null,
+        rimCap: 0,
+        midBuf: null,
+        midCap: 0,
+        outGpu: null,
+        outGpuCap: 0,
+        stg0: null,
+        stg0Cap: 0,
+        stg1: null,
+        stg1Cap: 0,
+        bgA: null,
+        bgB: null,
+        lastMatSrc: null,
+        lastKnnSrc: null,
+        lastKnnLen: 0,
+      };
       if (glState) {
         const { gl } = glState;
         gl.deleteTexture(glState.cityTex);

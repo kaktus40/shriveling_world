@@ -1,6 +1,6 @@
 /**
  * @module src/compute/generators/knn-topology-regroup/index
- * Generator entry point for `knn-topology-regroup` (`REQ-GEN-009`).
+ * Generator entry point for `knn-topology-regroup` (`REQ-GEN-013`).
  */
 
 import type {
@@ -8,6 +8,8 @@ import type {
   GeneratorContext,
   GeneratorManifest,
 } from "../../../contracts/index.js";
+import type { ConeLengthKnnBaseResult } from "../cone-length-knn-base/generator.js";
+import { regroupKnnBySectorCount } from "./generator.js";
 import manifestJson from "./manifest.json" with { type: "json" };
 
 export const manifest = manifestJson as GeneratorManifest;
@@ -24,7 +26,26 @@ export function createGenerator(): Generator {
       ctx.logger?.("init knn-topology-regroup");
     },
     run() {
-      if (!ctx) throw new Error("knn-topology-regroup not initialized");
+      if (!ctx) {
+        throw new Error("knn-topology-regroup not initialized");
+      }
+      const knnBasePool =
+        ctx.getInputPayload?.<ConeLengthKnnBaseResult>("knnBasePool");
+      if (!knnBasePool) {
+        return 0;
+      }
+      const coneSectorCount =
+        ctx.getParameter?.<number>("coneSectorCount") ?? 36;
+      const result = regroupKnnBySectorCount({
+        cityCount: knnBasePool.cityCount,
+        neighborLimit: knnBasePool.neighborLimit,
+        neighborIndexes: knnBasePool.neighborIndexes,
+        neighborDistancesRadians: knnBasePool.neighborDistancesRadians,
+        neighborAzimuthBits: knnBasePool.neighborAzimuthBits,
+        neighborCounts: knnBasePool.neighborCounts,
+        coneSectorCount,
+      });
+      ctx.setOutput?.("knnSelectedBySector", result.knnSelectedBySector);
       return 0;
     },
     dispose() {

@@ -74,7 +74,7 @@ export function computeTerrestrialCorridorSurface(
   const totalCities =
     input.cityCount ?? Math.floor(input.cityNedToEcef.length / 16);
   const cityDirs: [number, number, number][] = [];
-  if (totalCities > 0 && totalCities <= 200) {
+  if (totalCities > 0) {
     for (let c = 0; c < totalCities; c += 1) {
       const cx = input.cityNedToEcef[c * 16 + 12];
       const cy = input.cityNedToEcef[c * 16 + 13];
@@ -114,6 +114,25 @@ export function computeTerrestrialCorridorSurface(
     );
     const arcSpan = Math.acos(dot) * R;
     const effWidth = Math.min(width, Math.max(25_000, arcSpan * 0.45));
+
+    // Pre-filter cityDirs to cities within the arc's bounding sphere for O(1) clamping
+    const midX = p0x / l0 + p1x / l1;
+    const midY = p0y / l0 + p1y / l1;
+    const midZ = p0z / l0 + p1z / l1;
+    const midLen = Math.hypot(midX, midY, midZ) || 1;
+    const mx = midX / midLen;
+    const my = midY / midLen;
+    const mz = midZ / midLen;
+    const cosBound = Math.cos(
+      Math.min(Math.PI, (0.5 * arcSpan + effWidth + 150_000) / R),
+    );
+    const localCityDirs: [number, number, number][] = [];
+    for (let c = 0; c < cityDirs.length; c += 1) {
+      const cd = cityDirs[c];
+      if (cd[0] * mx + cd[1] * my + cd[2] * mz >= cosBound) {
+        localCityDirs.push(cd);
+      }
+    }
 
     for (let s = 0; s < P; s += 1) {
       const t = s / segs;
@@ -186,24 +205,30 @@ export function computeTerrestrialCorridorSurface(
         const nz = dz / dLen;
 
         // Interrupt/clamp saddle at intersection with underlying city cones so nothing protrudes below
-        if (cityDirs.length > 0) {
-          let maxConeR = rCone;
-          for (let c = 0; c < cityDirs.length; c += 1) {
-            const [cdx, cdy, cdz] = cityDirs[c];
-            const dotC = Math.max(
-              -1,
-              Math.min(1, nx * cdx + ny * cdy + nz * cdz),
-            );
-            const distC = Math.acos(dotC) * R;
+        if (localCityDirs.length > 0) {
+          let maxConeR = rSample;
+          let cosFloor = Math.cos(
+            Math.min(Math.PI, (R - maxConeR) / (R * Math.max(1e-3, tanRoad))),
+          );
+          for (let c = 0; c < localCityDirs.length; c += 1) {
+            const [cdx, cdy, cdz] = localCityDirs[c];
+            const dotC = nx * cdx + ny * cdy + nz * cdz;
+            if (dotC <= cosFloor) continue;
+            const distC = Math.acos(Math.min(1, dotC)) * R;
             const rc = R - Math.min(R * 0.9, distC * tanRoad);
-            if (rc > maxConeR) maxConeR = rc;
+            if (rc > maxConeR) {
+              maxConeR = rc;
+              cosFloor = Math.cos(
+                Math.min(
+                  Math.PI,
+                  (R - maxConeR) / (R * Math.max(1e-3, tanRoad)),
+                ),
+              );
+            }
           }
           if (rSample < maxConeR) {
             rSample = maxConeR;
           }
-        }
-        if (uAbs >= 1 - 1e-6) {
-          rSample = Math.min(rSample, rCone);
         }
         positionsEcef[vIdx * 3 + 0] = nx * rSample;
         positionsEcef[vIdx * 3 + 1] = ny * rSample;

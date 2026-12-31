@@ -58,6 +58,31 @@ describe("REQ-SYS-003 & REQ-CORE-001: L20-SCENE-ADAPTERS", () => {
       10, 30, -20, 40, 60, -50, 70, 90, -80,
     ]);
 
+    adapter.applyPublishedOutputs({
+      corridors: {
+        vertices: new Float32Array([0, 0, 0, 10, 0, 0, 0, 10, 0]),
+        indices: new Uint32Array([0, 1, 2]),
+        uvs: new Float32Array([0, 0, 1, 0, 0, 1]),
+      },
+      cones: {
+        vertices: new Float32Array([1, 2, 3, 4, 5, 6, 7, 8, 9]),
+        indices: new Uint32Array([0, 1, 2]),
+        uvs: new Float32Array([0, 0, 1, 0, 0, 1]),
+      },
+    });
+    const corridorObj = threeScene.getObjectByName(
+      "sw-corridors",
+    ) as THREE.Mesh;
+    const coneObj = threeScene.getObjectByName("sw-cones") as THREE.Mesh;
+    expect(corridorObj.renderOrder).toBe(1);
+    expect((corridorObj.material as THREE.Material).stencilWrite).toBe(true);
+    expect((corridorObj.material as THREE.Material).stencilRef).toBe(1);
+    expect(coneObj.renderOrder).toBe(2);
+    expect((coneObj.material as THREE.Material).stencilFunc).toBe(
+      THREE.NotEqualStencilFunc,
+    );
+    expect((coneObj.material as THREE.Material).stencilRef).toBe(1);
+
     adapter.clearPrimitives();
     expect(threeScene.getObjectByName("sw-countries")).toBeUndefined();
     adapter.dispose();

@@ -11,7 +11,7 @@ rendering adapters, and WebGPU/WebGL2 are compute profiles.
 - Specifications and test notebooks are aligned on the generator package
   architecture (`manifest.json` + uniform `index.ts` entry point + shaders for
   GPU/hybrid kinds, `gpuFramework`, and split geometry/projection stages).
-- **All work lots (`L1-CONTRACTS` through `L27-DOCS`, plus post-rebuild evolution lots `LOT-1` through `LOT-11`) are complete**: `src/contracts/` (100% coverage), `src/core/orchestrator/` (including `variantGroup` radio-group orchestration), `src/core/data/`, `src/workers/` (`dataset` + `query`), `src/geometry/`, `src/compute/gpuFramework/` (`webgpu` + `webgl2`), `src/compute/benchmarks/` (`cone-parity-bench`, `parity-20-campaign`, `perf-5000-bench` with per-generator timings), `src/scene/` (`zero-copy`, `adapter`, `babylon`, `three`), `src/ui/` + `src/App.vue`, all 30 generator packages (including `cone-flat-junction` Piste A & `cone-flat-junction-dual-ring` Piste B), parity/perf campaigns, and documentation are in place.
+- **All work lots (`L1-CONTRACTS` through `L27-DOCS`, plus post-rebuild evolution lots `LOT-1` through `LOT-25`) are complete**: `src/contracts/` (100% coverage), `src/core/orchestrator/` (single-authority DAG discovery, `variantGroup` radio-group orchestration, `getDagSnapshot()`, `replayNow()`, automatic GPU-island chaining, profile switching), `src/core/data/`, `src/workers/` (`dataset` + `query`), `src/geometry/`, `src/compute/gpuFramework/` (`webgpu` + `webgl2`), `src/compute/benchmarks/` (`cone-parity-bench`, `parity-20-campaign`, `perf-5000-bench` with per-generator timings), `src/scene/` (`zero-copy`, `adapter`, `babylon`, `three`), `src/ui/` + `src/App.vue` (including 2nd-position `Pipeline / DAG` tab), all **33 generator packages** (including `cone-flat-junction` Piste A & `cone-flat-junction-dual-ring` Piste B), parity/perf campaigns (`66/66` test files, `238/238` tests), and documentation are in place.
 
 ## Canonical documentation
 
@@ -58,8 +58,8 @@ to GitHub Pages on pushes to `master` or `app-fluidity-rebuild`.
 
 - **Layout**: full-width top year slider, right-side transparent vertical
   projection-blend bar (`0%` top to `100%` bottom), and left-side
-  hover-expanding icon-tab drawer (`General`, `Cones & Borders`, `Layers & Arcs`,
-  `Cities`, `Export`).
+  hover-expanding icon-tab drawer (`General`, `Pipeline / DAG`, `Cones & Borders`,
+  `Layers & Arcs`, `Cities`, `Export`).
 - **Angle Protractor (`src/ui/AngleProtractor.vue`)**: draggable, rotatable,
   and proportionally scalable cone-angle protractor with adjustable `α` slider,
   speed ratio, and active transport-mode speed tooltip.
@@ -70,7 +70,7 @@ to GitHub Pages on pushes to `master` or `app-fluidity-rebuild`.
 - **Validation, Analysis & Export**: lenient CSV loading records annulled/repaired rows
   as warnings exportable as `<dataset>-validation-report.txt`, alongside
   `YearBadge` + `Play / Pause` temporal animation, `CrossSection2D` (visual 2-city vertical profile),
-  `Algorithm Variants` radio-group switching (`O7` vs `Exhaustive` + `Compare O7 vs Exhaustive`, `MDS` vs `Azimuthal` anamorphosis),
+  `Pipeline / DAG` interactive left-to-right graph visualization & click-to-switch variant groups (`src/ui/PipelineDagTab.vue`),
   `coneOpacity` with saddle occlusion masking (`a_saddleMask`),
   `1x`/`2x`/`4x` PNG publication export (`CC-BY — Software: F. Abdou | Data: A. L'Hostis`),
   `.json` article presets, and `.glb` / `.zip` (OBJ) 3D scene export.

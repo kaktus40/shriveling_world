@@ -5,8 +5,9 @@
  * steep neighbor cone (`alpha > 0`), descending to d/4 and returning to 0 at d/2.
  */
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { computeConeFlatJunction } from "../../src/compute/generators/cone-flat-junction/generator.js";
+import { createGpuFlatJunctionRunner } from "../../src/compute/generators/cone-flat-junction/gpu-runner.js";
 import { computeConeGeometry } from "../../src/compute/generators/cone-geometry/generator.js";
 import { computeRawCones } from "../../src/compute/generators/raw-cones/generator.js";
 import {
@@ -107,5 +108,78 @@ describe("REQ-GEN-030: cone-flat-junction", () => {
       folded.coneFinalEcef[eastIdx + 2],
     );
     expect(eastR).toBeLessThan(EARTH_RADIUS_METERS - 10_000);
+  });
+
+  it("caches GPUBindGroup and skips redundant city/knn buffer uploads across repeated WebGPU runs", async () => {
+    const createBindGroup = vi.fn(() => ({}));
+    const writeBuffer = vi.fn();
+    const C = 2;
+    const N = 4;
+    const outFloats = new Float32Array(C * N * 4);
+    const mockDevice = {
+      createShaderModule: () => ({}),
+      createComputePipeline: () => ({ getBindGroupLayout: () => ({}) }),
+      createBuffer: () => ({
+        destroy: () => {},
+        mapAsync: async () => {},
+        getMappedRange: () => outFloats.buffer,
+        unmap: () => {},
+      }),
+      createBindGroup,
+      createCommandEncoder: () => ({
+        beginComputePass: () => ({
+          setPipeline: () => {},
+          setBindGroup: () => {},
+          dispatchWorkgroups: () => {},
+          end: () => {},
+        }),
+        copyBufferToBuffer: () => {},
+        finish: () => ({}),
+      }),
+      queue: { writeBuffer, submit: () => {} },
+    } as unknown as GPUDevice;
+
+    const runner = createGpuFlatJunctionRunner({
+      profile: "webgpu",
+      compileFromBindingManifest: () => null,
+      getWebGpuDevice: async () => mockDevice,
+      dispose: () => {},
+    });
+
+    const cityNedToEcef = new Float64Array(C * 16);
+    const coneAlphaByRay = new Float32Array(C * N);
+    const coneFinalEcef = new Float32Array(C * N * 4);
+    const knnSelectedBySector = new Int32Array([1, 0]);
+
+    await runner.runPisteA("webgpu", {
+      cityCount: C,
+      azimuthSampleCount: N,
+      cityNedToEcef,
+      coneAlphaByRay,
+      coneFinalEcef,
+      knnSelectedBySector,
+      neighborLimit: 1,
+      kSelectedNeighbor: 1,
+    });
+    const bindCallsAfterFirst = createBindGroup.mock.calls.length;
+    const writeCallsAfterFirst = writeBuffer.mock.calls.length;
+
+    await runner.runPisteA("webgpu", {
+      cityCount: C,
+      azimuthSampleCount: N,
+      cityNedToEcef,
+      coneAlphaByRay,
+      coneFinalEcef,
+      knnSelectedBySector,
+      neighborLimit: 1,
+      kSelectedNeighbor: 1,
+    });
+
+    expect(createBindGroup).toHaveBeenCalledTimes(bindCallsAfterFirst);
+    // Only alpha and rimAlpha should be re-uploaded when cityNedToEcef & knnSelectedBySector are unchanged
+    expect(
+      writeBuffer.mock.calls.length - writeCallsAfterFirst,
+    ).toBeLessThanOrEqual(2);
+    runner.dispose();
   });
 });

@@ -83,6 +83,7 @@ This document is normative for implementation and tests. If a conflict exists, t
 | REQ-GPU-008 | MUST | A `gpuFramework` service shall exist per active orchestrator profile and shall own GPU context/device lifecycle, capability checks, shader/program/pipeline compilation and cache, resource allocation/binding helpers (returning a launch handle from binding manifests), and dispatch/submit for GPU generators. | Unit/integration tests verify creation, cache reuse, dispatch, and dispose per profile. |
 | REQ-GPU-009 | MUST | `gpuFramework` shall expose timing/metrics (excluding readback time in `test` mode) and readback only in `test`/`debug` modes; it shall not expose production render-data readback. | Mode tests assert readback/timing hooks are gated and readback time is excluded from compute timing. |
 | REQ-GPU-010 | MUST | `gpuFramework` shall be created by the orchestrator/session for the selected profile and destroyed on dispose or profile change (new orchestrator). | Profile-change test creates a new service/orchestrator and releases previous GPU resources. |
+| REQ-GPU-011 | MUST | During subgraph replay, `executeReplaySubgraph` and `gpuFramework` shall partition dirty nodes into contiguous GPU islands (`planGpuIslands`), batch WebGPU passes into a shared `GPUCommandEncoder` (`beginGpuIsland`/`endGpuIsland`), keep `gpu -> gpu` internal outputs GPU-resident (`setGpuResource`/`getGpuResource`), and trigger CPU readback only at `gpu -> cpu` boundaries or published CPU/export sinks. | Unit/integration tests verify island partitioning, single command encoder per island, GPU-resident hand-off, and boundary-only readback. |
 
 ## 8. UI/visualization requirements
 
@@ -225,6 +226,9 @@ The following contracts are normative. All generators must provide implementatio
 | REQ-GEN-029 | `time-space-anamorphosis-azimuthal` | `cityNedToEcef`, `edgeAtlasStatic`, `speedAlphaTable`, `year`, `anamorphosisPercent`, `centerCityIndex` | `deformedCityNedToEcef:mat4[]/on-demand`, `cityDisplacementMeters:f32[]/on-demand`, `pinnedMask:u8[]/on-demand` | City-centered azimuthal ETG anamorphosis variant (`variantGroup: "anamorphosis"`): keeps pole city and `SMax` cities fixed, stretches unpinned cities radially via Dijkstra shortest travel time, and updates directional `alpha'(i, theta)`. | year, anamorphosisPercent, centerCityIndex | pole & `SMax` cities move `0`; finite matrices on sphere `R` |
 | REQ-GEN-030 | `cone-flat-junction` | `cityNedToEcef`, `coneAlphaByRay`, `coneFinalEcef`, `knnSelectedBySector`, `neighborLimit`, `kSelectedNeighbor` | `coneFoldedEcef:f32[]/on-demand`, `junctionPositionsEcef:f32[]/on-demand`, `junctionIndices:u32[]/on-demand` | Piste A (`variantGroup: "cone-flat-junction"`, default): GTS-preserving V-fold junction between flat `0°` HST cones and steep neighbors (`d/4` valley + ascending strip to `0` at `d/2`, fading as `cos^2(dPhi)`), with WGSL/GLSL shaders. | year, coneShapeMode, kSelectedNeighbor | flat cones unchanged; midpoint ridge at `R`; outer cone remains regular |
 | REQ-GEN-031 | `cone-flat-junction-dual-ring` | `cityNedToEcef`, `coneAlphaByRay`, `coneModeIndexByRay`, `coneFinalEcef`, `coneUvs`, `knnSelectedBySector`, `neighborLimit`, `kSelectedNeighbor` | `coneFoldedEcef:f32[]/on-demand`, `dualRingPositionsEcef:f32[]/on-demand`, `dualRingIndexBuffer:u32[]/on-demand` | Piste B (`variantGroup: "cone-flat-junction"`): unified 2-ring cone mesh (`apex -> midRing -> outerRim`, `2*N + 1` vertices/city) with WGSL/GLSL shaders; `midRing` at `d/4` and `outerRim` at `d/2` (altitude `0`) toward flat `0°` cones. | year, coneShapeMode, kSelectedNeighbor | unified `2*N + 1` topology; zero separate strip; regular exterior |
+| REQ-GEN-032 | `cone-fast-subclip` | `cityNedToEcef`, `coneAlphaByRay`, `coneFinalEcef`, `knnSelectedBySector`, `neighborLimit`, `kSelectedNeighbor` | `coneSubclippedEcef:f32[]/on-demand` | Clips fast-cone (`alpha_c < alpha_nb`) rim vertices buried inside a slower neighbor's clipped footprint (`horizDist <= rimRadiusNb` and `wD > horizDist*tan(alpha_nb)`) back to the entry intersection (`Dresden/Berlin`) while preserving engulfed bypasses (`Köln/Bonn`), with WGSL/GLSL shaders. | coneFinalEcef, coneShapeMode, kSelectedNeighbor | `Dresden/Berlin` buried rims clipped; `Köln/Bonn` outer rims preserved |
+| REQ-GEN-033 | `cone-isochrones` | `cityNedToEcef`, `coneFinalEcef`, `coneAlphaByRay`, `edgeAtlasStatic`, `centerCityIndex`, `thresholdsSeconds` | `isochroneLineVerticesEcef:f32[]/on-demand`, `isochroneLineIndices:u32[]/on-demand` | Computes Dijkstra shortest travel times from `centerCityIndex` (active edges + implicit road fallback) and extracts 3D isochrone contour segments (`1 h / 2 h / 4 h`) along clipped cone surfaces. | year, centerCityIndex, coneFinalEcef | `travelTimeSeconds[center] == 0`; finite contours within clipped cone rims |
+| REQ-GEN-034 | `temporal-differential` | `travelTimeYear1Seconds`, `travelTimeYear2Seconds`, `cityNedToEcef`, `coneAlphaByRay`, `knnSelectedBySector` | `deltaTSeconds:f32[]/on-demand`, `deltaColorsRgb:f32[]/on-demand` | Computes $\Delta T = T(y_2) - T(y_1)$ accessibility gains (green/red RGB mapping) and detects tunnel-effect cities bypassed under fast corridors (`detectTunnelEffectCities`). | year | finite `deltaColorsRgb`; `Bonn`-under-`Köln` tunnel detected |
 
 ### 10.1 Detailed generator contracts (CPU/GPU residency & expected pseudocode)
 
@@ -713,6 +717,7 @@ flowchart LR
 | REQ-DATA | `tests/data/csv-parse.test.ts`, `tests/data/validation.test.ts`, `tests/data/prepared-data.test.ts` | L4-CSV, L5-VALIDATION, L6-PREPARED, L7-WORKER-DATASET |
 | REQ-ORCH-001..003, 010..011 | `tests/orchestrator/manifest-discovery.test.ts` | L2-CORE-SESSION |
 | REQ-ORCH-004..009 | `tests/orchestrator/replay.test.ts` | L3-REPLAY |
+| REQ-GPU-011 | `tests/orchestrator/gpu-island-chaining.test.ts` | GPU-island chaining |
 | REQ-GEN-001..003 | generator unit tests + fixtures | L4-CSV, L5-VALIDATION, L6-PREPARED |
 | REQ-GEN-004..006 | geometry generator unit tests | L8-GEO |
 | REQ-GEN-007..008 | city matrix/KNN unit tests | L9-STATIC-CITY |
@@ -727,6 +732,11 @@ flowchart LR
 | REQ-GEN-029 | `tests/generators/time-space-anamorphosis-azimuthal.test.ts` + `catalog.test.ts` | LOT-9 |
 | REQ-GEN-030 | `tests/generators/cone-flat-junction.test.ts` + `catalog.test.ts` | LOT-10 |
 | REQ-GEN-031 | `tests/generators/cone-flat-junction-dual-ring.test.ts` + `catalog.test.ts` | LOT-11 |
+| REQ-GEN-032 | `tests/generators/cone-fast-subclip.test.ts` + `catalog.test.ts` | LOT-15A |
+| REQ-GEN-033 | `tests/generators/cone-isochrones.test.ts` + `catalog.test.ts` | LOT-17 |
+| REQ-GEN-034 | `tests/generators/temporal-differential.test.ts` + `catalog.test.ts` | LOT-18 |
 | REQ-GPU | runtime capability/fallback/memory tests | L17-WEBGPU, L18-WEBGL2, L19-ZERO-COPY, L24-PARITY |
 | REQ-UI/QUERY | Playwright E2E + query worker tests | L21-UI-SHELL, L22-QUERY, L23-E2E |
+| REQ-ORCH-014 | `tests/orchestrator/dag-snapshot.test.ts` + `tests/orchestrator/agnostic-pipeline.test.ts` | LOT-23 |
+| REQ-UI-016 | `tests/e2e/pipeline-dag.spec.ts` + `tests/ui/ui-requirements.test.ts` | LOT-24 |
 | REQ-TEST (global) | benchmark harness + manual visual notebook run | L24-PARITY..L27-DOCS |

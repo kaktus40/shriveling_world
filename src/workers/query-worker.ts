@@ -12,6 +12,8 @@ import {
   type QueryIndexRuntime,
 } from "../compute/generators/query-index-runtime/generator.js";
 
+export type { CityQueryResultItem };
+
 /** Request union accepted by `createQueryWorkerHandler`. */
 export type QueryWorkerRequest =
   | { readonly type: "index"; readonly payload: QueryIndexInput }

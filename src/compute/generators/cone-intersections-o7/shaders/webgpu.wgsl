@@ -69,6 +69,14 @@ fn main(@builtin(global_invocation_id) gid : vec3<u32>) {
     let l2 = coneL * coneL * 1.0001;
 
     let w = o - v0;
+    if (selfAlpha <= 1e-4) {
+      let dDotW = -dot(d, w);
+      if (dDotW > 1e-6) {
+        let tVor = 0.5 * dot(w, w) / dDotW;
+        if (tVor < bestT) { bestT = tVor; }
+      }
+      continue;
+    }
     let wN = dot(w, nbN);
     let wE = dot(w, nbE);
     let dN = dot(d, nbN);

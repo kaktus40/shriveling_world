@@ -56,7 +56,7 @@
     "precision": "f32",
     "tolerance": 1e-6
   },
-  "triggers": ["dataset"],
+  "triggers": ["dataset", "excludedModeDenseIndexes"],
   "validation": [
     {
       "kind": "custom",

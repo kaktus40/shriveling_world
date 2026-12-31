@@ -49,6 +49,9 @@ export const GENERATOR_KINDS = ["cpu", "gpu", "hybrid"] as const;
 /** Generator implementation kind. */
 export type GeneratorKind = (typeof GENERATOR_KINDS)[number];
 
+/** Canonical spherical Earth radius in meters (`R = 6,371,000 m`). */
+export const EARTH_RADIUS_METERS = 6_371_000;
+
 /** Allowed `coneSectorCount` values (strictly factors of 36). */
 export const ALLOWED_CONE_SECTOR_COUNTS = [
   1, 2, 3, 4, 6, 9, 12, 18, 36,

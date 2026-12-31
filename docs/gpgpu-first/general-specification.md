@@ -630,6 +630,12 @@ Generators do not create ad-hoc global GPU contexts. They receive manifest-bound
 - Production mode: no GPU-to-CPU readback for geometry/data needed by rendering.
 - Test/debug modes: readback is allowed for parity, diagnostics, and benchmarks.
 
+#### 8.3.1 GPU-island chaining and boundary readback
+
+- During dirty-subgraph replay, `gpuFramework` and `executeReplaySubgraph` partition the topologically ordered dirty generators into contiguous **GPU islands** (`gpu` or GPU-capable `hybrid` nodes) separated by `cpu` nodes.
+- Within a contiguous GPU island, generators share a single `GPUCommandEncoder` (WebGPU) / FBO chain (WebGL2) and keep intermediate resources GPU-resident via `gpuFramework` without intermediate CPU readback or re-upload.
+- CPU readback occurs only at **GPU-to-CPU boundaries** (when a downstream `cpu` consumer or a published CPU/export sink requires the array, or in `test`/`debug` parity mode).
+
 ### 8.4 Zero-copy (best effort, validated)
 
 Zero-copy GPU buffer sharing with Babylon.js/Three.js is a target and must be tested per engine/profile. It is imposed only where validated. If not validated, a documented fallback path is allowed, but:
@@ -786,3 +792,16 @@ The following must be fully specified (no ambiguity) in the detailed spec before
   - `babylon` + `webgl2`: zero-copy when sharing `WebGL2RenderingContext`; fallback to staged upload otherwise.
   - `three` + `webgl2`: zero-copy when sharing `WebGL2RenderingContext` (`{ canvas, context: gl }`); fallback to staged upload otherwise.
   - `three` + `webgpu`: zero-copy only with `WebGPURenderer` sharing `GPUDevice`; `THREE.WebGLRenderer` uses documented cross-API staged fallback.
+
+## 14. Agnostic Orchestration & Pipeline / DAG Visualization
+
+- **Agnostic orchestrator execution**: `dataset-pipeline.ts`, `on-demand-pipeline.ts`, `pipeline-cone-stage.ts`, `pipeline-curve-stage.ts`, and `pipeline-anamorphosis-stage.ts` must not hardcode generator IDs (`cone-fast-subclip`, `cone-flat-junction`, `cone-intersections-o7`, etc.) or manual GPU-island boundaries. `CoreOrchestrator` owns generator discovery, `selectVariant()`, `replayNow()`, profile-switch re-initialization (`setProfile()`), and automatic GPU-island planning (`planGpuIslands`), while `shell-state.ts` initializes `activeVariants` empty (`{}`).
+- **Pipeline / DAG UI tab (2nd tab)**: Placed immediately after `General` (Dataset) and before `Cones & Borders`, `PipelineDagTab.vue` renders `CoreOrchestrator.getDagSnapshot()` (available even before dataset load via `fetchInitialDagSnapshot`) as an interactive left-to-right diagram (`CSV / GeoJSON` inputs on the left → topologically ordered generator rectangles with data arrows → `Babylon.js / Three.js / Query Worker` sinks on the right), with a full-page toggle and reactive `dagSnapshot` refresh on variant change. Variant-group rectangles use a distinct dashed border and switch the active variant on click; comparison benchmark buttons (`Compare O7 vs Exhaustive`, `Compare Piste A vs Piste B`) are removed from the UI.
+
+```mermaid
+flowchart LR
+  Inputs["CSV & GeoJSON Inputs"] --> Orch["CoreOrchestrator (DAG + variantGroups + planGpuIslands)"]
+  Orch --> Sinks["Three.js / Babylon.js / Query Worker"]
+  UI["Pipeline / DAG Tab (2nd)"] -->|"selectVariant() on box click"| Orch
+  Orch -->|"getDagSnapshot()"| UI
+```

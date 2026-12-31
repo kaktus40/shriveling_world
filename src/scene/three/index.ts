@@ -331,6 +331,20 @@ export function createThreeSceneAdapter(scene: THREE.Scene): SceneAdapter {
         );
       }
       obj = new THREE.Mesh(geometry, mat);
+      if (group === "corridors") {
+        obj.renderOrder = 1;
+        mat.stencilWrite = true;
+        mat.stencilRef = 1;
+        mat.stencilFunc = THREE.AlwaysStencilFunc;
+        mat.stencilFail = THREE.KeepStencilOp;
+        mat.stencilZFail = THREE.KeepStencilOp;
+        mat.stencilZPass = THREE.ReplaceStencilOp;
+      } else if (group === "cones") {
+        obj.renderOrder = 2;
+        mat.stencilWrite = false;
+        mat.stencilRef = 1;
+        mat.stencilFunc = THREE.NotEqualStencilFunc;
+      }
     }
 
     obj.name = name;

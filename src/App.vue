@@ -1,54 +1,36 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue";
-import type { CityQueryResultItem } from "./compute/generators/query-index-runtime/generator.js";
 import type {
   ComputeProfile,
-  ConeRestrictionMode,
-  CoreError,
-  CsvSourceInput,
+  DagSnapshot,
   SceneRendererKind,
 } from "./contracts/index.js";
-import { PROJECTION_IDS } from "./geometry/projections.js";
-import AngleProtractor from "./ui/AngleProtractor.vue";
-import ArcsLegend from "./ui/ArcsLegend.vue";
 import {
-  parseArticlePreset,
-  serializeArticlePreset,
-} from "./ui/article-preset.js";
-import CrossSection2D from "./ui/CrossSection2D.vue";
+  checkLatestVersionAndReload,
+  createAppDatasetLoader,
+  fetchInitialDagSnapshot,
+} from "./ui/app-dataset-loader.js";
+import { createAppExportActions } from "./ui/app-export-actions.js";
+import CitiesTab from "./ui/CitiesTab.vue";
+import ConesTab from "./ui/ConesTab.vue";
 import type { CrossSection2DResult } from "./ui/cross-section.js";
-import { composeHighResPng } from "./ui/png-exporter.js";
-import {
-  type ConeShapeMode,
-  type CorridorProfileMode,
-  type CsvDiagnosticItem,
-  type CurveShapeMode,
-  createUiShellStore,
-  formatValidationReportTxt,
-  getDefaultModeColor,
-  type ModeArcElevation,
-  type ModeCurveShape,
-  type ProjectionKind,
-  VALID_CONE_SECTOR_COUNTS,
-} from "./ui/shell-state.js";
-import TimeSpaceScale from "./ui/TimeSpaceScale.vue";
-import {
-  createViewportRuntime,
-  type ViewportRuntime,
-  type YearAngleMetrics,
+import ExportPanel from "./ui/ExportPanel.vue";
+import GeneralTab from "./ui/GeneralTab.vue";
+import LayersTab from "./ui/LayersTab.vue";
+import PipelineDagTab from "./ui/PipelineDagTab.vue";
+import { createUiShellStore } from "./ui/shell-state.js";
+import ViewportHud from "./ui/ViewportHud.vue";
+import type {
+  ViewportRuntime,
+  YearAngleMetrics,
 } from "./ui/viewport-runtime.js";
-import YearBadge from "./ui/YearBadge.vue";
+import { selectSupportedWebmMimeType } from "./ui/webm-exporter.js";
 import {
   advanceAnimationYearFloat,
   YEAR_ANIMATION_SPEEDS,
   type YearAnimationSpeed,
 } from "./ui/year-animation.js";
-import {
-  createBrowserWorkerDatasetClient,
-  createDatasetController,
-} from "./workers/dataset-client.js";
-import { createQueryController } from "./workers/query-client.js";
-import type { QueryWorkerResponse } from "./workers/query-worker.js";
+import type { CityQueryResultItem } from "./workers/query-worker.js";
 
 const store = createUiShellStore({}, (s) => reactive(s) as typeof s);
 const ui = store.state;
@@ -80,39 +62,27 @@ const pngScaleFactor = ref<1 | 2 | 4>(2);
 const pngIncludeOverlays = ref(true);
 const pngIncludeAttribution = ref(true);
 const presetStatus = ref("");
-const variantBenchmarkSummary = ref("");
-const junctionBenchmarkSummary = ref("");
-const variantGroups = computed(() => {
-  void datasetVersion.value;
-  return viewportRuntime?.getVariantGroups() ?? [];
-});
-
-async function onBenchmarkVariants(): Promise<void> {
-  if (!viewportRuntime || !loadedSummary.value) return;
-  variantBenchmarkSummary.value = "Running parity benchmark…";
-  const res = await viewportRuntime.benchmarkConeVariants(ui.controls);
-  if (!res) {
-    variantBenchmarkSummary.value = "";
-    return;
-  }
-  variantBenchmarkSummary.value = `O7: ${res.o7Ms.toFixed(1)} ms · Exhaustive: ${res.exhaustiveMs.toFixed(1)} ms · Max Δ: ${res.maxDiffMeters.toFixed(2)} m`;
+const dagSnapshot = ref<DagSnapshot | null>(null);
+async function refreshDagSnapshot(): Promise<void> {
+  dagSnapshot.value = viewportRuntime
+    ? ((await viewportRuntime.getDagSnapshotAsync()) ??
+      viewportRuntime.getDagSnapshot() ??
+      null)
+    : await fetchInitialDagSnapshot(ui.selectedProfile);
 }
-
-async function onBenchmarkJunctionVariants(): Promise<void> {
-  if (!viewportRuntime || !loadedSummary.value) return;
-  junctionBenchmarkSummary.value = "Running Piste A vs B benchmark…";
-  const res = await viewportRuntime.benchmarkFlatJunctionVariants(ui.controls);
-  if (!res) {
-    junctionBenchmarkSummary.value = "";
-    return;
-  }
-  junctionBenchmarkSummary.value = `Piste A: ${res.pisteAMs.toFixed(1)} ms (${res.pisteATriangles} tris) · Piste B: ${res.pisteBMs.toFixed(1)} ms (${res.pisteBTriangles} tris)`;
-}
+watch(
+  () => ui.controls.activeVariants,
+  () => {
+    void refreshDagSnapshot();
+  },
+  { deep: true },
+);
 const tsdocUrl = `${import.meta.env.BASE_URL ?? "/"}docs/index.html`;
 
-type TabId = "general" | "cones" | "layers" | "cities" | "export";
+type TabId = "general" | "pipeline" | "cones" | "layers" | "cities" | "export";
 const MENU_TABS: readonly { id: TabId; icon: string; label: string }[] = [
   { id: "general", icon: "⚙", label: "General" },
+  { id: "pipeline", icon: "🔀", label: "Pipeline / DAG" },
   { id: "cones", icon: "🔺", label: "Cones & Borders" },
   { id: "layers", icon: "🎨", label: "Layers & Arcs" },
   { id: "cities", icon: "🔍", label: "Cities" },
@@ -252,6 +222,9 @@ function onYearSpeedChange(speed: number): void {
 }
 const metersPerPixel = ref(10_000);
 const datasetVersion = ref(0);
+watch(datasetVersion, () => {
+  void refreshDagSnapshot();
+});
 const angleMetrics = computed<YearAngleMetrics | null>(() => {
   void datasetVersion.value;
   if (!loadedSummary.value || !viewportRuntime) return null;
@@ -278,296 +251,48 @@ if (typeof window !== "undefined") {
 }
 
 function toggleTab(id: TabId): void {
+  if (id === "pipeline" && !loadedSummary.value) return;
   activeTab.value = activeTab.value === id ? null : id;
+  if (activeTab.value === "pipeline") {
+    void refreshDagSnapshot();
+  }
 }
 
-let datasetWorker: Worker | null = null;
-let datasetClient: ReturnType<typeof createBrowserWorkerDatasetClient> | null =
-  null;
-let datasetController: ReturnType<typeof createDatasetController> | null = null;
-let queryWorker: Worker | null = null;
-let queryController: ReturnType<typeof createQueryController> | null = null;
 let viewportRuntime: ViewportRuntime | null = null;
 
-function ensureQueryWorker() {
-  if (!queryWorker) {
-    queryWorker = new Worker(
-      new URL("./workers/query.worker.ts", import.meta.url),
-      { type: "module" },
-    );
-  }
-  if (!queryController) {
-    queryController = createQueryController({
-      debounceMs: 250,
-      transport: {
-        postQuery(req) {
-          return new Promise<QueryWorkerResponse>((resolve) => {
-            const w = queryWorker;
-            if (!w) return;
-            const onMsg = (ev: MessageEvent<QueryWorkerResponse>) => {
-              if (
-                ev.data.type === "queryResult" &&
-                ev.data.requestId === req.requestId
-              ) {
-                w.removeEventListener("message", onMsg);
-                resolve(ev.data);
-              }
-            };
-            w.addEventListener("message", onMsg);
-            w.postMessage(req);
-          });
-        },
-      },
-      onResults(results) {
-        queryResults.value = results;
-      },
-    });
-  }
-}
-
-async function runDatasetLoad(
-  datasetLabel: string,
-  csvFiles: readonly CsvSourceInput[],
-  geojson: unknown | null = null,
-): Promise<void> {
-  if (!datasetController) {
-    datasetWorker = new Worker(
-      new URL("./workers/dataset.worker.ts", import.meta.url),
-      { type: "module" },
-    );
-    datasetClient = createBrowserWorkerDatasetClient(datasetWorker);
-    datasetController = createDatasetController({
-      client: datasetClient,
-      onClearScene() {
-        store.selectCity(null);
-        queryResults.value = [];
-        viewportRuntime?.clear();
-      },
-      onProgress(phase) {
-        if (phase === "validate") store.setLoadPhase("validating");
-        if (phase === "prepare") store.setLoadPhase("preparing");
-      },
-    });
-  }
-
-  store.setLoadPhase("validating");
-  const hasPrevious = loadedSummary.value !== null;
-  try {
-    const bundle = hasPrevious
-      ? await datasetController.replaceDataset({ csvFiles })
-      : await datasetController.loadDataset({ csvFiles });
-
-    const { prepared, enrichmentIndex } = bundle;
-    const { firstYear, lastYear } = prepared.yearSpan;
-    const cityCount = prepared.cityCodes.length;
-    const edgeCount = prepared.edgeOriginIndexes.length;
-    const neighborLimit = Math.min(Math.max(0, cityCount - 1), 100);
-    loadedSummary.value = {
-      datasetId: datasetLabel,
-      cityCount,
-      edgeCount,
-      firstYear,
-      lastYear,
-    };
-    store.setLimits({ firstYear, lastYear, neighborLimit });
-    store.setLoadPhase("ready");
-
-    ensureQueryWorker();
-    queryWorker?.postMessage({
-      type: "index",
-      payload: {
-        cityCodes: prepared.cityCodes,
-        cityNames: prepared.cityNames,
-        countryCodes: prepared.cityNames.map(() => ""),
-        edgeCount,
-        edgeSrcIndexes: prepared.edgeOriginIndexes,
-        edgeDstIndexes: prepared.edgeDestIndexes,
-        edgeYearBegin: prepared.edgeYearBegins,
-        edgeYearEnd: prepared.edgeYearEnds,
-        enrichmentIndex,
-      },
-    });
-    queryController?.search({
-      text: queryText.value,
-      year: ui.controls.year,
-      limit: 50,
-    });
-
-    if (viewportRef.value) {
-      if (!viewportRuntime) {
-        viewportRuntime = createViewportRuntime(
-          viewportRef.value,
-          ui.selectedRenderer,
-          ui.selectedProfile,
-        );
-      } else {
-        viewportRuntime.setRenderer(ui.selectedRenderer);
-        viewportRuntime.setProfile(ui.selectedProfile);
-      }
-      const metrics = viewportRuntime.setDataset(prepared, geojson);
-      datasetVersion.value += 1;
-      if (loadedSummary.value) {
-        loadedSummary.value = {
-          ...loadedSummary.value,
-          coneLengthMeters: metrics.coneLengthMeters,
-          coneLengthRatio: metrics.coneLengthRatio,
-        };
-      }
-      viewportRuntime.renderControls(ui.controls);
-      if (
-        prepared.validationWarnings &&
-        prepared.validationWarnings.length > 0
-      ) {
-        store.setWarningDiagnostics(
-          prepared.validationWarnings.map((d) => ({
-            file: d.file ?? "dataset.csv",
-            line: d.line,
-            column: d.column,
-            value:
-              typeof d.value === "string" || typeof d.value === "number"
-                ? String(d.value)
-                : undefined,
-            message: d.message,
-            level: d.level,
-          })),
-        );
-      }
-    }
-  } catch (caught) {
-    const err = caught as Partial<CoreError> | undefined;
-    const items: CsvDiagnosticItem[] =
-      err?.diagnostics && err.diagnostics.length > 0
-        ? err.diagnostics.map((d) => ({
-            file: d.file ?? "dataset.csv",
-            line: d.line,
-            column: d.column,
-            value:
-              typeof d.value === "string" || typeof d.value === "number"
-                ? String(d.value)
-                : undefined,
-            message: d.message,
-          }))
-        : [
-            {
-              file: "dataset",
-              message: err?.message ?? "Dataset load failed",
-            },
-          ];
-    store.setErrorDiagnostics(items);
-  }
-}
-
-let manifestLoadPromise: Promise<void> | null = null;
-
-function loadDatasetsManifest(): Promise<void> {
-  if (manifestLoadPromise) return manifestLoadPromise;
-  manifestLoadPromise = (async () => {
-    try {
-      const base = import.meta.env.BASE_URL ?? "/";
-      const res = await fetch(`${base}datasets/datasets.json`);
-      if (res.ok) {
-        const json = (await res.json()) as {
-          datasets?: string[];
-          filesByDataset?: Record<string, string[]>;
-        };
-        if (json.datasets && json.datasets.length > 0) {
-          availableDatasets.value = json.datasets;
-        }
-        if (json.filesByDataset) {
-          filesByDataset.value = json.filesByDataset;
-        }
-      }
-    } catch {
-      // Keep fallback dataset list if offline/test fixture
-    }
-  })();
-  return manifestLoadPromise;
-}
-
-async function onLoadDataset(): Promise<void> {
-  stopYearPlay();
-  crossSectionCityA.value = null;
-  crossSectionCityB.value = null;
-  viewportRuntime?.setCrossSectionCities(null, null);
-  await loadDatasetsManifest();
-  const ds = ui.selectedDatasetId;
-  const fileNames = (filesByDataset.value[ds] ?? []).filter((f) =>
-    f.toLowerCase().endsWith(".csv"),
-  );
-  if (fileNames.length === 0) {
-    store.setErrorDiagnostics([
-      { file: ds, message: "No CSV files found in dataset manifest" },
-    ]);
-    return;
-  }
-
-  const base = import.meta.env.BASE_URL ?? "/";
-  const csvFiles: CsvSourceInput[] = [];
-  for (const name of fileNames) {
-    const url = `${base}datasets/raw/${encodeURIComponent(ds)}/${encodeURIComponent(name)}`;
-    const res = await fetch(url);
-    if (!res.ok) {
-      store.setErrorDiagnostics([
-        { file: name, message: `HTTP ${res.status} fetching ${url}` },
-      ]);
-      return;
-    }
-    csvFiles.push({ name, content: await res.text() });
-  }
-
-  let geojson: unknown | null = null;
-  const geoName = (filesByDataset.value[ds] ?? []).find((f) =>
-    f.toLowerCase().endsWith(".geojson"),
-  );
-  if (geoName) {
-    const geoUrl = `${base}datasets/raw/${encodeURIComponent(ds)}/${encodeURIComponent(geoName)}`;
-    const geoRes = await fetch(geoUrl);
-    if (geoRes.ok) {
-      geojson = await geoRes.json();
-    }
-  }
-
-  await runDatasetLoad(ds, csvFiles, geojson);
-}
-
-async function onCsvFilesSelected(event: Event): Promise<void> {
-  const input = event.target as HTMLInputElement;
-  const fileList = input.files;
-  if (!fileList || fileList.length === 0) return;
-  const csvFiles: CsvSourceInput[] = [];
-  let geojson: unknown | null = null;
-  for (const file of Array.from(fileList)) {
-    const text = await file.text();
-    if (file.name.toLowerCase().endsWith(".geojson")) {
-      try {
-        geojson = JSON.parse(text);
-      } catch {
-        // Ignore malformed optional geojson
-      }
-    } else {
-      csvFiles.push({ name: file.name, content: text });
-    }
-  }
-  await runDatasetLoad("custom-upload", csvFiles, geojson);
-}
+const {
+  loadDatasetsManifest,
+  onLoadDataset,
+  onCsvFilesSelected,
+  searchQuery,
+  dispose: disposeDatasetLoader,
+} = createAppDatasetLoader({
+  store,
+  viewportRef,
+  availableDatasets,
+  filesByDataset,
+  loadedSummary,
+  queryText,
+  queryResults,
+  datasetVersion,
+  crossSectionCityA,
+  crossSectionCityB,
+  stopYearPlay,
+  getViewportRuntime: () => viewportRuntime,
+  setViewportRuntime: (rt) => {
+    viewportRuntime = rt;
+  },
+});
 
 function onQueryInput(value: string): void {
   queryText.value = value;
-  queryController?.search({
-    text: value,
-    year: ui.controls.year,
-    limit: 50,
-  });
+  searchQuery(value, ui.controls.year);
 }
 
 function onYearInput(year: number): void {
   store.updateControls({ year });
   if (loadedSummary.value) {
-    queryController?.search({
-      text: queryText.value,
-      year: Math.round(year),
-      limit: 50,
-    });
+    searchQuery(queryText.value, Math.round(year));
   }
 }
 
@@ -590,133 +315,41 @@ function onFocusCamera(): void {
   }
 }
 
-function downloadBinary(
-  bytes: Uint8Array,
-  filename: string,
-  mime: string,
-): void {
-  const blob = new Blob([bytes.buffer as ArrayBuffer], { type: mime });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
-async function onExportPng(): Promise<void> {
-  if (!viewportRuntime || !loadedSummary.value) return;
-  const frame = viewportRuntime.captureCanvasPng(pngScaleFactor.value);
-  if (!frame) return;
-  const blob = await composeHighResPng({
-    baseImageDataUrl: frame.dataUrl,
-    width: frame.width,
-    height: frame.height,
-    scaleFactor: pngScaleFactor.value,
-    includeOverlays: pngIncludeOverlays.value,
-    includeAttribution: pngIncludeAttribution.value,
-    year: Math.round(ui.controls.year),
-    angleMetrics: angleMetrics.value,
-    metersPerPixel: metersPerPixel.value,
-    modeColors: ui.controls.modeColors,
-    modeCurveShapes: ui.controls.modeCurveShapes,
-    defaultCurveShape: ui.controls.curveShape,
-    showYearBadge: showYearBadge.value,
-    showTimeScale: showTimeScale.value,
-    showArcsLegend: showArcsLegend.value,
-  });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `shriveling-${loadedSummary.value.datasetId}-${Math.round(ui.controls.year)}-${pngScaleFactor.value}x.png`;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
-function onExportPreset(): void {
-  if (!loadedSummary.value) return;
-  const json = serializeArticlePreset({
-    datasetId: loadedSummary.value.datasetId,
-    controls: ui.controls,
-    camera: viewportRuntime?.getCameraSnapshot() ?? null,
-    hud: {
-      showAngleProtractor: showAngleProtractor.value,
-      showTimeScale: showTimeScale.value,
-      showArcsLegend: showArcsLegend.value,
-      showYearBadge: showYearBadge.value,
-    },
-  });
-  const bytes = new TextEncoder().encode(json);
-  downloadBinary(
-    bytes,
-    `preset-${loadedSummary.value.datasetId}-${ui.controls.year}.json`,
-    "application/json;charset=utf-8",
-  );
-  presetStatus.value = "Preset saved.";
-}
-
-async function onImportPreset(ev: Event): Promise<void> {
-  const input = ev.target as HTMLInputElement;
-  const file = input.files?.[0];
-  input.value = "";
-  if (!file) return;
-  try {
-    const text = await file.text();
-    const preset = parseArticlePreset(text);
-    if (
-      preset.datasetId &&
-      preset.datasetId !== ui.selectedDatasetId &&
-      availableDatasets.value.includes(preset.datasetId)
-    ) {
-      store.setDatasetId(preset.datasetId);
-      await onLoadDataset();
-    }
-    store.updateControls(preset.controls);
-    if (preset.hud) {
-      showAngleProtractor.value = preset.hud.showAngleProtractor;
-      showTimeScale.value = preset.hud.showTimeScale;
-      showArcsLegend.value = preset.hud.showArcsLegend;
-      showYearBadge.value = preset.hud.showYearBadge;
-    }
-    if (preset.camera) {
-      viewportRuntime?.applyCameraSnapshot(preset.camera);
-    }
-    presetStatus.value = `Preset loaded (${preset.datasetId}, ${preset.controls.year ?? ui.controls.year}).`;
-  } catch (err) {
-    presetStatus.value = `Preset error: ${String(err)}`;
-  }
-}
-
-function onExportObj(): void {
-  const zip = viewportRuntime?.exportModelObj({
-    includeCountries: exportWithCountries.value,
-  });
-  if (zip) downloadBinary(zip, "scene.zip", "application/zip");
-}
-
-function onExportGlb(): void {
-  const glb = viewportRuntime?.exportModelGlb({
-    includeCountries: exportWithCountries.value,
-  });
-  if (glb) downloadBinary(glb, "scene.glb", "model/gltf-binary");
-}
-
-function onExportDiagnosticsReport(): void {
-  if (ui.diagnostics.length === 0 && !loadedSummary.value) return;
-  const datasetId =
-    loadedSummary.value?.datasetId ?? ui.selectedDatasetId ?? "dataset";
-  const report =
-    ui.diagnostics.length > 0
-      ? formatValidationReportTxt(datasetId, ui.diagnostics)
-      : `${formatValidationReportTxt(datasetId, [])}No validation issues detected.\n`;
-  const bytes = new TextEncoder().encode(report);
-  const safeId = datasetId.replace(/[^a-zA-Z0-9._-]+/g, "_");
-  downloadBinary(
-    bytes,
-    `${safeId}-validation-report.txt`,
-    "text/plain;charset=utf-8",
-  );
-}
+const isRecordingWebm = ref(false);
+const webmSupported = computed(() => selectSupportedWebmMimeType() !== null);
+const {
+  onExportWebm,
+  onExportPng,
+  onExportPreset,
+  onImportPreset,
+  onExportObj,
+  onExportGlb,
+  onExportDiagnosticsReport,
+} = createAppExportActions({
+  viewportRef,
+  getViewportRuntime: () => viewportRuntime,
+  loadedSummary,
+  selectedDatasetId: () => ui.selectedDatasetId,
+  controls: () => ui.controls,
+  diagnostics: () => ui.diagnostics,
+  availableDatasets,
+  angleMetrics,
+  metersPerPixel,
+  yearPlaySpeed,
+  isRecordingWebm,
+  pngScaleFactor,
+  pngIncludeOverlays,
+  pngIncludeAttribution,
+  exportWithCountries,
+  showAngleProtractor,
+  showTimeScale,
+  showArcsLegend,
+  showYearBadge,
+  presetStatus,
+  updateControls: (patch) => store.updateControls(patch),
+  setDatasetId: (id) => store.setDatasetId(id),
+  reloadDataset: onLoadDataset,
+});
 
 watch(
   () => ui.controls,
@@ -724,6 +357,13 @@ watch(
     viewportRuntime?.renderControls(ui.controls);
   },
   { deep: true },
+);
+
+watch(
+  () => ui.selectedCityCode,
+  (next) => {
+    viewportRuntime?.setSelectedCity(next);
+  },
 );
 
 watch(
@@ -740,43 +380,15 @@ watch(
   },
 );
 
-async function checkLatestVersionAndReload(): Promise<void> {
-  if (appCommit === "dev" || typeof window === "undefined") return;
-  try {
-    const base = import.meta.env.BASE_URL ?? "/";
-    const res = await fetch(`${base}version.json?t=${Date.now()}`, {
-      cache: "no-store",
-    });
-    if (!res.ok) return;
-    const data = (await res.json()) as { commit?: string };
-    if (
-      data.commit &&
-      data.commit !== "dev" &&
-      data.commit !== appCommit &&
-      sessionStorage.getItem("sw_reloaded_commit") !== data.commit
-    ) {
-      sessionStorage.setItem("sw_reloaded_commit", data.commit);
-      const url = new URL(window.location.href);
-      url.searchParams.set("v", data.commit);
-      window.location.replace(url.toString());
-    }
-  } catch {
-    // Ignore offline/dev check errors
-  }
-}
-
 onMounted(() => {
-  void checkLatestVersionAndReload();
+  void checkLatestVersionAndReload(appCommit);
   void loadDatasetsManifest();
 });
 
 onUnmounted(() => {
   stopYearPlay();
   viewportRuntime?.dispose();
-  queryController?.dispose();
-  queryWorker?.terminate();
-  datasetClient?.dispose();
-  datasetWorker?.terminate();
+  disposeDatasetLoader();
 });
 </script>
 
@@ -842,6 +454,12 @@ onUnmounted(() => {
           class="sw-tab-btn"
           :class="{ 'is-active': activeTab === tab.id }"
           :data-testid="`tab-${tab.id}`"
+          :disabled="tab.id === 'pipeline' && !loadedSummary"
+          :title="
+            tab.id === 'pipeline' && !loadedSummary
+              ? 'Load a dataset first'
+              : tab.label
+          "
           :aria-expanded="activeTab === tab.id"
           @click="toggleTab(tab.id)"
         >
@@ -851,1093 +469,123 @@ onUnmounted(() => {
       </nav>
 
       <aside
-        v-show="activeTab !== null"
+        v-show="activeTab !== null && activeTab !== 'pipeline'"
         class="sw-drawer"
         aria-label="Controls"
       >
         <section v-show="activeTab === 'general'" class="sw-panel">
-          <h2>Dataset &amp; Engine</h2>
-          <p class="sw-hint" data-testid="app-version">
-            Version {{ appVersion }} ({{ appCommit }}<template v-if="appBuildDate"> · {{ appBuildDate }} UTC</template>)
-          </p>
-          <label>
-            Dataset
-            <select
-              data-testid="dataset-select"
-              :value="ui.selectedDatasetId"
-              @change="store.setDatasetId(($event.target as HTMLSelectElement).value)"
-            >
-              <option v-for="ds in availableDatasets" :key="ds" :value="ds">
-                {{ ds }}
-              </option>
-            </select>
-          </label>
-
-          <label>
-            Compute Profile
-            <select
-              data-testid="profile-select"
-              :value="ui.selectedProfile"
-              @change="
-                store.setProfile(
-                  ($event.target as HTMLSelectElement).value as ComputeProfile,
-                )
-              "
-            >
-              <option value="webgpu">WebGPU</option>
-              <option value="webgl2">WebGL2</option>
-            </select>
-          </label>
-
-          <label>
-            Renderer
-            <select
-              data-testid="renderer-select"
-              :value="ui.selectedRenderer"
-              @change="
-                store.setRenderer(
-                  ($event.target as HTMLSelectElement).value as SceneRendererKind,
-                )
-              "
-            >
-              <option value="three">Three.js</option>
-              <option value="babylon">Babylon.js</option>
-            </select>
-          </label>
-
-          <button
-            type="button"
-            data-testid="load-dataset-btn"
-            @click="onLoadDataset"
-          >
-            Load Dataset
-          </button>
-
-          <label>
-            Custom CSVs / GeoJSON
-            <input
-              type="file"
-              multiple
-              accept=".csv,.geojson"
-              data-testid="csv-file-input"
-              @change="onCsvFilesSelected"
-            />
-          </label>
-
-          <p v-if="loadedSummary" class="sw-summary" data-testid="loaded-summary">
-            {{ loadedSummary.datasetId }}: {{ loadedSummary.cityCount }} cities,
-            {{ loadedSummary.edgeCount }} edges ({{ loadedSummary.firstYear }}-{{
-              loadedSummary.lastYear
-            }})<span v-if="loadedSummary.coneLengthRatio !== undefined">
-              — Cone ratio: {{ loadedSummary.coneLengthRatio.toFixed(4) }} ({{
-                Math.round((loadedSummary.coneLengthMeters ?? 0) / 1000)
-              }} km, historical: 0.99)</span
-            >
-          </p>
-
-          <div
-            v-if="ui.diagnostics.length > 0"
-            class="sw-diagnostics"
-            data-testid="diagnostics-panel"
-          >
-            <div class="sw-diagnostics-head">
-              <h3>Diagnostics</h3>
-              <button
-                type="button"
-                data-testid="export-diagnostics-btn"
-                @click="onExportDiagnosticsReport"
-              >
-                Export Report (.txt)
-              </button>
-            </div>
-            <div v-for="group in ui.diagnostics" :key="group.file">
-              <strong>{{ group.file }} ({{ group.issues.length }})</strong>
-              <ul>
-                <li
-                  v-for="(issue, idx) in group.issues.slice(0, 30)"
-                  :key="idx"
-                >
-                  L{{ issue.line ?? "?" }} {{ issue.column ?? "" }}:
-                  {{ issue.message }} ({{ issue.value ?? "" }})
-                </li>
-                <li v-if="group.issues.length > 30">
-                  … +{{ group.issues.length - 30 }} more (export .txt for full
-                  list)
-                </li>
-              </ul>
-            </div>
-          </div>
+          <GeneralTab
+            :app-version="appVersion"
+            :app-commit="appCommit"
+            :app-build-date="appBuildDate"
+            :available-datasets="availableDatasets"
+            :selected-dataset-id="ui.selectedDatasetId"
+            :selected-profile="ui.selectedProfile"
+            :selected-renderer="ui.selectedRenderer"
+            :loaded-summary="loadedSummary"
+            :diagnostics="ui.diagnostics"
+            @update:dataset-id="store.setDatasetId($event)"
+            @update:profile="store.setProfile($event)"
+            @update:renderer="store.setRenderer($event)"
+            @load-dataset="onLoadDataset"
+            @csv-files-selected="onCsvFilesSelected"
+            @export-diagnostics-report="onExportDiagnosticsReport"
+          />
         </section>
 
         <section v-show="activeTab === 'cones'" class="sw-panel">
-          <h2>Cones &amp; Borders</h2>
-          <label>
-            Cone Geometry
-            <select
-              data-testid="cone-shape-select"
-              :value="ui.controls.coneShapeMode"
-              @change="
-                store.updateControls({
-                  coneShapeMode: ($event.target as HTMLSelectElement)
-                    .value as ConeShapeMode,
-                })
-              "
-            >
-              <option value="deformed">
-                Saddles from fast terrestrial modes
-              </option>
-              <option value="road-only">Simple (Road slope only)</option>
-              <option value="fastest-terrestrial">
-                Cone slope by fastest terrestrial mode
-              </option>
-            </select>
-          </label>
-
-          <label v-if="ui.controls.coneShapeMode === 'deformed'">
-            Saddle Profile
-            <select
-              data-testid="corridor-profile-select"
-              :value="ui.controls.corridorProfileMode"
-              @change="
-                store.updateControls({
-                  corridorProfileMode: ($event.target as HTMLSelectElement)
-                    .value as CorridorProfileMode,
-                })
-              "
-            >
-              <option value="smooth">Smooth (arc &amp; cone fillet)</option>
-              <option value="ogive">Ogive (rounded arc, angled cone)</option>
-              <option value="angular">Angular (sharp ridge)</option>
-              <option value="far-cone">Far Cone (straight to far cone)</option>
-            </select>
-          </label>
-
-          <label v-if="ui.controls.coneShapeMode === 'deformed'">
-            Saddle Width ({{ ui.controls.saddleWidthKm }} km)
-            <input
-              type="range"
-              data-testid="saddle-width-slider"
-              min="20"
-              max="250"
-              step="5"
-              :value="ui.controls.saddleWidthKm"
-              @input="
-                store.updateControls({
-                  saddleWidthKm: Number(
-                    ($event.target as HTMLInputElement).value,
-                  ),
-                })
-              "
-            />
-          </label>
-
-          <label>
-            Cone Restriction
-            <select
-              data-testid="cone-restriction-select"
-              :value="ui.controls.coneRestrictionMode"
-              @change="
-                store.updateControls({
-                  coneRestrictionMode: ($event.target as HTMLSelectElement)
-                    .value as ConeRestrictionMode,
-                })
-              "
-            >
-              <option value="raw">None (Raw)</option>
-              <option value="cones-only">Cones only</option>
-              <option value="countries-only">Borders only</option>
-              <option value="countries-and-cones">Borders &amp; Cones</option>
-            </select>
-          </label>
-
-          <label title="Angular sectors for KNN neighbor intersection grouping (does not change cone facet resolution)">
-            KNN Neighbor Sectors
-            <select
-              data-testid="cone-sector-select"
-              :value="ui.controls.coneSectorCount"
-              @change="
-                store.updateControls({
-                  coneSectorCount: Number(
-                    ($event.target as HTMLSelectElement).value,
-                  ),
-                })
-              "
-            >
-              <option
-                v-for="s in VALID_CONE_SECTOR_COUNTS"
-                :key="s"
-                :value="s"
-              >{{ s }}</option>
-            </select>
-          </label>
-
-          <label title="Number of radial facets per cone (12 to 360; higher values eliminate seam gaps)">
-            Cone Facets ({{ ui.controls.coneFacetCount }})
-            <input
-              type="range"
-              min="12"
-              max="360"
-              step="12"
-              :value="ui.controls.coneFacetCount"
-              @input="
-                store.updateControls({
-                  coneFacetCount: Number(
-                    ($event.target as HTMLInputElement).value,
-                  ),
-                })
-              "
-            />
-          </label>
-
-          <label>
-            Neighbors (k = {{ ui.controls.kSelectedNeighbor }})
-            <input
-              type="range"
-              data-testid="k-neighbor-slider"
-              min="0"
-              :max="ui.limits.neighborLimit"
-              :value="ui.controls.kSelectedNeighbor"
-              @input="
-                store.updateControls({
-                  kSelectedNeighbor: Number(
-                    ($event.target as HTMLInputElement).value,
-                  ),
-                })
-              "
-            />
-          </label>
-
-          <label>
-            Country Extrusion ({{ ui.controls.countryExtrusion }}% R)
-            <input
-              type="range"
-              data-testid="country-extrusion-slider"
-              min="0"
-              max="90"
-              step="1"
-              :value="ui.controls.countryExtrusion"
-              @input="
-                store.updateControls({
-                  countryExtrusion: Number(
-                    ($event.target as HTMLInputElement).value,
-                  ),
-                })
-              "
-            />
-          </label>
-
-          <label>
-            Depth Scale (zCoeff = {{ ui.controls.zCoeff.toFixed(2) }})
-            <input
-              type="range"
-              data-testid="z-coeff-slider"
-              min="0.05"
-              max="10"
-              step="0.05"
-              :value="ui.controls.zCoeff"
-              @input="
-                store.updateControls({
-                  zCoeff: Number(($event.target as HTMLInputElement).value),
-                })
-              "
-            />
-          </label>
-
-          <label class="sw-export-check">
-            <input
-              type="checkbox"
-              data-testid="cone-texture-toggle"
-              :checked="ui.controls.useConeTexture"
-              @change="
-                store.updateControls({
-                  useConeTexture: ($event.target as HTMLInputElement).checked,
-                })
-              "
-            />
-            Cone texture
-          </label>
-          <label>
-            Cone color
-            <input
-              type="color"
-              data-testid="cone-color-input"
-              :value="ui.controls.coneColor"
-              @input="
-                store.updateControls({
-                  coneColor: ($event.target as HTMLInputElement).value,
-                  useConeTexture: false,
-                })
-              "
-            />
-          </label>
-          <label>
-            Cone opacity ({{ Math.round(ui.controls.coneOpacity * 100) }}%)
-            <input
-              type="range"
-              min="0.2"
-              max="1"
-              step="0.05"
-              data-testid="cone-opacity-slider"
-              :value="ui.controls.coneOpacity"
-              @input="
-                store.updateControls({
-                  coneOpacity: Number(($event.target as HTMLInputElement).value),
-                })
-              "
-            />
-          </label>
-          <label>
-            Shrivel ↔ Anamorphosis ({{ ui.controls.anamorphosisPercent }}%)
-            <input
-              type="range"
-              min="0"
-              max="100"
-              step="5"
-              data-testid="anamorphosis-slider"
-              :value="ui.controls.anamorphosisPercent"
-              @input="
-                store.updateControls({
-                  anamorphosisPercent: Number(
-                    ($event.target as HTMLInputElement).value,
-                  ),
-                })
-              "
-            />
-          </label>
-          <div
-            v-if="variantGroups.length > 0"
-            class="sw-modes-panel"
-            data-testid="variant-groups-panel"
-          >
-            <h3>Algorithm Variants</h3>
-            <div
-              v-for="vg in variantGroups"
-              :key="vg.group"
-              class="sw-variant-group"
-              :data-testid="`variant-group-${vg.group}`"
-            >
-              <span class="sw-variant-title">{{ vg.group }}</span>
-              <label
-                v-for="opt in vg.options"
-                :key="opt.id"
-                class="sw-export-check"
-                :title="
-                  opt.id === 'time-space-anamorphosis'
-                    ? 'Multi Dimensional Scaling MDS. In Geographical Time-Space (GTS) all arcs length and shortest path length along surface between nearby cities are proportional to travel times'
-                    : opt.id === 'time-space-anamorphosis-azimuthal'
-                      ? 'Anamorphosis will start from selected city, preserving GTS properties (all arcs length and shortest path length along surface between nearby cities are proportional to travel times)'
-                      : undefined
-                "
-              >
-                <input
-                  type="radio"
-                  :name="`variant-${vg.group}`"
-                  :value="opt.id"
-                  :data-testid="`variant-radio-${opt.id}`"
-                  :checked="
-                    (ui.controls.activeVariants[vg.group] ??
-                      vg.activeGeneratorId) === opt.id
-                  "
-                  @change="
-                    store.updateControls({
-                      activeVariants: {
-                        ...ui.controls.activeVariants,
-                        [vg.group]: opt.id,
-                      },
-                    })
-                  "
-                />
-                {{ opt.label }}
-              </label>
-            </div>
-            <button
-              type="button"
-              data-testid="compare-variants-btn"
-              :disabled="!loadedSummary"
-              @click="onBenchmarkVariants"
-            >
-              Compare O7 vs Exhaustive
-            </button>
-            <p
-              v-if="variantBenchmarkSummary"
-              class="sw-hint"
-              data-testid="variant-benchmark-summary"
-            >
-              {{ variantBenchmarkSummary }}
-            </p>
-            <button
-              type="button"
-              data-testid="compare-junction-btn"
-              :disabled="!loadedSummary"
-              @click="onBenchmarkJunctionVariants"
-            >
-              Compare Piste A vs Piste B
-            </button>
-            <p
-              v-if="junctionBenchmarkSummary"
-              class="sw-hint"
-              data-testid="junction-benchmark-summary"
-            >
-              {{ junctionBenchmarkSummary }}
-            </p>
-          </div>
-          <label class="sw-export-check">
-            <input
-              type="checkbox"
-              data-testid="saddle-texture-toggle"
-              :checked="ui.controls.useSaddleTexture"
-              @change="
-                store.updateControls({
-                  useSaddleTexture: ($event.target as HTMLInputElement).checked,
-                })
-              "
-            />
-            Saddle texture
-          </label>
-          <label>
-            Saddle color
-            <input
-              type="color"
-              data-testid="saddle-color-input"
-              :value="ui.controls.saddleColor"
-              @input="
-                store.updateControls({
-                  saddleColor: ($event.target as HTMLInputElement).value,
-                  useSaddleTexture: false,
-                })
-              "
-            />
-          </label>
-          <label class="sw-export-check">
-            <input
-              type="checkbox"
-              data-testid="angle-protractor-toggle"
-              v-model="showAngleProtractor"
-            />
-            Angle measurement tool
-          </label>
-          <label class="sw-export-check">
-            <input
-              type="checkbox"
-              data-testid="time-scale-toggle"
-              v-model="showTimeScale"
-            />
-            Time-space scale
-          </label>
-          <label class="sw-export-check">
-            <input
-              type="checkbox"
-              data-testid="arcs-legend-toggle"
-              v-model="showArcsLegend"
-            />
-            Arcs legend
-          </label>
-          <label class="sw-export-check">
-            <input
-              type="checkbox"
-              data-testid="year-badge-toggle"
-              v-model="showYearBadge"
-            />
-            Year overlay
-          </label>
-          <div class="sw-modes-panel">
-            <h3>Navigation &amp; Light</h3>
-            <label>
-              Camera view
-              <select
-                data-testid="camera-mode-select"
-                :value="ui.controls.cameraMode"
-                @change="
-                  store.updateControls({
-                    cameraMode: ($event.target as HTMLSelectElement).value as
-                      | 'orthographic'
-                      | 'perspective',
-                  })
-                "
-              >
-                <option value="orthographic">Orthographic</option>
-                <option value="perspective">Perspective</option>
-              </select>
-            </label>
-            <label class="sw-export-check">
-              <input
-                type="checkbox"
-                data-testid="auto-fit-screen-toggle"
-                :checked="ui.controls.autoFitScreen"
-                @change="
-                  store.updateControls({
-                    autoFitScreen: ($event.target as HTMLInputElement).checked,
-                  })
-                "
-              />
-              Keep geometries in screen
-            </label>
-            <label>
-              Ambient Light ({{ ui.controls.lightAmbient.toFixed(2) }})
-              <input
-                type="range"
-                min="0"
-                max="1"
-                step="0.05"
-                :value="ui.controls.lightAmbient"
-                @input="
-                  store.updateControls({
-                    lightAmbient: Number(
-                      ($event.target as HTMLInputElement).value,
-                    ),
-                  })
-                "
-              />
-            </label>
-            <label>
-              Relief Light ({{ ui.controls.lightIntensity.toFixed(2) }})
-              <input
-                type="range"
-                min="0"
-                max="1.5"
-                step="0.05"
-                :value="ui.controls.lightIntensity"
-                @input="
-                  store.updateControls({
-                    lightIntensity: Number(
-                      ($event.target as HTMLInputElement).value,
-                    ),
-                  })
-                "
-              />
-            </label>
-            <label>
-              Light Angle ({{ Math.round(ui.controls.lightAzimuthDeg) }}°)
-              <input
-                type="range"
-                min="0"
-                max="360"
-                step="5"
-                :value="ui.controls.lightAzimuthDeg"
-                @input="
-                  store.updateControls({
-                    lightAzimuthDeg: Number(
-                      ($event.target as HTMLInputElement).value,
-                    ),
-                  })
-                "
-              />
-            </label>
-          </div>
+          <ConesTab
+            :controls="ui.controls"
+            :neighbor-limit="ui.limits.neighborLimit"
+            :show-angle-protractor="showAngleProtractor"
+            :show-time-scale="showTimeScale"
+            :show-arcs-legend="showArcsLegend"
+            :show-year-badge="showYearBadge"
+            @update-controls="store.updateControls($event)"
+            @update:show-angle-protractor="showAngleProtractor = $event"
+            @update:show-time-scale="showTimeScale = $event"
+            @update:show-arcs-legend="showArcsLegend = $event"
+            @update:show-year-badge="showYearBadge = $event"
+          />
         </section>
 
         <section v-show="activeTab === 'layers'" class="sw-panel">
-          <h2>Layers &amp; Arcs</h2>
-          <div class="sw-layers">
-            <label v-for="(visible, key) in ui.controls.visibility" :key="key">
-              <input
-                type="checkbox"
-                :checked="visible"
-                @change="
-                  toggleLayer(
-                    key,
-                    ($event.target as HTMLInputElement).checked,
-                  )
-                "
-              />
-              {{ key }}
-            </label>
-          </div>
-          <p
-            v-if="angleMetrics"
-            class="sw-modes-globals"
-            data-testid="layers-speed-summary"
-          >
-            <strong
-              >SMax: {{ Math.round(angleMetrics.vMaxKph) }} km/h · SRoad:
-              {{ Math.round(angleMetrics.vRoadKph) }} km/h</strong
-            >
-            <br />
-            <strong
-              >SpeedRatio: x
-              {{
-                angleMetrics.vRoadKph > 0
-                  ? (angleMetrics.vMaxKph / angleMetrics.vRoadKph).toFixed(2)
-                  : "—"
-              }}</strong
-            >
-          </p>
-          <label>
-            Curve shape
-            <select
-              data-testid="curve-shape-select"
-              :value="ui.controls.curveShape"
-              @change="
-                store.updateControls({
-                  curveShape: ($event.target as HTMLSelectElement)
-                    .value as CurveShapeMode,
-                })
-              "
-            >
-              <option value="smooth">Smooth (Bezier)</option>
-              <option value="broken">Broken (2-segment)</option>
-            </select>
-          </label>
-          <label v-if="ui.controls.curveShape === 'smooth'">
-            Bezier Anchor Points ({{ ui.controls.curvePointsPerCurve }})
-            <div style="display: flex; gap: 6px; align-items: center;">
-              <input
-                type="range"
-                data-testid="curve-points-slider"
-                min="6"
-                max="64"
-                step="2"
-                :value="ui.controls.curvePointsPerCurve"
-                @input="
-                  store.updateControls({
-                    curvePointsPerCurve: Number(
-                      ($event.target as HTMLInputElement).value,
-                    ),
-                  })
-                "
-              />
-              <input
-                type="number"
-                data-testid="curve-points-input"
-                min="6"
-                max="64"
-                step="1"
-                style="width: 54px;"
-                :value="ui.controls.curvePointsPerCurve"
-                @change="
-                  store.updateControls({
-                    curvePointsPerCurve: Number(
-                      ($event.target as HTMLInputElement).value,
-                    ),
-                  })
-                "
-              />
-            </div>
-          </label>
-          <label class="sw-export-check">
-            <input
-              type="checkbox"
-              data-testid="terrestrial-arcs-toggle"
-              :checked="ui.controls.showTerrestrialArcs"
-              @change="
-                store.updateControls({
-                  showTerrestrialArcs: ($event.target as HTMLInputElement)
-                    .checked,
-                })
-              "
-            />
-            Terrestrial arcs (Train/HST/Highway)
-          </label>
-          <label>
-            Arc Thickness ({{ ui.controls.arcThickness }} ·
-            {{
-              ui.controls.arcThickness > 1
-                ? `${ui.controls.arcThickness * 100} m radius`
-                : "1 px"
-            }})
-            <div style="display: flex; gap: 6px; align-items: center;">
-              <input
-                type="range"
-                data-testid="arc-thickness-slider"
-                min="1"
-                max="50"
-                step="1"
-                :value="ui.controls.arcThickness"
-                @input="
-                  store.updateControls({
-                    arcThickness: Number(
-                      ($event.target as HTMLInputElement).value,
-                    ),
-                  })
-                "
-              />
-              <input
-                type="number"
-                data-testid="arc-thickness-input"
-                min="1"
-                max="50"
-                step="1"
-                style="width: 54px;"
-                :value="ui.controls.arcThickness"
-                @change="
-                  store.updateControls({
-                    arcThickness: Number(
-                      ($event.target as HTMLInputElement).value,
-                    ),
-                  })
-                "
-              />
-            </div>
-          </label>
-
-          <div
-            v-if="angleMetrics"
-            class="sw-modes-panel"
-            data-testid="transport-modes-panel"
-          >
-            <h3>Transport Modes ({{ angleMetrics.year }})</h3>
-            <p class="sw-modes-globals">
-              SMax: <strong>{{ Math.round(angleMetrics.vMaxKph) }} km/h</strong>
-              · SRoad:
-              <strong>{{ Math.round(angleMetrics.vRoadKph) }} km/h</strong>
-              (α={{ ((angleMetrics.roadAlphaRadians * 180) / Math.PI).toFixed(1) }}°)
-              <br />
-              SpeedRatio:
-              <strong
-                >x
-                {{
-                  angleMetrics.vRoadKph > 0
-                    ? (angleMetrics.vMaxKph / angleMetrics.vRoadKph).toFixed(2)
-                    : "—"
-                }}</strong
-              >
-            </p>
-            <ul class="sw-modes-list">
-              <li
-                v-for="m in angleMetrics.modeSpeeds"
-                :key="m.code"
-                :class="{ 'is-inactive': !m.active }"
-              >
-                <span class="sw-mode-name">
-                  {{ m.name }}
-                  <small
-                    >({{ m.terrestrial ? "cones" : "curves" }})</small
-                  >
-                </span>
-                <span class="sw-mode-val">
-                  <template v-if="m.active && m.speedKph !== null">
-                    {{ Math.round(m.speedKph) }} km/h
-                  </template>
-                  <template v-else>inactive</template>
-                </span>
-                <select
-                  class="sw-mode-shape"
-                  title="ignore this transport mode in the geographical time-space model"
-                  :value="
-                    ui.controls.modeCurveShapes[m.code] ?? ui.controls.curveShape
-                  "
-                  @change="
-                    store.updateControls({
-                      modeCurveShapes: {
-                        ...ui.controls.modeCurveShapes,
-                        [m.code]: ($event.target as HTMLSelectElement)
-                          .value as ModeCurveShape,
-                      },
-                    })
-                  "
-                >
-                  <option value="smooth">Smooth</option>
-                  <option value="broken">Broken</option>
-                  <option
-                    value="ignore"
-                    title="ignore this transport mode in the geographical time-space model"
-                  >Ignore</option>
-                </select>
-                <select
-                  v-if="m.terrestrial && !m.isRoad"
-                  class="sw-mode-shape"
-                  :data-testid="`mode-elev-${m.code}`"
-                  title="Draw terrestrial arc below or above the city plane"
-                  :value="ui.controls.modeArcElevations[m.code] ?? 'below'"
-                  @change="
-                    store.updateControls({
-                      modeArcElevations: {
-                        ...ui.controls.modeArcElevations,
-                        [m.code]: ($event.target as HTMLSelectElement)
-                          .value as ModeArcElevation,
-                      },
-                    })
-                  "
-                >
-                  <option value="below">Under</option>
-                  <option value="above">Above</option>
-                </select>
-                <input
-                  type="color"
-                  class="sw-mode-color"
-                  :title="`${m.name} color`"
-                  :value="
-                    ui.controls.modeColors[m.code] ??
-                    getDefaultModeColor(m.code, m.terrestrial, m.isRoad)
-                  "
-                  @input="
-                    store.updateControls({
-                      modeColors: {
-                        ...ui.controls.modeColors,
-                        [m.code]: ($event.target as HTMLInputElement).value,
-                      },
-                    })
-                  "
-                />
-              </li>
-            </ul>
-          </div>
-
+          <LayersTab
+            :controls="ui.controls"
+            :angle-metrics="angleMetrics"
+            @update-controls="store.updateControls($event)"
+            @toggle-layer="toggleLayer"
+          />
         </section>
 
         <section v-show="activeTab === 'cities'" class="sw-panel">
-          <h2>Search &amp; Inspection</h2>
-          <label>
-            Search cities
-            <input
-              type="search"
-              data-testid="query-input"
-              :value="queryText"
-              placeholder="City or country..."
-              @input="onQueryInput(($event.target as HTMLInputElement).value)"
-            />
-          </label>
-
-          <ul v-if="queryResults.length > 0" class="sw-results">
-            <li v-for="item in queryResults.slice(0, 8)" :key="item.cityCode">
-              <button
-                type="button"
-                data-testid="query-result-item"
-                @click="store.selectCity(item.cityCode)"
-              >
-                {{ item.cityName }} (#{{ item.cityCode }}) —
-                {{ item.activeEdgeCount }} edges
-              </button>
-            </li>
-          </ul>
-
-          <p v-if="ui.selectedCityCode !== null" data-testid="selected-city">
-            Selected City: #{{ ui.selectedCityCode }} ({{ ui.controls.year }})
-          </p>
-          <p v-else>No city selected</p>
-          <div class="sw-focus-row">
-            <button
-              type="button"
-              data-testid="focus-camera-btn"
-              :disabled="ui.selectedCityCode === null"
-              @click="onFocusCamera()"
-            >
-              Focus Camera
-            </button>
-            <span data-testid="camera-focus-count">{{
-              ui.cameraFocusCount
-            }}</span>
-          </div>
-          <hr />
-          <div class="sw-modes-panel">
-            <h3>2D Cross-Section</h3>
-            <button
-              type="button"
-              data-testid="cross-section-toggle"
-              :disabled="!loadedSummary"
-              @click="toggleCrossSectionMode"
-            >
-              {{
-                crossSectionPickActive
-                  ? "Disable 2D Cross-Section"
-                  : "Pick 2 Cities on Map"
-              }}
-            </button>
-            <p v-if="crossSectionPickActive" class="sw-hint">
-              {{
-                !crossSectionCityA
-                  ? "Click City A on the 3D view…"
-                  : !crossSectionCityB
-                    ? `City A: ${crossSectionCityA.cityName} — click City B…`
-                    : `${crossSectionCityA.cityName} ↔ ${crossSectionCityB.cityName}`
-              }}
-            </p>
-          </div>
+          <CitiesTab
+            :query-text="queryText"
+            :query-results="queryResults"
+            :selected-city-code="ui.selectedCityCode"
+            :year="ui.controls.year"
+            :camera-focus-count="ui.cameraFocusCount"
+            :loaded-summary="loadedSummary"
+            :cross-section-pick-active="crossSectionPickActive"
+            :cross-section-city-a="crossSectionCityA"
+            :cross-section-city-b="crossSectionCityB"
+            @query-input="onQueryInput"
+            @select-city="store.selectCity($event)"
+            @focus-camera="onFocusCamera"
+            @toggle-cross-section-mode="toggleCrossSectionMode"
+          />
         </section>
 
         <section v-show="activeTab === 'export'" class="sw-panel">
           <h2>Export Model</h2>
-          <label class="sw-export-check">
-            <input type="checkbox" v-model="exportWithCountries" />
-            Export with countries
-          </label>
-          <button
-            type="button"
-            data-testid="export-glb-btn"
-            :disabled="!loadedSummary"
-            @click="onExportGlb"
-          >
-            Export GLB (Blender)
-          </button>
-          <button
-            type="button"
-            data-testid="export-obj-btn"
-            :disabled="!loadedSummary"
-            @click="onExportObj"
-          >
-            Export OBJ (scene.zip)
-          </button>
-          <button
-            type="button"
-            data-testid="export-validation-report-btn"
-            :disabled="ui.diagnostics.length === 0 && !loadedSummary"
-            @click="onExportDiagnosticsReport"
-          >
-            Export Validation Report (.txt)
-          </button>
-
-          <hr />
-          <h3>Image Export (.png)</h3>
-          <label>
-            Resolution scale
-            <select
-              data-testid="export-png-scale"
-              :value="pngScaleFactor"
-              @change="
-                pngScaleFactor = Number(
-                  ($event.target as HTMLSelectElement).value,
-                ) as 1 | 2 | 4
-              "
-            >
-              <option :value="1">1x (Screen)</option>
-              <option :value="2">2x (Publication)</option>
-              <option :value="4">4x (Poster)</option>
-            </select>
-          </label>
-          <label class="sw-export-check">
-            <input
-              type="checkbox"
-              data-testid="export-png-overlays"
-              v-model="pngIncludeOverlays"
-            />
-            Include floating HUD boxes
-          </label>
-          <label class="sw-export-check">
-            <input
-              type="checkbox"
-              data-testid="export-png-attribution"
-              v-model="pngIncludeAttribution"
-            />
-            Include CC-BY attribution
-          </label>
-          <button
-            type="button"
-            data-testid="export-png-btn"
-            :disabled="!loadedSummary"
-            @click="onExportPng"
-          >
-            Export Image (.png)
-          </button>
-
-          <hr />
-          <h3>Article Preset (.json)</h3>
-          <button
-            type="button"
-            data-testid="export-preset-btn"
-            :disabled="!loadedSummary"
-            @click="onExportPreset"
-          >
-            Save Article Preset (.json)
-          </button>
-          <label>
-            Load Article Preset (.json)
-            <input
-              type="file"
-              accept=".json,application/json"
-              data-testid="import-preset-input"
-              @change="onImportPreset"
-            />
-          </label>
-          <p v-if="presetStatus" class="sw-hint" data-testid="preset-status">
-            {{ presetStatus }}
-          </p>
+          <ExportPanel
+            :has-dataset="Boolean(loadedSummary)"
+            :has-diagnostics="ui.diagnostics.length > 0"
+            v-model:export-with-countries="exportWithCountries"
+            v-model:png-scale-factor="pngScaleFactor"
+            v-model:png-include-overlays="pngIncludeOverlays"
+            v-model:png-include-attribution="pngIncludeAttribution"
+            :webm-supported="webmSupported"
+            :is-recording-webm="isRecordingWebm"
+            :preset-status="presetStatus"
+            @export-glb="onExportGlb"
+            @export-obj="onExportObj"
+            @export-diagnostics="onExportDiagnosticsReport"
+            @export-png="onExportPng"
+            @export-webm="onExportWebm"
+            @export-preset="onExportPreset"
+            @import-preset="onImportPreset"
+          />
         </section>
       </aside>
     </div>
 
-    <!-- Historical draggable/rotatable/scalable cone angle protractor -->
-    <AngleProtractor
-      v-if="showAngleProtractor && angleMetrics"
-      :metrics="angleMetrics"
-      @close="showAngleProtractor = false"
-    />
-
-    <!-- Draggable/rotatable zoom-reactive time-space scale -->
-    <TimeSpaceScale
-      v-if="showTimeScale && angleMetrics"
+    <ViewportHud
+      :controls="ui.controls"
+      :angle-metrics="angleMetrics"
       :meters-per-pixel="metersPerPixel"
-      :v-max-kph="angleMetrics.vMaxKph"
-      @close="showTimeScale = false"
+      :has-loaded-dataset="Boolean(loadedSummary)"
+      :show-angle-protractor="showAngleProtractor"
+      :show-time-scale="showTimeScale"
+      :show-arcs-legend="showArcsLegend"
+      :show-year-badge="showYearBadge"
+      :cross-section-data="crossSectionData"
+      @update-controls="store.updateControls($event)"
+      @update:show-angle-protractor="showAngleProtractor = $event"
+      @update:show-time-scale="showTimeScale = $event"
+      @update:show-arcs-legend="showArcsLegend = $event"
+      @update:show-year-badge="showYearBadge = $event"
+      @reset-cross-section-pick="resetCrossSectionPick"
+      @toggle-cross-section-mode="toggleCrossSectionMode"
     />
 
-    <!-- Semi-transparent arcs legend -->
-    <ArcsLegend
-      v-if="showArcsLegend && angleMetrics"
-      :metrics="angleMetrics"
-      :mode-colors="ui.controls.modeColors"
-      :mode-curve-shapes="ui.controls.modeCurveShapes"
-      :default-curve-shape="ui.controls.curveShape"
-      @close="showArcsLegend = false"
+    <PipelineDagTab
+      v-if="activeTab === 'pipeline' && loadedSummary"
+      :snapshot="dagSnapshot"
+      :controls="ui.controls"
+      @update-controls="store.updateControls($event)"
+      @close="activeTab = null"
     />
-
-    <!-- Floating draggable/resizable current year badge -->
-    <YearBadge
-      v-if="showYearBadge && loadedSummary"
-      :year="Math.round(ui.controls.year)"
-      @close="showYearBadge = false"
-    />
-
-    <!-- Visual 2D vertical cross-section between 2 picked cities -->
-    <CrossSection2D
-      v-if="crossSectionData"
-      :section="crossSectionData"
-      @reset-pick="resetCrossSectionPick"
-      @close="toggleCrossSectionMode"
-    />
-
-    <!-- Right-side vertical projection bar (0% top = start, 100% bottom = end) -->
-    <aside class="sw-projbar" aria-label="Projection Blend">
-      <select
-        data-testid="projection-start-select"
-        aria-label="Top Projection (0%)"
-        :value="ui.controls.projectionStart"
-        @change="
-          store.updateControls({
-            projectionStart: ($event.target as HTMLSelectElement)
-              .value as ProjectionKind,
-          })
-        "
-      >
-        <option v-for="p in PROJECTION_IDS" :key="p" :value="p">
-          {{ p }}
-        </option>
-      </select>
-
-      <div class="sw-proj-track">
-        <span class="sw-proj-pct">{{ ui.controls.projectionPercent }}%</span>
-        <input
-          type="range"
-          class="sw-proj-slider"
-          data-testid="projection-blend-slider"
-          min="0"
-          max="100"
-          :value="ui.controls.projectionPercent"
-          @input="
-            store.updateControls({
-              projectionPercent: Number(
-                ($event.target as HTMLInputElement).value,
-              ),
-            })
-          "
-        />
-      </div>
-
-      <select
-        data-testid="projection-end-select"
-        aria-label="Bottom Projection (100%)"
-        :value="ui.controls.projectionEnd"
-        @change="
-          store.updateControls({
-            projectionEnd: ($event.target as HTMLSelectElement)
-              .value as ProjectionKind,
-          })
-        "
-      >
-        <option v-for="p in PROJECTION_IDS" :key="p" :value="p">
-          {{ p }}
-        </option>
-      </select>
-    </aside>
 
     <main class="sw-viewport-wrap">
       <canvas
@@ -1955,4 +603,4 @@ onUnmounted(() => {
 </template>
 
 <style src="./ui/app-shell-global.css"></style>
-<style scoped src="./ui/app-shell.css"></style>
+<style src="./ui/app-shell.css"></style>

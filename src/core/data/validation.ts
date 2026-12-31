@@ -7,6 +7,14 @@
 
 import type { CoreError, CsvDiagnostic } from "../../contracts/index.js";
 import type { ClassifiedDatasetCsvs, ParsedCsvTable } from "./csv-parser.js";
+import { validateEnrichmentTables } from "./validation-enrichment.js";
+import {
+  colIndexMap,
+  parseStrictFinite,
+  parseStrictInt32,
+  pushError,
+  pushWarning,
+} from "./validation-helpers.js";
 
 /** Validated city record before normalization. */
 export interface ValidatedCityRow {
@@ -61,60 +69,6 @@ export interface ValidatedDataset {
   readonly edges: readonly ValidatedEdgeRow[];
   readonly enrichments: readonly ValidatedEnrichmentTable[];
   readonly warnings?: readonly CsvDiagnostic[];
-}
-
-const INT32_MIN = -2147483648;
-const INT32_MAX = 2147483647;
-
-function parseStrictInt32(raw: string): number | null {
-  const trimmed = raw.trim();
-  if (!/^-?\d+$/.test(trimmed)) {
-    return null;
-  }
-  const num = Number(trimmed);
-  if (!Number.isSafeInteger(num) || num < INT32_MIN || num > INT32_MAX) {
-    return null;
-  }
-  return num;
-}
-
-function parseStrictFinite(raw: string): number | null {
-  const trimmed = raw.trim();
-  if (trimmed.length === 0) {
-    return null;
-  }
-  const num = Number(trimmed);
-  return Number.isFinite(num) ? num : null;
-}
-
-function colIndexMap(table: ParsedCsvTable): Map<string, number> {
-  const map = new Map<string, number>();
-  for (let i = 0; i < table.normalizedHeaders.length; i += 1) {
-    map.set(table.normalizedHeaders[i], i);
-  }
-  return map;
-}
-
-function pushError(
-  diagnostics: CsvDiagnostic[],
-  file: string,
-  line: number,
-  column: string,
-  value: string,
-  message: string,
-): void {
-  diagnostics.push({ level: "error", message, file, line, column, value });
-}
-
-function pushWarning(
-  warnings: CsvDiagnostic[],
-  file: string,
-  line: number,
-  column: string,
-  value: string,
-  message: string,
-): void {
-  warnings.push({ level: "warning", message, file, line, column, value });
 }
 
 function validateCitiesTable(
@@ -540,97 +494,6 @@ function validateNetworkTable(
   }
 
   return edges;
-}
-
-function validateEnrichmentTables(
-  tables: readonly ParsedCsvTable[],
-  knownCityCodes: ReadonlySet<number>,
-  diagnostics: CsvDiagnostic[],
-  lenient = false,
-  warnings: CsvDiagnostic[] = [],
-): ValidatedEnrichmentTable[] {
-  const enrichments: ValidatedEnrichmentTable[] = [];
-
-  for (const table of tables) {
-    const cols = colIndexMap(table);
-    const eCityIdx = cols.get("citycode") as number;
-    const eYearIdx = cols.get("year");
-    const hasYearColumn = eYearIdx !== undefined;
-    const seenKeys = new Set<string>();
-    const validatedRows: {
-      cityCode: number;
-      year?: number;
-      cells: readonly string[];
-    }[] = [];
-
-    for (let i = 0; i < table.rows.length; i += 1) {
-      const row = table.rows[i];
-      const line = i + 2;
-      const cityCode = parseStrictInt32(row[eCityIdx]);
-      if (cityCode === null || !knownCityCodes.has(cityCode)) {
-        if (!lenient) {
-          pushError(
-            diagnostics,
-            table.fileName,
-            line,
-            "cityCode",
-            row[eCityIdx],
-            "Unknown enrichment cityCode",
-          );
-        } else {
-          pushWarning(
-            warnings,
-            table.fileName,
-            line,
-            "cityCode",
-            row[eCityIdx],
-            "Row skipped (annulled): unknown enrichment cityCode",
-          );
-        }
-        continue;
-      }
-      let year: number | undefined;
-      if (eYearIdx !== undefined) {
-        const parsedYear = parseStrictInt32(row[eYearIdx]);
-        if (parsedYear === null) {
-          pushError(
-            diagnostics,
-            table.fileName,
-            line,
-            "year",
-            row[eYearIdx],
-            "Invalid int32 enrichment year",
-          );
-          continue;
-        }
-        year = parsedYear;
-      }
-
-      const key = year !== undefined ? `${cityCode}:${year}` : `${cityCode}`;
-      if (seenKeys.has(key)) {
-        pushError(
-          diagnostics,
-          table.fileName,
-          line,
-          "cityCode",
-          row[eCityIdx],
-          `Duplicate enrichment key "${key}"`,
-        );
-        continue;
-      }
-      seenKeys.add(key);
-      validatedRows.push({ cityCode, year, cells: row });
-    }
-
-    enrichments.push({
-      fileName: table.fileName,
-      headers: table.headers,
-      hasYearColumn,
-      rows: validatedRows,
-    });
-  }
-
-  return enrichments;
 }
 
 /**

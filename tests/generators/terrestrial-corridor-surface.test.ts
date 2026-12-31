@@ -266,4 +266,62 @@ describe("REQ-GEN-027: terrestrial-corridor-surface", () => {
     );
     expect(widthAtMid).toBeGreaterThan(20_000);
   });
+
+  it("clamps far-cone outer edges against nearby neighbor cones so nothing protrudes below", () => {
+    const R = EARTH_RADIUS_METERS;
+    const deg = Math.PI / 180;
+    // City 0 at (0,0), City 1 at (2°E, 0), City 2 (neighbor) at (1°E, 0.3°N) near midpoint
+    const cityNedToEcef = buildStaticCityMatrices(
+      new Float32Array([0, 0, 2 * deg, 0, 1 * deg, 0.3 * deg]),
+    );
+    const roadAlpha = 1.1;
+    const arcs = computeTerrestrialArcs({
+      cityNedToEcef,
+      edgeOriginIndexes: new Uint32Array([0]),
+      edgeDestIndexes: new Uint32Array([1]),
+      edgeModeDenseIndexes: new Uint8Array([1]),
+      edgeYearBegins: new Int32Array([1900]),
+      edgeYearEnds: new Int32Array([2020]),
+      modeTerrestrialFlags: new Uint8Array([1, 1]),
+      roadDenseIndex: 0,
+      year: 2010,
+      pointsPerCurve: 9,
+      modeAlpha: new Float32Array([roadAlpha, 0.3]),
+      modeCount: 2,
+      yearIndex: 0,
+    });
+
+    const farCone = computeTerrestrialCorridorSurface({
+      activeTerrestrialArcCount: arcs.activeTerrestrialArcCount,
+      pointsPerCurve: arcs.pointsPerCurve,
+      terrestrialArcCenterlineEcef: arcs.terrestrialArcCenterlineEcef,
+      terrestrialArcModeDenseIndexes: arcs.terrestrialArcModeDenseIndexes,
+      cityNedToEcef,
+      cityCount: 3,
+      roadAlpha,
+      profileMode: "far-cone",
+      crossSectionSteps: 4,
+      earthRadiusMeters: R,
+    });
+
+    // At midpoint s=4, North edge (col = 8, uSigned = +1) is near City 2 (1°E, 0.3°N)
+    const cols = 9;
+    const vIdx = 4 * cols + (cols - 1);
+    const px = farCone.positionsEcef[vIdx * 3 + 0];
+    const py = farCone.positionsEcef[vIdx * 3 + 1];
+    const pz = farCone.positionsEcef[vIdx * 3 + 2];
+    const rVert = Math.hypot(px, py, pz);
+
+    const c2x = cityNedToEcef[2 * 16 + 12];
+    const c2y = cityNedToEcef[2 * 16 + 13];
+    const c2z = cityNedToEcef[2 * 16 + 14];
+    const c2Len = Math.hypot(c2x, c2y, c2z) || 1;
+    const dot2 = Math.max(
+      -1,
+      Math.min(1, (px * c2x + py * c2y + pz * c2z) / (rVert * c2Len)),
+    );
+    const dist2 = Math.acos(dot2) * R;
+    const cone2R = R - Math.min(R * 0.9, dist2 * Math.tan(roadAlpha));
+    expect(rVert).toBeGreaterThanOrEqual(cone2R - 1);
+  });
 });

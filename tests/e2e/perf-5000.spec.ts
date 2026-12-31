@@ -59,11 +59,20 @@ test("L25-PERF (B2): 5000-city 10-year WebGPU & WebGL2 benchmark produces JSON r
   expect(
     report.webgl2.perGeneratorMedianMs?.["cone-intersections-o7"],
   ).toBeGreaterThanOrEqual(0);
+  expect(
+    report.webgl2.perGeneratorMedianMs?.["cone-geometry"],
+  ).toBeGreaterThanOrEqual(0);
   if (report.webgpu.supported) {
     expect(report.webgpu.coldStartMs).toBeGreaterThan(0);
     expect(report.webgpu.medianMs).toBeGreaterThan(0);
     expect(
       report.webgpu.perGeneratorMedianMs?.["cone-intersections-o7"],
+    ).toBeGreaterThan(0);
+    expect(
+      report.webgpu.perGeneratorMedianMs?.["cone-geometry"],
+    ).toBeGreaterThan(0);
+    expect(
+      report.webgpu.perGeneratorMedianMs?.["gpu-island-chain"],
     ).toBeGreaterThan(0);
   }
 });

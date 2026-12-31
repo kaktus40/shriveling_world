@@ -85,6 +85,20 @@ export function computeConeIntersectionsO7(
         const wX = ox - v0x;
         const wY = oy - v0y;
         const wZ = oz - v0z;
+        if (
+          input.ignoreSteeperEngulfed &&
+          input.coneAlphaByRay &&
+          input.coneAlphaByRay[rayIdx] <= 1e-4
+        ) {
+          const dDotW = -(dx * wX + dy * wY + dz * wZ);
+          if (dDotW > 1e-6) {
+            const tVor = (0.5 * (wX * wX + wY * wY + wZ * wZ)) / dDotW;
+            if (tVor < bestT) {
+              bestT = tVor;
+            }
+          }
+          continue;
+        }
         const wN = wX * nbx + wY * nby + wZ * nbz;
         const wE = wX * ebx + wY * eby + wZ * ebz;
         const dN = dx * nbx + dy * nby + dz * nbz;

@@ -197,9 +197,7 @@ export function buildAndValidateDag(
         const first = list[0];
         const firstManifest = manifestsById.get(first.generatorId);
         const sameGroup =
-          vg !== undefined &&
-          firstManifest?.variantGroup?.group === vg.group &&
-          vg.discriminant === outRef.name;
+          vg !== undefined && firstManifest?.variantGroup?.group === vg.group;
         if (!sameGroup) {
           throw manifestError(
             `Duplicate producer for resource "${outRef.name}" (${first.generatorId} and ${manifest.id})`,
@@ -272,7 +270,7 @@ export function buildAndValidateDag(
     for (const manifest of manifests) {
       const outCount = adj.get(manifest.id)?.size ?? 0;
       const inCount = inDegree.get(manifest.id) ?? 0;
-      if (outCount === 0 && inCount === 0) {
+      if (outCount === 0 && inCount === 0 && manifest.inputs.length === 0) {
         throw manifestError(
           `Isolated generator "${manifest.id}" is not allowed when more than 2 generators are loaded in ${mode} mode`,
           manifest.ownerModule,

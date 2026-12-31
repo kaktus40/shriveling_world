@@ -1,27 +1,30 @@
 /**
- * @module src/ui/gpu-flat-junction-runner
+ * @module src/compute/generators/cone-flat-junction/gpu-runner
  * GPU-first executor for `cone-flat-junction` (Piste A, `REQ-GEN-030`) and
  * `cone-flat-junction-dual-ring` (Piste B, `REQ-GEN-031`) supporting WebGPU
  * compute (`webgpu.wgsl`) and WebGL2 MRT (`webgl2.frag`), with CPU fallback.
  */
 
-import {
-  type ConeFlatJunctionInput,
-  type ConeFlatJunctionResult,
-  computeConeFlatJunction,
-} from "../compute/generators/cone-flat-junction/generator.js";
+import type {
+  ComputeProfile,
+  GpuFrameworkService,
+} from "../../../contracts/index.js";
 import {
   type ConeFlatJunctionDualRingInput,
   type ConeFlatJunctionDualRingResult,
   computeConeFlatJunctionDualRing,
-} from "../compute/generators/cone-flat-junction-dual-ring/generator.js";
-import { EARTH_RADIUS_METERS } from "../compute/generators/static-city-matrices/generator.js";
-import type { ComputeProfile } from "../contracts/index.js";
+} from "../cone-flat-junction-dual-ring/generator.js";
+import { EARTH_RADIUS_METERS } from "../static-city-matrices/generator.js";
+import {
+  type ConeFlatJunctionInput,
+  type ConeFlatJunctionResult,
+  computeConeFlatJunction,
+} from "./generator.js";
 import {
   createFlatJunctionBackends,
   hasAnyFlatCity,
   packRimAlpha,
-} from "./gpu-flat-junction-backends.js";
+} from "./gpu-backends.js";
 
 export interface GpuFlatJunctionRunner {
   runPisteA(
@@ -36,8 +39,10 @@ export interface GpuFlatJunctionRunner {
 }
 
 /** Creates a reusable GPU runner for Piste A & Piste B flat-junction kernels. */
-export function createGpuFlatJunctionRunner(): GpuFlatJunctionRunner {
-  const backends = createFlatJunctionBackends();
+export function createGpuFlatJunctionRunner(
+  gpuFramework?: GpuFrameworkService,
+): GpuFlatJunctionRunner {
+  const backends = createFlatJunctionBackends(gpuFramework);
 
   async function dispatchGpu(
     mode: "pisteA" | "pisteB",

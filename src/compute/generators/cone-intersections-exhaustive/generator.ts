@@ -139,6 +139,23 @@ export function computeConeIntersectionsExhaustive(
         const v0x = input.cityNedToEcef[nbMat + 12];
         const v0y = input.cityNedToEcef[nbMat + 13];
         const v0z = input.cityNedToEcef[nbMat + 14];
+        if (
+          input.ignoreSteeperEngulfed &&
+          input.coneAlphaByRay &&
+          input.coneAlphaByRay[rayIdx] <= 1e-4
+        ) {
+          const wX = ox - v0x;
+          const wY = oy - v0y;
+          const wZ = oz - v0z;
+          const dDotW = -(dx * wX + dy * wY + dz * wZ);
+          if (dDotW > 1e-6) {
+            const tVor = (0.5 * (wX * wX + wY * wY + wZ * wZ)) / dDotW;
+            if (tVor < bestT) {
+              bestT = tVor;
+            }
+          }
+          continue;
+        }
 
         for (let f = 0; f < N; f += 1) {
           if (input.ignoreSteeperEngulfed && input.coneAlphaByRay) {

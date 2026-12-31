@@ -9,14 +9,15 @@
  *   so 3D segment lengths remain proportional to travel durations.
  */
 
+import { EARTH_RADIUS_METERS } from "../static-city-matrices/generator.js";
 import {
-  buildStaticCityMatrices,
-  EARTH_RADIUS_METERS,
-} from "../static-city-matrices/generator.js";
-
-const TWO_PI = Math.PI * 2;
-const MAX_ALPHA_RAD = (89.8 * Math.PI) / 180;
-const MIN_COS_ALPHA = Math.cos(MAX_ALPHA_RAD);
+  blendDirectionsAndRebuildMatrices,
+  buildUnitDirsFromMatrices,
+  evaluateDirectionalAlpha,
+  type LinkSample,
+  MIN_COS_ALPHA,
+  normalizeAzimuth,
+} from "./anamorphosis-common.js";
 
 export interface TimeSpaceAnamorphosisInput {
   readonly cityCount: number;
@@ -31,6 +32,10 @@ export interface TimeSpaceAnamorphosisInput {
   readonly modeSpeedMps: Float32Array;
   readonly vMaxMps: number;
   readonly roadAlpha: number;
+  readonly roadSpeedMps?: number;
+  readonly knnSelectedBySector?: Int32Array;
+  readonly neighborLimit?: number;
+  readonly kSelectedNeighbor?: number;
   readonly modeCount: number;
   readonly year: number;
   readonly yearIndex: number;
@@ -50,20 +55,6 @@ export interface TimeSpaceAnamorphosisResult {
   ) => number;
 }
 
-interface LinkSample {
-  readonly neighbor: number;
-  readonly azRad: number;
-  readonly origDistMeters: number;
-  readonly newDistMeters: number;
-  readonly origAlphaRad: number;
-  readonly newAlphaRad: number;
-}
-
-function normalizeAzimuth(az: number): number {
-  const m = az % TWO_PI;
-  return m < 0 ? m + TWO_PI : m;
-}
-
 /**
  * Computes ETG-preserving MDS city displacements and directional cone slopes.
  */
@@ -74,7 +65,6 @@ export function computeTimeSpaceAnamorphosis(
   const R = input.earthRadiusMeters ?? EARTH_RADIUS_METERS;
   const lambda = Math.max(0, Math.min(1, input.anamorphosisPercent / 100));
   const pinnedMask = new Uint8Array(C);
-  const cityDisplacementMeters = new Float32Array(C);
 
   const origMatrices = new Float64Array(C * 16);
   for (let i = 0; i < C * 16; i += 1) {
@@ -115,6 +105,37 @@ export function computeTimeSpaceAnamorphosis(
     }
   }
 
+  // Add implicit Road links from knnSelectedBySector for unpinned cities without explicit edges
+  let fallbackRoadSpeed = input.roadSpeedMps ?? 0;
+  if (fallbackRoadSpeed <= 0) {
+    let minPosSpeed = vMax;
+    for (let m = 0; m < input.modeCount; m += 1) {
+      const sp = input.modeSpeedMps[rowOff + m] ?? -1;
+      if (sp > 0 && sp < minPosSpeed) minPosSpeed = sp;
+    }
+    fallbackRoadSpeed = minPosSpeed;
+  }
+  if (
+    input.knnSelectedBySector &&
+    input.neighborLimit &&
+    input.neighborLimit > 0
+  ) {
+    const kLimit = Math.min(
+      input.neighborLimit,
+      input.kSelectedNeighbor ?? input.neighborLimit,
+    );
+    for (let i = 0; i < C; i += 1) {
+      if (pinnedMask[i] === 1 || linksByCity[i].length > 0) continue;
+      const base = i * input.neighborLimit;
+      for (let k = 0; k < kLimit; k += 1) {
+        const nb = input.knnSelectedBySector[base + k];
+        if (nb >= 0 && nb < C && nb !== i) {
+          linksByCity[i].push({ nb, m: -1 });
+        }
+      }
+    }
+  }
+
   let unpinnedCount = 0;
   for (let c = 0; c < C; c += 1) {
     if (pinnedMask[c] === 0) unpinnedCount += 1;
@@ -124,7 +145,7 @@ export function computeTimeSpaceAnamorphosis(
     return {
       deformedCityNedToEcef: origMatrices,
       pinnedMask,
-      cityDisplacementMeters,
+      cityDisplacementMeters: new Float32Array(C),
       movedCityCount: 0,
       maxDisplacementMeters: 0,
       cityEffectiveAlphaByAzimuth: () => input.roadAlpha,
@@ -132,20 +153,8 @@ export function computeTimeSpaceAnamorphosis(
   }
 
   // 2. Build unit ECEF directions for all cities
-  const origDirs = new Float64Array(C * 3);
-  const curDirs = new Float64Array(C * 3);
-  for (let c = 0; c < C; c += 1) {
-    const sx = origMatrices[c * 16 + 12];
-    const sy = origMatrices[c * 16 + 13];
-    const sz = origMatrices[c * 16 + 14];
-    const len = Math.hypot(sx, sy, sz) || 1;
-    origDirs[c * 3 + 0] = sx / len;
-    origDirs[c * 3 + 1] = sy / len;
-    origDirs[c * 3 + 2] = sz / len;
-    curDirs[c * 3 + 0] = sx / len;
-    curDirs[c * 3 + 1] = sy / len;
-    curDirs[c * 3 + 2] = sz / len;
-  }
+  const origDirs = buildUnitDirsFromMatrices(C, origMatrices);
+  const curDirs = new Float64Array(origDirs);
 
   // 3. Spherical damped MDS stress-majorization on unpinned cities
   const ITERS = 40;
@@ -179,7 +188,8 @@ export function computeTimeSpaceAnamorphosis(
         const origTheta = Math.acos(oDot);
         if (origTheta < 1e-6) continue;
 
-        const speed = input.modeSpeedMps[rowOff + m] ?? vMax;
+        const speed =
+          m >= 0 ? (input.modeSpeedMps[rowOff + m] ?? vMax) : fallbackRoadSpeed;
         const ratio = Math.max(1, vMax / Math.max(1e-3, speed));
         const targetTheta = Math.min(Math.PI * 0.85, origTheta * ratio);
 
@@ -222,43 +232,21 @@ export function computeTimeSpaceAnamorphosis(
   }
 
   // 4. Blend by lambda = anamorphosisPercent / 100 and rebuild NED->ECEF matrices
-  const blendedLonLat = new Float32Array(C * 2);
-  let movedCityCount = 0;
-  let maxDisplacementMeters = 0;
-
-  for (let c = 0; c < C; c += 1) {
-    const ox = origDirs[c * 3 + 0];
-    const oy = origDirs[c * 3 + 1];
-    const oz = origDirs[c * 3 + 2];
-    const bx = ox + lambda * (curDirs[c * 3 + 0] - ox);
-    const by = oy + lambda * (curDirs[c * 3 + 1] - oy);
-    const bz = oz + lambda * (curDirs[c * 3 + 2] - oz);
-    const bLen = Math.hypot(bx, by, bz) || 1;
-    const ux = bx / bLen;
-    const uy = by / bLen;
-    const uz = bz / bLen;
-
-    const dot = Math.max(-1, Math.min(1, ox * ux + oy * uy + oz * uz));
-    const disp = Math.acos(dot) * R;
-    cityDisplacementMeters[c] = disp;
-    if (disp > 1) {
-      movedCityCount += 1;
-      if (disp > maxDisplacementMeters) maxDisplacementMeters = disp;
-    }
-    blendedLonLat[c * 2 + 0] = Math.atan2(uy, ux);
-    blendedLonLat[c * 2 + 1] = Math.asin(Math.max(-1, Math.min(1, uz)));
-  }
-
-  const deformedCityNedToEcef = buildStaticCityMatrices(blendedLonLat, R);
-  for (let c = 0; c < C; c += 1) {
-    if (pinnedMask[c] === 1) {
-      cityDisplacementMeters[c] = 0;
-      deformedCityNedToEcef.set(
-        origMatrices.subarray(c * 16, c * 16 + 16),
-        c * 16,
-      );
-    }
-  }
+  const {
+    deformedCityNedToEcef,
+    blendedLonLat,
+    cityDisplacementMeters,
+    movedCityCount,
+    maxDisplacementMeters,
+  } = blendDirectionsAndRebuildMatrices(
+    C,
+    origDirs,
+    curDirs,
+    origMatrices,
+    pinnedMask,
+    lambda,
+    R,
+  );
 
   // 5. Precompute directional ETG-preserving alpha'(i, theta) samples per city
   const linkSamples: LinkSample[][] = Array.from({ length: C }, () => []);
@@ -298,7 +286,10 @@ export function computeTimeSpaceAnamorphosis(
       const nDot = Math.max(-1, Math.min(1, ux * jx + uy * jy + uz * jz));
       const newDistMeters = Math.acos(nDot) * R;
 
-      const origAlpha = input.modeAlpha[rowOff + m] ?? input.roadAlpha;
+      const origAlpha =
+        m >= 0
+          ? (input.modeAlpha[rowOff + m] ?? input.roadAlpha)
+          : input.roadAlpha;
       const clampedOrigAlpha = origAlpha >= 0 ? origAlpha : input.roadAlpha;
       const cosNew = Math.max(
         MIN_COS_ALPHA,
@@ -330,26 +321,13 @@ export function computeTimeSpaceAnamorphosis(
   const cityEffectiveAlphaByAzimuth = (
     cityIndex: number,
     azimuthRad: number,
-  ): number => {
-    const samples = linkSamples[cityIndex];
-    if (!samples || samples.length === 0) return input.roadAlpha;
-    if (samples.length === 1) return samples[0].newAlphaRad;
-    const az = normalizeAzimuth(azimuthRad);
-    let inf = samples[samples.length - 1];
-    let sup = samples[0];
-    for (let k = 0; k < samples.length; k += 1) {
-      if (samples[k].azRad <= az) inf = samples[k];
-      if (samples[k].azRad > az) {
-        sup = samples[k];
-        break;
-      }
-    }
-    const span = normalizeAzimuth(sup.azRad - inf.azRad);
-    if (span < 1e-6) return inf.newAlphaRad;
-    const t = normalizeAzimuth(az - inf.azRad) / span;
-    const s = t * t * (3 - 2 * t);
-    return inf.newAlphaRad + s * (sup.newAlphaRad - inf.newAlphaRad);
-  };
+  ): number =>
+    evaluateDirectionalAlpha(
+      linkSamples,
+      cityIndex,
+      azimuthRad,
+      input.roadAlpha,
+    );
 
   return {
     deformedCityNedToEcef,

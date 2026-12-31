@@ -4,9 +4,86 @@
  * 10-frame parameter coalescing, and the single in-flight GPU replay gate.
  */
 
-import type { Generator } from "../../contracts/index.js";
+import type { Generator, GpuFrameworkService } from "../../contracts/index.js";
 import type { ValidatedDag } from "./dag.js";
 import type { ResourceRegistry } from "./resource-registry.js";
+
+/** A contiguous execution island of `cpu` or `gpu` generators in topological order. */
+export interface ExecutionIsland {
+  readonly kind: "cpu" | "gpu";
+  readonly generatorIds: readonly string[];
+}
+
+/** Result of `planGpuIslands`: contiguous islands and outputs requiring CPU readback. */
+export interface GpuIslandPlan {
+  readonly islands: readonly ExecutionIsland[];
+  readonly readbackOutputs: ReadonlySet<string>;
+}
+
+/**
+ * Partitions `orderedDirtyIds` into contiguous `cpu` and `gpu` execution islands
+ * (`REQ-GPU-011`) and determines which outputs cross a GPU-to-CPU boundary (or
+ * are `publish: true` sinks) and therefore require CPU readback.
+ */
+export function planGpuIslands(
+  dag: ValidatedDag,
+  orderedDirtyIds: readonly string[],
+): GpuIslandPlan {
+  const islands: ExecutionIsland[] = [];
+  const islandIndexByGenerator = new Map<string, number>();
+
+  for (const id of orderedDirtyIds) {
+    const manifest = dag.manifestsById.get(id);
+    const kind: "cpu" | "gpu" =
+      manifest && (manifest.kind === "gpu" || manifest.kind === "hybrid")
+        ? "gpu"
+        : "cpu";
+    const last = islands[islands.length - 1];
+    if (last && last.kind === kind) {
+      (last.generatorIds as string[]).push(id);
+      islandIndexByGenerator.set(id, islands.length - 1);
+    } else {
+      islands.push({ kind, generatorIds: [id] });
+      islandIndexByGenerator.set(id, islands.length - 1);
+    }
+  }
+
+  const readbackOutputs = new Set<string>();
+  const dirtySet = new Set(orderedDirtyIds);
+
+  for (const id of orderedDirtyIds) {
+    const manifest = dag.manifestsById.get(id);
+    if (!manifest || (manifest.kind !== "gpu" && manifest.kind !== "hybrid")) {
+      continue;
+    }
+    const producerIsland = islandIndexByGenerator.get(id);
+    for (const outRef of manifest.outputs) {
+      if (outRef.publish) {
+        readbackOutputs.add(outRef.name);
+        continue;
+      }
+      for (const consumerId of orderedDirtyIds) {
+        if (consumerId === id) continue;
+        const consumer = dag.manifestsById.get(consumerId);
+        if (!consumer) continue;
+        if (!consumer.inputs.some((inRef) => inRef.name === outRef.name)) {
+          continue;
+        }
+        const consumerIsland = islandIndexByGenerator.get(consumerId);
+        if (
+          consumer.kind === "cpu" ||
+          consumerIsland !== producerIsland ||
+          !dirtySet.has(consumerId)
+        ) {
+          readbackOutputs.add(outRef.name);
+          break;
+        }
+      }
+    }
+  }
+
+  return { islands, readbackOutputs };
+}
 
 /** Options for `executeReplaySubgraph`. */
 export interface ExecuteReplayOptions {
@@ -15,6 +92,9 @@ export interface ExecuteReplayOptions {
   readonly registry: ResourceRegistry;
   readonly dirtyTriggers: ReadonlySet<string>;
   readonly activeVariants?: ReadonlyMap<string, string>;
+  readonly stagingOverlay?: Map<string, unknown>;
+  readonly gpuFramework?: GpuFrameworkService;
+  readonly readbackOutputsSink?: Set<string>;
   readonly produceOutputs?: (
     generatorId: string,
   ) => ReadonlyMap<string, unknown>;
@@ -149,28 +229,75 @@ export async function executeReplaySubgraph(
     options.dirtyTriggers,
     variants,
   );
+  const islandPlan = planGpuIslands(options.dag, orderedDirtyIds);
+  if (options.readbackOutputsSink) {
+    options.readbackOutputsSink.clear();
+    for (const name of islandPlan.readbackOutputs) {
+      options.readbackOutputsSink.add(name);
+    }
+  }
+
   const stagedOutputs = new Map<string, unknown>();
   const executedGenerators: string[] = [];
+  const overlay = options.stagingOverlay;
+  overlay?.clear();
 
-  for (const id of orderedDirtyIds) {
-    const generator = options.generators.get(id);
-    if (!generator) {
-      throw new Error(`Missing generator instance "${id}" during replay`);
-    }
-    await generator.run();
-    executedGenerators.push(id);
+  try {
+    for (const island of islandPlan.islands) {
+      const isGpuIsland = island.kind === "gpu";
+      if (isGpuIsland) {
+        options.gpuFramework?.beginGpuIsland?.();
+      }
+      try {
+        for (const id of island.generatorIds) {
+          const generator = options.generators.get(id);
+          if (!generator) {
+            throw new Error(`Missing generator instance "${id}" during replay`);
+          }
+          const vg = options.dag.manifestsById.get(id)?.variantGroup;
+          const isPausedVariant =
+            vg !== undefined && variants.get(vg.group) !== id;
+          const prevDiscriminant =
+            isPausedVariant && overlay?.has(vg.discriminant)
+              ? { had: true, value: overlay.get(vg.discriminant) }
+              : { had: false, value: undefined };
 
-    if (options.produceOutputs) {
-      const vg = options.dag.manifestsById.get(id)?.variantGroup;
-      const isPausedVariant = vg !== undefined && variants.get(vg.group) !== id;
-      const outputs = options.produceOutputs(id);
-      for (const [name, payload] of outputs.entries()) {
-        if (isPausedVariant && name === vg.discriminant) {
-          continue;
+          await generator.run();
+          executedGenerators.push(id);
+
+          if (overlay) {
+            if (isPausedVariant) {
+              if (prevDiscriminant.had) {
+                overlay.set(vg.discriminant, prevDiscriminant.value);
+              } else {
+                overlay.delete(vg.discriminant);
+              }
+            }
+            for (const [name, payload] of overlay.entries()) {
+              stagedOutputs.set(name, payload);
+            }
+          }
+
+          if (options.produceOutputs) {
+            const outputs = options.produceOutputs(id);
+            for (const [name, payload] of outputs.entries()) {
+              if (isPausedVariant && name === vg.discriminant) {
+                continue;
+              }
+              stagedOutputs.set(name, payload);
+            }
+          }
         }
-        stagedOutputs.set(name, payload);
+      } finally {
+        if (isGpuIsland) {
+          await options.gpuFramework?.endGpuIsland?.();
+        }
       }
     }
+  } finally {
+    options.readbackOutputsSink?.clear();
+    options.gpuFramework?.clearGpuResources?.();
+    overlay?.clear();
   }
 
   const publishedResources: string[] = [];

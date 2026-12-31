@@ -10,6 +10,7 @@ import type {
   ExecutionMode,
   GeneratorManifest,
   GpuFrameworkService,
+  GpuResidentResource,
   OpaqueResourceHandle,
 } from "../../../contracts/index.js";
 
@@ -124,6 +125,8 @@ export function createWebGpuFramework(
 
   const buffersByName = new Map<string, TrackedBuffer>();
   const pipelineCache = new Map<string, CachedPipeline>();
+  const islandResources = new Map<string, GpuResidentResource>();
+  let activeIslandEncoder: GPUCommandEncoder | null = null;
 
   function assertAlive(): GPUDevice {
     if (disposed) {
@@ -348,6 +351,41 @@ export function createWebGpuFramework(
   return {
     profile: "webgpu",
     initDevice,
+    async getWebGpuDevice(): Promise<GPUDevice | null> {
+      if (disposed) return null;
+      if (device) return device;
+      try {
+        return await initDevice();
+      } catch {
+        return null;
+      }
+    },
+    getWebGl2Context: () => null,
+    beginGpuIsland(): void {
+      if (disposed || !device || activeIslandEncoder) return;
+      activeIslandEncoder = device.createCommandEncoder();
+    },
+    getActiveCommandEncoder(): GPUCommandEncoder | null {
+      return activeIslandEncoder;
+    },
+    async endGpuIsland(): Promise<void> {
+      if (!activeIslandEncoder) return;
+      const enc = activeIslandEncoder;
+      activeIslandEncoder = null;
+      if (!disposed && device) {
+        device.queue.submit([enc.finish()]);
+      }
+    },
+    setGpuResource(name: string, resource: GpuResidentResource): void {
+      islandResources.set(name, resource);
+    },
+    getGpuResource(name: string): GpuResidentResource | undefined {
+      return islandResources.get(name);
+    },
+    clearGpuResources(): void {
+      islandResources.clear();
+      activeIslandEncoder = null;
+    },
     createStorageBuffer,
     writeBuffer,
     compileFromBindingManifest,
@@ -369,6 +407,8 @@ export function createWebGpuFramework(
       }
       buffersByName.clear();
       pipelineCache.clear();
+      islandResources.clear();
+      activeIslandEncoder = null;
       device = null;
     },
   };

@@ -9,6 +9,7 @@
 import type { ConeRestrictionMode } from "../../../contracts/index.js";
 import { sampleTpaysContinuous } from "../border-raycast-tpays/generator.js";
 import { mollerTrumboreIntersect } from "../cone-intersections-exhaustive/generator.js";
+import { normalizeAzimuth2Pi } from "../cone-length-knn-base/generator.js";
 import { EARTH_RADIUS_METERS } from "../static-city-matrices/generator.js";
 
 /** Input payload for `computeConeSeamStitch`. */
@@ -106,8 +107,60 @@ function evalRayWinner(
       const v0x = input.cityNedToEcef[nbMat + 12];
       const v0y = input.cityNedToEcef[nbMat + 13];
       const v0z = input.cityNedToEcef[nbMat + 14];
+      const nbx = input.cityNedToEcef[nbMat + 0];
+      const nby = input.cityNedToEcef[nbMat + 1];
+      const nbz = input.cityNedToEcef[nbMat + 2];
+      const ebx = input.cityNedToEcef[nbMat + 4];
+      const eby = input.cityNedToEcef[nbMat + 5];
+      const ebz = input.cityNedToEcef[nbMat + 6];
+
       const nbRimBase = nb * N;
-      for (let f = 0; f < N; f += 1) {
+      const r0Idx = nbRimBase * 4;
+      const coneL = Math.hypot(
+        input.rawConeRimEcef[r0Idx + 0] - v0x,
+        input.rawConeRimEcef[r0Idx + 1] - v0y,
+        input.rawConeRimEcef[r0Idx + 2] - v0z,
+      );
+      const l2 = coneL * coneL * 1.0001;
+      const wX = ox - v0x;
+      const wY = oy - v0y;
+      const wZ = oz - v0z;
+      const wN = wX * nbx + wY * nby + wZ * nbz;
+      const wE = wX * ebx + wY * eby + wZ * ebz;
+      const dN = dx * nbx + dy * nby + dz * nbz;
+      const dE = dx * ebx + dy * eby + dz * ebz;
+      const a2 = dN * dN + dE * dE;
+      const b2 = 2 * (wN * dN + wE * dE);
+      const c2 = wN * wN + wE * wE - l2;
+
+      let tEnter = 0;
+      let tExit = coneL;
+      if (a2 > 1e-12) {
+        const disc = b2 * b2 - 4 * a2 * c2;
+        if (disc < 0) continue;
+        const sqrtD = Math.sqrt(disc);
+        tEnter = Math.max(0, (-b2 - sqrtD) / (2 * a2));
+        tExit = Math.min(coneL, (-b2 + sqrtD) / (2 * a2));
+        if (tExit < tEnter) continue;
+      }
+
+      const aN = wN + tEnter * dN;
+      const aE = wE + tEnter * dE;
+      const bN = wN + tExit * dN;
+      const bE = wE + tExit * dE;
+      const fA =
+        Math.floor((normalizeAzimuth2Pi(Math.atan2(aE, aN)) * N) / TWO_PI) % N;
+      const fB =
+        Math.floor((normalizeAzimuth2Pi(Math.atan2(bE, bN)) * N) / TWO_PI) % N;
+      const cross2d = aN * bE - aE * bN;
+      const startF = cross2d >= 0 ? (fA - 1 + N) % N : (fB - 1 + N) % N;
+      const span =
+        cross2d >= 0
+          ? Math.min(N, ((fB - fA + N) % N) + 3)
+          : Math.min(N, ((fA - fB + N) % N) + 3);
+
+      for (let step = 0; step < span; step += 1) {
+        const f = (startF + step) % N;
         if (
           input.ignoreSteeperEngulfed &&
           alpha + 1e-4 < input.coneAlphaByRay[nb * N + f]

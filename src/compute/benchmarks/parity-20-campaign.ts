@@ -5,11 +5,17 @@
  * and measures per-generator timings, total time, and peak typed-array memory.
  */
 
+import { computeConeFastSubclip } from "../generators/cone-fast-subclip/generator.js";
+import { computeConeFlatJunction } from "../generators/cone-flat-junction/generator.js";
+import { computeConeFlatJunctionDualRing } from "../generators/cone-flat-junction-dual-ring/generator.js";
 import { computeConeGeometry } from "../generators/cone-geometry/generator.js";
 import { computeConeIntersectionsExhaustive } from "../generators/cone-intersections-exhaustive/generator.js";
 import { computeConeIntersectionsO7 } from "../generators/cone-intersections-o7/generator.js";
+import { computeConeIsochrones } from "../generators/cone-isochrones/generator.js";
 import { computeConeLengthAndKnnBase } from "../generators/cone-length-knn-base/generator.js";
 import { projectConeVertices } from "../generators/cone-projection/generator.js";
+import { computeConeSeamStitch } from "../generators/cone-seam-stitch/generator.js";
+import { buildConeTopology } from "../generators/cone-topology/generator.js";
 import { computeCountryExtrusion } from "../generators/country-extrusion/generator.js";
 import { projectCountryVertices } from "../generators/country-projection/generator.js";
 import { computeCurveBaseControls } from "../generators/curve-base-controls/generator.js";
@@ -17,43 +23,29 @@ import { computeCurveGeometry } from "../generators/curve-geometry/generator.js"
 import { computeCurveHeightPrecompute } from "../generators/curve-height-precompute/generator.js";
 import { projectCurveVertices } from "../generators/curve-projection/generator.js";
 import { buildCurveTopology } from "../generators/curve-topology/generator.js";
-import {
-  buildEdgeTransportAtlas,
-  type EdgeTransportAtlasInput,
-} from "../generators/edge-transport-atlas/generator.js";
+import { buildEdgeTransportAtlas } from "../generators/edge-transport-atlas/generator.js";
 import { regroupKnnBySectorCount } from "../generators/knn-topology-regroup/generator.js";
 import { computeRawCones } from "../generators/raw-cones/generator.js";
-import {
-  computeSpeedAlphaTable,
-  type SpeedAlphaTableInput,
-} from "../generators/speed-alpha-table/generator.js";
+import { computeSpeedAlphaTable } from "../generators/speed-alpha-table/generator.js";
 import {
   buildStaticCityMatrices,
   EARTH_RADIUS_METERS,
 } from "../generators/static-city-matrices/generator.js";
+import {
+  computeTemporalDifferential,
+  detectTunnelEffectCities,
+} from "../generators/temporal-differential/generator.js";
+import { computeTerrestrialArcs } from "../generators/terrestrial-arcs/generator.js";
+import { computeTerrestrialCorridorSurface } from "../generators/terrestrial-corridor-surface/generator.js";
+import { computeTimeSpaceAnamorphosis } from "../generators/time-space-anamorphosis/generator.js";
+import { computeAzimuthalTimeSpaceAnamorphosis } from "../generators/time-space-anamorphosis-azimuthal/generator.js";
 import { compareConeIntersections } from "./cone-parity-bench.js";
+import {
+  buildParity20Dataset,
+  type Parity20Dataset,
+} from "./parity-20-dataset.js";
 
-type EdgeTransportInput = EdgeTransportAtlasInput["edges"][number];
-type ModeSpeedSeries = SpeedAlphaTableInput["speedSeries"][number];
-
-/** Deterministic `DS-PARITY-20` synthetic dataset. */
-export interface Parity20Dataset {
-  readonly seed: number;
-  readonly cityCount: number;
-  readonly firstYear: number;
-  readonly lastYear: number;
-  readonly yearCount: number;
-  readonly sampledYears: readonly number[];
-  readonly cityLonLatRadians: Float32Array;
-  readonly modes: readonly {
-    readonly code: number;
-    readonly terrestrial: boolean;
-  }[];
-  readonly modeTerrestrial: Uint8Array;
-  readonly speedSeries: readonly ModeSpeedSeries[];
-  readonly edges: readonly EdgeTransportInput[];
-  readonly countryInputVertices: Float32Array;
-}
+export { buildParity20Dataset, type Parity20Dataset };
 
 /** Per-generator timing entry. */
 export interface GeneratorTimingEntry {
@@ -73,110 +65,6 @@ export interface Parity20CampaignReport {
   readonly coneO7MaxErrorMeters: number;
   readonly curveHeightMaxErrorMeters: number;
   readonly passed: boolean;
-}
-
-function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-/**
- * Generates `DS-PARITY-20` (`seed = 42` default) with 10 evenly distributed years
- * (including `firstYear = 1900` and `lastYear = 2020`).
- */
-export function buildParity20Dataset(seed = 42): Parity20Dataset {
-  const rng = mulberry32(seed);
-  const cityCount = 20;
-  const firstYear = 1900;
-  const lastYear = 2020;
-  const yearCount = lastYear - firstYear + 1;
-
-  const sampledYears: number[] = [];
-  for (let i = 0; i < 10; i += 1) {
-    sampledYears.push(Math.round(firstYear + (i * (lastYear - firstYear)) / 9));
-  }
-
-  const degToRad = Math.PI / 180;
-  const cityLonLatRadians = new Float32Array(cityCount * 2);
-  for (let c = 0; c < cityCount; c += 1) {
-    cityLonLatRadians[c * 2 + 0] = (rng() * 12 - 6) * degToRad;
-    cityLonLatRadians[c * 2 + 1] = (42 + rng() * 10) * degToRad;
-  }
-
-  const modes = [
-    { code: 1, terrestrial: true },
-    { code: 2, terrestrial: true },
-    { code: 3, terrestrial: false },
-  ] as const;
-  const modeTerrestrial = new Uint8Array([1, 1, 0]);
-  const speedSeries: ModeSpeedSeries[] = [
-    {
-      modeDenseIndex: 0,
-      points: [
-        { year: firstYear, speedKph: 60 },
-        { year: lastYear, speedKph: 130 },
-      ],
-    },
-    {
-      modeDenseIndex: 1,
-      points: [
-        { year: firstYear, speedKph: 120 },
-        { year: lastYear, speedKph: 320 },
-      ],
-    },
-    {
-      modeDenseIndex: 2,
-      points: [
-        { year: firstYear, speedKph: 350 },
-        { year: lastYear, speedKph: 900 },
-      ],
-    },
-  ];
-
-  const edges: EdgeTransportInput[] = [];
-  for (let e = 0; e < 60; e += 1) {
-    const o = Math.floor(rng() * cityCount);
-    let d = Math.floor(rng() * cityCount);
-    if (d === o) d = (o + 1) % cityCount;
-    const yb = firstYear + Math.floor(rng() * 40);
-    const ye = Math.min(lastYear, yb + 30 + Math.floor(rng() * 70));
-    edges.push({
-      originIndex: o,
-      destIndex: d,
-      modeDenseIndex: e % 3,
-      eYearBegin: yb,
-      eYearEnd: ye,
-    });
-  }
-
-  const countryInputVertices = new Float32Array(cityCount * 4);
-  for (let c = 0; c < cityCount; c += 1) {
-    countryInputVertices[c * 4 + 0] = cityLonLatRadians[c * 2 + 0];
-    countryInputVertices[c * 4 + 1] = cityLonLatRadians[c * 2 + 1];
-    countryInputVertices[c * 4 + 2] = 0;
-    countryInputVertices[c * 4 + 3] = c % 2 === 0 ? 1 : 0;
-  }
-
-  return {
-    seed,
-    cityCount,
-    firstYear,
-    lastYear,
-    yearCount,
-    sampledYears,
-    cityLonLatRadians,
-    modes,
-    modeTerrestrial,
-    speedSeries,
-    edges,
-    countryInputVertices,
-  };
 }
 
 /**
@@ -426,6 +314,179 @@ export function runCpuOracleParity20Campaign(options?: {
       projection: { start: "globe", end: "equirectangular", percent: 50 },
     });
     track("country-projection", performance.now() - t0);
+
+    // Additional pipeline & new-lot generators timed in B1
+    t0 = performance.now();
+    const coneTopo = buildConeTopology({
+      cityCount: ds.cityCount,
+      azimuthSampleCount: N,
+    });
+    track("cone-topology", performance.now() - t0);
+
+    t0 = performance.now();
+    computeConeFastSubclip({
+      cityCount: ds.cityCount,
+      azimuthSampleCount: N,
+      cityNedToEcef,
+      coneAlphaByRay: raw.coneAlphaByRay,
+      coneFinalEcef: coneGeom.coneFinalEcef,
+      knnSelectedBySector: knnRegroup.knnSelectedBySector,
+      neighborLimit: knnBase.neighborLimit,
+      kSelectedNeighbor: kSelected,
+    });
+    track("cone-fast-subclip", performance.now() - t0);
+
+    t0 = performance.now();
+    computeConeFlatJunction({
+      cityCount: ds.cityCount,
+      azimuthSampleCount: N,
+      cityNedToEcef,
+      coneAlphaByRay: raw.coneAlphaByRay,
+      coneFinalEcef: coneGeom.coneFinalEcef,
+      knnSelectedBySector: knnRegroup.knnSelectedBySector,
+      neighborLimit: knnBase.neighborLimit,
+      kSelectedNeighbor: kSelected,
+    });
+    track("cone-flat-junction", performance.now() - t0);
+
+    t0 = performance.now();
+    computeConeFlatJunctionDualRing({
+      cityCount: ds.cityCount,
+      azimuthSampleCount: N,
+      cityNedToEcef,
+      coneAlphaByRay: raw.coneAlphaByRay,
+      coneModeIndexByRay: raw.coneModeIndexByRay,
+      coneFinalEcef: coneGeom.coneFinalEcef,
+      coneUvs: coneGeom.coneUvs,
+      knnSelectedBySector: knnRegroup.knnSelectedBySector,
+      neighborLimit: knnBase.neighborLimit,
+      kSelectedNeighbor: kSelected,
+    });
+    track("cone-flat-junction-dual-ring", performance.now() - t0);
+
+    t0 = performance.now();
+    computeConeSeamStitch({
+      cityCount: ds.cityCount,
+      azimuthSampleCount: N,
+      cityNedToEcef,
+      rawConeRimEcef: raw.rawConeRimEcef,
+      coneAlphaByRay: raw.coneAlphaByRay,
+      coneModeIndexByRay: raw.coneModeIndexByRay,
+      coneFinalEcef: coneGeom.coneFinalEcef,
+      coneUvs: coneGeom.coneUvs,
+      baseIndexBuffer: coneTopo.coneIndexBuffer,
+      knnSelectedBySector: knnRegroup.knnSelectedBySector,
+      neighborLimit: knnBase.neighborLimit,
+      kSelectedNeighbor: kSelected,
+      tPaysRadians: tPaysInf,
+      coneRestrictionMode: "cones-only",
+    });
+    track("cone-seam-stitch", performance.now() - t0);
+
+    const modeTerrestrialFlags = new Uint8Array(
+      ds.modes.map((m) => (m.terrestrial ? 1 : 0)),
+    );
+    const terrOriginU32 = new Uint32Array(atlas.terrestrialOriginIndexes);
+    const terrDestU32 = new Uint32Array(atlas.terrestrialDestIndexes);
+    const terrModeU8 = new Uint8Array(atlas.terrestrialModeDenseIndexes);
+    t0 = performance.now();
+    const terrArcs = computeTerrestrialArcs({
+      cityNedToEcef,
+      edgeOriginIndexes: terrOriginU32,
+      edgeDestIndexes: terrDestU32,
+      edgeModeDenseIndexes: terrModeU8,
+      edgeYearBegins: atlas.terrestrialYearBegin,
+      edgeYearEnds: atlas.terrestrialYearEnd,
+      modeTerrestrialFlags,
+      roadDenseIndex: 0,
+      year,
+      pointsPerCurve: 9,
+      modeAlpha: speedTable.modeAlpha,
+      modeCount: ds.modes.length,
+      yearIndex,
+    });
+    track("terrestrial-arcs", performance.now() - t0);
+
+    t0 = performance.now();
+    computeTerrestrialCorridorSurface({
+      activeTerrestrialArcCount: terrArcs.activeTerrestrialArcCount,
+      pointsPerCurve: terrArcs.pointsPerCurve,
+      terrestrialArcCenterlineEcef: terrArcs.terrestrialArcCenterlineEcef,
+      terrestrialArcModeDenseIndexes: terrArcs.terrestrialArcModeDenseIndexes,
+      cityNedToEcef,
+      cityCount: ds.cityCount,
+      roadAlpha: speedTable.annualGlobals[yearIndex * 4 + 2] ?? 1.2,
+      profileMode: "ogive",
+    });
+    track("terrestrial-corridor-surface", performance.now() - t0);
+
+    const anamIn = {
+      cityCount: ds.cityCount,
+      cityNedToEcef,
+      edgeOriginIndexes: atlas.terrestrialOriginIndexes,
+      edgeDestIndexes: atlas.terrestrialDestIndexes,
+      edgeModeDenseIndexes: atlas.terrestrialModeDenseIndexes,
+      edgeYearBegins: atlas.terrestrialYearBegin,
+      edgeYearEnds: atlas.terrestrialYearEnd,
+      modeTerrestrialFlags,
+      modeAlpha: speedTable.modeAlpha,
+      modeSpeedMps: speedTable.modeSpeedMps,
+      vMaxMps: speedTable.annualGlobals[yearIndex * 4 + 0] ?? 100,
+      roadAlpha: speedTable.annualGlobals[yearIndex * 4 + 2] ?? 1.2,
+      roadSpeedMps: speedTable.annualGlobals[yearIndex * 4 + 1] ?? 20,
+      knnSelectedBySector: knnRegroup.knnSelectedBySector,
+      neighborLimit: knnBase.neighborLimit,
+      kSelectedNeighbor: kSelected,
+      modeCount: ds.modes.length,
+      year,
+      yearIndex,
+      anamorphosisPercent: 50,
+    };
+    t0 = performance.now();
+    computeTimeSpaceAnamorphosis(anamIn);
+    track("time-space-anamorphosis", performance.now() - t0);
+
+    t0 = performance.now();
+    computeAzimuthalTimeSpaceAnamorphosis({ ...anamIn, centerCityIndex: 0 });
+    track("time-space-anamorphosis-azimuthal", performance.now() - t0);
+
+    t0 = performance.now();
+    const iso = computeConeIsochrones({
+      cityCount: ds.cityCount,
+      azimuthSampleCount: N,
+      centerCityIndex: 0,
+      cityNedToEcef,
+      coneFinalEcef: coneGeom.coneFinalEcef,
+      coneAlphaByRay: raw.coneAlphaByRay,
+      edgeOriginIndexes: atlas.terrestrialOriginIndexes,
+      edgeDestIndexes: atlas.terrestrialDestIndexes,
+      edgeModeDenseIndexes: atlas.terrestrialModeDenseIndexes,
+      edgeYearBegins: atlas.terrestrialYearBegin,
+      edgeYearEnds: atlas.terrestrialYearEnd,
+      modeSpeedMps: speedTable.modeSpeedMps,
+      modeCount: ds.modes.length,
+      year,
+      yearIndex,
+      vMaxMps: speedTable.annualGlobals[yearIndex * 4 + 0] ?? 100,
+      roadSpeedMps: speedTable.annualGlobals[yearIndex * 4 + 1] ?? 20,
+    });
+    track("cone-isochrones", performance.now() - t0);
+
+    t0 = performance.now();
+    computeTemporalDifferential({
+      travelTimeYear1Seconds: iso.travelTimeSeconds,
+      travelTimeYear2Seconds: iso.travelTimeSeconds,
+    });
+    detectTunnelEffectCities({
+      cityCount: ds.cityCount,
+      azimuthSampleCount: N,
+      cityNedToEcef,
+      coneAlphaByRay: raw.coneAlphaByRay,
+      knnSelectedBySector: knnRegroup.knnSelectedBySector,
+      neighborLimit: knnBase.neighborLimit,
+      kSelectedNeighbor: kSelected,
+    });
+    track("temporal-differential", performance.now() - t0);
 
     for (let e = 0; e < atlas.curveEdgeCount; e += 1) {
       const h =

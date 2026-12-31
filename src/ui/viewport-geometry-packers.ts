@@ -4,9 +4,11 @@
  * from `viewport-runtime.ts` to keep modules focused and below 600 lines.
  */
 
-import { packTopologyVerticesToLonLat } from "../compute/generators/country-extrusion/generator.js";
 import type { PreparedDataset } from "../core/data/preparation.js";
-import type { CountryMeshTopology } from "../geometry/spherical.js";
+import {
+  type CountryMeshTopology,
+  packTopologyVerticesToLonLat,
+} from "../core/orchestrator/viewport-facade.js";
 import { getDefaultModeColor, type UiControlsState } from "./shell-state.js";
 
 /** Reusable typed-array scratch buffers across viewport updates. */

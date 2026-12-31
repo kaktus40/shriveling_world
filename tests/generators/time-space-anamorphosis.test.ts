@@ -150,4 +150,40 @@ describe("REQ-GEN-028: time-space-anamorphosis (ETG-preserving MDS + Shrivel)", 
     expect(res.pinnedMask[2]).toBe(0);
     expect(res.pinnedMask[3]).toBe(0);
   });
+
+  it("moves unpinned road-only cities via implicit knnBase road links when Aircraft is ignored", () => {
+    const roadAlpha = 1.2;
+    const deg = Math.PI / 180;
+    const matrices = buildStaticCityMatrices(
+      new Float32Array([0, 0, 1 * deg, 0, 0.5 * deg, 0.5 * deg]),
+    );
+    // Only edge (0,1) is HST (vMax = 100 m/s); city 2 is road-only with zero explicit edges
+    const res = computeTimeSpaceAnamorphosis({
+      cityCount: 3,
+      cityNedToEcef: matrices,
+      edgeOriginIndexes: new Uint32Array([0]),
+      edgeDestIndexes: new Uint32Array([1]),
+      edgeModeDenseIndexes: new Uint8Array([1]),
+      edgeYearBegins: new Int32Array([1990]),
+      edgeYearEnds: new Int32Array([2020]),
+      modeTerrestrialFlags: new Uint8Array([1, 1]),
+      modeAlpha: new Float32Array([roadAlpha, 0.2]),
+      modeSpeedMps: new Float32Array([20, 100]),
+      vMaxMps: 100,
+      roadAlpha,
+      roadSpeedMps: 20,
+      knnSelectedBySector: new Int32Array([1, 2, 0, 2, 0, 1]),
+      neighborLimit: 2,
+      kSelectedNeighbor: 2,
+      modeCount: 2,
+      year: 2010,
+      yearIndex: 0,
+      anamorphosisPercent: 100,
+    });
+    expect(res.pinnedMask[0]).toBe(1);
+    expect(res.pinnedMask[1]).toBe(1);
+    expect(res.pinnedMask[2]).toBe(0);
+    expect(res.movedCityCount).toBe(1);
+    expect(res.cityDisplacementMeters[2]).toBeGreaterThan(1_000);
+  });
 });
