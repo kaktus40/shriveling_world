@@ -99,6 +99,8 @@ Every generator lot below creates one folder per generator under
 - [x] LOT-7A — Preserve user camera angle/zoom on projection blend, propagate `ignoreSteeperEngulfed` to `cone-seam-stitch` (Köln/Bonn void), and refine `conicEquidistant` projection stability.
 - [x] LOT-7B — Sync `time-space-anamorphosis` with `Ignore` modes (`modeAlpha >= 0`), sort `ArcsLegend` fastest-to-slowest, and add `−`/`+` duration range controls to `TimeSpaceScale`.
 - [x] LOT-7C — Enforce 2-segment cone-wall alignment on saddles, add per-mode `Under`/`Above` terrestrial arc elevation, and enable smooth fractional-year cone slope interpolation during `Play`.
+- [x] LOT-8 — Radio-group `variantGroup` discriminant in manifests & orchestrator (`REQ-ORCH-013`), secondary-output replay for paused generators, and generator manifest refinement (`cone-intersections-*`, `cone-seam-stitch`).
+- [x] LOT-9 — Dynamic `variantGroups` radio UI + `Compare O7 vs Exhaustive` parity benchmark in *Cones & Borders*, plus `time-space-anamorphosis-azimuthal` (`REQ-GEN-029`) variant.
 
 ## TDD exit criteria per lot
 

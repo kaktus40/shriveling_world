@@ -530,6 +530,13 @@ $$\alpha = \arctan!\left(\sqrt{\max!\left(0,; \left(\frac{V_{\max}}{v_{\text{mod
 <li><strong>Outputs</strong>: <code>deformedCityNedToEcef</code>, <code>pinnedMask</code>, <code>cityDisplacementMeters</code>, <code>cityEffectiveAlphaByAzimuth</code>.</li>
 <li><strong>Source &amp; Tests</strong>: [time-space-anamorphosis](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/time-space-anamorphosis/generator.ts) | [test](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/time-space-anamorphosis.test.ts)</li>
 </ul>
+<hr>
+<h3 id="59-" class="tsd-anchor-link">5.9 <code>time-space-anamorphosis-azimuthal</code> (<code>REQ-GEN-029</code>)<a href="#59-" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul>
+<li><strong>Kind</strong>: <code>cpu</code> (<code>variantGroup: &quot;anamorphosis&quot;</code>) | <strong>Triggers</strong>: <code>year</code>, <code>anamorphosisPercent</code>, <code>selectedCityCode</code></li>
+<li><strong>Goal</strong>: City-centered azimuthal ETG anamorphosis variant: keeps the pole city and <code>SMax</code>-connected cities fixed, stretches unpinned cities radially along their bearing from the pole using Dijkstra shortest travel times, and adjusts directional cone slopes <code>alpha'(i, theta)</code> to preserve ETG segment lengths.</li>
+<li><strong>Source &amp; Tests</strong>: [time-space-anamorphosis-azimuthal](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/time-space-anamorphosis-azimuthal/generator.ts) | [test](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/time-space-anamorphosis-azimuthal.test.ts)</li>
+</ul>
 </div></div>
 <div class="col-sidebar">
 <div class="page-menu">
@@ -589,7 +596,8 @@ $$\alpha = \arctan!\left(\sqrt{\max!\left(0,; \left(\frac{V_{\max}}{v_{\text{mod
 <li><a href="#55"><span>5.5 </span></a></li>
 <li><a href="#56"><span>5.6 </span></a></li>
 <li><a href="#57"><span>5.7 </span></a></li>
-<li><a href="#58-"><span>5.8  ()</span></a></li></ul></li></ul></div></details></div>
+<li><a href="#58-"><span>5.8  ()</span></a></li>
+<li><a href="#59-"><span>5.9  ()</span></a></li></ul></li></ul></div></details></div>
 <div class="site-menu">
 <nav class="tsd-navigation"><a href="../modules.html">Shriveling World API (TSDoc) - v0.1.0</a>
 <ul class="tsd-small-nested-navigation" id="tsd-nav-container">

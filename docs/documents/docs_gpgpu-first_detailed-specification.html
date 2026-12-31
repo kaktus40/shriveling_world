@@ -316,6 +316,12 @@ body.dark, :root[data-theme="dark"] {
 <td>Execution modes shall enforce graph/runtime rules: <code>production</code> loads all <code>generators/</code> and verifies full source-to-sink coverage (all dataset inputs consumed, country/cone/curve vertices+indices+UVs produced); <code>test</code>/<code>debug</code> accept an explicit generator list (folder or relative URL), verify no isolated generator when &gt; 2, return processing time excluding readback, and <code>debug</code> emits step-by-step logs via <code>logger</code> (default <code>console.log</code>).</td>
 <td>Mode tests verify source-to-sink check, relative-URL loading, isolated-generator rejection, readback-excluded timing, and debug logging.</td>
 </tr>
+<tr>
+<td>REQ-ORCH-013</td>
+<td>MUST</td>
+<td>When multiple generators produce the same resource, manifests shall declare a radio-style <code>variantGroup</code> (<code>group</code>, <code>discriminant</code>, <code>label</code>, <code>default?</code>). Orchestrator shall expose <code>getVariantGroups()</code> and <code>selectVariant(group, generatorId)</code> with one active generator per group at all times; non-selected generators are skipped on replay unless they produce a secondary output required by an active dirty consumer (without overwriting the discriminated resource).</td>
+<td>Contract/DAG/replay tests verify variant discovery, <code>selectVariant</code> switching, secondary-output replay, and <code>MANIFEST_INVALID</code> on ungrouped duplicates or mismatched contracts.</td>
+</tr>
 </tbody>
 </table>
 <h2 id="7-gpuruntimememory-requirements" class="tsd-anchor-link">7. GPU/runtime/memory requirements<a href="#7-gpuruntimememory-requirements" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
@@ -564,6 +570,12 @@ body.dark, :root[data-theme="dark"] {
 <td>Rule[]</td>
 <td>yes</td>
 <td>Shape/count/range/index/NaN/infinity checks.</td>
+</tr>
+<tr>
+<td><code>variantGroup</code></td>
+<td>object</td>
+<td>no</td>
+<td>Radio-group discriminant <code>{ group, discriminant, label, default? }</code> when multiple generators produce the same resource.</td>
 </tr>
 <tr>
 <td><code>debug</code></td>
@@ -918,6 +930,15 @@ body.dark, :root[data-theme="dark"] {
 <td>year, anamorphosisPercent</td>
 <td>pinned <code>SMax</code> cities move <code>0</code>; finite matrices on sphere <code>R</code></td>
 </tr>
+<tr>
+<td>REQ-GEN-029</td>
+<td><code>time-space-anamorphosis-azimuthal</code></td>
+<td><code>cityNedToEcef</code>, <code>edgeAtlasStatic</code>, <code>speedAlphaTable</code>, <code>year</code>, <code>anamorphosisPercent</code>, <code>centerCityIndex</code></td>
+<td><code>deformedCityNedToEcef:mat4[]/on-demand</code>, <code>cityDisplacementMeters:f32[]/on-demand</code>, <code>pinnedMask:u8[]/on-demand</code></td>
+<td>City-centered azimuthal ETG anamorphosis variant (<code>variantGroup: &quot;anamorphosis&quot;</code>): keeps pole city and <code>SMax</code> cities fixed, stretches unpinned cities radially via Dijkstra shortest travel time, and updates directional <code>alpha'(i, theta)</code>.</td>
+<td>year, anamorphosisPercent, centerCityIndex</td>
+<td>pole &amp; <code>SMax</code> cities move <code>0</code>; finite matrices on sphere <code>R</code></td>
+</tr>
 </tbody>
 </table>
 <h3 id="101-detailed-generator-contracts-cpugpu-residency-expected-pseudocode" class="tsd-anchor-link">10.1 Detailed generator contracts (CPU/GPU residency &amp; expected pseudocode)<a href="#101-detailed-generator-contracts-cpugpu-residency-expected-pseudocode" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
@@ -1199,6 +1220,23 @@ for iter in 0..39:
     update curDir[i] with damped step 0.25 and re-normalize onto unit sphere
 blend origDir -&gt; curDir by lambda, rebuild NED-&gt;ECEF matrices (copy exact orig for pinned)
 for each city i and active link j: compute directional alpha&#39;_ij = acos(clamp(d&#39;_ij / d_ij * cos(alpha_ij), cos(89.8°), 1))
+</code><button type="button">Copy</button></pre>
+
+<h4 id="req-gen-029-cpu--" class="tsd-anchor-link"><code>time-space-anamorphosis-azimuthal</code> (REQ-GEN-029) — CPU, <code>on-demand</code> (<code>variantGroup: &quot;anamorphosis&quot;</code>)<a href="#req-gen-029-cpu--" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4>
+<ul>
+<li><strong>Role &amp; residency</strong>: City-centered azimuthal ETG anamorphosis variant sharing <code>deformedCityNedToEcef</code> with <code>time-space-anamorphosis</code>.</li>
+<li><strong>Formulas</strong>:
+<ul>
+<li><code>pinnedMask[pole] = 1</code> and <code>pinnedMask[c] = 1</code> for <code>SMax</code>-connected cities (<code>modeAlpha &gt;= 0 &amp;&amp; speed &gt;= 0.999 * vMax</code>).</li>
+<li>Shortest terrestrial travel time <code>distTimeSec[c]</code> from <code>pole</code> via Dijkstra -&gt; radial target angle <code>targetTheta = min(0.85 * pi, distTimeSec[c] * vMax / R)</code>.</li>
+<li>Directional slope coupling: <code>cos(alpha'_ij) = clamp((d'_ij / d_ij) * cos(alpha_ij), cos(89.8°), 1.0)</code>.</li>
+</ul>
+</li>
+<li><strong>Pseudocode</strong>:</li>
+</ul>
+<pre><code class="text">pin pole and SMax-connected cities; run Dijkstra from pole over active terrestrial edges
+for each unpinned city c: stretch along bearing from pole toward targetTheta blended by lambda
+rebuild NED-&gt;ECEF matrices (exact orig for pinned) and directional alpha&#39;(i, theta)
 </code><button type="button">Copy</button></pre>
 
 <h2 id="11-diagrams" class="tsd-anchor-link">11. Diagrams<a href="#11-diagrams" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
@@ -1759,6 +1797,11 @@ flowchart LR
 <td>LOT-6</td>
 </tr>
 <tr>
+<td>REQ-GEN-029</td>
+<td><code>tests/generators/time-space-anamorphosis-azimuthal.test.ts</code> + <code>catalog.test.ts</code></td>
+<td>LOT-9</td>
+</tr>
+<tr>
 <td>REQ-GPU</td>
 <td>runtime capability/fallback/memory tests</td>
 <td>L17-WEBGPU, L18-WEBGL2, L19-ZERO-COPY, L24-PARITY</td>
@@ -1829,7 +1872,8 @@ flowchart LR
 <li><a href="#req-gen-023-cpu-worker"><span> (<wbr/>REQ-<wbr/>GEN-<wbr/>023) — <wbr/>CPU <wbr/>Worker, </span></a></li>
 <li><a href="#req-gen-025-cpu---gpu"><span> (<wbr/>REQ-<wbr/>GEN-<wbr/>025) — <wbr/>CPU -<wbr/>&gt; <wbr/>GPU, </span></a></li>
 <li><a href="#req-gen-027-cpu---gpu"><span> (<wbr/>REQ-<wbr/>GEN-<wbr/>027) — <wbr/>CPU -<wbr/>&gt; <wbr/>GPU, </span></a></li>
-<li><a href="#req-gen-028-cpu"><span> (<wbr/>REQ-<wbr/>GEN-<wbr/>028) — <wbr/>CPU, </span></a></li></ul></li></ul></li>
+<li><a href="#req-gen-028-cpu"><span> (<wbr/>REQ-<wbr/>GEN-<wbr/>028) — <wbr/>CPU, </span></a></li>
+<li><a href="#req-gen-029-cpu--"><span> (<wbr/>REQ-<wbr/>GEN-<wbr/>029) — <wbr/>CPU,  ()</span></a></li></ul></li></ul></li>
 <li><a href="#11-diagrams"><span>11. <wbr/>Diagrams</span></a></li>
 <li>
 <ul>

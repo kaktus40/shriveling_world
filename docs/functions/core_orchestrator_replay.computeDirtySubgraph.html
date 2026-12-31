@@ -14,23 +14,17 @@
 <section class="tsd-panel">
 <ul class="tsd-signatures">
 <li class="">
-<div class="tsd-signature tsd-anchor-link" id="computedirtysubgraph"><span class="tsd-kind-call-signature">computeDirtySubgraph</span><span class="tsd-signature-symbol">(</span><br/>    <span class="tsd-kind-parameter">dag</span><span class="tsd-signature-symbol">:</span> <a href="../interfaces/core_orchestrator_dag.ValidatedDag.html" class="tsd-signature-type tsd-kind-interface">ValidatedDag</a><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">dirtyTriggers</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">ReadonlySet</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">,</span><br/><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">[]</span><a href="#computedirtysubgraph" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
+<div class="tsd-signature tsd-anchor-link" id="computedirtysubgraph"><span class="tsd-kind-call-signature">computeDirtySubgraph</span><span class="tsd-signature-symbol">(</span><br/>    <span class="tsd-kind-parameter">dag</span><span class="tsd-signature-symbol">:</span> <a href="../interfaces/core_orchestrator_dag.ValidatedDag.html" class="tsd-signature-type tsd-kind-interface">ValidatedDag</a><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">dirtyTriggers</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">ReadonlySet</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">activeVariants</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">ReadonlyMap</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">,</span><br/><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">[]</span><a href="#computedirtysubgraph" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
-<div class="tsd-comment tsd-typography"><p>Computes the minimal dirty subgraph in topological order for a set of dirty triggers.</p>
-</div>
 <div class="tsd-parameters">
 <h4 class="tsd-parameters-title">Parameters</h4>
 <ul class="tsd-parameter-list">
-<li><span><span class="tsd-kind-parameter">dag</span>: <a href="../interfaces/core_orchestrator_dag.ValidatedDag.html" class="tsd-signature-type tsd-kind-interface">ValidatedDag</a></span>
-<div class="tsd-comment tsd-typography"><p>Validated generator DAG.</p>
-</div></li>
-<li><span><span class="tsd-kind-parameter">dirtyTriggers</span>: <span class="tsd-signature-type">ReadonlySet</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">&gt;</span></span>
-<div class="tsd-comment tsd-typography"><p>Trigger names (<code>year</code>, <code>projection</code>, etc.) or resource names.</p>
-</div></li></ul></div>
-<h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">[]</span></h4><p>Topologically ordered list of generator IDs to execute.</p>
-<aside class="tsd-sources">
+<li><span><span class="tsd-kind-parameter">dag</span>: <a href="../interfaces/core_orchestrator_dag.ValidatedDag.html" class="tsd-signature-type tsd-kind-interface">ValidatedDag</a></span></li>
+<li><span><span class="tsd-kind-parameter">dirtyTriggers</span>: <span class="tsd-signature-type">ReadonlySet</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">&gt;</span></span></li>
+<li><span><code class="tsd-tag">Optional</code><span class="tsd-kind-parameter">activeVariants</span>: <span class="tsd-signature-type">ReadonlyMap</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">&gt;</span></span></li></ul></div>
+<h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">[]</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/kaktus40/shriveling_world/blob/79c3189eaf69df44defb338c06811fc433142907/src/core/orchestrator/replay.ts#L35">core/orchestrator/replay.ts:35</a></li></ul></aside></div></li></ul></section></div>
+<li>Defined in <a href="https://github.com/kaktus40/shriveling_world/blob/415ffd328827131a382f962d307fa1c86276ce6a/src/core/orchestrator/replay.ts#L49">core/orchestrator/replay.ts:49</a></li></ul></aside></div></li></ul></section></div>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">

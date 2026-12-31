@@ -198,6 +198,21 @@ export interface PublishedState {
   readonly resources: Readonly<Record<string, OpaqueResourceHandle>>;
 }
 
+/** Option inside a radio-style `variantGroup`. */
+export interface VariantGroupOption {
+  readonly id: string;
+  readonly label: string;
+  readonly isDefault: boolean;
+}
+
+/** Active selection state for a radio-style generator `variantGroup`. */
+export interface VariantGroupState {
+  readonly group: string;
+  readonly discriminant: string;
+  readonly activeGeneratorId: string;
+  readonly options: readonly VariantGroupOption[];
+}
+
 /** Orchestrator instance managing one dataset, DAG, and 3D scene context. */
 export interface Orchestrator {
   readonly profile: ComputeProfile;
@@ -205,6 +220,8 @@ export interface Orchestrator {
   loadDataset(source: DatasetSource): Promise<void>;
   replaceDataset(source: DatasetSource): Promise<void>;
   getPublishedState(): PublishedState;
+  getVariantGroups?(): readonly VariantGroupState[];
+  selectVariant?(group: string, generatorId: string): void;
   updateModelParams(params: Partial<ModelParameters>): void;
   updateSceneParams(params: Partial<SceneParameters>): void;
   setActiveYear(year: number): void;
