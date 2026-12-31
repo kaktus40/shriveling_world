@@ -5,6 +5,10 @@ name: Node.js CI
 
 on: [push, pull_request]
 
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 

@@ -67,6 +67,15 @@ const queryText = ref("");
 const queryResults = ref<readonly CityQueryResultItem[]>([]);
 const viewportRef = ref<HTMLCanvasElement | null>(null);
 const exportWithCountries = ref(true);
+declare const __APP_VERSION__: string | undefined;
+declare const __APP_COMMIT__: string | undefined;
+declare const __APP_BUILD_DATE__: string | undefined;
+const appVersion =
+  typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "0.1.0";
+const appCommit =
+  typeof __APP_COMMIT__ !== "undefined" ? __APP_COMMIT__ : "dev";
+const appBuildDate =
+  typeof __APP_BUILD_DATE__ !== "undefined" ? __APP_BUILD_DATE__ : "";
 const pngScaleFactor = ref<1 | 2 | 4>(2);
 const pngIncludeOverlays = ref(true);
 const pngIncludeAttribution = ref(true);
@@ -789,6 +798,9 @@ onUnmounted(() => {
       >
         <section v-show="activeTab === 'general'" class="sw-panel">
           <h2>Dataset &amp; Engine</h2>
+          <p class="sw-hint" data-testid="app-version">
+            Version {{ appVersion }} ({{ appCommit }}<template v-if="appBuildDate"> · {{ appBuildDate }} UTC</template>)
+          </p>
           <label>
             Dataset
             <select

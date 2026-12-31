@@ -109,7 +109,7 @@ function evalRayWinner(
       for (let f = 0; f < N; f += 1) {
         if (
           input.ignoreSteeperEngulfed &&
-          alpha + 0.05 < input.coneAlphaByRay[nb * N + f]
+          alpha + 1e-4 < input.coneAlphaByRay[nb * N + f]
         ) {
           continue;
         }

@@ -1,10 +1,31 @@
+import { execSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import vue from "@vitejs/plugin-vue";
 import { defineConfig } from "vitest/config";
 
 const base = process.env.VITE_BASE_PATH ?? "/";
+const pkg = JSON.parse(readFileSync("./package.json", "utf8")) as {
+  version?: string;
+};
+let gitCommit = process.env.GITHUB_SHA?.slice(0, 7) ?? "";
+if (!gitCommit) {
+  try {
+    gitCommit = execSync("git rev-parse --short HEAD", {
+      encoding: "utf8",
+    }).trim();
+  } catch {
+    gitCommit = "dev";
+  }
+}
+const buildDate = new Date().toISOString().slice(0, 16).replace("T", " ");
 
 export default defineConfig({
   base,
+  define: {
+    __APP_VERSION__: JSON.stringify(pkg.version ?? "0.1.0"),
+    __APP_COMMIT__: JSON.stringify(gitCommit),
+    __APP_BUILD_DATE__: JSON.stringify(buildDate),
+  },
   plugins: [vue()],
   server: {
     fs: {

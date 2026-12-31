@@ -134,7 +134,7 @@ export function computeConeIntersectionsO7(
           if (
             input.ignoreSteeperEngulfed &&
             input.coneAlphaByRay &&
-            input.coneAlphaByRay[rayIdx] + 0.05 <
+            input.coneAlphaByRay[rayIdx] + 1e-4 <
               input.coneAlphaByRay[nb * N + f]
           ) {
             continue;
