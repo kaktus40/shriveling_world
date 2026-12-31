@@ -30,6 +30,9 @@ export default defineConfig({
     vue(),
     {
       name: "emit-version-json",
+      transformIndexHtml(html) {
+        return html.replaceAll("__SW_BUILD_COMMIT__", gitCommit);
+      },
       generateBundle() {
         this.emitFile({
           type: "asset",
