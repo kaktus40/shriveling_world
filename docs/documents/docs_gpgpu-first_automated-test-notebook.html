@@ -1000,7 +1000,7 @@ generated test datasets are never published.</li>
 <td><code>B2</code> (<code>DS-PERF-5000</code>)</td>
 <td><code>webgpu</code></td>
 <td><code>static-city-frames</code></td>
-<td style="text-align:right">1.90</td>
+<td style="text-align:right">6.30</td>
 <td style="text-align:right">—</td>
 <td style="text-align:right">—</td>
 <td>PASS</td>
@@ -1009,16 +1009,16 @@ generated test datasets are never published.</li>
 <td><code>B2</code> (<code>DS-PERF-5000</code>)</td>
 <td><code>webgpu</code></td>
 <td><code>cone-intersections-o7</code></td>
-<td style="text-align:right">49.00</td>
-<td style="text-align:right">241.60</td>
-<td style="text-align:right">54.70</td>
+<td style="text-align:right">69.90</td>
+<td style="text-align:right">241.50</td>
+<td style="text-align:right">94.80</td>
 <td>PASS</td>
 </tr>
 <tr>
 <td><code>B2</code> (<code>DS-PERF-5000</code>)</td>
 <td><code>webgl2</code></td>
 <td><code>static-city-frames</code></td>
-<td style="text-align:right">1.90</td>
+<td style="text-align:right">6.30</td>
 <td style="text-align:right">—</td>
 <td style="text-align:right">—</td>
 <td>PASS</td>
@@ -1027,9 +1027,9 @@ generated test datasets are never published.</li>
 <td><code>B2</code> (<code>DS-PERF-5000</code>)</td>
 <td><code>webgl2</code></td>
 <td><code>cone-intersections-o7</code></td>
-<td style="text-align:right">44.30</td>
-<td style="text-align:right">108.40</td>
-<td style="text-align:right">62.30</td>
+<td style="text-align:right">44.50</td>
+<td style="text-align:right">141.30</td>
+<td style="text-align:right">52.40</td>
 <td>PASS</td>
 </tr>
 </tbody>
@@ -1330,6 +1330,14 @@ generated test datasets are never published.</li>
 <td><code>tests/e2e/fastest-terrestrial-gpu.spec.ts</code>, <code>npm run check</code>, <code>npm run test:coverage</code>, <code>npm run test:e2e</code>, <code>npm run build:pages</code></td>
 <td>PASS</td>
 <td>Lot 12 (Vite <code>vendor-*</code> chunk splitting + lazy <code>smoke-hook</code>, <code>gpu-flat-junction-runner.ts</code> WebGPU/WebGL2 MRT, <code>viewport-benchmarks.ts</code> <code>Compare Piste A vs Piste B</code>, E2E <code>fastest-terrestrial</code> WebGL2 <code>.w</code> parity)</td>
+</tr>
+<tr>
+<td>2026-12-31</td>
+<td>pending approval</td>
+<td>ENV-NODE-ORACLE + Chromium</td>
+<td><code>tests/generators/{cone-flat-junction,cone-flat-junction-dual-ring,terrestrial-corridor-surface}.test.ts</code>, <code>npm run test:coverage</code>, <code>npm run test:e2e</code></td>
+<td>PASS</td>
+<td>Lot 14 (fix <code>coneFinalEcef</code> <code>C * N * 4</code> stride in Piste A/B + linear folded-paper saddle flare <code>2 * min(t, 1-t)</code>): <code>49 passed | 3 skipped (52)</code> Vitest (<code>144 passed</code>), <code>17 passed</code> E2E</td>
 </tr>
 </tbody>
 </table>

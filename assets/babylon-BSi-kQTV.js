@@ -1,4 +1,4 @@
-import{_ as e,d as t,f as n,g as r,h as i,m as a,n as o,p as s,r as c,s as l,t as u}from"./vendor-babylon-DN9JbVa-.js";import{n as d,t as f}from"./index-BNfCrWcm.js";import{n as p,t as m}from"./projection-glsl-CwSEZiRZ.js";var h=`swProjection`,g=!1,_=new WeakMap;function v(e){let t=_.get(e);return t||(t=u.CreateRGBATexture(new Uint8Array([255,255,255,255]),1,1,e,!1,!1),_.set(e,t)),t}function y(t,a,s){g||=(i.ShadersStore[`${h}VertexShader`]=`
+import{_ as e,d as t,f as n,g as r,h as i,m as a,n as o,p as s,r as c,s as l,t as u}from"./vendor-babylon-DN9JbVa-.js";import{n as d,t as f}from"./index-XsIDfNGf.js";import{n as p,t as m}from"./projection-glsl-CwSEZiRZ.js";var h=`swProjection`,g=!1,_=new WeakMap;function v(e){let t=_.get(e);return t||(t=u.CreateRGBATexture(new Uint8Array([255,255,255,255]),1,1,e,!1,!1),_.set(e,t)),t}function y(t,a,s){g||=(i.ShadersStore[`${h}VertexShader`]=`
 precision highp float;
 attribute vec3 position;
 attribute vec2 uv;
