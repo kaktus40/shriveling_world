@@ -5,7 +5,13 @@
  */
 
 import type {
+  ComputeProfile,
+  CoreLogger,
   DataScope,
+  ExecutionMode,
+  GeneratorContext,
+  GeneratorManifest,
+  GpuFrameworkService,
   OpaqueResourceHandle,
   ResourceRef,
 } from "../../contracts/index.js";
@@ -115,4 +121,68 @@ export class ResourceRegistry {
     }
     return result;
   }
+}
+
+/**
+ * Creates a `GeneratorContext` wired to `ResourceRegistry`, replay staging
+ * overlay, and orchestrator parameter store.
+ */
+export function createGeneratorContext(options: {
+  readonly profile: ComputeProfile;
+  readonly mode: ExecutionMode;
+  readonly manifest: GeneratorManifest;
+  readonly gpuFramework: GpuFrameworkService;
+  readonly registry: ResourceRegistry;
+  readonly stagingOverlay: Map<string, unknown>;
+  readonly parameters: Map<string, unknown>;
+  readonly replayState: { active: boolean };
+  readonly readbackOutputsSink?: Set<string>;
+  readonly logger?: CoreLogger;
+}): GeneratorContext {
+  const {
+    profile,
+    mode,
+    manifest,
+    gpuFramework,
+    registry,
+    stagingOverlay,
+    parameters,
+    replayState,
+    readbackOutputsSink,
+    logger,
+  } = options;
+  return {
+    profile,
+    mode,
+    manifest,
+    gpuFramework,
+    logger,
+    getResource: (name) => registry.resolve(name),
+    getInputPayload: <T = unknown>(name: string) =>
+      (stagingOverlay.has(name)
+        ? stagingOverlay.get(name)
+        : registry.getPayload(name)) as T | undefined,
+    setOutput: (name, payload) => {
+      if (replayState.active) {
+        stagingOverlay.set(name, payload);
+        return;
+      }
+      registry.register({
+        name,
+        type: "unknown",
+        scope: "on-demand",
+        lifetime: "persistent",
+        location: "cpu",
+        optional: true,
+        publish: true,
+      });
+      registry.publish(name, payload);
+    },
+    getParameter: <T = unknown>(name: string) =>
+      parameters.get(name) as T | undefined,
+    shouldReadbackOutput: (name: string) => {
+      if (!replayState.active || !readbackOutputsSink) return true;
+      return readbackOutputsSink.has(name);
+    },
+  };
 }

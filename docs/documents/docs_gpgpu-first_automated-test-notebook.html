@@ -1000,7 +1000,7 @@ generated test datasets are never published.</li>
 <td><code>B2</code> (<code>DS-PERF-5000</code>)</td>
 <td><code>webgpu</code></td>
 <td><code>static-city-frames</code></td>
-<td style="text-align:right">6.30</td>
+<td style="text-align:right">1.60</td>
 <td style="text-align:right">—</td>
 <td style="text-align:right">—</td>
 <td>PASS</td>
@@ -1009,16 +1009,61 @@ generated test datasets are never published.</li>
 <td><code>B2</code> (<code>DS-PERF-5000</code>)</td>
 <td><code>webgpu</code></td>
 <td><code>cone-intersections-o7</code></td>
-<td style="text-align:right">69.90</td>
-<td style="text-align:right">241.50</td>
-<td style="text-align:right">94.80</td>
+<td style="text-align:right">35.30</td>
+<td style="text-align:right">124.50</td>
+<td style="text-align:right">47.00</td>
 <td>PASS</td>
+</tr>
+<tr>
+<td><code>B2</code> (<code>DS-PERF-5000</code>)</td>
+<td><code>webgpu</code></td>
+<td><code>cone-geometry</code></td>
+<td style="text-align:right">21.00</td>
+<td style="text-align:right">—</td>
+<td style="text-align:right">—</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td><code>B2</code> (<code>DS-PERF-5000</code>)</td>
+<td><code>webgpu</code></td>
+<td><code>cone-fast-subclip</code></td>
+<td style="text-align:right">85.30</td>
+<td style="text-align:right">—</td>
+<td style="text-align:right">—</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td><code>B2</code> (<code>DS-PERF-5000</code>)</td>
+<td><code>webgpu</code></td>
+<td><code>cone-flat-junction</code></td>
+<td style="text-align:right">59.10</td>
+<td style="text-align:right">—</td>
+<td style="text-align:right">—</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td><code>B2</code> (<code>DS-PERF-5000</code>)</td>
+<td><code>webgpu</code></td>
+<td><code>cone-flat-junction-dual-ring</code></td>
+<td style="text-align:right">70.90</td>
+<td style="text-align:right">—</td>
+<td style="text-align:right">—</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td><code>B2</code> (<code>DS-PERF-5000</code>)</td>
+<td><code>webgpu</code></td>
+<td><code>gpu-island-chain</code> (<code>subclip -&gt; flat</code>)</td>
+<td style="text-align:right">86.20</td>
+<td style="text-align:right">—</td>
+<td style="text-align:right">—</td>
+<td>PASS (<code>&lt; 100 ms</code>)</td>
 </tr>
 <tr>
 <td><code>B2</code> (<code>DS-PERF-5000</code>)</td>
 <td><code>webgl2</code></td>
 <td><code>static-city-frames</code></td>
-<td style="text-align:right">6.30</td>
+<td style="text-align:right">1.60</td>
 <td style="text-align:right">—</td>
 <td style="text-align:right">—</td>
 <td>PASS</td>
@@ -1027,15 +1072,52 @@ generated test datasets are never published.</li>
 <td><code>B2</code> (<code>DS-PERF-5000</code>)</td>
 <td><code>webgl2</code></td>
 <td><code>cone-intersections-o7</code></td>
-<td style="text-align:right">44.50</td>
-<td style="text-align:right">141.30</td>
-<td style="text-align:right">52.40</td>
+<td style="text-align:right">52.50</td>
+<td style="text-align:right">76.10</td>
+<td style="text-align:right">58.90</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td><code>B2</code> (<code>DS-PERF-5000</code>)</td>
+<td><code>webgl2</code></td>
+<td><code>cone-geometry</code></td>
+<td style="text-align:right">20.60</td>
+<td style="text-align:right">—</td>
+<td style="text-align:right">—</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td><code>B2</code> (<code>DS-PERF-5000</code>)</td>
+<td><code>webgl2</code></td>
+<td><code>cone-fast-subclip</code></td>
+<td style="text-align:right">47.00</td>
+<td style="text-align:right">—</td>
+<td style="text-align:right">—</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td><code>B2</code> (<code>DS-PERF-5000</code>)</td>
+<td><code>webgl2</code></td>
+<td><code>cone-flat-junction</code></td>
+<td style="text-align:right">17.80</td>
+<td style="text-align:right">—</td>
+<td style="text-align:right">—</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td><code>B2</code> (<code>DS-PERF-5000</code>)</td>
+<td><code>webgl2</code></td>
+<td><code>cone-flat-junction-dual-ring</code></td>
+<td style="text-align:right">20.30</td>
+<td style="text-align:right">—</td>
+<td style="text-align:right">—</td>
 <td>PASS</td>
 </tr>
 </tbody>
 </table>
 <ul>
-<li><code>B1</code> (<code>DS-PARITY-20</code>, <code>src/compute/benchmarks/parity-20-campaign.ts</code>) also records <code>perGeneratorMs</code> (<code>GeneratorTimingEntry[]</code>) for every generator in the 20-city, 10-year pipeline on CPU oracle, WebGPU, and WebGL2 (<code>tests/gpu/parity-20-campaign.test.ts</code>, <code>tests/e2e/parity-20.spec.ts</code>).</li>
+<li><code>B1</code> (<code>DS-PARITY-20</code>, <code>src/compute/benchmarks/parity-20-campaign.ts</code>, 20 cities × 10 years CPU oracle) now times <strong>27 generators</strong>: top costs are <code>cone-seam-stitch</code> (<code>88.13 ms</code>), <code>cone-intersections-exhaustive</code> (<code>89.88 ms</code>), <code>cone-intersections-o7</code> (<code>52.78 ms</code>), <code>time-space-anamorphosis</code> (<code>12.22 ms</code>), <code>terrestrial-corridor-surface</code> (<code>6.51 ms</code>), <code>cone-geometry</code> (<code>4.16 ms</code>), <code>cone-projection</code> (<code>4.02 ms</code>), <code>cone-fast-subclip</code> (<code>3.89 ms</code>), <code>raw-cones</code> (<code>3.29 ms</code>), <code>cone-flat-junction-dual-ring</code> (<code>1.87 ms</code>), <code>time-space-anamorphosis-azimuthal</code> (<code>1.44 ms</code>), <code>cone-isochrones</code> (<code>1.24 ms</code>), <code>cone-flat-junction</code> (<code>0.34 ms</code>), and <code>temporal-differential</code> (<code>0.34 ms</code>) (<code>tests/gpu/parity-20-campaign.test.ts</code>).</li>
+<li><strong>Test Coverage Summary (<code>npm run test:coverage</code>)</strong>: <code>66/66</code> test files passed (<code>238/238</code> tests passed, <code>0</code> todo, <code>0</code> skipped); <code>All files</code>: <code>70.15%</code> Statements / <code>62.45%</code> Branches / <code>78.70%</code> Functions / <code>70.65%</code> Lines; <code>src/contracts/</code>: <strong><code>100%</code></strong> Statements / Branches / Functions / Lines; <code>src/core/data/</code>: <code>91.91%</code> Stmts / <code>80.48%</code> Branch / <code>100%</code> Funcs / <code>91.77%</code> Lines; <code>src/core/orchestrator/</code>: <code>80.33%</code> Stmts / <code>63.39%</code> Branch / <code>84.61%</code> Funcs / <code>81.70%</code> Lines.</li>
 <li>Reproduce locally at any time with: <code>npx playwright test tests/e2e/perf-5000.spec.ts tests/e2e/parity-20.spec.ts --reporter=list</code>.</li>
 </ul>
 <h2 id="9-execution-log-to-fill" class="tsd-anchor-link">9. Execution log (to fill)<a href="#9-execution-log-to-fill" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>

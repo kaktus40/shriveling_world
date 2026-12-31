@@ -734,6 +734,12 @@ sequenceDiagram
 <li>Production mode: no GPU-to-CPU readback for geometry/data needed by rendering.</li>
 <li>Test/debug modes: readback is allowed for parity, diagnostics, and benchmarks.</li>
 </ul>
+<h4 id="831-gpu-island-chaining-and-boundary-readback" class="tsd-anchor-link">8.3.1 GPU-island chaining and boundary readback<a href="#831-gpu-island-chaining-and-boundary-readback" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4>
+<ul>
+<li>During dirty-subgraph replay, <code>gpuFramework</code> and <code>executeReplaySubgraph</code> partition the topologically ordered dirty generators into contiguous <strong>GPU islands</strong> (<code>gpu</code> or GPU-capable <code>hybrid</code> nodes) separated by <code>cpu</code> nodes.</li>
+<li>Within a contiguous GPU island, generators share a single <code>GPUCommandEncoder</code> (WebGPU) / FBO chain (WebGL2) and keep intermediate resources GPU-resident via <code>gpuFramework</code> without intermediate CPU readback or re-upload.</li>
+<li>CPU readback occurs only at <strong>GPU-to-CPU boundaries</strong> (when a downstream <code>cpu</code> consumer or a published CPU/export sink requires the array, or in <code>test</code>/<code>debug</code> parity mode).</li>
+</ul>
 <h3 id="84-zero-copy-best-effort-validated" class="tsd-anchor-link">8.4 Zero-copy (best effort, validated)<a href="#84-zero-copy-best-effort-validated" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <p>Zero-copy GPU buffer sharing with Babylon.js/Three.js is a target and must be tested per engine/profile. It is imposed only where validated. If not validated, a documented fallback path is allowed, but:</p>
 <ul>
@@ -918,7 +924,26 @@ sequenceDiagram
 </ul>
 </li>
 </ul>
-</div></div>
+<h2 id="14-agnostic-orchestration-pipeline--dag-visualization" class="tsd-anchor-link">14. Agnostic Orchestration &amp; Pipeline / DAG Visualization<a href="#14-agnostic-orchestration-pipeline--dag-visualization" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<ul>
+<li><strong>Agnostic orchestrator execution</strong>: <code>dataset-pipeline.ts</code>, <code>on-demand-pipeline.ts</code>, <code>pipeline-cone-stage.ts</code>, <code>pipeline-curve-stage.ts</code>, and <code>pipeline-anamorphosis-stage.ts</code> must not hardcode generator IDs (<code>cone-fast-subclip</code>, <code>cone-flat-junction</code>, <code>cone-intersections-o7</code>, etc.) or manual GPU-island boundaries. <code>CoreOrchestrator</code> owns generator discovery, <code>selectVariant()</code>, <code>replayNow()</code>, profile-switch re-initialization (<code>setProfile()</code>), and automatic GPU-island planning (<code>planGpuIslands</code>), while <code>shell-state.ts</code> initializes <code>activeVariants</code> empty (<code>{}</code>).</li>
+<li><strong>Pipeline / DAG UI tab (2nd tab)</strong>: Placed immediately after <code>General</code> (Dataset) and before <code>Cones &amp; Borders</code>, <code>PipelineDagTab.vue</code> renders <code>CoreOrchestrator.getDagSnapshot()</code> (available even before dataset load via <code>fetchInitialDagSnapshot</code>) as an interactive left-to-right diagram (<code>CSV / GeoJSON</code> inputs on the left → topologically ordered generator rectangles with data arrows → <code>Babylon.js / Three.js / Query Worker</code> sinks on the right), with a full-page toggle and reactive <code>dagSnapshot</code> refresh on variant change. Variant-group rectangles use a distinct dashed border and switch the active variant on click; comparison benchmark buttons (<code>Compare O7 vs Exhaustive</code>, <code>Compare Piste A vs Piste B</code>) are removed from the UI.</li>
+</ul>
+<div class="mermaid-block"><div class="mermaid dark">%%{init:{"theme":"dark"}}%%
+flowchart LR
+  Inputs[&quot;CSV &amp; GeoJSON Inputs&quot;] --&gt; Orch[&quot;CoreOrchestrator (DAG + variantGroups + planGpuIslands)&quot;]
+  Orch --&gt; Sinks[&quot;Three.js / Babylon.js / Query Worker&quot;]
+  UI[&quot;Pipeline / DAG Tab (2nd)&quot;] --&gt;|&quot;selectVariant() on box click&quot;| Orch
+  Orch --&gt;|&quot;getDagSnapshot()&quot;| UI</div><div class="mermaid light">%%{init:{"theme":"default"}}%%
+flowchart LR
+  Inputs[&quot;CSV &amp; GeoJSON Inputs&quot;] --&gt; Orch[&quot;CoreOrchestrator (DAG + variantGroups + planGpuIslands)&quot;]
+  Orch --&gt; Sinks[&quot;Three.js / Babylon.js / Query Worker&quot;]
+  UI[&quot;Pipeline / DAG Tab (2nd)&quot;] --&gt;|&quot;selectVariant() on box click&quot;| Orch
+  Orch --&gt;|&quot;getDagSnapshot()&quot;| UI</div><pre><code class="language-mermaid">flowchart LR
+  Inputs[&quot;CSV &amp; GeoJSON Inputs&quot;] --&gt; Orch[&quot;CoreOrchestrator (DAG + variantGroups + planGpuIslands)&quot;]
+  Orch --&gt; Sinks[&quot;Three.js / Babylon.js / Query Worker&quot;]
+  UI[&quot;Pipeline / DAG Tab (2nd)&quot;] --&gt;|&quot;selectVariant() on box click&quot;| Orch
+  Orch --&gt;|&quot;getDagSnapshot()&quot;| UI</code></pre></div></div></div>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">
@@ -1002,6 +1027,9 @@ sequenceDiagram
 <li><a href="#81-profiles-and-execution"><span>8.1 <wbr/>Profiles and execution</span></a></li>
 <li><a href="#82-gpuframework-service-shared-profile-runtime"><span>8.2 gpu<wbr/>Framework service (shared profile runtime)</span></a></li>
 <li><a href="#83-no-readback-in-production"><span>8.3 <wbr/>No readback in production</span></a></li>
+<li>
+<ul>
+<li><a href="#831-gpu-island-chaining-and-boundary-readback"><span>8.3.1 <wbr/>GPU-<wbr/>island chaining and boundary readback</span></a></li></ul></li>
 <li><a href="#84-zero-copy-best-effort-validated"><span>8.4 <wbr/>Zero-<wbr/>copy (best effort, validated)</span></a></li>
 <li><a href="#85-buffer-ownership-and-lifetime"><span>8.5 <wbr/>Buffer ownership and lifetime</span></a></li></ul></li>
 <li><a href="#9-memory-and-replay-policy"><span>9. <wbr/>Memory and replay policy</span></a></li>
@@ -1024,7 +1052,8 @@ sequenceDiagram
 <li><a href="#112-required-test-categories"><span>11.2 <wbr/>Required test categories</span></a></li>
 <li><a href="#113-o7-validation-requirement"><span>11.3 <wbr/>O7 validation requirement</span></a></li></ul></li>
 <li><a href="#12-tooling-baseline-state-of-the-art-pragmatic"><span>12. <wbr/>Tooling baseline (state of the art, pragmatic)</span></a></li>
-<li><a href="#13-open-points-to-resolve-in-the-detailed-specification"><span>13. <wbr/>Open points to resolve in the detailed specification</span></a></li></ul></div></details></div>
+<li><a href="#13-open-points-to-resolve-in-the-detailed-specification"><span>13. <wbr/>Open points to resolve in the detailed specification</span></a></li>
+<li><a href="#14-agnostic-orchestration-pipeline--dag-visualization"><span>14. <wbr/>Agnostic <wbr/>Orchestration &amp; <wbr/>Pipeline / <wbr/>DAG <wbr/>Visualization</span></a></li></ul></div></details></div>
 <div class="site-menu">
 <nav class="tsd-navigation"><a href="../modules.html">Shriveling World API (TSDoc) - v0.1.0</a>
 <ul class="tsd-small-nested-navigation" id="tsd-nav-container">

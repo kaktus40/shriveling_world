@@ -19,7 +19,7 @@ rendering adapters, and WebGPU/WebGL2 are compute profiles.</p>
 <li>Specifications and test notebooks are aligned on the generator package
 architecture (<code>manifest.json</code> + uniform <code>index.ts</code> entry point + shaders for
 GPU/hybrid kinds, <code>gpuFramework</code>, and split geometry/projection stages).</li>
-<li><strong>All work lots (<code>L1-CONTRACTS</code> through <code>L27-DOCS</code>, plus post-rebuild evolution lots <code>LOT-1</code> through <code>LOT-11</code>) are complete</strong>: <code>src/contracts/</code> (100% coverage), <code>src/core/orchestrator/</code> (including <code>variantGroup</code> radio-group orchestration), <code>src/core/data/</code>, <code>src/workers/</code> (<code>dataset</code> + <code>query</code>), <code>src/geometry/</code>, <code>src/compute/gpuFramework/</code> (<code>webgpu</code> + <code>webgl2</code>), <code>src/compute/benchmarks/</code> (<code>cone-parity-bench</code>, <code>parity-20-campaign</code>, <code>perf-5000-bench</code> with per-generator timings), <code>src/scene/</code> (<code>zero-copy</code>, <code>adapter</code>, <code>babylon</code>, <code>three</code>), <code>src/ui/</code> + <code>src/App.vue</code>, all 30 generator packages (including <code>cone-flat-junction</code> Piste A &amp; <code>cone-flat-junction-dual-ring</code> Piste B), parity/perf campaigns, and documentation are in place.</li>
+<li><strong>All work lots (<code>L1-CONTRACTS</code> through <code>L27-DOCS</code>, plus post-rebuild evolution lots <code>LOT-1</code> through <code>LOT-25</code>) are complete</strong>: <code>src/contracts/</code> (100% coverage), <code>src/core/orchestrator/</code> (single-authority DAG discovery, <code>variantGroup</code> radio-group orchestration, <code>getDagSnapshot()</code>, <code>replayNow()</code>, automatic GPU-island chaining, profile switching), <code>src/core/data/</code>, <code>src/workers/</code> (<code>dataset</code> + <code>query</code>), <code>src/geometry/</code>, <code>src/compute/gpuFramework/</code> (<code>webgpu</code> + <code>webgl2</code>), <code>src/compute/benchmarks/</code> (<code>cone-parity-bench</code>, <code>parity-20-campaign</code>, <code>perf-5000-bench</code> with per-generator timings), <code>src/scene/</code> (<code>zero-copy</code>, <code>adapter</code>, <code>babylon</code>, <code>three</code>), <code>src/ui/</code> + <code>src/App.vue</code> (including 2nd-position <code>Pipeline / DAG</code> tab), all <strong>33 generator packages</strong> (including <code>cone-flat-junction</code> Piste A &amp; <code>cone-flat-junction-dual-ring</code> Piste B), parity/perf campaigns (<code>66/66</code> test files, <code>238/238</code> tests), and documentation are in place.</li>
 </ul>
 <h2 id="canonical-documentation" class="tsd-anchor-link">Canonical documentation<a href="#canonical-documentation" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <ul>
@@ -51,8 +51,8 @@ to GitHub Pages on pushes to <code>master</code> or <code>app-fluidity-rebuild</
 <ul>
 <li><strong>Layout</strong>: full-width top year slider, right-side transparent vertical
 projection-blend bar (<code>0%</code> top to <code>100%</code> bottom), and left-side
-hover-expanding icon-tab drawer (<code>General</code>, <code>Cones &amp; Borders</code>, <code>Layers &amp; Arcs</code>,
-<code>Cities</code>, <code>Export</code>).</li>
+hover-expanding icon-tab drawer (<code>General</code>, <code>Pipeline / DAG</code>, <code>Cones &amp; Borders</code>,
+<code>Layers &amp; Arcs</code>, <code>Cities</code>, <code>Export</code>).</li>
 <li><strong>Angle Protractor (<code>src/ui/AngleProtractor.vue</code>)</strong>: draggable, rotatable,
 and proportionally scalable cone-angle protractor with adjustable <code>α</code> slider,
 speed ratio, and active transport-mode speed tooltip.</li>
@@ -63,7 +63,7 @@ from <code>SMax</code>, and draggable semi-transparent active-arcs legend (both 
 <li><strong>Validation, Analysis &amp; Export</strong>: lenient CSV loading records annulled/repaired rows
 as warnings exportable as <code>&lt;dataset&gt;-validation-report.txt</code>, alongside
 <code>YearBadge</code> + <code>Play / Pause</code> temporal animation, <code>CrossSection2D</code> (visual 2-city vertical profile),
-<code>Algorithm Variants</code> radio-group switching (<code>O7</code> vs <code>Exhaustive</code> + <code>Compare O7 vs Exhaustive</code>, <code>MDS</code> vs <code>Azimuthal</code> anamorphosis),
+<code>Pipeline / DAG</code> interactive left-to-right graph visualization &amp; click-to-switch variant groups (<code>src/ui/PipelineDagTab.vue</code>),
 <code>coneOpacity</code> with saddle occlusion masking (<code>a_saddleMask</code>),
 <code>1x</code>/<code>2x</code>/<code>4x</code> PNG publication export (<code>CC-BY — Software: F. Abdou | Data: A. L'Hostis</code>),
 <code>.json</code> article presets, and <code>.glb</code> / <code>.zip</code> (OBJ) 3D scene export.</li>

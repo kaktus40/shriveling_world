@@ -199,7 +199,7 @@ gate); query worker debounces 250 ms.</li>
 <li>No global memory snapshot copies: published output references/handles are
 switched atomically; read-only facades query compact prepared structures
 (e.g. <code>city.transportNet(year)</code>).</li>
-<li><code>src/compute/benchmarks/perf-5000-bench.ts</code> (<code>L25-PERF</code>, <code>B2</code> <code>DS-PERF-5000</code> seed 42, 5,000 cities, 17,500 edges, 131 years) benchmarks cold start + warmup + 5 measured runs on WebGPU (<code>69.9 ms</code> median, <code>241.5 ms</code> cold) and WebGL2 (<code>44.5 ms</code> median, <code>141.3 ms</code> cold) in Chromium (<code>tests/e2e/perf-5000.spec.ts</code>), emitting a JSON report with <code>perGeneratorMedianMs</code> (<code>static-city-frames</code> + <code>cone-intersections-o7</code>). The per-generator performance report is published in <code>docs/gpgpu-first/automated-test-notebook.md</code> and included in the online TypeDoc site (<code>dist/docs/</code> via <code>npm run build:pages</code>).</li>
+<li><code>src/compute/benchmarks/perf-5000-bench.ts</code> (<code>L25-PERF</code>, <code>B2</code> <code>DS-PERF-5000</code> seed 42, 5,000 cities, 17,500 edges, 131 years) benchmarks cold start + warmup + 5 measured runs on WebGPU (<code>34.6 ms</code> median, <code>78.0 ms</code> cold) and WebGL2 (<code>32.5 ms</code> median, <code>68.4 ms</code> cold) in Chromium (<code>tests/e2e/perf-5000.spec.ts</code>), emitting a JSON report with <code>perGeneratorMedianMs</code> (<code>static-city-frames</code> + <code>cone-intersections-o7</code>). The per-generator performance report is published in <code>docs/gpgpu-first/automated-test-notebook.md</code> and included in the online TypeDoc site (<code>dist/docs/</code> via <code>npm run build:pages</code>).</li>
 <li><code>src/compute/benchmarks/parity-20-campaign.ts</code> (<code>L24-PARITY</code>, <code>B1</code> <code>DS-PARITY-20</code> seed 42, 10 evenly distributed years) runs and times the full 20-city pipeline on CPU oracle (<code>tests/gpu/parity-20-campaign.test.ts</code>) and on WebGPU + WebGL2 in Chromium (<code>tests/e2e/parity-20.spec.ts</code>).</li>
 <li><code>src/ui/shell-state.ts</code> &amp; <code>src/App.vue</code> (<code>L21-UI-SHELL</code> + <code>L23-E2E</code>, <code>REQ-UI-001</code>..<code>007</code>) provide the Vue 3 UI shell wired to <code>dataset.worker.ts</code> and <code>query.worker.ts</code>: explicit dataset/profile/renderer selection (no autoload), custom CSV upload, loading phases, grouped CSV diagnostics (<code>file</code>/<code>line</code>/<code>column</code>/<code>value</code>) preserving the previous valid dataset on error, lenient-mode <code>validationWarnings</code> exportable via <code>formatValidationReportTxt</code> (<code>&lt;dataset&gt;-validation-report.txt</code>), bounded model/scene controls (<code>coneSectorCount</code> snapped to factors of 36, <code>kSelectedNeighbor</code> default <code>36</code>, <code>coneRestrictionMode</code> default <code>&quot;countries-and-cones&quot;</code>, <code>countryExtrusion</code> <code>0..90</code> % of <code>EARTH_RADIUS_METERS</code>, <code>zCoeff</code> <code>0.05..20</code> in store / <code>0.05..10</code> in UI, <code>curveShape</code> <code>&quot;smooth&quot;|&quot;broken&quot;</code>, <code>useConeTexture</code>, <code>coneColor</code>, <code>curveColor</code>, and <code>transport-modes-panel</code> showing per-year <code>Vmax</code>, <code>Vroad</code>, active/inactive modes, and per-mode color pickers), debounced search (<code>250 ms</code>), hover tooltip without camera move, persistent city selection with explicit camera focus (<code>framePoint</code> projected in both globe and 2D/blended modes), and <code>src/ui/AngleProtractor.vue</code> (draggable, rotatable, proportionally scalable cone-angle protractor with adjustable <code>α</code>).</li>
 <li><code>src/ui/viewport-runtime.ts</code> passes per-mode <code>[minYear, maxYear]</code> <code>activeYearsByMode</code> bounds from <code>prepared.modeSpeedSeries</code> into <code>computeSpeedAlphaTable</code> so future/inactive modes (e.g. <code>Rocket</code> in <code>World_1M</code>) do not skew <code>Vmax</code> on earlier years, and aligns cone UVs 1-to-1 with apex+rim vertices (<code>packUnprojectedConeUvs</code>, <code>C * (N + 1) * 2</code>) so strict WebGL2 drivers (Firefox/Mesa) draw cones cleanly.</li>
@@ -213,6 +213,166 @@ switched atomically; read-only facades query compact prepared structures
 </ul>
 </li>
 <li>No production GPU readback for render data; test/debug readback only.</li>
+</ul>
+<h2 id="orchestrator-creation-replay-and-lifecycle" class="tsd-anchor-link">Orchestrator Creation, Replay, and <code>gpuFramework</code> Lifecycle<a href="#orchestrator-creation-replay-and-lifecycle" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>This section explains the exact runtime path from <strong>creating an orchestrator</strong> to <strong>replaying a dirty subgraph</strong> so any developer can trace every step without prior knowledge of the codebase.</p>
+<h3 id="1-creating-the-orchestrator-" class="tsd-anchor-link">1. Creating the Orchestrator (<code>ShrivelingCore.createOrchestrator</code>)<a href="#1-creating-the-orchestrator-" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>Only <code>ShrivelingCore.createOrchestrator</code> (<code>createShrivelingCore</code> in <a href="../modules/core_orchestrator.html"><code>src/core/orchestrator/index.ts</code></a> for Node/Vitest, or <code>createBrowserShrivelingCore</code> in <a href="../media/browser-core.ts"><code>src/core/orchestrator/browser-core.ts</code></a> via Vite <code>import.meta.glob</code> in the browser) is allowed to discover manifests, build the DAG, and initialize generators:</p>
+<div class="mermaid-block"><div class="mermaid dark">%%{init:{"theme":"dark"}}%%
+sequenceDiagram
+  autonumber
+  participant Caller as &quot;App / Test Caller&quot;
+  participant Core as &quot;ShrivelingCore.createOrchestrator&quot;
+  participant DAG as &quot;buildAndValidateDag (dag.ts)&quot;
+  participant Reg as &quot;ResourceRegistry&quot;
+  participant GPU as &quot;gpuFramework (WebGPU or WebGL2)&quot;
+  participant Gen as &quot;Generators (topological order)&quot;
+<p>Caller-&gt;&gt;Core: &quot;createOrchestrator({ profile, mode, sceneContext })&quot;
+Core-&gt;&gt;Core: &quot;Discover manifest.json + index.ts (fs or import.meta.glob)&quot;
+Core-&gt;&gt;DAG: &quot;Parse with Valibot + validate I/O, variants, and sort topologically&quot;
+DAG--&gt;&gt;Core: &quot;ValidatedDag { orderedIds, resources, variantGroups }&quot;
+Core-&gt;&gt;Reg: &quot;Register every declared ResourceRef (version = 0)&quot;
+Core-&gt;&gt;GPU: &quot;createGpuFrameworkService(profile, mode)&quot;
+loop &quot;For each id in dag.orderedIds&quot;
+Core-&gt;&gt;Gen: &quot;instance.init(createGeneratorContext(...))&quot;
+Gen-&gt;&gt;GPU: &quot;compileFromBindingManifest(manifest) + bind shared context&quot;
+end
+Note over Core,Gen: &quot;If any init() throws -&gt; dispose() already-initialized generators in reverse order + gpuFramework.dispose()&quot;
+Core--&gt;&gt;Caller: &quot;CoreOrchestrator { getVariantGroups, selectVariant, updateModelParams, ... }&quot;</div><div class="mermaid light">%%{init:{&quot;theme&quot;:&quot;default&quot;}}%%
+sequenceDiagram
+autonumber
+participant Caller as &quot;App / Test Caller&quot;
+participant Core as &quot;ShrivelingCore.createOrchestrator&quot;
+participant DAG as &quot;buildAndValidateDag (dag.ts)&quot;
+participant Reg as &quot;ResourceRegistry&quot;
+participant GPU as &quot;gpuFramework (WebGPU or WebGL2)&quot;
+participant Gen as &quot;Generators (topological order)&quot;</p>
+<p>Caller-&gt;&gt;Core: &quot;createOrchestrator({ profile, mode, sceneContext })&quot;
+Core-&gt;&gt;Core: &quot;Discover manifest.json + index.ts (fs or import.meta.glob)&quot;
+Core-&gt;&gt;DAG: &quot;Parse with Valibot + validate I/O, variants, and sort topologically&quot;
+DAG--&gt;&gt;Core: &quot;ValidatedDag { orderedIds, resources, variantGroups }&quot;
+Core-&gt;&gt;Reg: &quot;Register every declared ResourceRef (version = 0)&quot;
+Core-&gt;&gt;GPU: &quot;createGpuFrameworkService(profile, mode)&quot;
+loop &quot;For each id in dag.orderedIds&quot;
+Core-&gt;&gt;Gen: &quot;instance.init(createGeneratorContext(...))&quot;
+Gen-&gt;&gt;GPU: &quot;compileFromBindingManifest(manifest) + bind shared context&quot;
+end
+Note over Core,Gen: &quot;If any init() throws -&gt; dispose() already-initialized generators in reverse order + gpuFramework.dispose()&quot;
+Core--&gt;&gt;Caller: &quot;CoreOrchestrator { getVariantGroups, selectVariant, updateModelParams, ... }&quot;</div><pre><code class="language-mermaid">sequenceDiagram
+autonumber
+participant Caller as &quot;App / Test Caller&quot;
+participant Core as &quot;ShrivelingCore.createOrchestrator&quot;
+participant DAG as &quot;buildAndValidateDag (dag.ts)&quot;
+participant Reg as &quot;ResourceRegistry&quot;
+participant GPU as &quot;gpuFramework (WebGPU or WebGL2)&quot;
+participant Gen as &quot;Generators (topological order)&quot;</p>
+<p>Caller-&gt;&gt;Core: &quot;createOrchestrator({ profile, mode, sceneContext })&quot;
+Core-&gt;&gt;Core: &quot;Discover manifest.json + index.ts (fs or import.meta.glob)&quot;
+Core-&gt;&gt;DAG: &quot;Parse with Valibot + validate I/O, variants, and sort topologically&quot;
+DAG--&gt;&gt;Core: &quot;ValidatedDag { orderedIds, resources, variantGroups }&quot;
+Core-&gt;&gt;Reg: &quot;Register every declared ResourceRef (version = 0)&quot;
+Core-&gt;&gt;GPU: &quot;createGpuFrameworkService(profile, mode)&quot;
+loop &quot;For each id in dag.orderedIds&quot;
+Core-&gt;&gt;Gen: &quot;instance.init(createGeneratorContext(...))&quot;
+Gen-&gt;&gt;GPU: &quot;compileFromBindingManifest(manifest) + bind shared context&quot;
+end
+Note over Core,Gen: &quot;If any init() throws -&gt; dispose() already-initialized generators in reverse order + gpuFramework.dispose()&quot;
+Core--&gt;&gt;Caller: &quot;CoreOrchestrator { getVariantGroups, selectVariant, updateModelParams, ... }&quot;</code></pre></div></p>
+<p>Key invariants during creation:</p>
+<ol>
+<li><strong>Single authority</strong>: No other module discovers <code>manifest.json</code> files or builds a parallel compute DAG.</li>
+<li><strong>Variant groups (<code>variantGroups</code>)</strong>: When multiple generators declare the same <code>variantGroup.group</code> (e.g., <code>cone-intersections</code> for <code>cone-intersections-o7</code> vs <code>cone-intersections-exhaustive</code>, <code>cone-flat-junction</code> for Piste A vs Piste B, <code>anamorphosis</code> for global MDS vs azimuthal), <code>buildAndValidateDag</code> groups them and sets the default active generator (<code>isDefault: true</code>).</li>
+<li><strong>Shared <code>GeneratorContext</code></strong>: Every generator receives the same <code>ResourceRegistry</code>, <code>stagingOverlay</code>, <code>parameters</code>, and <strong>single</strong> <code>gpuFramework</code> instance via <code>createGeneratorContext</code> (<a href="../media/resource-registry.ts"><code>src/core/orchestrator/resource-registry.ts</code></a>).</li>
+<li><strong>Atomic init rollback</strong>: If generator <code>k</code> fails during <code>init()</code>, generators <code>k-1 .. 0</code> and <code>gpuFramework</code> are disposed in reverse order before throwing <code>CoreError</code>.</li>
+</ol>
+<h3 id="2-replaying-a-dirty-subgraph-" class="tsd-anchor-link">2. Replaying a Dirty Subgraph (<code>updateModelParams</code> / <code>selectVariant</code> -&gt; <code>generator.run()</code>)<a href="#2-replaying-a-dirty-subgraph-" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>When a user or test changes a scientific parameter (<code>year</code>, <code>projection</code>, <code>kSelectedNeighbor</code>, <code>selectVariant(...)</code>, etc.), only the minimal affected subgraph is re-executed:</p>
+<div class="mermaid-block"><div class="mermaid dark">%%{init:{"theme":"dark"}}%%
+flowchart TD
+  U[&quot;1. Trigger: updateModelParams / setActiveYear / setProjection / selectVariant&quot;] --&gt; S[&quot;2. ReplayScheduler.markDirty(triggers) + emit replay:scheduled&quot;]
+  S --&gt; C{&quot;3. Wait 10 frames (coalesceFrames = 10) &amp; inFlight == null&quot;}
+  C --&gt;|Not ready| C
+  C --&gt;|Ready| D[&quot;4. computeDirtySubgraph(dag, dirtyTriggers, activeVariants)&quot;]
+  D --&gt; V[&quot;Prune paused variant generators unless a secondary output is needed&quot;]
+  V --&gt; L[&quot;5. executeReplaySubgraph: replayState.active = true, stagingOverlay.clear()&quot;]
+  L --&gt; G[&quot;6. For each dirty id in topological order: await generator.run()&quot;]
+  G --&gt; IN[&quot;ctx.getInputPayload(name): reads stagingOverlay first, else ResourceRegistry&quot;]
+  IN --&gt; OUT[&quot;ctx.setOutput(name, payload): writes to stagingOverlay (skips paused discriminant)&quot;]
+  OUT --&gt; NEXT{&quot;More dirty generators?&quot;}
+  NEXT --&gt;|Yes| G
+  NEXT --&gt;|No (all succeeded)| PUB[&quot;7. Atomic commit: ResourceRegistry.publish(name, payload) + emit replay:settled&quot;]
+  G --&gt;|Any error thrown| ERR[&quot;Rollback: stagingOverlay.clear(), ResourceRegistry untouched + emit error&quot;]</div><div class="mermaid light">%%{init:{"theme":"default"}}%%
+flowchart TD
+  U[&quot;1. Trigger: updateModelParams / setActiveYear / setProjection / selectVariant&quot;] --&gt; S[&quot;2. ReplayScheduler.markDirty(triggers) + emit replay:scheduled&quot;]
+  S --&gt; C{&quot;3. Wait 10 frames (coalesceFrames = 10) &amp; inFlight == null&quot;}
+  C --&gt;|Not ready| C
+  C --&gt;|Ready| D[&quot;4. computeDirtySubgraph(dag, dirtyTriggers, activeVariants)&quot;]
+  D --&gt; V[&quot;Prune paused variant generators unless a secondary output is needed&quot;]
+  V --&gt; L[&quot;5. executeReplaySubgraph: replayState.active = true, stagingOverlay.clear()&quot;]
+  L --&gt; G[&quot;6. For each dirty id in topological order: await generator.run()&quot;]
+  G --&gt; IN[&quot;ctx.getInputPayload(name): reads stagingOverlay first, else ResourceRegistry&quot;]
+  IN --&gt; OUT[&quot;ctx.setOutput(name, payload): writes to stagingOverlay (skips paused discriminant)&quot;]
+  OUT --&gt; NEXT{&quot;More dirty generators?&quot;}
+  NEXT --&gt;|Yes| G
+  NEXT --&gt;|No (all succeeded)| PUB[&quot;7. Atomic commit: ResourceRegistry.publish(name, payload) + emit replay:settled&quot;]
+  G --&gt;|Any error thrown| ERR[&quot;Rollback: stagingOverlay.clear(), ResourceRegistry untouched + emit error&quot;]</div><pre><code class="language-mermaid">flowchart TD
+  U[&quot;1. Trigger: updateModelParams / setActiveYear / setProjection / selectVariant&quot;] --&gt; S[&quot;2. ReplayScheduler.markDirty(triggers) + emit replay:scheduled&quot;]
+  S --&gt; C{&quot;3. Wait 10 frames (coalesceFrames = 10) &amp; inFlight == null&quot;}
+  C --&gt;|Not ready| C
+  C --&gt;|Ready| D[&quot;4. computeDirtySubgraph(dag, dirtyTriggers, activeVariants)&quot;]
+  D --&gt; V[&quot;Prune paused variant generators unless a secondary output is needed&quot;]
+  V --&gt; L[&quot;5. executeReplaySubgraph: replayState.active = true, stagingOverlay.clear()&quot;]
+  L --&gt; G[&quot;6. For each dirty id in topological order: await generator.run()&quot;]
+  G --&gt; IN[&quot;ctx.getInputPayload(name): reads stagingOverlay first, else ResourceRegistry&quot;]
+  IN --&gt; OUT[&quot;ctx.setOutput(name, payload): writes to stagingOverlay (skips paused discriminant)&quot;]
+  OUT --&gt; NEXT{&quot;More dirty generators?&quot;}
+  NEXT --&gt;|Yes| G
+  NEXT --&gt;|No (all succeeded)| PUB[&quot;7. Atomic commit: ResourceRegistry.publish(name, payload) + emit replay:settled&quot;]
+  G --&gt;|Any error thrown| ERR[&quot;Rollback: stagingOverlay.clear(), ResourceRegistry untouched + emit error&quot;]</code></pre></div>
+<p>Key mechanics during replay:</p>
+<ol>
+<li><strong>10-frame coalescing &amp; single in-flight gate</strong>: <code>ReplayScheduler</code> (<a href="../modules/core_orchestrator_replay.html"><code>src/core/orchestrator/replay.ts</code></a>) absorbs rapid slider drags over 10 frames and guarantees at most one replay runs at a time. Purely visual updates (<code>updateSceneParams</code>: visibility, opacity, camera) never mark triggers dirty.</li>
+<li><strong>Minimal dirty subgraph &amp; variant pruning</strong>: <code>computeDirtySubgraph</code> marks a generator dirty if any of its <code>triggers</code>, <code>dependencies</code>, or <code>inputs</code> is dirty. Paused variant generators are skipped unless another kept generator consumes one of their non-discriminant secondary outputs.</li>
+<li><strong>In-replay data propagation via <code>stagingOverlay</code></strong>: When upstream generator <code>A</code> calls <code>ctx.setOutput(&quot;outA&quot;, data)</code> inside <code>A.run()</code>, the payload goes into <code>stagingOverlay</code> (not directly into <code>ResourceRegistry</code>). Downstream generator <code>B</code> calling <code>ctx.getInputPayload(&quot;outA&quot;)</code> inside <code>B.run()</code> reads <code>stagingOverlay</code> first, so <code>B</code> immediately sees <code>A</code>'s fresh output.</li>
+<li><strong>Atomic publication or full rollback</strong>: Only after <strong>every</strong> generator in the dirty subgraph finishes without throwing does <code>executeReplaySubgraph</code> commit <code>stagingOverlay</code> into <code>ResourceRegistry.publish(...)</code> (incrementing each resource's <code>version</code>). If any generator fails, <code>stagingOverlay</code> is cleared and the previous valid published state remains intact.</li>
+</ol>
+<h3 id="3-role-of-during-subgraph-replay" class="tsd-anchor-link">3. Role of <code>gpuFramework</code> During Subgraph Replay<a href="#3-role-of-during-subgraph-replay" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<div class="mermaid-block"><div class="mermaid dark">%%{init:{"theme":"dark"}}%%
+flowchart LR
+  subgraph Init[&quot;At createOrchestrator()&quot;]
+    GF[&quot;Single gpuFramework (WebGPU or WebGL2)&quot;] --&gt;|&quot;getWebGpuDevice() / getWebGl2Context()&quot;| R1[&quot;cone-intersections-o7&quot;]
+    GF --&gt;|&quot;getWebGpuDevice() / getWebGl2Context()&quot;| R2[&quot;cone-fast-subclip&quot;]
+    GF --&gt;|&quot;getWebGpuDevice() / getWebGl2Context()&quot;| R3[&quot;cone-flat-junction&quot;]
+    GF --&gt;|&quot;getWebGpuDevice() / getWebGl2Context()&quot;| R4[&quot;time-space-anamorphosis&quot;]
+  end
+  subgraph Replay[&quot;During executeReplaySubgraph()&quot;]
+    CPU_A[&quot;Upstream CPU / dataset&quot;] --&gt;|&quot;Upload&quot;| GPU_B[&quot;GPU generator.run() on shared device/context&quot;]
+    GPU_B --&gt;|&quot;ctx.setOutput() -&gt; stagingOverlay&quot;| NEXT_G[&quot;Downstream generator.run()&quot;]
+  end</div><div class="mermaid light">%%{init:{"theme":"default"}}%%
+flowchart LR
+  subgraph Init[&quot;At createOrchestrator()&quot;]
+    GF[&quot;Single gpuFramework (WebGPU or WebGL2)&quot;] --&gt;|&quot;getWebGpuDevice() / getWebGl2Context()&quot;| R1[&quot;cone-intersections-o7&quot;]
+    GF --&gt;|&quot;getWebGpuDevice() / getWebGl2Context()&quot;| R2[&quot;cone-fast-subclip&quot;]
+    GF --&gt;|&quot;getWebGpuDevice() / getWebGl2Context()&quot;| R3[&quot;cone-flat-junction&quot;]
+    GF --&gt;|&quot;getWebGpuDevice() / getWebGl2Context()&quot;| R4[&quot;time-space-anamorphosis&quot;]
+  end
+  subgraph Replay[&quot;During executeReplaySubgraph()&quot;]
+    CPU_A[&quot;Upstream CPU / dataset&quot;] --&gt;|&quot;Upload&quot;| GPU_B[&quot;GPU generator.run() on shared device/context&quot;]
+    GPU_B --&gt;|&quot;ctx.setOutput() -&gt; stagingOverlay&quot;| NEXT_G[&quot;Downstream generator.run()&quot;]
+  end</div><pre><code class="language-mermaid">flowchart LR
+  subgraph Init[&quot;At createOrchestrator()&quot;]
+    GF[&quot;Single gpuFramework (WebGPU or WebGL2)&quot;] --&gt;|&quot;getWebGpuDevice() / getWebGl2Context()&quot;| R1[&quot;cone-intersections-o7&quot;]
+    GF --&gt;|&quot;getWebGpuDevice() / getWebGl2Context()&quot;| R2[&quot;cone-fast-subclip&quot;]
+    GF --&gt;|&quot;getWebGpuDevice() / getWebGl2Context()&quot;| R3[&quot;cone-flat-junction&quot;]
+    GF --&gt;|&quot;getWebGpuDevice() / getWebGl2Context()&quot;| R4[&quot;time-space-anamorphosis&quot;]
+  end
+  subgraph Replay[&quot;During executeReplaySubgraph()&quot;]
+    CPU_A[&quot;Upstream CPU / dataset&quot;] --&gt;|&quot;Upload&quot;| GPU_B[&quot;GPU generator.run() on shared device/context&quot;]
+    GPU_B --&gt;|&quot;ctx.setOutput() -&gt; stagingOverlay&quot;| NEXT_G[&quot;Downstream generator.run()&quot;]
+  end</code></pre></div>
+<ul>
+<li><strong>Shared single context &amp; GPU-island chaining (<code>REQ-GPU-011</code>)</strong>: <code>gpuFramework</code> (<a href="../modules/compute_gpuFramework.html"><code>src/compute/gpuFramework/index.ts</code></a>, <a href="../media/shared-gpu-runner.ts"><code>shared-gpu-runner.ts</code></a>) owns the single <code>GPUDevice</code> (WebGPU) or <code>WebGL2RenderingContext</code> (WebGL2), compiles/caches manifest bindings via <code>compileFromBindingManifest</code>, and shares that context across all GPU runners (<code>cone-intersections-o7</code>, <code>cone-fast-subclip</code>, <code>cone-flat-junction</code>, <code>time-space-anamorphosis</code>).</li>
+<li><strong>Boundary rule for CPU/hybrid nodes</strong>: <code>planGpuIslands</code> (<a href="../modules/core_orchestrator_replay.html"><code>src/core/orchestrator/replay.ts</code></a>) partitions dirty nodes into contiguous <code>cpu</code> and <code>gpu</code> execution islands. Within a <code>gpu</code> island, <code>beginGpuIsland()</code> / <code>getActiveCommandEncoder()</code> / <code>endGpuIsland()</code> batch WebGPU compute passes into a single <code>GPUCommandEncoder</code> + <code>queue.submit()</code>, <code>setGpuResource()</code> / <code>getGpuResource()</code> pass <code>GPUBuffer</code> handles directly (e.g. <code>cone-fast-subclip</code> → <code>cone-flat-junction</code>), and <code>ctx.shouldReadbackOutput(name)</code> skips intermediate CPU readback (<code>mapAsync</code>) unless a downstream <code>cpu</code> consumer or <code>publish: true</code> sink requires it.</li>
 </ul>
 <h2 id="tdd-and-coverage-conventions" class="tsd-anchor-link">TDD and coverage conventions<a href="#tdd-and-coverage-conventions" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <ul>
@@ -239,12 +399,15 @@ ignored.</p>
 <h2 id="recent-interactive-compute-additions-lots-5a6" class="tsd-anchor-link">Recent interactive &amp; compute additions (Lots 5A–6)<a href="#recent-interactive-compute-additions-lots-5a6" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <ul>
 <li><strong>Temporal animation (<code>src/ui/year-animation.ts</code>, <code>src/ui/YearBadge.vue</code>)</strong>: top-bar Play/Pause (<code>1x</code>/<code>2x</code>/<code>5x</code> years/s) synchronized with a draggable/resizable semi-transparent year badge.</li>
-<li><strong>Publication export &amp; presets (<code>src/ui/png-exporter.ts</code>, <code>src/ui/article-preset.ts</code>)</strong>: <code>1x</code>/<code>2x</code>/<code>4x</code> PNG capture with optional HUD overlays and <code>CC-BY — Software: F. Abdou | Data: A. L'Hostis</code> attribution, plus <code>.json</code> article presets (<code>ArticlePresetV1</code>) storing controls, HUD state, and exact camera snapshot.</li>
+<li><strong>Publication export &amp; presets (<code>src/ui/png-exporter.ts</code>, <code>src/ui/webm-exporter.ts</code>, <code>src/ui/article-preset.ts</code>)</strong>: <code>1x</code>/<code>2x</code>/<code>4x</code> PNG capture with optional HUD overlays and <code>CC-BY — Software: F. Abdou | Data: A. L'Hostis</code> attribution, <code>MediaRecorder</code> <code>.webm</code> timeline animation export (<code>Export Timeline (.webm)</code>), and <code>.json</code> article presets (<code>ArticlePresetV1</code>) storing controls, HUD state, and exact camera snapshot.</li>
+<li><strong>Fast-cone subclip, isochrones &amp; temporal differential (<code>REQ-GEN-032</code>..<code>034</code>)</strong>: <code>src/compute/generators/cone-fast-subclip/</code> clips fast-cone rims buried underneath slower neighbor footprints (<code>Dresden/Berlin</code>) while preserving engulfed bypasses (<code>Köln/Bonn</code>); <code>src/compute/generators/cone-isochrones/</code> extracts 3D <code>1 h / 2 h / 4 h</code> Dijkstra accessibility contours; <code>src/compute/generators/temporal-differential/</code> computes $\Delta T = T(y_2) - T(y_1)$ and detects tunnel-effect cities (<code>detectTunnelEffectCities</code>).</li>
+<li><strong>GPU Stencil occlusion &amp; shared GLSL (<code>src/scene/projection-glsl-common.ts</code>)</strong>: <code>src/scene/three/index.ts</code> and <code>src/scene/babylon/index.ts</code> use GPU stencil buffer occlusion (<code>corridors</code> write <code>1</code>, <code>cones</code> test <code>!= 1</code>) for pixel-exact saddle masking even in transparent mode.</li>
+<li><strong>Architectural remediation (<code>LOT-20</code>..<code>LOT-25</code>, complete)</strong>: all GPU runners reside inside <code>src/compute/generators/*/gpu-runner.ts</code>, <code>dataset-pipeline.ts</code>, <code>on-demand-pipeline.ts</code>, <code>pipeline-cone-stage.ts</code>, <code>pipeline-curve-stage.ts</code>, and <code>pipeline-anamorphosis-stage.ts</code> route exclusively through <code>CoreOrchestrator.replayNow()</code> with zero hardcoded generator IDs, <code>setProfile()</code> cleanly disposes/recreates <code>CoreOrchestrator</code>, and all <code>src/</code> files stay <code>&lt;= 600</code> lines.</li>
 <li><strong>Cone opacity &amp; saddle occlusion masking (<code>src/compute/generators/terrestrial-corridor-surface/generator.ts</code>, projection shaders)</strong>: <code>coneOpacity</code> (<code>0.2..1.0</code>) with <code>a_saddleMask</code> discarding cone fragments occluded beneath active saddles.</li>
 <li><strong>Visual 2D cross-section (<code>src/ui/cross-section.ts</code>, <code>src/ui/CrossSection2D.vue</code>)</strong>: direct 2-city picking on the 3D canvas rendering an interactive SVG vertical profile of cone slopes and active terrestrial links.</li>
 <li><strong>ETG-preserving MDS anamorphosis (<code>src/compute/generators/time-space-anamorphosis/</code>)</strong>: pins <code>SMax</code>-connected cities, displaces unpinned cities via spherical MDS (<code>anamorphosisPercent</code> <code>0..100%</code>), and recomputes directional cone slopes <code>alpha'(i, theta)</code> to preserve 3D ETG segment lengths.</li>
-<li><strong>Radio-group generator variants (<code>variantGroup</code>, <code>REQ-ORCH-013</code>)</strong>: manifests producing the same discriminated resource (e.g. <code>cone-intersections-o7</code> vs <code>cone-intersections-exhaustive</code> for <code>tConesMeters</code>, <code>time-space-anamorphosis</code> (<code>Global MDS (GTS preserving)</code>) vs <code>time-space-anamorphosis-azimuthal</code> (<code>City-Centered GTS</code>) for <code>deformedCityNedToEcef</code>) declare <code>&quot;variantGroup&quot;: { &quot;group&quot;, &quot;discriminant&quot;, &quot;label&quot;, &quot;default?&quot; }</code>. <code>CoreOrchestrator</code> exposes <code>getVariantGroups()</code> and <code>selectVariant(group, generatorId)</code>; non-selected generators are skipped on replay unless needed for a secondary non-discriminated output. <em>Cones &amp; Borders</em> renders live radio selectors for each active <code>variantGroup</code> plus a <code>Compare O7 vs Exhaustive</code> parity/timing benchmark button.</li>
-<li><strong>GTS flat-to-steep V-fold junction (<code>src/compute/generators/cone-flat-junction/</code> &amp; <code>cone-flat-junction-dual-ring/</code>, <code>REQ-GEN-030</code>/<code>031</code>)</strong>: when <code>coneShapeMode === &quot;fastest-terrestrial&quot;</code> produces flat <code>0°</code> cones (e.g. HST cities when <code>Aircraft = Ignore</code>), <code>cone-intersections-o7</code> packs <code>coneAlphaByRay</code> into <code>.w</code> of <code>rawConeRimEcef</code> on WebGPU/WebGL2 (<code>gpu-o7-runner.ts</code>) to skip flat lids and steeper engulfed cones on GPU, and <code>cone-flat-junction</code> (Piste A, V-fold strip) vs <code>cone-flat-junction-dual-ring</code> (Piste B, unified <code>2*N + 1</code> dual-ring mesh) are executed via <code>gpu-flat-junction-runner.ts</code> (WebGPU/WebGL2 MRT with CPU fallback) and selectable/benchmarkable via <code>viewport-benchmarks.ts</code> (<code>Compare Piste A vs Piste B</code>).</li>
+<li><strong>Radio-group generator variants &amp; Pipeline / DAG UI (<code>variantGroup</code>, <code>REQ-ORCH-013</code>/<code>014</code>, <code>REQ-UI-016</code>)</strong>: manifests producing the same discriminated resource declare <code>&quot;variantGroup&quot;: { &quot;group&quot;, &quot;discriminant&quot;, &quot;label&quot;, &quot;default?&quot; }</code>. <code>CoreOrchestrator</code> exposes <code>getVariantGroups()</code>, <code>selectVariant(group, generatorId)</code>, <code>getDagSnapshot()</code>, and <code>replayNow(triggers)</code>. The 2nd left-rail tab (<code>src/ui/PipelineDagTab.vue</code>, after <em>General</em> and before <em>Cones &amp; Borders</em>) renders the full left-to-right DAG (<code>externalSources</code> → topological generator levels → <code>finalSinks</code>) even before dataset load (<code>fetchInitialDagSnapshot</code>) with clickable variant-group rectangles and a full-page toggle; <code>dataset-pipeline.ts</code>, <code>on-demand-pipeline.ts</code>, <code>pipeline-cone-stage.ts</code>, <code>pipeline-curve-stage.ts</code>, and <code>pipeline-anamorphosis-stage.ts</code> contain zero hardcoded generator IDs and <code>shell-state.ts</code> initializes <code>activeVariants</code> empty.</li>
+<li><strong>GTS flat-to-steep V-fold junction (<code>src/compute/generators/cone-flat-junction/</code> &amp; <code>cone-flat-junction-dual-ring/</code>, <code>REQ-GEN-030</code>/<code>031</code>)</strong>: when <code>coneShapeMode === &quot;fastest-terrestrial&quot;</code> produces flat <code>0°</code> cones (e.g. HST cities when <code>Aircraft = Ignore</code>), <code>cone-intersections-o7</code> packs <code>coneAlphaByRay</code> into <code>.w</code> of <code>rawConeRimEcef</code> on WebGPU/WebGL2 (<code>src/compute/generators/cone-intersections-o7/gpu-runner.ts</code>) to skip flat lids and steeper engulfed cones on GPU, and <code>cone-flat-junction</code> (Piste A, V-fold strip) vs <code>cone-flat-junction-dual-ring</code> (Piste B, unified <code>2*N + 1</code> dual-ring mesh) are executed via <code>src/compute/generators/cone-flat-junction/gpu-runner.ts</code> (WebGPU/WebGL2 MRT with CPU fallback) and selectable via the <code>Pipeline / DAG</code> variant boxes.</li>
 </ul>
 <h2 id="canonical-docs" class="tsd-anchor-link">Canonical docs<a href="#canonical-docs" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <ul>
@@ -284,6 +447,12 @@ ignored.</p>
 <li><a href="#-generators-zero-prerequisite-overview"><span> &amp;  generators (zero-<wbr/>prerequisite overview)</span></a></li></ul></li>
 <li><a href="#generator-package-rules-normative"><span>Generator package rules (normative)</span></a></li>
 <li><a href="#data-flow-and-lifecycle"><span>Data flow and lifecycle</span></a></li>
+<li><a href="#orchestrator-creation-replay-and-lifecycle"><span>Orchestrator <wbr/>Creation, <wbr/>Replay, and  <wbr/>Lifecycle</span></a></li>
+<li>
+<ul>
+<li><a href="#1-creating-the-orchestrator-"><span>1. <wbr/>Creating the <wbr/>Orchestrator ()</span></a></li>
+<li><a href="#2-replaying-a-dirty-subgraph-"><span>2. <wbr/>Replaying a <wbr/>Dirty <wbr/>Subgraph ( /  -<wbr/>&gt; )</span></a></li>
+<li><a href="#3-role-of-during-subgraph-replay"><span>3. <wbr/>Role of  <wbr/>During <wbr/>Subgraph <wbr/>Replay</span></a></li></ul></li>
 <li><a href="#tdd-and-coverage-conventions"><span>TDD and coverage conventions</span></a></li>
 <li><a href="#commands"><span>Commands</span></a></li>
 <li><a href="#recent-interactive-compute-additions-lots-5a6"><span>Recent interactive &amp; compute additions (<wbr/>Lots 5<wbr/>A–6)</span></a></li>

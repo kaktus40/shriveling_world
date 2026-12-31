@@ -395,6 +395,12 @@ body.dark, :root[data-theme="dark"] {
 <td><code>gpuFramework</code> shall be created by the orchestrator/session for the selected profile and destroyed on dispose or profile change (new orchestrator).</td>
 <td>Profile-change test creates a new service/orchestrator and releases previous GPU resources.</td>
 </tr>
+<tr>
+<td>REQ-GPU-011</td>
+<td>MUST</td>
+<td>During subgraph replay, <code>executeReplaySubgraph</code> and <code>gpuFramework</code> shall partition dirty nodes into contiguous GPU islands (<code>planGpuIslands</code>), batch WebGPU passes into a shared <code>GPUCommandEncoder</code> (<code>beginGpuIsland</code>/<code>endGpuIsland</code>), keep <code>gpu -&gt; gpu</code> internal outputs GPU-resident (<code>setGpuResource</code>/<code>getGpuResource</code>), and trigger CPU readback only at <code>gpu -&gt; cpu</code> boundaries or published CPU/export sinks.</td>
+<td>Unit/integration tests verify island partitioning, single command encoder per island, GPU-resident hand-off, and boundary-only readback.</td>
+</tr>
 </tbody>
 </table>
 <h2 id="8-uivisualization-requirements" class="tsd-anchor-link">8. UI/visualization requirements<a href="#8-uivisualization-requirements" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
@@ -956,6 +962,33 @@ body.dark, :root[data-theme="dark"] {
 <td>Piste B (<code>variantGroup: &quot;cone-flat-junction&quot;</code>): unified 2-ring cone mesh (<code>apex -&gt; midRing -&gt; outerRim</code>, <code>2*N + 1</code> vertices/city) with WGSL/GLSL shaders; <code>midRing</code> at <code>d/4</code> and <code>outerRim</code> at <code>d/2</code> (altitude <code>0</code>) toward flat <code>0°</code> cones.</td>
 <td>year, coneShapeMode, kSelectedNeighbor</td>
 <td>unified <code>2*N + 1</code> topology; zero separate strip; regular exterior</td>
+</tr>
+<tr>
+<td>REQ-GEN-032</td>
+<td><code>cone-fast-subclip</code></td>
+<td><code>cityNedToEcef</code>, <code>coneAlphaByRay</code>, <code>coneFinalEcef</code>, <code>knnSelectedBySector</code>, <code>neighborLimit</code>, <code>kSelectedNeighbor</code></td>
+<td><code>coneSubclippedEcef:f32[]/on-demand</code></td>
+<td>Clips fast-cone (<code>alpha_c &lt; alpha_nb</code>) rim vertices buried inside a slower neighbor's clipped footprint (<code>horizDist &lt;= rimRadiusNb</code> and <code>wD &gt; horizDist*tan(alpha_nb)</code>) back to the entry intersection (<code>Dresden/Berlin</code>) while preserving engulfed bypasses (<code>Köln/Bonn</code>), with WGSL/GLSL shaders.</td>
+<td>coneFinalEcef, coneShapeMode, kSelectedNeighbor</td>
+<td><code>Dresden/Berlin</code> buried rims clipped; <code>Köln/Bonn</code> outer rims preserved</td>
+</tr>
+<tr>
+<td>REQ-GEN-033</td>
+<td><code>cone-isochrones</code></td>
+<td><code>cityNedToEcef</code>, <code>coneFinalEcef</code>, <code>coneAlphaByRay</code>, <code>edgeAtlasStatic</code>, <code>centerCityIndex</code>, <code>thresholdsSeconds</code></td>
+<td><code>isochroneLineVerticesEcef:f32[]/on-demand</code>, <code>isochroneLineIndices:u32[]/on-demand</code></td>
+<td>Computes Dijkstra shortest travel times from <code>centerCityIndex</code> (active edges + implicit road fallback) and extracts 3D isochrone contour segments (<code>1 h / 2 h / 4 h</code>) along clipped cone surfaces.</td>
+<td>year, centerCityIndex, coneFinalEcef</td>
+<td><code>travelTimeSeconds[center] == 0</code>; finite contours within clipped cone rims</td>
+</tr>
+<tr>
+<td>REQ-GEN-034</td>
+<td><code>temporal-differential</code></td>
+<td><code>travelTimeYear1Seconds</code>, <code>travelTimeYear2Seconds</code>, <code>cityNedToEcef</code>, <code>coneAlphaByRay</code>, <code>knnSelectedBySector</code></td>
+<td><code>deltaTSeconds:f32[]/on-demand</code>, <code>deltaColorsRgb:f32[]/on-demand</code></td>
+<td>Computes $\Delta T = T(y_2) - T(y_1)$ accessibility gains (green/red RGB mapping) and detects tunnel-effect cities bypassed under fast corridors (<code>detectTunnelEffectCities</code>).</td>
+<td>year</td>
+<td>finite <code>deltaColorsRgb</code>; <code>Bonn</code>-under-<code>Köln</code> tunnel detected</td>
 </tr>
 </tbody>
 </table>
@@ -1789,6 +1822,11 @@ flowchart LR
 <td>L3-REPLAY</td>
 </tr>
 <tr>
+<td>REQ-GPU-011</td>
+<td><code>tests/orchestrator/gpu-island-chaining.test.ts</code></td>
+<td>GPU-island chaining</td>
+</tr>
+<tr>
 <td>REQ-GEN-001..003</td>
 <td>generator unit tests + fixtures</td>
 <td>L4-CSV, L5-VALIDATION, L6-PREPARED</td>
@@ -1859,6 +1897,21 @@ flowchart LR
 <td>LOT-11</td>
 </tr>
 <tr>
+<td>REQ-GEN-032</td>
+<td><code>tests/generators/cone-fast-subclip.test.ts</code> + <code>catalog.test.ts</code></td>
+<td>LOT-15A</td>
+</tr>
+<tr>
+<td>REQ-GEN-033</td>
+<td><code>tests/generators/cone-isochrones.test.ts</code> + <code>catalog.test.ts</code></td>
+<td>LOT-17</td>
+</tr>
+<tr>
+<td>REQ-GEN-034</td>
+<td><code>tests/generators/temporal-differential.test.ts</code> + <code>catalog.test.ts</code></td>
+<td>LOT-18</td>
+</tr>
+<tr>
 <td>REQ-GPU</td>
 <td>runtime capability/fallback/memory tests</td>
 <td>L17-WEBGPU, L18-WEBGL2, L19-ZERO-COPY, L24-PARITY</td>
@@ -1867,6 +1920,16 @@ flowchart LR
 <td>REQ-UI/QUERY</td>
 <td>Playwright E2E + query worker tests</td>
 <td>L21-UI-SHELL, L22-QUERY, L23-E2E</td>
+</tr>
+<tr>
+<td>REQ-ORCH-014</td>
+<td><code>tests/orchestrator/dag-snapshot.test.ts</code> + <code>tests/orchestrator/agnostic-pipeline.test.ts</code></td>
+<td>LOT-23</td>
+</tr>
+<tr>
+<td>REQ-UI-016</td>
+<td><code>tests/e2e/pipeline-dag.spec.ts</code> + <code>tests/ui/ui-requirements.test.ts</code></td>
+<td>LOT-24</td>
 </tr>
 <tr>
 <td>REQ-TEST (global)</td>
