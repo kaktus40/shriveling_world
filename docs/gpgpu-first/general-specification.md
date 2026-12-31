@@ -497,6 +497,21 @@ The detailed specification defines the full schema and lifecycle. The generator 
 - outputs (name, format/type, scope, lifetime, storage location, buffer access point, publishability);
 - **bidirectional cross-check**: outputs of producer `N` and inputs of consumer `N+1` intentionally duplicate format/storage declarations so `init` validates chain consistency in both directions and rejects mismatches;
 - **radio-group discriminant (`variantGroup`, `REQ-ORCH-013`)**: when two or more generators produce the same output resource (e.g. `cone-intersections-o7` and `cone-intersections-exhaustive` both producing `tConesMeters`), each declares `"variantGroup": { "group", "discriminant", "label", "default?" }`. Exactly one generator is active per group at any time (never empty), selectable at runtime via `selectVariant(group, generatorId)`. During dirty-subgraph replay, non-selected ("paused") generators are skipped **unless** they also produce a secondary non-discriminated output required by an active node in the dirty subgraph (in which case they execute for that secondary output without overwriting the discriminated resource);
+
+```mermaid
+flowchart LR
+  subgraph Group["variantGroup (radio-group, always 1 active)"]
+    A["Active Variant (e.g. cone-intersections-o7)"]
+    P["Paused Variant (e.g. cone-intersections-exhaustive)"]
+  end
+  R["Discriminated Resource (tConesMeters)"]
+  S["Secondary Non-Discriminated Output"]
+  D["Downstream Active Consumer"]
+
+  A -->|"Always replayed on dirty"| R --> D
+  P -.->|"Skipped during dirty replay"| R
+  P -->|"Replayed only if needed by active consumer"| S --> D
+```
 - technical binding manifest (binding order and layout/format shared between TypeScript and shaders);
 - data scope (`dataset`, `topology`, `on-demand`, `ephemeral`);
 - size policy (fixed max / dynamic / derived) and allocation owner;

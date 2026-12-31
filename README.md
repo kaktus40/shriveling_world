@@ -11,7 +11,7 @@ rendering adapters, and WebGPU/WebGL2 are compute profiles.
 - Specifications and test notebooks are aligned on the generator package
   architecture (`manifest.json` + uniform `index.ts` entry point + shaders for
   GPU/hybrid kinds, `gpuFramework`, and split geometry/projection stages).
-- **All work lots (`L1-CONTRACTS` through `L27-DOCS`) are complete**: `src/contracts/` (100% coverage), `src/core/orchestrator/`, `src/core/data/`, `src/workers/` (`dataset` + `query`), `src/geometry/`, `src/compute/gpuFramework/` (`webgpu` + `webgl2`), `src/compute/benchmarks/` (`cone-parity-bench`, `parity-20-campaign`, `perf-5000-bench`), `src/scene/` (`zero-copy`, `adapter`, `babylon`, `three`), `src/ui/` + `src/App.vue`, all generator pipelines, parity/perf campaigns, and documentation are in place.
+- **All work lots (`L1-CONTRACTS` through `L27-DOCS`, plus post-rebuild evolution lots `LOT-1` through `LOT-9`) are complete**: `src/contracts/` (100% coverage), `src/core/orchestrator/` (including `variantGroup` radio-group orchestration), `src/core/data/`, `src/workers/` (`dataset` + `query`), `src/geometry/`, `src/compute/gpuFramework/` (`webgpu` + `webgl2`), `src/compute/benchmarks/` (`cone-parity-bench`, `parity-20-campaign`, `perf-5000-bench` with per-generator timings), `src/scene/` (`zero-copy`, `adapter`, `babylon`, `three`), `src/ui/` + `src/App.vue`, all 28 generator packages, parity/perf campaigns, and documentation are in place.
 
 ## Canonical documentation
 
@@ -67,9 +67,13 @@ to GitHub Pages on pushes to `master` or `app-fluidity-rebuild`.
   draggable, rotatable, and resizable (`⤡`) zoom-reactive time-space scale bar graduated in hours/minutes
   from `SMax`, and draggable semi-transparent active-arcs legend (both toggleable).
 - **Cones, Saddles & Arcs**: selectable `coneShapeMode` (`Road-only`, `Saddles from fast terrestrial modes` with 4 `Saddle Profile` modes, saddle texture/color/width, angular city-node transitions, cone-intersection clamping, and `coneFacetCount` transverse resolution, or `Cone slope by fastest terrestrial mode` with engulfed-cone gap filling), continuous `tPays` border interpolation + 3-cone `cone-seam-stitch`, `SMax`/`SRoad`/`SpeedRatio: x ...` summary, per-mode `Smooth`/`Broken`/`Ignore` (excluding ignored modes from `SMax` and model), `curvePointsPerCurve` (`6..64`), `arcThickness` (`1..50`, `100 m` radius step + endpoint spheres matching tube facets), `cameraMode` (`Orthographic` default vs `Perspective`), and `countries` deselected by default.
-- **Validation & Export**: lenient CSV loading records annulled/repaired rows
+- **Validation, Analysis & Export**: lenient CSV loading records annulled/repaired rows
   as warnings exportable as `<dataset>-validation-report.txt`, alongside
-  `.glb` and `.zip` (OBJ) 3D scene export.
+  `YearBadge` + `Play / Pause` temporal animation, `CrossSection2D` (visual 2-city vertical profile),
+  `Algorithm Variants` radio-group switching (`O7` vs `Exhaustive` + `Compare O7 vs Exhaustive`, `MDS` vs `Azimuthal` anamorphosis),
+  `coneOpacity` with saddle occlusion masking (`a_saddleMask`),
+  `1x`/`2x`/`4x` PNG publication export (`CC-BY — Software: F. Abdou | Data: A. L'Hostis`),
+  `.json` article presets, and `.glb` / `.zip` (OBJ) 3D scene export.
 
 ## Project context
 

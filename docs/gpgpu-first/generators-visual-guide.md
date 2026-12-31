@@ -1,4 +1,4 @@
-# Visual Guide to All 26 Compute Generators
+# Visual Guide to All 28 Compute Generators
 
 > **Audience**: Developers with **zero prior knowledge** of the codebase, spherical geometry, or GPGPU.
 >
@@ -6,7 +6,7 @@
 
 ---
 
-## 1. Big Picture: How the 26 Generators Fit Together
+## 1. Big Picture: How the 28 Generators Fit Together
 
 Shriveling World visualizes **time-space deformation**: cities connected by fast transport (high-speed rail, motorways, airlines) appear closer in travel time than cities connected only by slow roads. Each city emits a **time-cone** downward into the Earth; faster directions have steeper/shallower slopes ($\alpha$), and cones are clipped when they hit neighbor cones or country borders. Non-terrestrial (air) links are drawn as **3D Bézier curves** above the surface.
 
@@ -15,8 +15,10 @@ flowchart LR
   subgraph Dataset["1. Dataset Ingestion (Once per dataset)"]
     D["PreparedDataset + GeoJSON"]
   end
-  subgraph Cities["2. Cities & Spatial Neighborhood"]
+  subgraph Cities["2. Cities, Spatial Neighborhood & Anamorphosis"]
     SCM["static-city-matrices"]
+    TSA["time-space-anamorphosis (MDS variant)"]
+    TSAA["time-space-anamorphosis-azimuthal (Azimuthal variant)"]
     CLKB["cone-length-knn-base"]
     KTR["knn-topology-regroup"]
     QIR["query-index-runtime"]
@@ -50,17 +52,18 @@ flowchart LR
     CVP["curve-projection"]
   end
   D --> SCM & CNV & ETA & SAT & QIR & TA
-  SCM --> CLKB & CCI & BRT & RC & CBC & TA
+  SCM --> TSA & TSAA & CLKB & CCI & BRT & RC & CBC & TA
+  TSA & TSAA --> CLKB & RC
   CNV --> CCI & BRT & CT
   CCI --> BRT
   CLKB --> KTR --> CIO7 & CIE
   ETA --> RC & CBC & CHP
   SAT --> RC & CHP
   RC --> CIO7 & CIE & CG
-  CIO7 --> CG
+  CIO7 & CIE --> CG
   BRT --> CG
   CT --> CE --> CP
-  CTOP --> CG --> CPR
+  CTOP --> CG --> CSS --> CPR
   CBC --> CHP & CVG
   CHP --> CVG
   CVT --> CVG --> CVP
@@ -350,7 +353,10 @@ flowchart LR
 
 ### 5.7 `terrestrial-corridor-surface`
 * **Kind**: `cpu` | **Triggers**: `year`, `coneShapeMode`, `corridorProfileMode`, `showTerrestrialArcs`
-* **Goal**: When `coneShapeMode === "deformed"`, keep base cones `road-only` of uniform color and build a volumetric surface structure descending from each active terrestrial broken arch onto the underlying cone surface in each transport mode's color, supporting 4 cross-section profiles (`smooth`, `ogive`, `angular`, `far-cone`).
+* **Goal**: When `coneShapeMode === "deformed"`, keep base cones `road-only` of uniform color and build a volumetric surface structure descending from each active terrestrial broken arch onto the underlying cone surface in each transport mode's color, supporting 4 cross-section profiles (`smooth`, `ogive`, `angular`, `far-cone`), 2-segment V-adhesion at city nodes, and cone-intersection clamping.
+
+![Saddle profiles and city-node cone adhesion](assets/saddle-profiles.svg)
+
 * **Inputs**: `activeTerrestrialArcCount`, `pointsPerCurve`, `terrestrialArcCenterlineEcef`, `terrestrialArcModeDenseIndexes`, `cityNedToEcef`, `roadAlpha`, `profileMode`.
 * **Outputs**: `positionsEcef`, `modeIndexByVertex`, `indexBuffer` (plus `computeConeSaddleOcclusionMask` for transparent cones).
 * **Source & Tests**: [terrestrial-corridor-surface](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/terrestrial-corridor-surface/generator.ts) | [test](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/terrestrial-corridor-surface.test.ts)
@@ -358,11 +364,14 @@ flowchart LR
 ---
 
 ### 5.8 `time-space-anamorphosis` (`REQ-GEN-028`)
-* **Kind**: `cpu` | **Triggers**: `year`, `anamorphosisPercent` (`0..100%`)
+* **Kind**: `cpu` (`variantGroup: "anamorphosis"`, default) | **Triggers**: `year`, `anamorphosisPercent` (`0..100%`)
 * **Goal**: Couple horizontal MDS cartogram displacement with vertical cone slopes while preserving the **Geographical Time-Space (ETG)** invariant (`L_3D ∝ T`):
   - Cities connected to `SMax` remain **pinned** (`0` displacement, `100%` Shriveling).
   - Unpinned cities undergo damped spherical MDS toward their ETG travel-time distances `d*_ij = d_geo(i,j) * (Vmax / V_m)`, blended by `anamorphosisPercent / 100`.
   - Directional cone slopes are recomputed via `cos(alpha'_ij) = clamp((d'_ij / d_ij) * cos(alpha_ij), cos(89.8°), 1)` so stretched directions produce flatter, directionally deformed cones.
+
+![ETG Anamorphosis Variants: Global MDS vs City-Centered Azimuthal](assets/anamorphosis-mds-azimuthal.svg)
+
 * **Inputs**: `cityNedToEcef`, `edgeAtlas`, `speedAlphaTable`, `year`, `anamorphosisPercent`.
 * **Outputs**: `deformedCityNedToEcef`, `pinnedMask`, `cityDisplacementMeters`, `cityEffectiveAlphaByAzimuth`.
 * **Source & Tests**: [time-space-anamorphosis](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/time-space-anamorphosis/generator.ts) | [test](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/time-space-anamorphosis.test.ts)
