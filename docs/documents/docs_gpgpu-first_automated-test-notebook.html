@@ -1000,7 +1000,7 @@ generated test datasets are never published.</li>
 <td><code>B2</code> (<code>DS-PERF-5000</code>)</td>
 <td><code>webgpu</code></td>
 <td><code>static-city-frames</code></td>
-<td style="text-align:right">1.50</td>
+<td style="text-align:right">1.90</td>
 <td style="text-align:right">—</td>
 <td style="text-align:right">—</td>
 <td>PASS</td>
@@ -1009,16 +1009,16 @@ generated test datasets are never published.</li>
 <td><code>B2</code> (<code>DS-PERF-5000</code>)</td>
 <td><code>webgpu</code></td>
 <td><code>cone-intersections-o7</code></td>
-<td style="text-align:right">36.20</td>
-<td style="text-align:right">74.70</td>
-<td style="text-align:right">38.70</td>
+<td style="text-align:right">49.00</td>
+<td style="text-align:right">241.60</td>
+<td style="text-align:right">54.70</td>
 <td>PASS</td>
 </tr>
 <tr>
 <td><code>B2</code> (<code>DS-PERF-5000</code>)</td>
 <td><code>webgl2</code></td>
 <td><code>static-city-frames</code></td>
-<td style="text-align:right">1.50</td>
+<td style="text-align:right">1.90</td>
 <td style="text-align:right">—</td>
 <td style="text-align:right">—</td>
 <td>PASS</td>
@@ -1027,9 +1027,9 @@ generated test datasets are never published.</li>
 <td><code>B2</code> (<code>DS-PERF-5000</code>)</td>
 <td><code>webgl2</code></td>
 <td><code>cone-intersections-o7</code></td>
-<td style="text-align:right">33.90</td>
-<td style="text-align:right">74.20</td>
-<td style="text-align:right">37.90</td>
+<td style="text-align:right">44.30</td>
+<td style="text-align:right">108.40</td>
+<td style="text-align:right">62.30</td>
 <td>PASS</td>
 </tr>
 </tbody>
@@ -1306,6 +1306,30 @@ generated test datasets are never published.</li>
 <td><code>tests/generators/time-space-anamorphosis-azimuthal.test.ts</code>, <code>tests/ui/ui-requirements.test.ts</code>, <code>tests/gpu/perf-5000-bench.test.ts</code>, <code>tests/e2e/perf-5000.spec.ts</code></td>
 <td>PASS</td>
 <td>Lot 9 (live <code>variantGroups</code> radio UI, <code>time-space-anamorphosis-azimuthal</code> <code>REQ-GEN-029</code>, <code>Compare O7 vs Exhaustive</code> UI benchmark, <code>B2</code> <code>perGeneratorMedianMs</code> report published to online TypeDoc <code>gh-pages</code>)</td>
+</tr>
+<tr>
+<td>2026-12-31</td>
+<td>pending approval</td>
+<td>ENV-NODE-ORACLE + Chromium</td>
+<td><code>tests/generators/cone-flat-junction.test.ts</code>, <code>tests/generators/terrestrial-arcs.test.ts</code>, <code>tests/ui/ui-requirements.test.ts</code>, <code>npm run test:coverage</code>, <code>npm run test:e2e</code></td>
+<td>PASS</td>
+<td>Lot 10 (<code>cone-flat-junction</code> <code>REQ-GEN-030</code>, exact 3D cone-ray broken arc midpoint, <code>fastest-terrestrial</code> O7/flat-cone handling, GTS labels/tooltips, compact inline controls, non-overlapping HUD): <code>48 passed | 3 skipped (51)</code> Vitest (<code>142 passed</code>), <code>16 passed</code> E2E</td>
+</tr>
+<tr>
+<td>2026-12-31</td>
+<td>pending approval</td>
+<td>ENV-NODE-ORACLE + Chromium</td>
+<td><code>tests/generators/cone-flat-junction-dual-ring.test.ts</code>, <code>tests/ui/ui-requirements.test.ts</code>, <code>npm run test:coverage</code>, <code>npm run test:e2e</code></td>
+<td>PASS</td>
+<td>Lot 11 (GPU <code>fastest-terrestrial</code> in <code>cone-intersections-o7</code> WGSL/GLSL via <code>.w</code>, Piste A WGSL/GLSL shaders, Piste B <code>cone-flat-junction-dual-ring</code> <code>REQ-GEN-031</code> in <code>variantGroup: &quot;cone-flat-junction&quot;</code>): <code>49 passed | 3 skipped (52)</code> Vitest (<code>143 passed</code>), <code>16 passed</code> E2E</td>
+</tr>
+<tr>
+<td>2026-12-31</td>
+<td>pending approval</td>
+<td>ENV-NODE-ORACLE + Chromium</td>
+<td><code>tests/e2e/fastest-terrestrial-gpu.spec.ts</code>, <code>npm run check</code>, <code>npm run test:coverage</code>, <code>npm run test:e2e</code>, <code>npm run build:pages</code></td>
+<td>PASS</td>
+<td>Lot 12 (Vite <code>vendor-*</code> chunk splitting + lazy <code>smoke-hook</code>, <code>gpu-flat-junction-runner.ts</code> WebGPU/WebGL2 MRT, <code>viewport-benchmarks.ts</code> <code>Compare Piste A vs Piste B</code>, E2E <code>fastest-terrestrial</code> WebGL2 <code>.w</code> parity)</td>
 </tr>
 </tbody>
 </table>

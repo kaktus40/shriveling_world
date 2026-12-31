@@ -101,6 +101,10 @@ Every generator lot below creates one folder per generator under
 - [x] LOT-7C — Enforce 2-segment cone-wall alignment on saddles, add per-mode `Under`/`Above` terrestrial arc elevation, and enable smooth fractional-year cone slope interpolation during `Play`.
 - [x] LOT-8 — Radio-group `variantGroup` discriminant in manifests & orchestrator (`REQ-ORCH-013`), secondary-output replay for paused generators, and generator manifest refinement (`cone-intersections-*`, `cone-seam-stitch`).
 - [x] LOT-9 — Dynamic `variantGroups` radio UI + `Compare O7 vs Exhaustive` parity benchmark in *Cones & Borders*, plus `time-space-anamorphosis-azimuthal` (`REQ-GEN-029`) variant.
+- [x] LOT-10 — GTS V-fold junction `cone-flat-junction` (`REQ-GEN-030`), flat-neighbor exclusion & `fastest-terrestrial` CPU O7 routing (Köln/Bonn), exact 3D cone-ray broken arc midpoint (`terrestrial-arcs`), GTS labels/hover tooltips, compact inline checkboxes/radios, and non-overlapping floating HUD placement.
+- [x] LOT-11 — GPU port of `fastest-terrestrial` into `cone-intersections-o7` (`webgpu.wgsl` + `webgl2.frag` via `.w` alpha packing), Piste A GPU shaders (`cone-flat-junction`), and Piste B `cone-flat-junction-dual-ring` (`REQ-GEN-031`) in `variantGroup: "cone-flat-junction"` for live UI evaluation.
+- [x] LOT-12 — Bundle code-splitting (`vendor-three`, `vendor-babylon`, `vendor-vue`, lazy `smoke-hook.ts`), `gpu-flat-junction-runner.ts` (WebGPU/WebGL2 MRT for Piste A & Piste B), `viewport-benchmarks.ts` (`Compare Piste A vs Piste B`), and `tests/e2e/fastest-terrestrial-gpu.spec.ts`.
+- [x] LOT-13 — Modularize oversized UI/GPU files (`gpu-flat-junction-backends.ts`, `viewport-geometry-packers.ts`, `viewport-tube-packers.ts`, `viewport-queries.ts`, `app-shell.css`, `app-shell-global.css`), reducing `gpu-flat-junction-runner.ts` below 600 lines and extracting >1,200 lines from `viewport-runtime.ts` and `App.vue`.
 
 ## TDD exit criteria per lot
 

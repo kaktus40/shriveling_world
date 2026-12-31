@@ -50,13 +50,13 @@ body.dark, :root[data-theme="dark"] {
 <div class="tsd-page-title">
 <ul class="tsd-breadcrumb" aria-label="Breadcrumb">
 <li><a href="" aria-current="page">docs/gpgpu-first/generators-visual-guide</a></li></ul></div>
-<div class="tsd-panel tsd-typography"><h1 id="visual-guide-to-all-28-compute-generators" class="tsd-anchor-link">Visual Guide to All 28 Compute Generators<a href="#visual-guide-to-all-28-compute-generators" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h1>
+<div class="tsd-panel tsd-typography"><h1 id="visual-guide-to-all-30-compute-generators" class="tsd-anchor-link">Visual Guide to All 30 Compute Generators<a href="#visual-guide-to-all-30-compute-generators" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h1>
 <blockquote>
 <p><strong>Audience</strong>: Developers with <strong>zero prior knowledge</strong> of the codebase, spherical geometry, or GPGPU.</p>
 <p><strong>How to use this document</strong>: Each generator has a <strong>self-contained section</strong> (Goal, Why it exists, Visual diagram, Inputs/Outputs, Formula/Algorithm, Source &amp; Tests). You can jump directly to any generator and understand its purpose without reading the rest of the file.</p>
 </blockquote>
 <hr>
-<h2 id="1-big-picture-how-the-28-generators-fit-together" class="tsd-anchor-link">1. Big Picture: How the 28 Generators Fit Together<a href="#1-big-picture-how-the-28-generators-fit-together" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<h2 id="1-big-picture-how-the-30-generators-fit-together" class="tsd-anchor-link">1. Big Picture: How the 30 Generators Fit Together<a href="#1-big-picture-how-the-30-generators-fit-together" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <p>Shriveling World visualizes <strong>time-space deformation</strong>: cities connected by fast transport (high-speed rail, motorways, airlines) appear closer in travel time than cities connected only by slow roads. Each city emits a <strong>time-cone</strong> downward into the Earth; faster directions have steeper/shallower slopes ($\alpha$), and cones are clipped when they hit neighbor cones or country borders. Non-terrestrial (air) links are drawn as <strong>3D Bézier curves</strong> above the surface.</p>
 <div class="mermaid-block"><div class="mermaid dark">%%{init:{"theme":"dark"}}%%
 flowchart LR
@@ -87,6 +87,8 @@ flowchart LR
     CIE[&quot;cone-intersections-exhaustive (oracle)&quot;]
     CTOP[&quot;cone-topology&quot;]
     CG[&quot;cone-geometry&quot;]
+    CFJ[&quot;cone-flat-junction (Piste A)&quot;]
+    CFJD[&quot;cone-flat-junction-dual-ring (Piste B)&quot;]
     CSS[&quot;cone-seam-stitch&quot;]
     CPR[&quot;cone-projection&quot;]
   end
@@ -111,7 +113,7 @@ flowchart LR
   CIO7 &amp; CIE --&gt; CG
   BRT --&gt; CG
   CT --&gt; CE --&gt; CP
-  CTOP --&gt; CG --&gt; CSS --&gt; CPR
+  CTOP --&gt; CG --&gt; CFJ &amp; CFJD --&gt; CSS --&gt; CPR
   CBC --&gt; CHP &amp; CVG
   CHP --&gt; CVG
   CVT --&gt; CVG --&gt; CVP</div><div class="mermaid light">%%{init:{"theme":"default"}}%%
@@ -143,6 +145,8 @@ flowchart LR
     CIE[&quot;cone-intersections-exhaustive (oracle)&quot;]
     CTOP[&quot;cone-topology&quot;]
     CG[&quot;cone-geometry&quot;]
+    CFJ[&quot;cone-flat-junction (Piste A)&quot;]
+    CFJD[&quot;cone-flat-junction-dual-ring (Piste B)&quot;]
     CSS[&quot;cone-seam-stitch&quot;]
     CPR[&quot;cone-projection&quot;]
   end
@@ -167,7 +171,7 @@ flowchart LR
   CIO7 &amp; CIE --&gt; CG
   BRT --&gt; CG
   CT --&gt; CE --&gt; CP
-  CTOP --&gt; CG --&gt; CSS --&gt; CPR
+  CTOP --&gt; CG --&gt; CFJ &amp; CFJD --&gt; CSS --&gt; CPR
   CBC --&gt; CHP &amp; CVG
   CHP --&gt; CVG
   CVT --&gt; CVG --&gt; CVP</div><pre><code class="language-mermaid">flowchart LR
@@ -198,6 +202,8 @@ flowchart LR
     CIE[&quot;cone-intersections-exhaustive (oracle)&quot;]
     CTOP[&quot;cone-topology&quot;]
     CG[&quot;cone-geometry&quot;]
+    CFJ[&quot;cone-flat-junction (Piste A)&quot;]
+    CFJD[&quot;cone-flat-junction-dual-ring (Piste B)&quot;]
     CSS[&quot;cone-seam-stitch&quot;]
     CPR[&quot;cone-projection&quot;]
   end
@@ -222,7 +228,7 @@ flowchart LR
   CIO7 &amp; CIE --&gt; CG
   BRT --&gt; CG
   CT --&gt; CE --&gt; CP
-  CTOP --&gt; CG --&gt; CSS --&gt; CPR
+  CTOP --&gt; CG --&gt; CFJ &amp; CFJD --&gt; CSS --&gt; CPR
   CBC --&gt; CHP &amp; CVG
   CHP --&gt; CVG
   CVT --&gt; CVG --&gt; CVP</code></pre></div>
@@ -447,6 +453,23 @@ $$\alpha = \arctan!\left(\sqrt{\max!\left(0,; \left(\frac{V_{\max}}{v_{\text{mod
 <li><strong>Source &amp; Tests</strong>: [cone-seam-stitch](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/cone-seam-stitch/generator.ts) | [test](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/cone-seam-stitch.test.ts)</li>
 </ul>
 <hr>
+<h3 id="47c-piste-a" class="tsd-anchor-link">4.7c <code>cone-flat-junction</code> (<code>REQ-GEN-030</code>, Piste A)<a href="#47c-piste-a" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul>
+<li><strong>Kind</strong>: <code>hybrid</code> (<code>variantGroup: &quot;cone-flat-junction&quot;</code>, default) | <strong>Triggers</strong>: <code>year</code>, <code>coneShapeMode</code>, <code>kSelectedNeighbor</code></li>
+<li><strong>Goal</strong>: Create a GTS-preserving V-fold junction between a flat <code>0°</code> HST cone and a steep neighbor cone (<code>alpha &gt; 0</code>): the steep cone descends at <code>alpha</code> to <code>d/4</code>, climbs back at <code>alpha</code> to altitude <code>0</code> at <code>d/2</code>, and smoothly fades (<code>cos^2(dPhi)</code>) so the exterior cone stays regular toward the border.</li>
+<li><strong>Inputs</strong>: <code>cityNedToEcef</code>, <code>coneAlphaByRay</code>, <code>coneFinalEcef</code>, <code>knnSelectedBySector</code>, <code>neighborLimit</code>, <code>kSelectedNeighbor</code>.</li>
+<li><strong>Outputs</strong>: <code>coneFinalEcef</code> (valley rims), <code>junctionPositionsEcef</code>, <code>junctionIndices</code>.</li>
+<li><strong>Source &amp; Tests</strong>: [cone-flat-junction](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/cone-flat-junction/generator.ts) | [test](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/cone-flat-junction.test.ts)</li>
+</ul>
+<h3 id="47d-piste-b" class="tsd-anchor-link">4.7d <code>cone-flat-junction-dual-ring</code> (<code>REQ-GEN-031</code>, Piste B)<a href="#47d-piste-b" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul>
+<li><strong>Kind</strong>: <code>hybrid</code> (<code>variantGroup: &quot;cone-flat-junction&quot;</code>) | <strong>Triggers</strong>: <code>year</code>, <code>coneShapeMode</code>, <code>kSelectedNeighbor</code></li>
+<li><strong>Goal</strong>: Unified 2-ring cone mesh (<code>apex -&gt; midRing -&gt; outerRim</code>, <code>2*N + 1</code> vertices/city) eliminating separate junction strips while preserving the exact <code>d/4</code> valley and <code>d/2</code> ridge GTS V-fold toward flat <code>0°</code> cones.</li>
+<li><strong>Inputs</strong>: <code>cityNedToEcef</code>, <code>coneAlphaByRay</code>, <code>coneModeIndexByRay</code>, <code>coneFinalEcef</code>, <code>coneUvs</code>, <code>knnSelectedBySector</code>, <code>neighborLimit</code>, <code>kSelectedNeighbor</code>.</li>
+<li><strong>Outputs</strong>: <code>positionsEcef</code>, <code>uvs</code>, <code>modeIndexByVertex</code>, <code>indexBuffer</code>.</li>
+<li><strong>Source &amp; Tests</strong>: [cone-flat-junction-dual-ring](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/cone-flat-junction-dual-ring/generator.ts) | [test](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/cone-flat-junction-dual-ring.test.ts)</li>
+</ul>
+<hr>
 <h3 id="48" class="tsd-anchor-link">4.8 <code>cone-projection</code><a href="#48" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul>
 <li><strong>Kind</strong>: <code>gpu</code> (also executed in the Three.js / Babylon.js vertex shader) | <strong>Triggers</strong>: <code>projection</code>, <code>coneFinalEcef</code></li>
@@ -567,9 +590,9 @@ $$\alpha = \arctan!\left(\sqrt{\max!\left(0,; \left(\frac{V_{\max}}{v_{\text{mod
 <div class="tsd-theme-toggle"><label class="settings-label" for="tsd-theme">Theme</label><select id="tsd-theme"><option value="os">OS</option><option value="light">Light</option><option value="dark">Dark</option></select></div></div></details></div>
 <details open class="tsd-accordion tsd-page-navigation"><summary class="tsd-accordion-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
 <h3>On This Page</h3></summary>
-<div class="tsd-accordion-details"><a href="#visual-guide-to-all-28-compute-generators"><span>Visual <wbr/>Guide to <wbr/>All 28 <wbr/>Compute <wbr/>Generators</span></a>
+<div class="tsd-accordion-details"><a href="#visual-guide-to-all-30-compute-generators"><span>Visual <wbr/>Guide to <wbr/>All 30 <wbr/>Compute <wbr/>Generators</span></a>
 <ul>
-<li><a href="#1-big-picture-how-the-28-generators-fit-together"><span>1. <wbr/>Big <wbr/>Picture: <wbr/>How the 28 <wbr/>Generators <wbr/>Fit <wbr/>Together</span></a></li>
+<li><a href="#1-big-picture-how-the-30-generators-fit-together"><span>1. <wbr/>Big <wbr/>Picture: <wbr/>How the 30 <wbr/>Generators <wbr/>Fit <wbr/>Together</span></a></li>
 <li>
 <ul>
 <li><a href="#coordinate-systems-used-everywhere"><span>Coordinate <wbr/>Systems <wbr/>Used <wbr/>Everywhere</span></a></li></ul></li>
@@ -600,6 +623,8 @@ $$\alpha = \arctan!\left(\sqrt{\max!\left(0,; \left(\frac{V_{\max}}{v_{\text{mod
 <li><a href="#46"><span>4.6 </span></a></li>
 <li><a href="#47"><span>4.7 </span></a></li>
 <li><a href="#47b"><span>4.7b </span></a></li>
+<li><a href="#47c-piste-a"><span>4.7c  (, <wbr/>Piste <wbr/>A)</span></a></li>
+<li><a href="#47d-piste-b"><span>4.7d  (, <wbr/>Piste <wbr/>B)</span></a></li>
 <li><a href="#48"><span>4.8 </span></a></li></ul></li>
 <li><a href="#5-non-terrestrial-air-curve-generators"><span>5. <wbr/>Non-<wbr/>Terrestrial (<wbr/>Air) <wbr/>Curve <wbr/>Generators</span></a></li>
 <li>

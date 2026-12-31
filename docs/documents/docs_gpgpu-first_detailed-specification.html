@@ -899,9 +899,9 @@ body.dark, :root[data-theme="dark"] {
 <td><code>terrestrial-arcs</code></td>
 <td><code>cityNedToEcef</code>, <code>edgeOriginIndexes</code>, <code>edgeDestIndexes</code>, <code>edgeModeDenseIndexes</code>, <code>edgeYearBegins</code>, <code>edgeYearEnds</code>, <code>modeTerrestrialFlags</code>, <code>roadDenseIndex</code>, <code>year</code>, <code>pointsPerCurve</code>, optional <code>modeAlpha</code>/<code>modeCount</code>/<code>yearIndex</code></td>
 <td><code>terrestrialArcCenterlineEcef:vec4[]/on-demand</code>, <code>terrestrialArcModeDenseIndexes:uint32[]/on-demand</code>, <code>activeTerrestrialArcCount:uint32/on-demand</code></td>
-<td>Compute deduplicated V-shaped broken arches in ECEF (<code>R - 0.5*R*theta*tan(alpha)</code> when <code>modeAlpha</code> is present, else <code>R + 4000 m</code>) for active terrestrial edges faster than <code>Road</code>.</td>
+<td>Compute deduplicated V-shaped broken arches in ECEF using exact 3D cone-ray intersection (<code>r_M = R*cos(theta/2) + R*sin(theta/2)*tan(theta/2 ∓ alpha)</code>) and a single exact midpoint vertex (<code>sMid = floor((P-1)/2)</code>) for active terrestrial edges faster than <code>Road</code>.</td>
 <td>dataset/year/showTerrestrialArcs</td>
-<td>undirected edge deduplication; road &amp; non-terrestrial edges excluded; exact midpoint depth</td>
+<td>undirected edge deduplication; road &amp; non-terrestrial edges excluded; exact single midpoint apex</td>
 </tr>
 <tr>
 <td>REQ-GEN-026</td>
@@ -938,6 +938,24 @@ body.dark, :root[data-theme="dark"] {
 <td>City-centered azimuthal ETG anamorphosis variant (<code>variantGroup: &quot;anamorphosis&quot;</code>): keeps pole city and <code>SMax</code> cities fixed, stretches unpinned cities radially via Dijkstra shortest travel time, and updates directional <code>alpha'(i, theta)</code>.</td>
 <td>year, anamorphosisPercent, centerCityIndex</td>
 <td>pole &amp; <code>SMax</code> cities move <code>0</code>; finite matrices on sphere <code>R</code></td>
+</tr>
+<tr>
+<td>REQ-GEN-030</td>
+<td><code>cone-flat-junction</code></td>
+<td><code>cityNedToEcef</code>, <code>coneAlphaByRay</code>, <code>coneFinalEcef</code>, <code>knnSelectedBySector</code>, <code>neighborLimit</code>, <code>kSelectedNeighbor</code></td>
+<td><code>coneFoldedEcef:f32[]/on-demand</code>, <code>junctionPositionsEcef:f32[]/on-demand</code>, <code>junctionIndices:u32[]/on-demand</code></td>
+<td>Piste A (<code>variantGroup: &quot;cone-flat-junction&quot;</code>, default): GTS-preserving V-fold junction between flat <code>0°</code> HST cones and steep neighbors (<code>d/4</code> valley + ascending strip to <code>0</code> at <code>d/2</code>, fading as <code>cos^2(dPhi)</code>), with WGSL/GLSL shaders.</td>
+<td>year, coneShapeMode, kSelectedNeighbor</td>
+<td>flat cones unchanged; midpoint ridge at <code>R</code>; outer cone remains regular</td>
+</tr>
+<tr>
+<td>REQ-GEN-031</td>
+<td><code>cone-flat-junction-dual-ring</code></td>
+<td><code>cityNedToEcef</code>, <code>coneAlphaByRay</code>, <code>coneModeIndexByRay</code>, <code>coneFinalEcef</code>, <code>coneUvs</code>, <code>knnSelectedBySector</code>, <code>neighborLimit</code>, <code>kSelectedNeighbor</code></td>
+<td><code>coneFoldedEcef:f32[]/on-demand</code>, <code>dualRingPositionsEcef:f32[]/on-demand</code>, <code>dualRingIndexBuffer:u32[]/on-demand</code></td>
+<td>Piste B (<code>variantGroup: &quot;cone-flat-junction&quot;</code>): unified 2-ring cone mesh (<code>apex -&gt; midRing -&gt; outerRim</code>, <code>2*N + 1</code> vertices/city) with WGSL/GLSL shaders; <code>midRing</code> at <code>d/4</code> and <code>outerRim</code> at <code>d/2</code> (altitude <code>0</code>) toward flat <code>0°</code> cones.</td>
+<td>year, coneShapeMode, kSelectedNeighbor</td>
+<td>unified <code>2*N + 1</code> topology; zero separate strip; regular exterior</td>
 </tr>
 </tbody>
 </table>
@@ -1239,6 +1257,35 @@ for each unpinned city c: stretch along bearing from pole toward targetTheta ble
 rebuild NED-&gt;ECEF matrices (exact orig for pinned) and directional alpha&#39;(i, theta)
 </code><button type="button">Copy</button></pre>
 
+<h4 id="req-gen-030-cpu" class="tsd-anchor-link"><code>cone-flat-junction</code> (REQ-GEN-030) — CPU, <code>on-demand</code><a href="#req-gen-030-cpu" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4>
+<ul>
+<li><strong>Role in DAG</strong>: Post-processes <code>coneFinalEcef</code> when <code>coneShapeMode === &quot;fastest-terrestrial&quot;</code> and at least one city has a flat <code>0°</code> cone (<code>V_fastest == SMax</code>, e.g. HST when <code>aircraft = Ignore</code>).</li>
+<li><strong>Scientific formulas &amp; units</strong>: For steep city $i$ ($\alpha_i &gt; 10^{-4}$ rad) and flat neighbor $j$ ($\alpha_j \le 10^{-4}$ rad) at geodesic distance $d_{ij} = R\psi_{ij}$ and azimuth $\phi_{ij}$:
+<ul>
+<li>Valley ray length at $d_{ij}/4$: $L_{\text{valley}} = \frac{d_{ij}/4}{\cos\alpha_i}$ with directional blend weight $w(\Delta\phi) = \cos^2(\theta_r - \phi_{ij})$ for $|\Delta\phi| &lt; \pi/2$.</li>
+<li>Outer ridge at $d_{ij}/2$ on sphere $R$ (altitude $0$), blended smoothly back to the rim as $w \to 0$ so the exterior of city $i$'s cone stays regular.</li>
+<li>GTS conservation: $\frac{d_{ij}/4}{\cos\alpha_i} + \frac{d_{ij}/4}{\cos\alpha_i} = \frac{d_{ij}/2}{\cos\alpha_i} \propto T_{\text{road}}(i, \text{mid})$.</li>
+</ul>
+</li>
+<li><strong>Pseudocode</strong>:
+<ol>
+<li>Identify flat cities (<code>coneAlphaByRay[c * N] &lt;= 1e-4</code>); return early if none.</li>
+<li>For each steep city, collect flat neighbors from <code>knnSelectedBySector[0..kMax-1]</code>.</li>
+<li>Clamp valley rim rays toward flat neighbors to $L_{\text{valley}}$ weighted by $\cos^2(\Delta\phi)$ and emit the ascending V-fold strip <code>junctionPositionsEcef</code> / <code>junctionIndices</code> back to $R$ at $d_{ij}/2$.</li>
+</ol>
+</li>
+</ul>
+<h4 id="req-gen-031-hybrid-cpugpu---piste-b" class="tsd-anchor-link"><code>cone-flat-junction-dual-ring</code> (REQ-GEN-031) — Hybrid CPU/GPU, <code>on-demand</code> (<code>variantGroup: &quot;cone-flat-junction&quot;</code>, Piste B)<a href="#req-gen-031-hybrid-cpugpu---piste-b" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4>
+<ul>
+<li><strong>Role in DAG</strong>: Evaluable alternative to <code>cone-flat-junction</code> (Piste A) in the <code>&quot;cone-flat-junction&quot;</code> radio group.</li>
+<li><strong>Storage &amp; Topology</strong>: <code>2 * N + 1</code> vertices per city (<code>apex + midRing + outerRim</code>) and <code>3 * N</code> triangles per city (<code>1</code> inner fan + <code>2</code> outer quad triangles).</li>
+<li><strong>Pseudocode</strong>:
+<ol>
+<li>On normal sectors (<code>selfAlpha &lt;= 1e-4</code> or no flat neighbor), place <code>midRing = 0.5 * (apex + rim)</code> and <code>outerRim = rim</code>.</li>
+<li>On steep sectors facing a flat neighbor, place <code>midRing</code> at the <code>d/4</code> valley and <code>outerRim</code> at the <code>d/2</code> ridge (<code>R</code>), blended by <code>cos^2(dPhi)</code> (WGSL/GLSL kernels + CPU oracle).</li>
+</ol>
+</li>
+</ul>
 <h2 id="11-diagrams" class="tsd-anchor-link">11. Diagrams<a href="#11-diagrams" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <h3 id="111-use-cases" class="tsd-anchor-link">11.1 Use cases<a href="#111-use-cases" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="mermaid-block"><div class="mermaid dark">%%{init:{"theme":"dark"}}%%
@@ -1802,6 +1849,16 @@ flowchart LR
 <td>LOT-9</td>
 </tr>
 <tr>
+<td>REQ-GEN-030</td>
+<td><code>tests/generators/cone-flat-junction.test.ts</code> + <code>catalog.test.ts</code></td>
+<td>LOT-10</td>
+</tr>
+<tr>
+<td>REQ-GEN-031</td>
+<td><code>tests/generators/cone-flat-junction-dual-ring.test.ts</code> + <code>catalog.test.ts</code></td>
+<td>LOT-11</td>
+</tr>
+<tr>
 <td>REQ-GPU</td>
 <td>runtime capability/fallback/memory tests</td>
 <td>L17-WEBGPU, L18-WEBGL2, L19-ZERO-COPY, L24-PARITY</td>
@@ -1873,7 +1930,9 @@ flowchart LR
 <li><a href="#req-gen-025-cpu---gpu"><span> (<wbr/>REQ-<wbr/>GEN-<wbr/>025) — <wbr/>CPU -<wbr/>&gt; <wbr/>GPU, </span></a></li>
 <li><a href="#req-gen-027-cpu---gpu"><span> (<wbr/>REQ-<wbr/>GEN-<wbr/>027) — <wbr/>CPU -<wbr/>&gt; <wbr/>GPU, </span></a></li>
 <li><a href="#req-gen-028-cpu"><span> (<wbr/>REQ-<wbr/>GEN-<wbr/>028) — <wbr/>CPU, </span></a></li>
-<li><a href="#req-gen-029-cpu--"><span> (<wbr/>REQ-<wbr/>GEN-<wbr/>029) — <wbr/>CPU,  ()</span></a></li></ul></li></ul></li>
+<li><a href="#req-gen-029-cpu--"><span> (<wbr/>REQ-<wbr/>GEN-<wbr/>029) — <wbr/>CPU,  ()</span></a></li>
+<li><a href="#req-gen-030-cpu"><span> (<wbr/>REQ-<wbr/>GEN-<wbr/>030) — <wbr/>CPU, </span></a></li>
+<li><a href="#req-gen-031-hybrid-cpugpu---piste-b"><span> (<wbr/>REQ-<wbr/>GEN-<wbr/>031) — <wbr/>Hybrid <wbr/>CPU/<wbr/>GPU,  (, <wbr/>Piste <wbr/>B)</span></a></li></ul></li></ul></li>
 <li><a href="#11-diagrams"><span>11. <wbr/>Diagrams</span></a></li>
 <li>
 <ul>
