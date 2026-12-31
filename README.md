@@ -11,7 +11,7 @@ rendering adapters, and WebGPU/WebGL2 are compute profiles.
 - Specifications and test notebooks are aligned on the generator package
   architecture (`manifest.json` + uniform `index.ts` entry point + shaders for
   GPU/hybrid kinds, `gpuFramework`, and split geometry/projection stages).
-- **All work lots (`L1-CONTRACTS` through `L27-DOCS`, plus post-rebuild evolution lots `LOT-1` through `LOT-9`) are complete**: `src/contracts/` (100% coverage), `src/core/orchestrator/` (including `variantGroup` radio-group orchestration), `src/core/data/`, `src/workers/` (`dataset` + `query`), `src/geometry/`, `src/compute/gpuFramework/` (`webgpu` + `webgl2`), `src/compute/benchmarks/` (`cone-parity-bench`, `parity-20-campaign`, `perf-5000-bench` with per-generator timings), `src/scene/` (`zero-copy`, `adapter`, `babylon`, `three`), `src/ui/` + `src/App.vue`, all 28 generator packages, parity/perf campaigns, and documentation are in place.
+- **All work lots (`L1-CONTRACTS` through `L27-DOCS`, plus post-rebuild evolution lots `LOT-1` through `LOT-11`) are complete**: `src/contracts/` (100% coverage), `src/core/orchestrator/` (including `variantGroup` radio-group orchestration), `src/core/data/`, `src/workers/` (`dataset` + `query`), `src/geometry/`, `src/compute/gpuFramework/` (`webgpu` + `webgl2`), `src/compute/benchmarks/` (`cone-parity-bench`, `parity-20-campaign`, `perf-5000-bench` with per-generator timings), `src/scene/` (`zero-copy`, `adapter`, `babylon`, `three`), `src/ui/` + `src/App.vue`, all 30 generator packages (including `cone-flat-junction` Piste A & `cone-flat-junction-dual-ring` Piste B), parity/perf campaigns, and documentation are in place.
 
 ## Canonical documentation
 

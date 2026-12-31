@@ -141,6 +141,16 @@ export function computeConeIntersectionsExhaustive(
         const v0z = input.cityNedToEcef[nbMat + 14];
 
         for (let f = 0; f < N; f += 1) {
+          if (input.ignoreSteeperEngulfed && input.coneAlphaByRay) {
+            const selfAlpha = input.coneAlphaByRay[rayIdx];
+            const nbAlpha = input.coneAlphaByRay[nb * N + f];
+            if (
+              selfAlpha + 1e-4 < nbAlpha ||
+              (nbAlpha <= 1e-4 && selfAlpha > 1e-4)
+            ) {
+              continue;
+            }
+          }
           const i1 = (nb * N + f) * 4;
           const i2 = (nb * N + ((f + 1) % N)) * 4;
           const t = mollerTrumboreIntersect(

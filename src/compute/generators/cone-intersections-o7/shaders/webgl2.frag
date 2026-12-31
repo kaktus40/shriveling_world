@@ -44,7 +44,9 @@ void main() {
   int r = int(gl_FragCoord.x);
   int c = int(gl_FragCoord.y);
   vec3 o = texelFetch(u_cityMatrices, ivec2(3, c), 0).xyz;
-  vec3 d = normalize(texelFetch(u_rawConeRimEcef, ivec2(r, c), 0).xyz - o);
+  vec4 rimSelf = texelFetch(u_rawConeRimEcef, ivec2(r, c), 0);
+  vec3 d = normalize(rimSelf.xyz - o);
+  float selfAlpha = rimSelf.w;
   float bestT = INF_F32;
 
   for (int k = 0; k < u_neighborLimit; k += 1) {
@@ -96,7 +98,12 @@ void main() {
 
     for (int step = 0; step < span; step += 1) {
       int f = (startF + step) % u_azimuthCount;
-      vec3 v1 = texelFetch(u_rawConeRimEcef, ivec2(f, nb), 0).xyz;
+      vec4 rim1 = texelFetch(u_rawConeRimEcef, ivec2(f, nb), 0);
+      float nbAlpha = rim1.w;
+      if (selfAlpha + 1e-4 < nbAlpha || (nbAlpha <= 1e-4 && selfAlpha > 1e-4)) {
+        continue;
+      }
+      vec3 v1 = rim1.xyz;
       vec3 v2 = texelFetch(u_rawConeRimEcef, ivec2((f + 1) % u_azimuthCount, nb), 0).xyz;
       float t = mollerTrumbore(o, d, v0, v1, v2);
       if (t < bestT) bestT = t;

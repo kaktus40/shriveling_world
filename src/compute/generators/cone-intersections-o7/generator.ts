@@ -131,13 +131,17 @@ export function computeConeIntersectionsO7(
 
         for (let step = 0; step < span; step += 1) {
           const f = (startF + step) % N;
-          if (
-            input.ignoreSteeperEngulfed &&
-            input.coneAlphaByRay &&
-            input.coneAlphaByRay[rayIdx] + 1e-4 <
-              input.coneAlphaByRay[nb * N + f]
-          ) {
-            continue;
+          if (input.ignoreSteeperEngulfed && input.coneAlphaByRay) {
+            const selfAlpha = input.coneAlphaByRay[rayIdx];
+            const nbAlpha = input.coneAlphaByRay[nb * N + f];
+            // Skip steeper engulfed neighbors and skip flat 0-deg lids clipping steep cones
+            // (handled by cone-flat-junction V-fold).
+            if (
+              selfAlpha + 1e-4 < nbAlpha ||
+              (nbAlpha <= 1e-4 && selfAlpha > 1e-4)
+            ) {
+              continue;
+            }
           }
           const i1 = (nb * N + f) * 4;
           const i2 = (nb * N + ((f + 1) % N)) * 4;

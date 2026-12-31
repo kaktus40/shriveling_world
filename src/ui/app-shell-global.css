@@ -1,0 +1,62 @@
+html,
+body,
+#app {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #0f172a;
+}
+.sw-diagnostics-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+.sw-diagnostics-head h3 {
+  margin: 0;
+  font-size: 0.85rem;
+}
+.sw-modes-panel {
+  border-top: 1px solid #1e293b;
+  padding-top: 0.5rem;
+  margin-top: 0.25rem;
+}
+.sw-modes-panel h3 {
+  margin: 0 0 0.25rem;
+  font-size: 0.85rem;
+  color: #94a3b8;
+}
+.sw-modes-globals {
+  margin: 0 0 0.4rem;
+  font-size: 0.78rem;
+  color: #cbd5e1;
+}
+.sw-modes-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.sw-modes-list li {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.78rem;
+}
+.sw-modes-list li.is-inactive {
+  opacity: 0.55;
+}
+.sw-mode-color {
+  width: 24px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid #334155;
+  background: transparent;
+  cursor: pointer;
+}

@@ -111,14 +111,25 @@ export function computeTerrestrialArcs(
         : undefined;
 
     if (alpha !== undefined && alpha > 0 && Number.isFinite(alpha)) {
-      const depth = Math.min(R * 0.9, 0.5 * R * theta * Math.tan(alpha));
       const isSmooth = input.modeIsSmooth?.[mIdx] === 1;
       const isAbove = input.modeArcAbove?.[mIdx] === 1;
       const mx0 = ux + vx;
       const my0 = uy + vy;
       const mz0 = uz + vz;
       const mLen = Math.hypot(mx0, my0, mz0) || 1;
-      const midR = isAbove ? R + depth : R - depth;
+      const halfTheta = theta * 0.5;
+      const smoothDepth = Math.min(R * 0.9, R * halfTheta * Math.tan(alpha));
+      // Exact 3D cone-ray intersection radius at midpoint M:
+      // r_M = R*cos(theta/2) + R*sin(theta/2)*tan(theta/2 - alpha) (below)
+      // or +tan(theta/2 + alpha) (above, clamped away from pi/2).
+      const signedAngle = isAbove
+        ? Math.min(Math.PI * 0.49, halfTheta + alpha)
+        : Math.max(-Math.PI * 0.49, halfTheta - alpha);
+      const midR = Math.max(
+        R * 0.1,
+        R * Math.cos(halfTheta) +
+          R * Math.sin(halfTheta) * Math.tan(signedAngle),
+      );
       const mx = (mx0 / mLen) * midR;
       const my = (my0 / mLen) * midR;
       const mz = (mz0 / mLen) * midR;
@@ -128,6 +139,7 @@ export function computeTerrestrialArcs(
       const ex0 = vx * R;
       const ey0 = vy * R;
       const ez0 = vz * R;
+      const sMid = Math.max(1, Math.floor((pointsPerCurve - 1) / 2));
 
       for (let s = 0; s < pointsPerCurve; s += 1) {
         const t = s / denom;
@@ -137,18 +149,20 @@ export function computeTerrestrialArcs(
           const ly = uy + (vy - uy) * t;
           const lz = uz + (vz - uz) * t;
           const lLen = Math.hypot(lx, ly, lz) || 1;
-          const rSmooth = R - depth * Math.sin(Math.PI * t);
+          const rSmooth = isAbove
+            ? R + smoothDepth * Math.sin(Math.PI * t)
+            : R - smoothDepth * Math.sin(Math.PI * t);
           const scale = rSmooth / lLen;
           terrestrialArcCenterlineEcef[outBase + 0] = lx * scale;
           terrestrialArcCenterlineEcef[outBase + 1] = ly * scale;
           terrestrialArcCenterlineEcef[outBase + 2] = lz * scale;
-        } else if (t <= 0.5) {
-          const u = t * 2;
+        } else if (s <= sMid) {
+          const u = s / sMid;
           terrestrialArcCenterlineEcef[outBase + 0] = sx0 + (mx - sx0) * u;
           terrestrialArcCenterlineEcef[outBase + 1] = sy0 + (my - sy0) * u;
           terrestrialArcCenterlineEcef[outBase + 2] = sz0 + (mz - sz0) * u;
         } else {
-          const u = (t - 0.5) * 2;
+          const u = (s - sMid) / Math.max(1, pointsPerCurve - 1 - sMid);
           terrestrialArcCenterlineEcef[outBase + 0] = mx + (ex0 - mx) * u;
           terrestrialArcCenterlineEcef[outBase + 1] = my + (ey0 - my) * u;
           terrestrialArcCenterlineEcef[outBase + 2] = mz + (ez0 - mz) * u;

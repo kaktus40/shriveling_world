@@ -81,6 +81,7 @@ const pngIncludeOverlays = ref(true);
 const pngIncludeAttribution = ref(true);
 const presetStatus = ref("");
 const variantBenchmarkSummary = ref("");
+const junctionBenchmarkSummary = ref("");
 const variantGroups = computed(() => {
   void datasetVersion.value;
   return viewportRuntime?.getVariantGroups() ?? [];
@@ -95,6 +96,17 @@ async function onBenchmarkVariants(): Promise<void> {
     return;
   }
   variantBenchmarkSummary.value = `O7: ${res.o7Ms.toFixed(1)} ms · Exhaustive: ${res.exhaustiveMs.toFixed(1)} ms · Max Δ: ${res.maxDiffMeters.toFixed(2)} m`;
+}
+
+async function onBenchmarkJunctionVariants(): Promise<void> {
+  if (!viewportRuntime || !loadedSummary.value) return;
+  junctionBenchmarkSummary.value = "Running Piste A vs B benchmark…";
+  const res = await viewportRuntime.benchmarkFlatJunctionVariants(ui.controls);
+  if (!res) {
+    junctionBenchmarkSummary.value = "";
+    return;
+  }
+  junctionBenchmarkSummary.value = `Piste A: ${res.pisteAMs.toFixed(1)} ms (${res.pisteATriangles} tris) · Piste B: ${res.pisteBMs.toFixed(1)} ms (${res.pisteBTriangles} tris)`;
 }
 const tsdocUrl = `${import.meta.env.BASE_URL ?? "/"}docs/index.html`;
 
@@ -772,7 +784,12 @@ onUnmounted(() => {
   <div class="sw-shell">
     <!-- Full-width top time bar -->
     <header class="sw-topbar" aria-label="Time & Status">
-      <h1 class="sw-brand">Shriveling World</h1>
+      <h1
+        class="sw-brand"
+        title="A Geographical Time-Space (GTS) model where all arcs length and shortest path length along surface between nearby cities are proportional to travel times"
+      >
+        Shriveling World
+      </h1>
       <div class="sw-timebar">
         <button
           type="button"
@@ -1204,6 +1221,13 @@ onUnmounted(() => {
                 v-for="opt in vg.options"
                 :key="opt.id"
                 class="sw-export-check"
+                :title="
+                  opt.id === 'time-space-anamorphosis'
+                    ? 'Multi Dimensional Scaling MDS. In Geographical Time-Space (GTS) all arcs length and shortest path length along surface between nearby cities are proportional to travel times'
+                    : opt.id === 'time-space-anamorphosis-azimuthal'
+                      ? 'Anamorphosis will start from selected city, preserving GTS properties (all arcs length and shortest path length along surface between nearby cities are proportional to travel times)'
+                      : undefined
+                "
               >
                 <input
                   type="radio"
@@ -1240,6 +1264,21 @@ onUnmounted(() => {
               data-testid="variant-benchmark-summary"
             >
               {{ variantBenchmarkSummary }}
+            </p>
+            <button
+              type="button"
+              data-testid="compare-junction-btn"
+              :disabled="!loadedSummary"
+              @click="onBenchmarkJunctionVariants"
+            >
+              Compare Piste A vs Piste B
+            </button>
+            <p
+              v-if="junctionBenchmarkSummary"
+              class="sw-hint"
+              data-testid="junction-benchmark-summary"
+            >
+              {{ junctionBenchmarkSummary }}
             </p>
           </div>
           <label class="sw-export-check">
@@ -1915,432 +1954,5 @@ onUnmounted(() => {
   </div>
 </template>
 
-<style>
-html,
-body,
-#app {
-  margin: 0;
-  padding: 0;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  background: #0f172a;
-}
-.sw-diagnostics-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  margin-bottom: 0.35rem;
-}
-.sw-diagnostics-head h3 {
-  margin: 0;
-  font-size: 0.85rem;
-}
-.sw-modes-panel {
-  border-top: 1px solid #1e293b;
-  padding-top: 0.5rem;
-  margin-top: 0.25rem;
-}
-.sw-modes-panel h3 {
-  margin: 0 0 0.25rem;
-  font-size: 0.85rem;
-  color: #94a3b8;
-}
-.sw-modes-globals {
-  margin: 0 0 0.4rem;
-  font-size: 0.78rem;
-  color: #cbd5e1;
-}
-.sw-modes-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-}
-.sw-modes-list li {
-  display: grid;
-  grid-template-columns: 1fr auto auto;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: 0.78rem;
-}
-.sw-modes-list li.is-inactive {
-  opacity: 0.55;
-}
-.sw-mode-color {
-  width: 24px;
-  height: 20px;
-  padding: 0;
-  border: 1px solid #334155;
-  background: transparent;
-  cursor: pointer;
-}
-</style>
-
-<style scoped>
-.sw-shell {
-  position: relative;
-  width: 100vw;
-  height: 100vh;
-  overflow: hidden;
-  margin: 0;
-  font-family: system-ui, -apple-system, sans-serif;
-  background: #0f172a;
-  color: #e2e8f0;
-}
-.sw-topbar {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 44px;
-  z-index: 20;
-  padding: 0 0.75rem;
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  background: rgba(15, 23, 42, 0.9);
-  backdrop-filter: blur(8px);
-  border-bottom: 1px solid #1e293b;
-}
-.sw-brand {
-  font-size: 0.95rem;
-  margin: 0;
-  white-space: nowrap;
-}
-.sw-timebar {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-.sw-year-slider {
-  flex: 1;
-}
-.sw-year-bound {
-  font-size: 0.75rem;
-  color: #94a3b8;
-}
-.sw-year-current {
-  font-size: 0.85rem;
-  font-weight: 700;
-  padding: 0.15rem 0.5rem;
-  border-radius: 4px;
-  background: #1e293b;
-  color: #38bdf8;
-}
-.sw-year-play-btn {
-  padding: 0.15rem 0.45rem;
-  border-radius: 4px;
-  border: 1px solid #334155;
-  background: #1e293b;
-  color: #e2e8f0;
-  cursor: pointer;
-  font-size: 0.8rem;
-  line-height: 1.2;
-}
-.sw-year-play-btn:hover:not(:disabled) {
-  background: #334155;
-}
-.sw-year-play-btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-.sw-year-speed-select {
-  padding: 0.12rem 0.3rem;
-  border-radius: 4px;
-  border: 1px solid #334155;
-  background: #1e293b;
-  color: #e2e8f0;
-  font-size: 0.75rem;
-}
-.sw-left-dock {
-  position: absolute;
-  top: 52px;
-  left: 0.75rem;
-  bottom: 0.75rem;
-  z-index: 20;
-  display: flex;
-  align-items: flex-start;
-  gap: 0.5rem;
-  pointer-events: none;
-}
-.sw-tab-rail {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  pointer-events: auto;
-}
-.sw-tab-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0;
-  width: 42px;
-  height: 40px;
-  padding: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  background: rgba(15, 23, 42, 0.9);
-  color: #cbd5e1;
-  border: 1px solid #1e293b;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: width 160ms ease, border-color 160ms ease, background 160ms ease, padding 160ms ease;
-}
-.sw-tab-btn:hover,
-.sw-tab-btn:focus-visible {
-  justify-content: flex-start;
-  gap: 0.55rem;
-  padding: 0 0.65rem;
-  width: 158px;
-  border-color: #38bdf8;
-  color: #f8fafc;
-}
-.sw-tab-btn.is-active {
-  border-color: #38bdf8;
-  background: rgba(30, 41, 59, 0.96);
-  color: #38bdf8;
-}
-.sw-tab-icon {
-  font-size: 1rem;
-  flex-shrink: 0;
-}
-.sw-tab-label {
-  font-size: 0.82rem;
-  font-weight: 600;
-  opacity: 0;
-  max-width: 0;
-  overflow: hidden;
-  transition: opacity 120ms ease, max-width 160ms ease;
-}
-.sw-tab-btn:hover .sw-tab-label,
-.sw-tab-btn:focus-visible .sw-tab-label {
-  opacity: 1;
-  max-width: 120px;
-}
-.sw-drawer {
-  pointer-events: auto;
-  width: 300px;
-  max-height: 100%;
-  overflow-y: auto;
-  padding: 0.75rem;
-  background: rgba(15, 23, 42, 0.9);
-  backdrop-filter: blur(8px);
-  border: 1px solid #1e293b;
-  border-radius: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-.sw-projbar {
-  position: absolute;
-  top: 52px;
-  right: 0.75rem;
-  bottom: 0.75rem;
-  z-index: 20;
-  width: 132px;
-  padding: 0.4rem 0.25rem;
-  background: transparent;
-  border: none;
-  pointer-events: none;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
-.sw-projbar select {
-  pointer-events: auto;
-  font-size: 0.78rem;
-  width: 100%;
-  background: rgba(15, 23, 42, 0.88);
-  color: #f8fafc;
-  border: 1px solid #334155;
-  border-radius: 6px;
-  padding: 0.25rem 0.35rem;
-}
-.sw-proj-track {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.35rem;
-  min-height: 0;
-}
-.sw-proj-pct {
-  font-size: 0.75rem;
-  color: #0f172a;
-  background: rgba(226, 232, 240, 0.85);
-  border: 1px solid #94a3b8;
-  border-radius: 4px;
-  padding: 0.1rem 0.4rem;
-  font-weight: 700;
-}
-.sw-proj-slider {
-  pointer-events: auto;
-  writing-mode: vertical-lr;
-  direction: ltr;
-  flex: 1;
-  margin: 0;
-  width: 14px;
-  cursor: ns-resize;
-  accent-color: #0284c7;
-  background: rgba(15, 23, 42, 0.72);
-  border: 1px solid #334155;
-  border-radius: 999px;
-  padding: 2px;
-}
-.sw-header-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-.sw-doc-link {
-  font-size: 0.75rem;
-  color: #38bdf8;
-  text-decoration: none;
-}
-.sw-doc-link:hover {
-  text-decoration: underline;
-}
-.sw-header h1 {
-  font-size: 1.1rem;
-  margin: 0;
-}
-.sw-phase {
-  font-size: 0.75rem;
-  padding: 0.2rem 0.5rem;
-  border-radius: 999px;
-  background: #1e293b;
-}
-.sw-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  padding: 0.75rem;
-  border: 1px solid #1e293b;
-  border-radius: 6px;
-}
-.sw-panel h2 {
-  font-size: 0.9rem;
-  margin: 0;
-  color: #94a3b8;
-}
-.sw-panel label {
-  display: flex;
-  flex-direction: column;
-  font-size: 0.85rem;
-  gap: 0.25rem;
-}
-.sw-summary {
-  font-size: 0.8rem;
-  color: #94a3b8;
-  margin: 0;
-}
-.sw-results {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-.sw-results button {
-  width: 100%;
-  text-align: left;
-  font-size: 0.8rem;
-}
-.sw-focus-row {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-.sw-layers {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-.sw-layers label {
-  flex-direction: row;
-  align-items: center;
-}
-.sw-viewport-wrap {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-.sw-viewport {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-.sw-tooltip {
-  position: absolute;
-  top: 56px;
-  right: 152px;
-  z-index: 15;
-  background: rgba(15, 23, 42, 0.9);
-  padding: 0.4rem 0.75rem;
-  border-radius: 4px;
-  border: 1px solid #334155;
-  pointer-events: none;
-}
-.sw-diagnostics-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  margin-bottom: 0.35rem;
-}
-.sw-diagnostics-head h3 {
-  margin: 0;
-  font-size: 0.85rem;
-}
-.sw-modes-panel {
-  border-top: 1px solid #1e293b;
-  padding-top: 0.5rem;
-  margin-top: 0.25rem;
-}
-.sw-modes-panel h3 {
-  margin: 0 0 0.25rem;
-  font-size: 0.85rem;
-  color: #94a3b8;
-}
-.sw-modes-globals {
-  margin: 0 0 0.4rem;
-  font-size: 0.78rem;
-  color: #cbd5e1;
-}
-.sw-modes-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-}
-.sw-modes-list li {
-  display: grid;
-  grid-template-columns: 1fr auto auto;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: 0.78rem;
-}
-.sw-modes-list li.is-inactive {
-  opacity: 0.55;
-}
-.sw-mode-color {
-  width: 24px;
-  height: 20px;
-  padding: 0;
-  border: 1px solid #334155;
-  background: transparent;
-  cursor: pointer;
-}
-</style>
+<style src="./ui/app-shell-global.css"></style>
+<style scoped src="./ui/app-shell.css"></style>

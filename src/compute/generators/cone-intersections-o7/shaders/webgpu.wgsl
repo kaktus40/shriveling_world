@@ -51,7 +51,9 @@ fn main(@builtin(global_invocation_id) gid : vec3<u32>) {
   let neighborLimit = arrayLength(&knn_selected_by_sector) / max(1u, cityCount);
 
   let o = city_matrices[c][3].xyz;
-  let d = normalize(raw_cone_rim_ecef[rayIdx].xyz - o);
+  let rimSelf = raw_cone_rim_ecef[rayIdx];
+  let d = normalize(rimSelf.xyz - o);
+  let selfAlpha = rimSelf.w;
   var bestT : f32 = INF_F32;
 
   for (var k : u32 = 0u; k < neighborLimit; k = k + 1u) {
@@ -109,7 +111,12 @@ fn main(@builtin(global_invocation_id) gid : vec3<u32>) {
 
     for (var step : i32 = 0; step < span; step = step + 1) {
       let f = u32((startF + step) % i32(n));
-      let v1 = raw_cone_rim_ecef[nbU * n + f].xyz;
+      let rim1 = raw_cone_rim_ecef[nbU * n + f];
+      let nbAlpha = rim1.w;
+      if (selfAlpha + 1e-4 < nbAlpha || (nbAlpha <= 1e-4 && selfAlpha > 1e-4)) {
+        continue;
+      }
+      let v1 = rim1.xyz;
       let v2 = raw_cone_rim_ecef[nbU * n + ((f + 1u) % n)].xyz;
       let t = moller_trumbore(o, d, v0, v1, v2);
       if (t < bestT) { bestT = t; }

@@ -4,6 +4,12 @@
  */
 
 import { describe, expect, it, vi } from "vitest";
+import mdsManifest from "../../src/compute/generators/time-space-anamorphosis/manifest.json" with {
+  type: "json",
+};
+import azimuthalManifest from "../../src/compute/generators/time-space-anamorphosis-azimuthal/manifest.json" with {
+  type: "json",
+};
 import {
   createUiShellStore,
   formatValidationReportTxt,
@@ -344,6 +350,17 @@ describe("REQ-UI-004 extended controls", () => {
     });
     expect(store.state.controls.activeVariants.anamorphosis).toBe(
       "time-space-anamorphosis-azimuthal",
+    );
+    expect(mdsManifest.variantGroup.label).toBe("Global MDS (GTS preserving)");
+    expect(azimuthalManifest.variantGroup.label).toBe("City-Centered GTS");
+    store.updateControls({
+      activeVariants: {
+        ...store.state.controls.activeVariants,
+        "cone-flat-junction": "cone-flat-junction-dual-ring",
+      },
+    });
+    expect(store.state.controls.activeVariants["cone-flat-junction"]).toBe(
+      "cone-flat-junction-dual-ring",
     );
   });
 });

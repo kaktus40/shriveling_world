@@ -13,22 +13,24 @@ import type { Scene as BabylonScene } from "@babylonjs/core/scene.js";
 import type * as THREE from "three";
 import type { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { computeBorderRaycastTpays } from "../compute/generators/border-raycast-tpays/generator.js";
+import flatJunctionManifest from "../compute/generators/cone-flat-junction/manifest.json" with {
+  type: "json",
+};
+import flatJunctionDualRingManifest from "../compute/generators/cone-flat-junction-dual-ring/manifest.json" with {
+  type: "json",
+};
 import { computeConeGeometry } from "../compute/generators/cone-geometry/generator.js";
 import { computeConeIntersectionsExhaustive } from "../compute/generators/cone-intersections-exhaustive/generator.js";
 import exhaustiveManifest from "../compute/generators/cone-intersections-exhaustive/manifest.json" with {
   type: "json",
 };
-import { computeConeIntersectionsO7 } from "../compute/generators/cone-intersections-o7/generator.js";
 import o7Manifest from "../compute/generators/cone-intersections-o7/manifest.json" with {
   type: "json",
 };
 import { computeConeLengthAndKnnBase } from "../compute/generators/cone-length-knn-base/generator.js";
 import { computeConeSeamStitch } from "../compute/generators/cone-seam-stitch/generator.js";
 import { buildConeTopology } from "../compute/generators/cone-topology/generator.js";
-import {
-  computeCountryExtrusion,
-  packTopologyVerticesToLonLat,
-} from "../compute/generators/country-extrusion/generator.js";
+import { computeCountryExtrusion } from "../compute/generators/country-extrusion/generator.js";
 import { computeCurveBaseControls } from "../compute/generators/curve-base-controls/generator.js";
 import { computeCurveGeometry } from "../compute/generators/curve-geometry/generator.js";
 import { computeCurveHeightPrecompute } from "../compute/generators/curve-height-precompute/generator.js";
@@ -69,143 +71,53 @@ import {
 } from "../geometry/projections.js";
 import {
   buildContourNVectors,
-  type CountryMeshTopology,
   computeCityContourIndexes,
   tessellateContours,
 } from "../geometry/spherical.js";
 import { ecefToSceneCoords, type SceneAdapter } from "../scene/adapter.js";
 import type { CameraSnapshot } from "./article-preset.js";
-import {
-  type CrossSection2DResult,
-  computeCrossSection2D,
-} from "./cross-section.js";
+import type { CrossSection2DResult } from "./cross-section.js";
 import { exportSceneToGlb } from "./glb-exporter.js";
+import { createGpuFlatJunctionRunner } from "./gpu-flat-junction-runner.js";
 import { createGpuO7Runner } from "./gpu-o7-runner.js";
 import { exportSceneToZip } from "./obj-exporter.js";
-import {
-  type CameraMode,
-  type ConeShapeMode,
-  getDefaultModeColor,
-  type ModeCurveShape,
-  type ProjectionKind,
-  type UiControlsState,
+import type {
+  CameraMode,
+  ConeShapeMode,
+  ModeCurveShape,
+  ProjectionKind,
+  UiControlsState,
 } from "./shell-state.js";
-
-function maskKnnForKMax(
-  knnSelectedBySector: Int32Array,
-  cityCount: number,
-  neighborLimit: number,
-  kMax: number,
-  scratch?: Int32Array | null,
-): { knn: Int32Array; scratch: Int32Array | null } {
-  if (kMax >= neighborLimit) {
-    return { knn: knnSelectedBySector, scratch: scratch ?? null };
-  }
-  const out =
-    scratch && scratch.length === knnSelectedBySector.length
-      ? scratch
-      : new Int32Array(knnSelectedBySector.length);
-  out.set(knnSelectedBySector);
-  for (let c = 0; c < cityCount; c += 1) {
-    const base = c * neighborLimit;
-    for (let k = kMax; k < neighborLimit; k += 1) {
-      out[base + k] = -1;
-    }
-  }
-  return { knn: out, scratch: out };
-}
-
-interface ExtrudedCountryCache {
-  readonly vertexCount: number;
-  readonly countryInputVertices: Float32Array;
-  readonly indices: Uint32Array;
-  readonly uvs: Float32Array;
-}
-
-function buildExtrudedCountryMesh(
-  topo: CountryMeshTopology,
-): ExtrudedCountryCache {
-  const vCount = topo.vertexCount;
-  const baseLonLat = packTopologyVerticesToLonLat(topo.vertices);
-  const countryInputVertices = new Float32Array(vCount * 2 * 4);
-  for (let i = 0; i < vCount; i += 1) {
-    const b = i * 4;
-    const lon = baseLonLat[b + 0];
-    const lat = baseLonLat[b + 1];
-    // Top surface (h = 0, isExtruded = 0)
-    countryInputVertices[b + 0] = lon;
-    countryInputVertices[b + 1] = lat;
-    countryInputVertices[b + 2] = 0;
-    countryInputVertices[b + 3] = 0;
-    // Bottom surface (extrudes inward toward center, isExtruded = 1)
-    const b2 = (vCount + i) * 4;
-    countryInputVertices[b2 + 0] = lon;
-    countryInputVertices[b2 + 1] = lat;
-    countryInputVertices[b2 + 2] = 0;
-    countryInputVertices[b2 + 3] = 1;
-  }
-
-  const uvs = new Float32Array(vCount * 2 * 2);
-  uvs.set(topo.uvs, 0);
-  uvs.set(topo.uvs, vCount * 2);
-
-  // Collect boundary edges (edges belonging to a single triangle) for lateral walls
-  const edgeCounts = new Map<number, { count: number; a: number; b: number }>();
-  const addEdge = (a: number, b: number) => {
-    const lo = a < b ? a : b;
-    const hi = a < b ? b : a;
-    const key = lo * vCount + hi;
-    const entry = edgeCounts.get(key);
-    if (entry) {
-      entry.count += 1;
-    } else {
-      edgeCounts.set(key, { count: 1, a, b });
-    }
-  };
-  for (let t = 0; t < topo.indices.length; t += 3) {
-    const i0 = topo.indices[t];
-    const i1 = topo.indices[t + 1];
-    const i2 = topo.indices[t + 2];
-    addEdge(i0, i1);
-    addEdge(i1, i2);
-    addEdge(i2, i0);
-  }
-
-  const wallEdges: [number, number][] = [];
-  for (const entry of edgeCounts.values()) {
-    if (entry.count === 1) {
-      wallEdges.push([entry.a, entry.b]);
-    }
-  }
-
-  const triIndicesCount = topo.indices.length;
-  const indices = new Uint32Array(triIndicesCount * 2 + wallEdges.length * 6);
-  indices.set(topo.indices, 0);
-  for (let t = 0; t < triIndicesCount; t += 3) {
-    indices[triIndicesCount + t + 0] = topo.indices[t + 0] + vCount;
-    indices[triIndicesCount + t + 1] = topo.indices[t + 2] + vCount;
-    indices[triIndicesCount + t + 2] = topo.indices[t + 1] + vCount;
-  }
-  let writeIdx = triIndicesCount * 2;
-  for (let w = 0; w < wallEdges.length; w += 1) {
-    const [a, b] = wallEdges[w];
-    const aBot = a + vCount;
-    const bBot = b + vCount;
-    indices[writeIdx++] = a;
-    indices[writeIdx++] = b;
-    indices[writeIdx++] = aBot;
-    indices[writeIdx++] = b;
-    indices[writeIdx++] = bBot;
-    indices[writeIdx++] = aBot;
-  }
-
-  return {
-    vertexCount: vCount * 2,
-    countryInputVertices,
-    indices,
-    uvs,
-  };
-}
+import {
+  type ConeVariantBenchmarkResult,
+  type FlatJunctionBenchmarkResult,
+  runConeVariantBenchmark,
+  runFlatJunctionBenchmark,
+} from "./viewport-benchmarks.js";
+import {
+  appendEndpointSpheres,
+  buildExtrudedCountryMesh,
+  createPackerScratch,
+  type ExtrudedCountryCache,
+  filterAerialCurves,
+  maskKnnForKMax,
+  packConeColors,
+  packStitchedConeColors,
+  packTerrestrialArcColors,
+  packTubeFromCenterlines,
+  packUnprojectedCones,
+  packUnprojectedConeUvs,
+  packUnprojectedCountries,
+  packUnprojectedCurves,
+  resolveModeCurveShape,
+} from "./viewport-geometry-packers.js";
+import {
+  computeViewportCrossSection,
+  computeYearAngleMetrics,
+  drawLabelsOverlayToCanvas,
+  type YearAngleMetrics,
+  type YearAngleModeSpeed,
+} from "./viewport-queries.js";
 
 interface PreparedGpuSceneCache {
   readonly prepared: PreparedDataset;
@@ -234,23 +146,7 @@ export interface ViewportDatasetMetrics {
   readonly coneLengthRatio: number;
 }
 
-export interface YearAngleModeSpeed {
-  readonly code: number;
-  readonly name: string;
-  readonly terrestrial: boolean;
-  readonly isRoad: boolean;
-  readonly active: boolean;
-  readonly speedKph: number | null;
-  readonly alphaDeg: number | null;
-}
-
-export interface YearAngleMetrics {
-  readonly year: number;
-  readonly roadAlphaRadians: number;
-  readonly vMaxKph: number;
-  readonly vRoadKph: number;
-  readonly modeSpeeds: readonly YearAngleModeSpeed[];
-}
+export type { YearAngleMetrics, YearAngleModeSpeed };
 
 /** Interactive 3D viewport controller bound to a `<canvas>`. */
 export interface ViewportRuntime {
@@ -290,11 +186,12 @@ export interface ViewportRuntime {
     modeColors?: Readonly<Record<number, string>>,
   ): CrossSection2DResult | null;
   getVariantGroups(): readonly VariantGroupState[];
-  benchmarkConeVariants(controls: UiControlsState): Promise<{
-    o7Ms: number;
-    exhaustiveMs: number;
-    maxDiffMeters: number;
-  } | null>;
+  benchmarkConeVariants(
+    controls: UiControlsState,
+  ): Promise<ConeVariantBenchmarkResult | null>;
+  benchmarkFlatJunctionVariants(
+    controls: UiControlsState,
+  ): Promise<FlatJunctionBenchmarkResult | null>;
   renderControls(controls: UiControlsState): void;
   focusCity(cityCode: number): void;
   exportModelObj(options?: { includeCountries?: boolean }): Uint8Array | null;
@@ -314,6 +211,7 @@ export function createViewportRuntime(
   let activeKind: SceneRendererKind = initialRenderer;
   let activeProfile: ComputeProfile = initialProfile;
   const gpuO7 = createGpuO7Runner();
+  const gpuFlatJunction = createGpuFlatJunctionRunner();
   let threeRenderer: THREE.WebGLRenderer | null = null;
   let threeScene: THREE.Scene | null = null;
   let threePerspectiveCamera: THREE.PerspectiveCamera | null = null;
@@ -344,13 +242,12 @@ export function createViewportRuntime(
   // Incremental stage caches for fluid year & projection-blend sliders
   let cachedKnnSectorCount = -1;
   let cachedKnnSelected: Int32Array | null = null;
-  let reusableKnnMasked: Int32Array | null = null;
+  const packerScratch = createPackerScratch();
   let cachedConeFacetCount = -1;
   let cachedConeTopo: ReturnType<typeof buildConeTopology> | null = null;
 
   let cachedCountryExtrusion = Number.NaN;
   let cachedCountryExtrudedLonLat: Float32Array | null = null;
-  let reusableCountryUnprojected: Float32Array | null = null;
 
   let cachedConesKey = "";
   let cachedConesEcef: {
@@ -362,9 +259,6 @@ export function createViewportRuntime(
     stitchedModeIndexByVertex?: Uint8Array;
     stitchedIndexBuffer?: Uint32Array;
   } | null = null;
-  let reusableConeUnprojected: Float32Array | null = null;
-  let reusableConeUvs: Float32Array | null = null;
-  let reusableConeColors: Float32Array | null = null;
 
   let cachedCurvesKey = "";
   let cachedCurvesEcef: {
@@ -374,7 +268,6 @@ export function createViewportRuntime(
     curveIndexBuffer: Uint32Array;
     curveModeDenseIndexes: Uint32Array;
   } | null = null;
-  let reusableCurveUnprojected: Float32Array | null = null;
   let reusableCurveColors: Float32Array | null = null;
 
   let lastProjectionKey = "";
@@ -519,116 +412,37 @@ export function createViewportRuntime(
       labelCanvas.width = width;
       labelCanvas.height = height;
     }
-    ctx.clearRect(0, 0, width, height);
-
-    const projection = {
-      start: lastControls.projectionStart,
-      end: lastControls.projectionEnd,
-      percent: lastControls.projectionPercent,
-    };
-    const { cityCount, prepared } = cache;
-
-    if (lastControls.visibility.labels) {
-      const maxLabels = 90;
-      const step = Math.max(1, Math.floor(cityCount / maxLabels));
-      const placed: [number, number][] = [];
-
-      ctx.font = "11px system-ui, sans-serif";
-      ctx.textBaseline = "middle";
-      ctx.fillStyle = "#1e293b";
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.88)";
-      ctx.lineWidth = 3;
-
-      for (let c = 0; c < cityCount; c += step) {
-        const pt = projectCityToScreen(c, width, height, projection);
-        if (!pt) continue;
-        const { x: screenX, y: screenY } = pt;
-        if (
-          screenX < 10 ||
-          screenX > width - 40 ||
-          screenY < 10 ||
-          screenY > height - 10
-        ) {
-          continue;
-        }
-        let overlaps = false;
-        for (let p = 0; p < placed.length; p += 1) {
-          if (
-            Math.abs(placed[p][0] - screenX) < 56 &&
-            Math.abs(placed[p][1] - screenY) < 16
-          ) {
-            overlaps = true;
-            break;
-          }
-        }
-        if (overlaps) continue;
-        placed.push([screenX, screenY]);
-
-        const name = prepared.cityNames[c] ?? `#${prepared.cityCodes[c]}`;
-        ctx.strokeText(name, screenX + 6, screenY);
-        ctx.fillText(name, screenX + 6, screenY);
-      }
-    }
-
-    if (hasCrossPins) {
-      const ptA =
-        crossSectionCityA !== null
-          ? projectCityToScreen(crossSectionCityA, width, height, projection)
-          : null;
-      const ptB =
-        crossSectionCityB !== null
-          ? projectCityToScreen(crossSectionCityB, width, height, projection)
-          : null;
-      if (ptA && ptB) {
-        ctx.save();
-        ctx.strokeStyle = "#f59e0b";
-        ctx.lineWidth = 2;
-        ctx.setLineDash([5, 4]);
-        ctx.beginPath();
-        ctx.moveTo(ptA.x, ptA.y);
-        ctx.lineTo(ptB.x, ptB.y);
-        ctx.stroke();
-        ctx.restore();
-      }
-      const drawPin = (
-        pt: { x: number; y: number } | null,
-        tag: string,
-        color: string,
-      ) => {
-        if (!pt) return;
-        ctx.save();
-        ctx.strokeStyle = color;
-        ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.arc(pt.x, pt.y, 8, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = "#ffffff";
-        ctx.font = "bold 10px system-ui, sans-serif";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(tag, pt.x, pt.y + 0.5);
-        ctx.restore();
-      };
-      drawPin(ptA, "A", "#f59e0b");
-      drawPin(ptB, "B", "#38bdf8");
-    }
+    drawLabelsOverlayToCanvas({
+      ctx,
+      width,
+      height,
+      cityCount: cache.cityCount,
+      prepared: cache.prepared,
+      showLabels: lastControls.visibility.labels,
+      crossSectionCityA,
+      crossSectionCityB,
+      projection: {
+        start: lastControls.projectionStart,
+        end: lastControls.projectionEnd,
+        percent: lastControls.projectionPercent,
+      },
+      projectCityToScreen,
+    });
   }
 
   function invalidateStageCaches(): void {
     cachedKnnSectorCount = -1;
     cachedKnnSelected = null;
-    reusableKnnMasked = null;
+    packerScratch.knnMasked = null;
     cachedCountryExtrusion = Number.NaN;
     cachedCountryExtrudedLonLat = null;
-    reusableCountryUnprojected = null;
+    packerScratch.countryUnprojected = null;
     cachedConesKey = "";
     cachedConesEcef = null;
-    reusableConeUnprojected = null;
+    packerScratch.coneUnprojected = null;
     cachedCurvesKey = "";
     cachedCurvesEcef = null;
-    reusableCurveUnprojected = null;
+    packerScratch.curveUnprojected = null;
     lastProjectionKey = "";
     lastVisibilityKey = "";
     cachedCountriesProjected = null;
@@ -1055,109 +869,6 @@ export function createViewportRuntime(
     }
   }
 
-  function packUnprojectedCountries(
-    vertexCount: number,
-    countryExtrudedLonLat: Float32Array,
-  ): Float32Array {
-    const needed = vertexCount * 3;
-    if (
-      !reusableCountryUnprojected ||
-      reusableCountryUnprojected.length !== needed
-    ) {
-      reusableCountryUnprojected = new Float32Array(needed);
-    }
-    const out = reusableCountryUnprojected;
-    for (let i = 0; i < vertexCount; i += 1) {
-      out[i * 3 + 0] = countryExtrudedLonLat[i * 4 + 0];
-      out[i * 3 + 1] = countryExtrudedLonLat[i * 4 + 1];
-      out[i * 3 + 2] = countryExtrudedLonLat[i * 4 + 2];
-    }
-    return out;
-  }
-
-  function packUnprojectedCones(
-    cityCount: number,
-    facetCount: number,
-    cityNedToEcef: Float64Array,
-    coneFinalEcef: Float32Array,
-  ): Float32Array {
-    const vertsPerCity = facetCount + 1;
-    const needed = cityCount * vertsPerCity * 3;
-    if (!reusableConeUnprojected || reusableConeUnprojected.length !== needed) {
-      reusableConeUnprojected = new Float32Array(needed);
-    }
-    const out = reusableConeUnprojected;
-    for (let c = 0; c < cityCount; c += 1) {
-      const baseV = c * vertsPerCity;
-      out[baseV * 3 + 0] = cityNedToEcef[c * 16 + 12];
-      out[baseV * 3 + 1] = cityNedToEcef[c * 16 + 13];
-      out[baseV * 3 + 2] = cityNedToEcef[c * 16 + 14];
-      for (let a = 0; a < facetCount; a += 1) {
-        const src = (c * facetCount + a) * 4;
-        const dst = (baseV + 1 + a) * 3;
-        out[dst + 0] = coneFinalEcef[src + 0];
-        out[dst + 1] = coneFinalEcef[src + 1];
-        out[dst + 2] = coneFinalEcef[src + 2];
-      }
-    }
-    return out;
-  }
-
-  function packUnprojectedConeUvs(
-    cityCount: number,
-    facetCount: number,
-    cityNedToEcef: Float64Array,
-    coneUvs: Float32Array,
-  ): Float32Array {
-    const vertsPerCity = facetCount + 1;
-    const needed = cityCount * vertsPerCity * 2;
-    if (!reusableConeUvs || reusableConeUvs.length !== needed) {
-      reusableConeUvs = new Float32Array(needed);
-    }
-    const out = reusableConeUvs;
-    const twoPi = Math.PI * 2;
-    for (let c = 0; c < cityCount; c += 1) {
-      const baseV = c * vertsPerCity;
-      const sx = cityNedToEcef[c * 16 + 12];
-      const sy = cityNedToEcef[c * 16 + 13];
-      const sz = cityNedToEcef[c * 16 + 14];
-      const sLen = Math.hypot(sx, sy, sz) || 1;
-      const lon = Math.atan2(sy, sx);
-      const lat = Math.asin(Math.max(-1, Math.min(1, sz / sLen)));
-      out[baseV * 2 + 0] = 0.5 + lon / twoPi;
-      out[baseV * 2 + 1] = 0.5 - lat / Math.PI;
-      for (let a = 0; a < facetCount; a += 1) {
-        const src = (c * facetCount + a) * 2;
-        const dst = (baseV + 1 + a) * 2;
-        out[dst + 0] = coneUvs[src + 0];
-        out[dst + 1] = coneUvs[src + 1];
-      }
-    }
-    return out;
-  }
-
-  function hexToRgb(hex: string): [number, number, number] {
-    const clean = hex.replace("#", "");
-    const num = Number.parseInt(clean, 16);
-    if (!Number.isFinite(num)) return [0.92, 0.87, 0.87];
-    return [
-      ((num >> 16) & 0xff) / 255,
-      ((num >> 8) & 0xff) / 255,
-      (num & 0xff) / 255,
-    ];
-  }
-
-  function resolveModeCurveShape(
-    prepared: PreparedDataset,
-    modeDenseIndex: number,
-    controls: UiControlsState,
-  ): "smooth" | "broken" | "ignore" {
-    const mIdx =
-      modeDenseIndex === 255 ? prepared.roadDenseIndex : modeDenseIndex;
-    const code = prepared.modeCodes[mIdx] ?? 7;
-    return controls.modeCurveShapes[code] ?? controls.curveShape;
-  }
-
   function ensureExcludedSpeedTable(
     modeCurveShapes?: Readonly<Record<number, ModeCurveShape>>,
   ): void {
@@ -1201,385 +912,6 @@ export function createViewportRuntime(
     });
     cachedConesKey = "";
     cachedCurvesKey = "";
-  }
-
-  function filterAerialCurves(
-    aerialCenterlines: Float32Array,
-    curveHeightByEdgeYear: Float32Array,
-    yearCount: number,
-    yearIndex: number,
-    maxCurves: number,
-    pointsPerCurve: number,
-    curveModeDenseIndexes: Uint32Array,
-    prepared: PreparedDataset,
-    controls: UiControlsState,
-  ): { count: number; centerlines: Float32Array; colors: Float32Array } {
-    const activeEdges: { ai: number; mIdx: number; broken: boolean }[] = [];
-    let ai = 0;
-    for (let e = 0; e < maxCurves; e += 1) {
-      const h = curveHeightByEdgeYear[e * yearCount + yearIndex];
-      if (h === undefined || h < 0) continue;
-      const mIdx = curveModeDenseIndexes[e] ?? 0;
-      const shape = resolveModeCurveShape(prepared, mIdx, controls);
-      if (shape !== "ignore") {
-        activeEdges.push({ ai, mIdx, broken: shape === "broken" });
-      }
-      ai += 1;
-    }
-    const count = activeEdges.length;
-    const centerlines = new Float32Array(count * pointsPerCurve * 4);
-    const colors = new Float32Array(count * pointsPerCurve * 3);
-    const midIdx = Math.floor((pointsPerCurve - 1) / 2);
-    const denom = Math.max(1, pointsPerCurve - 1);
-
-    for (let outI = 0; outI < count; outI += 1) {
-      const { ai: srcI, mIdx, broken } = activeEdges[outI];
-      const srcBase = srcI * pointsPerCurve;
-      const dstBase = outI * pointsPerCurve;
-      const rgb = resolveModeRgb(prepared, mIdx, controls);
-      if (broken && pointsPerCurve > 3) {
-        const ax = aerialCenterlines[srcBase * 4 + 0];
-        const ay = aerialCenterlines[srcBase * 4 + 1];
-        const az = aerialCenterlines[srcBase * 4 + 2];
-        const mx = aerialCenterlines[(srcBase + midIdx) * 4 + 0];
-        const my = aerialCenterlines[(srcBase + midIdx) * 4 + 1];
-        const mz = aerialCenterlines[(srcBase + midIdx) * 4 + 2];
-        const bx = aerialCenterlines[(srcBase + pointsPerCurve - 1) * 4 + 0];
-        const by = aerialCenterlines[(srcBase + pointsPerCurve - 1) * 4 + 1];
-        const bz = aerialCenterlines[(srcBase + pointsPerCurve - 1) * 4 + 2];
-        for (let s = 0; s < pointsPerCurve; s += 1) {
-          const t = s / denom;
-          const out4 = (dstBase + s) * 4;
-          if (t <= 0.5) {
-            const u = t * 2;
-            centerlines[out4 + 0] = ax + (mx - ax) * u;
-            centerlines[out4 + 1] = ay + (my - ay) * u;
-            centerlines[out4 + 2] = az + (mz - az) * u;
-          } else {
-            const u = (t - 0.5) * 2;
-            centerlines[out4 + 0] = mx + (bx - mx) * u;
-            centerlines[out4 + 1] = my + (by - my) * u;
-            centerlines[out4 + 2] = mz + (bz - mz) * u;
-          }
-          centerlines[out4 + 3] = 1;
-        }
-      } else {
-        centerlines.set(
-          aerialCenterlines.subarray(
-            srcBase * 4,
-            (srcBase + pointsPerCurve) * 4,
-          ),
-          dstBase * 4,
-        );
-      }
-      for (let s = 0; s < pointsPerCurve; s += 1) {
-        const out3 = (dstBase + s) * 3;
-        colors[out3 + 0] = rgb[0];
-        colors[out3 + 1] = rgb[1];
-        colors[out3 + 2] = rgb[2];
-      }
-    }
-    return { count, centerlines, colors };
-  }
-
-  function resolveModeRgb(
-    prepared: PreparedDataset,
-    modeDenseIndex: number,
-    controls: UiControlsState,
-  ): [number, number, number] {
-    const mIdx =
-      modeDenseIndex === 255 ? prepared.roadDenseIndex : modeDenseIndex;
-    const code = prepared.modeCodes[mIdx] ?? 7;
-    const terrestrial = prepared.modeTerrestrialFlags[mIdx] === 1;
-    const isRoad = mIdx === prepared.roadDenseIndex;
-    const hex =
-      controls.modeColors[code] ??
-      (isRoad
-        ? controls.coneColor
-        : getDefaultModeColor(code, terrestrial, isRoad));
-    return hexToRgb(hex);
-  }
-
-  function packStitchedConeColors(
-    modeIndexByVertex: Uint8Array,
-    prepared: PreparedDataset,
-    controls: UiControlsState,
-  ): Float32Array {
-    const vCount = modeIndexByVertex.length;
-    const out = new Float32Array(vCount * 3);
-    for (let v = 0; v < vCount; v += 1) {
-      const rgb = resolveModeRgb(
-        prepared,
-        modeIndexByVertex[v] ?? 255,
-        controls,
-      );
-      out[v * 3 + 0] = rgb[0];
-      out[v * 3 + 1] = rgb[1];
-      out[v * 3 + 2] = rgb[2];
-    }
-    return out;
-  }
-
-  function appendEndpointSpheres(
-    tubeVerts: Float32Array,
-    tubeColors: Float32Array,
-    tubeIndices: Uint32Array,
-    tubeIndexCount: number,
-    centerlines: Float32Array,
-    pointColors: Float32Array,
-    activeCount: number,
-    pointsPerCurve: number,
-    radialSegments: number,
-    radiusMeters: number,
-  ): {
-    vertices: Float32Array;
-    colors: Float32Array;
-    indices: Uint32Array;
-    drawIndexCount: number;
-  } {
-    if (activeCount === 0) {
-      return {
-        vertices: tubeVerts,
-        colors: tubeColors,
-        indices: tubeIndices,
-        drawIndexCount: tubeIndexCount,
-      };
-    }
-    const slices = Math.max(6, radialSegments);
-    const stacks = Math.max(4, Math.round(slices / 2));
-    const vertsPerSphere = (stacks + 1) * (slices + 1);
-    const trisPerSphere = stacks * slices * 2;
-
-    const seen = new Set<string>();
-    const endpoints: {
-      x: number;
-      y: number;
-      z: number;
-      r: number;
-      g: number;
-      b: number;
-    }[] = [];
-    for (let c = 0; c < activeCount; c += 1) {
-      const pStart = c * pointsPerCurve;
-      const pEnd = pStart + pointsPerCurve - 1;
-      for (const idx of [pStart, pEnd]) {
-        const x = centerlines[idx * 4 + 0];
-        const y = centerlines[idx * 4 + 1];
-        const z = centerlines[idx * 4 + 2];
-        const key = `${Math.round(x)}:${Math.round(y)}:${Math.round(z)}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        endpoints.push({
-          x,
-          y,
-          z,
-          r: pointColors[idx * 3 + 0],
-          g: pointColors[idx * 3 + 1],
-          b: pointColors[idx * 3 + 2],
-        });
-      }
-    }
-
-    const baseVertOffset = tubeVerts.length / 3;
-    const totalVerts = baseVertOffset + endpoints.length * vertsPerSphere;
-    const outVerts = new Float32Array(totalVerts * 3);
-    const outColors = new Float32Array(totalVerts * 3);
-    outVerts.set(tubeVerts, 0);
-    outColors.set(tubeColors, 0);
-
-    const sphereIndexCount = endpoints.length * trisPerSphere * 3;
-    const outIndices = new Uint32Array(tubeIndexCount + sphereIndexCount);
-    outIndices.set(tubeIndices.subarray(0, tubeIndexCount), 0);
-
-    let vCursor = baseVertOffset;
-    let iCursor = tubeIndexCount;
-    for (const ep of endpoints) {
-      const sphereBase = vCursor;
-      for (let st = 0; st <= stacks; st += 1) {
-        const phi = (st / stacks) * Math.PI;
-        const sinPhi = Math.sin(phi);
-        const cosPhi = Math.cos(phi);
-        for (let sl = 0; sl <= slices; sl += 1) {
-          const theta = (sl / slices) * Math.PI * 2;
-          const nx = sinPhi * Math.cos(theta);
-          const ny = cosPhi;
-          const nz = sinPhi * Math.sin(theta);
-          outVerts[vCursor * 3 + 0] = ep.x + nx * radiusMeters;
-          outVerts[vCursor * 3 + 1] = ep.y + ny * radiusMeters;
-          outVerts[vCursor * 3 + 2] = ep.z + nz * radiusMeters;
-          outColors[vCursor * 3 + 0] = ep.r;
-          outColors[vCursor * 3 + 1] = ep.g;
-          outColors[vCursor * 3 + 2] = ep.b;
-          vCursor += 1;
-        }
-      }
-      for (let st = 0; st < stacks; st += 1) {
-        for (let sl = 0; sl < slices; sl += 1) {
-          const a = sphereBase + st * (slices + 1) + sl;
-          const b = a + slices + 1;
-          outIndices[iCursor++] = a;
-          outIndices[iCursor++] = b;
-          outIndices[iCursor++] = a + 1;
-          outIndices[iCursor++] = b;
-          outIndices[iCursor++] = b + 1;
-          outIndices[iCursor++] = a + 1;
-        }
-      }
-    }
-
-    return {
-      vertices: outVerts,
-      colors: outColors,
-      indices: outIndices,
-      drawIndexCount: iCursor,
-    };
-  }
-
-  function packConeColors(
-    cityCount: number,
-    facetCount: number,
-    coneModeIndexByRay: Uint8Array,
-    prepared: PreparedDataset,
-    controls: UiControlsState,
-  ): Float32Array {
-    const vertsPerCity = facetCount + 1;
-    const needed = cityCount * vertsPerCity * 3;
-    if (!reusableConeColors || reusableConeColors.length !== needed) {
-      reusableConeColors = new Float32Array(needed);
-    }
-    const out = reusableConeColors;
-    const roadRgb = resolveModeRgb(prepared, prepared.roadDenseIndex, controls);
-    for (let c = 0; c < cityCount; c += 1) {
-      const baseV = c * vertsPerCity;
-      out[baseV * 3 + 0] = roadRgb[0];
-      out[baseV * 3 + 1] = roadRgb[1];
-      out[baseV * 3 + 2] = roadRgb[2];
-      for (let a = 0; a < facetCount; a += 1) {
-        const mIdx = coneModeIndexByRay[c * facetCount + a] ?? 255;
-        const rgb = resolveModeRgb(prepared, mIdx, controls);
-        const dst = (baseV + 1 + a) * 3;
-        out[dst + 0] = rgb[0];
-        out[dst + 1] = rgb[1];
-        out[dst + 2] = rgb[2];
-      }
-    }
-    return out;
-  }
-
-  function packTubeFromCenterlines(
-    centerlines: Float32Array,
-    pointColors: Float32Array,
-    activeCount: number,
-    pointsPerCurve: number,
-    radialSegments: number,
-    radiusMeters: number,
-  ): { vertices: Float32Array; colors: Float32Array } {
-    const rad = Math.max(3, radialSegments);
-    const outVerts = new Float32Array(activeCount * pointsPerCurve * rad * 3);
-    const outColors = new Float32Array(activeCount * pointsPerCurve * rad * 3);
-    for (let c = 0; c < activeCount; c += 1) {
-      const pBase = c * pointsPerCurve;
-      for (let s = 0; s < pointsPerCurve; s += 1) {
-        const cur = (pBase + s) * 4;
-        const px = centerlines[cur + 0];
-        const py = centerlines[cur + 1];
-        const pz = centerlines[cur + 2];
-
-        const prevIdx = s > 0 ? pBase + s - 1 : pBase + s;
-        const nextIdx = s < pointsPerCurve - 1 ? pBase + s + 1 : pBase + s;
-        let tx = centerlines[nextIdx * 4 + 0] - centerlines[prevIdx * 4 + 0];
-        let ty = centerlines[nextIdx * 4 + 1] - centerlines[prevIdx * 4 + 1];
-        let tz = centerlines[nextIdx * 4 + 2] - centerlines[prevIdx * 4 + 2];
-        const tLen = Math.hypot(tx, ty, tz) || 1;
-        tx /= tLen;
-        ty /= tLen;
-        tz /= tLen;
-
-        // Orthonormal basis (side, binormal) perpendicular to tangent T
-        let sx = ty * pz - tz * py;
-        let sy = tz * px - tx * pz;
-        let sz = tx * py - ty * px;
-        let sLen = Math.hypot(sx, sy, sz);
-        if (sLen < 1e-6) {
-          const ax = Math.abs(tx) < 0.9 ? 1 : 0;
-          const ay = Math.abs(tx) < 0.9 ? 0 : 1;
-          sx = -tz * ay;
-          sy = tz * ax;
-          sz = tx * ay - ty * ax;
-          sLen = Math.hypot(sx, sy, sz) || 1;
-        }
-        sx /= sLen;
-        sy /= sLen;
-        sz /= sLen;
-
-        const bx = ty * sz - tz * sy;
-        const by = tz * sx - tx * sz;
-        const bz = tx * sy - ty * sx;
-
-        const cSrc = (pBase + s) * 3;
-        const cr = pointColors[cSrc + 0];
-        const cg = pointColors[cSrc + 1];
-        const cb = pointColors[cSrc + 2];
-
-        const ringBase = (pBase + s) * rad;
-        for (let r = 0; r < rad; r += 1) {
-          const phi = (r * Math.PI * 2) / rad;
-          const cPhi = Math.cos(phi) * radiusMeters;
-          const sPhi = Math.sin(phi) * radiusMeters;
-          const dst = (ringBase + r) * 3;
-          outVerts[dst + 0] = px + sx * cPhi + bx * sPhi;
-          outVerts[dst + 1] = py + sy * cPhi + by * sPhi;
-          outVerts[dst + 2] = pz + sz * cPhi + bz * sPhi;
-          outColors[dst + 0] = cr;
-          outColors[dst + 1] = cg;
-          outColors[dst + 2] = cb;
-        }
-      }
-    }
-    return { vertices: outVerts, colors: outColors };
-  }
-
-  function packTerrestrialArcColors(
-    count: number,
-    pointsPerCurve: number,
-    modeDenseIndexes: Uint32Array,
-    prepared: PreparedDataset,
-    controls: UiControlsState,
-  ): Float32Array {
-    const colors = new Float32Array(count * pointsPerCurve * 3);
-    for (let i = 0; i < count; i += 1) {
-      const rgb = resolveModeRgb(prepared, modeDenseIndexes[i], controls);
-      for (let s = 0; s < pointsPerCurve; s += 1) {
-        const cBase = (i * pointsPerCurve + s) * 3;
-        colors[cBase + 0] = rgb[0];
-        colors[cBase + 1] = rgb[1];
-        colors[cBase + 2] = rgb[2];
-      }
-    }
-    return colors;
-  }
-
-  function packUnprojectedCurves(
-    maxCurves: number,
-    activeCurveCount: number,
-    pointsPerCurve: number,
-    curveCenterlineEcef: Float32Array,
-  ): Float32Array {
-    const needed = maxCurves * pointsPerCurve * 3;
-    if (
-      !reusableCurveUnprojected ||
-      reusableCurveUnprojected.length !== needed
-    ) {
-      reusableCurveUnprojected = new Float32Array(needed);
-    }
-    const out = reusableCurveUnprojected;
-    const count = activeCurveCount * pointsPerCurve;
-    for (let i = 0; i < count; i += 1) {
-      out[i * 3 + 0] = curveCenterlineEcef[i * 4 + 0];
-      out[i * 3 + 1] = curveCenterlineEcef[i * 4 + 1];
-      out[i * 3 + 2] = curveCenterlineEcef[i * 4 + 2];
-    }
-    return out;
   }
 
   async function applyControlsNow(controls: UiControlsState): Promise<void> {
@@ -1731,6 +1063,7 @@ export function createViewportRuntime(
           vertices: packUnprojectedCountries(
             countryMesh.vertexCount,
             cachedCountryExtrudedLonLat,
+            packerScratch,
           ),
           indices: countryMesh.indices,
           uvs: countryMesh.uvs,
@@ -1872,39 +1205,32 @@ export function createViewportRuntime(
             cityCount,
             limit,
             kMax,
-            reusableKnnMasked,
+            packerScratch.knnMasked,
           );
-          reusableKnnMasked = masked.scratch;
+          packerScratch.knnMasked = masked.scratch;
           const knnForGpu = masked.knn;
+          const intersectionInput = {
+            cityCount,
+            cityNedToEcef: activeCityMatrices,
+            rawConeRimEcef: raw.rawConeRimEcef,
+            knnSelectedBySector: knnForGpu,
+            neighborLimit: limit,
+            kSelectedNeighbor: kMax,
+            azimuthSampleCount: facetCount,
+            coneAlphaByRay: raw.coneAlphaByRay,
+            ignoreSteeperEngulfed:
+              controls.coneShapeMode === "fastest-terrestrial",
+          };
           if (
             controls.activeVariants["cone-intersections"] ===
             "cone-intersections-exhaustive"
           ) {
-            tConesMeters = computeConeIntersectionsExhaustive({
-              cityCount,
-              cityNedToEcef: activeCityMatrices,
-              rawConeRimEcef: raw.rawConeRimEcef,
-              knnSelectedBySector: knnForGpu,
-              neighborLimit: limit,
-              kSelectedNeighbor: kMax,
-              azimuthSampleCount: facetCount,
-              coneAlphaByRay: raw.coneAlphaByRay,
-              ignoreSteeperEngulfed:
-                controls.coneShapeMode === "fastest-terrestrial",
-            }).tConesMeters;
+            tConesMeters =
+              computeConeIntersectionsExhaustive(
+                intersectionInput,
+              ).tConesMeters;
           } else {
-            tConesMeters = await gpuO7.run(activeProfile, {
-              cityCount,
-              cityNedToEcef: activeCityMatrices,
-              rawConeRimEcef: raw.rawConeRimEcef,
-              knnSelectedBySector: knnForGpu,
-              neighborLimit: limit,
-              kSelectedNeighbor: kMax,
-              azimuthSampleCount: facetCount,
-              coneAlphaByRay: raw.coneAlphaByRay,
-              ignoreSteeperEngulfed:
-                controls.coneShapeMode === "fastest-terrestrial",
-            });
+            tConesMeters = await gpuO7.run(activeProfile, intersectionInput);
           }
           if (!cache || !adapter) return;
         }
@@ -1918,8 +1244,53 @@ export function createViewportRuntime(
           tPaysRadians: tPaysInf,
           coneRestrictionMode: controls.coneRestrictionMode,
         });
+        const useDualRingJunction =
+          controls.coneShapeMode === "fastest-terrestrial" &&
+          needsConeIntersection &&
+          controls.activeVariants["cone-flat-junction"] ===
+            "cone-flat-junction-dual-ring";
+        const dualRing = useDualRingJunction
+          ? await gpuFlatJunction.runPisteB(activeProfile, {
+              cityCount,
+              azimuthSampleCount: facetCount,
+              cityNedToEcef: activeCityMatrices,
+              coneAlphaByRay: raw.coneAlphaByRay,
+              coneModeIndexByRay: raw.coneModeIndexByRay,
+              coneFinalEcef: geom.coneFinalEcef,
+              coneUvs: geom.coneUvs,
+              knnSelectedBySector: cachedKnnSelected,
+              neighborLimit: knnBase.neighborLimit,
+              kSelectedNeighbor: Math.min(
+                knnBase.neighborLimit,
+                controls.kSelectedNeighbor,
+              ),
+            })
+          : null;
+        const flatFold =
+          !useDualRingJunction &&
+          controls.coneShapeMode === "fastest-terrestrial" &&
+          needsConeIntersection
+            ? await gpuFlatJunction.runPisteA(activeProfile, {
+                cityCount,
+                azimuthSampleCount: facetCount,
+                cityNedToEcef: activeCityMatrices,
+                coneAlphaByRay: raw.coneAlphaByRay,
+                coneFinalEcef: geom.coneFinalEcef,
+                knnSelectedBySector: cachedKnnSelected,
+                neighborLimit: knnBase.neighborLimit,
+                kSelectedNeighbor: Math.min(
+                  knnBase.neighborLimit,
+                  controls.kSelectedNeighbor,
+                ),
+              })
+            : null;
+        const coneFinalForStitch = flatFold?.foldApplied
+          ? flatFold.coneFinalEcef
+          : geom.coneFinalEcef;
         const useSeamStitch =
-          cityCount <= 500 && controls.coneRestrictionMode !== "raw";
+          !useDualRingJunction &&
+          cityCount <= 500 &&
+          controls.coneRestrictionMode !== "raw";
         const stitched = useSeamStitch
           ? computeConeSeamStitch({
               cityCount,
@@ -1928,7 +1299,7 @@ export function createViewportRuntime(
               rawConeRimEcef: raw.rawConeRimEcef,
               coneAlphaByRay: raw.coneAlphaByRay,
               coneModeIndexByRay: raw.coneModeIndexByRay,
-              coneFinalEcef: geom.coneFinalEcef,
+              coneFinalEcef: coneFinalForStitch,
               coneUvs: geom.coneUvs,
               baseIndexBuffer: cachedConeTopo.coneIndexBuffer,
               knnSelectedBySector: cachedKnnSelected,
@@ -1943,14 +1314,60 @@ export function createViewportRuntime(
                 controls.coneShapeMode === "fastest-terrestrial",
             })
           : null;
+        let finalStitchedPos = dualRing
+          ? dualRing.positionsEcef
+          : stitched?.positionsEcef;
+        let finalStitchedUvs = dualRing ? dualRing.uvs : stitched?.uvs;
+        let finalStitchedModes = dualRing
+          ? dualRing.modeIndexByVertex
+          : stitched?.modeIndexByVertex;
+        let finalStitchedIdx = dualRing
+          ? dualRing.indexBuffer
+          : stitched?.indexBuffer;
+        if (
+          flatFold?.foldApplied &&
+          flatFold.junctionIndices.length > 0 &&
+          finalStitchedPos &&
+          finalStitchedUvs &&
+          finalStitchedModes &&
+          finalStitchedIdx
+        ) {
+          const baseVerts = finalStitchedPos.length / 3;
+          const extraVerts = flatFold.junctionPositionsEcef.length / 3;
+          const mergedPos = new Float32Array(
+            finalStitchedPos.length + flatFold.junctionPositionsEcef.length,
+          );
+          mergedPos.set(finalStitchedPos, 0);
+          mergedPos.set(
+            flatFold.junctionPositionsEcef,
+            finalStitchedPos.length,
+          );
+          const mergedUvs = new Float32Array((baseVerts + extraVerts) * 2);
+          mergedUvs.set(finalStitchedUvs, 0);
+          const mergedModes = new Uint8Array(baseVerts + extraVerts);
+          mergedModes.set(finalStitchedModes, 0);
+          mergedModes.fill(255, baseVerts);
+          const mergedIdx = new Uint32Array(
+            finalStitchedIdx.length + flatFold.junctionIndices.length,
+          );
+          mergedIdx.set(finalStitchedIdx, 0);
+          for (let j = 0; j < flatFold.junctionIndices.length; j += 1) {
+            mergedIdx[finalStitchedIdx.length + j] =
+              flatFold.junctionIndices[j] + baseVerts;
+          }
+          finalStitchedPos = mergedPos;
+          finalStitchedUvs = mergedUvs;
+          finalStitchedModes = mergedModes;
+          finalStitchedIdx = mergedIdx;
+        }
         cachedConesEcef = {
-          coneFinalEcef: geom.coneFinalEcef,
+          coneFinalEcef: coneFinalForStitch,
           coneUvs: geom.coneUvs,
           coneModeIndexByRay: raw.coneModeIndexByRay,
-          stitchedPositionsEcef: stitched?.positionsEcef,
-          stitchedUvs: stitched?.uvs,
-          stitchedModeIndexByVertex: stitched?.modeIndexByVertex,
-          stitchedIndexBuffer: stitched?.indexBuffer,
+          stitchedPositionsEcef: finalStitchedPos,
+          stitchedUvs: finalStitchedUvs,
+          stitchedModeIndexByVertex: finalStitchedModes,
+          stitchedIndexBuffer: finalStitchedIdx,
         };
         cachedConesKey = conesKey;
       }
@@ -1979,6 +1396,7 @@ export function createViewportRuntime(
               facetCount,
               activeCityMatrices,
               cachedConesEcef.coneFinalEcef,
+              packerScratch,
             ),
             indices: cachedConeTopo.coneIndexBuffer,
             uvs: packUnprojectedConeUvs(
@@ -1986,6 +1404,7 @@ export function createViewportRuntime(
               facetCount,
               activeCityMatrices,
               cachedConesEcef.coneUvs,
+              packerScratch,
             ),
             colors: packConeColors(
               cityCount,
@@ -1993,6 +1412,7 @@ export function createViewportRuntime(
               cachedConesEcef.coneModeIndexByRay,
               prepared,
               controls,
+              packerScratch,
             ),
             gpuProjected: true,
           };
@@ -2282,6 +1702,7 @@ export function createViewportRuntime(
               activeCount,
               pts,
               cachedCurvesEcef.curveCenterlineEcef,
+              packerScratch,
             ),
             indices: cachedCurvesEcef.curveIndexBuffer,
             colors:
@@ -2573,6 +1994,7 @@ export function createViewportRuntime(
                 cachedCurvesEcef.activeCurveCount,
                 cachedCurvesEcef.pointsPerCurve,
                 cachedCurvesEcef.curveCenterlineEcef,
+                packerScratch,
               ),
             }
           : null,
@@ -2606,6 +2028,7 @@ export function createViewportRuntime(
                 cachedCurvesEcef.activeCurveCount,
                 cachedCurvesEcef.pointsPerCurve,
                 cachedCurvesEcef.curveCenterlineEcef,
+                packerScratch,
               ),
             }
           : null,
@@ -2627,6 +2050,7 @@ export function createViewportRuntime(
       labelCanvas = null;
       labelCtx = null;
       gpuO7.dispose();
+      gpuFlatJunction.dispose();
       disposeBackend();
     },
 
@@ -2670,45 +2094,7 @@ export function createViewportRuntime(
     ): YearAngleMetrics | null {
       if (!cache) return null;
       ensureExcludedSpeedTable(modeCurveShapes);
-      const { prepared, speedTable } = cache;
-      const clampedYear = Math.max(
-        prepared.yearSpan.firstYear,
-        Math.min(prepared.yearSpan.lastYear, Math.round(year)),
-      );
-      const yi = Math.max(
-        0,
-        Math.min(
-          speedTable.yearCount - 1,
-          clampedYear - prepared.yearSpan.firstYear,
-        ),
-      );
-      const gBase = yi * 4;
-      const vMaxMps = speedTable.annualGlobals[gBase + 0] ?? 0;
-      const vRoadMps = speedTable.annualGlobals[gBase + 1] ?? 0;
-      const roadAlphaRadians = speedTable.annualGlobals[gBase + 2] ?? 0;
-      const modeSpeeds: YearAngleModeSpeed[] = [];
-      const rowOffset = yi * speedTable.modeCount;
-      for (let m = 0; m < speedTable.modeCount; m += 1) {
-        const speedMps = speedTable.modeSpeedMps[rowOffset + m] ?? -1;
-        const active = speedMps >= 0;
-        const alphaRad = speedTable.modeAlpha[rowOffset + m] ?? 0;
-        modeSpeeds.push({
-          code: prepared.modeCodes[m] ?? m,
-          name: prepared.modeNames[m] ?? `Mode ${prepared.modeCodes[m]}`,
-          terrestrial: prepared.modeTerrestrialFlags[m] === 1,
-          isRoad: m === prepared.roadDenseIndex,
-          active,
-          speedKph: active ? speedMps * 3.6 : null,
-          alphaDeg: active ? (alphaRad * 180) / Math.PI : null,
-        });
-      }
-      return {
-        year: clampedYear,
-        roadAlphaRadians,
-        vMaxKph: vMaxMps * 3.6,
-        vRoadKph: vRoadMps * 3.6,
-        modeSpeeds,
-      };
+      return computeYearAngleMetrics(cache.prepared, cache.speedTable, year);
     },
     captureCanvasPng(scaleFactor: 1 | 2 | 4) {
       const sz = syncCanvasSize();
@@ -2864,87 +2250,17 @@ export function createViewportRuntime(
     ): CrossSection2DResult | null {
       if (!cache) return null;
       ensureExcludedSpeedTable(modeCurveShapes);
-      const { prepared, cityNedToEcef, atlas: edgeAtlas, speedTable } = cache;
-      const clampedYear = Math.max(
-        prepared.yearSpan.firstYear,
-        Math.min(prepared.yearSpan.lastYear, Math.round(year)),
-      );
-      const yi = Math.max(
-        0,
-        Math.min(
-          speedTable.yearCount - 1,
-          clampedYear - prepared.yearSpan.firstYear,
-        ),
-      );
-      const roadAlpha = speedTable.annualGlobals[yi * 4 + 2] ?? 0;
-
-      const resolveCityAlpha = (cIdx: number): number => {
-        if (coneShapeMode !== "fastest-terrestrial") return roadAlpha;
-        let best = roadAlpha;
-        const off = edgeAtlas.edgeRangesByCity[cIdx * 2] ?? 0;
-        const cnt = edgeAtlas.edgeRangesByCity[cIdx * 2 + 1] ?? 0;
-        for (let k = 0; k < cnt; k += 1) {
-          const e = off + k;
-          const m = edgeAtlas.terrestrialModeDenseIndexes[e];
-          if (prepared.modeTerrestrialFlags[m] !== 1) continue;
-          const yb = edgeAtlas.terrestrialYearBegin[e];
-          const ye = edgeAtlas.terrestrialYearEnd[e];
-          if (clampedYear < yb || clampedYear > ye) continue;
-          const a = speedTable.modeAlpha[yi * speedTable.modeCount + m] ?? -1;
-          if (a >= 0 && a < best) best = a;
-        }
-        return best;
-      };
-
-      // Find fastest active terrestrial edge connecting A and B
-      let bestEdgeAlpha: number | undefined;
-      let bestEdgeModeName: string | undefined;
-      let bestEdgeColor: string | undefined;
-      let bestEdgeSmooth = false;
-      const offA = edgeAtlas.edgeRangesByCity[cityAIndex * 2] ?? 0;
-      const cntA = edgeAtlas.edgeRangesByCity[cityAIndex * 2 + 1] ?? 0;
-      for (let k = 0; k < cntA; k += 1) {
-        const e = offA + k;
-        if (edgeAtlas.terrestrialDestIndexes[e] !== cityBIndex) continue;
-        const m = edgeAtlas.terrestrialModeDenseIndexes[e];
-        if (
-          m === prepared.roadDenseIndex ||
-          prepared.modeTerrestrialFlags[m] !== 1
-        ) {
-          continue;
-        }
-        if (
-          clampedYear < edgeAtlas.terrestrialYearBegin[e] ||
-          clampedYear > edgeAtlas.terrestrialYearEnd[e]
-        ) {
-          continue;
-        }
-        const a = speedTable.modeAlpha[yi * speedTable.modeCount + m] ?? -1;
-        if (a >= 0 && (bestEdgeAlpha === undefined || a < bestEdgeAlpha)) {
-          bestEdgeAlpha = a;
-          const code = prepared.modeCodes[m] ?? m;
-          bestEdgeModeName = prepared.modeNames[m] ?? `Mode ${code}`;
-          bestEdgeColor = modeColors?.[code];
-          bestEdgeSmooth = modeCurveShapes?.[code] === "smooth";
-        }
-      }
-
-      return computeCrossSection2D({
+      return computeViewportCrossSection({
+        prepared: cache.prepared,
+        cityNedToEcef: cache.cityNedToEcef,
+        edgeAtlas: cache.atlas,
+        speedTable: cache.speedTable,
         cityAIndex,
         cityBIndex,
-        cityAName:
-          prepared.cityNames[cityAIndex] ??
-          `#${prepared.cityCodes[cityAIndex]}`,
-        cityBName:
-          prepared.cityNames[cityBIndex] ??
-          `#${prepared.cityCodes[cityBIndex]}`,
-        cityNedToEcef,
-        alphaARad: resolveCityAlpha(cityAIndex),
-        alphaBRad: resolveCityAlpha(cityBIndex),
-        activeEdgeAlphaRad: bestEdgeAlpha,
-        activeEdgeModeName: bestEdgeModeName,
-        activeEdgeColor: bestEdgeColor,
-        activeEdgeSmooth: bestEdgeSmooth,
+        year,
+        coneShapeMode,
+        modeCurveShapes,
+        modeColors,
       });
     },
     getVariantGroups(): readonly VariantGroupState[] {
@@ -2953,6 +2269,8 @@ export function createViewportRuntime(
         exhaustiveManifest as GeneratorManifest,
         mdsManifest as GeneratorManifest,
         azimuthalManifest as GeneratorManifest,
+        flatJunctionManifest as GeneratorManifest,
+        flatJunctionDualRingManifest as GeneratorManifest,
       ]);
       return [...variantGroups.values()].map((def) => ({
         group: def.group,
@@ -2964,86 +2282,17 @@ export function createViewportRuntime(
     },
     async benchmarkConeVariants(controls: UiControlsState) {
       if (!cache) return null;
-      const { prepared, cityNedToEcef, knnBase, atlas, speedTable } = cache;
-      const yi = Math.max(
-        0,
-        Math.min(
-          speedTable.yearCount - 1,
-          Math.floor(controls.year) - prepared.yearSpan.firstYear,
-        ),
+      return runConeVariantBenchmark(cache, controls, activeProfile, gpuO7);
+    },
+    async benchmarkFlatJunctionVariants(controls: UiControlsState) {
+      if (!cache) return null;
+      return runFlatJunctionBenchmark(
+        cache,
+        controls,
+        activeProfile,
+        gpuO7,
+        gpuFlatJunction,
       );
-      const facetCount = controls.coneFacetCount;
-      const coneSlopeMode =
-        controls.coneShapeMode === "fastest-terrestrial"
-          ? "fastest-terrestrial"
-          : "road-only";
-      const raw = computeRawCones({
-        cityCount: cache.cityCount,
-        cityNedToEcef,
-        annualGlobals: speedTable.annualGlobals,
-        modeAlpha: speedTable.modeAlpha,
-        modeCount: speedTable.modeCount,
-        yearIndex: yi,
-        year: Math.floor(controls.year),
-        edgeRangesByCity: atlas.edgeRangesByCity,
-        terrestrialModeDenseIndexes: atlas.terrestrialModeDenseIndexes,
-        terrestrialYearBegin: atlas.terrestrialYearBegin,
-        terrestrialYearEnd: atlas.terrestrialYearEnd,
-        terrestrialAzimuthRadians: atlas.terrestrialAzimuthRadians,
-        coneLengthMeters: Math.max(
-          knnBase.coneLengthMeters,
-          EARTH_RADIUS_METERS * 2,
-        ),
-        attenuationRadians: Math.PI / 9,
-        azimuthSampleCount: facetCount,
-        coneShapeMode: coneSlopeMode,
-      });
-      const knnRegroup = regroupKnnBySectorCount({
-        cityCount: cache.cityCount,
-        neighborLimit: knnBase.neighborLimit,
-        neighborIndexes: knnBase.neighborIndexes,
-        neighborDistancesRadians: knnBase.neighborDistancesRadians,
-        neighborAzimuthBits: knnBase.neighborAzimuthBits,
-        neighborCounts: knnBase.neighborCounts,
-        coneSectorCount: controls.coneSectorCount,
-      });
-      const limit = knnBase.neighborLimit;
-      const kMax = Math.max(0, Math.min(limit, controls.kSelectedNeighbor));
-      const { knn: knnForGpu } = maskKnnForKMax(
-        knnRegroup.knnSelectedBySector,
-        cache.cityCount,
-        limit,
-        kMax,
-      );
-      const input = {
-        cityCount: cache.cityCount,
-        cityNedToEcef,
-        rawConeRimEcef: raw.rawConeRimEcef,
-        knnSelectedBySector: knnForGpu,
-        neighborLimit: limit,
-        kSelectedNeighbor: kMax,
-        azimuthSampleCount: facetCount,
-        coneAlphaByRay: raw.coneAlphaByRay,
-        ignoreSteeperEngulfed: controls.coneShapeMode === "fastest-terrestrial",
-      };
-      const t0 = performance.now();
-      const o7Out =
-        controls.coneShapeMode === "fastest-terrestrial"
-          ? computeConeIntersectionsO7(input).tConesMeters
-          : await gpuO7.run(activeProfile, input);
-      const o7Ms = performance.now() - t0;
-      const t1 = performance.now();
-      const exhOut = computeConeIntersectionsExhaustive(input).tConesMeters;
-      const exhaustiveMs = performance.now() - t1;
-      let maxDiffMeters = 0;
-      for (let i = 0; i < o7Out.length; i += 1) {
-        const a = o7Out[i];
-        const b = exhOut[i];
-        if (Number.isFinite(a) && Number.isFinite(b)) {
-          maxDiffMeters = Math.max(maxDiffMeters, Math.abs(a - b));
-        }
-      }
-      return { o7Ms, exhaustiveMs, maxDiffMeters };
     },
   };
 }

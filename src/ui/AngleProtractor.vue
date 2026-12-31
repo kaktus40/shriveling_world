@@ -219,7 +219,7 @@ function resetAll(): void {
 .sw-protractor {
   position: absolute;
   right: 156px;
-  bottom: 1rem;
+  bottom: 230px;
   z-index: 25;
   display: flex;
   flex-direction: column;

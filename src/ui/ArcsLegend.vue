@@ -90,8 +90,8 @@ const visibleModes = computed(() =>
 <style scoped>
 .sw-arcs-legend {
   position: absolute;
-  right: 3.4rem;
-  bottom: 1.1rem;
+  right: 156px;
+  bottom: 16px;
   z-index: 24;
   min-width: 175px;
   padding: 0.45rem 0.6rem;

@@ -1,0 +1,63 @@
+{
+  "id": "cone-flat-junction",
+  "version": "1.0.0",
+  "kind": "hybrid",
+  "ownerModule": "src/compute/generators/cone-flat-junction/index.ts",
+  "inputs": [
+    {
+      "name": "cityNedToEcef",
+      "type": "Float64Array",
+      "scope": "dataset",
+      "lifetime": "persistent",
+      "location": "shared",
+      "optional": false,
+      "publish": false
+    },
+    {
+      "name": "coneFinalEcef",
+      "type": "Float32Array",
+      "scope": "on-demand",
+      "lifetime": "persistent",
+      "location": "shared",
+      "optional": false,
+      "publish": false
+    }
+  ],
+  "outputs": [
+    {
+      "name": "coneFoldedEcef",
+      "type": "Float32Array",
+      "scope": "on-demand",
+      "lifetime": "persistent",
+      "location": "shared",
+      "optional": false,
+      "publish": true
+    }
+  ],
+  "dependencies": ["static-city-matrices", "cone-geometry"],
+  "bindings": [],
+  "scopes": ["on-demand"],
+  "sizePolicy": {
+    "mode": "derived",
+    "owner": "orchestrator",
+    "maxElementsFormula": "cityCount * (azimuthSampleCount + 1) * 3"
+  },
+  "numeric": {
+    "units": "ECEF meters",
+    "precision": "f32",
+    "tolerance": 1.0
+  },
+  "triggers": ["year", "coneShapeMode", "kSelectedNeighbor"],
+  "validation": [
+    {
+      "kind": "finite",
+      "target": "coneFoldedEcef"
+    }
+  ],
+  "variantGroup": {
+    "group": "cone-flat-junction",
+    "discriminant": "coneFoldedEcef",
+    "label": "Piste A: V-Fold Strip (Single-Ring)",
+    "default": true
+  }
+}

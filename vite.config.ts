@@ -29,6 +29,19 @@ export default defineConfig({
   plugins: [
     vue(),
     {
+      name: "strip-smoke-hook-in-prod",
+      enforce: "pre",
+      load(id) {
+        if (
+          process.env.VITE_ENABLE_SMOKE_HOOK !== "true" &&
+          id.endsWith("/src/workers/smoke-hook.ts")
+        ) {
+          return "export function installDatasetSmokeHook() {}";
+        }
+        return null;
+      },
+    },
+    {
       name: "emit-version-json",
       transformIndexHtml(html) {
         return html.replaceAll("__SW_BUILD_COMMIT__", gitCommit);
@@ -50,6 +63,18 @@ export default defineConfig({
       },
     },
   ],
+  build: {
+    rolldownOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes("node_modules/three")) return "vendor-three";
+          if (id.includes("node_modules/@babylonjs")) return "vendor-babylon";
+          if (id.includes("node_modules/vue")) return "vendor-vue";
+          return undefined;
+        },
+      },
+    },
+  },
   server: {
     fs: {
       allow: [".."],

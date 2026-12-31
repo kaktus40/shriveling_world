@@ -99,7 +99,7 @@ function startScale(ev: PointerEvent): void {
 .sw-year-badge {
   position: fixed;
   top: 56px;
-  right: 74px;
+  right: 156px;
   z-index: 23;
   min-width: 96px;
   padding: 6px 12px 10px;

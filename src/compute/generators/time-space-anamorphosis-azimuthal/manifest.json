@@ -57,7 +57,7 @@
   "variantGroup": {
     "group": "anamorphosis",
     "discriminant": "deformedCityNedToEcef",
-    "label": "Azimuthal (City-Centered ETG)",
+    "label": "City-Centered GTS",
     "default": false
   }
 }

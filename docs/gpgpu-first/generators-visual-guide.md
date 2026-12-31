@@ -1,4 +1,4 @@
-# Visual Guide to All 28 Compute Generators
+# Visual Guide to All 30 Compute Generators
 
 > **Audience**: Developers with **zero prior knowledge** of the codebase, spherical geometry, or GPGPU.
 >
@@ -6,7 +6,7 @@
 
 ---
 
-## 1. Big Picture: How the 28 Generators Fit Together
+## 1. Big Picture: How the 30 Generators Fit Together
 
 Shriveling World visualizes **time-space deformation**: cities connected by fast transport (high-speed rail, motorways, airlines) appear closer in travel time than cities connected only by slow roads. Each city emits a **time-cone** downward into the Earth; faster directions have steeper/shallower slopes ($\alpha$), and cones are clipped when they hit neighbor cones or country borders. Non-terrestrial (air) links are drawn as **3D Bézier curves** above the surface.
 
@@ -39,6 +39,8 @@ flowchart LR
     CIE["cone-intersections-exhaustive (oracle)"]
     CTOP["cone-topology"]
     CG["cone-geometry"]
+    CFJ["cone-flat-junction (Piste A)"]
+    CFJD["cone-flat-junction-dual-ring (Piste B)"]
     CSS["cone-seam-stitch"]
     CPR["cone-projection"]
   end
@@ -63,7 +65,7 @@ flowchart LR
   CIO7 & CIE --> CG
   BRT --> CG
   CT --> CE --> CP
-  CTOP --> CG --> CSS --> CPR
+  CTOP --> CG --> CFJ & CFJD --> CSS --> CPR
   CBC --> CHP & CVG
   CHP --> CVG
   CVT --> CVG --> CVP
@@ -279,6 +281,22 @@ flowchart LR
 * **Inputs**: `cityNedToEcef`, `rawConeRimEcef`, `coneAlphaByRay`, `coneModeIndexByRay`, `coneFinalEcef`, `coneUvs`, `baseIndexBuffer`, `knnSelectedBySector`, `tPaysRadians`, `coneRestrictionMode`.
 * **Outputs**: `positionsEcef`, `uvs`, `modeIndexByVertex`, `indexBuffer`.
 * **Source & Tests**: [cone-seam-stitch](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/cone-seam-stitch/generator.ts) | [test](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/cone-seam-stitch.test.ts)
+
+---
+
+### 4.7c `cone-flat-junction` (`REQ-GEN-030`, Piste A)
+* **Kind**: `hybrid` (`variantGroup: "cone-flat-junction"`, default) | **Triggers**: `year`, `coneShapeMode`, `kSelectedNeighbor`
+* **Goal**: Create a GTS-preserving V-fold junction between a flat `0°` HST cone and a steep neighbor cone (`alpha > 0`): the steep cone descends at `alpha` to `d/4`, climbs back at `alpha` to altitude `0` at `d/2`, and smoothly fades (`cos^2(dPhi)`) so the exterior cone stays regular toward the border.
+* **Inputs**: `cityNedToEcef`, `coneAlphaByRay`, `coneFinalEcef`, `knnSelectedBySector`, `neighborLimit`, `kSelectedNeighbor`.
+* **Outputs**: `coneFinalEcef` (valley rims), `junctionPositionsEcef`, `junctionIndices`.
+* **Source & Tests**: [cone-flat-junction](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/cone-flat-junction/generator.ts) | [test](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/cone-flat-junction.test.ts)
+
+### 4.7d `cone-flat-junction-dual-ring` (`REQ-GEN-031`, Piste B)
+* **Kind**: `hybrid` (`variantGroup: "cone-flat-junction"`) | **Triggers**: `year`, `coneShapeMode`, `kSelectedNeighbor`
+* **Goal**: Unified 2-ring cone mesh (`apex -> midRing -> outerRim`, `2*N + 1` vertices/city) eliminating separate junction strips while preserving the exact `d/4` valley and `d/2` ridge GTS V-fold toward flat `0°` cones.
+* **Inputs**: `cityNedToEcef`, `coneAlphaByRay`, `coneModeIndexByRay`, `coneFinalEcef`, `coneUvs`, `knnSelectedBySector`, `neighborLimit`, `kSelectedNeighbor`.
+* **Outputs**: `positionsEcef`, `uvs`, `modeIndexByVertex`, `indexBuffer`.
+* **Source & Tests**: [cone-flat-junction-dual-ring](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/cone-flat-junction-dual-ring/generator.ts) | [test](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/cone-flat-junction-dual-ring.test.ts)
 
 ---
 

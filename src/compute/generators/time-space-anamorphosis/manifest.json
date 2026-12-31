@@ -57,7 +57,7 @@
   "variantGroup": {
     "group": "anamorphosis",
     "discriminant": "deformedCityNedToEcef",
-    "label": "Global MDS (ETG-Preserving)",
+    "label": "Global MDS (GTS preserving)",
     "default": true
   }
 }

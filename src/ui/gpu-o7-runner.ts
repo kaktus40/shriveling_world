@@ -105,6 +105,7 @@ export function createGpuO7Runner(): GpuO7Runner {
   let webgl2Unavailable = false;
   let cachedCityMatricesF32: Float32Array | null = null;
   let cachedCityMatricesSrc: Float32Array | Float64Array | null = null;
+  let packedRimScratch: Float32Array | null = null;
 
   function getCityMatricesF32(src: Float32Array | Float64Array): Float32Array {
     if (src instanceof Float32Array) return src;
@@ -113,6 +114,23 @@ export function createGpuO7Runner(): GpuO7Runner {
       cachedCityMatricesSrc = src;
     }
     return cachedCityMatricesF32;
+  }
+
+  function getRawRimForGpu(input: ConeIntersectionsInput): Float32Array {
+    if (!input.ignoreSteeperEngulfed || !input.coneAlphaByRay) {
+      return input.rawConeRimEcef;
+    }
+    const rim = input.rawConeRimEcef;
+    if (!packedRimScratch || packedRimScratch.length !== rim.length) {
+      packedRimScratch = new Float32Array(rim.length);
+    }
+    packedRimScratch.set(rim);
+    const alphas = input.coneAlphaByRay;
+    const count = Math.min(alphas.length, (rim.length / 4) | 0);
+    for (let i = 0; i < count; i += 1) {
+      packedRimScratch[i * 4 + 3] = alphas[i];
+    }
+    return packedRimScratch;
   }
 
   async function ensureWebGpu(): Promise<WebGpuState | null> {
@@ -290,11 +308,12 @@ export function createGpuO7Runner(): GpuO7Runner {
       cityF32.byteOffset,
       cityBytes,
     );
+    const rimData = getRawRimForGpu(input);
     device.queue.writeBuffer(
       state.rawRimBuf,
       0,
-      input.rawConeRimEcef.buffer,
-      input.rawConeRimEcef.byteOffset,
+      rimData.buffer,
+      rimData.byteOffset,
       rimBytes,
     );
     device.queue.writeBuffer(
@@ -357,6 +376,7 @@ export function createGpuO7Runner(): GpuO7Runner {
       cityF32,
     );
 
+    const rimData = getRawRimForGpu(input);
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, state.rimTex);
     gl.texImage2D(
@@ -368,7 +388,7 @@ export function createGpuO7Runner(): GpuO7Runner {
       0,
       gl.RGBA,
       gl.FLOAT,
-      input.rawConeRimEcef,
+      rimData,
     );
 
     gl.activeTexture(gl.TEXTURE2);
