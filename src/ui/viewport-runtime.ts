@@ -18,6 +18,7 @@ import { computeConeIntersectionsExhaustive } from "../compute/generators/cone-i
 import exhaustiveManifest from "../compute/generators/cone-intersections-exhaustive/manifest.json" with {
   type: "json",
 };
+import { computeConeIntersectionsO7 } from "../compute/generators/cone-intersections-o7/generator.js";
 import o7Manifest from "../compute/generators/cone-intersections-o7/manifest.json" with {
   type: "json",
 };
@@ -89,6 +90,30 @@ import {
   type ProjectionKind,
   type UiControlsState,
 } from "./shell-state.js";
+
+function maskKnnForKMax(
+  knnSelectedBySector: Int32Array,
+  cityCount: number,
+  neighborLimit: number,
+  kMax: number,
+  scratch?: Int32Array | null,
+): { knn: Int32Array; scratch: Int32Array | null } {
+  if (kMax >= neighborLimit) {
+    return { knn: knnSelectedBySector, scratch: scratch ?? null };
+  }
+  const out =
+    scratch && scratch.length === knnSelectedBySector.length
+      ? scratch
+      : new Int32Array(knnSelectedBySector.length);
+  out.set(knnSelectedBySector);
+  for (let c = 0; c < cityCount; c += 1) {
+    const base = c * neighborLimit;
+    for (let k = kMax; k < neighborLimit; k += 1) {
+      out[base + k] = -1;
+    }
+  }
+  return { knn: out, scratch: out };
+}
 
 interface ExtrudedCountryCache {
   readonly vertexCount: number;
@@ -1842,23 +1867,15 @@ export function createViewportRuntime(
         if (needsConeIntersection) {
           const limit = knnBase.neighborLimit;
           const kMax = Math.max(0, Math.min(limit, controls.kSelectedNeighbor));
-          let knnForGpu = cachedKnnSelected;
-          if (kMax < limit) {
-            if (
-              !reusableKnnMasked ||
-              reusableKnnMasked.length !== cachedKnnSelected.length
-            ) {
-              reusableKnnMasked = new Int32Array(cachedKnnSelected.length);
-            }
-            reusableKnnMasked.set(cachedKnnSelected);
-            for (let c = 0; c < cityCount; c += 1) {
-              const base = c * limit;
-              for (let k = kMax; k < limit; k += 1) {
-                reusableKnnMasked[base + k] = -1;
-              }
-            }
-            knnForGpu = reusableKnnMasked;
-          }
+          const masked = maskKnnForKMax(
+            cachedKnnSelected,
+            cityCount,
+            limit,
+            kMax,
+            reusableKnnMasked,
+          );
+          reusableKnnMasked = masked.scratch;
+          const knnForGpu = masked.knn;
           if (
             controls.activeVariants["cone-intersections"] ===
             "cone-intersections-exhaustive"
@@ -2990,20 +3007,30 @@ export function createViewportRuntime(
         neighborCounts: knnBase.neighborCounts,
         coneSectorCount: controls.coneSectorCount,
       });
-      const kMax = Math.min(knnBase.neighborLimit, controls.kSelectedNeighbor);
+      const limit = knnBase.neighborLimit;
+      const kMax = Math.max(0, Math.min(limit, controls.kSelectedNeighbor));
+      const { knn: knnForGpu } = maskKnnForKMax(
+        knnRegroup.knnSelectedBySector,
+        cache.cityCount,
+        limit,
+        kMax,
+      );
       const input = {
         cityCount: cache.cityCount,
         cityNedToEcef,
         rawConeRimEcef: raw.rawConeRimEcef,
-        knnSelectedBySector: knnRegroup.knnSelectedBySector,
-        neighborLimit: knnBase.neighborLimit,
+        knnSelectedBySector: knnForGpu,
+        neighborLimit: limit,
         kSelectedNeighbor: kMax,
         azimuthSampleCount: facetCount,
         coneAlphaByRay: raw.coneAlphaByRay,
         ignoreSteeperEngulfed: controls.coneShapeMode === "fastest-terrestrial",
       };
       const t0 = performance.now();
-      const o7Out = await gpuO7.run(activeProfile, input);
+      const o7Out =
+        controls.coneShapeMode === "fastest-terrestrial"
+          ? computeConeIntersectionsO7(input).tConesMeters
+          : await gpuO7.run(activeProfile, input);
       const o7Ms = performance.now() - t0;
       const t1 = performance.now();
       const exhOut = computeConeIntersectionsExhaustive(input).tConesMeters;
