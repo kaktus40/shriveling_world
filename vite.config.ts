@@ -26,7 +26,27 @@ export default defineConfig({
     __APP_COMMIT__: JSON.stringify(gitCommit),
     __APP_BUILD_DATE__: JSON.stringify(buildDate),
   },
-  plugins: [vue()],
+  plugins: [
+    vue(),
+    {
+      name: "emit-version-json",
+      generateBundle() {
+        this.emitFile({
+          type: "asset",
+          fileName: "version.json",
+          source: JSON.stringify(
+            {
+              version: pkg.version ?? "0.1.0",
+              commit: gitCommit,
+              buildDate,
+            },
+            null,
+            2,
+          ),
+        });
+      },
+    },
+  ],
   server: {
     fs: {
       allow: [".."],

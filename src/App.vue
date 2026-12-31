@@ -712,7 +712,33 @@ watch(
   },
 );
 
+async function checkLatestVersionAndReload(): Promise<void> {
+  if (appCommit === "dev" || typeof window === "undefined") return;
+  try {
+    const base = import.meta.env.BASE_URL ?? "/";
+    const res = await fetch(`${base}version.json?t=${Date.now()}`, {
+      cache: "no-store",
+    });
+    if (!res.ok) return;
+    const data = (await res.json()) as { commit?: string };
+    if (
+      data.commit &&
+      data.commit !== "dev" &&
+      data.commit !== appCommit &&
+      sessionStorage.getItem("sw_reloaded_commit") !== data.commit
+    ) {
+      sessionStorage.setItem("sw_reloaded_commit", data.commit);
+      const url = new URL(window.location.href);
+      url.searchParams.set("v", data.commit);
+      window.location.replace(url.toString());
+    }
+  } catch {
+    // Ignore offline/dev check errors
+  }
+}
+
 onMounted(() => {
+  void checkLatestVersionAndReload();
   void loadDatasetsManifest();
 });
 
