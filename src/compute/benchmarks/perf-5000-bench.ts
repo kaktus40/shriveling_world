@@ -41,6 +41,8 @@ export interface PerfProfileSummary {
   readonly maxMs: number;
   readonly p95Ms: number;
   readonly below100msTarget: boolean;
+  /** Optional per-generator median timings in milliseconds. */
+  readonly perGeneratorMedianMs?: Readonly<Record<string, number>>;
 }
 
 function mulberry32(seed: number): () => number {
@@ -147,6 +149,7 @@ export function summarizePerfProfile(
   coldStartMs: number,
   runsMs: readonly number[],
   supported = true,
+  perGeneratorMedianMs?: Readonly<Record<string, number>>,
 ): PerfProfileSummary {
   const sorted = [...runsMs].sort((a, b) => a - b);
   const minMs = sorted[0] ?? 0;
@@ -174,5 +177,6 @@ export function summarizePerfProfile(
     maxMs,
     p95Ms,
     below100msTarget: medianMs < 100,
+    ...(perGeneratorMedianMs !== undefined ? { perGeneratorMedianMs } : {}),
   };
 }

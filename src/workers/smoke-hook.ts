@@ -1684,10 +1684,21 @@ export function installDatasetSmokeHook(): void {
     const N = 72;
     const kMax = 12;
 
+    const tStatic0 = performance.now();
     const cityNedToEcef = buildStaticCityMatrices(
       ds.cityLonLatRadians,
       EARTH_RADIUS_METERS,
     );
+    const staticCityFramesMs = performance.now() - tStatic0;
+    const medianOf = (values: readonly number[]): number => {
+      const s = [...values].sort((a, b) => a - b);
+      const m = Math.floor(s.length / 2);
+      return s.length === 0
+        ? 0
+        : s.length % 2 === 1
+          ? (s[m] ?? 0)
+          : ((s[m - 1] ?? 0) + (s[m] ?? 0)) / 2;
+    };
     const matrices32 = new Float32Array(cityNedToEcef);
     const knnK = new Int32Array(C * kMax);
     for (let c = 0; c < C; c += 1) {
@@ -1798,6 +1809,10 @@ export function installDatasetSmokeHook(): void {
           coldStartMs,
           runsMs,
           true,
+          {
+            "static-city-frames": staticCityFramesMs,
+            "cone-intersections-o7": medianOf(runsMs),
+          },
         );
       }
     }
@@ -1905,6 +1920,10 @@ export function installDatasetSmokeHook(): void {
       glColdStartMs,
       glRunsMs,
       true,
+      {
+        "static-city-frames": staticCityFramesMs,
+        "cone-intersections-o7": medianOf(glRunsMs),
+      },
     );
 
     return {

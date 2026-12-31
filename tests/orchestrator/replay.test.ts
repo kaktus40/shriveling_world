@@ -346,3 +346,140 @@ describe("REQ-ORCH-009: view-only interaction isolation", () => {
     await orch.dispose();
   });
 });
+
+describe("REQ-ORCH-013: variantGroup radio-group selection and secondary-output replay", () => {
+  it("skips paused variant generators unless a secondary non-discriminated output is required downstream", async () => {
+    const res = (name: string) => ({
+      name,
+      type: "Float32Array",
+      scope: "on-demand" as const,
+      lifetime: "persistent" as const,
+      location: "shared" as const,
+      optional: false,
+      publish: true,
+    });
+    const mO7: GeneratorManifest = {
+      ...makeManifest("var-o7", [], [res("tCones")], ["year"]),
+      variantGroup: {
+        group: "cone-intersections",
+        discriminant: "tCones",
+        label: "O7",
+        default: true,
+      },
+    };
+    const mExh: GeneratorManifest = {
+      ...makeManifest(
+        "var-exhaustive",
+        [],
+        [res("tCones"), res("extraStats")],
+        ["year"],
+      ),
+      variantGroup: {
+        group: "cone-intersections",
+        discriminant: "tCones",
+        label: "Exhaustive",
+        default: false,
+      },
+    };
+    const mConsumer = makeManifest(
+      "consumer-a",
+      [res("tCones")],
+      [res("finalMesh")],
+      ["year"],
+      ["var-o7", "var-exhaustive"],
+    );
+    const mStatsConsumer = makeManifest(
+      "consumer-stats",
+      [res("extraStats")],
+      [res("statsOut")],
+      ["year"],
+      ["var-exhaustive"],
+    );
+
+    // 1. Without consumer-stats: paused var-exhaustive is skipped
+    const dag1 = buildAndValidateDag([mO7, mExh, mConsumer], "test");
+    const reg1 = new ResourceRegistry();
+    for (const r of dag1.resources) reg1.register(r);
+    const gens1 = new Map<string, Generator>();
+    for (const id of dag1.orderedIds) {
+      gens1.set(id, {
+        manifest: dag1.manifestsById.get(id) as GeneratorManifest,
+        init() {},
+        run() {
+          return 1;
+        },
+        dispose() {},
+      });
+    }
+    const res1 = await executeReplaySubgraph({
+      dag: dag1,
+      generators: gens1,
+      registry: reg1,
+      dirtyTriggers: new Set(["year"]),
+      produceOutputs: (id) =>
+        new Map([[id === "consumer-a" ? "finalMesh" : "tCones", id]]),
+    });
+    expect(res1.executedGenerators).toEqual(["var-o7", "consumer-a"]);
+
+    // 2. With consumer-stats: paused var-exhaustive runs for extraStats, but var-o7 wins tCones
+    const dag2 = buildAndValidateDag(
+      [mO7, mExh, mConsumer, mStatsConsumer],
+      "test",
+    );
+    const reg2 = new ResourceRegistry();
+    for (const r of dag2.resources) reg2.register(r);
+    const gens2 = new Map<string, Generator>();
+    for (const id of dag2.orderedIds) {
+      gens2.set(id, {
+        manifest: dag2.manifestsById.get(id) as GeneratorManifest,
+        init() {},
+        run() {
+          return 1;
+        },
+        dispose() {},
+      });
+    }
+    const res2 = await executeReplaySubgraph({
+      dag: dag2,
+      generators: gens2,
+      registry: reg2,
+      dirtyTriggers: new Set(["year"]),
+      produceOutputs: (id) => {
+        if (id === "var-o7") return new Map([["tCones", "from-o7"]]);
+        if (id === "var-exhaustive")
+          return new Map([
+            ["tCones", "from-exh"],
+            ["extraStats", "stats-ok"],
+          ]);
+        if (id === "consumer-a") return new Map([["finalMesh", "mesh"]]);
+        return new Map([["statsOut", "done"]]);
+      },
+    });
+    expect(res2.executedGenerators).toContain("var-exhaustive");
+    expect(res2.executedGenerators).toContain("var-o7");
+    expect(reg2.getPayload("tCones")).toBe("from-o7");
+    expect(reg2.getPayload("extraStats")).toBe("stats-ok");
+
+    // 3. Orchestrator selectVariant switches active generator and triggers replay
+    const { CoreOrchestrator } = await import(
+      "../../src/core/orchestrator/orchestrator.js"
+    );
+    const { createGpuFrameworkService } = await import(
+      "../../src/compute/gpuFramework/index.js"
+    );
+    const orch = new CoreOrchestrator({
+      profile: "webgpu",
+      mode: "test",
+      registry: reg1,
+      gpuFramework: createGpuFrameworkService("webgpu", "test"),
+      generators: [...gens1.values()],
+      dag: dag1,
+    });
+    expect(orch.getVariantGroups()[0]?.activeGeneratorId).toBe("var-o7");
+    orch.selectVariant("cone-intersections", "var-exhaustive");
+    expect(orch.getVariantGroups()[0]?.activeGeneratorId).toBe(
+      "var-exhaustive",
+    );
+    await orch.dispose();
+  });
+});

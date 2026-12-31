@@ -69,6 +69,14 @@ export const debugConfigSchema = v.object({
   timingLabel: v.optional(nonEmptyString),
 });
 
+/** Radio-style variant group schema when multiple generators produce the same resource. */
+export const variantGroupSchema = v.object({
+  group: generatorIdSchema,
+  discriminant: nonEmptyString,
+  label: nonEmptyString,
+  default: v.optional(v.boolean()),
+});
+
 /** Complete Valibot schema for `src/compute/generators/<id>/manifest.json`. */
 export const generatorManifestSchema = v.object({
   id: generatorIdSchema,
@@ -84,8 +92,12 @@ export const generatorManifestSchema = v.object({
   numeric: numericPolicySchema,
   triggers: v.array(nonEmptyString),
   validation: v.array(validationRuleSchema),
+  variantGroup: v.optional(variantGroupSchema),
   debug: v.optional(debugConfigSchema),
 });
+
+/** Inferred TypeScript type for a radio-style variant group declaration. */
+export type VariantGroupConfig = v.InferOutput<typeof variantGroupSchema>;
 
 /** Inferred TypeScript type for a resource reference. */
 export type ResourceRef = v.InferOutput<typeof resourceRefSchema>;

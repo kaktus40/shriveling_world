@@ -53,5 +53,11 @@
       "kind": "finite",
       "target": "deformedCityNedToEcef"
     }
-  ]
+  ],
+  "variantGroup": {
+    "group": "anamorphosis",
+    "discriminant": "deformedCityNedToEcef",
+    "label": "Global MDS (ETG-Preserving)",
+    "default": true
+  }
 }

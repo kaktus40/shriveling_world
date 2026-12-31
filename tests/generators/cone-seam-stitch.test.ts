@@ -189,5 +189,26 @@ describe("REQ-GEN-026: cone-seam-stitch", () => {
     // No seam vertices should be inserted for City 0 against engulfed City 1
     // (City 1 still gets clipped by City 0 at full ring, so no targetId switches on City 0)
     expect(stitched.vertexCount).toBe(cityCount * (N + 1));
+
+    // When upstream coneHitTargetIds is supplied, seam stitching reuses it directly
+    const hitIds = new Int32Array(cityCount * N).fill(-1);
+    const stitchedFast = computeConeSeamStitch({
+      cityCount,
+      azimuthSampleCount: N,
+      cityNedToEcef,
+      rawConeRimEcef: rawConeRimEcef,
+      coneAlphaByRay,
+      coneModeIndexByRay,
+      coneFinalEcef: geom.coneFinalEcef,
+      coneUvs: geom.coneUvs,
+      baseIndexBuffer: topo.coneIndexBuffer,
+      knnSelectedBySector,
+      neighborLimit: 1,
+      kSelectedNeighbor: 1,
+      tPaysRadians,
+      coneRestrictionMode: "cones-only",
+      coneHitTargetIds: hitIds,
+    });
+    expect(stitchedFast.vertexCount).toBe(cityCount * (N + 1));
   });
 });

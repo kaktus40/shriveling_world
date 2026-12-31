@@ -97,6 +97,12 @@
       "description": "tConesMeters > 0 or +Infinity"
     }
   ],
+  "variantGroup": {
+    "group": "cone-intersections",
+    "discriminant": "tConesMeters",
+    "label": "O7 Disk-2D (Optimized)",
+    "default": true
+  },
   "debug": {
     "readbackSupported": true,
     "timingLabel": "cone-intersections-o7"

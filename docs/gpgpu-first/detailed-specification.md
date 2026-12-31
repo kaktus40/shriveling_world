@@ -67,6 +67,7 @@ This document is normative for implementation and tests. If a conflict exists, t
 | REQ-ORCH-010 | MUST | On `ShrivelingCore`/session creation, the core shall discover every generator folder under the compute generator root, read its `manifest.json`, validate it, and build the dependency DAG before any replay. | Discovery tests load `manifest.json` from fixture folders; missing/invalid manifests or cycles fail creation with `MANIFEST_INVALID` and no partial session. |
 | REQ-ORCH-011 | MUST | After DAG validation, the core shall instantiate generators and call `init(context)` in deterministic DAG topological order (lexicographic ID tie-break) before any `run()`; an `init` failure shall dispose already-initialized generators in reverse order and fail creation. | Init-order test records `init` calls matching DAG order; failure test records reverse `dispose` calls and no session. |
 | REQ-ORCH-012 | MUST | Execution modes shall enforce graph/runtime rules: `production` loads all `generators/` and verifies full source-to-sink coverage (all dataset inputs consumed, country/cone/curve vertices+indices+UVs produced); `test`/`debug` accept an explicit generator list (folder or relative URL), verify no isolated generator when > 2, return processing time excluding readback, and `debug` emits step-by-step logs via `logger` (default `console.log`). | Mode tests verify source-to-sink check, relative-URL loading, isolated-generator rejection, readback-excluded timing, and debug logging. |
+| REQ-ORCH-013 | MUST | When multiple generators produce the same resource, manifests shall declare a radio-style `variantGroup` (`group`, `discriminant`, `label`, `default?`). Orchestrator shall expose `getVariantGroups()` and `selectVariant(group, generatorId)` with one active generator per group at all times; non-selected generators are skipped on replay unless they produce a secondary output required by an active dirty consumer (without overwriting the discriminated resource). | Contract/DAG/replay tests verify variant discovery, `selectVariant` switching, secondary-output replay, and `MANIFEST_INVALID` on ungrouped duplicates or mismatched contracts. |
 
 ## 7. GPU/runtime/memory requirements
 
@@ -145,6 +146,7 @@ Contract rules:
 | `numeric` | object | yes | Units, precision, tolerance class, deterministic tie-break rules. |
 | `triggers` | string[] | yes | Input/state changes that dirty outputs. |
 | `validation` | Rule[] | yes | Shape/count/range/index/NaN/infinity checks. |
+| `variantGroup` | object | no | Radio-group discriminant `{ group, discriminant, label, default? }` when multiple generators produce the same resource. |
 | `debug` | object | no | Readback enablement, timing labels, metrics. |
 
 The manifest is stored as `manifest.json` in the generator folder. The loader parses `manifest.json` and validates it with the Valibot `generatorManifestSchema`. Missing, parse, or schema errors report folder, file, and field and fail creation with `MANIFEST_INVALID`.
@@ -220,6 +222,7 @@ The following contracts are normative. All generators must provide implementatio
 | REQ-GEN-026 | `cone-seam-stitch` | `cityNedToEcef`, `rawConeRimEcef`, `coneAlphaByRay`, `coneModeIndexByRay`, `coneFinalEcef`, `coneUvs`, `baseIndexBuffer`, `knnSelectedBySector`, `tPaysRadians`, `coneRestrictionMode` | `stitchedConePositionsEcef:f32[]/on-demand`, `stitchedConeIndexBuffer:u32[]/on-demand` | Insert exact 3D triple-junction vertices where adjacent cone rays switch hit targets, eliminating triangular seam holes at any facet count. | year/coneRestrictionMode/coneFacetCount/kSelectedNeighbor | finite stitched vertices; valid indices; zero triple-junction gaps |
 | REQ-GEN-027 | `terrestrial-corridor-surface` | `terrestrialArcCenterlineEcef`, `terrestrialArcModeDenseIndexes`, `activeTerrestrialArcCount`, `cityNedToEcef`, `roadAlpha`, `corridorProfileMode` | `corridorPositionsEcef:f32[]/on-demand`, `corridorIndexBuffer:u32[]/on-demand`, `corridorModeIndexByVertex:u8[]/on-demand` | Build volumetric corridor meshes descending from terrestrial arcs onto `road-only` cones for 4 cross-section profiles (`smooth`, `ogive`, `angular`, `far-cone`) without diluting cone colors. | year/coneShapeMode/corridorProfileMode | finite vertices; valid indices; mode colors preserved |
 | REQ-GEN-028 | `time-space-anamorphosis` | `cityNedToEcef`, `edgeAtlasStatic`, `speedAlphaTable`, `year`, `anamorphosisPercent` | `deformedCityNedToEcef:mat4[]/on-demand`, `cityDisplacementMeters:f32[]/on-demand`, `pinnedMask:u8[]/on-demand` | Pin cities on `SMax` (`0` move), apply spherical MDS to unpinned cities blended by `anamorphosisPercent/100`, and recompute directional `cos(alpha') = clamp((d'/d)*cos(alpha), cos(89.8°), 1)` so 3D ETG segment lengths match travel durations. | year, anamorphosisPercent | pinned `SMax` cities move `0`; finite matrices on sphere `R` |
+| REQ-GEN-029 | `time-space-anamorphosis-azimuthal` | `cityNedToEcef`, `edgeAtlasStatic`, `speedAlphaTable`, `year`, `anamorphosisPercent`, `centerCityIndex` | `deformedCityNedToEcef:mat4[]/on-demand`, `cityDisplacementMeters:f32[]/on-demand`, `pinnedMask:u8[]/on-demand` | City-centered azimuthal ETG anamorphosis variant (`variantGroup: "anamorphosis"`): keeps pole city and `SMax` cities fixed, stretches unpinned cities radially via Dijkstra shortest travel time, and updates directional `alpha'(i, theta)`. | year, anamorphosisPercent, centerCityIndex | pole & `SMax` cities move `0`; finite matrices on sphere `R` |
 
 ### 10.1 Detailed generator contracts (CPU/GPU residency & expected pseudocode)
 
@@ -462,6 +465,19 @@ blend origDir -> curDir by lambda, rebuild NED->ECEF matrices (copy exact orig f
 for each city i and active link j: compute directional alpha'_ij = acos(clamp(d'_ij / d_ij * cos(alpha_ij), cos(89.8°), 1))
 ```
 
+#### `time-space-anamorphosis-azimuthal` (REQ-GEN-029) — CPU, `on-demand` (`variantGroup: "anamorphosis"`)
+- **Role & residency**: City-centered azimuthal ETG anamorphosis variant sharing `deformedCityNedToEcef` with `time-space-anamorphosis`.
+- **Formulas**:
+  - `pinnedMask[pole] = 1` and `pinnedMask[c] = 1` for `SMax`-connected cities (`modeAlpha >= 0 && speed >= 0.999 * vMax`).
+  - Shortest terrestrial travel time `distTimeSec[c]` from `pole` via Dijkstra -> radial target angle `targetTheta = min(0.85 * pi, distTimeSec[c] * vMax / R)`.
+  - Directional slope coupling: `cos(alpha'_ij) = clamp((d'_ij / d_ij) * cos(alpha_ij), cos(89.8°), 1.0)`.
+- **Pseudocode**:
+```text
+pin pole and SMax-connected cities; run Dijkstra from pole over active terrestrial edges
+for each unpinned city c: stretch along bearing from pole toward targetTheta blended by lambda
+rebuild NED->ECEF matrices (exact orig for pinned) and directional alpha'(i, theta)
+```
+
 ## 11. Diagrams
 
 ### 11.1 Use cases
@@ -688,6 +704,7 @@ flowchart LR
 | REQ-GEN-026 | `tests/generators/cone-seam-stitch.test.ts` | L11-CONE-BASE |
 | REQ-GEN-027 | `tests/generators/terrestrial-corridor-surface.test.ts` | L15-CURVES |
 | REQ-GEN-028 | `tests/generators/time-space-anamorphosis.test.ts` + `catalog.test.ts` | LOT-6 |
+| REQ-GEN-029 | `tests/generators/time-space-anamorphosis-azimuthal.test.ts` + `catalog.test.ts` | LOT-9 |
 | REQ-GPU | runtime capability/fallback/memory tests | L17-WEBGPU, L18-WEBGL2, L19-ZERO-COPY, L24-PARITY |
 | REQ-UI/QUERY | Playwright E2E + query worker tests | L21-UI-SHELL, L22-QUERY, L23-E2E |
 | REQ-TEST (global) | benchmark harness + manual visual notebook run | L24-PARITY..L27-DOCS |

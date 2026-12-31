@@ -98,6 +98,7 @@ export interface UiControlsState {
   readonly modeColors: Readonly<Record<number, string>>;
   readonly modeCurveShapes: Readonly<Record<number, ModeCurveShape>>;
   readonly modeArcElevations: Readonly<Record<number, ModeArcElevation>>;
+  readonly activeVariants: Readonly<Record<string, string>>;
   readonly cameraMode: CameraMode;
   readonly autoFitScreen: boolean;
   readonly lightAmbient: number;
@@ -314,6 +315,7 @@ export function clampUiControls(
     modeColors: patch.modeColors ?? current.modeColors,
     modeCurveShapes: patch.modeCurveShapes ?? current.modeCurveShapes,
     modeArcElevations: patch.modeArcElevations ?? current.modeArcElevations,
+    activeVariants: patch.activeVariants ?? current.activeVariants,
     cameraMode: patch.cameraMode ?? current.cameraMode,
     autoFitScreen: patch.autoFitScreen ?? current.autoFitScreen,
     lightAmbient,
@@ -373,6 +375,10 @@ export function createUiShellStore(
       modeColors: {},
       modeCurveShapes: {},
       modeArcElevations: {},
+      activeVariants: {
+        "cone-intersections": "cone-intersections-o7",
+        anamorphosis: "time-space-anamorphosis",
+      },
       cameraMode: "orthographic",
       autoFitScreen: true,
       lightAmbient: 0.45,

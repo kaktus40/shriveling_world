@@ -14,6 +14,13 @@ import type * as THREE from "three";
 import type { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { computeBorderRaycastTpays } from "../compute/generators/border-raycast-tpays/generator.js";
 import { computeConeGeometry } from "../compute/generators/cone-geometry/generator.js";
+import { computeConeIntersectionsExhaustive } from "../compute/generators/cone-intersections-exhaustive/generator.js";
+import exhaustiveManifest from "../compute/generators/cone-intersections-exhaustive/manifest.json" with {
+  type: "json",
+};
+import o7Manifest from "../compute/generators/cone-intersections-o7/manifest.json" with {
+  type: "json",
+};
 import { computeConeLengthAndKnnBase } from "../compute/generators/cone-length-knn-base/generator.js";
 import { computeConeSeamStitch } from "../compute/generators/cone-seam-stitch/generator.js";
 import { buildConeTopology } from "../compute/generators/cone-topology/generator.js";
@@ -39,12 +46,22 @@ import {
   computeTerrestrialCorridorSurface,
 } from "../compute/generators/terrestrial-corridor-surface/generator.js";
 import { computeTimeSpaceAnamorphosis } from "../compute/generators/time-space-anamorphosis/generator.js";
+import mdsManifest from "../compute/generators/time-space-anamorphosis/manifest.json" with {
+  type: "json",
+};
+import { computeAzimuthalTimeSpaceAnamorphosis } from "../compute/generators/time-space-anamorphosis-azimuthal/generator.js";
+import azimuthalManifest from "../compute/generators/time-space-anamorphosis-azimuthal/manifest.json" with {
+  type: "json",
+};
 import type {
   ComputeProfile,
+  GeneratorManifest,
   SceneRendererKind,
   SceneTexturesConfig,
+  VariantGroupState,
 } from "../contracts/index.js";
 import type { PreparedDataset } from "../core/data/preparation.js";
+import { extractVariantGroups } from "../core/orchestrator/dag.js";
 import {
   blendEcefPoint,
   projectLonLatHeight,
@@ -247,6 +264,12 @@ export interface ViewportRuntime {
     modeCurveShapes?: Readonly<Record<number, ModeCurveShape>>,
     modeColors?: Readonly<Record<number, string>>,
   ): CrossSection2DResult | null;
+  getVariantGroups(): readonly VariantGroupState[];
+  benchmarkConeVariants(controls: UiControlsState): Promise<{
+    o7Ms: number;
+    exhaustiveMs: number;
+    maxDiffMeters: number;
+  } | null>;
   renderControls(controls: UiControlsState): void;
   focusCity(cityCode: number): void;
   exportModelObj(options?: { includeCountries?: boolean }): Uint8Array | null;
@@ -1618,17 +1641,18 @@ export function createViewportRuntime(
     const extDirty = controls.countryExtrusion !== cachedCountryExtrusion;
     const modeColorKey = JSON.stringify(controls.modeColors);
     const modeElevKey = JSON.stringify(controls.modeArcElevations);
+    const variantKey = JSON.stringify(controls.activeVariants);
     const facetCount = controls.coneFacetCount;
     const coneSlopeMode =
       controls.coneShapeMode === "fastest-terrestrial"
         ? "fastest-terrestrial"
         : "road-only";
-    const conesKey = `${yearFloat.toFixed(2)}:${controls.coneSectorCount}:${facetCount}:${controls.kSelectedNeighbor}:${controls.coneRestrictionMode}:${coneSlopeMode}:${controls.coneColor}:${controls.anamorphosisPercent}:${activeProfile}:${modeColorKey}`;
+    const conesKey = `${yearFloat.toFixed(2)}:${controls.coneSectorCount}:${facetCount}:${controls.kSelectedNeighbor}:${controls.coneRestrictionMode}:${coneSlopeMode}:${controls.coneColor}:${controls.anamorphosisPercent}:${variantKey}:${activeProfile}:${modeColorKey}`;
     const conesDirty = conesKey !== cachedConesKey;
     const modeShapeKey = JSON.stringify(controls.modeCurveShapes);
     const curvePoints =
       controls.curveShape === "broken" ? 3 : controls.curvePointsPerCurve;
-    const curvesKey = `${yearFloat.toFixed(2)}:${controls.curveShape}:${modeShapeKey}:${modeElevKey}:${curvePoints}:${controls.showTerrestrialArcs}:${controls.arcThickness}:${controls.coneShapeMode}:${controls.corridorProfileMode}:${controls.saddleWidthKm}:${controls.useSaddleTexture}:${controls.saddleColor}:${controls.anamorphosisPercent}:${facetCount}:${modeColorKey}`;
+    const curvesKey = `${yearFloat.toFixed(2)}:${controls.curveShape}:${modeShapeKey}:${modeElevKey}:${curvePoints}:${controls.showTerrestrialArcs}:${controls.arcThickness}:${controls.coneShapeMode}:${controls.corridorProfileMode}:${controls.saddleWidthKm}:${controls.useSaddleTexture}:${controls.saddleColor}:${controls.anamorphosisPercent}:${variantKey}:${facetCount}:${modeColorKey}`;
     const curvesDirty = curvesKey !== cachedCurvesKey;
 
     syncCameraMode(controls.cameraMode);
@@ -1696,7 +1720,7 @@ export function createViewportRuntime(
       null;
     if (controls.anamorphosisPercent > 0 && cityCount > 0) {
       const gBase = yearIndex * 4;
-      anamorphRes = computeTimeSpaceAnamorphosis({
+      const anamorphInput = {
         cityCount,
         cityNedToEcef,
         edgeOriginIndexes: atlas.terrestrialOriginIndexes,
@@ -1713,7 +1737,15 @@ export function createViewportRuntime(
         year: Math.floor(controls.year),
         yearIndex,
         anamorphosisPercent: controls.anamorphosisPercent,
-      });
+      };
+      anamorphRes =
+        controls.activeVariants.anamorphosis ===
+        "time-space-anamorphosis-azimuthal"
+          ? computeAzimuthalTimeSpaceAnamorphosis({
+              ...anamorphInput,
+              centerCityIndex: 0,
+            })
+          : computeTimeSpaceAnamorphosis(anamorphInput);
       activeCityMatrices = anamorphRes.deformedCityNedToEcef;
     }
 
@@ -1827,18 +1859,36 @@ export function createViewportRuntime(
             }
             knnForGpu = reusableKnnMasked;
           }
-          tConesMeters = await gpuO7.run(activeProfile, {
-            cityCount,
-            cityNedToEcef: activeCityMatrices,
-            rawConeRimEcef: raw.rawConeRimEcef,
-            knnSelectedBySector: knnForGpu,
-            neighborLimit: limit,
-            kSelectedNeighbor: kMax,
-            azimuthSampleCount: facetCount,
-            coneAlphaByRay: raw.coneAlphaByRay,
-            ignoreSteeperEngulfed:
-              controls.coneShapeMode === "fastest-terrestrial",
-          });
+          if (
+            controls.activeVariants["cone-intersections"] ===
+            "cone-intersections-exhaustive"
+          ) {
+            tConesMeters = computeConeIntersectionsExhaustive({
+              cityCount,
+              cityNedToEcef: activeCityMatrices,
+              rawConeRimEcef: raw.rawConeRimEcef,
+              knnSelectedBySector: knnForGpu,
+              neighborLimit: limit,
+              kSelectedNeighbor: kMax,
+              azimuthSampleCount: facetCount,
+              coneAlphaByRay: raw.coneAlphaByRay,
+              ignoreSteeperEngulfed:
+                controls.coneShapeMode === "fastest-terrestrial",
+            }).tConesMeters;
+          } else {
+            tConesMeters = await gpuO7.run(activeProfile, {
+              cityCount,
+              cityNedToEcef: activeCityMatrices,
+              rawConeRimEcef: raw.rawConeRimEcef,
+              knnSelectedBySector: knnForGpu,
+              neighborLimit: limit,
+              kSelectedNeighbor: kMax,
+              azimuthSampleCount: facetCount,
+              coneAlphaByRay: raw.coneAlphaByRay,
+              ignoreSteeperEngulfed:
+                controls.coneShapeMode === "fastest-terrestrial",
+            });
+          }
           if (!cache || !adapter) return;
         }
         const geom = computeConeGeometry({
@@ -2879,6 +2929,94 @@ export function createViewportRuntime(
         activeEdgeColor: bestEdgeColor,
         activeEdgeSmooth: bestEdgeSmooth,
       });
+    },
+    getVariantGroups(): readonly VariantGroupState[] {
+      const variantGroups = extractVariantGroups([
+        o7Manifest as GeneratorManifest,
+        exhaustiveManifest as GeneratorManifest,
+        mdsManifest as GeneratorManifest,
+        azimuthalManifest as GeneratorManifest,
+      ]);
+      return [...variantGroups.values()].map((def) => ({
+        group: def.group,
+        discriminant: def.discriminant,
+        activeGeneratorId:
+          lastControls?.activeVariants[def.group] ?? def.defaultGeneratorId,
+        options: def.options,
+      }));
+    },
+    async benchmarkConeVariants(controls: UiControlsState) {
+      if (!cache) return null;
+      const { prepared, cityNedToEcef, knnBase, atlas, speedTable } = cache;
+      const yi = Math.max(
+        0,
+        Math.min(
+          speedTable.yearCount - 1,
+          Math.floor(controls.year) - prepared.yearSpan.firstYear,
+        ),
+      );
+      const facetCount = controls.coneFacetCount;
+      const coneSlopeMode =
+        controls.coneShapeMode === "fastest-terrestrial"
+          ? "fastest-terrestrial"
+          : "road-only";
+      const raw = computeRawCones({
+        cityCount: cache.cityCount,
+        cityNedToEcef,
+        annualGlobals: speedTable.annualGlobals,
+        modeAlpha: speedTable.modeAlpha,
+        modeCount: speedTable.modeCount,
+        yearIndex: yi,
+        year: Math.floor(controls.year),
+        edgeRangesByCity: atlas.edgeRangesByCity,
+        terrestrialModeDenseIndexes: atlas.terrestrialModeDenseIndexes,
+        terrestrialYearBegin: atlas.terrestrialYearBegin,
+        terrestrialYearEnd: atlas.terrestrialYearEnd,
+        terrestrialAzimuthRadians: atlas.terrestrialAzimuthRadians,
+        coneLengthMeters: Math.max(
+          knnBase.coneLengthMeters,
+          EARTH_RADIUS_METERS * 2,
+        ),
+        attenuationRadians: Math.PI / 9,
+        azimuthSampleCount: facetCount,
+        coneShapeMode: coneSlopeMode,
+      });
+      const knnRegroup = regroupKnnBySectorCount({
+        cityCount: cache.cityCount,
+        neighborLimit: knnBase.neighborLimit,
+        neighborIndexes: knnBase.neighborIndexes,
+        neighborDistancesRadians: knnBase.neighborDistancesRadians,
+        neighborAzimuthBits: knnBase.neighborAzimuthBits,
+        neighborCounts: knnBase.neighborCounts,
+        coneSectorCount: controls.coneSectorCount,
+      });
+      const kMax = Math.min(knnBase.neighborLimit, controls.kSelectedNeighbor);
+      const input = {
+        cityCount: cache.cityCount,
+        cityNedToEcef,
+        rawConeRimEcef: raw.rawConeRimEcef,
+        knnSelectedBySector: knnRegroup.knnSelectedBySector,
+        neighborLimit: knnBase.neighborLimit,
+        kSelectedNeighbor: kMax,
+        azimuthSampleCount: facetCount,
+        coneAlphaByRay: raw.coneAlphaByRay,
+        ignoreSteeperEngulfed: controls.coneShapeMode === "fastest-terrestrial",
+      };
+      const t0 = performance.now();
+      const o7Out = await gpuO7.run(activeProfile, input);
+      const o7Ms = performance.now() - t0;
+      const t1 = performance.now();
+      const exhOut = computeConeIntersectionsExhaustive(input).tConesMeters;
+      const exhaustiveMs = performance.now() - t1;
+      let maxDiffMeters = 0;
+      for (let i = 0; i < o7Out.length; i += 1) {
+        const a = o7Out[i];
+        const b = exhOut[i];
+        if (Number.isFinite(a) && Number.isFinite(b)) {
+          maxDiffMeters = Math.max(maxDiffMeters, Math.abs(a - b));
+        }
+      }
+      return { o7Ms, exhaustiveMs, maxDiffMeters };
     },
   };
 }

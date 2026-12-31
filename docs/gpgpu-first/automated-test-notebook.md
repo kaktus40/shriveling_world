@@ -185,14 +185,29 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 - Dataset: `DS-PERF-5000` (seed 42)
 - Profiles: WebGPU, WebGL2 (CPU not required)
 - Protocol: separate cold start, uncounted warmup, 5 measured runs
-- Metrics: min/median/max, p95 if available, GPU time, orchestration time, publish-to-visible time
+- Metrics: min/median/max, p95, `perGeneratorMedianMs` (per-generator median ms breakdown), GPU time, orchestration time, publish-to-visible time
 - Indicative threshold: < 100 ms dirty-to-coherent display (document even if exceeded)
 
 ### B3 — Exhaustive vs O7
 
 - Compare `REQ-GEN-015` vs `REQ-GEN-016` on `DS-PARITY-20` then `DS-PERF-5000`
+- Also exposed live in the UI via *Cones & Borders* -> `Compare O7 vs Exhaustive` (`benchmarkConeVariants`)
 - Require parity first, gain second
 - Decision: keep O7 per profile only with measured gain and validated parity
+
+### Per-Generator Performance Report (`B1` & `B2`, published to GitHub Pages)
+
+This section is included in the online TypeDoc documentation (`docs/index.html` via `npm run build:pages`) and summarizes the measured per-generator breakdown from the latest Chromium benchmark run (`tests/e2e/perf-5000.spec.ts` on `DS-PERF-5000`, 5,000 cities, 17,500 edges, 10 sampled years):
+
+| Benchmark | Profile | Generator | Median (ms) | Cold Start (ms) | p95 (ms) | Target (`< 100 ms`) |
+|---|---|---|---:|---:|---:|---|
+| `B2` (`DS-PERF-5000`) | `webgpu` | `static-city-frames` | 1.50 | — | — | PASS |
+| `B2` (`DS-PERF-5000`) | `webgpu` | `cone-intersections-o7` | 36.20 | 74.70 | 38.70 | PASS |
+| `B2` (`DS-PERF-5000`) | `webgl2` | `static-city-frames` | 1.50 | — | — | PASS |
+| `B2` (`DS-PERF-5000`) | `webgl2` | `cone-intersections-o7` | 33.90 | 74.20 | 37.90 | PASS |
+
+- `B1` (`DS-PARITY-20`, `src/compute/benchmarks/parity-20-campaign.ts`) also records `perGeneratorMs` (`GeneratorTimingEntry[]`) for every generator in the 20-city, 10-year pipeline on CPU oracle, WebGPU, and WebGL2 (`tests/gpu/parity-20-campaign.test.ts`, `tests/e2e/parity-20.spec.ts`).
+- Reproduce locally at any time with: `npx playwright test tests/e2e/perf-5000.spec.ts tests/e2e/parity-20.spec.ts --reporter=list`.
 
 ## 9. Execution log (to fill)
 
@@ -228,3 +243,5 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 | 2026-12-28 | pending approval | ENV-NODE-ORACLE + Chromium | `npm run check` + `npm run test:e2e` + `npm run build` | PASS | `transport-modes-panel` (per-year `Vmax`/`Vroad`, active/inactive modes, per-mode colors via `setCurveAppearance`), `zCoeff` extended up to `10` (`40 passed \| 3 skipped (43)` Vitest, `16 passed` E2E) |
 | 2026-12-30 | `fcea8b4a` | ENV-NODE-ORACLE + Chromium | `tests/ui/{ui-requirements,article-preset,cross-section}.test.ts`, `tests/generators/{terrestrial-corridor-surface,time-space-anamorphosis,catalog}.test.ts`, `npm run test:e2e` | PASS | Lots 5A–6 (`YearBadge`, `.png`/`.json` presets, `coneOpacity` + `a_saddleMask`, 2D cross-section, `time-space-anamorphosis` `REQ-GEN-028`): `46 passed \| 3 skipped (49)` Vitest (`131 passed \| 61 todo`), `16 passed` Playwright E2E |
 | 2026-12-30 | `024359b3` | ENV-NODE-ORACLE + Chromium | `tests/generators/{cone-seam-stitch,time-space-anamorphosis,terrestrial-arcs,terrestrial-corridor-surface}.test.ts`, `tests/ui/ui-requirements.test.ts`, `npm run test:e2e` | PASS | Lots 7A–7C (camera preservation, Köln/Bonn stitch + border-step, `conicEquidistant` `df64`, `Ignore`+MDS sync, `TimeSpaceScale` `−`/`+`, sorted `ArcsLegend`, 2-seg saddles, `Under`/`Above` arcs, smooth `Play`): `46 passed \| 3 skipped (49)` Vitest (`136 passed \| 61 todo`), `16 passed` Playwright E2E |
+| 2026-12-31 | pending approval | ENV-NODE-ORACLE + Chromium | `tests/core/contracts.test.ts`, `tests/orchestrator/replay.test.ts`, `tests/generators/{cone-seam-stitch,catalog}.test.ts`, `npm run test:coverage`, `npm run test:e2e` | PASS | Lot 8 (`variantGroup` radio-group discriminant `REQ-ORCH-013`, paused secondary-output replay, `cone-intersections-*` grouping, `coneHitTargetIds` reuse): 100% coverage on `src/contracts/` |
+| 2026-12-31 | pending approval | ENV-NODE-ORACLE + Chromium | `tests/generators/time-space-anamorphosis-azimuthal.test.ts`, `tests/ui/ui-requirements.test.ts`, `tests/gpu/perf-5000-bench.test.ts`, `tests/e2e/perf-5000.spec.ts` | PASS | Lot 9 (live `variantGroups` radio UI, `time-space-anamorphosis-azimuthal` `REQ-GEN-029`, `Compare O7 vs Exhaustive` UI benchmark, `B2` `perGeneratorMedianMs` report published to online TypeDoc `gh-pages`) |

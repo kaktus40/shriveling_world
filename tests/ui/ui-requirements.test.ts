@@ -333,5 +333,17 @@ describe("REQ-UI-004 extended controls", () => {
     expect(store.state.controls.year).toBeCloseTo(2005.5, 6);
     expect(store.state.controls.modeArcElevations[2]).toBe("above");
     expect(store.state.controls.modeArcElevations[3]).toBe("below");
+    expect(store.state.controls.activeVariants["cone-intersections"]).toBe(
+      "cone-intersections-o7",
+    );
+    store.updateControls({
+      activeVariants: {
+        ...store.state.controls.activeVariants,
+        anamorphosis: "time-space-anamorphosis-azimuthal",
+      },
+    });
+    expect(store.state.controls.activeVariants.anamorphosis).toBe(
+      "time-space-anamorphosis-azimuthal",
+    );
   });
 });

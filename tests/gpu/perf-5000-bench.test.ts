@@ -20,7 +20,16 @@ describe("REQ-GPU / B2: L25-PERF DS-PERF-5000 dataset & stats", () => {
     expect(ds.sampledYears[9]).toBe(ds.lastYear);
     expect(ds.edges.length).toBe(17_500); // 3.5 links per city
 
-    const summary = summarizePerfProfile("webgpu", 120, [10, 20, 30, 40, 50]);
+    const summary = summarizePerfProfile(
+      "webgpu",
+      120,
+      [10, 20, 30, 40, 50],
+      true,
+      {
+        "static-city-frames": 4.2,
+        "cone-intersections-o7": 30,
+      },
+    );
     expect(summary.coldStartMs).toBe(120);
     expect(summary.runsMs.length).toBe(5);
     expect(summary.minMs).toBe(10);
@@ -28,5 +37,13 @@ describe("REQ-GPU / B2: L25-PERF DS-PERF-5000 dataset & stats", () => {
     expect(summary.maxMs).toBe(50);
     expect(summary.p95Ms).toBe(50);
     expect(summary.below100msTarget).toBe(true);
+    expect(summary.perGeneratorMedianMs).toEqual({
+      "static-city-frames": 4.2,
+      "cone-intersections-o7": 30,
+    });
+    for (const val of Object.values(summary.perGeneratorMedianMs ?? {})) {
+      expect(Number.isFinite(val)).toBe(true);
+      expect(val).toBeGreaterThanOrEqual(0);
+    }
   });
 });

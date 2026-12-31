@@ -21,6 +21,7 @@ import type {
   ProjectionConfig,
   PublishedState,
   SceneParameters,
+  VariantGroupState,
 } from "../../contracts/index.js";
 import type { ValidatedDag } from "./dag.js";
 import { executeReplaySubgraph, ReplayScheduler } from "./replay.js";
@@ -39,6 +40,7 @@ export class CoreOrchestrator implements Orchestrator {
   private readonly dag?: ValidatedDag;
   private readonly scheduler: ReplayScheduler;
   private readonly listeners = new Set<CoreEventListener>();
+  private readonly activeVariants = new Map<string, string>();
 
   private activeYear: number | null = null;
   private selectedCityIndex: CityIndex | null = null;
@@ -65,6 +67,11 @@ export class CoreOrchestrator implements Orchestrator {
     this.generatorMap = new Map(
       options.generators.map((g) => [g.manifest.id, g] as const),
     );
+    if (this.dag?.variantGroups) {
+      for (const [group, def] of this.dag.variantGroups.entries()) {
+        this.activeVariants.set(group, def.defaultGeneratorId);
+      }
+    }
     this.scheduler = new ReplayScheduler({
       coalesceFrames: 10,
       onReplay: async (triggers) => {
@@ -78,6 +85,7 @@ export class CoreOrchestrator implements Orchestrator {
             generators: this.generatorMap,
             registry: this.registry,
             dirtyTriggers: triggers,
+            activeVariants: this.activeVariants,
           });
           this.emit({
             type: "replay",
@@ -160,6 +168,39 @@ export class CoreOrchestrator implements Orchestrator {
       ...projection,
     };
     this.scheduler.markDirty(["projection"]);
+    this.emit({ type: "replay", status: "scheduled" });
+  }
+
+  getVariantGroups(): readonly VariantGroupState[] {
+    if (!this.dag?.variantGroups) return [];
+    const groups: VariantGroupState[] = [];
+    for (const def of this.dag.variantGroups.values()) {
+      groups.push({
+        group: def.group,
+        discriminant: def.discriminant,
+        activeGeneratorId:
+          this.activeVariants.get(def.group) ?? def.defaultGeneratorId,
+        options: def.options,
+      });
+    }
+    return groups;
+  }
+
+  selectVariant(group: string, generatorId: string): void {
+    const def = this.dag?.variantGroups?.get(group);
+    if (!def) {
+      throw new Error(`Unknown variant group "${group}"`);
+    }
+    if (!def.options.some((opt) => opt.id === generatorId)) {
+      throw new Error(
+        `Generator "${generatorId}" is not a member of variant group "${group}"`,
+      );
+    }
+    if (this.activeVariants.get(group) === generatorId) {
+      return;
+    }
+    this.activeVariants.set(group, generatorId);
+    this.scheduler.markDirty([def.discriminant]);
     this.emit({ type: "replay", status: "scheduled" });
   }
 

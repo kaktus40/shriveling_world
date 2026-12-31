@@ -1,0 +1,63 @@
+{
+  "id": "time-space-anamorphosis-azimuthal",
+  "version": "1.0.0",
+  "kind": "cpu",
+  "ownerModule": "src/compute/generators/time-space-anamorphosis-azimuthal/index.ts",
+  "inputs": [
+    {
+      "name": "cityNedToEcef",
+      "type": "Float64Array",
+      "scope": "dataset",
+      "lifetime": "persistent",
+      "location": "shared",
+      "optional": false,
+      "publish": false
+    }
+  ],
+  "outputs": [
+    {
+      "name": "deformedCityNedToEcef",
+      "type": "Float64Array",
+      "scope": "on-demand",
+      "lifetime": "persistent",
+      "location": "shared",
+      "optional": false,
+      "publish": false
+    },
+    {
+      "name": "cityDisplacementMeters",
+      "type": "Float32Array",
+      "scope": "on-demand",
+      "lifetime": "persistent",
+      "location": "shared",
+      "optional": false,
+      "publish": true
+    }
+  ],
+  "dependencies": ["static-city-matrices"],
+  "bindings": [],
+  "scopes": ["on-demand"],
+  "sizePolicy": {
+    "mode": "derived",
+    "owner": "orchestrator",
+    "maxElementsFormula": "cityCount * 16"
+  },
+  "numeric": {
+    "units": "ECEF meters",
+    "precision": "f64",
+    "tolerance": 1e-4
+  },
+  "triggers": ["year", "anamorphosisPercent", "selectedCityCode"],
+  "validation": [
+    {
+      "kind": "finite",
+      "target": "deformedCityNedToEcef"
+    }
+  ],
+  "variantGroup": {
+    "group": "anamorphosis",
+    "discriminant": "deformedCityNedToEcef",
+    "label": "Azimuthal (City-Centered ETG)",
+    "default": false
+  }
+}

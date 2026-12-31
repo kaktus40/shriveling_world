@@ -28,6 +28,7 @@ export interface ConeSeamStitchInput {
   readonly tPaysRadians: Float32Array;
   readonly coneRestrictionMode: ConeRestrictionMode;
   readonly ignoreSteeperEngulfed?: boolean;
+  readonly coneHitTargetIds?: Int32Array;
   readonly earthRadiusMeters?: number;
 }
 
@@ -207,17 +208,27 @@ export function computeConeSeamStitch(
         const tRaw = Math.hypot(dx, dy, dz) || 1;
         rayTRaw[r] = tRaw;
         const theta = (r * TWO_PI) / N;
-        const winner = evalRayWinner(
-          c,
-          theta,
-          input.coneAlphaByRay[rayIdx],
-          tRaw,
-          N,
-          R,
-          input,
-        );
-        rayTargets[r] = winner.targetId;
-        rayTEff[r] = winner.tEff;
+        if (input.coneHitTargetIds) {
+          rayTargets[r] = input.coneHitTargetIds[rayIdx] ?? -1;
+          rayTEff[r] =
+            Math.hypot(
+              input.coneFinalEcef[rayIdx * 4 + 0] - ox,
+              input.coneFinalEcef[rayIdx * 4 + 1] - oy,
+              input.coneFinalEcef[rayIdx * 4 + 2] - oz,
+            ) || tRaw;
+        } else {
+          const winner = evalRayWinner(
+            c,
+            theta,
+            input.coneAlphaByRay[rayIdx],
+            tRaw,
+            N,
+            R,
+            input,
+          );
+          rayTargets[r] = winner.targetId;
+          rayTEff[r] = winner.tEff;
+        }
       }
     }
 

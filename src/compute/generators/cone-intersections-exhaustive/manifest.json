@@ -97,6 +97,12 @@
       "description": "tConesMeters > 0 or +Infinity"
     }
   ],
+  "variantGroup": {
+    "group": "cone-intersections",
+    "discriminant": "tConesMeters",
+    "label": "Exhaustive (Reference)",
+    "default": false
+  },
   "debug": {
     "readbackSupported": true,
     "timingLabel": "cone-intersections-exhaustive"

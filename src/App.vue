@@ -80,6 +80,22 @@ const pngScaleFactor = ref<1 | 2 | 4>(2);
 const pngIncludeOverlays = ref(true);
 const pngIncludeAttribution = ref(true);
 const presetStatus = ref("");
+const variantBenchmarkSummary = ref("");
+const variantGroups = computed(() => {
+  void datasetVersion.value;
+  return viewportRuntime?.getVariantGroups() ?? [];
+});
+
+async function onBenchmarkVariants(): Promise<void> {
+  if (!viewportRuntime || !loadedSummary.value) return;
+  variantBenchmarkSummary.value = "Running parity benchmark…";
+  const res = await viewportRuntime.benchmarkConeVariants(ui.controls);
+  if (!res) {
+    variantBenchmarkSummary.value = "";
+    return;
+  }
+  variantBenchmarkSummary.value = `O7: ${res.o7Ms.toFixed(1)} ms · Exhaustive: ${res.exhaustiveMs.toFixed(1)} ms · Max Δ: ${res.maxDiffMeters.toFixed(2)} m`;
+}
 const tsdocUrl = `${import.meta.env.BASE_URL ?? "/"}docs/index.html`;
 
 type TabId = "general" | "cones" | "layers" | "cities" | "export";
@@ -1171,6 +1187,61 @@ onUnmounted(() => {
               "
             />
           </label>
+          <div
+            v-if="variantGroups.length > 0"
+            class="sw-modes-panel"
+            data-testid="variant-groups-panel"
+          >
+            <h3>Algorithm Variants</h3>
+            <div
+              v-for="vg in variantGroups"
+              :key="vg.group"
+              class="sw-variant-group"
+              :data-testid="`variant-group-${vg.group}`"
+            >
+              <span class="sw-variant-title">{{ vg.group }}</span>
+              <label
+                v-for="opt in vg.options"
+                :key="opt.id"
+                class="sw-export-check"
+              >
+                <input
+                  type="radio"
+                  :name="`variant-${vg.group}`"
+                  :value="opt.id"
+                  :data-testid="`variant-radio-${opt.id}`"
+                  :checked="
+                    (ui.controls.activeVariants[vg.group] ??
+                      vg.activeGeneratorId) === opt.id
+                  "
+                  @change="
+                    store.updateControls({
+                      activeVariants: {
+                        ...ui.controls.activeVariants,
+                        [vg.group]: opt.id,
+                      },
+                    })
+                  "
+                />
+                {{ opt.label }}
+              </label>
+            </div>
+            <button
+              type="button"
+              data-testid="compare-variants-btn"
+              :disabled="!loadedSummary"
+              @click="onBenchmarkVariants"
+            >
+              Compare O7 vs Exhaustive
+            </button>
+            <p
+              v-if="variantBenchmarkSummary"
+              class="sw-hint"
+              data-testid="variant-benchmark-summary"
+            >
+              {{ variantBenchmarkSummary }}
+            </p>
+          </div>
           <label class="sw-export-check">
             <input
               type="checkbox"

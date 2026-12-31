@@ -25,6 +25,7 @@ test("L25-PERF (B2): 5000-city 10-year WebGPU & WebGL2 benchmark produces JSON r
             maxMs: number;
             p95Ms: number;
             below100msTarget: boolean;
+            perGeneratorMedianMs?: Record<string, number>;
           };
           webgl2: {
             supported: boolean;
@@ -34,6 +35,7 @@ test("L25-PERF (B2): 5000-city 10-year WebGPU & WebGL2 benchmark produces JSON r
             maxMs: number;
             p95Ms: number;
             below100msTarget: boolean;
+            perGeneratorMedianMs?: Record<string, number>;
           };
         }>;
       }
@@ -51,8 +53,17 @@ test("L25-PERF (B2): 5000-city 10-year WebGPU & WebGL2 benchmark produces JSON r
   expect(report.webgl2.supported).toBe(true);
   expect(report.webgl2.coldStartMs).toBeGreaterThan(0);
   expect(report.webgl2.medianMs).toBeGreaterThanOrEqual(0);
+  expect(
+    report.webgl2.perGeneratorMedianMs?.["static-city-frames"],
+  ).toBeGreaterThanOrEqual(0);
+  expect(
+    report.webgl2.perGeneratorMedianMs?.["cone-intersections-o7"],
+  ).toBeGreaterThanOrEqual(0);
   if (report.webgpu.supported) {
     expect(report.webgpu.coldStartMs).toBeGreaterThan(0);
     expect(report.webgpu.medianMs).toBeGreaterThan(0);
+    expect(
+      report.webgpu.perGeneratorMedianMs?.["cone-intersections-o7"],
+    ).toBeGreaterThan(0);
   }
 });

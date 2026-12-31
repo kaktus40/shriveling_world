@@ -366,3 +366,10 @@ flowchart LR
 * **Inputs**: `cityNedToEcef`, `edgeAtlas`, `speedAlphaTable`, `year`, `anamorphosisPercent`.
 * **Outputs**: `deformedCityNedToEcef`, `pinnedMask`, `cityDisplacementMeters`, `cityEffectiveAlphaByAzimuth`.
 * **Source & Tests**: [time-space-anamorphosis](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/time-space-anamorphosis/generator.ts) | [test](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/time-space-anamorphosis.test.ts)
+
+---
+
+### 5.9 `time-space-anamorphosis-azimuthal` (`REQ-GEN-029`)
+* **Kind**: `cpu` (`variantGroup: "anamorphosis"`) | **Triggers**: `year`, `anamorphosisPercent`, `selectedCityCode`
+* **Goal**: City-centered azimuthal ETG anamorphosis variant: keeps the pole city and `SMax`-connected cities fixed, stretches unpinned cities radially along their bearing from the pole using Dijkstra shortest travel times, and adjusts directional cone slopes `alpha'(i, theta)` to preserve ETG segment lengths.
+* **Source & Tests**: [time-space-anamorphosis-azimuthal](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/time-space-anamorphosis-azimuthal/generator.ts) | [test](file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/time-space-anamorphosis-azimuthal.test.ts)

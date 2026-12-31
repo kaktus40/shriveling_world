@@ -222,4 +222,31 @@ describe("REQ-GEN-024 / L1-CONTRACTS: src/contracts/ surface", () => {
     );
     expect(isCoreError({ code: "MANIFEST_INVALID", message: 123 })).toBe(false);
   });
+
+  it("validates optional radio-style variantGroup in generatorManifestSchema", () => {
+    const withVariant = makeValidManifest({
+      variantGroup: {
+        group: "cone-intersections",
+        discriminant: "cityNedToEcef",
+        label: "O7 Optimized",
+        default: true,
+      },
+    });
+    const parsed = parseGeneratorManifest(withVariant);
+    expect(parsed.variantGroup?.group).toBe("cone-intersections");
+    expect(parsed.variantGroup?.discriminant).toBe("cityNedToEcef");
+    expect(parsed.variantGroup?.default).toBe(true);
+
+    expect(() =>
+      parseGeneratorManifest(
+        makeValidManifest({
+          variantGroup: {
+            group: "BadGroup",
+            discriminant: "cityNedToEcef",
+            label: "Bad",
+          },
+        }),
+      ),
+    ).toThrow();
+  });
 });

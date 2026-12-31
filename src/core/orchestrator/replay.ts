@@ -14,6 +14,7 @@ export interface ExecuteReplayOptions {
   readonly generators: ReadonlyMap<string, Generator>;
   readonly registry: ResourceRegistry;
   readonly dirtyTriggers: ReadonlySet<string>;
+  readonly activeVariants?: ReadonlyMap<string, string>;
   readonly produceOutputs?: (
     generatorId: string,
   ) => ReadonlyMap<string, unknown>;
@@ -32,14 +33,29 @@ export interface ReplayExecutionResult {
  * @param dirtyTriggers - Trigger names (`year`, `projection`, etc.) or resource names.
  * @returns Topologically ordered list of generator IDs to execute.
  */
+function resolveActiveVariantMap(
+  dag: ValidatedDag,
+  activeVariants?: ReadonlyMap<string, string>,
+): Map<string, string> {
+  const resolved = new Map<string, string>();
+  if (dag.variantGroups) {
+    for (const [group, def] of dag.variantGroups.entries()) {
+      resolved.set(group, activeVariants?.get(group) ?? def.defaultGeneratorId);
+    }
+  }
+  return resolved;
+}
+
 export function computeDirtySubgraph(
   dag: ValidatedDag,
   dirtyTriggers: ReadonlySet<string>,
+  activeVariants?: ReadonlyMap<string, string>,
 ): string[] {
   if (dirtyTriggers.size === 0) {
     return [];
   }
 
+  const variants = resolveActiveVariantMap(dag, activeVariants);
   const dirtyGenerators = new Set<string>();
   const orderedDirtyIds: string[] = [];
 
@@ -57,6 +73,10 @@ export function computeDirtySubgraph(
       if (dirtyTriggers.has(inRef.name)) {
         return true;
       }
+      const producers = dag.producersByResource?.get(inRef.name);
+      if (producers) {
+        return producers.some((p) => dirtyGenerators.has(p));
+      }
       const producer = dag.producerByResource.get(inRef.name);
       return producer !== undefined && dirtyGenerators.has(producer);
     });
@@ -67,7 +87,50 @@ export function computeDirtySubgraph(
     }
   }
 
-  return orderedDirtyIds;
+  if (variants.size === 0) {
+    return orderedDirtyIds;
+  }
+
+  // Keep paused variant generators ONLY if a secondary (non-discriminated) output
+  // is consumed by another kept generator in the dirty subgraph.
+  const kept = new Set<string>(orderedDirtyIds);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const id of orderedDirtyIds) {
+      if (!kept.has(id)) continue;
+      const manifest = dag.manifestsById.get(id);
+      const vg = manifest?.variantGroup;
+      if (!vg) continue;
+      if (variants.get(vg.group) === id) continue;
+
+      const secondaryOutputs = new Set(
+        manifest.outputs
+          .map((o) => o.name)
+          .filter((name) => name !== vg.discriminant),
+      );
+      let secondaryNeeded = false;
+      if (secondaryOutputs.size > 0) {
+        for (const consumerId of kept) {
+          if (consumerId === id) continue;
+          const consumer = dag.manifestsById.get(consumerId);
+          if (!consumer) continue;
+          if (
+            consumer.inputs.some((inRef) => secondaryOutputs.has(inRef.name))
+          ) {
+            secondaryNeeded = true;
+            break;
+          }
+        }
+      }
+      if (!secondaryNeeded) {
+        kept.delete(id);
+        changed = true;
+      }
+    }
+  }
+
+  return orderedDirtyIds.filter((id) => kept.has(id));
 }
 
 /**
@@ -80,9 +143,11 @@ export function computeDirtySubgraph(
 export async function executeReplaySubgraph(
   options: ExecuteReplayOptions,
 ): Promise<ReplayExecutionResult> {
+  const variants = resolveActiveVariantMap(options.dag, options.activeVariants);
   const orderedDirtyIds = computeDirtySubgraph(
     options.dag,
     options.dirtyTriggers,
+    variants,
   );
   const stagedOutputs = new Map<string, unknown>();
   const executedGenerators: string[] = [];
@@ -96,8 +161,13 @@ export async function executeReplaySubgraph(
     executedGenerators.push(id);
 
     if (options.produceOutputs) {
+      const vg = options.dag.manifestsById.get(id)?.variantGroup;
+      const isPausedVariant = vg !== undefined && variants.get(vg.group) !== id;
       const outputs = options.produceOutputs(id);
       for (const [name, payload] of outputs.entries()) {
+        if (isPausedVariant && name === vg.discriminant) {
+          continue;
+        }
         stagedOutputs.set(name, payload);
       }
     }
