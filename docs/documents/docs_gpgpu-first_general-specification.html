@@ -570,6 +570,41 @@ flowchart TD
 <li>outputs (name, format/type, scope, lifetime, storage location, buffer access point, publishability);</li>
 <li><strong>bidirectional cross-check</strong>: outputs of producer <code>N</code> and inputs of consumer <code>N+1</code> intentionally duplicate format/storage declarations so <code>init</code> validates chain consistency in both directions and rejects mismatches;</li>
 <li><strong>radio-group discriminant (<code>variantGroup</code>, <code>REQ-ORCH-013</code>)</strong>: when two or more generators produce the same output resource (e.g. <code>cone-intersections-o7</code> and <code>cone-intersections-exhaustive</code> both producing <code>tConesMeters</code>), each declares <code>&quot;variantGroup&quot;: { &quot;group&quot;, &quot;discriminant&quot;, &quot;label&quot;, &quot;default?&quot; }</code>. Exactly one generator is active per group at any time (never empty), selectable at runtime via <code>selectVariant(group, generatorId)</code>. During dirty-subgraph replay, non-selected (&quot;paused&quot;) generators are skipped <strong>unless</strong> they also produce a secondary non-discriminated output required by an active node in the dirty subgraph (in which case they execute for that secondary output without overwriting the discriminated resource);</li>
+</ul>
+<div class="mermaid-block"><div class="mermaid dark">%%{init:{"theme":"dark"}}%%
+flowchart LR
+  subgraph Group[&quot;variantGroup (radio-group, always 1 active)&quot;]
+    A[&quot;Active Variant (e.g. cone-intersections-o7)&quot;]
+    P[&quot;Paused Variant (e.g. cone-intersections-exhaustive)&quot;]
+  end
+  R[&quot;Discriminated Resource (tConesMeters)&quot;]
+  S[&quot;Secondary Non-Discriminated Output&quot;]
+  D[&quot;Downstream Active Consumer&quot;]
+<p>A --&gt;|&quot;Always replayed on dirty&quot;| R --&gt; D
+P -.-&gt;|&quot;Skipped during dirty replay&quot;| R
+P --&gt;|&quot;Replayed only if needed by active consumer&quot;| S --&gt; D</div><div class="mermaid light">%%{init:{&quot;theme&quot;:&quot;default&quot;}}%%
+flowchart LR
+subgraph Group[&quot;variantGroup (radio-group, always 1 active)&quot;]
+A[&quot;Active Variant (e.g. cone-intersections-o7)&quot;]
+P[&quot;Paused Variant (e.g. cone-intersections-exhaustive)&quot;]
+end
+R[&quot;Discriminated Resource (tConesMeters)&quot;]
+S[&quot;Secondary Non-Discriminated Output&quot;]
+D[&quot;Downstream Active Consumer&quot;]</p>
+<p>A --&gt;|&quot;Always replayed on dirty&quot;| R --&gt; D
+P -.-&gt;|&quot;Skipped during dirty replay&quot;| R
+P --&gt;|&quot;Replayed only if needed by active consumer&quot;| S --&gt; D</div><pre><code class="language-mermaid">flowchart LR
+subgraph Group[&quot;variantGroup (radio-group, always 1 active)&quot;]
+A[&quot;Active Variant (e.g. cone-intersections-o7)&quot;]
+P[&quot;Paused Variant (e.g. cone-intersections-exhaustive)&quot;]
+end
+R[&quot;Discriminated Resource (tConesMeters)&quot;]
+S[&quot;Secondary Non-Discriminated Output&quot;]
+D[&quot;Downstream Active Consumer&quot;]</p>
+<p>A --&gt;|&quot;Always replayed on dirty&quot;| R --&gt; D
+P -.-&gt;|&quot;Skipped during dirty replay&quot;| R
+P --&gt;|&quot;Replayed only if needed by active consumer&quot;| S --&gt; D</code></pre></div></p>
+<ul>
 <li>technical binding manifest (binding order and layout/format shared between TypeScript and shaders);</li>
 <li>data scope (<code>dataset</code>, <code>topology</code>, <code>on-demand</code>, <code>ephemeral</code>);</li>
 <li>size policy (fixed max / dynamic / derived) and allocation owner;</li>
