@@ -39,7 +39,34 @@ function inlineMd(text) {
   return esc(text)
     .replace(/`([^`]+)`/g, "<code>$1</code>")
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
-    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>');
+    .replace(
+      /!\[([^\]]*)\]\(([^)]+)\)/g,
+      '<img src="$2" alt="$1" style="max-width:100%;height:auto;border-radius:6px;" />',
+    )
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_m, label, href) => {
+      const rewritten =
+        href.startsWith("http://") || href.startsWith("https://")
+          ? href
+          : href.replace(/\.md(#|$)/, ".html$1");
+      return `<a href="${rewritten}">${label}</a>`;
+    });
+}
+
+function renderTableCell(rawCell) {
+  const trimmed = rawCell.trim();
+  if (/^(PASS|DONE)(\s*\(.*\))?$/.test(trimmed)) {
+    return `<span class="tl tl-green"><span class="tl-dot"></span>${esc(trimmed)}</span>`;
+  }
+  if (/^(MEASURED|WARN|PARTIAL)(\b.*)?$/.test(trimmed)) {
+    return `<span class="tl tl-amber"><span class="tl-dot"></span>${esc(trimmed)}</span>`;
+  }
+  if (/^(FAIL|ERROR|BLOCKED)(\b.*)?$/.test(trimmed)) {
+    return `<span class="tl tl-red"><span class="tl-dot"></span>${esc(trimmed)}</span>`;
+  }
+  if (/^(TODO|NOT RUN)(\b.*)?$/.test(trimmed)) {
+    return `<span class="tl tl-gray"><span class="tl-dot"></span>${esc(trimmed)}</span>`;
+  }
+  return inlineMd(trimmed);
 }
 
 function renderMarkdown(md) {
@@ -51,18 +78,31 @@ function renderMarkdown(md) {
   const lines = masked.split(/\r?\n/);
   const out = [];
   let inCode = false;
+  let inMermaid = false;
   let inTable = false;
   for (const raw of lines) {
-    if (raw.trim().startsWith("```")) {
-      out.push(inCode ? "</code></pre>" : "<pre><code>");
-      inCode = !inCode;
+    const trimmed = raw.trim();
+    if (trimmed.startsWith("```")) {
+      if (inMermaid) {
+        out.push("</pre>");
+        inMermaid = false;
+      } else if (inCode) {
+        out.push("</code></pre>");
+        inCode = false;
+      } else if (trimmed === "```mermaid") {
+        out.push('<pre class="mermaid">');
+        inMermaid = true;
+      } else {
+        out.push("<pre><code>");
+        inCode = true;
+      }
       continue;
     }
-    if (inCode) {
+    if (inMermaid || inCode) {
       out.push(esc(raw));
       continue;
     }
-    const line = raw.trim();
+    const line = trimmed;
     if (!line) {
       if (inTable) {
         out.push("</table>");
@@ -75,6 +115,10 @@ function renderMarkdown(md) {
       out.push(`<div class="svg-box">${svgs[Number(svgM[1])]}</div>`);
       continue;
     }
+    if (line === "---") {
+      out.push("<hr />");
+      continue;
+    }
     if (line.startsWith("|")) {
       if (/^\|[\s:-]+\|/.test(line)) continue;
       if (!inTable) {
@@ -84,7 +128,7 @@ function renderMarkdown(md) {
       const cells = line
         .split("|")
         .slice(1, -1)
-        .map((c) => `<td>${inlineMd(c.trim())}</td>`)
+        .map((c) => `<td>${renderTableCell(c)}</td>`)
         .join("");
       out.push(`<tr>${cells}</tr>`);
       continue;
@@ -93,22 +137,34 @@ function renderMarkdown(md) {
       out.push("</table>");
       inTable = false;
     }
-    if (line.startsWith("### "))
+    if (line.startsWith("#### "))
+      out.push(`<h4>${inlineMd(line.slice(5))}</h4>`);
+    else if (line.startsWith("### "))
       out.push(`<h3>${inlineMd(line.slice(4))}</h3>`);
     else if (line.startsWith("## "))
       out.push(`<h2>${inlineMd(line.slice(3))}</h2>`);
     else if (line.startsWith("# "))
       out.push(`<h1>${inlineMd(line.slice(2))}</h1>`);
+    else if (line.startsWith("> "))
+      out.push(`<blockquote>${inlineMd(line.slice(2))}</blockquote>`);
     else if (line.startsWith("- "))
       out.push(`<li>${inlineMd(line.slice(2))}</li>`);
     else out.push(`<p>${inlineMd(line)}</p>`);
   }
   if (inTable) out.push("</table>");
+  if (inMermaid) out.push("</pre>");
   if (inCode) out.push("</code></pre>");
   return out.join("\n");
 }
 
 function wrapPage(title, bodyHtml, backHref = "../index.html") {
+  const hasMermaid = bodyHtml.includes('class="mermaid"');
+  const mermaidScript = hasMermaid
+    ? `<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: true, theme: "dark" });
+</script>`
+    : "";
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -120,9 +176,12 @@ function wrapPage(title, bodyHtml, backHref = "../index.html") {
   main { max-width: 980px; margin: 0 auto; }
   a { color:#38bdf8; text-decoration:none; }
   a:hover { text-decoration:underline; }
-  h1,h2,h3 { color:#f8fafc; }
+  h1,h2,h3,h4 { color:#f8fafc; }
+  hr { border:0; border-top:1px solid #334155; margin:1.5rem 0; }
+  blockquote { border-left:3px solid #38bdf8; margin:0.75rem 0; padding:0.25rem 0.85rem; color:#cbd5e1; background:#0f172a; }
   code { background:#1e293b; padding:0.12rem 0.35rem; border-radius:4px; color:#7dd3fc; }
   pre { background:#0f172a; border:1px solid #334155; padding:1rem; border-radius:8px; overflow-x:auto; }
+  pre.mermaid { text-align:center; background:#0f172a; }
   table { border-collapse:collapse; width:100%; margin:1rem 0; }
   td { border:1px solid #334155; padding:0.4rem 0.6rem; font-size:0.88rem; }
   .svg-box { margin:0.75rem 0; overflow-x:auto; }
@@ -130,12 +189,22 @@ function wrapPage(title, bodyHtml, backHref = "../index.html") {
   .card { background:#0f172a; border:1px solid #334155; border-radius:8px; padding:0.85rem; }
   .card h3 { margin:0 0 0.35rem; font-size:1rem; }
   .nav { margin-bottom:1.25rem; font-size:0.9rem; }
+  .tl { display:inline-flex; align-items:center; gap:0.35rem; padding:0.1rem 0.45rem; border-radius:999px; font-size:0.78rem; font-weight:600; white-space:nowrap; }
+  .tl-dot { width:8px; height:8px; border-radius:50%; display:inline-block; }
+  .tl-green { background:rgba(34,197,94,0.15); color:#86efac; border:1px solid rgba(34,197,94,0.4); }
+  .tl-green .tl-dot { background:#22c55e; box-shadow:0 0 6px #22c55e; }
+  .tl-amber { background:rgba(245,158,11,0.15); color:#fcd34d; border:1px solid rgba(245,158,11,0.4); }
+  .tl-amber .tl-dot { background:#f59e0b; box-shadow:0 0 6px #f59e0b; }
+  .tl-red { background:rgba(239,68,68,0.15); color:#fca5a5; border:1px solid rgba(239,68,68,0.4); }
+  .tl-red .tl-dot { background:#ef4444; box-shadow:0 0 6px #ef4444; }
+  .tl-gray { background:rgba(148,163,184,0.15); color:#cbd5e1; border:1px solid rgba(148,163,184,0.4); }
+  .tl-gray .tl-dot { background:#94a3b8; }
 </style>
 </head>
 <body><main>
 <div class="nav"><a href="${backHref}">← Documentation Portal</a></div>
 ${bodyHtml}
-</main></body></html>`;
+</main>${mermaidScript}</body></html>`;
 }
 
 // 1. Render docs/gpgpu-first/*.md

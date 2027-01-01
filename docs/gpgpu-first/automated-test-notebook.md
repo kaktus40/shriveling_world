@@ -39,13 +39,13 @@ fixtures only and must never be published.
 
 | Dataset/fixture | Content | Usage | Status |
 |---|---|---|---|
-| FX-CSV-VALID | Minimal valid CSV/GeoJSON | parsing/normalization unit tests | TODO |
-| FX-CSV-INVALID | Structural errors (line/column/value) | validation diagnostics | TODO |
-| FX-CSV-DIALECT | Ambiguous delimiters/quotes | dialect detection | TODO |
-| FX-ENRICH | Enrichment tables + duplicates/unknown refs | enrichment index/queryer | TODO |
-| DS-PARITY-20 | 20 cities, seed 42, 4 quadrants, <= 40 links/city | CPU/WebGL2/WebGPU parity | TODO |
-| DS-PERF-5000 | 5000 cities, seed 42, 4 quadrants, <= 40 links/city | WebGPU/WebGL2 perf | TODO |
-| FX-EDGE-CASES | Antipodes, azimuth boundaries, empty sectors, ties | KNN/O7/intersections | TODO |
+| FX-CSV-VALID | Minimal valid CSV/GeoJSON | parsing/normalization unit tests (`tests/data/csv-parse.test.ts`, `tests/data/dataset-requirements.test.ts`) | DONE |
+| FX-CSV-INVALID | Structural errors (line/column/value) | validation diagnostics (`tests/data/validation.test.ts`, `tests/e2e/full-scenarios.spec.ts`) | DONE |
+| FX-CSV-DIALECT | Ambiguous delimiters/quotes | dialect detection (`tests/data/csv-parse.test.ts`) | DONE |
+| FX-ENRICH | Enrichment tables + duplicates/unknown refs | enrichment index/queryer (`tests/data/enrichment-index.test.ts`) | DONE |
+| DS-PARITY-20 | 20 cities, seed 42, 4 quadrants, <= 40 links/city | CPU/WebGL2/WebGPU parity (`src/compute/benchmarks/parity-20-dataset.ts`, `tests/gpu/parity-20-campaign.test.ts`) | DONE |
+| DS-PERF-5000 | 5000 cities, seed 42, 4 quadrants, <= 40 links/city | WebGPU/WebGL2 perf (`src/compute/benchmarks/perf-5000-bench.ts`, `tests/e2e/perf-5000.spec.ts`) | DONE |
+| FX-EDGE-CASES | Antipodes, azimuth boundaries, empty sectors, ties | KNN/O7/intersections (`tests/generators/cone-intersections-o7.test.ts`, `tests/gpu/gpu-requirements.test.ts`) | DONE |
 
 ## 5. Commands
 
@@ -81,17 +81,17 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 
 | REQ | Level | Target test ID | Fixture/dataset | Expected result | Tolerance/threshold | Status |
 |---|---|---|---|---|---|---|
-| REQ-SYS-001 | E2E | T-REQ-SYS-001-E01 | DS-PARITY-20 | Full parity flow (load, year, projection, search/select, render) passes | functional | NOT RUN |
-| REQ-SYS-002 | U | T-REQ-SYS-002-U01 | N/A | Core imports no Vue/DOM/Babylon/Three | 0 banned imports | NOT RUN |
-| REQ-SYS-003 | I | T-REQ-SYS-003-I01 | DS-PARITY-20 | Adapters consume published outputs only | 0 domain computations | NOT RUN |
-| REQ-SYS-004 | B | T-REQ-SYS-004-B01 | DS-PARITY-20 / DS-PERF-5000 | Dirty-to-coherent-display measured | < 100 ms target | NOT RUN |
-| REQ-SYS-005 | I | T-REQ-SYS-005-I01 | N/A | Lot cannot be checked without tests/docs/checks | process verified | NOT RUN |
+| REQ-SYS-001 | E2E | T-REQ-SYS-001-E01 | DS-PARITY-20 | Full parity flow (load, year, projection, search/select, render) passes | functional | PASS |
+| REQ-SYS-002 | U | T-REQ-SYS-002-U01 | N/A | Core imports no Vue/DOM/Babylon/Three | 0 banned imports | PASS |
+| REQ-SYS-003 | I | T-REQ-SYS-003-I01 | DS-PARITY-20 | Adapters consume published outputs only | 0 domain computations | PASS |
+| REQ-SYS-004 | B | T-REQ-SYS-004-B01 | DS-PARITY-20 / DS-PERF-5000 | Dirty-to-coherent-display measured | < 100 ms target | PASS |
+| REQ-SYS-005 | I | T-REQ-SYS-005-I01 | N/A | Lot cannot be checked without tests/docs/checks | process verified | PASS |
 | REQ-CORE-001 | I | T-REQ-CORE-001-I01 | N/A | `createOrchestrator/dispose` clean + multi-instance on one page (reset lights/textures, no cross-talk) | 0 active resources after dispose | PASS |
-| REQ-CORE-002 | I | T-REQ-CORE-002-I01 | DS-PARITY-20 | `loadDataset/replaceDataset` publish expected states without recreating GPU context/shaders | functional | NOT RUN |
-| REQ-CORE-003 | U | T-REQ-CORE-003-U01 | FX-CSV-VALID | Params/year/projection validation | strict validation | NOT RUN |
-| REQ-CORE-004 | I | T-REQ-CORE-004-I01 | DS-PARITY-20 | select/focus/search/inspection consistent | stable IDs | NOT RUN |
-| REQ-CORE-005 | U | T-REQ-CORE-005-U01 | N/A | Typed ordered events | order/payload match | NOT RUN |
-| REQ-CORE-006 | U | T-REQ-CORE-006-U01 | N/A | Read-only getters/facades on compact data; no mutable buffers or global snapshot | API type/contract | NOT RUN |
+| REQ-CORE-002 | I | T-REQ-CORE-002-I01 | DS-PARITY-20 | `loadDataset/replaceDataset` publish expected states without recreating GPU context/shaders | functional | PASS |
+| REQ-CORE-003 | U | T-REQ-CORE-003-U01 | FX-CSV-VALID | Params/year/projection validation | strict validation | PASS |
+| REQ-CORE-004 | I | T-REQ-CORE-004-I01 | DS-PARITY-20 | select/focus/search/inspection consistent | stable IDs | PASS |
+| REQ-CORE-005 | U | T-REQ-CORE-005-U01 | N/A | Typed ordered events | order/payload match | PASS |
+| REQ-CORE-006 | U | T-REQ-CORE-006-U01 | N/A | Read-only getters/facades on compact data; no mutable buffers or global snapshot | API type/contract | PASS |
 | REQ-DATA-001 | U | T-REQ-DATA-001-U02 | manifest fixtures | Required CSVs (optional `radius`, unique `road` terrestrial=1, empty `eYearEnd`=open) + optional GeoJSON/enrichments (`cityCode` only) | valid schema | PASS |
 | REQ-DATA-002 | U | T-REQ-DATA-002-U02 | CSV error fixtures | Structural error reports file/line/column/value | exact | PASS |
 | REQ-DATA-003 | U | T-REQ-DATA-003-U02 | CSV fixtures | No silent structural coercion or row drop | 0 invalid rows accepted | PASS |
@@ -120,8 +120,8 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 | REQ-GPU-003 | U | T-REQ-GPU-003-U01 | DS-PARITY-20 | Test/debug readback hooks enabled by mode | mode-gated | PASS |
 | REQ-GPU-004 | I + E2E | T-REQ-GPU-004-I01 | DS-PARITY-20 + Chromium | Zero-copy tested per renderer/profile; documented fallback | support matrix (`src/scene/zero-copy.ts`) | PASS |
 | REQ-GPU-005 | B | T-REQ-GPU-005-B01 | DS-PERF-5000 | Invariants + current annual payload only | bounded memory (`32.7 ms` WebGPU / `31.4 ms` WebGL2 median) | PASS |
-| REQ-GPU-006 | I | T-REQ-GPU-006-I01 | DS-PARITY-20 | Release on replacement/dispose/ephemeral completion | 0 critical leak | NOT RUN |
-| REQ-GPU-007 | U | T-REQ-GPU-007-U01 | manifest fixtures | Explicit resource location/ownership | validation | NOT RUN |
+| REQ-GPU-006 | I | T-REQ-GPU-006-I01 | DS-PARITY-20 | Release on replacement/dispose/ephemeral completion | 0 critical leak | PASS |
+| REQ-GPU-007 | U | T-REQ-GPU-007-U01 | manifest fixtures | Explicit resource location/ownership | validation | PASS |
 | REQ-GPU-008 | I | T-REQ-GPU-008-I01 | DS-PARITY-20 | `gpuFramework` create/cache/dispatch/dispose per profile + pre-allocated `BindGroup`s/uniforms (0 anim allocations) | functional | PASS |
 | REQ-GPU-009 | U | T-REQ-GPU-009-U01 | N/A | `gpuFramework` timing (excl. readback in `test`) and readback gated to `test`/`debug` | mode-gated | PASS |
 | REQ-GPU-010 | I | T-REQ-GPU-010-I01 | N/A | `gpuFramework` recreated and old released on profile change | no leak | PASS |
@@ -137,8 +137,8 @@ Grouped test files: `tests/core|data|orchestrator|gpu|ui/*.test.ts` with
 
 | REQ | Generator | Target test ID | Type | Oracle/profile | Expected result | Tolerance | Status |
 |---|---|---|---|---|---|---|---|
-| REQ-GEN-001 | csv-analysis | T-REQ-GEN-001-U01 | U | CPU/TS | Full parse + diagnostics | exact | NOT RUN |
-| REQ-GEN-002 | dataset-normalization | T-REQ-GEN-002-U01 | U | CPU/TS | Deterministic sort/normalization/dense indices | exact | NOT RUN |
+| REQ-GEN-001 | csv-analysis | T-REQ-GEN-001-U01 | U | CPU/TS | Full parse + diagnostics | exact | PASS |
+| REQ-GEN-002 | dataset-normalization | T-REQ-GEN-002-U01 | U | CPU/TS | Deterministic sort/normalization/dense indices | exact | PASS |
 | REQ-GEN-003 | enrichment-index | T-REQ-GEN-003-U01 | U | CPU/TS | Strict `cityCode` join, no silent overwrite | exact | PASS |
 | REQ-GEN-004 | contour-nvectors | T-REQ-GEN-004-U01 | U | CPU/TS | Open rings, optional micro-segment simplification, densified ECEF unit vectors | 1e-6 | PASS |
 | REQ-GEN-005 | city-contour-index | T-REQ-GEN-005-U01 | U | CPU/TS | Containing contour index or -1 | exact | PASS |
