@@ -9,9 +9,12 @@
   main { max-width: 980px; margin: 0 auto; }
   a { color:#38bdf8; text-decoration:none; }
   a:hover { text-decoration:underline; }
-  h1,h2,h3 { color:#f8fafc; }
+  h1,h2,h3,h4 { color:#f8fafc; }
+  hr { border:0; border-top:1px solid #334155; margin:1.5rem 0; }
+  blockquote { border-left:3px solid #38bdf8; margin:0.75rem 0; padding:0.25rem 0.85rem; color:#cbd5e1; background:#0f172a; }
   code { background:#1e293b; padding:0.12rem 0.35rem; border-radius:4px; color:#7dd3fc; }
   pre { background:#0f172a; border:1px solid #334155; padding:1rem; border-radius:8px; overflow-x:auto; }
+  pre.mermaid { text-align:center; background:#0f172a; }
   table { border-collapse:collapse; width:100%; margin:1rem 0; }
   td { border:1px solid #334155; padding:0.4rem 0.6rem; font-size:0.88rem; }
   .svg-box { margin:0.75rem 0; overflow-x:auto; }
@@ -19,6 +22,16 @@
   .card { background:#0f172a; border:1px solid #334155; border-radius:8px; padding:0.85rem; }
   .card h3 { margin:0 0 0.35rem; font-size:1rem; }
   .nav { margin-bottom:1.25rem; font-size:0.9rem; }
+  .tl { display:inline-flex; align-items:center; gap:0.35rem; padding:0.1rem 0.45rem; border-radius:999px; font-size:0.78rem; font-weight:600; white-space:nowrap; }
+  .tl-dot { width:8px; height:8px; border-radius:50%; display:inline-block; }
+  .tl-green { background:rgba(34,197,94,0.15); color:#86efac; border:1px solid rgba(34,197,94,0.4); }
+  .tl-green .tl-dot { background:#22c55e; box-shadow:0 0 6px #22c55e; }
+  .tl-amber { background:rgba(245,158,11,0.15); color:#fcd34d; border:1px solid rgba(245,158,11,0.4); }
+  .tl-amber .tl-dot { background:#f59e0b; box-shadow:0 0 6px #f59e0b; }
+  .tl-red { background:rgba(239,68,68,0.15); color:#fca5a5; border:1px solid rgba(239,68,68,0.4); }
+  .tl-red .tl-dot { background:#ef4444; box-shadow:0 0 6px #ef4444; }
+  .tl-gray { background:rgba(148,163,184,0.15); color:#cbd5e1; border:1px solid rgba(148,163,184,0.4); }
+  .tl-gray .tl-dot { background:#94a3b8; }
 </style>
 </head>
 <body><main>
@@ -35,7 +48,7 @@
 <p>(At least 2.91.0 Beta as of november 13th 2020)</p>
 <p>The tutorial below is designed as a quick start to import data from the Shriveling App and effectively organize your scene in Blender[^version].</p>
 <h2>Step by step <a href="https://www.youtube.com/watch?v=iCrargw1rrM">(ooh 🔊)</a></h2>
-<p>#### Export from Shriveling world</p>
+<h4>Export from Shriveling world</h4>
 <p>When working in Blender you want to dispose of highest quality geometries.</p>
 <p>* High definition cones: __Cones__, __coneStep__, value __1__</p>
 <p>* Uncut cones (because current algorithm in _Shriveling world_ is, say, un-perfect): __Cones__, __withLimits__, __un-check__ (is checked by default)</p>
@@ -73,15 +86,15 @@
 <p>The __Viewport__ is the central part of the screen, where all the objects and the scene are.</p>
 <p>* It is often useful to toggle on and off __Show overlays__. For instance when a group of objects is selected, modified and you want to see the result in render; then toggle off View overlay hides the yellow selection lighting; here is the way:</p>
 <p>* in the top right part of the _Viewport_ toggle the __Show overlays__ checkbox. Grids, red and green lines, the orange halo of selection, etc.  will disappear.</p>
-<p>#### Navigating in the scene</p>
+<h4>Navigating in the scene</h4>
 <p>* Rotation of the view = maintain __middle click__ and move mouse</p>
 <p>* Translation of the view = maintain __middle click + Shift__ and move mouse</p>
 <h3>Working with 3D objects</h3>
 <p>&lt;small&gt;J’inclus (temporairement) une <a href="https://perso.liris.cnrs.fr/vincent.nivoliers/mif27/tuto_blender28.php">initiation à la modélisation sous Blender</a> en français (comme l’équipe actuelle est essentiellement francophone). Son auteur <a href="https://perso.liris.cnrs.fr/vincent.nivoliers/">Vincent Nivoliers</a> travaille comme assistant professeur à <a href="https://liris.cnrs.fr">LIRIS</a> (je suis tombé dessus totalement par hasard) mais revenons à nos moutons…&lt;/small&gt;</p>
-<p>#### Moving objects</p>
+<h4>Moving objects</h4>
 <p>Select objects and then:</p>
 <p>* type __G__ and then mouse movements move selected objects</p>
-<p>#### Test and correct normals</p>
+<h4>Test and correct normals</h4>
 <p>At the moment, volumes exported from _Shriveling world_, cones and countries, may exhibit _normals_ issues. Id est, interior and exterior normal vectors may be inverted. This will cause errors and unexpected results with boolean operations on geometries.</p>
 <p>* To show normals of objects:</p>
 <p>* Go to __Viewport overlays__ menu in the top right par of the _Viewport_ window</p>
@@ -93,7 +106,7 @@
 <p>* Select all vertices of the object by typing __A__</p>
 <p>* Press __Alt+N__ for the _Normals_ menu</p>
 <p>* Click __Recalculate outside__ to force all facets as outside (blue)</p>
-<p>#### Cones</p>
+<h4>Cones</h4>
 <p>The shriveled topology exported as .obj file is composed of individual “cones” each named by the city on top.</p>
 <p>Our intention here is to turn the collection of cones into a single multi-cones surface and remove the unneeded artifacts below the surface.</p>
 <p>It is quite hard to keep accurate geometry when trying to model the mesh surface depending of the source file and its complexity. But one method looks promising.</p>
@@ -134,13 +147,13 @@
 <p>3. Type __n__, select the __Item__ tab and for the vertex coordinate values type __0__, __0__ and __0__</p>
 <p>You may also want to <a href="#test-and-correct-normals">check and correct normals</a></p>
 <p>##### Intersect cones with the geographic borders</p>
-<p>#### Curves</p>
+<h4>Curves</h4>
 <p>Depending on the value set for _Curves &gt; number of points_[^naming] before exporting, results may vary (higher number should give more accurate curves).</p>
 <p>In Blender, the straightforward way to work with things that looks like curve is using, guess what, _<a href="https://docs.blender.org/manual/en/latest/modeling/curves/introduction.html">Curves</a>_! We are going to convert our faceless meshes to real curves… but before that:</p>
 <p>&lt;small&gt;Temporary comment:&lt;/small&gt;</p>
 <p>For now the exported mesh geometry for “curves” include center of the earth reference vertex for each “curve”. If we find a solution it would be nice to export the .obj file without those center vertices.</p>
 <p>Let’s remove those vertex in Blender.</p>
-<p>#### Remove center vertex</p>
+<h4>Remove center vertex</h4>
 <p>1. Toggle X-Ray (with your mouse in the top right corner of the  _3D Viewport_ press <strong>Alt+Z</strong> or click on the &lt;img src="./img/icon_x-ray@2x.png" alt="X-Ray Icon Inactive" title="X-Ray Icon Inactive" width="20" height="20" /&gt; icon) to enable the selection of overlapping elements.</p>
 <p>2. Select all the “curve” objects. Either :</p>
 <li> by pressing <strong>A</strong> (Select All) while your mouse is in the _3D Viewport_ (and with only the wanted objects visible)</li>
@@ -150,21 +163,21 @@
 <p>3. Switch to _Edit Mode_ (Press <strong>Tab</strong>).</p>
 <p>4. Select all the vertices located at the World Origin with the _Select Box_ tool.</p>
 <p>5. Delete them (Press <strong>X</strong> then <strong>Enter</strong>)</p>
-<p>#### Convert objects to curves</p>
+<h4>Convert objects to curves</h4>
 <p>In order to control size of curves we need to convert the imported meshes int curves objects in Blender:</p>
 <p>1. Switch to _Object Mode_ (Press <strong>Tab</strong>)</p>
 <p>2. Select all the meshes you want to convert</p>
 <p>* Beware: you should first manually select one curve in the _Viewport_ before selecting all the others; the first selected should appear in yellow and the others on orange; if you have not done this subsequent operations may not work</p>
 <p>3. Convert still selected objects to curve (_Object &gt; Convert to &gt; Curve from Mesh/Text_ or press <strong>F3</strong> (Menu Search), type “convert” and choose corresponding function)</p>
-<p>#### Set curves width</p>
+<h4>Set curves width</h4>
 <p>1. Select the curves you want to modify</p>
 <p>2. Open _Object Data Properties_ <a href="https://docs.blender.org/manual/en/latest/interface/window_system/tabs_panels.html">tab</a> located at the bottom right</p>
 <p>3. Check that _Fill Mode_ is set to “Full”</p>
 <p>4. Open _<a href="https://docs.blender.org/manual/en/latest/modeling/curves/properties/geometry.html#">Geometry</a>_ panel and in the _Bevel_ <a href="https://docs.blender.org/manual/en/latest/interface/window_system/tabs_panels.html#panels">subpanel</a> set _Depth_. A proposed relevant value can be __0.02 m__</p>
 <p>This operation may be done on only one object and then <a href="#apply-properties-to-all-selected-objects">applied to others</a>.</p>
-<p>#### Apply properties to all selected objects</p>
+<h4>Apply properties to all selected objects</h4>
 <p>To apply properties to all selected objects (because changes you make in _Object Data Properties_ only affect active object) <strong>right click</strong> on the modified _<a href="https://docs.blender.org/manual/en/latest/interface/controls/buttons/fields.html">Fields</a>_ to open a contextual menu and choose _Copy to Selected_. In case you have already <a href="#cones">joined the curves</a>, this step is not needed.</p>
-<p>#### Cut cones at continent/countries border</p>
+<h4>Cut cones at continent/countries border</h4>
 <p>_We consider that you have already extruded the continent shape in _Shiveling world_ before exporting_.</p>
 <p>* Select the cones</p>
 <p>* Click in the properties window (bottom right) on the __Modifier__ tab</p>
@@ -173,19 +186,19 @@
 <p>* Select the __Intersect__ transformation</p>
 <p>* Select the continents or countries shape</p>
 <h3>Rendering</h3>
-<p>#### Removing objects from rendering</p>
+<h4>Removing objects from rendering</h4>
 <p>You may remove from rendering several objects, e.g. countries, and keep then for a later use:</p>
 <p>1. in the _Scene collection_ right click on an objet or a collection of objects</p>
 <p>2. in the popup menu choose __Visibility__</p>
 <p>3. in the sub-menu choose __Disable in render__</p>
 <p>A quicker and more convenient way consists in adding columns in objects box on top right. Click the tiny funnel on top right, and select the __Disable in Renders__ selection toggle.</p>
-<p>#### Rendering parameters</p>
+<h4>Rendering parameters</h4>
 <p>Rendering parameters can be accessed in the properties box, down right. Click on the __Render properties__ tab.</p>
 <p>* In Blender two main __Rendering engines__ are available:</p>
 <p>* <a href="https://docs.blender.org/manual/en/latest/render/eevee/introduction.html">EEVEE</a>, by default, is fast with decent result</p>
 <p>* <a href="https://docs.blender.org/manual/en/latest/render/cycles/introduction.html">Cycles</a> allows to reach photorealism but can be slow</p>
 <p>* It is preferable to synchronize the values of sampling between _Render_ and _Viewport_, at the level __64__. Shadows should be better rendered while working on the scene</p>
-<p>#### Transparent background</p>
+<h4>Transparent background</h4>
 <p>So far a __transparent background__ gives good results in rendering. In order to get this:</p>
 <p>* Set _background_ to _black_</p>
 <p>* In the down right properties box select __World properties__</p>
@@ -212,16 +225,16 @@
 <h3>Camera</h3>
 <p>WIP Explain different <a href="https://docs.blender.org/manual/en/latest/render/cameras.html#properties">Camera</a> settings (*Orthographic* vs *Perspective* for example) specific to Shriveling.</p>
 <p>If in the <a href="#import-obj">first step</a> you removed the default camera, you will need to create a new one.</p>
-<p>#### Create camera</p>
+<h4>Create camera</h4>
 <p>1. In Modelling mode</p>
 <p>2. In top left part of the _3D viewport_ click on __Add__ and then on __Camera__</p>
-<p>#### Update camera view</p>
+<h4>Update camera view</h4>
 <p>__Ctrl+Alt+0__ in case you have a numpad</p>
 <p>It is possible to lock the camera to the current view:</p>
 <p>1. type __N__, a tiny menu on the right of the viewport shows up</p>
 <p>2. switch to the __View__ section of this menu</p>
 <p>3. then in __View lock__ select __Camera to view__</p>
-<p>#### Objects lost from sight in Camera view</p>
+<h4>Objects lost from sight in Camera view</h4>
 <p>* The camera view may be lost ot a "user perspective" that is precised in the upper left part of the _Viewport_. Toggling between the two perspectives is done by a click on the __Camera icon__ on the right of the _Viewport_ or by choosing from top left part of the Viewport __View -&gt; Camera -&gt; Active camera__.</p>
 <p>* Objects may be lost from view when zooming or de-zooming with the camera view selected. This unintended behavior can be adapted by changing the camera properties:</p>
 <p>1. Select the camera</p>
@@ -230,7 +243,7 @@
 <h3>Materials / Shading / Lighting</h3>
 <p>WIP Explain briefly which _<a href="https://docs.blender.org/manual/en/latest/render/materials/introduction.html">Materials</a>_ and/or _<a href="https://docs.blender.org/manual/en/latest/render/shader_nodes/introduction.html">Shaders</a>_ to use to get nice results.</p>
 <p>WIP PBR vs NPR, shadeless, transparency, colors…</p>
-<p>#### Curves material</p>
+<h4>Curves material</h4>
 <p>Good results have been obtained by using an Emission material for curves that allows to set a very bright color.</p>
 <p>* First select a curve</p>
 <p>* In the right down __Properties box__, create (1) or attribute an existing material (2) to the object:</p>
@@ -239,7 +252,7 @@
 <p>* __Color__ set to Red, Blue or else</p>
 <p>* __Strength__ default value of __1__ may be adjusted to __2__ or more. This parameter should be considered together with the width of the curve, <a href="#convert-objects-to-curves">set by the Bevel value</a></p>
 <p>2. A tiny button on the left gives access to _existing_ materials. Beware: if you change the material properties here this will affect the other objects using this material</p>
-<p>#### The shaders with nodes</p>
+<h4>The shaders with nodes</h4>
 <p>Shaders can be awfully complicated. This is why the Shaders interface is here to help.</p>
 <p>* It is strongly recommended to use the __Node wrangler__ addon</p>
 <p>* It is relevant to <a href="#the-beauties-of-blender-interface">toggle/un-toggle the Overlays</a></p>
@@ -248,7 +261,7 @@
 <p>* In the end reconnect directly the material to the __Surface__ of __Material output__</p>
 <h3>Lights</h3>
 <p>Good results are obtained by using one or several _suns_ and additional punctual sources (_point_) to highlight some elements of the scene.</p>
-<p>#### Creating a light</p>
+<h4>Creating a light</h4>
 <p>* In __Layout view__, click on internal menu __Add__ and then __Light__</p>
 <p>* Existing lights can be turned into _sun_ or _point_ source in the down right box:</p>
 <p>* click on the __Light__ tab</p>

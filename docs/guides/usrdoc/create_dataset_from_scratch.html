@@ -9,9 +9,12 @@
   main { max-width: 980px; margin: 0 auto; }
   a { color:#38bdf8; text-decoration:none; }
   a:hover { text-decoration:underline; }
-  h1,h2,h3 { color:#f8fafc; }
+  h1,h2,h3,h4 { color:#f8fafc; }
+  hr { border:0; border-top:1px solid #334155; margin:1.5rem 0; }
+  blockquote { border-left:3px solid #38bdf8; margin:0.75rem 0; padding:0.25rem 0.85rem; color:#cbd5e1; background:#0f172a; }
   code { background:#1e293b; padding:0.12rem 0.35rem; border-radius:4px; color:#7dd3fc; }
   pre { background:#0f172a; border:1px solid #334155; padding:1rem; border-radius:8px; overflow-x:auto; }
+  pre.mermaid { text-align:center; background:#0f172a; }
   table { border-collapse:collapse; width:100%; margin:1rem 0; }
   td { border:1px solid #334155; padding:0.4rem 0.6rem; font-size:0.88rem; }
   .svg-box { margin:0.75rem 0; overflow-x:auto; }
@@ -19,24 +22,34 @@
   .card { background:#0f172a; border:1px solid #334155; border-radius:8px; padding:0.85rem; }
   .card h3 { margin:0 0 0.35rem; font-size:1rem; }
   .nav { margin-bottom:1.25rem; font-size:0.9rem; }
+  .tl { display:inline-flex; align-items:center; gap:0.35rem; padding:0.1rem 0.45rem; border-radius:999px; font-size:0.78rem; font-weight:600; white-space:nowrap; }
+  .tl-dot { width:8px; height:8px; border-radius:50%; display:inline-block; }
+  .tl-green { background:rgba(34,197,94,0.15); color:#86efac; border:1px solid rgba(34,197,94,0.4); }
+  .tl-green .tl-dot { background:#22c55e; box-shadow:0 0 6px #22c55e; }
+  .tl-amber { background:rgba(245,158,11,0.15); color:#fcd34d; border:1px solid rgba(245,158,11,0.4); }
+  .tl-amber .tl-dot { background:#f59e0b; box-shadow:0 0 6px #f59e0b; }
+  .tl-red { background:rgba(239,68,68,0.15); color:#fca5a5; border:1px solid rgba(239,68,68,0.4); }
+  .tl-red .tl-dot { background:#ef4444; box-shadow:0 0 6px #ef4444; }
+  .tl-gray { background:rgba(148,163,184,0.15); color:#cbd5e1; border:1px solid rgba(148,163,184,0.4); }
+  .tl-gray .tl-dot { background:#94a3b8; }
 </style>
 </head>
 <body><main>
 <div class="nav"><a href="../../index.html">← Documentation Portal</a></div>
 <h2>Creating a dataset from scratch</h2>
 <h3>Example of a French _département_</h3>
-<p>#### Download GIS file</p>
-<p>#### Generate centroids of communes</p>
-<p>#### Create _latitude_ and _longitude_ fields for the centroids</p>
+<h4>Download GIS file</h4>
+<h4>Generate centroids of communes</h4>
+<h4>Create _latitude_ and _longitude_ fields for the centroids</h4>
 <p>In (QGIS)[https://qgis.org]:</p>
 <p>* Create two numerical fields named _latitude_ and _longitude_</p>
 <p>* The fields should have at least 3 + 3 precision depth</p>
 <p>* Populate each field via the Field calculator with the following formulas:</p>
 <p>* latitude: 'x(centroid($geometry))'</p>
 <p>* longitude: 'y(centroid($geometry))'</p>
-<p>#### Rename key fields</p>
+<h4>Rename key fields</h4>
 <p>As explained in the dataset files reference, you must rename the relevant following mandatory fields:</p>
 <p>* cityCode</p>
 <p>* cityName</p>
-<p>#### Export centroids to csv</p>
+<h4>Export centroids to csv</h4>
 </main></body></html>

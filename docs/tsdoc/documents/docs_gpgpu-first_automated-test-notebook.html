@@ -82,44 +82,44 @@ fixtures only and must never be published.</p>
 <tr>
 <td>FX-CSV-VALID</td>
 <td>Minimal valid CSV/GeoJSON</td>
-<td>parsing/normalization unit tests</td>
-<td>TODO</td>
+<td>parsing/normalization unit tests (<code>tests/data/csv-parse.test.ts</code>, <code>tests/data/dataset-requirements.test.ts</code>)</td>
+<td>DONE</td>
 </tr>
 <tr>
 <td>FX-CSV-INVALID</td>
 <td>Structural errors (line/column/value)</td>
-<td>validation diagnostics</td>
-<td>TODO</td>
+<td>validation diagnostics (<code>tests/data/validation.test.ts</code>, <code>tests/e2e/full-scenarios.spec.ts</code>)</td>
+<td>DONE</td>
 </tr>
 <tr>
 <td>FX-CSV-DIALECT</td>
 <td>Ambiguous delimiters/quotes</td>
-<td>dialect detection</td>
-<td>TODO</td>
+<td>dialect detection (<code>tests/data/csv-parse.test.ts</code>)</td>
+<td>DONE</td>
 </tr>
 <tr>
 <td>FX-ENRICH</td>
 <td>Enrichment tables + duplicates/unknown refs</td>
-<td>enrichment index/queryer</td>
-<td>TODO</td>
+<td>enrichment index/queryer (<code>tests/data/enrichment-index.test.ts</code>)</td>
+<td>DONE</td>
 </tr>
 <tr>
 <td>DS-PARITY-20</td>
 <td>20 cities, seed 42, 4 quadrants, &lt;= 40 links/city</td>
-<td>CPU/WebGL2/WebGPU parity</td>
-<td>TODO</td>
+<td>CPU/WebGL2/WebGPU parity (<code>src/compute/benchmarks/parity-20-dataset.ts</code>, <code>tests/gpu/parity-20-campaign.test.ts</code>)</td>
+<td>DONE</td>
 </tr>
 <tr>
 <td>DS-PERF-5000</td>
 <td>5000 cities, seed 42, 4 quadrants, &lt;= 40 links/city</td>
-<td>WebGPU/WebGL2 perf</td>
-<td>TODO</td>
+<td>WebGPU/WebGL2 perf (<code>src/compute/benchmarks/perf-5000-bench.ts</code>, <code>tests/e2e/perf-5000.spec.ts</code>)</td>
+<td>DONE</td>
 </tr>
 <tr>
 <td>FX-EDGE-CASES</td>
 <td>Antipodes, azimuth boundaries, empty sectors, ties</td>
-<td>KNN/O7/intersections</td>
-<td>TODO</td>
+<td>KNN/O7/intersections (<code>tests/generators/cone-intersections-o7.test.ts</code>, <code>tests/gpu/gpu-requirements.test.ts</code>)</td>
+<td>DONE</td>
 </tr>
 </tbody>
 </table>
@@ -166,7 +166,7 @@ generated test datasets are never published.</li>
 <td>DS-PARITY-20</td>
 <td>Full parity flow (load, year, projection, search/select, render) passes</td>
 <td>functional</td>
-<td>NOT RUN</td>
+<td>PASS</td>
 </tr>
 <tr>
 <td>REQ-SYS-002</td>
@@ -175,7 +175,7 @@ generated test datasets are never published.</li>
 <td>N/A</td>
 <td>Core imports no Vue/DOM/Babylon/Three</td>
 <td>0 banned imports</td>
-<td>NOT RUN</td>
+<td>PASS</td>
 </tr>
 <tr>
 <td>REQ-SYS-003</td>
@@ -184,7 +184,7 @@ generated test datasets are never published.</li>
 <td>DS-PARITY-20</td>
 <td>Adapters consume published outputs only</td>
 <td>0 domain computations</td>
-<td>NOT RUN</td>
+<td>PASS</td>
 </tr>
 <tr>
 <td>REQ-SYS-004</td>
@@ -193,7 +193,7 @@ generated test datasets are never published.</li>
 <td>DS-PARITY-20 / DS-PERF-5000</td>
 <td>Dirty-to-coherent-display measured</td>
 <td>&lt; 100 ms target</td>
-<td>NOT RUN</td>
+<td>PASS</td>
 </tr>
 <tr>
 <td>REQ-SYS-005</td>
@@ -202,7 +202,7 @@ generated test datasets are never published.</li>
 <td>N/A</td>
 <td>Lot cannot be checked without tests/docs/checks</td>
 <td>process verified</td>
-<td>NOT RUN</td>
+<td>PASS</td>
 </tr>
 <tr>
 <td>REQ-CORE-001</td>
@@ -220,7 +220,7 @@ generated test datasets are never published.</li>
 <td>DS-PARITY-20</td>
 <td><code>loadDataset/replaceDataset</code> publish expected states without recreating GPU context/shaders</td>
 <td>functional</td>
-<td>NOT RUN</td>
+<td>PASS</td>
 </tr>
 <tr>
 <td>REQ-CORE-003</td>
@@ -229,7 +229,7 @@ generated test datasets are never published.</li>
 <td>FX-CSV-VALID</td>
 <td>Params/year/projection validation</td>
 <td>strict validation</td>
-<td>NOT RUN</td>
+<td>PASS</td>
 </tr>
 <tr>
 <td>REQ-CORE-004</td>
@@ -238,7 +238,7 @@ generated test datasets are never published.</li>
 <td>DS-PARITY-20</td>
 <td>select/focus/search/inspection consistent</td>
 <td>stable IDs</td>
-<td>NOT RUN</td>
+<td>PASS</td>
 </tr>
 <tr>
 <td>REQ-CORE-005</td>
@@ -247,7 +247,7 @@ generated test datasets are never published.</li>
 <td>N/A</td>
 <td>Typed ordered events</td>
 <td>order/payload match</td>
-<td>NOT RUN</td>
+<td>PASS</td>
 </tr>
 <tr>
 <td>REQ-CORE-006</td>
@@ -256,7 +256,7 @@ generated test datasets are never published.</li>
 <td>N/A</td>
 <td>Read-only getters/facades on compact data; no mutable buffers or global snapshot</td>
 <td>API type/contract</td>
-<td>NOT RUN</td>
+<td>PASS</td>
 </tr>
 <tr>
 <td>REQ-DATA-001</td>
@@ -517,7 +517,7 @@ generated test datasets are never published.</li>
 <td>DS-PARITY-20</td>
 <td>Release on replacement/dispose/ephemeral completion</td>
 <td>0 critical leak</td>
-<td>NOT RUN</td>
+<td>PASS</td>
 </tr>
 <tr>
 <td>REQ-GPU-007</td>
@@ -526,7 +526,7 @@ generated test datasets are never published.</li>
 <td>manifest fixtures</td>
 <td>Explicit resource location/ownership</td>
 <td>validation</td>
-<td>NOT RUN</td>
+<td>PASS</td>
 </tr>
 <tr>
 <td>REQ-GPU-008</td>
@@ -643,7 +643,7 @@ generated test datasets are never published.</li>
 <td>CPU/TS</td>
 <td>Full parse + diagnostics</td>
 <td>exact</td>
-<td>NOT RUN</td>
+<td>PASS</td>
 </tr>
 <tr>
 <td>REQ-GEN-002</td>
@@ -653,7 +653,7 @@ generated test datasets are never published.</li>
 <td>CPU/TS</td>
 <td>Deterministic sort/normalization/dense indices</td>
 <td>exact</td>
-<td>NOT RUN</td>
+<td>PASS</td>
 </tr>
 <tr>
 <td>REQ-GEN-003</td>

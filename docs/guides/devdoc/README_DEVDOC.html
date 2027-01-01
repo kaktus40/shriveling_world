@@ -9,9 +9,12 @@
   main { max-width: 980px; margin: 0 auto; }
   a { color:#38bdf8; text-decoration:none; }
   a:hover { text-decoration:underline; }
-  h1,h2,h3 { color:#f8fafc; }
+  h1,h2,h3,h4 { color:#f8fafc; }
+  hr { border:0; border-top:1px solid #334155; margin:1.5rem 0; }
+  blockquote { border-left:3px solid #38bdf8; margin:0.75rem 0; padding:0.25rem 0.85rem; color:#cbd5e1; background:#0f172a; }
   code { background:#1e293b; padding:0.12rem 0.35rem; border-radius:4px; color:#7dd3fc; }
   pre { background:#0f172a; border:1px solid #334155; padding:1rem; border-radius:8px; overflow-x:auto; }
+  pre.mermaid { text-align:center; background:#0f172a; }
   table { border-collapse:collapse; width:100%; margin:1rem 0; }
   td { border:1px solid #334155; padding:0.4rem 0.6rem; font-size:0.88rem; }
   .svg-box { margin:0.75rem 0; overflow-x:auto; }
@@ -19,12 +22,22 @@
   .card { background:#0f172a; border:1px solid #334155; border-radius:8px; padding:0.85rem; }
   .card h3 { margin:0 0 0.35rem; font-size:1rem; }
   .nav { margin-bottom:1.25rem; font-size:0.9rem; }
+  .tl { display:inline-flex; align-items:center; gap:0.35rem; padding:0.1rem 0.45rem; border-radius:999px; font-size:0.78rem; font-weight:600; white-space:nowrap; }
+  .tl-dot { width:8px; height:8px; border-radius:50%; display:inline-block; }
+  .tl-green { background:rgba(34,197,94,0.15); color:#86efac; border:1px solid rgba(34,197,94,0.4); }
+  .tl-green .tl-dot { background:#22c55e; box-shadow:0 0 6px #22c55e; }
+  .tl-amber { background:rgba(245,158,11,0.15); color:#fcd34d; border:1px solid rgba(245,158,11,0.4); }
+  .tl-amber .tl-dot { background:#f59e0b; box-shadow:0 0 6px #f59e0b; }
+  .tl-red { background:rgba(239,68,68,0.15); color:#fca5a5; border:1px solid rgba(239,68,68,0.4); }
+  .tl-red .tl-dot { background:#ef4444; box-shadow:0 0 6px #ef4444; }
+  .tl-gray { background:rgba(148,163,184,0.15); color:#cbd5e1; border:1px solid rgba(148,163,184,0.4); }
+  .tl-gray .tl-dot { background:#94a3b8; }
 </style>
 </head>
 <body><main>
 <div class="nav"><a href="../../index.html">← Documentation Portal</a></div>
 <h1>Developer Architecture Overview (<code>markdown/devdoc</code>)</h1>
-<p>&gt; Updated for the <strong>Vue 3 + GPGPU-first</strong> architecture (<code>LOT-1</code>–<code>LOT-26</code>). For the complete normative implementation contracts, see <code>docs/gpgpu-first/detailed-specification.md</code> and <code>DEVELOPER.md</code>.</p>
+<blockquote>Updated for the <strong>Vue 3 + GPGPU-first</strong> architecture (<code>LOT-1</code>–<code>LOT-26</code>). For the complete normative implementation contracts, see <code>docs/gpgpu-first/detailed-specification.md</code> and <code>DEVELOPER.md</code>.</blockquote>
 <h2>Core Principles</h2>
 <li><strong>Single Orchestrator Authority (<code>src/core/orchestrator/</code>)</strong>: <code>CoreOrchestrator</code> discovers all <strong>33 generators</strong> under <code>src/compute/generators/&lt;id&gt;/</code>, validates <code>manifest.json</code> (including <code>variantGroup</code> and <code>documentation</code> fields), builds the topological DAG, and executes dirty subgraphs via <code>replayNow()</code>.</li>
 <li><strong>Compute Framework (<code>src/compute/gpuFramework/</code>)</strong>: Unifies <code>WebGPU</code> compute shaders (<code>shaders/webgpu.wgsl</code>) and <code>WebGL2</code> GPGPU fragment passes (<code>shaders/webgl2.frag</code>) with GPU-island chaining and automatic <code>webgpu -&gt; webgl2</code> fallback.</li>
@@ -35,5 +48,5 @@
 <li><strong>Curves (<code>curve-geometry</code>, <code>terrestrial-arcs</code>)</strong>: Evaluates 3D Bézier aerial arcs and smooth or 1-midpoint broken terrestrial arcs aligned with cone slopes.</li>
 <li>**Cones &amp; GTS Junctions (<code>raw-cones</code>, <code>cone-intersections-*</code>, <code>cone-geometry</code>, <code>cone-fast-subclip</code>, <code>cone-flat-junction*</code>, <code>cone-seam-stitch</code>)**: Computes unclipped rims, O(7) or Exhaustive intersections, national border clipping (<code>tPaysRadians</code>), fast-cone subclipping, and flat-to-steep GTS junctions (Piste A V-fold or Piste B dual-ring).</li>
 <h2>Data Model</h2>
-<p>!<a href="../assets/data_model_v11.svg">data model</a></p>
+<p><img src="../assets/data_model_v11.svg" alt="data model" style="max-width:100%;height:auto;border-radius:6px;" /></p>
 </main></body></html>

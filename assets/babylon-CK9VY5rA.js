@@ -1,4 +1,4 @@
-import{_ as e,d as t,f as n,g as r,h as i,m as a,n as o,p as s,r as c,s as l,t as u}from"./vendor-babylon-DN9JbVa-.js";import{n as d,t as f}from"./index-BsdbjgnH.js";import{n as p,r as m,t as h}from"./projection-glsl-common-MKYY7Qjz.js";var g=`swProjection`,_=!1,v=new WeakMap;function y(e){let t=v.get(e);return t||(t=u.CreateRGBATexture(new Uint8Array([255,255,255,255]),1,1,e,!1,!1),v.set(e,t)),t}function b(t,a,s){_||=(i.ShadersStore[`${g}VertexShader`]=`
+import{_ as e,d as t,f as n,g as r,h as i,m as a,n as o,p as s,r as c,s as l,t as u}from"./vendor-babylon-DN9JbVa-.js";import{n as d,t as f}from"./index-DT-iAGMJ.js";import{n as p,r as m,t as h}from"./projection-glsl-common-MKYY7Qjz.js";var g=`swProjection`,_=!1,v=new WeakMap;function y(e){let t=v.get(e);return t||(t=u.CreateRGBATexture(new Uint8Array([255,255,255,255]),1,1,e,!1,!1),v.set(e,t)),t}function b(t,a,s){_||=(i.ShadersStore[`${g}VertexShader`]=`
 precision highp float;
 attribute vec3 position;
 attribute vec2 uv;

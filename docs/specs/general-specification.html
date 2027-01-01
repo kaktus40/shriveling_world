@@ -9,9 +9,12 @@
   main { max-width: 980px; margin: 0 auto; }
   a { color:#38bdf8; text-decoration:none; }
   a:hover { text-decoration:underline; }
-  h1,h2,h3 { color:#f8fafc; }
+  h1,h2,h3,h4 { color:#f8fafc; }
+  hr { border:0; border-top:1px solid #334155; margin:1.5rem 0; }
+  blockquote { border-left:3px solid #38bdf8; margin:0.75rem 0; padding:0.25rem 0.85rem; color:#cbd5e1; background:#0f172a; }
   code { background:#1e293b; padding:0.12rem 0.35rem; border-radius:4px; color:#7dd3fc; }
   pre { background:#0f172a; border:1px solid #334155; padding:1rem; border-radius:8px; overflow-x:auto; }
+  pre.mermaid { text-align:center; background:#0f172a; }
   table { border-collapse:collapse; width:100%; margin:1rem 0; }
   td { border:1px solid #334155; padding:0.4rem 0.6rem; font-size:0.88rem; }
   .svg-box { margin:0.75rem 0; overflow-x:auto; }
@@ -19,6 +22,16 @@
   .card { background:#0f172a; border:1px solid #334155; border-radius:8px; padding:0.85rem; }
   .card h3 { margin:0 0 0.35rem; font-size:1rem; }
   .nav { margin-bottom:1.25rem; font-size:0.9rem; }
+  .tl { display:inline-flex; align-items:center; gap:0.35rem; padding:0.1rem 0.45rem; border-radius:999px; font-size:0.78rem; font-weight:600; white-space:nowrap; }
+  .tl-dot { width:8px; height:8px; border-radius:50%; display:inline-block; }
+  .tl-green { background:rgba(34,197,94,0.15); color:#86efac; border:1px solid rgba(34,197,94,0.4); }
+  .tl-green .tl-dot { background:#22c55e; box-shadow:0 0 6px #22c55e; }
+  .tl-amber { background:rgba(245,158,11,0.15); color:#fcd34d; border:1px solid rgba(245,158,11,0.4); }
+  .tl-amber .tl-dot { background:#f59e0b; box-shadow:0 0 6px #f59e0b; }
+  .tl-red { background:rgba(239,68,68,0.15); color:#fca5a5; border:1px solid rgba(239,68,68,0.4); }
+  .tl-red .tl-dot { background:#ef4444; box-shadow:0 0 6px #ef4444; }
+  .tl-gray { background:rgba(148,163,184,0.15); color:#cbd5e1; border:1px solid rgba(148,163,184,0.4); }
+  .tl-gray .tl-dot { background:#94a3b8; }
 </style>
 </head>
 <body><main>
@@ -157,7 +170,7 @@ src/
 <li><code>road-only</code> (default): every city cone uses uniform <code>roadAlpha(y)</code> on all azimuths, keeping terrestrial arcs clearly visible.</li>
 <li><code>deformed</code> (*Saddles from fast terrestrial modes*): base cones remain <code>road-only</code> (<code>roadAlpha(y)</code>) with uniform cone texture/color, and <code>terrestrial-corridor-surface</code> adds volumetric saddle meshes descending from active terrestrial arcs onto the base cones.</li>
 <li><code>fastest-terrestrial</code> (*Cone slope by fastest terrestrial mode*): each city cone takes uniformly the slope <code>min_m alpha(y, m)</code> of its fastest active connected terrestrial mode (or <code>roadAlpha(y)</code> if none).</li>
-<p>#### 4.6.1 Cone-cone intersections and seam stitching</p>
+<h4>4.6.1 Cone-cone intersections and seam stitching</h4>
 <p>For each city ray, intersections with selected neighboring cones are evaluated and the nearest valid intersection distance is kept (<code>tCones</code>).</p>
 <p>Two generator implementations are maintained for this stage:</p>
 <li><code>cone-intersections-exhaustive</code> (reference): exhaustive face/ray evaluation.</li>
@@ -165,7 +178,7 @@ src/
 <p>In <code>fastest-terrestrial</code> mode, <code>ignoreSteeperEngulfed</code> is enabled: a shallower cone (e.g., connected to <code>HST</code>) skips clipping against an engulfed steeper neighbor cone (e.g., <code>Road</code>-only) whose apex lies inside/below its surface, filling the void beyond the engulfed city.</p>
 <p>Both intersection generators share the same manifest contract and produce equivalent outputs within documented tolerances. The exhaustive generator remains available for parity tests and benchmarks.</p>
 <p>To eliminate triangular gaps at triple junctions (where adjacent cone rays switch hit targets between neighbor cones or country borders, especially at lower <code>coneFacetCount</code>), <code>cone-seam-stitch</code> (<code>REQ-GEN-026</code>) binary-searches the exact 3D transition point <code>P*</code> along the arc <code>[theta_i, theta_{i+1}]</code> and splits the boundary triangle so adjacent cones share identical 3D corner vertices.</p>
-<pre><code>
+<pre class="mermaid">
 flowchart LR
   SCM["static-city-matrices"] --&gt; TSA["time-space-anamorphosis\n(0..100% ETG-MDS)"]
   SA["speed-alpha-table\n(ignore exclusions)"] --&gt; TSA
@@ -178,7 +191,7 @@ flowchart LR
   TSA --&gt; TA["terrestrial-arcs"]
   TA --&gt; TCS["terrestrial-corridor-surface\n4 saddle profiles + mask"]
   TCS --&gt; CP
-</code></pre>
+</pre>
 <h3>4.7 Country border intersection (<code>tPays</code>) and cone restriction</h3>
 <p><code>tPays</code> is the angular distance from the city to the nearest relevant country contour intersection for a given azimuth, expressed in radians. To avoid recomputing raycasts on <code>azimuthSampleCount</code> changes, <code>tPays</code> is computed once at <code>dataset</code> scope for <code>N = 360</code> (1° steps) and sampled continuously (<code>sampleTpaysContinuous</code>: linear interpolation between adjacent degree bins with <code>0°/360°</code> wrap-around) so borders remain smooth at any <code>coneFacetCount</code> and in all projections.</p>
 <p>For contour edge <code>A -&gt; B</code> and great-circle plane normal <code>N_gc</code> for azimuth <code>theta</code>:</p>
@@ -220,7 +233,7 @@ flowchart LR
 <li>aerial short links (threshold equivalent to 2000 km) use the adjusted modeled speed:</li>
 <li><code>Vmodel = R_earth_km * theta * speed / 2000</code> (unit-consistent form in detailed spec).</li>
 <p>The renderer receives final curve geometry (polyline with line width as in <code>master</code>, 2-vertex-per-sample ribbon, or extruded tube with <code>arcThickness</code> in <code>1..50</code> at <code>100 m</code> radius step, <code>coneFacetCount / 3</code> cylinder facets, and matching endpoint spheres when <code>arcThickness &gt; 1</code>) without changing <code>curve-geometry</code>. Curve projection follows the same projection-stage rules as other geometries.</p>
-<p>#### 4.8.1 Terrestrial broken arches and Saddle corridor surfaces</p>
+<h4>4.8.1 Terrestrial broken arches and Saddle corridor surfaces</h4>
 <li><strong>Terrestrial broken arches (<code>terrestrial-arcs</code>, <code>REQ-GEN-025</code>)</strong>: for each active undirected terrestrial edge faster than <code>Road</code> (<code>mIdx != roadDenseIndex</code> and <code>terrestrial == 1</code>), deduplicated by <code>(min(o, d), max(o, d), mode)</code>, the midpoint is depressed radially to:</li>
 <li><code>depth = min(0.9 * R, 0.5 * R * theta * tan(alpha(y, m)))</code> (<code>r_mid = R - depth</code>) when <code>alpha &gt; 0</code>;</li>
 <li>fallback <code>R + 4000 m</code> when <code>alpha</code> is unavailable.</li>
@@ -325,7 +338,7 @@ flowchart LR
 <li>runtime status/error publication.</li>
 <h3>6.2 Orchestrator model (normative)</h3>
 <p>The orchestrator is created for one selected compute profile (<code>webgpu</code> or <code>webgl2</code>). A profile change requires creating a new orchestrator instance and rebuilding profile-specific resources.</p>
-<pre><code>
+<pre class="mermaid">
 flowchart TD
   A[Event\nDataset / Model / Scene / Query / UI] --&gt; B[Validate request\nUpdate pending state]
   B --&gt; C{Event class}
@@ -342,7 +355,7 @@ flowchart TD
   L --&gt; M[Scene adapters and UI read published state]
   F --&gt; N[Publish query result]
   N --&gt; M
-</code></pre>
+</pre>
 <p>Data exchange rule (normative): generator inputs/outputs are declared in manifests and resolved by the orchestrator as named resources. A resource may reside in CPU memory, in GPU memory (buffers/textures/storage), or both depending on profile, scope, and lifecycle. Generators exchange data through these declared resource handles/references managed by the orchestrator, not through ad-hoc global state. The orchestrator is responsible for bindings, resource transitions/barriers, and making outputs available to downstream generators.</p>
 <h3>6.3 Dirty data and replay rules</h3>
 <li>Every mutable model/scene/dataset input has a clean/dirty state.</li>
@@ -378,7 +391,7 @@ flowchart TD
 <li>outputs (name, format/type, scope, lifetime, storage location, buffer access point, publishability);</li>
 <li><strong>bidirectional cross-check</strong>: outputs of producer <code>N</code> and inputs of consumer <code>N+1</code> intentionally duplicate format/storage declarations so <code>init</code> validates chain consistency in both directions and rejects mismatches;</li>
 <li><strong>radio-group discriminant (<code>variantGroup</code>, <code>REQ-ORCH-013</code>)</strong>: when two or more generators produce the same output resource (e.g. <code>cone-intersections-o7</code> and <code>cone-intersections-exhaustive</code> both producing <code>tConesMeters</code>), each declares <code>"variantGroup": { "group", "discriminant", "label", "default?" }</code>. Exactly one generator is active per group at any time (never empty), selectable at runtime via <code>selectVariant(group, generatorId)</code>. During dirty-subgraph replay, non-selected ("paused") generators are skipped <strong>unless</strong> they also produce a secondary non-discriminated output required by an active node in the dirty subgraph (in which case they execute for that secondary output without overwriting the discriminated resource);</li>
-<pre><code>
+<pre class="mermaid">
 flowchart LR
   subgraph Group["variantGroup (radio-group, always 1 active)"]
     A["Active Variant (e.g. cone-intersections-o7)"]
@@ -391,7 +404,7 @@ flowchart LR
   A --&gt;|"Always replayed on dirty"| R --&gt; D
   P -.-&gt;|"Skipped during dirty replay"| R
   P --&gt;|"Replayed only if needed by active consumer"| S --&gt; D
-</code></pre>
+</pre>
 <li>technical binding manifest (binding order and layout/format shared between TypeScript and shaders);</li>
 <li>data scope (<code>dataset</code>, <code>topology</code>, <code>on-demand</code>, <code>ephemeral</code>);</li>
 <li>size policy (fixed max / dynamic / derived) and allocation owner;</li>
@@ -449,7 +462,7 @@ src/compute/generators/&lt;generator-id&gt;/
 <p>5. <code>init(context)</code> is called for every generator in deterministic DAG topological order. Discovery order (lexicographic generator ID) is the tie-break between independent generators. <code>init(context)</code> prepares shared context: manifest bindings, resolved resource handles, <code>gpuFramework</code>, shader/program setup, <code>mode</code>, and <code>logger</code> (in <code>debug</code> mode, defaulting to <code>console.log</code>). <code>init(context)</code> must not compute or publish outputs and must not call <code>run()</code>.</p>
 <p>6. Creation succeeds only after every <code>init(context)</code> returns successfully. If one <code>init(context)</code> fails, generators already initialized are disposed in reverse order and creation fails with an explicit error.</p>
 <p><code>run()</code> executes later, only during replay on the minimal dirty subgraph. <code>dispose()</code> is called in reverse initialization order on session disposal.</p>
-<pre><code>
+<pre class="mermaid">
 sequenceDiagram
   participant Core as ShrivelingCore
   participant Loader as Manifest loader
@@ -462,7 +475,7 @@ sequenceDiagram
   end
   Note over Core: init failure disposes initialized generators in reverse order
   Core-&gt;&gt;Orch: ready for dataset load and replay
-</code></pre>
+</pre>
 <h2>8. GPU/runtime contract</h2>
 <h3>8.1 Profiles and execution</h3>
 <li>Supported runtime profiles: <code>webgpu</code> and <code>webgl2</code>.</li>
@@ -481,7 +494,7 @@ sequenceDiagram
 <h3>8.3 No readback in production</h3>
 <li>Production mode: no GPU-to-CPU readback for geometry/data needed by rendering.</li>
 <li>Test/debug modes: readback is allowed for parity, diagnostics, and benchmarks.</li>
-<p>#### 8.3.1 GPU-island chaining and boundary readback</p>
+<h4>8.3.1 GPU-island chaining and boundary readback</h4>
 <li>During dirty-subgraph replay, <code>gpuFramework</code> and <code>executeReplaySubgraph</code> partition the topologically ordered dirty generators into contiguous <strong>GPU islands</strong> (<code>gpu</code> or GPU-capable <code>hybrid</code> nodes) separated by <code>cpu</code> nodes.</li>
 <li>Within a contiguous GPU island, generators share a single <code>GPUCommandEncoder</code> (WebGPU) / FBO chain (WebGL2) and keep intermediate resources GPU-resident via <code>gpuFramework</code> without intermediate CPU readback or re-upload.</li>
 <li>CPU readback occurs only at <strong>GPU-to-CPU boundaries</strong> (when a downstream <code>cpu</code> consumer or a published CPU/export sink requires the array, or in <code>test</code>/<code>debug</code> parity mode).</li>
@@ -602,11 +615,14 @@ sequenceDiagram
 <h2>14. Agnostic Orchestration &amp; Pipeline / DAG Visualization</h2>
 <li><strong>Agnostic orchestrator execution</strong>: <code>dataset-pipeline.ts</code>, <code>on-demand-pipeline.ts</code>, <code>pipeline-cone-stage.ts</code>, <code>pipeline-curve-stage.ts</code>, and <code>pipeline-anamorphosis-stage.ts</code> must not hardcode generator IDs (<code>cone-fast-subclip</code>, <code>cone-flat-junction</code>, <code>cone-intersections-o7</code>, etc.) or manual GPU-island boundaries. <code>CoreOrchestrator</code> owns generator discovery, <code>selectVariant()</code>, <code>replayNow()</code>, profile-switch re-initialization (<code>setProfile()</code>), and automatic GPU-island planning (<code>planGpuIslands</code>), while <code>shell-state.ts</code> initializes <code>activeVariants</code> empty (<code>{}</code>).</li>
 <li><strong>Pipeline / DAG UI tab (2nd tab)</strong>: Placed immediately after <code>General</code> (Dataset) and before <code>Cones &amp; Borders</code>, <code>PipelineDagTab.vue</code> renders <code>CoreOrchestrator.getDagSnapshot()</code> (available even before dataset load via <code>fetchInitialDagSnapshot</code>) as an interactive left-to-right diagram (<code>CSV / GeoJSON</code> inputs on the left → topologically ordered generator rectangles with data arrows → <code>Babylon.js / Three.js / Query Worker</code> sinks on the right), with a full-page toggle and reactive <code>dagSnapshot</code> refresh on variant change. Variant-group rectangles use a distinct dashed border and switch the active variant on click; comparison benchmark buttons (<code>Compare O7 vs Exhaustive</code>, <code>Compare Piste A vs Piste B</code>) are removed from the UI.</li>
-<pre><code>
+<pre class="mermaid">
 flowchart LR
   Inputs["CSV &amp; GeoJSON Inputs"] --&gt; Orch["CoreOrchestrator (DAG + variantGroups + planGpuIslands)"]
   Orch --&gt; Sinks["Three.js / Babylon.js / Query Worker"]
   UI["Pipeline / DAG Tab (2nd)"] --&gt;|"selectVariant() on box click"| Orch
   Orch --&gt;|"getDagSnapshot()"| UI
-</code></pre>
-</main></body></html>
+</pre>
+</main><script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: true, theme: "dark" });
+</script></body></html>

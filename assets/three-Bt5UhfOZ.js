@@ -1,4 +1,4 @@
-import{n as e,t}from"./index-BsdbjgnH.js";import{C as n,S as r,a as i,b as a,c as o,f as s,g as c,h as l,i as u,l as d,m as f,o as p,p as m,s as h,v as g,w as _,x as v,y}from"./vendor-three-VJUyNPa2.js";import{n as b,r as x,t as S}from"./projection-glsl-common-MKYY7Qjz.js";var C=`
+import{n as e,t}from"./index-DT-iAGMJ.js";import{C as n,S as r,a as i,b as a,c as o,f as s,g as c,h as l,i as u,l as d,m as f,o as p,p as m,s as h,v as g,w as _,x as v,y}from"./vendor-three-VJUyNPa2.js";import{n as b,r as x,t as S}from"./projection-glsl-common-MKYY7Qjz.js";var C=`
 attribute vec3 a_color;
 attribute float a_saddleMask;
 uniform int u_startMode;
