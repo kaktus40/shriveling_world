@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>generate_graph.md — Shriveling World Docs</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; background:#0b1120; color:#e2e8f0; margin:0; padding:2rem; line-height:1.55; }
+  main { max-width: 980px; margin: 0 auto; }
+  a { color:#38bdf8; text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  h1,h2,h3 { color:#f8fafc; }
+  code { background:#1e293b; padding:0.12rem 0.35rem; border-radius:4px; color:#7dd3fc; }
+  pre { background:#0f172a; border:1px solid #334155; padding:1rem; border-radius:8px; overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; margin:1rem 0; }
+  td { border:1px solid #334155; padding:0.4rem 0.6rem; font-size:0.88rem; }
+  .svg-box { margin:0.75rem 0; overflow-x:auto; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:0.8rem; }
+  .card { background:#0f172a; border:1px solid #334155; border-radius:8px; padding:0.85rem; }
+  .card h3 { margin:0 0 0.35rem; font-size:1rem; }
+  .nav { margin-bottom:1.25rem; font-size:0.9rem; }
+</style>
+</head>
+<body><main>
+<div class="nav"><a href="../../index.html">← Documentation Portal</a></div>
+<h2>Generate graph in QGIS</h2>
+<p>* Starting from a points layer</p>
+<p>* Use QuickOSM plugin</p>
+<p>* Layer = choose an existing layer in your project</p>
+<p>* key = 'route'</p>
+<p>* Value = 'road'</p>
+<p>* Create a new _Vector layer_</p>
+<p>* Toggle _edition_ mode</p>
+<p>* Click _Add linear entity_ button</p>
+<p>* Left click on nodes of the points layer</p>
+<p>* Right click anywhere when the path is finished</p>
+<p>* From the 'ToolBox' execute in 'Vectorial Geometry' the tool 'ExplodeLines'; This will generate one line per segment of each polylines</p>
+<p>* Create four new 'real' fields as follows:</p>
+<p>* start_x with value x(start_point($geometry))</p>
+<p>* start_y with value y(start_point($geometry))</p>
+<p>* end_x with value x(end_point($geometry))</p>
+<p>* end_y with value y(end_point($geometry))</p>
+<p>* In the points layer execute script "Add geometry attributes"; this will add columns with x and y of points</p>
+<p>Solution de Dylan 22 juin 2021:</p>
+<p>Faire une "intersection"</p>
+<p>Exporter en format .shp</p>
+<p>"Boîte à outils de traitement" -&gt; "Création de vecteurs" -&gt; "Points vers lignes"</p>
+<p>"Boîte à outils de traitement" -&gt; "Géométrie vectorielle" -&gt; "Exploser les lignes"</p>
+<p>Ajouter les coordonnées géographiques X_begin; Y_begin; X_end; Y_end (longueur : 17; précision : 15) avec la calculatrice de champs "$X_at(0)"; "$Y_at(0)"; "X_at(1)"; "Y_at(1)"</p>
+<p>Jointure spatiale : "joindre les attributs par localisation"</p>
+<p>Enregistrer la couche</p>
+</main></body></html>

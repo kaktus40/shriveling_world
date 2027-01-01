@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>index.md — Shriveling World Docs</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; background:#0b1120; color:#e2e8f0; margin:0; padding:2rem; line-height:1.55; }
+  main { max-width: 980px; margin: 0 auto; }
+  a { color:#38bdf8; text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  h1,h2,h3 { color:#f8fafc; }
+  code { background:#1e293b; padding:0.12rem 0.35rem; border-radius:4px; color:#7dd3fc; }
+  pre { background:#0f172a; border:1px solid #334155; padding:1rem; border-radius:8px; overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; margin:1rem 0; }
+  td { border:1px solid #334155; padding:0.4rem 0.6rem; font-size:0.88rem; }
+  .svg-box { margin:0.75rem 0; overflow-x:auto; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:0.8rem; }
+  .card { background:#0f172a; border:1px solid #334155; border-radius:8px; padding:0.85rem; }
+  .card h3 { margin:0 0 0.35rem; font-size:1rem; }
+  .nav { margin-bottom:1.25rem; font-size:0.9rem; }
+</style>
+</head>
+<body><main>
+<div class="nav"><a href="../index.html">← Documentation Portal</a></div>
+<h1>Shriveling world</h1>
+<p>The __shriveling world__ project aims at producing images of _geographical time-space_, using the third dimension. The word _shriveling_ was introduced by Waldo Tobler in <a href="https://people.geog.ucsb.edu/~tobler/presentations/The-shriveling-world.pdf">his analysis</a> of Mathis-L'Hostis time-space relief images, to describe the complex contraction process suggested by the model. The project consists in:</p>
+<li>A <a href="https://timespace.hypotheses.org/">scientific blog</a> containing principles, reflections, references and images related to the project</li>
+<li>The <strong>Vue 3 + GPGPU-first</strong> interactive web application (WebGPU &amp; WebGL2 compute profiles, Three.js &amp; Babylon.js 3D renderers, 33 modular compute generators orchestrated by <code>CoreOrchestrator</code>, and an interactive full-screen <strong>Pipeline / DAG</strong> inspector)</li>
+<li>A <a href="https://github.com/theworldisnotflat/shriveling_world/discussions">users forum</a></li>
+<p>For citation please refer to <a href="https://doi.org/10.3390/ijgi10050340">L’Hostis, A.; Abdou, F. _What is the Shape of Geographical Time-Space? A Three Dimensional Model made of Curves and Cones_. Int. J. Geo-Inf. 2021, 10(5), 340</a>.</p>
+<p>&lt;img alt="Chinese geographical time space in 2014" src="https://neocarto.hypotheses.org/files/2021/04/f_Chine_v06.png" width="600"&gt;</p>
+<p>This is the first representation of _geographical time-space_ with cones and curves, produced by the application __Shriveling world__ with post-treatments in <a href="https://www.blender.org">Blender</a>, applied to China and Taiwan.</p>
+<h2>Current Architecture</h2>
+<li><strong>Framework-independent Scientific Core (<code>src/core/</code>, <code>src/compute/</code>)</strong>: <code>CoreOrchestrator</code> discovers the 33 generator manifests, builds the validated DAG (with radio-style <code>variantGroup</code> selection), chains contiguous GPU islands (<code>WebGPU</code> / <code>WebGL2</code>, with automatic <code>WebGPU -&gt; WebGL2</code> fallback), and replays minimal dirty subgraphs.</li>
+<li><strong>Interactive Pipeline / DAG Tab</strong>: Explains every generator with plain-language scientific documentation and SVG diagrams (hover summary on non-variant nodes, left-click documentation modal, right-click context menu on variant groups).</li>
+<li><strong>GTS Modes &amp; Analysis</strong>: Supports <code>Road-only</code>, <code>Saddles from fast terrestrial modes</code> (4 profiles + GPU stencil masking), <code>Cone slope by fastest terrestrial mode</code> (Piste A V-fold &amp; Piste B dual-ring), <code>Global MDS (GTS preserving)</code> &amp; <code>City-Centered GTS</code> anamorphosis, 7 cartographic projections, temporal animation, 2D cross-section, and <code>.png</code> / <code>.glb</code> / <code>.zip</code> (OBJ) / <code>.json</code> exports.</li>
+<h2>Licence</h2>
+<p>As an open science initiative the project follows the <a href="https://github.com/theworldisnotflat/shriveling_world/blob/master/LICENSE">GNU General Public License v3.0</a> rules.</p>
+</main></body></html>

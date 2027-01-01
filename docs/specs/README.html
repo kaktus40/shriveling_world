@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>README.md — Shriveling World Docs</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; background:#0b1120; color:#e2e8f0; margin:0; padding:2rem; line-height:1.55; }
+  main { max-width: 980px; margin: 0 auto; }
+  a { color:#38bdf8; text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  h1,h2,h3 { color:#f8fafc; }
+  code { background:#1e293b; padding:0.12rem 0.35rem; border-radius:4px; color:#7dd3fc; }
+  pre { background:#0f172a; border:1px solid #334155; padding:1rem; border-radius:8px; overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; margin:1rem 0; }
+  td { border:1px solid #334155; padding:0.4rem 0.6rem; font-size:0.88rem; }
+  .svg-box { margin:0.75rem 0; overflow-x:auto; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:0.8rem; }
+  .card { background:#0f172a; border:1px solid #334155; border-radius:8px; padding:0.85rem; }
+  .card h3 { margin:0 0 0.35rem; font-size:1rem; }
+  .nav { margin-bottom:1.25rem; font-size:0.9rem; }
+</style>
+</head>
+<body><main>
+<div class="nav"><a href="../index.html">← Documentation Portal</a></div>
+<h1>Refonte GPGPU-first — Documentation index</h1>
+<p>This folder contains the rebuild documentation for the GPGPU-first Shriveling World refactor. It is structured around one general normative specification and a TDD-first delivery.</p>
+<h2>Current documents</h2>
+<p>1. <a href="./general-specification.md"><code>general-specification.md</code></a> — <strong>single normative general specification</strong> (scope, scientific model/formulas, core/display boundary, orchestration, memory/replay, GPU/runtime contract, UI interaction contract, tooling baseline).</p>
+<p>2. <a href="./detailed-specification.md"><code>detailed-specification.md</code></a> — detailed numbered requirements (<code>REQ-*</code>), generator manifest contract, full per-generator contracts, diagrams, and traceability.</p>
+<p>3. <a href="./work-breakdown.md"><code>work-breakdown.md</code></a> — TDD-first work lots (checkboxes).</p>
+<p>4. <a href="./automated-test-notebook.md"><code>automated-test-notebook.md</code></a> — automated/parity/performance test notebook.</p>
+<p>5. <a href="./manual-visual-test-notebook.md"><code>manual-visual-test-notebook.md</code></a> — manual visual regression notebook.</p>
+<h2>Working rules (this rebuild phase)</h2>
+<li>General spec first, then detailed numbered spec, then tests, then implementation.</li>
+<li>The general spec is the source of truth for scope, model formulas, invariants, and architectural boundaries.</li>
+<li>Generator manifests must follow the contract elements defined by the general spec; full per-generator contracts are defined in the detailed spec.</li>
+<li>Generators are self-contained folders (<code>manifest.json</code> + uniform <code>index.ts</code> entry point + shaders for GPU/hybrid); <code>ShrivelingCore</code> creation reads all manifests to build the DAG, then calls <code>init(context)</code> in DAG order before any <code>run()</code> (general spec sections 7.5–7.6).</li>
+<li>WebGPU and WebGL2 may use different implementation paths but must satisfy the same contract and equivalent outputs within documented tolerances.</li>
+<li>No memory snapshot copies for UI consistency; the orchestrator publishes updated outputs atomically when a replay completes.</li>
+<h2>Status</h2>
+<li>Legacy source code and tests were removed to restart from a clean slate (tooling kept).</li>
+<li>On 2026-12-22, the partial implementation and tests from L1–L10 were also removed to restart directly on the generator package architecture. Only documentation and tooling remain.</li>
+<li>The work breakdown (<code>work-breakdown.md</code>) is reset: every implementation lot is unchecked and starts again from L1-CONTRACTS.</li>
+</main></body></html>

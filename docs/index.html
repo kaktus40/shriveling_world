@@ -1,108 +1,46 @@
-<!DOCTYPE html><html class="default" lang="en" data-base="./"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>Shriveling World API (TSDoc) - v0.1.0</title><meta name="description" content="Documentation for Shriveling World API (TSDoc)"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="assets/style.css"/><link rel="stylesheet" href="assets/highlight.css"/><script defer src="assets/main.js"></script><script async src="assets/icons.js" id="tsd-icons-script"></script><script async src="assets/search.js" id="tsd-search-script"></script><script async src="assets/navigation.js" id="tsd-nav-script"></script><script async src="assets/hierarchy.js" id="tsd-hierarchy-script"></script></head><body><script>document.documentElement.dataset.theme = localStorage.getItem("tsd-theme") || "os";document.body.style.display="none";setTimeout(() => window.app?app.showPage():document.body.style.removeProperty("display"),500)</script><header class="tsd-page-toolbar">
-<div class="tsd-toolbar-contents container"><a href="index.html" class="title">Shriveling World API (TSDoc) - v0.1.0</a>
-<div id="tsd-toolbar-links"></div><button id="tsd-search-trigger" class="tsd-widget" aria-label="Search"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="assets/icons.svg#icon-search"></use></svg></button><dialog id="tsd-search" aria-label="Search"><input role="combobox" id="tsd-search-input" aria-controls="tsd-search-results" aria-autocomplete="list" aria-expanded="true" autocapitalize="off" autocomplete="off" placeholder="Search the docs" maxLength="100"/>
-<ul role="listbox" id="tsd-search-results"></ul>
-<div id="tsd-search-status" aria-live="polite" aria-atomic="true">
-<div>Preparing search index...</div></div></dialog><a href="#" class="tsd-widget menu" id="tsd-toolbar-menu-trigger" data-toggle="menu" aria-label="Menu"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="assets/icons.svg#icon-menu"></use></svg></a></div></header>
-<div class="container container-main">
-<div class="col-content">
-<div class="tsd-page-title">
-<h1>Shriveling World API (TSDoc) - v0.1.0</h1></div>
-<div class="tsd-panel tsd-typography"><h1 id="shriveling-world" class="tsd-anchor-link">Shriveling World<a href="#shriveling-world" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h1>
-<p>This repository is a blank-slate GPGPU-first rebuild of the interactive
-geographical time-space visualization. The target application uses Vue 3 + Vite.
-The scientific core is framework-independent; Babylon.js and Three.js are
-rendering adapters, and WebGPU/WebGL2 are compute profiles.</p>
-<h2 id="current-status" class="tsd-anchor-link">Current status<a href="#current-status" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
-<ul>
-<li>Legacy implementation and tests were removed intentionally. Tooling was kept.</li>
-<li>Specifications and test notebooks are aligned on the generator package
-architecture (<code>manifest.json</code> + uniform <code>index.ts</code> entry point + shaders for
-GPU/hybrid kinds, <code>gpuFramework</code>, and split geometry/projection stages).</li>
-<li><strong>All work lots (<code>L1-CONTRACTS</code> through <code>L27-DOCS</code>, plus post-rebuild evolution lots <code>LOT-1</code> through <code>LOT-25</code>) are complete</strong>: <code>src/contracts/</code> (100% coverage), <code>src/core/orchestrator/</code> (single-authority DAG discovery, <code>variantGroup</code> radio-group orchestration, <code>getDagSnapshot()</code>, <code>replayNow()</code>, automatic GPU-island chaining, profile switching), <code>src/core/data/</code>, <code>src/workers/</code> (<code>dataset</code> + <code>query</code>), <code>src/geometry/</code>, <code>src/compute/gpuFramework/</code> (<code>webgpu</code> + <code>webgl2</code>), <code>src/compute/benchmarks/</code> (<code>cone-parity-bench</code>, <code>parity-20-campaign</code>, <code>perf-5000-bench</code> with per-generator timings), <code>src/scene/</code> (<code>zero-copy</code>, <code>adapter</code>, <code>babylon</code>, <code>three</code>), <code>src/ui/</code> + <code>src/App.vue</code> (including 2nd-position <code>Pipeline / DAG</code> tab), all <strong>33 generator packages</strong> (including <code>cone-flat-junction</code> Piste A &amp; <code>cone-flat-junction-dual-ring</code> Piste B), parity/perf campaigns (<code>66/66</code> test files, <code>238/238</code> tests), and documentation are in place.</li>
-</ul>
-<h2 id="canonical-documentation" class="tsd-anchor-link">Canonical documentation<a href="#canonical-documentation" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
-<ul>
-<li><a href="documents/docs_gpgpu-first_general-specification.html"><code>docs/gpgpu-first/general-specification.md</code></a> — single normative general specification.</li>
-<li><a href="documents/docs_gpgpu-first_detailed-specification.html"><code>docs/gpgpu-first/detailed-specification.md</code></a> — numbered requirements, full generator contracts, diagrams, traceability.</li>
-<li><a href="media/work-breakdown.md"><code>docs/gpgpu-first/work-breakdown.md</code></a> — TDD-first work lots (checkboxes).</li>
-<li><a href="documents/docs_gpgpu-first_automated-test-notebook.html"><code>docs/gpgpu-first/automated-test-notebook.md</code></a> — automated/parity/performance test notebook.</li>
-<li><a href="media/manual-visual-test-notebook.md"><code>docs/gpgpu-first/manual-visual-test-notebook.md</code></a> — manual visual regression notebook.</li>
-<li><a href="documents/docs_gpgpu-first_generators-visual-guide.html"><code>docs/gpgpu-first/generators-visual-guide.md</code></a> — zero-prerequisite visual guide to the compute generators (diagrams, inputs/outputs, formulas).</li>
-</ul>
-<h2 id="development" class="tsd-anchor-link">Development<a href="#development" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
-<pre><code class="bash"><span class="hl-0">npm</span><span class="hl-1"> </span><span class="hl-2">install</span><br/><span class="hl-0">npm</span><span class="hl-1"> </span><span class="hl-2">run</span><span class="hl-1"> </span><span class="hl-2">dev</span>
-</code><button type="button">Copy</button></pre>
-
-<p>Checks:</p>
-<pre><code class="bash"><span class="hl-0">npm</span><span class="hl-1"> </span><span class="hl-2">run</span><span class="hl-1"> </span><span class="hl-2">check</span><span class="hl-1">            </span><span class="hl-3"># typecheck + Biome lint + Vitest</span><br/><span class="hl-0">npm</span><span class="hl-1"> </span><span class="hl-2">test</span><br/><span class="hl-0">npm</span><span class="hl-1"> </span><span class="hl-2">run</span><span class="hl-1"> </span><span class="hl-2">test:coverage</span><span class="hl-1">    </span><span class="hl-3"># 100% threshold on src/contracts once L1 lands</span><br/><span class="hl-0">npm</span><span class="hl-1"> </span><span class="hl-2">run</span><span class="hl-1"> </span><span class="hl-2">test:e2e</span><span class="hl-1">         </span><span class="hl-3"># Playwright Chromium E2E suite</span><br/><span class="hl-0">npm</span><span class="hl-1"> </span><span class="hl-2">run</span><span class="hl-1"> </span><span class="hl-2">bench:browser</span><span class="hl-1">    </span><span class="hl-3"># Real browser B1/B2/B3 benchmarks (BENCH_BROWSER=chromium|firefox)</span><br/><span class="hl-0">npm</span><span class="hl-1"> </span><span class="hl-2">run</span><span class="hl-1"> </span><span class="hl-2">docs:tsdoc</span><span class="hl-1">       </span><span class="hl-3"># Generate static TSDoc HTML API reference into docs/api/</span><br/><span class="hl-0">npm</span><span class="hl-1"> </span><span class="hl-2">run</span><span class="hl-1"> </span><span class="hl-2">docs:tsdoc:view</span><span class="hl-1">  </span><span class="hl-3"># Generate and serve TSDoc locally at http://127.0.0.1:4174/</span><br/><span class="hl-0">npm</span><span class="hl-1"> </span><span class="hl-2">run</span><span class="hl-1"> </span><span class="hl-2">build</span><span class="hl-1">            </span><span class="hl-3"># prepare datasets + static Vite build</span><br/><span class="hl-0">npm</span><span class="hl-1"> </span><span class="hl-2">run</span><span class="hl-1"> </span><span class="hl-2">build:pages</span><span class="hl-1">      </span><span class="hl-3"># prepare datasets + Vite build + TSDoc in dist/docs/</span>
-</code><button type="button">Copy</button></pre>
-
-<h3 id="github-pages-and-datasets" class="tsd-anchor-link">GitHub Pages and datasets<a href="#github-pages-and-datasets" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<p>The tracked <code>datasets/</code> folder is the source of truth and is preserved.
-<code>npm run prepare:datasets</code> publishes it into <code>public/datasets/</code> in two formats:
-raw files (<code>datasets/raw/</code>) and legacy zipped blobs (<code>datasets/legacy/</code>,
-compatible with the historical format). Generated test datasets are never
-published. <code>npm run build:pages</code> runs the same preparation plus Vite build;
-<code>VITE_BASE_PATH</code> sets the static base path (for example <code>/shriveling_world/</code>).
-The GitHub Actions workflow publishes <code>dist/</code> (including <code>dist/docs/</code> TSDoc)
-to GitHub Pages on pushes to <code>master</code> or <code>app-fluidity-rebuild</code>.</p>
-<h3 id="interactive-features" class="tsd-anchor-link">Interactive features<a href="#interactive-features" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<ul>
-<li><strong>Layout</strong>: full-width top year slider, right-side transparent vertical
-projection-blend bar (<code>0%</code> top to <code>100%</code> bottom), and left-side
-hover-expanding icon-tab drawer (<code>General</code>, <code>Pipeline / DAG</code>, <code>Cones &amp; Borders</code>,
-<code>Layers &amp; Arcs</code>, <code>Cities</code>, <code>Export</code>).</li>
-<li><strong>Angle Protractor (<code>src/ui/AngleProtractor.vue</code>)</strong>: draggable, rotatable,
-and proportionally scalable cone-angle protractor with adjustable <code>α</code> slider,
-speed ratio, and active transport-mode speed tooltip.</li>
-<li><strong>Time-Space Scale &amp; Arcs Legend (<code>src/ui/TimeSpaceScale.vue</code>, <code>src/ui/ArcsLegend.vue</code>)</strong>:
-draggable, rotatable, and resizable (<code>⤡</code>) zoom-reactive time-space scale bar graduated in hours/minutes
-from <code>SMax</code>, and draggable semi-transparent active-arcs legend (both toggleable).</li>
-<li><strong>Cones, Saddles &amp; Arcs</strong>: selectable <code>coneShapeMode</code> (<code>Road-only</code>, <code>Saddles from fast terrestrial modes</code> with 4 <code>Saddle Profile</code> modes, saddle texture/color/width, angular city-node transitions, cone-intersection clamping, and <code>coneFacetCount</code> transverse resolution, or <code>Cone slope by fastest terrestrial mode</code> with engulfed-cone gap filling), continuous <code>tPays</code> border interpolation + 3-cone <code>cone-seam-stitch</code>, <code>SMax</code>/<code>SRoad</code>/<code>SpeedRatio: x ...</code> summary, per-mode <code>Smooth</code>/<code>Broken</code>/<code>Ignore</code> (excluding ignored modes from <code>SMax</code> and model), <code>curvePointsPerCurve</code> (<code>6..64</code>), <code>arcThickness</code> (<code>1..50</code>, <code>100 m</code> radius step + endpoint spheres matching tube facets), <code>cameraMode</code> (<code>Orthographic</code> default vs <code>Perspective</code>), and <code>countries</code> deselected by default.</li>
-<li><strong>Validation, Analysis &amp; Export</strong>: lenient CSV loading records annulled/repaired rows
-as warnings exportable as <code>&lt;dataset&gt;-validation-report.txt</code>, alongside
-<code>YearBadge</code> + <code>Play / Pause</code> temporal animation, <code>CrossSection2D</code> (visual 2-city vertical profile),
-<code>Pipeline / DAG</code> interactive left-to-right graph visualization &amp; click-to-switch variant groups (<code>src/ui/PipelineDagTab.vue</code>),
-<code>coneOpacity</code> with saddle occlusion masking (<code>a_saddleMask</code>),
-<code>1x</code>/<code>2x</code>/<code>4x</code> PNG publication export (<code>CC-BY — Software: F. Abdou | Data: A. L'Hostis</code>),
-<code>.json</code> article presets, and <code>.glb</code> / <code>.zip</code> (OBJ) 3D scene export.</li>
-</ul>
-<h2 id="project-context" class="tsd-anchor-link">Project context<a href="#project-context" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
-<p>The <strong>shriveling world</strong> project aims at producing images of <em>geographical
-time-space</em>, using the third dimension. The word <em>shriveling</em> was introduced by
-Waldo Tobler in his analysis of Mathis-L'Hostis time-space relief images.</p>
-<p>For citation please refer to L'Hostis, A.; Abdou, F. <em>What is the Shape of
-Geographical Time-Space? A Three Dimensional Model made of Curves and Cones</em>.
-Int. J. Geo-Inf. 2021, 10(5), 340.</p>
-</div></div>
-<div class="col-sidebar">
-<div class="page-menu">
-<div class="tsd-navigation settings">
-<details class="tsd-accordion"><summary class="tsd-accordion-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="assets/icons.svg#icon-chevronDown"></use></svg>
-<h3>Settings</h3></summary>
-<div class="tsd-accordion-details">
-<div class="tsd-filter-visibility"><span class="settings-label">Member Visibility</span>
-<ul id="tsd-filter-options">
-<li class="tsd-filter-item"><label class="tsd-filter-input"><input type="checkbox" id="tsd-filter-protected" name="protected"/><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect class="tsd-checkbox-background" width="30" height="30" x="1" y="1" rx="6" fill="none"></rect><path class="tsd-checkbox-checkmark" d="M8.35422 16.8214L13.2143 21.75L24.6458 10.25" stroke="none" stroke-width="3.5" stroke-linejoin="round" fill="none"></path></svg><span>Protected</span></label></li>
-<li class="tsd-filter-item"><label class="tsd-filter-input"><input type="checkbox" id="tsd-filter-inherited" name="inherited" checked/><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect class="tsd-checkbox-background" width="30" height="30" x="1" y="1" rx="6" fill="none"></rect><path class="tsd-checkbox-checkmark" d="M8.35422 16.8214L13.2143 21.75L24.6458 10.25" stroke="none" stroke-width="3.5" stroke-linejoin="round" fill="none"></path></svg><span>Inherited</span></label></li>
-<li class="tsd-filter-item"><label class="tsd-filter-input"><input type="checkbox" id="tsd-filter-external" name="external"/><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect class="tsd-checkbox-background" width="30" height="30" x="1" y="1" rx="6" fill="none"></rect><path class="tsd-checkbox-checkmark" d="M8.35422 16.8214L13.2143 21.75L24.6458 10.25" stroke="none" stroke-width="3.5" stroke-linejoin="round" fill="none"></path></svg><span>External</span></label></li></ul></div>
-<div class="tsd-theme-toggle"><label class="settings-label" for="tsd-theme">Theme</label><select id="tsd-theme"><option value="os">OS</option><option value="light">Light</option><option value="dark">Dark</option></select></div></div></details></div>
-<details open class="tsd-accordion tsd-page-navigation"><summary class="tsd-accordion-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="assets/icons.svg#icon-chevronDown"></use></svg>
-<h3>On This Page</h3></summary>
-<div class="tsd-accordion-details"><a href="#shriveling-world"><span>Shriveling <wbr/>World</span></a>
-<ul>
-<li><a href="#current-status"><span>Current status</span></a></li>
-<li><a href="#canonical-documentation"><span>Canonical documentation</span></a></li>
-<li><a href="#development"><span>Development</span></a></li>
-<li>
-<ul>
-<li><a href="#github-pages-and-datasets"><span>Git<wbr/>Hub <wbr/>Pages and datasets</span></a></li>
-<li><a href="#interactive-features"><span>Interactive features</span></a></li></ul></li>
-<li><a href="#project-context"><span>Project context</span></a></li></ul></div></details></div>
-<div class="site-menu">
-<nav class="tsd-navigation"><a href="modules.html">Shriveling World API (TSDoc) - v0.1.0</a>
-<ul class="tsd-small-nested-navigation" id="tsd-nav-container">
-<li>Loading...</li></ul></nav></div></div></div><footer>
-<p class="tsd-generator">Generated using <a href="https://typedoc.org/" target="_blank">TypeDoc</a></p></footer>
-<div class="overlay"></div></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Shriveling World — Documentation Portal — Shriveling World Docs</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; background:#0b1120; color:#e2e8f0; margin:0; padding:2rem; line-height:1.55; }
+  main { max-width: 980px; margin: 0 auto; }
+  a { color:#38bdf8; text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  h1,h2,h3 { color:#f8fafc; }
+  code { background:#1e293b; padding:0.12rem 0.35rem; border-radius:4px; color:#7dd3fc; }
+  pre { background:#0f172a; border:1px solid #334155; padding:1rem; border-radius:8px; overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; margin:1rem 0; }
+  td { border:1px solid #334155; padding:0.4rem 0.6rem; font-size:0.88rem; }
+  .svg-box { margin:0.75rem 0; overflow-x:auto; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:0.8rem; }
+  .card { background:#0f172a; border:1px solid #334155; border-radius:8px; padding:0.85rem; }
+  .card h3 { margin:0 0 0.35rem; font-size:1rem; }
+  .nav { margin-bottom:1.25rem; font-size:0.9rem; }
+</style>
+</head>
+<body><main>
+<div class="nav"><a href="#">← Documentation Portal</a></div>
+<h1>Shriveling World — Project Documentation</h1>
+  <p>Unified documentation hub combining scientific specifications, user &amp; developer guides, illustrated generator cards, and TypeScript API reference.</p>
+  <div class="grid">
+    <div class="card">
+      <h3>TSDoc API Reference</h3>
+      <p><a href="tsdoc/index.html">Open TSDoc Reference →</a></p>
+    </div>
+    <div class="card">
+      <h3>Specifications &amp; Test Notebooks (<code>docs/gpgpu-first</code>)</h3>
+      <ul><li><a href="specs/README.html">README.md</a></li><li><a href="specs/automated-test-notebook.html">automated-test-notebook.md</a></li><li><a href="specs/detailed-specification.html">detailed-specification.md</a></li><li><a href="specs/general-specification.html">general-specification.md</a></li><li><a href="specs/generators-visual-guide.html">generators-visual-guide.md</a></li><li><a href="specs/manual-visual-test-notebook.html">manual-visual-test-notebook.md</a></li><li><a href="specs/work-breakdown.html">work-breakdown.md</a></li></ul>
+    </div>
+    <div class="card">
+      <h3>User &amp; Developer Guides (<code>markdown/</code>)</h3>
+      <ul><li><a href="guides/index.html">index.md</a></li><li><a href="guides/usrdoc/basic_usage_tutorial.html">usrdoc/basic_usage_tutorial.md</a></li><li><a href="guides/usrdoc/blender_tutorial.html">usrdoc/blender_tutorial.md</a></li><li><a href="guides/usrdoc/create_dataset.html">usrdoc/create_dataset.md</a></li><li><a href="guides/usrdoc/create_dataset_from_scratch.html">usrdoc/create_dataset_from_scratch.md</a></li><li><a href="guides/usrdoc/generate_graph.html">usrdoc/generate_graph.md</a></li><li><a href="guides/usrdoc/model_geometry.html">usrdoc/model_geometry.md</a></li><li><a href="guides/devdoc/README_DEVDOC.html">devdoc/README_DEVDOC.md</a></li><li><a href="guides/devdoc/dev_instructions.html">devdoc/dev_instructions.md</a></li></ul>
+    </div>
+  </div>
+  <h2>Compute Generators (33)</h2>
+  <div class="grid">
+    <div class="card"><a href="generators/border-raycast-tpays.html"><strong>border-raycast-tpays</strong></a></div><div class="card"><a href="generators/city-contour-index.html"><strong>city-contour-index</strong></a></div><div class="card"><a href="generators/cone-fast-subclip.html"><strong>cone-fast-subclip</strong></a></div><div class="card"><a href="generators/cone-flat-junction.html"><strong>cone-flat-junction</strong></a></div><div class="card"><a href="generators/cone-flat-junction-dual-ring.html"><strong>cone-flat-junction-dual-ring</strong></a></div><div class="card"><a href="generators/cone-geometry.html"><strong>cone-geometry</strong></a></div><div class="card"><a href="generators/cone-intersections-exhaustive.html"><strong>cone-intersections-exhaustive</strong></a></div><div class="card"><a href="generators/cone-intersections-o7.html"><strong>cone-intersections-o7</strong></a></div><div class="card"><a href="generators/cone-isochrones.html"><strong>cone-isochrones</strong></a></div><div class="card"><a href="generators/cone-length-knn-base.html"><strong>cone-length-knn-base</strong></a></div><div class="card"><a href="generators/cone-projection.html"><strong>cone-projection</strong></a></div><div class="card"><a href="generators/cone-seam-stitch.html"><strong>cone-seam-stitch</strong></a></div><div class="card"><a href="generators/cone-topology.html"><strong>cone-topology</strong></a></div><div class="card"><a href="generators/contour-nvectors.html"><strong>contour-nvectors</strong></a></div><div class="card"><a href="generators/country-extrusion.html"><strong>country-extrusion</strong></a></div><div class="card"><a href="generators/country-projection.html"><strong>country-projection</strong></a></div><div class="card"><a href="generators/country-tessellation.html"><strong>country-tessellation</strong></a></div><div class="card"><a href="generators/curve-base-controls.html"><strong>curve-base-controls</strong></a></div><div class="card"><a href="generators/curve-geometry.html"><strong>curve-geometry</strong></a></div><div class="card"><a href="generators/curve-height-precompute.html"><strong>curve-height-precompute</strong></a></div><div class="card"><a href="generators/curve-projection.html"><strong>curve-projection</strong></a></div><div class="card"><a href="generators/curve-topology.html"><strong>curve-topology</strong></a></div><div class="card"><a href="generators/edge-transport-atlas.html"><strong>edge-transport-atlas</strong></a></div><div class="card"><a href="generators/knn-topology-regroup.html"><strong>knn-topology-regroup</strong></a></div><div class="card"><a href="generators/query-index-runtime.html"><strong>query-index-runtime</strong></a></div><div class="card"><a href="generators/raw-cones.html"><strong>raw-cones</strong></a></div><div class="card"><a href="generators/speed-alpha-table.html"><strong>speed-alpha-table</strong></a></div><div class="card"><a href="generators/static-city-matrices.html"><strong>static-city-matrices</strong></a></div><div class="card"><a href="generators/temporal-differential.html"><strong>temporal-differential</strong></a></div><div class="card"><a href="generators/terrestrial-arcs.html"><strong>terrestrial-arcs</strong></a></div><div class="card"><a href="generators/terrestrial-corridor-surface.html"><strong>terrestrial-corridor-surface</strong></a></div><div class="card"><a href="generators/time-space-anamorphosis.html"><strong>time-space-anamorphosis</strong></a></div><div class="card"><a href="generators/time-space-anamorphosis-azimuthal.html"><strong>time-space-anamorphosis-azimuthal</strong></a></div>
+  </div>
+</main></body></html>

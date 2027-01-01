@@ -1,0 +1,701 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>detailed-specification.md — Shriveling World Docs</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; background:#0b1120; color:#e2e8f0; margin:0; padding:2rem; line-height:1.55; }
+  main { max-width: 980px; margin: 0 auto; }
+  a { color:#38bdf8; text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  h1,h2,h3 { color:#f8fafc; }
+  code { background:#1e293b; padding:0.12rem 0.35rem; border-radius:4px; color:#7dd3fc; }
+  pre { background:#0f172a; border:1px solid #334155; padding:1rem; border-radius:8px; overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; margin:1rem 0; }
+  td { border:1px solid #334155; padding:0.4rem 0.6rem; font-size:0.88rem; }
+  .svg-box { margin:0.75rem 0; overflow-x:auto; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:0.8rem; }
+  .card { background:#0f172a; border:1px solid #334155; border-radius:8px; padding:0.85rem; }
+  .card h3 { margin:0 0 0.35rem; font-size:1rem; }
+  .nav { margin-bottom:1.25rem; font-size:0.9rem; }
+</style>
+</head>
+<body><main>
+<div class="nav"><a href="../index.html">← Documentation Portal</a></div>
+<h1>Shriveling World — Detailed Specification (Numbered Requirements)</h1>
+<h2>1. Purpose and status</h2>
+<p>This document is the detailed normative specification for the GPGPU-first rebuild. It refines the general specification with numbered requirements, full generator contracts, diagrams, acceptance criteria, and traceability.</p>
+<p>This document is normative for implementation and tests. If a conflict exists, the general specification defines the model/scope intent and this document defines the detailed implementation contract; conflicts must be resolved by updating both documents coherently.</p>
+<h2>2. Conventions</h2>
+<li>Requirement IDs: <code>REQ-&lt;AREA&gt;-&lt;NNN&gt;</code>.</li>
+<li>Areas: <code>SYS</code> (system), <code>CORE</code> (core API/boundary), <code>DATA</code> (dataset/validation), <code>ORCH</code> (orchestrator/DAG), <code>GEN</code> (generator contracts), <code>GPU</code> (runtime/memory/profile), <code>UI</code> (interaction/display), <code>TEST</code> (TDD/benchmarks).</li>
+<li>Priority: <code>MUST</code>, <code>SHOULD</code>, <code>MAY</code>.</li>
+<li>Acceptance: each requirement has an acceptance criterion and mapped tests/lots in Section 9.</li>
+<li>Coordinates/units: ECEF meters/radians/m/s unless stated.</li>
+<h2>3. System and boundary requirements</h2>
+<table>
+<tr><td>ID</td><td>Priority</td><td>Requirement</td><td>Acceptance criterion</td></tr>
+<tr><td>REQ-SYS-001</td><td>MUST</td><td>The system shall deliver full historical functional parity (dataset load, globe 3D, countries/cities/curves/cones/labels, year/projection changes, search/select/inspect, WebGPU+WebGL2, Babylon+Three).</td><td>End-to-end scenarios in Section 8 pass on supported profiles.</td></tr>
+<tr><td>REQ-SYS-002</td><td>MUST</td><td>The reusable core shall have no dependency on Vue, DOM, Babylon.js, or Three.js.</td><td>Core modules compile/test without renderer/UI imports; API usable in Node tests.</td></tr>
+<tr><td>REQ-SYS-003</td><td>MUST</td><td>Scientific calculations shall exist only in core/compute/geometry modules and never be duplicated in UI or scene adapters.</td><td>Code review + contract tests show adapters consume published outputs only.</td></tr>
+<tr><td>REQ-SYS-004</td><td>MUST</td><td>The application shall target &lt; 100 ms from dirty input to coherent updated display when workload/profile permits; overruns shall be measured and reported.</td><td>Benchmark notebook records change-to-visible times.</td></tr>
+<tr><td>REQ-SYS-005</td><td>MUST</td><td>The project shall follow TDD: tests/spec updates precede or accompany implementation for each lot.</td><td>Lot checklist cannot be checked without tests and docs.</td></tr>
+</table>
+<h2>4. Core API requirements</h2>
+<table>
+<tr><td>ID</td><td>Priority</td><td>Requirement</td><td>Acceptance criterion</td></tr>
+<tr><td>REQ-CORE-001</td><td>MUST</td><td>Core shall expose <code>createOrchestrator({ sceneContext, profile, mode, generators?, textures?, logger? })</code> and <code>dispose()</code>, supporting multiple independent orchestrator instances on the same web page (each with its own dataset and Babylon.js or Three.js renderer). Creation resets 3D scene objects, creates lights, and prepares shared textures (countries, cones, curves).</td><td>Integration test creates/disposes multiple independent sessions on one page without leaks or cross-talk.</td></tr>
+<tr><td>REQ-CORE-002</td><td>MUST</td><td>Core shall expose separate dataset loading API: <code>loadDataset({ geojson, csvFiles })</code> (accepting URLs or in-memory buffers) and <code>replaceDataset(source)</code> without recreating the GPU context or recompiling shaders.</td><td>Load/replace tests pass; old data cleared per rules while GPU context/pipelines remain warm.</td></tr>
+<tr><td>REQ-CORE-003</td><td>MUST</td><td>Core shall expose state/parameter APIs: <code>getPublishedState()</code>, <code>updateModelParams()</code>, <code>updateSceneParams()</code>, <code>setActiveYear()</code>, <code>setProjection()</code>.</td><td>Unit/integration tests verify validation and published state updates.</td></tr>
+<tr><td>REQ-CORE-004</td><td>MUST</td><td>Core shall expose interaction/query APIs: <code>selectCity()</code>, <code>focusCity()</code>, <code>searchCities()</code>, <code>getCityInspection()</code>.</td><td>UI/E2E tests verify behavior without scientific recompute.</td></tr>
+<tr><td>REQ-CORE-005</td><td>MUST</td><td>Core shall expose event subscription API with typed events (<code>dataset</code>, <code>runtime</code>, <code>replay</code>, <code>selection</code>, <code>query</code>, <code>error</code>).</td><td>Tests capture ordered events and payload shapes.</td></tr>
+<tr><td>REQ-CORE-006</td><td>MUST</td><td>Public API shall expose stable IDs and read-only getters/facades over compact prepared/indexed data; no mutable internal buffers or GPU handles are exposed for external mutation. No global in-memory runtime snapshot is created.</td><td>Type/API tests prevent mutable buffer exposure.</td></tr>
+</table>
+<h2>5. Dataset and validation requirements</h2>
+<table>
+<tr><td>ID</td><td>Priority</td><td>Requirement</td><td>Acceptance criterion</td></tr>
+<tr><td>REQ-DATA-001</td><td>MUST</td><td>Loader shall parse and validate required CSVs (<code>cities.csv</code>: <code>cityCode</code>, <code>cityName</code>, <code>latitude</code>, <code>longitude</code>, optional <code>radius</code>; <code>transportModes.csv</code>: <code>name</code> with unique case-insensitive <code>road</code> terrestrial=1, <code>code</code>, <code>terrestrial</code>; <code>transportModeSpeeds.csv</code>: <code>year</code>, <code>transportModeCode</code>, <code>speedKPH</code>; <code>transportNetwork.csv</code>: <code>eYearBegin</code>, <code>eYearEnd</code> empty=open, <code>cityCodeOri</code>, <code>cityCodeDes</code>, <code>transportModeCode</code>) and optional GeoJSON/enrichment CSVs (only constraint: <code>cityCode</code> column).</td><td>Fixture tests cover valid/invalid inputs and optional <code>radius</code>/enrichment schemas.</td></tr>
+<tr><td>REQ-DATA-002</td><td>MUST</td><td>Every CSV shall be inspected; structural errors shall report file, line, column, value.</td><td>Error fixtures assert exact diagnostics.</td></tr>
+<tr><td>REQ-DATA-003</td><td>MUST</td><td>No silent structural coercion or row dropping shall occur.</td><td>Tests confirm invalid structural rows fail validation.</td></tr>
+<tr><td>REQ-DATA-004</td><td>MUST</td><td>Ambiguous CSV dialect detection shall block load and require explicit configuration.</td><td>Ambiguous fixture prompts explicit config/error state.</td></tr>
+<tr><td>REQ-DATA-005</td><td>MUST</td><td><code>cityCode</code> shall be unique integer; references from network/enrichment shall resolve to known cities.</td><td>Duplicate/missing reference tests fail with diagnostics.</td></tr>
+<tr><td>REQ-DATA-006</td><td>MUST</td><td>Prepared data shall be deterministic: cities sorted by <code>cityCode</code>, radians/m/s normalized, dense indices assigned.</td><td>Same input produces byte-equivalent prepared outputs.</td></tr>
+<tr><td>REQ-DATA-007</td><td>MUST</td><td>Yearly speed series equation shall follow historical rule (linear interpolation, first-value hold before first point, linear extrapolation from last two points, constant for single point).</td><td>Unit tests match reference cases.</td></tr>
+<tr><td>REQ-DATA-008</td><td>MUST</td><td>Dataset loading shall keep previous published scene until structural validation succeeds; then clear old scene/resources before preparing new one.</td><td>Integration test verifies no mixed primitives and state transitions.</td></tr>
+<tr><td>REQ-DATA-009</td><td>MUST</td><td>Structural validation failure shall keep previous dataset/scene; post-validation preparation failure shall leave no partial new scene and publish explicit error.</td><td>Failure-path tests pass.</td></tr>
+<tr><td>REQ-DATA-010</td><td>MUST</td><td>Dataset loading shall not be cancellable.</td><td>API test rejects cancel; state machine has no cancel transition.</td></tr>
+<tr><td>REQ-DATA-011</td><td>MUST</td><td>Raw CSV text shall be released after successful preparation unless debug retention is explicitly enabled.</td><td>Memory/test hook confirms release.</td></tr>
+</table>
+<h2>6. Orchestrator and replay requirements</h2>
+<table>
+<tr><td>ID</td><td>Priority</td><td>Requirement</td><td>Acceptance criterion</td></tr>
+<tr><td>REQ-ORCH-001</td><td>MUST</td><td>The orchestrator shall be created for one active compute profile (<code>webgpu</code> or <code>webgl2</code>); profile change requires a new orchestrator.</td><td>Integration test enforces recreate-on-profile-change.</td></tr>
+<tr><td>REQ-ORCH-002</td><td>MUST</td><td>Orchestrator shall load/validate manifests, perform bidirectional producer-output vs consumer-input format/storage cross-checks, build dependency DAG, and reject invalid graphs.</td><td>DAG validation tests catch cycles, missing inputs, and producer/consumer format/storage mismatches.</td></tr>
+<tr><td>REQ-ORCH-003</td><td>MUST</td><td>Inputs/outputs shall be named resources with declared scope/lifetime/location; generators exchange data via orchestrator-managed handles/references.</td><td>Contract tests verify resource resolution/bindings.</td></tr>
+<tr><td>REQ-ORCH-004</td><td>MUST</td><td>A change shall mark dependent resources dirty; replay shall execute only the minimal dirty subgraph in topological order.</td><td>Replay tests assert minimal executed generator set.</td></tr>
+<tr><td>REQ-ORCH-005</td><td>MUST</td><td>Model/scene parameter changes shall coalesce for 10 frames; latest value wins.</td><td>Timing test coalesces rapid changes into one replay.</td></tr>
+<tr><td>REQ-ORCH-006</td><td>MUST</td><td>Query/filter/search shall run in a separate worker with 250 ms debounce; latest request wins.</td><td>Worker tests verify stale-result suppression.</td></tr>
+<tr><td>REQ-ORCH-007</td><td>MUST</td><td>Replay outputs shall be published atomically after successful completion; no partial published state.</td><td>Failure-in-middle test keeps previous published outputs.</td></tr>
+<tr><td>REQ-ORCH-008</td><td>MUST</td><td>No heavy memory snapshot copy shall be used for UI consistency; published references/handles are switched atomically.</td><td>Design review + memory tests show no full-state duplication.</td></tr>
+<tr><td>REQ-ORCH-009</td><td>MUST</td><td>Selection/focus/hover/visibility/camera changes shall not trigger scientific replay.</td><td>Interaction tests assert zero generator replay.</td></tr>
+<tr><td>REQ-ORCH-010</td><td>MUST</td><td>On <code>ShrivelingCore</code>/session creation, the core shall discover every generator folder under the compute generator root, read its <code>manifest.json</code>, validate it, and build the dependency DAG before any replay.</td><td>Discovery tests load <code>manifest.json</code> from fixture folders; missing/invalid manifests or cycles fail creation with <code>MANIFEST_INVALID</code> and no partial session.</td></tr>
+<tr><td>REQ-ORCH-011</td><td>MUST</td><td>After DAG validation, the core shall instantiate generators and call <code>init(context)</code> in deterministic DAG topological order (lexicographic ID tie-break) before any <code>run()</code>; an <code>init</code> failure shall dispose already-initialized generators in reverse order and fail creation.</td><td>Init-order test records <code>init</code> calls matching DAG order; failure test records reverse <code>dispose</code> calls and no session.</td></tr>
+<tr><td>REQ-ORCH-012</td><td>MUST</td><td>Execution modes shall enforce graph/runtime rules: <code>production</code> loads all <code>generators/</code> and verifies full source-to-sink coverage (all dataset inputs consumed, country/cone/curve vertices+indices+UVs produced); <code>test</code>/<code>debug</code> accept an explicit generator list (folder or relative URL), verify no isolated generator when &gt; 2, return processing time excluding readback, and <code>debug</code> emits step-by-step logs via <code>logger</code> (default <code>console.log</code>).</td><td>Mode tests verify source-to-sink check, relative-URL loading, isolated-generator rejection, readback-excluded timing, and debug logging.</td></tr>
+<tr><td>REQ-ORCH-013</td><td>MUST</td><td>When multiple generators produce the same resource, manifests shall declare a radio-style <code>variantGroup</code> (<code>group</code>, <code>discriminant</code>, <code>label</code>, <code>default?</code>). Orchestrator shall expose <code>getVariantGroups()</code> and <code>selectVariant(group, generatorId)</code> with one active generator per group at all times; non-selected generators are skipped on replay unless they produce a secondary output required by an active dirty consumer (without overwriting the discriminated resource).</td><td>Contract/DAG/replay tests verify variant discovery, <code>selectVariant</code> switching, secondary-output replay, and <code>MANIFEST_INVALID</code> on ungrouped duplicates or mismatched contracts.</td></tr>
+</table>
+<h2>7. GPU/runtime/memory requirements</h2>
+<table>
+<tr><td>ID</td><td>Priority</td><td>Requirement</td><td>Acceptance criterion</td></tr>
+<tr><td>REQ-GPU-001</td><td>MUST</td><td>Runtime shall support <code>webgpu</code> and <code>webgl2</code> profiles with same manifest contracts.</td><td>Both profiles pass parity/contract tests.</td></tr>
+<tr><td>REQ-GPU-002</td><td>MUST</td><td>Production mode shall not read back GPU results for rendering data.</td><td>Instrumentation/assertions confirm no production readback path.</td></tr>
+<tr><td>REQ-GPU-003</td><td>MUST</td><td>Test/debug modes may read back data for parity/diagnostics/benchmarks.</td><td>Test mode exposes readback hooks.</td></tr>
+<tr><td>REQ-GPU-004</td><td>MUST</td><td>Zero-copy GPU-to-renderer sharing shall be tested per renderer/profile; if unsupported, a documented fallback is allowed without changing contracts.</td><td>Capability matrix + fallback tests.</td></tr>
+<tr><td>REQ-GPU-005</td><td>MUST</td><td>Runtime shall keep dataset invariants and current annual payload; it shall not require retaining all years' payloads.</td><td>Memory budget tests/benchmarks.</td></tr>
+<tr><td>REQ-GPU-006</td><td>MUST</td><td>Dataset-specific resources shall be released on replacement/dispose; ephemeral resources released after consumer completion.</td><td>Lifecycle tests show resource release.</td></tr>
+<tr><td>REQ-GPU-007</td><td>MUST</td><td>Resource location (CPU/GPU/shared) and ownership shall be explicit and enforced.</td><td>Manifest/runtime validation tests.</td></tr>
+<tr><td>REQ-GPU-008</td><td>MUST</td><td>A <code>gpuFramework</code> service shall exist per active orchestrator profile and shall own GPU context/device lifecycle, capability checks, shader/program/pipeline compilation and cache, resource allocation/binding helpers (returning a launch handle from binding manifests), and dispatch/submit for GPU generators.</td><td>Unit/integration tests verify creation, cache reuse, dispatch, and dispose per profile.</td></tr>
+<tr><td>REQ-GPU-009</td><td>MUST</td><td><code>gpuFramework</code> shall expose timing/metrics (excluding readback time in <code>test</code> mode) and readback only in <code>test</code>/<code>debug</code> modes; it shall not expose production render-data readback.</td><td>Mode tests assert readback/timing hooks are gated and readback time is excluded from compute timing.</td></tr>
+<tr><td>REQ-GPU-010</td><td>MUST</td><td><code>gpuFramework</code> shall be created by the orchestrator/session for the selected profile and destroyed on dispose or profile change (new orchestrator).</td><td>Profile-change test creates a new service/orchestrator and releases previous GPU resources.</td></tr>
+<tr><td>REQ-GPU-011</td><td>MUST</td><td>During subgraph replay, <code>executeReplaySubgraph</code> and <code>gpuFramework</code> shall partition dirty nodes into contiguous GPU islands (<code>planGpuIslands</code>), batch WebGPU passes into a shared <code>GPUCommandEncoder</code> (<code>beginGpuIsland</code>/<code>endGpuIsland</code>), keep <code>gpu -&gt; gpu</code> internal outputs GPU-resident (<code>setGpuResource</code>/<code>getGpuResource</code>), and trigger CPU readback only at <code>gpu -&gt; cpu</code> boundaries or published CPU/export sinks.</td><td>Unit/integration tests verify island partitioning, single command encoder per island, GPU-resident hand-off, and boundary-only readback.</td></tr>
+</table>
+<h2>8. UI/visualization requirements</h2>
+<table>
+<tr><td>ID</td><td>Priority</td><td>Requirement</td><td>Acceptance criterion</td></tr>
+<tr><td>REQ-UI-001</td><td>MUST</td><td>UI shall provide explicit dataset/profile selection and explicit load action.</td><td>E2E test confirms no autoload and profile choice.</td></tr>
+<tr><td>REQ-UI-002</td><td>MUST</td><td>UI shall show loading phases and grouped diagnostics with file/line/column/value for structural errors, plus lenient-mode annulled/repaired warnings exportable as <code>.txt</code> (<code>formatValidationReportTxt</code>).</td><td>E2E fixtures + <code>.txt</code> report unit test.</td></tr>
+<tr><td>REQ-UI-003</td><td>MUST</td><td>UI shall display globe 3D (right-handed in both Babylon.js and Three.js) with countries/cities/curves/cones/labels in the historical palette (<code>0xffffff</code> background, <code>#ebdede</code> cones/countries, <code>#1000ff</code> curves, <code>#ef4444</code> cities), per-mode <code>modeColors</code>, directional+ambient lighting relief (<code>lightAmbient</code>, <code>lightIntensity</code>, <code>lightAzimuthDeg</code>), and geometry-barycenter orbit with optional <code>autoFitScreen</code> on projection changes.</td><td>Visual/manual + E2E assertions.</td></tr>
+<tr><td>REQ-UI-004</td><td>MUST</td><td>UI shall provide top year bar (bounded to <code>[firstYear, lastYear]</code>, <code>min = firstYear</code> not 0, with Play/Pause temporal animation at <code>1x</code>/<code>2x</code>/<code>5x</code> years/s), right transparent vertical projection bar, left hover-expanding tab drawer (<code>Cones &amp; Borders</code> with <code>useConeTexture</code>, <code>coneColor</code>, <code>useSaddleTexture</code>, <code>saddleColor</code>, <code>saddleWidthKm</code>, <code>kSelectedNeighbor</code> default 36, <code>coneFacetCount</code> 12..360 default 180, <code>coneRestrictionMode</code> default <code>countries-and-cones</code>, <code>coneShapeMode</code> <code>road-only</code>/<code>deformed</code> (<code>Saddles from fast terrestrial modes</code>)/<code>fastest-terrestrial</code>, <code>countryExtrusion</code> 0..90% R, and <code>Navigation &amp; Light</code> controls; <code>Layers &amp; Arcs</code> with <code>SMax</code>/<code>SRoad</code>/<code>SpeedRatio: x ...</code>, <code>curvePointsPerCurve</code> 6..64 default 24, per-mode <code>modeCurveShapes</code> <code>smooth</code>/<code>broken</code>/<code>ignore</code>, <code>showTerrestrialArcs</code>, <code>arcThickness</code> 1..50 default 1 at 100 m radius step with endpoint spheres matching cylinder facets, <code>cameraMode</code> <code>orthographic</code> default vs <code>perspective</code>, <code>visibility.countries</code> default <code>false</code>), <code>YearBadge</code> (draggable/resizable semi-transparent year overlay), <code>AngleProtractor</code>, resizable <code>TimeSpaceScale</code>, and draggable <code>ArcsLegend</code> tools.</td><td>Control tests validate bounds and effects.</td></tr>
+<tr><td>REQ-UI-005</td><td>MUST</td><td>Hover shall show compact city info without camera move; click shall select and open inspection; camera focus shall be explicit.</td><td>E2E interaction tests.</td></tr>
+<tr><td>REQ-UI-006</td><td>MUST</td><td>Selection shall persist across year/projection/view changes and inspection values shall refresh for current year.</td><td>E2E state tests.</td></tr>
+<tr><td>REQ-UI-007</td><td>MUST</td><td>Query/search shall support text and typed filters, run asynchronously, and never publish stale results.</td><td>Worker/UI tests.</td></tr>
+</table>
+<h2>9. Generator manifest schema (detailed)</h2>
+<h3>9.1 Generator lifecycle contract</h3>
+<li>Each generator exposes <code>init(context)</code>, <code>run()</code>, and <code>dispose()</code>.</li>
+<li><code>init(context)</code> receives the orchestrator-provided context (manifest, resolved resource bindings/handles, active-profile runtime services such as <code>gpuFramework</code> for GPU generators, <code>mode</code>, and <code>logger</code> in <code>debug</code> mode) and prepares generator-local state. <code>init(context)</code> never computes or publishes outputs.</li>
+<li><code>run()</code> takes no parameters and executes using the prepared local state plus manifest-declared bound resources.</li>
+<li><code>dispose()</code> takes no parameters and releases generator-local resources.</li>
+<li>On <code>ShrivelingCore</code>/session creation, generator folder manifests are discovered and validated, the DAG is built, and <code>init(context)</code> is called for every generator in deterministic DAG topological order (lexicographic ID tie-break) before any <code>run()</code>. A failed <code>init(context)</code> disposes already-initialized generators in reverse order and fails creation.</li>
+<li><code>dispose()</code> runs in reverse initialization order on session disposal.</li>
+<li>The orchestrator decides when to call <code>run()</code> based on DAG dirty state and coalescing rules.</li>
+<h3>9.2 gpuFramework service (profile runtime)</h3>
+<p><code>gpuFramework</code> is the shared GPU runtime service for one orchestrator instance/profile. It is not a generator.</p>
+<p>Responsibilities:</p>
+<li>own GPU backend context/device/queue (WebGPU) or GL/WebGL2 context + extensions/capabilities (WebGL2);</li>
+<li>validate capabilities/limits required by manifests (buffer sizes, storage/texture limits, timestamp support, float texture/renderability);</li>
+<li>compile and cache shaders/programs/pipelines (returning a launch function/handle from binding manifests; <code>BindGroup</code>s / VAOs and uniform buffers are pre-allocated at <code>init()</code>/<code>loadDataset()</code> so <code>run()</code> performs zero allocations during animations);</li>
+<li>allocate and manage GPU resources declared by manifests (buffers/textures, staging buffers for test/debug readback, with contiguous <code>city-major</code> ray indexing <code>ray = cityIndex * N + azimuthIndex</code> for coalesced 64-thread workgroup access);</li>
+<li>provide upload/download helpers only for allowed modes (upload/init and test/debug readback);</li>
+<li>bind resources and dispatch generator work (compute pass / transform feedback / render-to-texture pass as selected by implementation);</li>
+<li>provide synchronization/barrier/submit helpers and per-pass timing/metrics hooks (excluding readback time in <code>test</code> mode);</li>
+<li>release all GPU resources on orchestrator dispose or profile replacement.</li>
+<p>Contract rules:</p>
+<li>one <code>gpuFramework</code> instance per active profile/orchestrator;</li>
+<li>generators do not create global GPU contexts; they use the injected <code>gpuFramework</code> service;</li>
+<li>profile-specific implementation is allowed, but exposed service contract is stable.</li>
+<h3>9.3 Manifest schema</h3>
+<table>
+<tr><td>Field</td><td>Type</td><td>Required</td><td>Description</td></tr>
+<tr><td><code>id</code></td><td>string</td><td>yes</td><td>Stable generator ID (kebab-case).</td></tr>
+<tr><td><code>version</code></td><td>semver/string</td><td>yes</td><td>Manifest version.</td></tr>
+<tr><td><code>kind</code></td><td>enum</td><td>yes</td><td><code>cpu</code>, <code>gpu</code>, <code>hybrid</code>.</td></tr>
+<tr><td><code>ownerModule</code></td><td>string</td><td>yes</td><td>Path to the generator folder entry point (<code>src/compute/generators/&lt;id&gt;/index.ts</code>).</td></tr>
+<tr><td><code>inputs</code></td><td>ResourceRef[]</td><td>yes</td><td>Declared input resources.</td></tr>
+<tr><td><code>outputs</code></td><td>ResourceRef[]</td><td>yes</td><td>Declared output resources.</td></tr>
+<tr><td><code>dependencies</code></td><td>string[]</td><td>yes</td><td>Generator IDs / resource dependencies for DAG edges.</td></tr>
+<tr><td><code>bindings</code></td><td>Binding[]</td><td>yes</td><td>Logical binding names, access (<code>read</code>/<code>write</code>/readwrite<code>), layout/format, location (</code>cpu<code>,</code>gpu<code>,</code>shared`).</td></tr>
+<tr><td><code>scopes</code></td><td>enum[]</td><td>yes</td><td>Produced/consumed scopes (<code>dataset</code>,<code>topology</code>,<code>on-demand</code>,<code>ephemeral</code>).</td></tr>
+<tr><td><code>sizePolicy</code></td><td>object</td><td>yes</td><td><code>fixedMax</code>/<code>dynamic</code>/<code>derived</code>, allocator owner, max bounds.</td></tr>
+<tr><td><code>numeric</code></td><td>object</td><td>yes</td><td>Units, precision, tolerance class, deterministic tie-break rules.</td></tr>
+<tr><td><code>triggers</code></td><td>string[]</td><td>yes</td><td>Input/state changes that dirty outputs.</td></tr>
+<tr><td><code>validation</code></td><td>Rule[]</td><td>yes</td><td>Shape/count/range/index/NaN/infinity checks.</td></tr>
+<tr><td><code>variantGroup</code></td><td>object</td><td>no</td><td>Radio-group discriminant <code>{ group, discriminant, label, default? }</code> when multiple generators produce the same resource.</td></tr>
+<tr><td><code>debug</code></td><td>object</td><td>no</td><td>Readback enablement, timing labels, metrics.</td></tr>
+</table>
+<p>The manifest is stored as <code>manifest.json</code> in the generator folder. The loader parses <code>manifest.json</code> and validates it with the Valibot <code>generatorManifestSchema</code>. Missing, parse, or schema errors report folder, file, and field and fail creation with <code>MANIFEST_INVALID</code>.</p>
+<h3>9.4 ResourceRef schema</h3>
+<table>
+<tr><td>Field</td><td>Type</td><td>Required</td><td>Description</td></tr>
+<tr><td><code>name</code></td><td>string</td><td>yes</td><td>Logical resource name.</td></tr>
+<tr><td><code>type</code></td><td>string</td><td>yes</td><td>Typed array/struct/buffer/texture/schema ID.</td></tr>
+<tr><td><code>scope</code></td><td>enum</td><td>yes</td><td><code>dataset</code>/<code>topology</code>/<code>on-demand</code>/<code>ephemeral</code>.</td></tr>
+<tr><td><code>lifetime</code></td><td>enum</td><td>yes</td><td><code>persistent</code>/<code>annual</code>/<code>transient</code>.</td></tr>
+<tr><td><code>location</code></td><td>enum</td><td>yes</td><td><code>cpu</code>/<code>gpu</code>/<code>shared</code>.</td></tr>
+<tr><td><code>optional</code></td><td>boolean</td><td>yes</td><td>Optional input/output flag.</td></tr>
+<tr><td><code>publish</code></td><td>boolean</td><td>yes</td><td>Whether output may be published to adapters/UI.</td></tr>
+</table>
+<h3>9.5 Generator package layout and discovery (normative)</h3>
+<p>Each generator is a folder <code>src/compute/generators/&lt;generator-id&gt;/</code> with one manifest file, a uniform entry point, and its shaders:</p>
+<pre><code>
+src/compute/generators/&lt;generator-id&gt;/
+  manifest.json          # generator capability manifest (JSON)
+  index.ts               # uniform entry point: exports manifest + createGenerator()
+  generator.ts           # optional shared/CPU implementation
+  shaders/
+    webgpu.wgsl          # WebGPU compute shader (kind gpu/hybrid)
+    webgl2.vert          # WebGL2 transform-feedback vertex shader (when needed)
+    webgl2.frag          # WebGL2 render-to-texture fragment shader (when needed)
+  README.md              # optional notes
+</code></pre>
+<p>Discovery and init rules:</p>
+<li>The loader scans generator folders in deterministic order (lexicographic folder/generator ID) and reads <code>manifest.json</code> from each folder; missing <code>manifest.json</code> is <code>MANIFEST_INVALID</code>.</li>
+<li>Each manifest is validated with <code>generatorManifestSchema</code>; the resulting manifests are assembled into the DAG. Folder, file, and field are reported on errors.</li>
+<li>The folder entry point <code>index.ts</code> exports the manifest and a factory producing a <code>Generator</code> (<code>init</code>/<code>run</code>/<code>dispose</code>). Undeclared inputs, outputs, or bindings are rejected by contract tests/runtime validation.</li>
+<li>After DAG validation, the core instantiates every generator and calls <code>init(context)</code> in DAG topological order (lexicographic tie-break for independent generators) before any <code>run()</code>. <code>init</code> prepares shared context and must not emit outputs.</li>
+<li>If an <code>init</code> fails, already-initialized generators are disposed in reverse order and no session is created.</li>
+<li>GPU/hybrid generator shaders live in the generator folder and are compiled through the injected <code>gpuFramework</code> service; ready shaders are never inlined in renderer adapters.</li>
+<h2>10. Generator contracts (full)</h2>
+<p>The following contracts are normative. All generators must provide implementations for active runtime profile paths required by project (<code>webgpu</code> and <code>webgl2</code>) and CPU/TS oracle where relevant. Algorithm may differ by profile; contract/tolerances must not.</p>
+<table>
+<tr><td>ID</td><td>Generator</td><td>Inputs (name:type/scope)</td><td>Outputs (name:type/scope)</td><td>Main formula/contract</td><td>Dirty triggers</td><td>Validation/tolerance</td></tr>
+<tr><td>REQ-GEN-001</td><td><code>csv-analysis</code></td><td><code>csvFiles:text/dataset</code></td><td><code>csvDiagnostics:struct/dataset</code>, <code>csvTables:table[]/dataset</code></td><td>Parse all CSV rows; detect dialect/headers/types; no silent row drop.</td><td>dataset source change</td><td>exact line/column diagnostics; no missing-file false pass</td></tr>
+<tr><td>REQ-GEN-002</td><td><code>dataset-normalization</code></td><td><code>csvTables</code>, <code>geojson?</code></td><td><code>preparedData:struct/dataset</code>, <code>cityIndexTable:uint32/dataset</code>, <code>modeTable:struct/dataset</code>, <code>networkEdges:struct/dataset</code></td><td>Sort cities by <code>cityCode</code>; deg-&gt;rad; kph-&gt;m/s; dense indices; <code>eYearEnd</code> default to dataset last year.</td><td>dataset source change</td><td>deterministic output; unique <code>cityCode</code>; valid refs only</td></tr>
+<tr><td>REQ-GEN-003</td><td><code>enrichment-index</code></td><td><code>preparedData</code>, <code>enrichmentTables</code></td><td><code>enrichmentIndex:struct/dataset</code></td><td>Strict join by <code>cityCode</code>; preserve rows per table contract; no overwrite.</td><td>dataset source change</td><td>unknown/duplicate diagnostics per rules</td></tr>
+<tr><td>REQ-GEN-004</td><td><code>contour-nvectors</code></td><td><code>geojsonContours</code>, <code>maxSegmentRad:float/dataset</code></td><td><code>contourPoints:vec4[]/dataset</code>, <code>contourMeta:struct/dataset</code></td><td>Open rings, optionally simplify redundant micro-segments within angular tolerance, densify by <code>maxSegmentRad</code>, convert lon/lat to ECEF unit n-vectors.</td><td>dataset/contour params</td><td>closed-ring rejection; finite vectors</td></tr>
+<tr><td>REQ-GEN-005</td><td><code>city-contour-index</code></td><td><code>cityLonLat</code>, <code>contourPoints</code></td><td><code>cityContourIndex:int32[]/dataset</code></td><td>Point-in-ring test; first containing contour index else -1.</td><td>dataset/contours</td><td>index in range or -1</td></tr>
+<tr><td>REQ-GEN-006</td><td><code>country-tessellation</code></td><td><code>contourPoints</code>, <code>contourMeta</code>, <code>spacing</code></td><td><code>countryMeshTopology:struct/topology</code></td><td>Densify interior (fibonacci/lattice as detailed), triangulate (Delaunator), filter outside triangles.</td><td>contours/spacing/topology params</td><td>valid triangles; no NaN; deterministic</td></tr>
+<tr><td>REQ-GEN-007</td><td><code>static-city-matrices</code></td><td><code>cityLonLat</code>, <code>earthRadius</code></td><td><code>cityNedToEcef:mat4[]/dataset</code></td><td>Build N,E,D,summit columns per formulas (Section 4.1 general spec).</td><td>dataset/earth radius</td><td>orthonormal basis tolerance; matrix finite</td></tr>
+<tr><td>REQ-GEN-008</td><td><code>cone-length-knn-base</code></td><td><code>cityNedToEcef</code>, <code>maxSectors=36</code>, <code>neighborLimit</code></td><td><code>coneLengthMeters:float/dataset</code>, <code>knnBasePool:struct/dataset</code></td><td>Exhaustive pair scan; <code>theta=acos(clamp(dot))</code>; azimuth by local NED; sector best-K by <code>(distance,azimuthBits,cityIndex)</code>; spiral selection.</td><td>dataset</td><td>exact tie-break ordering; no dense pairwise required</td></tr>
+<tr><td>REQ-GEN-009</td><td><code>knn-topology-regroup</code></td><td><code>knnBasePool</code>, <code>coneSectorCount</code></td><td><code>knnSelectedBySector:struct/topology</code></td><td>Regroup 36-sector pool to factor-of-36 sector count; preserve spiral/depth ordering.</td><td><code>coneSectorCount</code></td><td>sector count in allowed factors; deterministic</td></tr>
+<tr><td>REQ-GEN-010</td><td><code>speed-alpha-table</code></td><td><code>modeTable</code>, <code>speedSeries</code>, <code>yearSpan</code></td><td><code>annualGlobals:struct/dataset</code>, <code>modeSpeedMps:float[]/dataset</code>, <code>modeAlpha:float[]/dataset</code></td><td>Yearly equation; <code>Vmax</code>; <code>alpha=atan(sqrt((Vmax/V)^2-1))</code>; inactive sentinel negative.</td><td>dataset</td><td>alpha finite or sentinel; road clamp rules</td></tr>
+<tr><td>REQ-GEN-011</td><td><code>edge-transport-atlas</code></td><td><code>networkEdges</code>, <code>modeTable</code>, <code>cityNedToEcef</code></td><td><code>edgeAtlasStatic:struct/dataset</code>, <code>edgeRangesByCity:struct/dataset</code></td><td>Build compact terrestrial/aerial edge atlas with year bounds, mode, azimuth/theta precomputed where contract allows.</td><td>dataset</td><td>valid edge refs; year bounds normalized</td></tr>
+<tr><td>REQ-GEN-012</td><td><code>border-raycast-tpays</code></td><td><code>cityNedToEcef</code>, <code>contourPoints</code>, <code>contourMeta</code></td><td><code>tPaysRadians:float[C*360]/dataset</code></td><td>Computed once at <code>N=360</code> (1° steps, <code>dataset</code> scope): intersect great-circle plane with contour edges; keep nearest valid forward side; <code>+inf</code> when none. Subsampled by <code>360/N</code>.</td><td>dataset/contours</td><td>angle in <code>[0,pi]</code> or <code>+inf</code>; azimuth-side validity</td></tr>
+<tr><td>REQ-GEN-013</td><td><code>cone-topology</code></td><td><code>cityCount</code>, <code>azimuthSampleCount</code></td><td><code>coneIndexBuffer:uint32/topology</code>, <code>coneBaseUv:float2[]/topology</code></td><td>Build shared cone ring topology/index pattern.</td><td>azimuth sample count</td><td>index bounds valid</td></tr>
+<tr><td>REQ-GEN-014</td><td><code>raw-cones</code></td><td><code>cityNedToEcef</code>, <code>knnSelectedBySector</code>, <code>annualGlobals/modeAlpha</code>, <code>edgeAtlasStatic</code>, <code>coneLengthMeters</code>, <code>year</code>, <code>attenuation</code></td><td><code>rawConeRimEcef:vec4[]/on-demand</code>, <code>coneAlphaByRay:float[]/on-demand</code></td><td>Select active terrestrial alpha by azimuth with smoothstep directly from static <code>edgeAtlasStatic</code> + <code>modeAlpha</code> (<code>alpha &lt; 0</code> = inactive); compute rim via NED-&gt;ECEF.</td><td>year, k/sector selection, attenuation, dataset</td><td>finite coords; alpha &gt;= 0</td></tr>
+<tr><td>REQ-GEN-015</td><td><code>cone-intersections-exhaustive</code></td><td><code>rawConeRimEcef</code>, <code>knnSelectedBySector</code>, <code>kSelectedNeighbor</code></td><td><code>tConesMeters:float[]/on-demand</code></td><td>Reference exhaustive neighbor-face intersection test; keep nearest valid hit per ray.</td><td>raw cones, k, neighbor set</td><td>parity reference; deterministic tie-break</td></tr>
+<tr><td>REQ-GEN-016</td><td><code>cone-intersections-o7</code></td><td>same as REQ-GEN-015</td><td><code>tConesMeters:float[]/on-demand</code></td><td>Optimized 2D horizontal-disk (<code>r_2d &lt;= L</code>) <code>[tEnter, tExit]</code> azimuth-arc culling (<code>cross2d</code>-oriented) in neighbor local NED; guarantees exact parity even for irregular <code>alpha</code> (<code>0..89.8 deg</code>).</td><td>raw cones, k, neighbor set</td><td>must match exhaustive within tolerance; fallback allowed by config</td></tr>
+<tr><td>REQ-GEN-017</td><td><code>final-cone-geometry</code> (<code>cone-geometry</code> + <code>cone-projection</code>)</td><td><code>rawConeRimEcef</code>, <code>coneAlphaByRay</code>, <code>tConesMeters</code>, <code>tPaysRadians</code>, <code>restrictionMode</code>, <code>projectionParams</code></td><td><code>coneFinalEcef:vec4[]/on-demand</code>, <code>coneUvs:float2[]/on-demand</code>, <code>coneVertices:buffer/on-demand</code></td><td>Two-stage split: (1) <code>cone-geometry</code>: apply restriction (<code>VI=R*sin(tPays)/cos(tPays-alpha)</code>) -&gt; <code>coneFinalEcef</code> + <code>coneUvs</code>; (2) <code>cone-projection</code>: project <code>coneFinalEcef</code> -&gt; <code>coneVertices</code>.</td><td>year/restriction (<code>cone-geometry</code>), projection (<code>cone-projection</code>)</td><td>no NaN; projection change replays <code>cone-projection</code> only</td></tr>
+<tr><td>REQ-GEN-018</td><td><code>curve-base-controls</code></td><td><code>edgeAtlasStatic</code>, <code>cityNedToEcef</code></td><td><code>curveBaseControls:struct/dataset</code></td><td>Compute base Bezier controls (A,B,P0_hat,Q0_hat) from edge geometry.</td><td>dataset</td><td>finite controls; deterministic</td></tr>
+<tr><td>REQ-GEN-019</td><td><code>curve-height-precompute</code></td><td><code>edgeAtlasStatic</code>, <code>annualGlobals</code>, <code>modeSpeedMps</code>, <code>yearSpan</code></td><td><code>curveHeightByEdgeYear:float[E*Y]/dataset</code></td><td>Compute <code>speedRatio</code>, <code>L_target=theta*R*speedRatio</code>; solve <code>h</code> (<code>h&lt;0</code> if inactive, <code>0</code> if <code>sr&lt;=1</code>) via 5-point Gauss-Legendre + secant (<code>h0=0</code>, <code>h1=theta*R*max(1,sr-1)*0.5</code>, tol <code>10 m</code>, max <code>50</code> iters).</td><td>dataset/year tables</td><td><code>h==0</code> when <code>sr&lt;=1</code>; convergence within <code>10 m</code></td></tr>
+<tr><td>REQ-GEN-020</td><td><code>curve-topology</code></td><td><code>maxCurves</code>, <code>pointsPerCurve</code>, <code>radialSegments</code>, <code>curveRenderMode</code></td><td><code>curveIndexBuffer:uint32/topology</code>, <code>curveUv:float2[]/topology</code>, <code>bernsteinWeights:float[]/topology</code></td><td>Build curve topology (polyline with line width, 2-vertex ribbon, or extruded tube), UV layout, and precomputed cubic Bernstein basis weights per sample.</td><td>curve topology params</td><td>index bounds valid</td></tr>
+<tr><td>REQ-GEN-021</td><td><code>annual-curve-geometry</code> (<code>curve-geometry</code> + <code>curve-projection</code>)</td><td><code>curveBaseControls</code>, <code>curveHeightByEdgeYear</code>, <code>edgeAtlasStatic</code>, <code>curveTopology</code>, <code>year</code>, <code>projectionParams</code></td><td><code>curveCenterlineEcef:vec4[]/on-demand</code>, <code>activeCurveCount:uint32/on-demand</code>, <code>curveVertices:buffer/on-demand</code></td><td>Two-stage split: (1) <code>curve-geometry</code>: lookup <code>h</code>, evaluate Bezier with precomputed Bernstein weights, compact active curves; (2) <code>curve-projection</code>: emit polyline/ribbon/tube + project -&gt; <code>curveVertices</code>.</td><td>year (<code>curve-geometry</code>), projection/tube/width (<code>curve-projection</code>)</td><td>active count correct; projection change replays <code>curve-projection</code> only</td></tr>
+<tr><td>REQ-GEN-022</td><td><code>country-extrusion-projection</code> (<code>country-extrusion</code> + <code>country-projection</code>)</td><td><code>countryMeshTopology</code>, <code>extrusion</code>, <code>projectionParams</code></td><td><code>countryExtrudedLonLat:vec4[]/on-demand</code>, <code>countryVertices:buffer/on-demand</code></td><td>Two-stage split: (1) <code>country-extrusion</code>: apply extrusion height; (2) <code>country-projection</code>: project vertices.</td><td>extrusion (<code>country-extrusion</code>), projection (<code>country-projection</code>)</td><td>topology preserved; projection change replays <code>country-projection</code> only</td></tr>
+<tr><td>REQ-GEN-023</td><td><code>query-index-runtime</code></td><td><code>preparedData</code>, <code>enrichmentIndex</code>, published annual context</td><td><code>queryIndex:struct/runtime</code>, <code>inspectionViews:struct/runtime</code></td><td>Build searchable/indexed views for UI query/inspection (worker).</td><td>dataset/year/filter requests</td><td>no stale publish; deterministic filtering</td></tr>
+<tr><td>REQ-GEN-024</td><td>generator package layout (all generators)</td><td><code>manifest.json</code> in folder</td><td><code>index.ts</code> entry point + shaders/</td><td>Each generator is a folder <code>&lt;generator-id&gt;/</code> with <code>manifest.json</code>, a uniform <code>index.ts</code> entry point exporting manifest + lifecycle factory, and profile shaders when <code>kind</code> is <code>gpu</code>/<code>hybrid</code>.</td><td>folder structure/manifest change</td><td><code>manifest.json</code> present; entry point matches <code>ownerModule</code>; shaders inside folder; undeclared resources rejected</td></tr>
+<tr><td>REQ-GEN-025</td><td><code>terrestrial-arcs</code></td><td><code>cityNedToEcef</code>, <code>edgeOriginIndexes</code>, <code>edgeDestIndexes</code>, <code>edgeModeDenseIndexes</code>, <code>edgeYearBegins</code>, <code>edgeYearEnds</code>, <code>modeTerrestrialFlags</code>, <code>roadDenseIndex</code>, <code>year</code>, <code>pointsPerCurve</code>, optional <code>modeAlpha</code>/<code>modeCount</code>/<code>yearIndex</code></td><td><code>terrestrialArcCenterlineEcef:vec4[]/on-demand</code>, <code>terrestrialArcModeDenseIndexes:uint32[]/on-demand</code>, <code>activeTerrestrialArcCount:uint32/on-demand</code></td><td>Compute deduplicated V-shaped broken arches in ECEF using exact 3D cone-ray intersection (<code>r_M = R*cos(theta/2) + R*sin(theta/2)*tan(theta/2 ∓ alpha)</code>) and a single exact midpoint vertex (<code>sMid = floor((P-1)/2)</code>) for active terrestrial edges faster than <code>Road</code>.</td><td>dataset/year/showTerrestrialArcs</td><td>undirected edge deduplication; road &amp; non-terrestrial edges excluded; exact single midpoint apex</td></tr>
+<tr><td>REQ-GEN-026</td><td><code>cone-seam-stitch</code></td><td><code>cityNedToEcef</code>, <code>rawConeRimEcef</code>, <code>coneAlphaByRay</code>, <code>coneModeIndexByRay</code>, <code>coneFinalEcef</code>, <code>coneUvs</code>, <code>baseIndexBuffer</code>, <code>knnSelectedBySector</code>, <code>tPaysRadians</code>, <code>coneRestrictionMode</code></td><td><code>stitchedConePositionsEcef:f32[]/on-demand</code>, <code>stitchedConeIndexBuffer:u32[]/on-demand</code></td><td>Insert exact 3D triple-junction vertices where adjacent cone rays switch hit targets, eliminating triangular seam holes at any facet count.</td><td>year/coneRestrictionMode/coneFacetCount/kSelectedNeighbor</td><td>finite stitched vertices; valid indices; zero triple-junction gaps</td></tr>
+<tr><td>REQ-GEN-027</td><td><code>terrestrial-corridor-surface</code></td><td><code>terrestrialArcCenterlineEcef</code>, <code>terrestrialArcModeDenseIndexes</code>, <code>activeTerrestrialArcCount</code>, <code>cityNedToEcef</code>, <code>roadAlpha</code>, <code>corridorProfileMode</code></td><td><code>corridorPositionsEcef:f32[]/on-demand</code>, <code>corridorIndexBuffer:u32[]/on-demand</code>, <code>corridorModeIndexByVertex:u8[]/on-demand</code></td><td>Build volumetric corridor meshes descending from terrestrial arcs onto <code>road-only</code> cones for 4 cross-section profiles (<code>smooth</code>, <code>ogive</code>, <code>angular</code>, <code>far-cone</code>) without diluting cone colors.</td><td>year/coneShapeMode/corridorProfileMode</td><td>finite vertices; valid indices; mode colors preserved</td></tr>
+<tr><td>REQ-GEN-028</td><td><code>time-space-anamorphosis</code></td><td><code>cityNedToEcef</code>, <code>edgeAtlasStatic</code>, <code>speedAlphaTable</code>, <code>year</code>, <code>anamorphosisPercent</code></td><td><code>deformedCityNedToEcef:mat4[]/on-demand</code>, <code>cityDisplacementMeters:f32[]/on-demand</code>, <code>pinnedMask:u8[]/on-demand</code></td><td>Pin cities on <code>SMax</code> (<code>0</code> move), apply spherical MDS to unpinned cities blended by <code>anamorphosisPercent/100</code>, and recompute directional <code>cos(alpha') = clamp((d'/d)*cos(alpha), cos(89.8°), 1)</code> so 3D ETG segment lengths match travel durations.</td><td>year, anamorphosisPercent</td><td>pinned <code>SMax</code> cities move <code>0</code>; finite matrices on sphere <code>R</code></td></tr>
+<tr><td>REQ-GEN-029</td><td><code>time-space-anamorphosis-azimuthal</code></td><td><code>cityNedToEcef</code>, <code>edgeAtlasStatic</code>, <code>speedAlphaTable</code>, <code>year</code>, <code>anamorphosisPercent</code>, <code>centerCityIndex</code></td><td><code>deformedCityNedToEcef:mat4[]/on-demand</code>, <code>cityDisplacementMeters:f32[]/on-demand</code>, <code>pinnedMask:u8[]/on-demand</code></td><td>City-centered azimuthal ETG anamorphosis variant (<code>variantGroup: "anamorphosis"</code>): keeps pole city and <code>SMax</code> cities fixed, stretches unpinned cities radially via Dijkstra shortest travel time, and updates directional <code>alpha'(i, theta)</code>.</td><td>year, anamorphosisPercent, centerCityIndex</td><td>pole &amp; <code>SMax</code> cities move <code>0</code>; finite matrices on sphere <code>R</code></td></tr>
+<tr><td>REQ-GEN-030</td><td><code>cone-flat-junction</code></td><td><code>cityNedToEcef</code>, <code>coneAlphaByRay</code>, <code>coneFinalEcef</code>, <code>knnSelectedBySector</code>, <code>neighborLimit</code>, <code>kSelectedNeighbor</code></td><td><code>coneFoldedEcef:f32[]/on-demand</code>, <code>junctionPositionsEcef:f32[]/on-demand</code>, <code>junctionIndices:u32[]/on-demand</code></td><td>Piste A (<code>variantGroup: "cone-flat-junction"</code>, default): GTS-preserving V-fold junction between flat <code>0°</code> HST cones and steep neighbors (<code>d/4</code> valley + ascending strip to <code>0</code> at <code>d/2</code>, fading as <code>cos^2(dPhi)</code>), with WGSL/GLSL shaders.</td><td>year, coneShapeMode, kSelectedNeighbor</td><td>flat cones unchanged; midpoint ridge at <code>R</code>; outer cone remains regular</td></tr>
+<tr><td>REQ-GEN-031</td><td><code>cone-flat-junction-dual-ring</code></td><td><code>cityNedToEcef</code>, <code>coneAlphaByRay</code>, <code>coneModeIndexByRay</code>, <code>coneFinalEcef</code>, <code>coneUvs</code>, <code>knnSelectedBySector</code>, <code>neighborLimit</code>, <code>kSelectedNeighbor</code></td><td><code>coneFoldedEcef:f32[]/on-demand</code>, <code>dualRingPositionsEcef:f32[]/on-demand</code>, <code>dualRingIndexBuffer:u32[]/on-demand</code></td><td>Piste B (<code>variantGroup: "cone-flat-junction"</code>): unified 2-ring cone mesh (<code>apex -&gt; midRing -&gt; outerRim</code>, <code>2*N + 1</code> vertices/city) with WGSL/GLSL shaders; <code>midRing</code> at <code>d/4</code> and <code>outerRim</code> at <code>d/2</code> (altitude <code>0</code>) toward flat <code>0°</code> cones.</td><td>year, coneShapeMode, kSelectedNeighbor</td><td>unified <code>2*N + 1</code> topology; zero separate strip; regular exterior</td></tr>
+<tr><td>REQ-GEN-032</td><td><code>cone-fast-subclip</code></td><td><code>cityNedToEcef</code>, <code>coneAlphaByRay</code>, <code>coneFinalEcef</code>, <code>knnSelectedBySector</code>, <code>neighborLimit</code>, <code>kSelectedNeighbor</code></td><td><code>coneSubclippedEcef:f32[]/on-demand</code></td><td>Clips fast-cone (<code>alpha_c &lt; alpha_nb</code>) rim vertices buried inside a slower neighbor's clipped footprint (<code>horizDist &lt;= rimRadiusNb</code> and <code>wD &gt; horizDist*tan(alpha_nb)</code>) back to the entry intersection (<code>Dresden/Berlin</code>) while preserving engulfed bypasses (<code>Köln/Bonn</code>), with WGSL/GLSL shaders.</td><td>coneFinalEcef, coneShapeMode, kSelectedNeighbor</td><td><code>Dresden/Berlin</code> buried rims clipped; <code>Köln/Bonn</code> outer rims preserved</td></tr>
+<tr><td>REQ-GEN-033</td><td><code>cone-isochrones</code></td><td><code>cityNedToEcef</code>, <code>coneFinalEcef</code>, <code>coneAlphaByRay</code>, <code>edgeAtlasStatic</code>, <code>centerCityIndex</code>, <code>thresholdsSeconds</code></td><td><code>isochroneLineVerticesEcef:f32[]/on-demand</code>, <code>isochroneLineIndices:u32[]/on-demand</code></td><td>Computes Dijkstra shortest travel times from <code>centerCityIndex</code> (active edges + implicit road fallback) and extracts 3D isochrone contour segments (<code>1 h / 2 h / 4 h</code>) along clipped cone surfaces.</td><td>year, centerCityIndex, coneFinalEcef</td><td><code>travelTimeSeconds[center] == 0</code>; finite contours within clipped cone rims</td></tr>
+<tr><td>REQ-GEN-034</td><td><code>temporal-differential</code></td><td><code>travelTimeYear1Seconds</code>, <code>travelTimeYear2Seconds</code>, <code>cityNedToEcef</code>, <code>coneAlphaByRay</code>, <code>knnSelectedBySector</code></td><td><code>deltaTSeconds:f32[]/on-demand</code>, <code>deltaColorsRgb:f32[]/on-demand</code></td><td>Computes $\Delta T = T(y_2) - T(y_1)$ accessibility gains (green/red RGB mapping) and detects tunnel-effect cities bypassed under fast corridors (<code>detectTunnelEffectCities</code>).</td><td>year</td><td>finite <code>deltaColorsRgb</code>; <code>Bonn</code>-under-<code>Köln</code> tunnel detected</td></tr>
+</table>
+<h3>10.1 Detailed generator contracts (CPU/GPU residency &amp; expected pseudocode)</h3>
+<p>Every generator below follows the manifest contract (<code>init(context)</code> -&gt; <code>run()</code> -&gt; <code>dispose()</code>). GPU buffers are managed by <code>gpuFramework</code> with zero CPU readback in <code>production</code> mode.</p>
+<p>#### <code>csv-analysis</code> / <code>dataset-normalization</code> / <code>enrichment-index</code> (REQ-GEN-001..003) — CPU -&gt; GPU, <code>dataset</code></p>
+<li><strong>Inputs (CPU)</strong>: raw CSV buffers (<code>cities</code>, <code>transportModes</code>, <code>transportModeSpeeds</code>, <code>transportNetwork</code>, optional <code>populations</code>/enrichments) + optional GeoJSON.</li>
+<li><strong>Outputs (CPU &amp; GPU)</strong>:</li>
+<li>CPU: <code>preparedData</code> (<code>cities</code> sorted by <code>cityCode</code> ascending, radians, enrichment CSR index), <code>yearSpan</code> (<code>firstYear, lastYear, yearCount</code>), <code>modeDenseIndexTable</code>.</li>
+<li>GPU: <code>cityLonLatRadians</code> (<code>vec2&lt;f32&gt;[C]</code>), <code>gpuTransportModes</code> (<code>u32[M]</code>), <code>gpuTransportModeSpeeds</code>, <code>gpuTransportNetwork</code>.</li>
+<li><strong>Pseudocode</strong>:</li>
+<pre><code>
+parse and validate all CSVs (exact line/column diagnostics; no silent drop)
+assert unique cityCode; assert exactly 1 case-insensitive 'road' mode with terrestrial=1
+sort cities by cityCode asc; build cityCode -&gt; denseIndex map; convert lon/lat deg -&gt; rad
+resolve network edges to dense indices; default empty eYearEnd -&gt; lastYear
+join enrichment CSVs strictly by cityCode (+ year if present) into CSR typed arrays
+release raw CSV text unless debug retention enabled; upload compact typed buffers to GPU
+</code></pre>
+<p>#### <code>contour-nvectors</code> / <code>city-contour-index</code> / <code>country-tessellation</code> (REQ-GEN-004..006) — CPU -&gt; GPU</p>
+<li><strong>Inputs</strong>: GeoJSON outer rings, <code>maxSegmentRad</code>, <code>cityLonLat</code>, <code>spacing</code>.</li>
+<li><strong>Outputs</strong>:</li>
+<li><code>contour-nvectors</code> (<code>dataset</code>): CPU <code>countryContours</code>; GPU <code>contourPoints</code> (<code>vec4&lt;f32&gt;</code> unit ECEF n-vectors + <code>contourIndex</code>), <code>contourMeta</code> (<code>offset, size</code>).</li>
+<li><code>city-contour-index</code> (<code>dataset</code>): GPU/CPU <code>cityContourIndex</code> (<code>Int32Array[C]</code>, <code>-1</code> if outside).</li>
+<li><code>country-tessellation</code> (<code>topology</code>): GPU/CPU <code>countryMeshTopology</code> (<code>vertices vec4</code>, <code>indices u32</code>, <code>uvs vec2</code>).</li>
+<li><strong>Pseudocode</strong>:</li>
+<pre><code>
+contour-nvectors:
+  for each Polygon/MultiPolygon exterior ring: openRing -&gt; densifyRing(maxSegmentRad) -&gt; n-vector [cosφ cosλ, cosφ sinλ, sinφ, contourIdx]
+city-contour-index:
+  for each city: spherical-cap prefilter -&gt; winding point-in-ring(eps=1e-12) -&gt; first matching contour or -1
+country-tessellation:
+  project contour to local azimuthal equidistant -&gt; offset lattice(spacing) -&gt; Delaunator -&gt; filter centroids outside exterior/inside holes -&gt; emit unit ECEF + indices + UVs
+</code></pre>
+<p>#### <code>static-city-matrices</code> (REQ-GEN-007) — CPU -&gt; GPU, <code>dataset</code></p>
+<li><strong>Inputs</strong>: <code>cityLonLatRadians</code>, <code>R = 6371000 m</code>.</li>
+<li><strong>Outputs (CPU &amp; GPU)</strong>: <code>cityNedToEcef</code> (<code>mat4&lt;f32&gt;[C]</code>, 64 B/city: columns <code>[N, E, D, summit]</code>).</li>
+<li><strong>Pseudocode</strong>:</li>
+<pre><code>
+for each city (phi, lambda):
+  summit = R * [cosφ*cosλ, cosφ*sinλ, sinφ]
+  north  = [-sinφ*cosλ, -sinφ*sinλ, cosφ]
+  east   = [-sinλ, cosλ, 0]
+  down   = [-cosφ*cosλ, -cosφ*sinλ, -sinφ]
+  store column-major [north, east, down, summit]
+</code></pre>
+<p>#### <code>cone-length-knn-base</code> (REQ-GEN-008) — GPU (fused stream, Option A), <code>dataset</code></p>
+<li><strong>Inputs (GPU)</strong>: <code>cityNedToEcef</code>, <code>maxSectors = 36</code>, <code>neighborLimit = min(C - 1, 100)</code>.</li>
+<li><strong>Outputs (GPU)</strong>: <code>coneLengthMeters</code> (<code>f32</code>, <code>4 B</code>), <code>knnBasePool</code> (<code>u32[C * neighborLimit]</code>, <code>~2 MB</code> for 5,000 cities, packed <code>(distanceBits/idx)</code> + azimuth metadata). Ephemeral intermediate workspace (e.g., tiled by ~500 cities <code>~7.2 MB</code> in WebGL2 textures or WebGPU workgroup shared memory) is released immediately after spiral compaction.</li>
+<li><strong>Pseudocode</strong>:</li>
+<pre><code>
+// 1 workgroup per origin city i (no persistent C^2 pairwiseTable)
+for j in 0..C-1 (j != i):
+  theta = acos(clamp(dot(u_i, u_j), -1, 1))
+  maxTheta_i = max(maxTheta_i, theta)
+  t = u_j - dot(u_i, u_j) * u_i
+  az = normalize2Pi(atan2(dot(E_i, t), dot(N_i, t)))
+  sector = floor(az * 36 / (2*pi))
+  insert (theta, azimuthBits(az), j) into sector top-K ordered by (theta, azimuthBits, j)
+reduce global maxPairDistanceRadians = max_i(maxTheta_i)
+coneLengthMeters = R * min(0.99, 2 * maxPairDistanceRadians)
+spiral-collect across 36 sectors (depth 0, 1, ...) -&gt; knnBasePool[i * neighborLimit + k]
+</code></pre>
+<p>#### <code>knn-topology-regroup</code> (REQ-GEN-009) — GPU, <code>topology</code></p>
+<li><strong>Inputs (GPU)</strong>: <code>knnBasePool</code>, <code>coneSectorCount</code> (factor of 36).</li>
+<li><strong>Outputs (GPU)</strong>: <code>knnSelectedBySector</code> (<code>u32[C * neighborLimit]</code>).</li>
+<li><strong>Pseudocode</strong>:</li>
+<pre><code>
+for each city i:
+  re-bin knnBasePool[i] into coneSectorCount sectors using azimuthBits
+  collect in spiral order (1 per sector per depth layer) -&gt; knnSelectedBySector[i]
+</code></pre>
+<p>#### <code>speed-alpha-table</code> / <code>edge-transport-atlas</code> (REQ-GEN-010..011) — CPU -&gt; GPU, <code>dataset</code></p>
+<li><strong>Role &amp; residency</strong>: <code>speed-alpha-table</code> precomputes yearly mode speeds, <code>Vmax</code>/<code>SMax</code>, <code>SRoad</code>, and <code>alpha</code> angles across <code>[firstYear, lastYear]</code> (supporting <code>excludedModeDenseIndexes</code> when modes are set to <code>ignore</code>). <code>edge-transport-atlas</code> builds compact static terrestrial and non-terrestrial edge tables with precomputed <code>theta</code> and <code>azimuthBits</code>.</li>
+<li><strong>Formulas</strong>:</li>
+<li>Excluded non-road mode <code>m ∈ excludedModeDenseIndexes</code>: <code>modeAlpha[y, m] = -1</code> (inactive sentinel) and excluded from <code>Vmax(y)</code>.</li>
+<li><code>Vmax(y) = max_{m active, m ∉ excluded} V(y, m)</code>; <code>SpeedRatio(y) = Vmax(y) / V(y, road)</code>.</li>
+<li><code>modeAlpha[y, m] = atan(sqrt((Vmax(y) / V(y, m))^2 - 1))</code> when active, else <code>-1.0</code>.</li>
+<li><strong>Outputs (CPU &amp; GPU)</strong>:</li>
+<li><code>annualGlobals</code> (<code>vec4&lt;f32&gt;[Y]</code>: <code>Vmax, Vroad, roadAlpha, pad</code>), <code>modeSpeedMps</code> (<code>f32[Y*M]</code>), <code>modeAlpha</code> (<code>f32[Y*M]</code>, <code>&lt; 0</code> when inactive/ignored).</li>
+<li><code>edgeAtlasStatic</code> (terrestrial bidirectional edges sorted by <code>(origin, dest, mode)</code> + non-terrestrial curve edges with <code>theta</code>, <code>yearsPacked</code>, <code>modeDense</code>), <code>edgeRangesByCity</code> (<code>offset, count</code>).</li>
+<li><strong>Pseudocode</strong>:</li>
+<pre><code>
+for each year y in yearSpan:
+  interpolate/extrapolate mode speeds (linear between points, hold before first, linear extrap after last)
+  clamp active terrestrial modes &lt; Vroad to Vroad (+ diagnostic)
+  Vmax = max over active modes NOT in excludedModeDenseIndexes
+  for each mode m:
+    if (m != road and m in excludedModeDenseIndexes) or inactive: modeAlpha[y, m] = -1.0
+    else: modeAlpha[y, m] = atan(sqrt((Vmax / V[y, m])^2 - 1))
+split networkEdges: terrestrial -&gt; emit (o-&gt;d, d-&gt;o) with pairMetrics(o,d) sorted by origin; non-terrestrial -&gt; curve atlas
+</code></pre>
+<p>#### <code>border-raycast-tpays</code> (REQ-GEN-012) — GPU, <code>dataset</code> (fixed <code>N = 360</code>)</p>
+<li><strong>Role &amp; residency</strong>: Precomputes great-circle ray distances from each city to its containing country contour at <code>N = 360</code> (1° steps) once per dataset; downstream consumers sample it continuously via <code>sampleTpaysContinuous</code> (linear interpolation with <code>0°/360°</code> wrap-around).</li>
+<li><strong>Inputs (GPU)</strong>: <code>cityNedToEcef</code>, <code>cityContourIndex</code>, <code>contourPoints</code>, <code>contourMeta</code>.</li>
+<li><strong>Outputs (GPU)</strong>: <code>tPaysRadians</code> (<code>f32[C * 360]</code>, <code>+Infinity</code> if no forward hit).</li>
+<li><strong>Pseudocode</strong>:</li>
+<pre><code>
+// 1 thread per (city c, degree d in 0..359)
+theta = d * 2*pi / 360
+dir = cos(theta)*N_c + sin(theta)*E_c
+N_gc = normalize(cross(u_c, dir))
+minAngle = +Infinity
+for each edge (A, B) of contour[cityContourIndex[c]]:
+  k = -dot(A, N_gc) / dot(B - A, N_gc)
+  if k in [0, 1]:
+    p = normalize(A + k*(B - A))
+    if dot(p, dir) &gt; 0: minAngle = min(minAngle, acos(clamp(dot(u_c, p), -1, 1)))
+tPaysRadians[c * 360 + d] = minAngle
+</code></pre>
+<p>#### <code>cone-topology</code> / <code>raw-cones</code> / <code>cone-intersections-*</code> (REQ-GEN-013..016)</p>
+<li><strong><code>cone-topology</code> (CPU -&gt; GPU, <code>topology</code>)</strong>: builds shared <code>coneIndexBuffer</code> (<code>C * N * 3</code> <code>u32</code>) and <code>coneBaseUv</code> for <code>N = coneFacetCount</code> (<code>12..360</code>).</li>
+<li><strong><code>raw-cones</code> (GPU, <code>on-demand</code>)</strong>: evaluates per-ray slope <code>alpha</code> according to <code>coneShapeMode</code>:</li>
+<li><code>road-only</code> / <code>deformed</code>: uniform <code>roadAlpha(y)</code> on all rays (<code>coneModeIndexByRay = roadDenseIndex</code>);</li>
+<li><code>fastest-terrestrial</code>: uniform <code>min_{e active terrestrial at city c} modeAlpha[y, mode(e)]</code> (fallback <code>roadAlpha</code>);</li>
+<li>directional mode (when azimuthal interpolation is active): smoothstep between circular inf/sup active terrestrial edges clamped by <code>attenuation</code>.</li>
+<pre><code>
+// 1 thread per ray (c, i in 0..N-1)
+theta_i = f32(2*pi*i / N)
+alpha = resolveAlphaByConeShapeMode(c, theta_i, year, edgeAtlasStatic, modeAlpha, roadAlpha, attenuation)
+v_ned = L * [cos(alpha)*cos(theta_i), cos(alpha)*sin(theta_i), sin(alpha)]
+rawConeRimEcef[ray] = M_c * vec4(v_ned, 1.0); coneAlphaByRay[ray] = alpha
+</code></pre>
+<li><strong><code>cone-intersections-exhaustive</code> / <code>cone-intersections-o7</code> (GPU, <code>on-demand</code>)</strong>: Möller–Trumbore against <code>kSelectedNeighbor</code> neighbors (<code>default 36</code>) from <code>knnSelectedBySector</code>. O7 intersects the ray with the neighbor's horizontal bounding disk (<code>r_2d &lt;= L</code>) to obtain <code>[tEnter, tExit]</code> and tests only the <code>cross2d</code>-oriented azimuth arc <code>[fA, fB]</code> (±1 face). When <code>ignoreSteeperEngulfed</code> is enabled (<code>fastest-terrestrial</code>), a ray skips clipping against neighbor <code>nb</code> if <code>nb</code> is steeper (<code>alpha_nb &gt; alpha_ray + 1e-4</code>) and <code>nb</code>'s apex lies inside/below the ray's cone (<code>dot(u_c, u_nb) * cos(alpha_ray) ...</code> / geometric engulfment test) -&gt; <code>tConesMeters[ray]</code>.</li>
+<p>#### <code>cone-geometry</code> &amp; <code>cone-projection</code> (REQ-GEN-017) — GPU, <code>on-demand</code></p>
+<li><strong>Role &amp; residency</strong>: <code>cone-geometry</code> applies <code>coneRestrictionMode</code> (<code>raw</code>, <code>cones-only</code>, <code>countries-only</code>, <code>countries-and-cones</code>) in ECEF using <code>sampleTpaysContinuous</code>; <code>cone-projection</code> projects final ECEF positions to the blended 3D projection (<code>mix(projStart, projEnd, percent/100)</code>), keeping <code>zCoeff</code> inactive in <code>globe</code> projection.</li>
+<pre><code>
+// cone-geometry
+tPays = sampleTpaysContinuous(tPaysRadians, c, theta_i)
+VI = (tPays &lt; pi/2 + alpha) ? R * sin(tPays) / cos(tPays - alpha) : +Infinity
+t_eff = selectByRestrictionMode(t_raw, tConesMeters[ray], VI)
+coneFinalEcef[ray] = summit_c + normalize(rawRim - summit_c) * t_eff
+coneUvs[ray] = ecefToEquirectangularUv(coneFinalEcef[ray])
+// cone-projection
+coneVertices[v] = mix(projStart(coneFinalEcef[v]), projEnd(coneFinalEcef[v]), percent/100)
+</code></pre>
+<p>#### <code>cone-seam-stitch</code> (REQ-GEN-026) — CPU -&gt; GPU, <code>on-demand</code></p>
+<li><strong>Role &amp; residency</strong>: Post-processes <code>coneFinalEcef</code> and <code>baseIndexBuffer</code> to eliminate triangular seam holes at triple junctions (where adjacent cone rays <code>f</code> and <code>f+1</code> switch hit target between different neighbor cones or borders, especially visible at low <code>coneFacetCount</code> or in Blender), respecting <code>ignoreSteeperEngulfed</code> in <code>fastest-terrestrial</code> mode.</li>
+<li><strong>Formula &amp; algorithm</strong>: When <code>evalRayWinner(f).targetId != evalRayWinner(f+1).targetId</code> (excluding raw <code>-1</code>), binary-search (10 iterations) the azimuth <code>theta* ∈ [theta_f, theta_{f+1}]</code> where the two winning surfaces meet; when both rays hit a border (<code>targetId == -2</code>) with a sharp radial jump (<code>|tEff_f - tEff_next| &gt; 0.005 * R</code>, <code>isBorderStep</code>), insert the midpoint border vertex <code>P*</code>; split triangle <code>(apex, f, f+1)</code> into <code>(apex, f, P*)</code> and <code>(apex, P*, f+1)</code>.</li>
+<li><strong>Pseudocode</strong>:</li>
+<pre><code>
+copy base vertices and baseIndexBuffer
+for each city c and base sector triangle (apex, f, fNext):
+  wA = evalRayWinner(c, theta_f, ignoreSteeperEngulfed); wB = evalRayWinner(c, theta_fNext, ignoreSteeperEngulfed)
+  isBorderStep = (wA.targetId == -2 &amp;&amp; wB.targetId == -2 &amp;&amp; abs(wA.tEff - wB.tEff) &gt; 0.005 * R)
+  if wA.targetId != -1 and wB.targetId != -1 and (wA.targetId != wB.targetId or isBorderStep):
+    thetaStar = isBorderStep ? 0.5*(theta_f + theta_fNext) : binarySearchTransition(theta_f, theta_fNext, 10 iters)
+    P_star = evalSurfacePoint(c, thetaStar)
+    idxStar = appendVertex(P_star, uv(P_star), mode(f))
+    replace triangle with (apex, f, idxStar) and (apex, idxStar, fNext)
+</code></pre>
+<p>#### <code>curve-base-controls</code> / <code>curve-height-precompute</code> / <code>curve-topology</code> / <code>curve-geometry</code> &amp; <code>curve-projection</code> (REQ-GEN-018..021)</p>
+<li><code>curve-base-controls</code> (CPU -&gt; GPU, <code>dataset</code>): <code>P0_hat = normalize(A + (B-A)*0.25)</code>, <code>Q0_hat = normalize(A + (B-A)*0.75)</code>.</li>
+<li><code>curve-height-precompute</code> (GPU, <code>dataset</code>): for each <code>(edge, year)</code>: if inactive <code>h = -1</code>; else <code>Vmodel</code> (2000 km rule), <code>speedRatio = Vmax*theta/(2*Vmodel)</code>, if <code>speedRatio &lt;= 1</code> then <code>h = 0</code>, else 50-iter secant (<code>tol = 10 m</code>) with 5-pt Gauss-Legendre <code>bezierArcLength</code> -&gt; <code>curveHeightByEdgeYear[edge * Y + year]</code>.</li>
+<li><code>curve-topology</code> (CPU -&gt; GPU, <code>topology</code>): builds <code>curveIndexBuffer</code>, <code>curveUv</code>, and <code>bernsteinWeights</code> per sample (<code>curvePointsPerCurve</code> in <code>6..64</code>, default <code>24</code>).</li>
+<li><code>curve-geometry</code> (GPU, <code>on-demand</code>): compacts active curves for <code>year</code>, reads <code>h</code>, builds <code>P = P0_hat*(R+h)</code>, <code>Q = Q0_hat*(R+h)</code>, evaluates <code>B(t)</code> with precomputed Bernstein weights -&gt; <code>curveCenterlineEcef</code> + <code>activeCurveCount</code>.</li>
+<li><code>curve-projection</code> (GPU, <code>on-demand</code>): emits polyline (line width), 2-vertex ribbon, or solid extruded tube (<code>tubeRadius = arcThickness * 100 m</code> for <code>arcThickness</code> in <code>1..50</code>, <code>radialSegments = max(6, round(coneFacetCount / 3))</code>, plus endpoint spheres with matching <code>slices = radialSegments</code> and <code>stacks = max(4, round(slices / 2))</code>) and applies <code>mix(projStart, projEnd, percent/100)</code> -&gt; <code>curveVertices</code>.</li>
+<p>#### <code>country-extrusion</code> &amp; <code>country-projection</code> (REQ-GEN-022) — GPU, <code>on-demand</code></p>
+<li><code>country-extrusion</code>: applies <code>extrusion</code> height (<code>0..90%</code> of <code>R</code>) to bottom/extruded vertices -&gt; <code>countryExtrudedLonLat</code>.</li>
+<li><code>country-projection</code>: applies <code>mix(projStart, projEnd, percent/100)</code> -&gt; <code>countryVertices</code>.</li>
+<p>#### <code>query-index-runtime</code> (REQ-GEN-023) — CPU Worker, <code>runtime</code></p>
+<li><strong>Role &amp; residency</strong>: Runs in a dedicated query worker (<code>250 ms</code> debounce, latest-wins) over compact prepared SoA tables and enrichment CSR arrays (<code>enrichmentIndex</code>) to answer city search, typed filtering, and per-city annual inspection (<code>city.transportNet(year)</code>, <code>SMax</code>, <code>SRoad</code>, <code>SpeedRatio</code>) without touching renderer state.</li>
+<li><strong>Pseudocode</strong>:</li>
+<pre><code>
+on search/inspect(query, year, excludedModes):
+  filter cities by text/attributes over preparedData + enrichmentIndex
+  compute active edges for year from edgeAtlasStatic[edgeRangesByCity[c]]
+  resolve SMax, SRoad, SpeedRatio excluding ignored modes
+  return compact read-only InspectionView (discard if superseded by newer requestId)
+</code></pre>
+<p>#### <code>terrestrial-arcs</code> (REQ-GEN-025) — CPU -&gt; GPU, <code>on-demand</code></p>
+<li><strong>Role &amp; residency</strong>: Computes deduplicated undirected great-circle centerlines in ECEF for active terrestrial edges faster than <code>Road</code> (<code>Expressway</code>, <code>Train</code>, <code>HST</code>) in the selected year, excluding modes marked <code>ignore</code>, and placing each mode either below (<code>modeArcAbove[m] == 0</code>, default) or above (<code>modeArcAbove[m] == 1</code>) the city plane.</li>
+<li><strong>Formulas</strong>:</li>
+<li>Midpoint radial offset: <code>depth = min(0.9 * R, 0.5 * R * theta * tan(alpha(y, m)))</code>, <code>r_mid = (modeArcAbove[m] == 1) ? (R + depth) : (R - depth)</code> (fallback <code>R + 4000 m</code> if <code>alpha</code> unavailable).</li>
+<li>Sampled along <code>pointsPerCurve</code> points as either V-shaped broken arch (<code>modeIsSmooth[m] == 0</code>) or smooth quadratic/cubic arch (<code>modeIsSmooth[m] == 1</code>).</li>
+<li><strong>Pseudocode</strong>:</li>
+<pre><code>
+seen = Set()
+for each edge e:
+  m = edgeModeDenseIndexes[e]
+  if m == roadDenseIndex or modeTerrestrialFlags[m] != 1 or inactive(e, year): continue
+  key = `${min(o, d)}:${max(o, d)}:${m}`
+  if key in seen: continue; seen.add(key)
+  theta = acos(clamp(dot(u_a, u_b), -1, 1))
+  alpha = modeAlpha[yearIndex * modeCount + m]
+  depth = (alpha &gt; 0) ? min(0.9 * R, 0.5 * R * theta * tan(alpha)) : -4000
+  midR = modeArcAbove[m] == 1 ? R + depth : R - depth
+  emit pointsPerCurve ECEF samples (V-shaped broken or smooth arch) + modeDenseIndex
+</code></pre>
+<p>#### <code>terrestrial-corridor-surface</code> (REQ-GEN-027) — CPU -&gt; GPU, <code>on-demand</code></p>
+<li><strong>Role &amp; residency</strong>: Builds volumetric saddle corridor meshes descending from each active terrestrial arc (<code>terrestrial-arcs</code>) down onto the underlying <code>road-only</code> cones (<code>coneShapeMode == "deformed"</code>), preserving per-mode colors on the saddle without diluting base cone textures/colors.</li>
+<li><strong>Formulas</strong>:</li>
+<li>Transverse normalized coordinate <code>u_abs = |j| / K ∈ [0, 1]</code>, lateral half-width <code>effWidth = min(width, max(25_000, arcSpan * 0.45))</code> (<code>2.5x</code> for <code>far-cone</code>).</li>
+<li>Road cone radius at sample: <code>r_cone = min(r_arc, R - min(0.9 * R, hypot(s_from_end, latOffset) * tan(roadAlpha)))</code>.</li>
+<li>Cross-section profile <code>evalProfileBlend(u_abs, mode)</code>: <code>ogive = u^2</code>, <code>smooth = 3u^2 - 2u^3</code>, <code>angular = u</code>, <code>far-cone = u</code>.</li>
+<li>City-node 2-segment alignment: for <code>P &gt;= 6</code>, <code>w_mid = 0</code> for <code>s &lt;= 2</code> and <code>s &gt;= P - 3</code> (first 2 and last 2 segments strictly aligned on cone walls), else <code>w_mid = sin(pi * (s - 2) / (P - 5))</code>, <code>f = u_abs + w_mid * (evalProfileBlend(u_abs, mode) - u_abs)</code>.</li>
+<li>Underlying cone clamping: <code>r_sample = max(r_sample, max_c (R - min(0.9 * R, dist_c * tan(roadAlpha))))</code> so no saddle facet protrudes beneath city cones. Modes set to <code>above</code> (<code>modeArcAbove == 1</code>) are excluded from saddle generation.</li>
+<li><strong>Pseudocode</strong>:</li>
+<pre><code>
+for each active terrestrial arc a:
+  for s in 0..P-1 (t = s / (P - 1)):
+    compute local tangent T and lateral binormal S = normalize(cross(T, u_arc))
+    for j in -K..K (u_abs = |j|/K):
+      r_cone = min(r_arc, R - min(0.9*R, hypot(sFromEnd, j/K * effWidth) * tan(roadAlpha)))
+      f = u_abs + sin(pi * t) * (evalProfileBlend(u_abs, profileMode) - u_abs)
+      r_sample = clampAboveCityCones(r_arc - f * (r_arc - r_cone), cityDirs, roadAlpha)
+      emit ECEF position, equirectangular UV, and modeIndexByVertex
+</code></pre>
+<p>#### <code>time-space-anamorphosis</code> (REQ-GEN-028) — CPU, <code>on-demand</code></p>
+<li><strong>Role &amp; residency</strong>: Computes ETG-preserving spherical MDS city displacements and directional cone slopes (<code>deformedCityNedToEcef</code>, <code>cityDisplacementMeters</code>, <code>pinnedMask</code>, <code>cityEffectiveAlphaByAzimuth</code>) when <code>anamorphosisPercent &gt; 0</code>.</li>
+<li><strong>Formulas</strong>:</li>
+<li><code>pinnedMask[c] = 1</code> if any active (<code>modeAlpha &gt;= 0</code>) edge at <code>c</code> has <code>speed &gt;= 0.999 * Vmax(y)</code> (ignored modes with <code>modeAlpha &lt; 0</code> are excluded).</li>
+<li>Target ETG angular distance: <code>targetTheta = min(0.85 * pi, origTheta * (Vmax / V_m))</code>.</li>
+<li>Blend: <code>u'_c = normalize((1 - lambda) * u_c + lambda * u_mds_c)</code>, <code>lambda = anamorphosisPercent / 100</code> (exact <code>origMatrices</code> copied for pinned cities).</li>
+<li>Directional slope coupling: <code>cos(alpha'_ij) = clamp((d'_ij / d_ij) * cos(alpha_ij), cos(89.8 deg), 1.0)</code>.</li>
+<li><strong>Pseudocode</strong>:</li>
+<pre><code>
+mark cities connected to Vmax as pinnedMask[c] = 1
+if lambda == 0 or all cities pinned: return origMatrices (0 displacement)
+for iter in 0..39:
+  for each unpinned city i:
+    accumulate spherical spring toward neighbor j at targetTheta = origTheta * (Vmax / V_m)
+    update curDir[i] with damped step 0.25 and re-normalize onto unit sphere
+blend origDir -&gt; curDir by lambda, rebuild NED-&gt;ECEF matrices (copy exact orig for pinned)
+for each city i and active link j: compute directional alpha'_ij = acos(clamp(d'_ij / d_ij * cos(alpha_ij), cos(89.8°), 1))
+</code></pre>
+<p>#### <code>time-space-anamorphosis-azimuthal</code> (REQ-GEN-029) — CPU, <code>on-demand</code> (<code>variantGroup: "anamorphosis"</code>)</p>
+<li><strong>Role &amp; residency</strong>: City-centered azimuthal ETG anamorphosis variant sharing <code>deformedCityNedToEcef</code> with <code>time-space-anamorphosis</code>.</li>
+<li><strong>Formulas</strong>:</li>
+<li><code>pinnedMask[pole] = 1</code> and <code>pinnedMask[c] = 1</code> for <code>SMax</code>-connected cities (<code>modeAlpha &gt;= 0 &amp;&amp; speed &gt;= 0.999 * vMax</code>).</li>
+<li>Shortest terrestrial travel time <code>distTimeSec[c]</code> from <code>pole</code> via Dijkstra -&gt; radial target angle <code>targetTheta = min(0.85 * pi, distTimeSec[c] * vMax / R)</code>.</li>
+<li>Directional slope coupling: <code>cos(alpha'_ij) = clamp((d'_ij / d_ij) * cos(alpha_ij), cos(89.8°), 1.0)</code>.</li>
+<li><strong>Pseudocode</strong>:</li>
+<pre><code>
+pin pole and SMax-connected cities; run Dijkstra from pole over active terrestrial edges
+for each unpinned city c: stretch along bearing from pole toward targetTheta blended by lambda
+rebuild NED-&gt;ECEF matrices (exact orig for pinned) and directional alpha'(i, theta)
+</code></pre>
+<p>#### <code>cone-flat-junction</code> (REQ-GEN-030) — CPU, <code>on-demand</code></p>
+<li><strong>Role in DAG</strong>: Post-processes <code>coneFinalEcef</code> when <code>coneShapeMode === "fastest-terrestrial"</code> and at least one city has a flat <code>0°</code> cone (<code>V_fastest == SMax</code>, e.g. HST when <code>aircraft = Ignore</code>).</li>
+<li><strong>Scientific formulas &amp; units</strong>: For steep city $i$ ($\alpha_i &gt; 10^{-4}$ rad) and flat neighbor $j$ ($\alpha_j \le 10^{-4}$ rad) at geodesic distance $d_{ij} = R\psi_{ij}$ and azimuth $\phi_{ij}$:</li>
+<li>Valley ray length at $d_{ij}/4$: $L_{\text{valley}} = \frac{d_{ij}/4}{\cos\alpha_i}$ with directional blend weight $w(\Delta\phi) = \cos^2(\theta_r - \phi_{ij})$ for $|\Delta\phi| &lt; \pi/2$.</li>
+<li>Outer ridge at $d_{ij}/2$ on sphere $R$ (altitude $0$), blended smoothly back to the rim as $w \to 0$ so the exterior of city $i$'s cone stays regular.</li>
+<li>GTS conservation: $\frac{d_{ij}/4}{\cos\alpha_i} + \frac{d_{ij}/4}{\cos\alpha_i} = \frac{d_{ij}/2}{\cos\alpha_i} \propto T_{\text{road}}(i, \text{mid})$.</li>
+<li><strong>Pseudocode</strong>:</li>
+<p>1. Identify flat cities (<code>coneAlphaByRay[c * N] &lt;= 1e-4</code>); return early if none.</p>
+<p>2. For each steep city, collect flat neighbors from <code>knnSelectedBySector[0..kMax-1]</code>.</p>
+<p>3. Clamp valley rim rays toward flat neighbors to $L_{\text{valley}}$ weighted by $\cos^2(\Delta\phi)$ and emit the ascending V-fold strip <code>junctionPositionsEcef</code> / <code>junctionIndices</code> back to $R$ at $d_{ij}/2$.</p>
+<p>#### <code>cone-flat-junction-dual-ring</code> (REQ-GEN-031) — Hybrid CPU/GPU, <code>on-demand</code> (<code>variantGroup: "cone-flat-junction"</code>, Piste B)</p>
+<li><strong>Role in DAG</strong>: Evaluable alternative to <code>cone-flat-junction</code> (Piste A) in the <code>"cone-flat-junction"</code> radio group.</li>
+<li><strong>Storage &amp; Topology</strong>: <code>2 * N + 1</code> vertices per city (<code>apex + midRing + outerRim</code>) and <code>3 * N</code> triangles per city (<code>1</code> inner fan + <code>2</code> outer quad triangles).</li>
+<li><strong>Pseudocode</strong>:</li>
+<p>1. On normal sectors (<code>selfAlpha &lt;= 1e-4</code> or no flat neighbor), place <code>midRing = 0.5 * (apex + rim)</code> and <code>outerRim = rim</code>.</p>
+<p>2. On steep sectors facing a flat neighbor, place <code>midRing</code> at the <code>d/4</code> valley and <code>outerRim</code> at the <code>d/2</code> ridge (<code>R</code>), blended by <code>cos^2(dPhi)</code> (WGSL/GLSL kernels + CPU oracle).</p>
+<h2>11. Diagrams</h2>
+<h3>11.1 Use cases</h3>
+<pre><code>
+flowchart LR
+  User[User]
+  Dev[Test/Benchmark Operator]
+  Core[Core Orchestrator]
+  Scene[Scene Adapter\nBabylon/Three]
+  Worker[Dataset/Query Worker]
+
+  User --&gt;|Create orchestrators\nmulti-instance| Core
+  User --&gt;|Load dataset + profile| Core
+  User --&gt;|Change year/projection/params| Core
+  User --&gt;|Search/select/focus city| Core
+  User --&gt;|Inspect city details| Core
+  Core --&gt; Worker
+  Core --&gt; Scene
+  Dev --&gt;|Run test/debug mode\nwith explicit generator URLs| Core
+  Dev --&gt;|Run parity/benchmark tests| Core
+  Dev --&gt;|Run visual manual checks| Scene
+</code></pre>
+<h3>11.2 Class diagram (high-level)</h3>
+<pre><code>
+classDiagram
+  class ShrivelingCore {
+    +createOrchestrator(config) Orchestrator
+  }
+
+  class Orchestrator {
+    -activeProfile
+    -mode
+    -dag
+    -resourceRegistry
+    -dirtySet
+    +loadDataset(source)
+    +replaceDataset(source)
+    +updateModelParams(p)
+    +updateSceneParams(p)
+    +setActiveYear(y)
+    +setProjection(p)
+    +selectCity(id)
+    +focusCity(id)
+    +searchCities(q)
+    +getCityInspection(id)
+    +dispose()
+  }
+
+  class gpuFramework {
+    -profile
+    -deviceOrContext
+    +compileFromBindingManifest(manifest) LaunchFn
+    +allocateResource(ref)
+    +submitReplay(passes)
+    +readbackInTestMode(handle)
+    +dispose()
+  }
+
+  class GeneratorManifest {
+    +id
+    +inputs[]
+    +outputs[]
+    +dependencies[]
+    +bindings[]
+    +scopes[]
+    +sizePolicy
+    +numeric
+    +triggers[]
+    +validation
+  }
+
+  class Generator {
+    +init(context)
+    +run()
+    +dispose()
+  }
+
+  class ResourceRegistry {
+    +register(resource)
+    +resolve(name)
+    +publish(name, handle)
+    +release(scope)
+  }
+
+  class SceneAdapter {
+    +mount(target)
+    +resetAndInitLightsTextures(textures)
+    +applyPublishedState(state)
+    +applyViewState(state)
+    +resolvePick(hit)
+    +dispose()
+  }
+
+  class QueryWorker {
+    +index(data)
+    +search(query)
+    +cancelStale()
+  }
+
+  ShrivelingCore --&gt; Orchestrator : creates (multi-instance)
+  Orchestrator --&gt; gpuFramework : owns
+  Orchestrator --&gt; GeneratorManifest : cross-validates
+  Orchestrator --&gt; Generator : schedules in DAG order
+  Orchestrator --&gt; ResourceRegistry : manages
+  Orchestrator --&gt; QueryWorker : delegates search
+  Generator --&gt; gpuFramework : uses LaunchFn
+  SceneAdapter --&gt; Orchestrator : consumes published GPU/CPU handles
+</code></pre>
+<h3>11.3 Sequence diagram (creation, dataset load, and split geometry/projection replay)</h3>
+<pre><code>
+sequenceDiagram
+  participant App as App / UI
+  participant Core as ShrivelingCore
+  participant Orch as Orchestrator
+  participant GPU as gpuFramework
+  participant Gen as Generators (DAG)
+  participant Scene as SceneAdapter (Babylon/Three)
+
+  App-&gt;&gt;Core: createOrchestrator(sceneContext, profile, mode, textures)
+  Core-&gt;&gt;GPU: init context + shader cache
+  Core-&gt;&gt;Scene: reset scene + lights + textures
+  Core-&gt;&gt;Orch: discover manifests + bidirectional I/O check + build DAG
+  loop DAG topological order
+    Orch-&gt;&gt;Gen: init(context, gpuFramework, mode, logger?)
+  end
+  Core--&gt;&gt;App: orchestrator ready
+
+  App-&gt;&gt;Orch: loadDataset(csvFiles, geojson)
+  Orch-&gt;&gt;Gen: run dataset &amp; topology generators (incl. tPays N=360, curve-heights)
+  Orch-&gt;&gt;Scene: atomic publish (GPU vertex/index/UV handles)
+
+  Note over App,Scene: Projection animation (10-frame coalescing)
+  App-&gt;&gt;Orch: setProjection(start, end, percent)
+  Orch-&gt;&gt;Gen: run cone-projection, curve-projection, country-projection only
+  Orch-&gt;&gt;GPU: single submit()
+  Orch-&gt;&gt;Scene: atomic publish updated vertex buffers (zero readback)
+</code></pre>
+<h3>11.3 Activity diagram (dataset load / replay)</h3>
+<pre><code>
+flowchart TD
+  A[User requests dataset load] --&gt; B[Worker parses CSV/GeoJSON]
+  B --&gt; C{Structural validation OK?}
+  C -- No --&gt; D[Keep previous published scene/data\nPublish diagnostics]
+  C -- Yes --&gt; E[Clear old scene primitives\nRelease old dataset resources]
+  E --&gt; F[Prepare normalized compact data]
+  F --&gt; G{Preparation OK?}
+  G -- No --&gt; H[No partial scene\nPublish explicit error]
+  G -- Yes --&gt; I[Build static/topology/annual resources]
+  I --&gt; J[Run minimal DAG replay]
+  J --&gt; K[Atomic publish outputs]
+  K --&gt; L[Adapters render published state]
+</code></pre>
+<h3>11.4 State diagram (session/runtime)</h3>
+<pre><code>
+stateDiagram-v2
+  [*] --&gt; Idle
+  Idle --&gt; LoadingDataset: loadDataset
+  LoadingDataset --&gt; Ready: validation+prep+publish ok
+  LoadingDataset --&gt; Error: validation/prep failure
+  Ready --&gt; Replaying: dirty model/scene/year change
+  Replaying --&gt; Ready: atomic publish ok
+  Replaying --&gt; Error: runtime failure
+  Ready --&gt; LoadingDataset: replaceDataset
+  Error --&gt; LoadingDataset: loadDataset retry
+  Ready --&gt; Disposed: dispose
+  Error --&gt; Disposed: dispose
+</code></pre>
+<h3>11.5 Terrestrial arcs, saddles, and seam-stitching dataflow</h3>
+<pre><code>
+flowchart LR
+  SCM["static-city-matrices"] --&gt; TSA["time-space-anamorphosis\nREQ-GEN-028\nETG-MDS + directional alpha"]
+  EA["edge-transport-atlas"] --&gt; TA["terrestrial-arcs\nREQ-GEN-025"]
+  SA["speed-alpha-table\nwith ignore exclusions"] --&gt; TSA
+  SA --&gt; TA
+  TSA --&gt; RC["raw-cones\nconeShapeMode"]
+  TSA --&gt; TA
+  TA --&gt; TCS["terrestrial-corridor-surface\nREQ-GEN-027\n4 profiles + cone clamp + mask"]
+  RC --&gt; CI["cone-intersections-o7\nignoreSteeperEngulfed"]
+  CI --&gt; CG["cone-geometry\ncontinuous tPays"]
+  CG --&gt; CSS["cone-seam-stitch\nREQ-GEN-026\n3D triple-junctions"]
+  CSS --&gt; OUT["SceneAdapter\nBabylon / Three"]
+  TCS --&gt; OUT
+</code></pre>
+<h2>12. Acceptance criteria (global)</h2>
+<li>A1: No scientific logic in Vue/renderer adapters.</li>
+<li>A2: No production GPU readback for render data.</li>
+<li>A3: Dataset replacement never mixes old and new primitives.</li>
+<li>A4: <code>cone-intersections-o7</code> is accepted only with parity vs exhaustive + measured gain.</li>
+<li>A5: 10-frame coalescing and 250 ms query debounce are verified by tests.</li>
+<li>A6: Year/projection/parameter changes replay minimal subgraph only.</li>
+<li>A7: WebGPU and WebGL2 both pass contract/parity tests for supported generators.</li>
+<li>A8: All generator I/O validated against manifest schema and runtime checks.</li>
+<li>A9: Every generator is a folder with one manifest and uniform entry point; <code>ShrivelingCore</code> creation discovers manifests and calls <code>init</code> in DAG order before any <code>run</code>.</li>
+<h2>13. Traceability matrix (requirements -&gt; tests -&gt; lots)</h2>
+<table>
+<tr><td>Requirement group</td><td>Primary tests (to implement)</td><td>Planned lot</td></tr>
+<tr><td>REQ-SYS/CORE</td><td><code>tests/core/session-api.test.ts</code>, <code>tests/core/events.test.ts</code></td><td>L1-CONTRACTS, L21-UI-SHELL, L22-QUERY</td></tr>
+<tr><td>REQ-DATA</td><td><code>tests/data/csv-parse.test.ts</code>, <code>tests/data/validation.test.ts</code>, <code>tests/data/prepared-data.test.ts</code></td><td>L4-CSV, L5-VALIDATION, L6-PREPARED, L7-WORKER-DATASET</td></tr>
+<tr><td>REQ-ORCH-001..003, 010..011</td><td><code>tests/orchestrator/manifest-discovery.test.ts</code></td><td>L2-CORE-SESSION</td></tr>
+<tr><td>REQ-ORCH-004..009</td><td><code>tests/orchestrator/replay.test.ts</code></td><td>L3-REPLAY</td></tr>
+<tr><td>REQ-GPU-011</td><td><code>tests/orchestrator/gpu-island-chaining.test.ts</code></td><td>GPU-island chaining</td></tr>
+<tr><td>REQ-GEN-001..003</td><td>generator unit tests + fixtures</td><td>L4-CSV, L5-VALIDATION, L6-PREPARED</td></tr>
+<tr><td>REQ-GEN-004..006</td><td>geometry generator unit tests</td><td>L8-GEO</td></tr>
+<tr><td>REQ-GEN-007..008</td><td>city matrix/KNN unit tests</td><td>L9-STATIC-CITY</td></tr>
+<tr><td>REQ-GEN-009..017</td><td>cone/KNN unit + parity tests + O7 benchmark</td><td>L11-CONE-BASE..L14-CONE-PARITY-BENCH</td></tr>
+<tr><td>REQ-GEN-018..022</td><td>curve/country parity + visual checks</td><td>L15-CURVES, L16-COUNTRIES</td></tr>
+<tr><td>REQ-GEN-023</td><td>query worker tests</td><td>L22-QUERY</td></tr>
+<tr><td>REQ-GEN-024</td><td>generator package layout/discovery fixture tests</td><td>L1-CONTRACTS, L2-CORE-SESSION, L8..L10</td></tr>
+<tr><td>REQ-GEN-025</td><td><code>tests/generators/terrestrial-arcs.test.ts</code> + <code>catalog.test.ts</code></td><td>L15-CURVES</td></tr>
+<tr><td>REQ-GEN-026</td><td><code>tests/generators/cone-seam-stitch.test.ts</code></td><td>L11-CONE-BASE</td></tr>
+<tr><td>REQ-GEN-027</td><td><code>tests/generators/terrestrial-corridor-surface.test.ts</code></td><td>L15-CURVES</td></tr>
+<tr><td>REQ-GEN-028</td><td><code>tests/generators/time-space-anamorphosis.test.ts</code> + <code>catalog.test.ts</code></td><td>LOT-6</td></tr>
+<tr><td>REQ-GEN-029</td><td><code>tests/generators/time-space-anamorphosis-azimuthal.test.ts</code> + <code>catalog.test.ts</code></td><td>LOT-9</td></tr>
+<tr><td>REQ-GEN-030</td><td><code>tests/generators/cone-flat-junction.test.ts</code> + <code>catalog.test.ts</code></td><td>LOT-10</td></tr>
+<tr><td>REQ-GEN-031</td><td><code>tests/generators/cone-flat-junction-dual-ring.test.ts</code> + <code>catalog.test.ts</code></td><td>LOT-11</td></tr>
+<tr><td>REQ-GEN-032</td><td><code>tests/generators/cone-fast-subclip.test.ts</code> + <code>catalog.test.ts</code></td><td>LOT-15A</td></tr>
+<tr><td>REQ-GEN-033</td><td><code>tests/generators/cone-isochrones.test.ts</code> + <code>catalog.test.ts</code></td><td>LOT-17</td></tr>
+<tr><td>REQ-GEN-034</td><td><code>tests/generators/temporal-differential.test.ts</code> + <code>catalog.test.ts</code></td><td>LOT-18</td></tr>
+<tr><td>REQ-GPU</td><td>runtime capability/fallback/memory tests</td><td>L17-WEBGPU, L18-WEBGL2, L19-ZERO-COPY, L24-PARITY</td></tr>
+<tr><td>REQ-UI/QUERY</td><td>Playwright E2E + query worker tests</td><td>L21-UI-SHELL, L22-QUERY, L23-E2E</td></tr>
+<tr><td>REQ-ORCH-014</td><td><code>tests/orchestrator/dag-snapshot.test.ts</code> + <code>tests/orchestrator/agnostic-pipeline.test.ts</code></td><td>LOT-23</td></tr>
+<tr><td>REQ-UI-016</td><td><code>tests/e2e/pipeline-dag.spec.ts</code> + <code>tests/ui/ui-requirements.test.ts</code></td><td>LOT-24</td></tr>
+<tr><td>REQ-TEST (global)</td><td>benchmark harness + manual visual notebook run</td><td>L24-PARITY..L27-DOCS</td></tr>
+</table>
+</main></body></html>

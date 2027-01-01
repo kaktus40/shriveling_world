@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>generators-visual-guide.md — Shriveling World Docs</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; background:#0b1120; color:#e2e8f0; margin:0; padding:2rem; line-height:1.55; }
+  main { max-width: 980px; margin: 0 auto; }
+  a { color:#38bdf8; text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  h1,h2,h3 { color:#f8fafc; }
+  code { background:#1e293b; padding:0.12rem 0.35rem; border-radius:4px; color:#7dd3fc; }
+  pre { background:#0f172a; border:1px solid #334155; padding:1rem; border-radius:8px; overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; margin:1rem 0; }
+  td { border:1px solid #334155; padding:0.4rem 0.6rem; font-size:0.88rem; }
+  .svg-box { margin:0.75rem 0; overflow-x:auto; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:0.8rem; }
+  .card { background:#0f172a; border:1px solid #334155; border-radius:8px; padding:0.85rem; }
+  .card h3 { margin:0 0 0.35rem; font-size:1rem; }
+  .nav { margin-bottom:1.25rem; font-size:0.9rem; }
+</style>
+</head>
+<body><main>
+<div class="nav"><a href="../index.html">← Documentation Portal</a></div>
+<h1>Visual Guide to All 30 Compute Generators</h1>
+<p>&gt; <strong>Audience</strong>: Developers with <strong>zero prior knowledge</strong> of the codebase, spherical geometry, or GPGPU.</p>
+<p>&gt;</p>
+<p>&gt; <strong>How to use this document</strong>: Each generator has a <strong>self-contained section</strong> (Goal, Why it exists, Visual diagram, Inputs/Outputs, Formula/Algorithm, Source &amp; Tests). You can jump directly to any generator and understand its purpose without reading the rest of the file.</p>
+<p>---</p>
+<h2>1. Big Picture: How the 30 Generators Fit Together</h2>
+<p>Shriveling World visualizes <strong>time-space deformation</strong>: cities connected by fast transport (high-speed rail, motorways, airlines) appear closer in travel time than cities connected only by slow roads. Each city emits a <strong>time-cone</strong> downward into the Earth; faster directions have steeper/shallower slopes ($\alpha$), and cones are clipped when they hit neighbor cones or country borders. Non-terrestrial (air) links are drawn as <strong>3D Bézier curves</strong> above the surface.</p>
+<pre><code>
+flowchart LR
+  subgraph Dataset["1. Dataset Ingestion (Once per dataset)"]
+    D["PreparedDataset + GeoJSON"]
+  end
+  subgraph Cities["2. Cities, Spatial Neighborhood &amp; Anamorphosis"]
+    SCM["static-city-matrices"]
+    TSA["time-space-anamorphosis (MDS variant)"]
+    TSAA["time-space-anamorphosis-azimuthal (Azimuthal variant)"]
+    CLKB["cone-length-knn-base"]
+    KTR["knn-topology-regroup"]
+    QIR["query-index-runtime"]
+  end
+  subgraph Countries["3. Countries &amp; Borders"]
+    CNV["contour-nvectors"]
+    CCI["city-contour-index"]
+    BRT["border-raycast-tpays"]
+    CT["country-tessellation"]
+    CE["country-extrusion"]
+    CP["country-projection"]
+  end
+  subgraph Cones["4. Time-Cones"]
+    ETA["edge-transport-atlas"]
+    SAT["speed-alpha-table"]
+    RC["raw-cones"]
+    CIO7["cone-intersections-o7"]
+    CIE["cone-intersections-exhaustive (oracle)"]
+    CTOP["cone-topology"]
+    CG["cone-geometry"]
+    CFJ["cone-flat-junction (Piste A)"]
+    CFJD["cone-flat-junction-dual-ring (Piste B)"]
+    CSS["cone-seam-stitch"]
+    CPR["cone-projection"]
+  end
+  subgraph Curves["5. Air &amp; Terrestrial Network Curves"]
+    CBC["curve-base-controls"]
+    CHP["curve-height-precompute"]
+    CVT["curve-topology"]
+    CVG["curve-geometry"]
+    TA["terrestrial-arcs"]
+    TCS["terrestrial-corridor-surface"]
+    CVP["curve-projection"]
+  end
+  D --&gt; SCM &amp; CNV &amp; ETA &amp; SAT &amp; QIR &amp; TA
+  SCM --&gt; TSA &amp; TSAA &amp; CLKB &amp; CCI &amp; BRT &amp; RC &amp; CBC &amp; TA
+  TSA &amp; TSAA --&gt; CLKB &amp; RC
+  CNV --&gt; CCI &amp; BRT &amp; CT
+  CCI --&gt; BRT
+  CLKB --&gt; KTR --&gt; CIO7 &amp; CIE
+  ETA --&gt; RC &amp; CBC &amp; CHP
+  SAT --&gt; RC &amp; CHP
+  RC --&gt; CIO7 &amp; CIE &amp; CG
+  CIO7 &amp; CIE --&gt; CG
+  BRT --&gt; CG
+  CT --&gt; CE --&gt; CP
+  CTOP --&gt; CG --&gt; CFJ &amp; CFJD --&gt; CSS --&gt; CPR
+  CBC --&gt; CHP &amp; CVG
+  CHP --&gt; CVG
+  CVT --&gt; CVG --&gt; CVP
+</code></pre>
+<h3>Coordinate Systems Used Everywhere</h3>
+<p>!<a href="assets/coord-systems.svg">Coordinate Systems: WGS84, ECEF, and Scene Y-Up</a></p>
+<p>* <strong>Local NED frame at city $C$</strong>: <code>N</code> (North tangent), <code>E</code> (East tangent), <code>D</code> (Down, pointing toward Earth center $-U_C$).</p>
+<p>---</p>
+<h2>2. Cities, Matrices &amp; Neighborhood Generators</h2>
+<h3>2.1 <code>static-city-matrices</code></h3>
+<p>* <strong>Kind</strong>: <code>cpu</code> | <strong>Triggers</strong>: <code>dataset</code>, <code>earthRadius</code></p>
+<p>* <strong>Goal</strong>: Build a $4 \times 4$ local-to-world transform matrix (<code>NED -&gt; ECEF</code>) for every city so later stages can place cones and rays in 3D without recomputing trigonometry.</p>
+<p>* <strong>Visual</strong>:</p>
+<p>!<a href="assets/ned-frame.svg">Local NED Frame at City C</a></p>
+<p>* <strong>Inputs</strong>: <code>cityLonLatRadians</code> (<code>Float32Array</code>, stride 2: <code>[lon, lat]</code> in radians).</p>
+<p>* <strong>Outputs</strong>: <code>cityNedToEcef</code> (<code>Float64Array</code>, stride 16 per city, column-major $4 \times 4$).</p>
+<p>* <strong>Source &amp; Tests</strong>: <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/static-city-matrices/generator.ts">static-city-matrices</a> | <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/static-city-matrices.test.ts">test</a></p>
+<p>---</p>
+<h3>2.2 <code>cone-length-knn-base</code></h3>
+<p>* <strong>Kind</strong>: <code>hybrid</code> (CPU + WGSL/WebGL2) | <strong>Triggers</strong>: <code>dataset</code></p>
+<p>* <strong>Goal</strong>: Compute the global cone slant length <code>coneLengthMeters</code> from the farthest city pair, and build a 36-sector spatial neighbor pool (<code>knnBasePool</code>) of up to <code>neighborLimit = min(cityCount - 1, 100)</code> nearest neighbors per city.</p>
+<p>* <strong>Why 36 sectors + spiral round-robin?</strong>: Picking only raw closest cities could cluster all neighbors in one direction (e.g., all in one dense metropolitan area) and miss a neighbor right behind the city. Dividing the compass into 36 sectors (10° each) and taking 1st-closest per sector, then 2nd-closest, guarantees balanced 360° coverage.</p>
+<p>* <strong>Visual</strong>:</p>
+<p>!<a href="assets/knn-sectors.svg">36-sector KNN and spiral round-robin</a></p>
+<p>* <strong>Formula</strong>: $\text{coneLengthMeters} = R \cdot \min(0.99,\; 2 \cdot \max_{i,j} \theta_{ij})$ where $\theta_{ij} = \arccos(\text{clamp}(U_i \cdot U_j, -1, 1))$.</p>
+<p>* <strong>Inputs</strong>: <code>cityNedToEcef</code>.</p>
+<p>* <strong>Outputs</strong>: <code>coneLengthMeters</code> (<code>number</code>), <code>knnBasePool</code> (<code>neighborIndexes</code>, <code>neighborDistancesRadians</code>, <code>neighborAzimuthBits</code>, <code>neighborCounts</code>).</p>
+<p>* <strong>Source &amp; Tests</strong>: <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/cone-length-knn-base/generator.ts">cone-length-knn-base</a> | <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/knn-base.test.ts">test</a></p>
+<p>---</p>
+<h3>2.3 <code>knn-topology-regroup</code></h3>
+<p>* <strong>Kind</strong>: <code>gpu</code> | <strong>Triggers</strong>: <code>coneSectorCount</code>, <code>dataset</code></p>
+<p>* <strong>Goal</strong>: Re-bin the fixed 36-sector <code>knnBasePool</code> into the user-selected <code>coneSectorCount</code> (must be a divisor of 36: <code>1, 2, 3, 4, 6, 9, 12, 18, 36</code>) without re-running the $O(C^2)$ all-pairs distance pass.</p>
+<p>* <strong>Visual</strong>:</p>
+<p>!<a href="assets/knn-sectors.svg">Re-binning 36 base sectors into K coarse sectors</a></p>
+<p>* <strong>Inputs</strong>: <code>knnBasePool</code>, <code>coneSectorCount</code>.</p>
+<p>* <strong>Outputs</strong>: <code>knnSelectedBySector</code> (<code>Int32Array[C * neighborLimit]</code>, <code>-1</code> for empty slots).</p>
+<p>* <strong>Source &amp; Tests</strong>: <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/knn-topology-regroup/generator.ts">knn-topology-regroup</a> | <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/knn-regroup.test.ts">test</a></p>
+<p>---</p>
+<h3>2.4 <code>query-index-runtime</code></h3>
+<p>* <strong>Kind</strong>: <code>cpu</code> | <strong>Triggers</strong>: <code>dataset</code>, <code>year</code></p>
+<p>* <strong>Goal</strong>: Build a fast search index combining city names/codes, optional enrichment attributes, and active transport edge counts for the selected year, queried asynchronously from a Web Worker (<code>250 ms</code> debounce).</p>
+<p>* <strong>Inputs</strong>: <code>preparedData</code>, <code>enrichmentIndex</code>, <code>year</code>.</p>
+<p>* <strong>Outputs</strong>: <code>queryIndex</code> (searchable city records with <code>activeEdgeCount</code> and enrichment fields).</p>
+<p>* <strong>Source &amp; Tests</strong>: <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/query-index-runtime/generator.ts">query-index-runtime</a> | <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/integration/query-worker.test.ts">test</a></p>
+<p>---</p>
+<h2>3. Country &amp; Border Generators</h2>
+<h3>3.1 <code>contour-nvectors</code></h3>
+<p>* <strong>Kind</strong>: <code>cpu</code> | <strong>Triggers</strong>: <code>dataset</code>, <code>maxSegmentRad</code></p>
+<p>* <strong>Goal</strong>: Parse GeoJSON <code>Polygon</code> / <code>MultiPolygon</code> rings, subdivide long segments along great circles (<code>maxSegmentRad</code>), and pack unit ECEF n-vectors plus bounding cap metadata.</p>
+<p>* <strong>Visual</strong>:</p>
+<pre><code>
+  GeoJSON ring (lon/lat deg) ---&gt; Great-circle slerp densification ---&gt; Unit ECEF n-vectors [x, y, z, contourIdx]
+</code></pre>
+<p>* <strong>Inputs</strong>: <code>geojsonContours</code>, <code>maxSegmentRad</code>.</p>
+<p>* <strong>Outputs</strong>: <code>contourNVectors</code> (<code>contourPoints</code> stride 4, <code>contourMeta</code> with <code>offset</code>, <code>size</code>, <code>capCenter</code>, <code>capCosRadius</code>, <code>holeRings</code>).</p>
+<p>* <strong>Source &amp; Tests</strong>: <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/contour-nvectors/generator.ts">contour-nvectors</a> | <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/contour-nvectors.test.ts">test</a></p>
+<p>---</p>
+<h3>3.2 <code>city-contour-index</code></h3>
+<p>* <strong>Kind</strong>: <code>cpu</code> | <strong>Triggers</strong>: <code>dataset</code></p>
+<p>* <strong>Goal</strong>: Find which country/landmass polygon contains each city so <code>border-raycast-tpays</code> only tests rays against that city's own contour.</p>
+<p>* <strong>Algorithm</strong>: Spherical bounding-cap prefilter (<code>dot(cityUnit, capCenter) &gt;= capCosRadius</code>) followed by exact 2D tangent-plane point-in-polygon test.</p>
+<p>* <strong>Inputs</strong>: <code>cityLonLatRadians</code>, <code>contourNVectors</code>.</p>
+<p>* <strong>Outputs</strong>: <code>cityContourIndex</code> (<code>Int32Array[C]</code>, <code>-1</code> if outside all polygons).</p>
+<p>* <strong>Source &amp; Tests</strong>: <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/city-contour-index/generator.ts">city-contour-index</a> | <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/city-contour-index.test.ts">test</a></p>
+<p>---</p>
+<h3>3.3 <code>border-raycast-tpays</code></h3>
+<p>* <strong>Kind</strong>: <code>gpu</code> (WGSL + WebGL2 + CPU oracle) | <strong>Triggers</strong>: <code>dataset</code>, <code>maxSegmentRad</code></p>
+<p>* <strong>Goal</strong>: For every city and every 1° azimuth (<code>N = 360</code>), find the angular distance $t_{\text{pays}}$ (in radians) from the city to its containing country border.</p>
+<p>* <strong>Visual</strong>:</p>
+<p>!<a href="assets/border-raycast.svg">Great-circle border raycast t_pays</a></p>
+<p>* <strong>Inputs</strong>: <code>cityNedToEcef</code>, <code>cityContourIndex</code>, <code>contourNVectors</code>.</p>
+<p>* <strong>Outputs</strong>: <code>tPaysRadians</code> (<code>Float32Array[C * 360]</code>, <code>+Infinity</code> if no forward hit).</p>
+<p>* <strong>Source &amp; Tests</strong>: <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/border-raycast-tpays/generator.ts">border-raycast-tpays</a> | <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/tpays.test.ts">test</a></p>
+<p>---</p>
+<h3>3.4 <code>country-tessellation</code></h3>
+<p>* <strong>Kind</strong>: <code>cpu</code> | <strong>Triggers</strong>: <code>dataset</code>, <code>countryInteriorPointSpacing</code></p>
+<p>* <strong>Goal</strong>: Fill country polygons with interior points using a spherical <strong>Fibonacci lattice</strong> and triangulate them with <code>Delaunator</code> (excluding triangles inside holes or outside exterior rings), computing equirectangular UVs once.</p>
+<p>* <strong>Why interior points?</strong>: Without interior points, a large flat triangle spanning a continent would cut *through* the curved Earth sphere in globe mode instead of following the curvature.</p>
+<p>* <strong>Visual</strong>:</p>
+<p>!<a href="assets/country-tessellation.svg">Fibonacci lattice interior points and country extrusion</a></p>
+<p>* <strong>Inputs</strong>: <code>contourNVectors</code>, <code>spacingRadians</code>.</p>
+<p>* <strong>Outputs</strong>: <code>countryMeshTopology</code> (<code>vertices</code> unit ECEF <code>Float64Array</code>, <code>indices</code> <code>Uint32Array</code>, <code>uvs</code> <code>Float32Array</code>).</p>
+<p>* <strong>Source &amp; Tests</strong>: <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/country-tessellation/generator.ts">country-tessellation</a> | <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/country-tessellation.test.ts">test</a></p>
+<p>---</p>
+<h3>3.5 <code>country-extrusion</code></h3>
+<p>* <strong>Kind</strong>: <code>gpu</code> (WGSL + WebGL2 + CPU oracle) | <strong>Triggers</strong>: <code>dataset</code>, <code>countryInteriorPointSpacing</code>, <code>extrusion</code></p>
+<p>* <strong>Goal</strong>: Apply the extrusion height (<code>extrusion</code> meters) to vertices marked <code>isExtruded &gt; 0.5</code>, producing <code>[lonRad, latRad, heightMeters, isExtruded]</code>. In the interactive viewer, the top surface stays at $h = 0$ and the bottom skirt extrudes inward ($h = -\text{extrusion}$) toward Earth center.</p>
+<p>* <strong>Inputs</strong>: <code>countryMeshTopology</code> / <code>countryInputVertices</code>, <code>extrusion</code>.</p>
+<p>* <strong>Outputs</strong>: <code>countryExtrudedLonLat</code> (<code>Float32Array</code>, stride 4).</p>
+<p>* <strong>Source &amp; Tests</strong>: <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/country-extrusion/generator.ts">country-extrusion</a> | <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/countries.test.ts">test</a></p>
+<p>---</p>
+<h3>3.6 <code>country-projection</code></h3>
+<p>* <strong>Kind</strong>: <code>gpu</code> (WGSL + WebGL2 + CPU oracle; also executed directly in the Three.js / Babylon.js vertex shader) | <strong>Triggers</strong>: <code>dataset</code>, <code>countryInteriorPointSpacing</code>, <code>extrusion</code>, <code>projection</code></p>
+<p>* <strong>Goal</strong>: Project <code>[lonRad, latRad, heightMeters]</code> through the active <code>start</code> and <code>end</code> projections (<code>globe</code>, <code>equirectangular</code>, <code>mercator</code>, <code>winkel</code>, <code>eckert</code>, <code>vanDerGrinten</code>, <code>conicEquidistant</code>) and blend with <code>mix(start, end, percent / 100)</code>.</p>
+<p>* <strong>Note</strong>: In <code>globe</code> mode, <code>zCoeff</code> is <strong>not</strong> applied so country/cone geometry remains exact.</p>
+<p>* <strong>Inputs</strong>: <code>countryExtrudedLonLat</code>, <code>projectionParams</code>.</p>
+<p>* <strong>Outputs</strong>: <code>countryVertices</code> (<code>Float32Array</code>, stride 3 in meters).</p>
+<p>* <strong>Source &amp; Tests</strong>: <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/country-projection/generator.ts">country-projection</a> | <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/geometry/projections.test.ts">test</a></p>
+<p>---</p>
+<h2>4. Transport &amp; Time-Cone Generators</h2>
+<h3>4.1 <code>edge-transport-atlas</code></h3>
+<p>* <strong>Kind</strong>: <code>cpu</code> | <strong>Triggers</strong>: <code>dataset</code></p>
+<p>* <strong>Goal</strong>: Separate transport edges into <strong>terrestrial</strong> links (which shape city cones) and <strong>non-terrestrial / air</strong> links (which become 3D curves), compute each edge's azimuth in the origin city's NED frame, and pack CSR ranges per city.</p>
+<p>* <strong>Inputs</strong>: <code>preparedData</code>, <code>cityNedToEcef</code>.</p>
+<p>* <strong>Outputs</strong>: <code>edgeAtlasStatic</code>, <code>edgeRangesByCity</code> (<code>[offset, count]</code> per city), <code>curveEdgesStatic</code> (origin, dest, mode, years, great-circle angle $\theta$).</p>
+<p>* <strong>Source &amp; Tests</strong>: <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/edge-transport-atlas/generator.ts">edge-transport-atlas</a> | <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/edge-atlas.test.ts">test</a></p>
+<p>---</p>
+<h3>4.2 <code>speed-alpha-table</code></h3>
+<p>* <strong>Kind</strong>: <code>cpu</code> | <strong>Triggers</strong>: <code>dataset</code></p>
+<p>* <strong>Goal</strong>: Precompute for every year in the dataset: <code>Vmax</code> (fastest active mode speed), <code>Vroad</code> (baseline road speed), per-mode speeds in <code>m/s</code> (clamping active terrestrial modes up to <code>Vroad</code>), and the cone elevation angle $\alpha$ per mode.</p>
+<p>* <strong>Formula</strong>:</p>
+<p>$$\alpha = \arctan\!\left(\sqrt{\max\!\left(0,\; \left(\frac{V_{\max}}{v_{\text{mode}}}\right)^2 - 1\right)}\right)$$</p>
+<p>* Faster mode ($v_{\text{mode}} \to V_{\max}$) $\implies \alpha \to 0^\circ$ (flat, wide reach).</p>
+<p>* Slower mode ($v_{\text{mode}} \ll V_{\max}$) $\implies \alpha \to 90^\circ$ (steep, narrow cone).</p>
+<p>* <strong>Inputs</strong>: <code>preparedData</code> (<code>modes</code>, <code>speedSeries</code>, <code>yearSpan</code>).</p>
+<p>* <strong>Outputs</strong>: <code>annualGlobals</code> (<code>[Vmax, Vroad, roadAlpha, 0]</code> per year), <code>modeSpeedMps</code>, <code>modeAlpha</code> (<code>-1</code> when inactive).</p>
+<p>* <strong>Source &amp; Tests</strong>: <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/speed-alpha-table/generator.ts">speed-alpha-table</a> | <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/speed-alpha-table.test.ts">test</a></p>
+<p>---</p>
+<h3>4.3 <code>raw-cones</code></h3>
+<p>* <strong>Kind</strong>: <code>gpu</code> | <strong>Triggers</strong>: <code>year</code>, <code>attenuationRadians</code>, <code>coneAngularPrecision</code>, <code>coneShapeMode</code>, <code>dataset</code></p>
+<p>* <strong>Goal</strong>: For each city and each azimuth ray $r \in [0, N)$, scan active terrestrial edges in the city's CSR slice, interpolate $\alpha(\theta)$ toward <code>roadAlpha</code> using <code>smoothstep</code> within <code>attenuationRadians</code>, and emit the unclipped cone rim point in ECEF. When <code>coneShapeMode === "road-only"</code>, every ray uses uniform <code>roadAlpha</code> (simple undeformed cones).</p>
+<p>* <strong>Visual</strong>:</p>
+<p>!<a href="assets/cone-alpha-o7.svg">Raw time-cone slope angle alpha</a></p>
+<p>* <strong>Inputs</strong>: <code>cityNedToEcef</code>, <code>annualGlobals</code>, <code>modeAlpha</code>, <code>edgeAtlasStatic</code>, <code>edgeRangesByCity</code>, <code>coneLengthMeters</code>.</p>
+<p>* <strong>Outputs</strong>: <code>rawConeRimEcef</code> (<code>Float32Array[C * N * 4]</code>), <code>coneAlphaByRay</code> (<code>Float32Array[C * N]</code>).</p>
+<p>* <strong>Source &amp; Tests</strong>: <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/raw-cones/generator.ts">raw-cones</a> | <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/raw-cones.test.ts">test</a></p>
+<p>---</p>
+<h3>4.4 <code>cone-intersections-o7</code></h3>
+<p>* <strong>Kind</strong>: <code>gpu</code> (WGSL + WebGL2 + CPU) | <strong>Triggers</strong>: <code>rawConeRimEcef</code>, <code>kSelectedNeighbor</code>, <code>knnSelectedBySector</code></p>
+<p>* <strong>Goal</strong>: Clip each city's cone rays against its $k$ selected neighbor cones using <strong>O7 2D horizontal-disk <code>[tEnter, tExit]</code> azimuth-arc culling</strong> + Möller–Trumbore ray-triangle intersection.</p>
+<p>* <strong>Why O7?</strong>: Testing all $N$ facets of all $k$ neighbors is slow. O7 projects the ray onto each neighbor's horizontal disk of radius $L$, computes the entry/exit azimuths $(\phi_A, \phi_B)$ on the neighbor's cone, and tests only the few facets inside that arc — giving exact parity with exhaustive search at high speed.</p>
+<p>* <strong>Visual</strong>:</p>
+<p>!<a href="assets/cone-alpha-o7.svg">O7 2D disk azimuth-arc culling</a></p>
+<p>* <strong>Inputs</strong>: <code>cityNedToEcef</code>, <code>rawConeRimEcef</code>, <code>knnSelectedBySector</code>, <code>kSelectedNeighbor</code>.</p>
+<p>* <strong>Outputs</strong>: <code>tConesMeters</code> (<code>Float32Array[C * N]</code>, minimum hit distance or <code>1e38</code> if unclipped).</p>
+<p>* <strong>Source &amp; Tests</strong>: <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/cone-intersections-o7/generator.ts">cone-intersections-o7</a> | <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/cone-intersections-o7.test.ts">test</a></p>
+<p>---</p>
+<h3>4.5 <code>cone-intersections-exhaustive</code></h3>
+<p>* <strong>Kind</strong>: <code>gpu</code> (WGSL + CPU) | <strong>Triggers</strong>: <code>rawConeRimEcef</code>, <code>kSelectedNeighbor</code>, <code>knnSelectedBySector</code></p>
+<p>* <strong>Goal</strong>: Reference <strong>brute-force oracle</strong> that tests every ray against *all* $N$ facets of each selected neighbor cone. Used in parity tests and benchmarks to prove <code>cone-intersections-o7</code> matches identically.</p>
+<p>* <strong>Inputs / Outputs</strong>: Same as <code>cone-intersections-o7</code>.</p>
+<p>* <strong>Source &amp; Tests</strong>: <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/cone-intersections-exhaustive/generator.ts">cone-intersections-exhaustive</a> | <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/cone-intersections-exhaustive.test.ts">test</a></p>
+<p>---</p>
+<h3>4.6 <code>cone-topology</code></h3>
+<p>* <strong>Kind</strong>: <code>cpu</code> | <strong>Triggers</strong>: <code>coneAngularPrecision</code>, <code>dataset</code></p>
+<p>* <strong>Goal</strong>: Build the static triangle index buffer (<code>coneIndexBuffer</code>) and base UVs for all $C$ cones (<code>N + 1</code> vertices per city: 1 apex + $N$ rim points, $N$ triangles per city).</p>
+<p>* <strong>Inputs</strong>: <code>cityCount</code>, <code>azimuthSampleCount</code>.</p>
+<p>* <strong>Outputs</strong>: <code>coneIndexBuffer</code> (<code>Uint32Array[C * N * 3]</code>), <code>coneBaseUv</code>.</p>
+<p>* <strong>Source &amp; Tests</strong>: <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/cone-topology/generator.ts">cone-topology</a> | <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/cone-topology.test.ts">test</a></p>
+<p>---</p>
+<h3>4.7 <code>cone-geometry</code></h3>
+<p>* <strong>Kind</strong>: <code>gpu</code> | <strong>Triggers</strong>: <code>year</code>, <code>coneRestrictionMode</code>, <code>rawConeRimEcef</code>, <code>tPaysRadians</code></p>
+<p>* <strong>Goal</strong>: Combine <code>tConesMeters</code> (cone-cone intersection) and <code>tPaysRadians</code> (country border angle converted to slant distance via the Law of Sines: $VI = \frac{R \sin(t_{\text{pays}})}{\cos(t_{\text{pays}} - \alpha)}$) according to <code>coneRestrictionMode</code> (<code>raw</code>, <code>cones-only</code>, <code>countries-only</code>, <code>countries-and-cones</code>), emitting final clipped rim ECEF positions and UVs.</p>
+<p>* <strong>Visual (Law of Sines in plane $OVR$)</strong>:</p>
+<p>!<a href="assets/cone-tpays-vi.svg">Law of Sines in plane OVR for VI border intersection</a></p>
+<p>* <strong>Inputs</strong>: <code>cityNedToEcef</code>, <code>rawConeRimEcef</code>, <code>coneAlphaByRay</code>, <code>tConesMeters</code>, <code>tPaysRadians</code>, <code>coneRestrictionMode</code>.</p>
+<p>* <strong>Outputs</strong>: <code>coneFinalEcef</code> (<code>Float32Array[C * N * 4]</code>), <code>coneUvs</code> (<code>Float32Array[C * N * 2]</code>).</p>
+<p>* <strong>Source &amp; Tests</strong>: <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/cone-geometry/generator.ts">cone-geometry</a> | <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/cone-geometry-projection.test.ts">test</a></p>
+<p>---</p>
+<h3>4.7b <code>cone-seam-stitch</code></h3>
+<p>* <strong>Kind</strong>: <code>cpu</code> | <strong>Triggers</strong>: <code>year</code>, <code>coneRestrictionMode</code>, <code>coneFacetCount</code>, <code>kSelectedNeighbor</code></p>
+<p>* <strong>Goal</strong>: Eliminate white triangular holes at 3-cone (and 2-cone + border) triple junctions by binary-searching the exact 3D intersection vertex <code>P*</code> where adjacent cone rays switch hit targets and splitting the boundary triangle.</p>
+<p>* <strong>Inputs</strong>: <code>cityNedToEcef</code>, <code>rawConeRimEcef</code>, <code>coneAlphaByRay</code>, <code>coneModeIndexByRay</code>, <code>coneFinalEcef</code>, <code>coneUvs</code>, <code>baseIndexBuffer</code>, <code>knnSelectedBySector</code>, <code>tPaysRadians</code>, <code>coneRestrictionMode</code>.</p>
+<p>* <strong>Outputs</strong>: <code>positionsEcef</code>, <code>uvs</code>, <code>modeIndexByVertex</code>, <code>indexBuffer</code>.</p>
+<p>* <strong>Source &amp; Tests</strong>: <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/cone-seam-stitch/generator.ts">cone-seam-stitch</a> | <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/cone-seam-stitch.test.ts">test</a></p>
+<p>---</p>
+<h3>4.7c <code>cone-flat-junction</code> (<code>REQ-GEN-030</code>, Piste A)</h3>
+<p>* <strong>Kind</strong>: <code>hybrid</code> (<code>variantGroup: "cone-flat-junction"</code>, default) | <strong>Triggers</strong>: <code>year</code>, <code>coneShapeMode</code>, <code>kSelectedNeighbor</code></p>
+<p>* <strong>Goal</strong>: Create a GTS-preserving V-fold junction between a flat <code>0°</code> HST cone and a steep neighbor cone (<code>alpha &gt; 0</code>): the steep cone descends at <code>alpha</code> to <code>d/4</code>, climbs back at <code>alpha</code> to altitude <code>0</code> at <code>d/2</code>, and smoothly fades (<code>cos^2(dPhi)</code>) so the exterior cone stays regular toward the border.</p>
+<p>* <strong>Inputs</strong>: <code>cityNedToEcef</code>, <code>coneAlphaByRay</code>, <code>coneFinalEcef</code>, <code>knnSelectedBySector</code>, <code>neighborLimit</code>, <code>kSelectedNeighbor</code>.</p>
+<p>* <strong>Outputs</strong>: <code>coneFinalEcef</code> (valley rims), <code>junctionPositionsEcef</code>, <code>junctionIndices</code>.</p>
+<p>* <strong>Source &amp; Tests</strong>: <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/cone-flat-junction/generator.ts">cone-flat-junction</a> | <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/cone-flat-junction.test.ts">test</a></p>
+<h3>4.7d <code>cone-flat-junction-dual-ring</code> (<code>REQ-GEN-031</code>, Piste B)</h3>
+<p>* <strong>Kind</strong>: <code>hybrid</code> (<code>variantGroup: "cone-flat-junction"</code>) | <strong>Triggers</strong>: <code>year</code>, <code>coneShapeMode</code>, <code>kSelectedNeighbor</code></p>
+<p>* <strong>Goal</strong>: Unified 2-ring cone mesh (<code>apex -&gt; midRing -&gt; outerRim</code>, <code>2*N + 1</code> vertices/city) eliminating separate junction strips while preserving the exact <code>d/4</code> valley and <code>d/2</code> ridge GTS V-fold toward flat <code>0°</code> cones.</p>
+<p>* <strong>Inputs</strong>: <code>cityNedToEcef</code>, <code>coneAlphaByRay</code>, <code>coneModeIndexByRay</code>, <code>coneFinalEcef</code>, <code>coneUvs</code>, <code>knnSelectedBySector</code>, <code>neighborLimit</code>, <code>kSelectedNeighbor</code>.</p>
+<p>* <strong>Outputs</strong>: <code>positionsEcef</code>, <code>uvs</code>, <code>modeIndexByVertex</code>, <code>indexBuffer</code>.</p>
+<p>* <strong>Source &amp; Tests</strong>: <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/cone-flat-junction-dual-ring/generator.ts">cone-flat-junction-dual-ring</a> | <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/cone-flat-junction-dual-ring.test.ts">test</a></p>
+<p>---</p>
+<h3>4.8 <code>cone-projection</code></h3>
+<p>* <strong>Kind</strong>: <code>gpu</code> (also executed in the Three.js / Babylon.js vertex shader) | <strong>Triggers</strong>: <code>projection</code>, <code>coneFinalEcef</code></p>
+<p>* <strong>Goal</strong>: Project cone apexes and clipped rim ECEF vertices through the active <code>start</code>/<code>end</code> projection and blend percentage.</p>
+<p>* <strong>Inputs</strong>: <code>cityNedToEcef</code>, <code>coneFinalEcef</code>, <code>projection</code>.</p>
+<p>* <strong>Outputs</strong>: <code>coneVertices</code> (<code>Float32Array[C * (N + 1) * 3]</code>).</p>
+<p>* <strong>Source &amp; Tests</strong>: <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/cone-projection/generator.ts">cone-projection</a> | <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/cone-geometry-projection.test.ts">test</a></p>
+<p>---</p>
+<h2>5. Non-Terrestrial (Air) Curve Generators</h2>
+<h3>5.1 <code>curve-base-controls</code></h3>
+<p>* <strong>Kind</strong>: <code>cpu</code> | <strong>Triggers</strong>: <code>dataset</code></p>
+<p>* <strong>Goal</strong>: For every non-terrestrial edge $(A, B)$, precompute the 4 unit-sphere cubic Bézier control directions (<code>A</code>, <code>B</code>, <code>P</code>, <code>Q</code> at $1/3$ and $2/3$ along the great-circle slerp).</p>
+<p>* <strong>Visual</strong>:</p>
+<p>!<a href="assets/curve-bezier.svg">Cubic Bezier arch above Earth sphere</a></p>
+<p>* <strong>Inputs</strong>: <code>curveEdgesStatic</code>, <code>cityNedToEcef</code>.</p>
+<p>* <strong>Outputs</strong>: <code>curveBaseControls</code> (<code>Float32Array[E_c * 16]</code>).</p>
+<p>* <strong>Source &amp; Tests</strong>: <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/curve-base-controls/generator.ts">curve-base-controls</a> | <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/curves.test.ts">test</a></p>
+<p>---</p>
+<h3>5.2 <code>curve-height-precompute</code></h3>
+<p>* <strong>Kind</strong>: <code>gpu</code> (WGSL + WebGL2 + CPU oracle) | <strong>Triggers</strong>: <code>dataset</code></p>
+<p>* <strong>Goal</strong>: Precompute the Bézier arch apex height $h$ (in meters) for every <code>(curveEdge, year)</code> pair (<code>-1</code> when the edge is inactive that year). Faster modes produce lower/flatter arches; slower modes produce higher arches.</p>
+<p>* <strong>Formula</strong>: Uses the spherical chord/secant velocity ratio so travel time along the arch matches the mode's speed relative to <code>Vmax</code>.</p>
+<p>* <strong>Inputs</strong>: <code>curveEdgesStatic</code>, <code>curveBaseControls</code>, <code>annualGlobals</code>, <code>modeSpeedMps</code>.</p>
+<p>* <strong>Outputs</strong>: <code>curveHeightByEdgeYear</code> (<code>Float32Array[E_c * yearCount]</code>).</p>
+<p>* <strong>Source &amp; Tests</strong>: <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/curve-height-precompute/generator.ts">curve-height-precompute</a> | <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/curves.test.ts">test</a></p>
+<p>---</p>
+<h3>5.3 <code>curve-topology</code></h3>
+<p>* <strong>Kind</strong>: <code>cpu</code> | <strong>Triggers</strong>: <code>pointsPerCurve</code>, <code>curveRenderMode</code>, <code>dataset</code></p>
+<p>* <strong>Goal</strong>: Precompute cubic Bernstein weights (<code>b0, b1, b2, b3</code> per sample $s$) and the maximum-capacity index buffer (<code>curveIndexBuffer</code>) for polylines (<code>2</code> indices/segment) so year changes only update <code>drawRange</code> without reallocating GPU buffers.</p>
+<p>* <strong>Inputs</strong>: <code>maxCurves</code>, <code>pointsPerCurve</code>, <code>curveRenderMode</code>.</p>
+<p>* <strong>Outputs</strong>: <code>curveIndexBuffer</code> (<code>Uint32Array</code>), <code>bernsteinWeights</code> (<code>Float32Array[P * 4]</code>).</p>
+<p>* <strong>Source &amp; Tests</strong>: <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/curve-topology/generator.ts">curve-topology</a> | <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/curves.test.ts">test</a></p>
+<p>---</p>
+<h3>5.4 <code>curve-geometry</code></h3>
+<p>* <strong>Kind</strong>: <code>gpu</code> | <strong>Triggers</strong>: <code>year</code>, <code>pointsPerCurve</code>, <code>curveHeightByEdgeYear</code></p>
+<p>* <strong>Goal</strong>: Compact all active curves ($h \ge 0$) for the selected year and evaluate their cubic Bézier centerlines in ECEF using <code>curveBaseControls</code>, <code>curveHeightByEdgeYear</code>, and <code>bernsteinWeights</code>.</p>
+<p>* <strong>Inputs</strong>: <code>curveBaseControls</code>, <code>curveHeightByEdgeYear</code>, <code>bernsteinWeights</code>, <code>yearIndex</code>.</p>
+<p>* <strong>Outputs</strong>: <code>curveCenterlineEcef</code> (<code>Float32Array[activeCurveCount * P * 4]</code>), <code>activeCurveCount</code>.</p>
+<p>* <strong>Source &amp; Tests</strong>: <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/curve-geometry/generator.ts">curve-geometry</a> | <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/curves.test.ts">test</a></p>
+<p>---</p>
+<h3>5.5 <code>curve-projection</code></h3>
+<p>* <strong>Kind</strong>: <code>gpu</code> (also executed in the Three.js / Babylon.js vertex shader) | <strong>Triggers</strong>: <code>projection</code>, <code>curveRenderMode</code>, <code>curveTubeRadius</code>, <code>curveCenterlineEcef</code></p>
+<p>* <strong>Goal</strong>: Project active curve centerline samples through the active <code>start</code>/<code>end</code> projection and blend percentage into scene meters.</p>
+<p>* <strong>Inputs</strong>: <code>curveCenterlineEcef</code>, <code>activeCurveCount</code>, <code>projection</code>.</p>
+<p>* <strong>Outputs</strong>: <code>curveVertices</code> (<code>Float32Array</code>).</p>
+<p>* <strong>Source &amp; Tests</strong>: <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/curve-projection/generator.ts">curve-projection</a> | <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/geometry/projections.test.ts">test</a></p>
+<p>---</p>
+<h3>5.6 <code>terrestrial-arcs</code></h3>
+<p>* <strong>Kind</strong>: <code>cpu</code> | <strong>Triggers</strong>: <code>year</code>, <code>showTerrestrialArcs</code>, <code>pointsPerCurve</code>, <code>dataset</code></p>
+<p>* <strong>Goal</strong>: Build deduplicated V-shaped broken arches (*arcs brisés*) in ECEF for active terrestrial transport edges faster than <code>Road</code> (e.g. <code>Expressway</code>, <code>Train</code>, <code>HST</code>), depressing the midpoint to <code>R - 0.5 * R * theta * tan(alpha)</code> when <code>modeAlpha</code> is provided (or <code>R + 4000 m</code> fallback) so they appear cleanly above simple <code>road-only</code> cones and as solid cylinders when <code>arcThickness &gt; 1</code>.</p>
+<p>* <strong>Inputs</strong>: <code>cityNedToEcef</code>, <code>edgeOriginIndexes</code>, <code>edgeDestIndexes</code>, <code>edgeModeDenseIndexes</code>, <code>edgeYearBegins</code>, <code>edgeYearEnds</code>, <code>modeTerrestrialFlags</code>, <code>roadDenseIndex</code>, <code>year</code>, <code>pointsPerCurve</code>, optional <code>modeAlpha</code>, <code>modeCount</code>, <code>yearIndex</code>.</p>
+<p>* <strong>Outputs</strong>: <code>terrestrialArcCenterlineEcef</code> (<code>Float32Array[activeTerrestrialArcCount * P * 4]</code>), <code>terrestrialArcModeDenseIndexes</code> (<code>Uint32Array[activeTerrestrialArcCount]</code>), <code>activeTerrestrialArcCount</code>.</p>
+<p>* <strong>Source &amp; Tests</strong>: <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/terrestrial-arcs/generator.ts">terrestrial-arcs</a> | <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/terrestrial-arcs.test.ts">test</a></p>
+<p>---</p>
+<h3>5.7 <code>terrestrial-corridor-surface</code></h3>
+<p>* <strong>Kind</strong>: <code>cpu</code> | <strong>Triggers</strong>: <code>year</code>, <code>coneShapeMode</code>, <code>corridorProfileMode</code>, <code>showTerrestrialArcs</code></p>
+<p>* <strong>Goal</strong>: When <code>coneShapeMode === "deformed"</code>, keep base cones <code>road-only</code> of uniform color and build a volumetric surface structure descending from each active terrestrial broken arch onto the underlying cone surface in each transport mode's color, supporting 4 cross-section profiles (<code>smooth</code>, <code>ogive</code>, <code>angular</code>, <code>far-cone</code>), 2-segment V-adhesion at city nodes, and cone-intersection clamping.</p>
+<p>!<a href="assets/saddle-profiles.svg">Saddle profiles and city-node cone adhesion</a></p>
+<p>* <strong>Inputs</strong>: <code>activeTerrestrialArcCount</code>, <code>pointsPerCurve</code>, <code>terrestrialArcCenterlineEcef</code>, <code>terrestrialArcModeDenseIndexes</code>, <code>cityNedToEcef</code>, <code>roadAlpha</code>, <code>profileMode</code>.</p>
+<p>* <strong>Outputs</strong>: <code>positionsEcef</code>, <code>modeIndexByVertex</code>, <code>indexBuffer</code> (plus <code>computeConeSaddleOcclusionMask</code> for transparent cones).</p>
+<p>* <strong>Source &amp; Tests</strong>: <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/terrestrial-corridor-surface/generator.ts">terrestrial-corridor-surface</a> | <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/terrestrial-corridor-surface.test.ts">test</a></p>
+<p>---</p>
+<h3>5.8 <code>time-space-anamorphosis</code> (<code>REQ-GEN-028</code>)</h3>
+<p>* <strong>Kind</strong>: <code>cpu</code> (<code>variantGroup: "anamorphosis"</code>, default) | <strong>Triggers</strong>: <code>year</code>, <code>anamorphosisPercent</code> (<code>0..100%</code>)</p>
+<p>* <strong>Goal</strong>: Couple horizontal MDS cartogram displacement with vertical cone slopes while preserving the <strong>Geographical Time-Space (ETG)</strong> invariant (<code>L_3D ∝ T</code>):</p>
+<li>Cities connected to <code>SMax</code> remain <strong>pinned</strong> (<code>0</code> displacement, <code>100%</code> Shriveling).</li>
+<li>Unpinned cities undergo damped spherical MDS toward their ETG travel-time distances <code>d*_ij = d_geo(i,j) * (Vmax / V_m)</code>, blended by <code>anamorphosisPercent / 100</code>.</li>
+<li>Directional cone slopes are recomputed via <code>cos(alpha'_ij) = clamp((d'_ij / d_ij) * cos(alpha_ij), cos(89.8°), 1)</code> so stretched directions produce flatter, directionally deformed cones.</li>
+<p>!<a href="assets/anamorphosis-mds-azimuthal.svg">ETG Anamorphosis Variants: Global MDS vs City-Centered Azimuthal</a></p>
+<p>* <strong>Inputs</strong>: <code>cityNedToEcef</code>, <code>edgeAtlas</code>, <code>speedAlphaTable</code>, <code>year</code>, <code>anamorphosisPercent</code>.</p>
+<p>* <strong>Outputs</strong>: <code>deformedCityNedToEcef</code>, <code>pinnedMask</code>, <code>cityDisplacementMeters</code>, <code>cityEffectiveAlphaByAzimuth</code>.</p>
+<p>* <strong>Source &amp; Tests</strong>: <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/time-space-anamorphosis/generator.ts">time-space-anamorphosis</a> | <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/time-space-anamorphosis.test.ts">test</a></p>
+<p>---</p>
+<h3>5.9 <code>time-space-anamorphosis-azimuthal</code> (<code>REQ-GEN-029</code>)</h3>
+<p>* <strong>Kind</strong>: <code>cpu</code> (<code>variantGroup: "anamorphosis"</code>) | <strong>Triggers</strong>: <code>year</code>, <code>anamorphosisPercent</code>, <code>selectedCityCode</code></p>
+<p>* <strong>Goal</strong>: City-centered azimuthal ETG anamorphosis variant: keeps the pole city and <code>SMax</code>-connected cities fixed, stretches unpinned cities radially along their bearing from the pole using Dijkstra shortest travel times, and adjusts directional cone slopes <code>alpha'(i, theta)</code> to preserve ETG segment lengths.</p>
+<p>* <strong>Source &amp; Tests</strong>: <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/src/compute/generators/time-space-anamorphosis-azimuthal/generator.ts">time-space-anamorphosis-azimuthal</a> | <a href="file:///home/abdou/workspace/shriveling_world_app-fluidity-rebuild/tests/generators/time-space-anamorphosis-azimuthal.test.ts">test</a></p>
+</main></body></html>

@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>work-breakdown.md — Shriveling World Docs</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; background:#0b1120; color:#e2e8f0; margin:0; padding:2rem; line-height:1.55; }
+  main { max-width: 980px; margin: 0 auto; }
+  a { color:#38bdf8; text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  h1,h2,h3 { color:#f8fafc; }
+  code { background:#1e293b; padding:0.12rem 0.35rem; border-radius:4px; color:#7dd3fc; }
+  pre { background:#0f172a; border:1px solid #334155; padding:1rem; border-radius:8px; overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; margin:1rem 0; }
+  td { border:1px solid #334155; padding:0.4rem 0.6rem; font-size:0.88rem; }
+  .svg-box { margin:0.75rem 0; overflow-x:auto; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:0.8rem; }
+  .card { background:#0f172a; border:1px solid #334155; border-radius:8px; padding:0.85rem; }
+  .card h3 { margin:0 0 0.35rem; font-size:1rem; }
+  .nav { margin-bottom:1.25rem; font-size:0.9rem; }
+</style>
+</head>
+<body><main>
+<div class="nav"><a href="../index.html">← Documentation Portal</a></div>
+<h1>Work Breakdown — GPGPU-first Rebuild (TDD, blank slate)</h1>
+<p>This document replaces the legacy work plan. It is ordered by dependency:</p>
+<p><strong>spec/contracts -&gt; tests -&gt; implementation -&gt; validation</strong>.</p>
+<p>A checkbox is ticked only when implementation (if applicable), tests,</p>
+<p>documentation, and the applicable checks (<code>npm run check</code>, <code>npm test</code>,</p>
+<p><code>npm run build</code>, <code>git diff --check</code>) all pass.</p>
+<p>Reset note (2026-12-22): all source code and tests were removed to restart on</p>
+<p>the generator package architecture. Only documentation and tooling remain.</p>
+<p>Every implementation lot below is unchecked and will be rebuilt in order.</p>
+<h2>Global lots</h2>
+<li>[x] L0-DOC — Single merged general normative specification (<code>general-specification.md</code>) and aligned documentation index.</li>
+<li>[x] L0-RESET — <code>src/</code> and <code>tests/</code> removed, tooling preserved.</li>
+<li>[x] L0-SPEC — Numbered detailed specification (<code>detailed-specification.md</code>) with REQ, generator contracts, diagrams, traceability.</li>
+<li>[x] L0-ALIGN — <code>README.md</code>, <code>DEVELOPER.md</code>, <code>AGENTS.md</code>, test notebooks, and tooling scripts aligned with the blank-slate/TDD state.</li>
+<li>[x] L0-TOOLING — Biome (lint/format), Valibot (manifest validation), Vitest coverage, npm scripts (<code>check/test/test:coverage/build:pages/prepare:datasets</code>), Vite base path via <code>VITE_BASE_PATH</code>, GitHub Pages workflow.</li>
+<h2>Phase 1 — Core contracts, generator packages, and session</h2>
+<li>[x] L1-CONTRACTS — TypeScript contracts (<code>src/contracts/</code>: <code>createOrchestrator</code>/<code>loadDataset</code> API, multi-instance config, execution modes <code>production</code>/<code>test</code>/<code>debug</code>, typed events/errors, stable IDs/opaque handles, Valibot manifest schema for folder manifests with bidirectional I/O declarations) + real contract tests in <code>tests/core/contracts.test.ts</code> (100% coverage on <code>src/contracts</code>), plus one atomic <code>it.todo</code> per REQ across <code>tests/core|data|orchestrator|gpu|ui</code>.</li>
+<li>Manifest contract covers folder-based generators: per-folder <code>manifest.json</code> file, uniform <code>index.ts</code> entry point, and shader placement for <code>gpu</code>/<code>hybrid</code> kinds.</li>
+<li>Next: turn each <code>it.todo</code> into a failing assertion (RED) immediately before implementing its lot, then GREEN.</li>
+<li>[x] L2-CORE-SESSION — <code>ShrivelingCore</code> (<code>createOrchestrator</code> + separate <code>loadDataset</code>, multi-instance support, scene reset/lights/textures hook) and orchestrator skeleton with generator folder discovery.</li>
+<li>Discovery &amp; modes: in <code>production</code>, scan all folders under <code>src/compute/generators/</code> and enforce source-to-sink DAG coverage; in <code>test</code>/<code>debug</code>, accept explicit generator list (folder or relative URL) and verify no isolated generator when &gt; 2; read <code>manifest.json</code> from each folder, validate with Valibot + bidirectional producer/consumer format/storage cross-check, reject missing or invalid manifests with <code>MANIFEST_INVALID</code> and no partial session.</li>
+<li>DAG: build deterministic topological order (lexicographic ID tie-break), validate cycles/missing dependencies/type mismatches/duplicate producers.</li>
+<li>Lifecycle: instantiate each generator from its folder <code>index.ts</code> entry point; call <code>init(context)</code> in DAG order (passing <code>gpuFramework</code>, <code>mode</code>, and <code>logger</code> in <code>debug</code>) before any <code>run()</code> to prepare shared context; on <code>init</code> failure dispose initialized generators in reverse order and fail creation; dispose in reverse initialization order; <code>test</code> mode returns timing excluding readback.</li>
+<li>Core services: profile bound at creation (new orchestrator on profile change), named resource registry with atomic handle publication, <code>gpuFramework</code> binding point reserved, minimal dirty-subgraph planning.</li>
+<li>Tests: <code>tests/orchestrator/manifest-discovery.test.ts</code> (<code>manifest.json</code> fixture folders, missing/invalid manifests, bidirectional mismatch, <code>production</code> source-to-sink, <code>test</code>/<code>debug</code> relative URLs &amp; <code>logger</code>, DAG errors, init order, init-failure reverse dispose), <code>tests/orchestrator/profile.test.ts</code>, <code>tests/orchestrator/resource-registry.test.ts</code>, <code>tests/orchestrator/orchestrator.test.ts</code> (REQ-CORE-001/002, REQ-ORCH-001/002/003/010/011/012, REQ-GEN-024 GREEN).</li>
+<li>[x] L3-REPLAY — 10-frame coalescing (<code>ReplayScheduler</code>) + single in-flight GPU replay gate (<code>onSubmittedWorkDone</code>/<code>fenceSync</code>), minimal dirty-subgraph execution (<code>executeReplaySubgraph</code>) via <code>init(context)</code>/<code>run()</code>/<code>dispose()</code>, staged atomic output publication on success (staging discarded on failure), no memory snapshot copy, view-only interaction isolation.</li>
+<li>Tests: <code>tests/orchestrator/replay.test.ts</code> (REQ-ORCH-004/005/007/008/009 GREEN).</li>
+<h2>Phase 2 — Data (tests first)</h2>
+<li>[x] L4-CSV — Canonical CSV parsing (<code>src/core/data/</code>: Papa Parse, dialect detection with explicit override, header checks, file/line/column/value diagnostics, no silent row dropping/coercion, dataset required/optional file classification: <code>radius</code> optional in <code>cities.csv</code>, unique case-insensitive <code>road</code> terrestrial=1, empty <code>eYearEnd</code>=open, optional enrichment CSVs requiring only <code>cityCode</code>).</li>
+<li>Tests: <code>tests/data/csv-parse.test.ts</code> (REQ-DATA-001/002/003/004 GREEN, including real <code>datasets/19</code> bundle smoke test).</li>
+<li>[x] L5-VALIDATION — Strict structural/referential dataset validation, no silent coercion, cityCode uniqueness and network/speed/enrichment reference checks.</li>
+<li>Tests: <code>tests/data/validation.test.ts</code> (REQ-DATA-005/003/006/007 GREEN).</li>
+<li>[x] L6-PREPARED — Deterministic compact <code>preparedData</code>, yearly speed equation, enrichment index, raw CSV text release.</li>
+<li>Tests: <code>tests/data/prepared-data.test.ts</code>, <code>tests/data/speed-equation.test.ts</code>, <code>tests/data/enrichment-index.test.ts</code> (REQ-DATA-006/007/011, REQ-GEN-003 GREEN).</li>
+<li>[x] L7-WORKER-DATASET — Dataset worker (parse/validate/prepare), dataset replacement (previous scene until structural validation), explicit errors.</li>
+<li>Tests: <code>tests/integration/dataset-worker.test.ts</code>, <code>tests/integration/dataset-client.test.ts</code>, <code>tests/e2e/dataset-load.spec.ts</code> (REQ-DATA-008/009/010 GREEN).</li>
+<h2>Phase 3 — Generator packages (static/geo, tests first per contract)</h2>
+<p>Every generator lot below creates one folder per generator under</p>
+<p><code>src/compute/generators/&lt;generator-id&gt;/</code> with its manifest file, uniform</p>
+<p><code>index.ts</code> entry point, implementation code, and shaders when applicable.</p>
+<li>[x] L8-GEO — Generator folders <code>contour-nvectors/</code> (with optional micro-segment simplification), <code>city-contour-index/</code>, <code>country-tessellation/</code> (REQ-GEN-004/005/006) plus shared spherical utilities in <code>src/geometry/</code>.</li>
+<li>Tests: folder manifests in the DAG, <code>tests/generators/contour-nvectors.test.ts</code>, <code>city-contour-index.test.ts</code>, <code>country-tessellation.test.ts</code>, <code>tests/generators/catalog.test.ts</code>.</li>
+<li>[x] L9-STATIC-CITY — Generator folders <code>static-city-matrices/</code>, <code>cone-length-knn-base/</code> (REQ-GEN-007/008: Option A fused stream without persistent <code>C^2</code> table, <code>~2 MB</code> <code>knnBasePool</code>, tiled ephemeral intermediate workspace) with deterministic NED/ECEF matrices and spiral KNN base pool.</li>
+<li>Tests: <code>tests/generators/static-city-matrices.test.ts</code>, <code>tests/generators/knn-base.test.ts</code>, catalog/DAG updated.</li>
+<li>[x] L17-WEBGPU — WebGPU backend (<code>gpuFramework</code>, pre-allocated <code>BindGroup</code>s/uniforms with 0 allocs in <code>run()</code>, contiguous <code>city-major</code> ray layout with 64-thread workgroups, shader loading from generator folders, compute dispatch, published handles, timings excluding readback in <code>test</code>). (Moved before L10 so every GPU generator lot compiles and verifies its WGSL shaders immediately.)</li>
+<li>[x] L18-WEBGL2 — WebGL2 backend (transform feedback / render-to-texture as selected per generator, tiled/texture strategy for <code>cone-length-knn-base</code> to avoid register spilling, pre-allocated VAOs/uniforms, shader loading from generator folders), same contract. (Moved before L10 so every GPU generator lot compiles and verifies its GLSL shaders immediately.)</li>
+<li>[x] L10-ANNUAL-TABLES — Generator folders <code>speed-alpha-table/</code> (inactive <code>&lt; 0</code>), <code>edge-transport-atlas/</code> (static city-ordered atlas, no separate annual filter pass), <code>border-raycast-tpays/</code> (fixed <code>N = 360</code> at <code>dataset</code> scope, subsampled by <code>360/N</code>) (REQ-GEN-010/011/012).</li>
+<li>Tests: <code>tests/generators/speed-alpha-table.test.ts</code>, <code>tests/generators/edge-atlas.test.ts</code>, <code>tests/generators/tpays.test.ts</code>, catalog/DAG updated.</li>
+<h2>Phase 4 — Cones (exhaustive first, then O7)</h2>
+<li>[x] L11-CONE-BASE — Generator folders <code>knn-topology-regroup/</code> (REQ-GEN-009), <code>cone-topology/</code> (REQ-GEN-013), <code>raw-cones/</code> (REQ-GEN-014, circular scan on static atlas + <code>coneShapeMode: "deformed" | "road-only"</code>), <code>cone-geometry/</code> + <code>cone-projection/</code> (REQ-GEN-017 split ECEF/UV vs projection-only), and <code>cone-seam-stitch/</code> (REQ-GEN-026 3D triple-junction seam stitching) with manifests, entry points, shader files for GPU/hybrid kinds, restriction modes, and <code>VI</code> rule.</li>
+<li>[x] L12-CONE-EXHAUSTIVE — Generator folder <code>cone-intersections-exhaustive/</code> (REQ-GEN-015, correctness/benchmark reference).</li>
+<li>[x] L13-CONE-O7 — Generator folder <code>cone-intersections-o7/</code> (REQ-GEN-016, direct face addressing + adjacent faces), same contract as exhaustive.</li>
+<li>[x] L14-CONE-PARITY-BENCH — Exhaustive vs O7 benchmark harness (WebGPU/WebGL2, 20 then 5000 cities), documented decision.</li>
+<h2>Phase 5 — Curves and countries</h2>
+<li>[x] L15-CURVES — Generator folders <code>curve-base-controls/</code>, <code>curve-height-precompute/</code> (5-pt Gauss-Legendre + 50-iter secant <code>10 m</code> tol), <code>curve-topology/</code> (Bernstein weights + polyline/ribbon/tube topology), <code>curve-geometry/</code> + <code>curve-projection/</code> (REQ-GEN-018..021 split ECEF vs projection-only), <code>terrestrial-arcs/</code> (REQ-GEN-025 V-shaped broken arches for faster-than-road terrestrial modes + <code>arcThickness</code> <code>100 m</code> tubes + endpoint spheres), and <code>terrestrial-corridor-surface/</code> (REQ-GEN-027 volumetric corridor meshes across <code>smooth</code>/<code>ogive</code>/<code>angular</code>/<code>far-cone</code> profiles).</li>
+<li>[x] L16-COUNTRIES — Generator folders <code>country-extrusion/</code> + <code>country-projection/</code> (REQ-GEN-022 split extrusion vs projection-only).</li>
+<h2>Phase 6 — Renderer sharing &amp; scene adapters</h2>
+<li>[x] L19-ZERO-COPY — Test zero-copy Babylon/Three sharing per profile; document fallback when unsupported.</li>
+<li>[x] L20-SCENE-ADAPTERS — Babylon.js and Three.js adapters (consume published outputs only, picking metadata, no scientific computation).</li>
+<h2>Phase 7 — UI / queryer / E2E</h2>
+<li>[x] L21-UI-SHELL — Vue UI (dataset/profile selection, phases, diagnostics, model/scene controls).</li>
+<li>[x] L22-QUERY — Query worker (250 ms debounce, latest request wins), search/filters/inspection.</li>
+<li>[x] L23-E2E — Playwright functional parity scenarios (load, year, projection, selection, dataset replacement, errors).</li>
+<h2>Phase 8 — Final validation</h2>
+<li>[x] L24-PARITY — CPU/WebGL2/WebGPU parity campaign on the 20-city dataset (relevant intermediates and final outputs).</li>
+<li>[x] L25-PERF — 5000-city performance campaign (WebGPU/WebGL2, 10 years, warmup, 5 runs, JSON output).</li>
+<li>[x] L26-VISUAL — Manual visual notebook executed and recorded.</li>
+<li>[x] L27-DOCS — README/DEVELOPER/specs/notebooks coherent; no references to removed legacy paths.</li>
+<h2>Phase 9 — Post-rebuild evolutions (Lots 5A–6)</h2>
+<li>[x] LOT-5A — Temporal playback (Play/Pause, <code>1x</code>/<code>2x</code>/<code>5x</code>) &amp; floating draggable/resizable <code>YearBadge</code>.</li>
+<li>[x] LOT-5B — High-res <code>.png</code> export (<code>1x</code>/<code>2x</code>/<code>4x</code>, HUD overlays, <code>CC-BY — Software: F. Abdou | Data: A. L'Hostis</code>) &amp; reproducible <code>.json</code> article presets (<code>ArticlePresetV1</code>).</li>
+<li>[x] LOT-5C — Adjustable cone opacity (<code>20%..100%</code>) &amp; shader fragment masking of cone triangles occluded beneath active saddles (<code>a_saddleMask</code>).</li>
+<li>[x] LOT-5D — Visual 2-city picking on the 3D scene &amp; interactive SVG 2D vertical cross-section (<code>CrossSection2D</code>).</li>
+<li>[x] LOT-6 — New dedicated generator <code>time-space-anamorphosis</code> (<code>REQ-GEN-028</code>): ETG-preserving spherical MDS + Shriveling hybrid with <code>SMax</code> pinning and directional cone slope coupling.</li>
+<li>[x] LOT-7A — Preserve user camera angle/zoom on projection blend, propagate <code>ignoreSteeperEngulfed</code> to <code>cone-seam-stitch</code> (Köln/Bonn void), and refine <code>conicEquidistant</code> projection stability.</li>
+<li>[x] LOT-7B — Sync <code>time-space-anamorphosis</code> with <code>Ignore</code> modes (<code>modeAlpha &gt;= 0</code>), sort <code>ArcsLegend</code> fastest-to-slowest, and add <code>−</code>/<code>+</code> duration range controls to <code>TimeSpaceScale</code>.</li>
+<li>[x] LOT-7C — Enforce 2-segment cone-wall alignment on saddles, add per-mode <code>Under</code>/<code>Above</code> terrestrial arc elevation, and enable smooth fractional-year cone slope interpolation during <code>Play</code>.</li>
+<li>[x] LOT-8 — Radio-group <code>variantGroup</code> discriminant in manifests &amp; orchestrator (<code>REQ-ORCH-013</code>), secondary-output replay for paused generators, and generator manifest refinement (<code>cone-intersections-*</code>, <code>cone-seam-stitch</code>).</li>
+<li>[x] LOT-9 — Dynamic <code>variantGroups</code> radio UI + <code>Compare O7 vs Exhaustive</code> parity benchmark in *Cones &amp; Borders*, plus <code>time-space-anamorphosis-azimuthal</code> (<code>REQ-GEN-029</code>) variant.</li>
+<li>[x] LOT-10 — GTS V-fold junction <code>cone-flat-junction</code> (<code>REQ-GEN-030</code>), flat-neighbor exclusion &amp; <code>fastest-terrestrial</code> CPU O7 routing (Köln/Bonn), exact 3D cone-ray broken arc midpoint (<code>terrestrial-arcs</code>), GTS labels/hover tooltips, compact inline checkboxes/radios, and non-overlapping floating HUD placement.</li>
+<li>[x] LOT-11 — GPU port of <code>fastest-terrestrial</code> into <code>cone-intersections-o7</code> (<code>webgpu.wgsl</code> + <code>webgl2.frag</code> via <code>.w</code> alpha packing), Piste A GPU shaders (<code>cone-flat-junction</code>), and Piste B <code>cone-flat-junction-dual-ring</code> (<code>REQ-GEN-031</code>) in <code>variantGroup: "cone-flat-junction"</code> for live UI evaluation.</li>
+<li>[x] LOT-12 — Bundle code-splitting (<code>vendor-three</code>, <code>vendor-babylon</code>, <code>vendor-vue</code>, lazy <code>smoke-hook.ts</code>), <code>gpu-flat-junction-runner.ts</code> (WebGPU/WebGL2 MRT for Piste A &amp; Piste B), <code>viewport-benchmarks.ts</code> (<code>Compare Piste A vs Piste B</code>), and <code>tests/e2e/fastest-terrestrial-gpu.spec.ts</code>.</li>
+<li>[x] LOT-13 — Modularize oversized UI/GPU files (<code>gpu-flat-junction-backends.ts</code>, <code>viewport-geometry-packers.ts</code>, <code>viewport-tube-packers.ts</code>, <code>viewport-queries.ts</code>, <code>app-shell.css</code>, <code>app-shell-global.css</code>), reducing <code>gpu-flat-junction-runner.ts</code> below 600 lines and extracting &gt;1,200 lines from <code>viewport-runtime.ts</code> and <code>App.vue</code>.</li>
+<li>[x] LOT-14 — Fix <code>coneFinalEcef</code> <code>C * N * 4</code> stride in <code>cone-flat-junction</code> (Piste A), <code>cone-flat-junction-dual-ring</code> (Piste B), and <code>gpu-flat-junction-runner.ts</code>, and flare <code>terrestrial-corridor-surface</code> saddles linearly from <code>0</code> at city apexes to <code>effWidth</code> at midpoint (folded-paper simple saddle).</li>
+<li>[x] LOT-15A — Bound flat <code>0°</code> cones to <code>d/2</code> Voronoi half-plane in <code>cone-intersections-o7</code> (<code>webgpu.wgsl</code>/<code>webgl2.frag</code>/CPU) and add dedicated GPU generator <code>cone-fast-subclip</code> (<code>REQ-GEN-032</code>) to clip fast-cone rims buried inside slower neighbor footprints (<code>Dresden/Berlin</code>) while preserving <code>Köln/Bonn</code> bypasses.</li>
+<li>[x] LOT-15B — Fix <code>terrestrial-corridor-surface</code> <code>far-cone</code> outer-edge neighbor clamp (removing <code>rSample = Math.min(rSample, rCone)</code> override + bounding-sphere <code>localCityDirs</code> pre-filter) and replace CPU <code>computeConeSaddleOcclusionMask</code> with GPU Stencil Buffer occlusion in <code>src/scene/three/index.ts</code> and <code>src/scene/babylon/index.ts</code>.</li>
+<li>[x] LOT-15C — Inject implicit <code>knnSelectedBySector</code> <code>Road</code> links in <code>time-space-anamorphosis</code> (fixing <code>Germany</code>/<code>Japan</code> with <code>Aircraft = Ignore</code>), extract shared <code>anamorphosis-common.ts</code>, and add <code>shaders/webgpu.wgsl</code> spherical MDS relaxation kernel.</li>
+<li>[x] LOT-16 — Factorize shared <code>PROJECTION_FRAGMENT_GLSL</code> (<code>src/scene/projection-glsl-common.ts</code>), extract <code>validation-enrichment.ts</code> from <code>validation.ts</code>, and add <code>tests/e2e/germany-regression.spec.ts</code>.</li>
+<li>[x] LOT-17 — Implement <code>cone-isochrones</code> (<code>REQ-GEN-033</code>) computing Dijkstra shortest travel times from <code>centerCityIndex</code> and 3D isochrone contour segments (<code>1 h / 2 h / 4 h</code>) along clipped cone surfaces.</li>
+<li>[x] LOT-18 — Implement <code>temporal-differential</code> (<code>REQ-GEN-034</code>) for $\Delta T = T(y_2) - T(y_1)$ accessibility differential mapping and automatic tunnel-effect detection (<code>detectTunnelEffectCities</code>, e.g. <code>Bonn</code> under <code>Köln</code>).</li>
+<li>[x] LOT-19 — Implement <code>src/ui/webm-exporter.ts</code> (<code>MediaRecorder</code> timeline animation capture with codec negotiation and clean fallback).</li>
+<li>[x] LOT-20 — Architectural remediation: move GPU runners from <code>src/ui/</code> into generator packages (<code>cone-intersections-o7</code>, <code>cone-fast-subclip</code>, <code>cone-flat-junction</code>, <code>time-space-anamorphosis</code>), move <code>viewport-benchmarks.ts</code> to <code>src/compute/benchmarks/</code>, and extract <code>src/core/orchestrator/dataset-pipeline.ts</code>.</li>
+<li>[x] LOT-21 — Modularize UI files: extract <code>src/ui/ExportPanel.vue</code> from <code>src/App.vue</code> and <code>src/ui/viewport-labels.ts</code> from <code>src/ui/viewport-runtime.ts</code>.</li>
+<li>[x] LOT-22 — Extract <code>src/compute/benchmarks/parity-20-dataset.ts</code> to bring <code>parity-20-campaign.ts</code> below 600 lines.</li>
+<li>[x] LOT-23 — Expose <code>getDagSnapshot()</code> / <code>replayNow()</code> on <code>CoreOrchestrator</code> and remove hardcoded generator names and manual GPU islands from <code>on-demand-pipeline.ts</code>, <code>pipeline-cone-stage.ts</code>, and <code>pipeline-anamorphosis-stage.ts</code> (<code>tests/orchestrator/dag-snapshot.test.ts</code>, <code>tests/orchestrator/agnostic-pipeline.test.ts</code>).</li>
+<li>[x] LOT-24 — Add <code>Pipeline / DAG</code> tab in 2nd position (<code>src/ui/PipelineDagTab.vue</code>), remove UI comparison buttons, cover all 7 <code>PROJECTION_IDS</code> in <code>cone-projection</code> / <code>country-projection</code> / <code>curve-projection</code> shaders, and fix <code>smoke-runtime.ts</code> dynamic imports (<code>tests/e2e/pipeline-dag.spec.ts</code>).</li>
+<li>[x] LOT-25 — Route <code>dataset-pipeline.ts</code> and <code>pipeline-curve-stage.ts</code> through <code>CoreOrchestrator.replayNow()</code>, remove dead <code>viewport-benchmarks.ts</code>, initialize <code>activeVariants</code> empty in <code>shell-state.ts</code>, dispose/recreate <code>CoreOrchestrator</code> on <code>setProfile()</code>, load initial DAG snapshot pre-dataset (<code>fetchInitialDagSnapshot</code>), and enforce <code>&lt;= 600</code>-line file modularity across <code>src/</code>.</li>
+<li>[x] LOT-26 — Fix <code>webgpu -&gt; webgl2</code> orchestrator fallback, <code>cone-flat-junction</code> <code>coneFoldedEcef</code> <code>Float32Array</code> output, split Piste B runner into <code>cone-flat-junction-dual-ring/gpu-runner.ts</code>, embed <code>documentation: "./README.md"</code> + inline SVG diagrams in all 33 generators, add DAG hover summary / left-click doc modal / right-click variant menu (<code>PipelineDagTab.vue</code>), update <code>markdown/</code>, and build unified <code>npm run doc</code> / <code>build:pages</code> portal (<code>Docs</code> header link).</li>
+<li>[x] LOT-27 — Port <code>cone-seam-stitch</code> to hybrid WebGPU compute (<code>shaders/webgpu.wgsl</code>) + WebGL2 GPGPU (<code>shaders/webgl2.frag</code>) via <code>gpu-runner.ts</code>, achieving <strong>39.40 ms</strong> median on 5,000 cities (<code>B2</code> WebGPU), with parity &amp; pipeline-caching unit tests (<code>tests/generators/cone-seam-stitch.test.ts</code>).</li>
+<h2>TDD exit criteria per lot</h2>
+<li>Atomic REQ test written (RED) before or with implementation, then GREEN.</li>
+<li>Nominal + edge + error cases.</li>
+<li>No production GPU readback.</li>
+<li>No scientific calculation in UI/renderer adapters.</li>
+<li>Coverage measured; no unexplained drop.</li>
+<li>Documentation and REQ traceability updated.</li>
+</main></body></html>

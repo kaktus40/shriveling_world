@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>dev_instructions.md — Shriveling World Docs</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; background:#0b1120; color:#e2e8f0; margin:0; padding:2rem; line-height:1.55; }
+  main { max-width: 980px; margin: 0 auto; }
+  a { color:#38bdf8; text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  h1,h2,h3 { color:#f8fafc; }
+  code { background:#1e293b; padding:0.12rem 0.35rem; border-radius:4px; color:#7dd3fc; }
+  pre { background:#0f172a; border:1px solid #334155; padding:1rem; border-radius:8px; overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; margin:1rem 0; }
+  td { border:1px solid #334155; padding:0.4rem 0.6rem; font-size:0.88rem; }
+  .svg-box { margin:0.75rem 0; overflow-x:auto; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:0.8rem; }
+  .card { background:#0f172a; border:1px solid #334155; border-radius:8px; padding:0.85rem; }
+  .card h3 { margin:0 0 0.35rem; font-size:1rem; }
+  .nav { margin-bottom:1.25rem; font-size:0.9rem; }
+</style>
+</head>
+<body><main>
+<div class="nav"><a href="../../index.html">← Documentation Portal</a></div>
+<h1>Requisites</h1>
+<p>You need updated version of node.js, npm and nvm:</p>
+<li>  <a href="https://github.com/nodesource/distributions/blob/master/README.md#deb">node latest version</a></li>
+<li>  <code>nvm install node </code></li>
+<p>Does not work with old version of nodejs (with version 4 does not work, with version 8 to 11 does)</p>
+<h1>Configuration of your IDE</h1>
+<p>In your IDE, need to install xo extension :</p>
+<li>  <a href="https://github.com/SamVerschueren/vscode-linter-xo">vscode-linter-xo</a> for vscode</li>
+<li>  <a href="https://github.com/xojs/atom-linter-xo">linter-xo</a> for atom</li>
+<h2>Visual Studio Code tricks</h2>
+<p>* Using Visual Studio Code in Ubuntu, the integrated terminal may not fully work (e.g. error 134 with <code>npm run dev</code>); Solution: __File__ -&gt; __Preferences__ -&gt; __Settings__ -&gt; __Features__ -&gt; __Terminal__ -&gt; __Inherit Env__</p>
+<h1>Compiling sources and launching the server</h1>
+<p>First you need to download sources from this github page. Copy the folder on your machine.</p>
+<p>Go inside the application folder and open a terminal, execute the following lines, one by one:</p>
+<p>* <code>npm i</code> (update nodejs)</p>
+<p>* <code>npm run build</code> (compile sources)</p>
+<p>* <code>npm run dev</code> (quick compile sources, launch server)</p>
+<p>Then open in a browser this address http://localhost:3000.</p>
+<p>Test each modification of the code with</p>
+<p>* <code>npm run dev</code></p>
+<h2>Known errors</h2>
+<p>* The instruction <code>npm i</code> may fail because of errors in the configuration of node or node packages. To solve the issue run <code>npm audit</code> and do what the results indicate.</p>
+<p>* The instruction <code>npm run dev</code> may fail with lots of errors. It may then be necessary to reinstall node dependencies. To do so remove the _node_modules_ folder in the app folder (_shriveling_world_), and run again <code>npm i</code>, <code>npm run build</code>, and <code>npm run dev</code></p>
+<p>* Sometimes the browser executes and old version of the code. In order to fresh start the client type <code>CTRL+F5</code></p>
+<h1>Git tutorial</h1>
+<h2>Create Branch with GitKraken</h2>
+<p>On the left of GitKraken window, right-click on _master_, select _Create branch here_, and then write a name for the branch (in the example the branch will be named _TestDataSet_).</p>
+<h2>Test a Pull Request before merging</h2>
+<p>1. In GitHub find the ID number of the PR after the PR's title and the '#'</p>
+<p>2. In terminal execute 'git fetch origin pull/ID/head:BRANCHNAME'</p>
+<p>3. This 'BRANCHNAME' is the code proposed in the PR</p>
+<h2>Merge branch into distant _Master_</h2>
+<p>Once all changes are considered worth being pushed to _master_, _stage_ and _commit_ changes to the branch.</p>
+<p>1. Before merging it is necessary to include in the local _master_ and in the branch the recent changes to the distant _master_. This is done by the instruction _pull rebase_. On the left of GitKraken window:</p>
+<p>* select the branch _master_ and do a _pull rebase_</p>
+<p>* right click on the branch _TestDataSet_ and run _Rebase master on TestDataSet_. Conflicts may have to be resolved.</p>
+<p>2. Then in the branch in the upper left window of GitKraken, right click and, _Merge TestDataSet into master_ will introduce changes of the branch into the local _master_.</p>
+<p>3. Finally _push_ the modifications to the distant _master_.</p>
+<p>Alternatively: _Start a pull request to origin from origin/TestDataSet_</p>
+</main></body></html>

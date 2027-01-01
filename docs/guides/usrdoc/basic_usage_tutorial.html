@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>basic_usage_tutorial.md — Shriveling World Docs</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; background:#0b1120; color:#e2e8f0; margin:0; padding:2rem; line-height:1.55; }
+  main { max-width: 980px; margin: 0 auto; }
+  a { color:#38bdf8; text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  h1,h2,h3 { color:#f8fafc; }
+  code { background:#1e293b; padding:0.12rem 0.35rem; border-radius:4px; color:#7dd3fc; }
+  pre { background:#0f172a; border:1px solid #334155; padding:1rem; border-radius:8px; overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; margin:1rem 0; }
+  td { border:1px solid #334155; padding:0.4rem 0.6rem; font-size:0.88rem; }
+  .svg-box { margin:0.75rem 0; overflow-x:auto; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:0.8rem; }
+  .card { background:#0f172a; border:1px solid #334155; border-radius:8px; padding:0.85rem; }
+  .card h3 { margin:0 0 0.35rem; font-size:1rem; }
+  .nav { margin-bottom:1.25rem; font-size:0.9rem; }
+</style>
+</head>
+<body><main>
+<div class="nav"><a href="../../index.html">← Documentation Portal</a></div>
+<h1>Basic usage tutorial</h1>
+<h2>Further help</h2>
+<p>Beyond the basic instructions provided here, more detailed instructions can be found</p>
+<p>* in the user doc section of the website</p>
+<p>* in the <a href="https://github.com/theworldisnotflat/shriveling_world/discussions">discussion forum</a></p>
+<h2>First steps</h2>
+<p><strong>Step #1</strong>:The app runs in a browser from this address:</p>
+<p><a href="/app/">Shriveling world</a></p>
+<p><strong>Step #2</strong>: Once the app runs in the browser data is read by two alternative ways:</p>
+<p>* Click on predefined dataset list on the left side of the browser window</p>
+<p>* Introduce data in the app by drag &amp; drop (see below)</p>
+<p>_Attention: in any case data processing may take time, depending on the number of cities and the performance of your own machine, CPU and GPU. So once you have clicked on the list of predefined datasets or drag &amp; drop files, you have to wait for a few seconds_</p>
+<p><strong>Step #3</strong>: enjoy! <a href="#navigation">navigate</a> around the three dimensional structure with <a href="#navigation">mouse controls</a>, define projection through interface, define desired control parameters through the interface on the right. Reload the page in the browser before changing dataset.</p>
+<h2>Introducing data in the application by drag &amp; drop</h2>
+<p>Drag &amp; drop the following geojson and csv files found in the folder datasets in the web app:</p>
+<li>  cities.csv</li>
+<li>  population.csv</li>
+<li>  transport_mode_code.csv</li>
+<li>  transport_mode_speed.csv</li>
+<li>  transport_network.csv</li>
+<li>  110m_land_shrivel.geojson</li>
+<h2>General parameters</h2>
+<p>Instructions for the application are provided in a lateral user interface.</p>
+<p>Most commands can be accessed through the lateral UI:</p>
+<li>  __Year__: base year of the representation (value in the networks files) 'Generalities', 'year'</li>
+<p>* __Cartographic projection__:</p>
+<p>* __Static__: change 'Generalities', 'projection', 'Initial projection' the variable _projectionInit_ : projection with values in in the following range :</p>
+<p>*   'none' for a three dimensional un-projected representation</p>
+<p>*   'equirectangular' or 1 for an equilateral flat representation</p>
+<p>*   'Mercator' or 2 for a 2-dimensional Mercator</p>
+<p>* __Dynamic__</p>
+<p>* Set the final projection: 'Generalities', 'projection', 'final projection'</p>
+<p>* 'transition': transition value between projectionBegin and projectionEnd. Value included in the range 0 to 100 included.</p>
+<h2>Parameters of the geometry of the model</h2>
+<p>More detail about the three dimensional geometry of the model, <a href="/marks/usrdoc/model_geometry">here</a>.</p>
+<li>__Cones__:</li>
+<p>* __Color__: Menu 'Cones', 'cones color'</p>
+<p>* __Rendering quality__: ``<code>coneStep</code>`` modifies the visual aspect of cones. The default value is 15 degrees, a facet = 15°; a recommended value is 5 or less. Lower values will generate higher quality graphics, at the cost of larger export files and resource consuming rendering</p>
+<p>* The __shape of cones__ has currently three available options:</p>
+<p>* in the default __based on road__ case, all cones are simple regular cones with a unique slope -- for a given year -- based on the road speed</p>
+<p>* in the __fast terrestrial transport mode__ case, cones all have a regular shape but may have different slopes; the slope of a cone is determined by the connection to a terrestrial transport mode faster than road. The mere connection of the city to the a high speed rail line network will alter the slope of its cone, expressing its access to fast speed. In this case the slope, i.e. the local time-space relative speed, is potentially wrong in many places, but we produce an image that highlights the connectivity of cities to hight speed terrestrial transport networks. In this case, we ignore the 'tunnel effect' of fast transport networks.</p>
+<p>* in the __complex cones__ case, cones are locally deformed based on existing incoming or departing edges of transport terrestrial transport modes faster than road, typically expressway or High-Speed Rail lines. In this case, as in the previous one, we ignore the 'tunnel effect' of fast transport networks.</p>
+<p>* More to come: the [horse saddle]()</p>
+<p>* __Curves__:</p>
+<p>* __Color__ and __transparency__: curves may have a different color and transparency according to the transport mode they represent, chosen in 'Curves', 'terrestrial modes' and 'Aircraft'</p>
+<p>* __Straight lines__ or __curves__:  the parameter 'nb of points' will populate the variable  ``<code>nbPointsPerCurve=X</code>`` where X is an integer between 1 and 199 included. This value determines the way curves are drawn:</p>
+<li>The value <strong>1</strong> draws all straight lines</li>
+<li>The value <strong>2</strong> draws a broken line, as two segments with an intermediate point; the line has the desired length</li>
+<li>A value superior to __2__ will interpolate a Bézier curve of the desired length. This curve can be a geodesic in the non projected case, or can be a longer curve. Recommended value is superior to __50__ for a high quality graphic</li>
+<h2>Navigation</h2>
+<p>* __zoom__ in or out = mouse scroll</p>
+<p>* __rotation__ (around the center of the earth) = left click + move</p>
+<p>* __translation__ = right click + move</p>
+<h2>Exports</h2>
+<p>* The __three dimensional scene__ can be exported. Export to gltf (.obj) file format is available (red button in the bottom). In order to import in Blender the file produced from the app, see <a href="/marks/usrdoc/blender_instructions">Blender instructions</a>. Beware: creating the file may be a lengthy process.</p>
+<p>* A __travel times matrix__ in minutes between the cities of the input dataset can be exported (for generating plastic space maps for instance). _Year_ of reference is fixed in the GUI interface. The matrix computation is preceded by the generation of multiple road edges in order to provide the minimum path algorithm with sufficient input data. The matrix is exported from the browser console (F12, Ctrl + Shift + K or Command + Option + K) with the instruction:</p>
+<p>* ``<code>bigBoard._merger.merge(true,'aFileNameForTheMatrix')</code>``</p>
+<h2>Testing lengths and angles</h2>
+<p>As the final output of the tool is, in the general case, an image, testing the distances and angles is a way to make sure the model is correct:</p>
+<li>  length of straight edges and links can be <a href="https://timespace.hypotheses.org/115">measured with a ruler on the screen</a> or on a printed image</li>
+<li>  length of curves may be measured by means of a little string adjusted along the image and then measured with the ruler</li>
+<li>  measuring angles with <a href="https://www.ginifab.com/feeds/angle_measurement/">an on-line protractor tool</a></li>
+</main></body></html>

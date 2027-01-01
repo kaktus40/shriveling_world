@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>curve-base-controls — Shriveling World Docs</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; background:#0b1120; color:#e2e8f0; margin:0; padding:2rem; line-height:1.55; }
+  main { max-width: 980px; margin: 0 auto; }
+  a { color:#38bdf8; text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  h1,h2,h3 { color:#f8fafc; }
+  code { background:#1e293b; padding:0.12rem 0.35rem; border-radius:4px; color:#7dd3fc; }
+  pre { background:#0f172a; border:1px solid #334155; padding:1rem; border-radius:8px; overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; margin:1rem 0; }
+  td { border:1px solid #334155; padding:0.4rem 0.6rem; font-size:0.88rem; }
+  .svg-box { margin:0.75rem 0; overflow-x:auto; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:0.8rem; }
+  .card { background:#0f172a; border:1px solid #334155; border-radius:8px; padding:0.85rem; }
+  .card h3 { margin:0 0 0.35rem; font-size:1rem; }
+  .nav { margin-bottom:1.25rem; font-size:0.9rem; }
+</style>
+</head>
+<body><main>
+<div class="nav"><a href="../index.html">← Documentation Portal</a></div>
+<h1><code>curve-base-controls</code></h1>
+<p>Precomputes spherical midpoint and control vectors for every aerial transport link.</p>
+<h2>Objective</h2>
+<p>Avoid recomputing spherical midpoints on every year or animation step for aerial arcs.</p>
+<h2>Inputs (Plain Language)</h2>
+<p><code>curveEdgesStatic</code> and <code>cityNedToEcef</code>.</p>
+<h2>Transformation &amp; Logic</h2>
+<p>Computes the great-circle midpoint direction and chord endpoints between origin and destination cities for each aerial edge.</p>
+<h2>Outputs &amp; Limitations</h2>
+<p><code>curveBaseControls</code> (<code>Float32Array</code>, 16 floats per aerial edge). Limitation: only covers edges flagged as non-terrestrial.</p>
+<h2>Diagram</h2>
+<div class="svg-box"><svg viewBox="0 0 360 120" width="360" height="120" xmlns="http://www.w3.org/2000/svg">
+  <rect width="360" height="120" rx="8" fill="#0f172a"/>
+  <path d="M 32 88 Q 92 22 152 88" fill="none" stroke="#a855f7" stroke-width="2.4"/>
+  <circle cx="32" cy="88" r="3.5" fill="#facc15"/>
+  <circle cx="152" cy="88" r="3.5" fill="#facc15"/>
+  <circle cx="92" cy="55" r="2.5" fill="#38bdf8"/>
+  <text x="172" y="52" fill="#e2e8f0" font-size="12" font-weight="bold">Curve Base Controls</text>
+  <text x="172" y="72" fill="#94a3b8" font-size="10">Static spherical Bézier anchors</text>
+</svg></div>
+</main></body></html>

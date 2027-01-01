@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>README_DEVDOC.md — Shriveling World Docs</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; background:#0b1120; color:#e2e8f0; margin:0; padding:2rem; line-height:1.55; }
+  main { max-width: 980px; margin: 0 auto; }
+  a { color:#38bdf8; text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  h1,h2,h3 { color:#f8fafc; }
+  code { background:#1e293b; padding:0.12rem 0.35rem; border-radius:4px; color:#7dd3fc; }
+  pre { background:#0f172a; border:1px solid #334155; padding:1rem; border-radius:8px; overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; margin:1rem 0; }
+  td { border:1px solid #334155; padding:0.4rem 0.6rem; font-size:0.88rem; }
+  .svg-box { margin:0.75rem 0; overflow-x:auto; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:0.8rem; }
+  .card { background:#0f172a; border:1px solid #334155; border-radius:8px; padding:0.85rem; }
+  .card h3 { margin:0 0 0.35rem; font-size:1rem; }
+  .nav { margin-bottom:1.25rem; font-size:0.9rem; }
+</style>
+</head>
+<body><main>
+<div class="nav"><a href="../../index.html">← Documentation Portal</a></div>
+<h1>Developer Architecture Overview (<code>markdown/devdoc</code>)</h1>
+<p>&gt; Updated for the <strong>Vue 3 + GPGPU-first</strong> architecture (<code>LOT-1</code>–<code>LOT-26</code>). For the complete normative implementation contracts, see <code>docs/gpgpu-first/detailed-specification.md</code> and <code>DEVELOPER.md</code>.</p>
+<h2>Core Principles</h2>
+<li><strong>Single Orchestrator Authority (<code>src/core/orchestrator/</code>)</strong>: <code>CoreOrchestrator</code> discovers all <strong>33 generators</strong> under <code>src/compute/generators/&lt;id&gt;/</code>, validates <code>manifest.json</code> (including <code>variantGroup</code> and <code>documentation</code> fields), builds the topological DAG, and executes dirty subgraphs via <code>replayNow()</code>.</li>
+<li><strong>Compute Framework (<code>src/compute/gpuFramework/</code>)</strong>: Unifies <code>WebGPU</code> compute shaders (<code>shaders/webgpu.wgsl</code>) and <code>WebGL2</code> GPGPU fragment passes (<code>shaders/webgl2.frag</code>) with GPU-island chaining and automatic <code>webgpu -&gt; webgl2</code> fallback.</li>
+<li><strong>Renderer Adapters (<code>src/scene/three/</code>, <code>src/scene/babylon/</code>)</strong>: Pure display boundaries implementing the 7 cartographic projections and GPU stencil saddle occlusion.</li>
+<li><strong>Main parameter $\alpha$</strong>: Determines the slope of cones based on $\alpha_m(y) = \arccos(v_m / S_{\max}(y))$ (<code>-1</code> sentinel when inactive or ignored).</li>
+<h2>From a Transport Network to 3D Geographical Time-Space Objects</h2>
+<li><strong>Prepared Graph (<code>src/core/data/</code>, <code>edge-transport-atlas</code>)</strong>: Separates aerial curve edges from CSR-indexed terrestrial links per city.</li>
+<li><strong>Curves (<code>curve-geometry</code>, <code>terrestrial-arcs</code>)</strong>: Evaluates 3D Bézier aerial arcs and smooth or 1-midpoint broken terrestrial arcs aligned with cone slopes.</li>
+<li>**Cones &amp; GTS Junctions (<code>raw-cones</code>, <code>cone-intersections-*</code>, <code>cone-geometry</code>, <code>cone-fast-subclip</code>, <code>cone-flat-junction*</code>, <code>cone-seam-stitch</code>)**: Computes unclipped rims, O(7) or Exhaustive intersections, national border clipping (<code>tPaysRadians</code>), fast-cone subclipping, and flat-to-steep GTS junctions (Piste A V-fold or Piste B dual-ring).</li>
+<h2>Data Model</h2>
+<p>!<a href="../assets/data_model_v11.svg">data model</a></p>
+</main></body></html>

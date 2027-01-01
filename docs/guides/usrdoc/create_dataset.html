@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>create_dataset.md — Shriveling World Docs</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; background:#0b1120; color:#e2e8f0; margin:0; padding:2rem; line-height:1.55; }
+  main { max-width: 980px; margin: 0 auto; }
+  a { color:#38bdf8; text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  h1,h2,h3 { color:#f8fafc; }
+  code { background:#1e293b; padding:0.12rem 0.35rem; border-radius:4px; color:#7dd3fc; }
+  pre { background:#0f172a; border:1px solid #334155; padding:1rem; border-radius:8px; overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; margin:1rem 0; }
+  td { border:1px solid #334155; padding:0.4rem 0.6rem; font-size:0.88rem; }
+  .svg-box { margin:0.75rem 0; overflow-x:auto; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:0.8rem; }
+  .card { background:#0f172a; border:1px solid #334155; border-radius:8px; padding:0.85rem; }
+  .card h3 { margin:0 0 0.35rem; font-size:1rem; }
+  .nav { margin-bottom:1.25rem; font-size:0.9rem; }
+</style>
+</head>
+<body><main>
+<div class="nav"><a href="../../index.html">← Documentation Portal</a></div>
+<h1>Instructions for the creation of a dataset</h1>
+<h2>Data model</h2>
+<p>!<a href="assets/data_model_v11.svg 'data model'">data model</a></p>
+<h2>A system of six files</h2>
+<p>According to the data model, _Shriveling world_ datasets are composed of six files:</p>
+<p>1. <a href="#cities-file">cities file</a></p>
+<p>2. <a href="#population-file">population file</a></p>
+<p>3. <a href="#transport-network-file">transport network file</a></p>
+<p>4. <a href="#transport-modes-file">transport modes file</a></p>
+<p>5. <a href="#transport-mode-speeds-file">transport mode speed file</a></p>
+<p>6. <a href="#geojson-file">GEOJSON file</a> with the contour of continents or countries</p>
+<p>The files describe a <strong>graph</strong> modelling a transport network between cities with <strong>speed</strong> as a key parameter. The content of the files is <a href="#content-of-files-columns">described below</a>.</p>
+<h2>A differential model</h2>
+<p>The _Shriveling world_ model is by design <strong>differential</strong>, id est, it compares the basic terrestrial road speed with the fastest available transport speed. This comparison of speed computes a ratio that will determine the slope of cones. Addressing the issue of the historical contraction of time-space due to the improvement of transport means, the _Shriveling world_ model allows for considering different periods in time, years, different moments when the ratio is computed. The ratio is fixed for a given year.</p>
+<h2>Historical time span</h2>
+<p>The dataset will generate a _historical time span_ during which, for each year, a graphical representation may be built. This _historical time span_ considers the dates attached to the modes and network links but also the coexistence of road and other transport modes. This coexistence of transport modes is necessary to generate the cones slope, <a href="#a-differential-model">as seen earlier</a>. Hence the _historical time span_ is based on data provided about the year of opening and sometimes ending (e.g. supersonic aircraft) of the transport services, an on the period where <strong>road speed and another faster transport mode speed</strong> are known.</p>
+<p>The _historical time span_ needs to fill in the variable _firstYear_ and the variable _lastYear_</p>
+<li>  _firstYear_ will be the earliest year when the model can be computed</li>
+<li>  _lastYear_ will be the latest year when the model can be computed</li>
+<p>There are two sources to determine this _historical time span_:</p>
+<p>Source file | Columns | Rationale</p>
+<p>----------|----------|----</p>
+<p>_transport_network.csv_ |_eYearBegin\_\_eYearEnd_| to allow for considering the growth of a transport network of a given speed, over time, e.g. the morphogenesis of the high-speed rail network</p>
+<p>_transport_mode_speed.csv_|_year_|speed data is central in the model; speed data over years found in this file should be consistent with the other year sources</p>
+<h2>Algorithm for determining the historical time span</h2>
+<h3>Step #1 Computing basic variables at transport mode level</h3>
+<p>At code run, a series of time variables attached to the transport mode are computed. At one point the following variables are known for each transport mode:</p>
+<table>
+<tr><td>Variable name</td><td>formula</td><td>Comments</td></tr>
+<tr><td>_minEYear_</td><td>min(_eYearBegin_)</td><td>the earliest date present in the network file for the corresponding transport mode; may be empty, in such case the relevant info comes from _transport_network_ file</td></tr>
+<tr><td>_maxEYear_</td><td>max(_eYearEnd_)</td><td>Usually empty (exception is Concorde that stopped operations)</td></tr>
+<tr><td>_minSYear_</td><td>min(_year_)</td><td>The earliest year in the _transport_mode_speed_ file</td></tr>
+<tr><td>_maxSYear_</td><td>max(_year_)</td><td>The latest year in the _transport_mode_speed_ file</td></tr>
+</table>
+<h3>Step #2 Computing _firstYear_ at transport mode level</h3>
+<p>A valid period for the model has an operating network and speed data. The period of operation of the network can be determined at edge level in the _transport_network_, while speed data comes as a table of*year_and_speed*. Network data should be consistent with the <a href="#historical-time-span">other data sources for the historical time span</a>, and hence be considered when computing*yearBegin&lt;sub&gt;road&lt;/sub&gt;*. The equation becomes:</p>
+<p>_yearBegin&lt;sub&gt;road&lt;/sub&gt;_ = max(_minSYear&lt;sub&gt;road&lt;/sub&gt;_, _minEYear&lt;sub&gt;road&lt;/sub&gt;_)</p>
+<p>In case one or several _minEYear&lt;sub&gt;road&lt;/sub&gt;_ values are empty, the variable _minEYear_ should have no influence on forming _firstYear_.</p>
+<p>The computation for _road_ described in steps #1 and #2 should be repeated for each transport mode accordingly.</p>
+<h3>Step #3 Computing _lastYear_ at transport mode level</h3>
+<p>The formula is:</p>
+<p>_yearEnd&lt;sub&gt;road&lt;/sub&gt;_ = min( _maxSYear&lt;sub&gt;road&lt;/sub&gt;_, _maxEYear&lt;sub&gt;road&lt;/sub&gt;_)</p>
+<p>The computation for _road_ described in steps #1 and #3 should be repeated for each transport mode accordingly.</p>
+<h3>Step #4 Compute the _Historical time span_</h3>
+<p>Due to the <a href="#a-differential-model">differential nature of the model</a>, _firstYear_ should be indicated by the earliest year of operation among all the non road transport modes. In a typical, well formed dataset, one or several transport modes faster than road are described, typically expressway, high-speed rail or airlines. In this case the earliest date when the model can be computed is when one of these faster modes starts operations, providing _yearBegin&lt;sub&gt;road&lt;/sub&gt;_ is equal or earlier.</p>
+<p>_firstYear_ = min(_yearBegin&lt;sub&gt;Transp1&lt;/sub&gt;_, _yearBegin&lt;sub&gt;Transp2&lt;/sub&gt;_, ...)</p>
+<p>Usually -- exception made of historical past datasets and prospective datasets -- _lastYear_ should be the current year. In order to care for these two cases, we add the rule that if _yearEnd&lt;sub&gt;road&lt;/sub&gt;_ is empty, it should be populated with _currentYear_ and otherwise untouched.</p>
+<p>1. _lastYear_ = max(_yearEnd&lt;sub&gt;Transp1&lt;/sub&gt;_, _yearEnd&lt;sub&gt;Transp2&lt;/sub&gt;_, ...)</p>
+<p>2. if _yearEnd&lt;sub&gt;road&lt;/sub&gt;_ is empty, then _yearEnd&lt;sub&gt;road&lt;/sub&gt;_ = _currentYear_,</p>
+<p>These formulas apply in the -- well formed dataset -- case where years for road are consistent with other modes years data, and hence: _yearBegin&lt;sub&gt;road&lt;/sub&gt;_ &lt;= _firstYear_ AND _yearEnd&lt;sub&gt;road&lt;/sub&gt;_ &gt;= _lastYear_</p>
+<p>&lt;!-- Algorithm for determining the variables _firstYear_ and  _lastYear_:</p>
+<p>Source file | Starting year for each mode | Ending year for each mode</p>
+<p>----------|----------|----------</p>
+<p>_transport mode speed.csv_ | _yearBeginRoadMode_ = min(_year&lt;sub&gt;road&lt;/sub&gt;_), _yearBeginFasterTransp1Mode_ = min(_year&lt;sub&gt;Transp1&lt;/sub&gt;_), _yearBeginFasterTransp2Mode_ = min(_year&lt;sub&gt;Transp2&lt;/sub&gt;_), etc.|  _yearEndRoadMode_= max(_year&lt;sub&gt;road&lt;/sub&gt;_), _yearEndFasterTransp1Mode_ = max(_year&lt;sub&gt;Transp1&lt;/sub&gt;_), _yearEndFasterTransp2Mode_ = max(_year&lt;sub&gt;Transp2&lt;/sub&gt;_), etc.</p>
+<p>_transport network.csv_ | _yearBeginRoadNetwork_ = min(_yearBegin&lt;sub&gt;road&lt;/sub&gt;_), _yearBeginFasterTransp1Network_, _yearBeginFasterTransp2Network_, etc.| _yearEndRoadNetwork_ = max(_yearEnd&lt;sub&gt;road&lt;/sub&gt;_), _yearEndFasterTransp1Network_, _yearEndFasterTransp2Network_, etc.</p>
+<p>_yearBeginRoad_ = min (_yearBeginRoadMode_, _yearBeginRoadNetwork_)</p>
+<p>_yearBeginFasterTransp1_ = min (_yearBeginFasterTransp1Mode_, _yearBeginFasterTransp1Network_)</p>
+<p>_yearBeginFasterTransp2_ = min (_yearBeginFasterTransp2Mode_, _yearBeginFasterTransp2Network_)</p>
+<p>etc.</p>
+<p>_yearEndRoad_ = max (_yearEndRoadMode_, _yearEndRoadNetwork_)</p>
+<p>_firstYear_ = max((_yearBeginRoad_), min(_yearBeginFasterTransp1_, _yearBeginFasterTransp2_, etc.))</p>
+<p>_lastYear_ = min((_yearEndRoad_), max(_yearEndFasterTransp1_, _yearEndFasterTransp2_, etc.))</p>
+<p>--&gt;</p>
+<p>In addition, the transport related period should also be coherent with the dates of the city population data.</p>
+<h2>Mandatory elements in the dataset</h2>
+<p>General <strong>common sense</strong> instructions:</p>
+<li>  Files are in CSV format produced with default export options from LibreOffice Calc.</li>
+<li>  The <a href="#a-system-of-six-files">six files</a> must all be present in the dataset</li>
+<li>  As shown in the <a href="#data-model">figure of the data model</a> each file has optional and mandatory columns</li>
+<li>  mandatory columns must be populated completely, with no missing data</li>
+<li>  optional columns may be left empty or may be completely or partially populated</li>
+<li>  Column names in files <strong>MUST</strong> be rigorously respected</li>
+<li>  Id fields must be carefully populated because they connect files to each other:</li>
+<li>  _cityCode_ from the city file is linked to _iOri_ and _iDes_ in the network file</li>
+<li>  _transportModeCode_ code from the transport network file is linked to _code_ in the transport mode code file, and _transportModeCode_ in the transport mode speed file</li>
+<li>  text type: _countryName_, _urbanAgglomeration_, _name_ (of transport mode)</li>
+<li>  numeric type: _countryCode_, _cityCode_, _latitude_, _longitude_, etc</li>
+<p>Specific <strong>critical</strong> instructions:</p>
+<li>  The file <a href="#transport-modes-file">_transport modes_</a> <strong>MUST</strong> contain a mode named _Road_ that will define the slope of cones; cones is the geographic surface and the _Road_ speed is attached to this surface</li>
+<li>  For the same reason the file <a href="#transport-mode-speeds-file">_transport mode speeds_</a> <strong>MUST</strong> contain speed information for the mode _road_</li>
+<li>  The mode _road_ <strong>MUST</strong> be _terrestrial_ (property _terrestrial_ = 1)</li>
+<li>  The model being by design <a href="#a-differential-model">differential</a>, at least one other transport mode with a speed <strong>MUST</strong> be described (in both files <a href="#transport-modes-file">_transport modes_</a> and <a href="#transport-mode-speeds-file">_transport mode speeds_</a>)</li>
+<h2>Typical errors in datasets</h2>
+<p>* Do not invert _latitudes_ and _longitudes_ in the _cities_ file</p>
+<p>* If a mode of transport is used in the <a href="#transport-network-file">_transport network file_</a>, identified by a numerical code, all the relevant information about this transport mode MUST be found in the  <a href="#transport-modes-file">_transport modes_</a> and <a href="#transport-mode-speeds-file">_transport mode speeds_</a> files</p>
+<p>* Road mode speed must be provided for all the period in the <a href="#transport-mode-speeds-file">_transport mode speeds_</a></p>
+<h2>Content of files columns</h2>
+<li>  The column order in files is not necessarily the same as proposed here.</li>
+<li>  Column names <strong>MUST</strong> be rigorously respected since they are used to identify files at run time.</li>
+<h3>Cities file</h3>
+<table>
+<tr><td>Column name</td><td>Type</td><td>Mandatory</td><td>Comments</td></tr>
+<tr><td>_cityCode_</td><td>number</td><td>__yes__</td><td>city unique id</td></tr>
+<tr><td>_cityName_</td><td>string</td><td>__yes__</td><td>agglomeration (city) name</td></tr>
+<tr><td>_countryCode_</td><td>number</td><td>no</td><td>numeric code of country where city belongs</td></tr>
+<tr><td>_countryName_</td><td>string</td><td>no</td><td>country name where city belongs</td></tr>
+<tr><td>_latitude_</td><td>number</td><td>__yes__</td><td>numeric with comma, e.g. 35.55597</td></tr>
+<tr><td>_longitude_</td><td>number</td><td>__yes__</td><td>numeric with comma</td></tr>
+<tr><td>_radius_</td><td>number</td><td>__yes__</td><td>cone radius for the case of islands located close to a coastal area devoid of cities, to avoid island cone overlapping in the coastal area, e.g. Canary Islands close to Maroc. Values can be omitted, but field is mandatory.</td></tr>
+<tr><td>_yearMotorway_</td><td>number</td><td>no</td><td>in order to affect the slope of this cone (city) from this year, in a variant of the model that changes local cone slope according the connectivity to a faster network (even if not all surrounding space is experiencing this speed of transport)</td></tr>
+<tr><td>_yearHST_</td><td>number</td><td>no</td><td>same as previous, but here concerning High Speed Rail</td></tr>
+</table>
+<h3>Population file</h3>
+<table>
+<tr><td>Column name</td><td>Type</td><td>Mandatory</td><td>Comments</td></tr>
+<tr><td>_cityCode_</td><td>number</td><td>__yes__</td><td>id of city</td></tr>
+<tr><td>_year_</td><td>number</td><td>__yes__</td><td>year of census period</td></tr>
+<tr><td>_population_</td><td>number</td><td>__yes__</td><td>in thousands inhabitants, at the agglomeration level recommended, e.g. as in UN World Urban Prospect database</td></tr>
+</table>
+<h3>Transport network file</h3>
+<p>The _transport network file_ describes the edges of the graph between the cities as nodes. A line in the _transport network file_ describes the existence of an infrastructure or a bi-directional transport service between two cities. See here for <a href="https://timespace.hypotheses.org/177">a justification of the terminology choices</a>.</p>
+<p>Column name | Type | Mandatory | Comments</p>
+<p>----------|----------|-------------|-------------</p>
+<p>_cityCodeOri_|number|__yes__|id of origin city; direction (ori-des or des-ori) has no meaning in the model. A line in the network file marks the existence of an infrastructure or a bi-directional transport service between two cities.</p>
+<p>_cityCodeDes_|number|__yes__|id of destination city</p>
+<p>_transportModeCode_|number|__yes__|id of the transport mode</p>
+<p>_eYearBegin_|number|no|year of opening of the edge, infrastructure or service, e.g. High Speed Rail in 1964 between Tokyo and Osaka; if _eYearBegin_ is not populated( even only one single edge) , the period _historical time span_ will be determined from the variable _year_ in the _transport speed_ file</p>
+<p>_eYearEnd_|number|no|may be used for a service no longer operated, e.g. supersonic commercial aircraft Concorde between Paris and New-York started in 1977 and stopped operating in 2004; if _eYearEnd_ not populated (even only one single edge), the period _historical time span_ will be determined from the variable _year_ in the _transport speed_ file</p>
+<p>For the sake of readability this file usually contains two optional columns of _oriName_ and _desName_.</p>
+<h3>Transport modes file</h3>
+<table>
+<tr><td>Column name</td><td>Type</td><td>Mandatory</td><td>Comments</td></tr>
+<tr><td>_name_</td><td>string</td><td>__yes__</td><td>mode name</td></tr>
+<tr><td>_code_</td><td>number</td><td>__yes__</td><td>unique id of the transport mode</td></tr>
+</table>
+<h3>Transport mode speeds file</h3>
+<p>A given transport mode may experience an increase of speed over time, e.g. the five acceleration phases of China classical railways (non High Speed Rail) between 1997 and 2004</p>
+<p>Column name | Type | Mandatory | Comments</p>
+<p>----------|----------|-------------|-------------</p>
+<p>_year_|number|__yes__|referring to a date when speed changed</p>
+<p>_transportModeCode_|number|__yes__|id of transport mode</p>
+<p>_speedKPH_|number|__yes__|commercial average speed on the transport network</p>
+<h3>GEOJSON file</h3>
+<p>The GEOJSON file is needed to cut the cones at the limits of the shores or at the limits of a country or region.</p>
+<p><strong>CAUTION</strong>: for an unknown reason the GEOJSON file may crash the app; as a workaround use the provided world geojson file.</p>
+</main></body></html>

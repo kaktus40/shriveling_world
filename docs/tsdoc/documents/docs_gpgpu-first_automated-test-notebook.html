@@ -1,0 +1,1481 @@
+<!DOCTYPE html><html class="default" lang="en" data-base="../"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>docs/gpgpu-first/automated-test-notebook | Shriveling World API (TSDoc) - v0.1.0</title><meta name="description" content="Documentation for Shriveling World API (TSDoc)"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="../assets/style.css"/><link rel="stylesheet" href="../assets/highlight.css"/><script defer src="../assets/main.js"></script><script async src="../assets/icons.js" id="tsd-icons-script"></script><script async src="../assets/search.js" id="tsd-search-script"></script><script async src="../assets/navigation.js" id="tsd-nav-script"></script><script async src="../assets/hierarchy.js" id="tsd-hierarchy-script"></script></head><body><script>document.documentElement.dataset.theme = localStorage.getItem("tsd-theme") || "os";document.body.style.display="none";setTimeout(() => window.app?app.showPage():document.body.style.removeProperty("display"),500)</script><header class="tsd-page-toolbar">
+<div class="tsd-toolbar-contents container"><a href="../index.html" class="title">Shriveling World API (TSDoc) - v0.1.0</a>
+<div id="tsd-toolbar-links"></div><button id="tsd-search-trigger" class="tsd-widget" aria-label="Search"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-search"></use></svg></button><dialog id="tsd-search" aria-label="Search"><input role="combobox" id="tsd-search-input" aria-controls="tsd-search-results" aria-autocomplete="list" aria-expanded="true" autocapitalize="off" autocomplete="off" placeholder="Search the docs" maxLength="100"/>
+<ul role="listbox" id="tsd-search-results"></ul>
+<div id="tsd-search-status" aria-live="polite" aria-atomic="true">
+<div>Preparing search index...</div></div></dialog><a href="#" class="tsd-widget menu" id="tsd-toolbar-menu-trigger" data-toggle="menu" aria-label="Menu"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-menu"></use></svg></a></div></header>
+<div class="container container-main">
+<div class="col-content">
+<div class="tsd-page-title">
+<ul class="tsd-breadcrumb" aria-label="Breadcrumb">
+<li><a href="" aria-current="page">docs/gpgpu-first/automated-test-notebook</a></li></ul></div>
+<div class="tsd-panel tsd-typography"><h1 id="automated-test-and-benchmark-notebook-gpgpu-first-rebuild" class="tsd-anchor-link">Automated Test and Benchmark Notebook — GPGPU-first Rebuild<a href="#automated-test-and-benchmark-notebook-gpgpu-first-rebuild" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h1>
+<h2 id="1-purpose" class="tsd-anchor-link">1. Purpose<a href="#1-purpose" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>This notebook defines automated tests (unit, integration, parity, performance,
+E2E) for the rebuild. It is aligned with:</p>
+<ul>
+<li><code>general-specification.md</code> (single general normative specification)</li>
+<li><code>detailed-specification.md</code> (detailed numbered REQ)</li>
+</ul>
+<p>Status: <strong>restarted from zero</strong> (no legacy tests retained). Before each lot's
+implementation, its atomic <code>it.todo</code> placeholders become failing RED assertions;
+after implementation they pass GREEN. Entries not yet executed are <code>NOT RUN</code>.</p>
+<h2 id="2-passfail-rules" class="tsd-anchor-link">2. Pass/fail rules<a href="#2-passfail-rules" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<ul>
+<li><code>PASS</code>: observed result matches the expected result and tolerances.</li>
+<li><code>FAIL</code>: functional divergence, numeric out-of-tolerance, unexpected runtime
+error, or contract regression.</li>
+<li><code>BLOCKED</code>: missing prerequisite (scaffold, fixture, GPU profile unavailable).</li>
+<li>No GPU readback in production mode; readback is restricted to test/debug/bench.</li>
+<li>No global memory snapshot copy for UI consistency (atomic output publication).</li>
+</ul>
+<h2 id="3-target-environments" class="tsd-anchor-link">3. Target environments<a href="#3-target-environments" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Compute profile</th>
+<th>Renderer</th>
+<th>Browser/OS</th>
+<th>Usage</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ENV-WEBGPU-CHROMIUM</td>
+<td><code>webgpu</code></td>
+<td>Babylon + Three</td>
+<td>Chromium Linux</td>
+<td>parity + perf + E2E</td>
+</tr>
+<tr>
+<td>ENV-WEBGL2-CHROMIUM</td>
+<td><code>webgl2</code></td>
+<td>Babylon + Three</td>
+<td>Chromium Linux</td>
+<td>parity + perf + E2E</td>
+</tr>
+<tr>
+<td>ENV-NODE-ORACLE</td>
+<td>CPU/TS oracle</td>
+<td>N/A</td>
+<td>Node</td>
+<td>unit/oracle/parity</td>
+</tr>
+</tbody>
+</table>
+<p>Record for each run: date, commit, CPU/GPU, browser driver.</p>
+<h2 id="4-datasets-and-fixtures" class="tsd-anchor-link">4. Datasets and fixtures<a href="#4-datasets-and-fixtures" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>Existing datasets under <code>datasets/</code> are the source of truth and are published by
+<code>npm run prepare:datasets</code> for GitHub Pages. Test-generated datasets are local
+fixtures only and must never be published.</p>
+<table>
+<thead>
+<tr>
+<th>Dataset/fixture</th>
+<th>Content</th>
+<th>Usage</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FX-CSV-VALID</td>
+<td>Minimal valid CSV/GeoJSON</td>
+<td>parsing/normalization unit tests</td>
+<td>TODO</td>
+</tr>
+<tr>
+<td>FX-CSV-INVALID</td>
+<td>Structural errors (line/column/value)</td>
+<td>validation diagnostics</td>
+<td>TODO</td>
+</tr>
+<tr>
+<td>FX-CSV-DIALECT</td>
+<td>Ambiguous delimiters/quotes</td>
+<td>dialect detection</td>
+<td>TODO</td>
+</tr>
+<tr>
+<td>FX-ENRICH</td>
+<td>Enrichment tables + duplicates/unknown refs</td>
+<td>enrichment index/queryer</td>
+<td>TODO</td>
+</tr>
+<tr>
+<td>DS-PARITY-20</td>
+<td>20 cities, seed 42, 4 quadrants, &lt;= 40 links/city</td>
+<td>CPU/WebGL2/WebGPU parity</td>
+<td>TODO</td>
+</tr>
+<tr>
+<td>DS-PERF-5000</td>
+<td>5000 cities, seed 42, 4 quadrants, &lt;= 40 links/city</td>
+<td>WebGPU/WebGL2 perf</td>
+<td>TODO</td>
+</tr>
+<tr>
+<td>FX-EDGE-CASES</td>
+<td>Antipodes, azimuth boundaries, empty sectors, ties</td>
+<td>KNN/O7/intersections</td>
+<td>TODO</td>
+</tr>
+</tbody>
+</table>
+<h2 id="5-commands" class="tsd-anchor-link">5. Commands<a href="#5-commands" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<pre><code class="bash"><span class="hl-0">npm</span><span class="hl-1"> </span><span class="hl-2">run</span><span class="hl-1"> </span><span class="hl-2">check</span><br/><span class="hl-0">npm</span><span class="hl-1"> </span><span class="hl-2">test</span><br/><span class="hl-0">npm</span><span class="hl-1"> </span><span class="hl-2">run</span><span class="hl-1"> </span><span class="hl-2">test:unit</span><br/><span class="hl-0">npm</span><span class="hl-1"> </span><span class="hl-2">run</span><span class="hl-1"> </span><span class="hl-2">test:integration</span><br/><span class="hl-0">npm</span><span class="hl-1"> </span><span class="hl-2">run</span><span class="hl-1"> </span><span class="hl-2">test:e2e</span><br/><span class="hl-0">npm</span><span class="hl-1"> </span><span class="hl-2">run</span><span class="hl-1"> </span><span class="hl-2">test:coverage</span><br/><span class="hl-0">npm</span><span class="hl-1"> </span><span class="hl-2">run</span><span class="hl-1"> </span><span class="hl-2">prepare:datasets</span><br/><span class="hl-0">npm</span><span class="hl-1"> </span><span class="hl-2">run</span><span class="hl-1"> </span><span class="hl-2">build</span>
+</code><button type="button">Copy</button></pre>
+
+<p>Notes:</p>
+<ul>
+<li><code>npm run test:coverage</code> measures coverage (Vitest v8). L1 requires 100%
+lines/branches/functions/statements on <code>src/contracts/**/*.ts</code>.</li>
+<li><code>npm run prepare:datasets</code> publishes the existing <code>datasets/</code> folder to
+<code>public/datasets/</code> (raw copy + legacy zipped format) for GitHub Pages;
+generated test datasets are never published.</li>
+</ul>
+<h2 id="6-req-atomic-test-matrix" class="tsd-anchor-link">6. REQ -&gt; atomic test matrix<a href="#6-req-atomic-test-matrix" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>Test ID convention:</p>
+<ul>
+<li><code>T-&lt;REQ-ID&gt;-Uxx</code> unit</li>
+<li><code>T-&lt;REQ-ID&gt;-Ixx</code> integration</li>
+<li><code>T-&lt;REQ-ID&gt;-Exx</code> E2E</li>
+<li><code>T-&lt;REQ-ID&gt;-Bxx</code> benchmark</li>
+<li><code>T-&lt;REQ-ID&gt;-Mxx</code> manual (see visual notebook)</li>
+</ul>
+<p>Grouped test files: <code>tests/core|data|orchestrator|gpu|ui/*.test.ts</code> with
+<code>describe(&quot;REQ-...&quot;)</code>. Each REQ has at least one atomic test.</p>
+<table>
+<thead>
+<tr>
+<th>REQ</th>
+<th>Level</th>
+<th>Target test ID</th>
+<th>Fixture/dataset</th>
+<th>Expected result</th>
+<th>Tolerance/threshold</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>REQ-SYS-001</td>
+<td>E2E</td>
+<td>T-REQ-SYS-001-E01</td>
+<td>DS-PARITY-20</td>
+<td>Full parity flow (load, year, projection, search/select, render) passes</td>
+<td>functional</td>
+<td>NOT RUN</td>
+</tr>
+<tr>
+<td>REQ-SYS-002</td>
+<td>U</td>
+<td>T-REQ-SYS-002-U01</td>
+<td>N/A</td>
+<td>Core imports no Vue/DOM/Babylon/Three</td>
+<td>0 banned imports</td>
+<td>NOT RUN</td>
+</tr>
+<tr>
+<td>REQ-SYS-003</td>
+<td>I</td>
+<td>T-REQ-SYS-003-I01</td>
+<td>DS-PARITY-20</td>
+<td>Adapters consume published outputs only</td>
+<td>0 domain computations</td>
+<td>NOT RUN</td>
+</tr>
+<tr>
+<td>REQ-SYS-004</td>
+<td>B</td>
+<td>T-REQ-SYS-004-B01</td>
+<td>DS-PARITY-20 / DS-PERF-5000</td>
+<td>Dirty-to-coherent-display measured</td>
+<td>&lt; 100 ms target</td>
+<td>NOT RUN</td>
+</tr>
+<tr>
+<td>REQ-SYS-005</td>
+<td>I</td>
+<td>T-REQ-SYS-005-I01</td>
+<td>N/A</td>
+<td>Lot cannot be checked without tests/docs/checks</td>
+<td>process verified</td>
+<td>NOT RUN</td>
+</tr>
+<tr>
+<td>REQ-CORE-001</td>
+<td>I</td>
+<td>T-REQ-CORE-001-I01</td>
+<td>N/A</td>
+<td><code>createOrchestrator/dispose</code> clean + multi-instance on one page (reset lights/textures, no cross-talk)</td>
+<td>0 active resources after dispose</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-CORE-002</td>
+<td>I</td>
+<td>T-REQ-CORE-002-I01</td>
+<td>DS-PARITY-20</td>
+<td><code>loadDataset/replaceDataset</code> publish expected states without recreating GPU context/shaders</td>
+<td>functional</td>
+<td>NOT RUN</td>
+</tr>
+<tr>
+<td>REQ-CORE-003</td>
+<td>U</td>
+<td>T-REQ-CORE-003-U01</td>
+<td>FX-CSV-VALID</td>
+<td>Params/year/projection validation</td>
+<td>strict validation</td>
+<td>NOT RUN</td>
+</tr>
+<tr>
+<td>REQ-CORE-004</td>
+<td>I</td>
+<td>T-REQ-CORE-004-I01</td>
+<td>DS-PARITY-20</td>
+<td>select/focus/search/inspection consistent</td>
+<td>stable IDs</td>
+<td>NOT RUN</td>
+</tr>
+<tr>
+<td>REQ-CORE-005</td>
+<td>U</td>
+<td>T-REQ-CORE-005-U01</td>
+<td>N/A</td>
+<td>Typed ordered events</td>
+<td>order/payload match</td>
+<td>NOT RUN</td>
+</tr>
+<tr>
+<td>REQ-CORE-006</td>
+<td>U</td>
+<td>T-REQ-CORE-006-U01</td>
+<td>N/A</td>
+<td>Read-only getters/facades on compact data; no mutable buffers or global snapshot</td>
+<td>API type/contract</td>
+<td>NOT RUN</td>
+</tr>
+<tr>
+<td>REQ-DATA-001</td>
+<td>U</td>
+<td>T-REQ-DATA-001-U02</td>
+<td>manifest fixtures</td>
+<td>Required CSVs (optional <code>radius</code>, unique <code>road</code> terrestrial=1, empty <code>eYearEnd</code>=open) + optional GeoJSON/enrichments (<code>cityCode</code> only)</td>
+<td>valid schema</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-DATA-002</td>
+<td>U</td>
+<td>T-REQ-DATA-002-U02</td>
+<td>CSV error fixtures</td>
+<td>Structural error reports file/line/column/value</td>
+<td>exact</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-DATA-003</td>
+<td>U</td>
+<td>T-REQ-DATA-003-U02</td>
+<td>CSV fixtures</td>
+<td>No silent structural coercion or row drop</td>
+<td>0 invalid rows accepted</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-DATA-004</td>
+<td>U</td>
+<td>T-REQ-DATA-004-U03</td>
+<td>ambiguous CSV fixture</td>
+<td>Ambiguous dialect blocks load + asks for explicit config</td>
+<td>DATASET_AMBIGUOUS_DIALECT</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-DATA-005</td>
+<td>U</td>
+<td>T-REQ-DATA-005-U02</td>
+<td>CSV fixtures</td>
+<td>Unique <code>cityCode</code> + resolved references</td>
+<td>exact diagnostics</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-DATA-006</td>
+<td>U</td>
+<td>T-REQ-DATA-006-U01</td>
+<td>FX-CSV-VALID</td>
+<td>Deterministic <code>preparedData</code> normalization</td>
+<td>identical outputs</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-DATA-007</td>
+<td>U</td>
+<td>T-REQ-DATA-007-U01</td>
+<td>speed series fixture</td>
+<td>Historical yearly speed equation</td>
+<td>1e-6</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-DATA-008</td>
+<td>I</td>
+<td>T-REQ-DATA-008-I01</td>
+<td>DS-PARITY-20</td>
+<td>Old scene kept until structural validation, then clean swap</td>
+<td>0 mixed primitives</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-DATA-009</td>
+<td>I</td>
+<td>T-REQ-DATA-009-I01</td>
+<td>FX-CSV-INVALID</td>
+<td>Validation failure keeps old; prep failure leaves no partial scene</td>
+<td>functional</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-DATA-010</td>
+<td>U</td>
+<td>T-REQ-DATA-010-U01</td>
+<td>N/A</td>
+<td>No cancel API</td>
+<td>contract</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-DATA-011</td>
+<td>U</td>
+<td>T-REQ-DATA-011-U01</td>
+<td>DS-PARITY-20</td>
+<td>Raw CSV text released after successful preparation</td>
+<td>memory hook</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-ORCH-001</td>
+<td>I</td>
+<td>T-REQ-ORCH-001-I01</td>
+<td>N/A</td>
+<td>Profile bound at creation; profile change creates new orchestrator</td>
+<td>distinct instance</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-ORCH-002</td>
+<td>U</td>
+<td>T-REQ-ORCH-002-U01</td>
+<td>manifest fixtures</td>
+<td>Manifest/DAG validation rejects cycles, missing inputs, and bidirectional producer/consumer format/storage mismatches</td>
+<td>expected error</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-ORCH-003</td>
+<td>U</td>
+<td>T-REQ-ORCH-003-U01</td>
+<td>manifest fixtures</td>
+<td>Named resources/bindings resolved by orchestrator</td>
+<td>consistent handles</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-ORCH-004</td>
+<td>U</td>
+<td>T-REQ-ORCH-004-U02</td>
+<td>manifest fixtures</td>
+<td>Minimal dirty subgraph replay in topological order</td>
+<td>expected generator set</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-ORCH-005</td>
+<td>U</td>
+<td>T-REQ-ORCH-005-U02</td>
+<td>clock stub</td>
+<td>10-frame coalescing + single in-flight GPU replay gate (<code>onSubmittedWorkDone</code>/<code>fenceSync</code>), latest params win</td>
+<td>1 replay / burst, no overlap</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-ORCH-006</td>
+<td>I</td>
+<td>T-REQ-ORCH-006-I01</td>
+<td>DS-PARITY-20</td>
+<td>Query worker 250 ms debounce, stale suppression</td>
+<td>0 stale result</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-ORCH-007</td>
+<td>U</td>
+<td>T-REQ-ORCH-007-U02</td>
+<td>fake generators</td>
+<td>Atomic publication; staging discarded on mid-replay failure</td>
+<td>no partial state</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-ORCH-008</td>
+<td>U</td>
+<td>T-REQ-ORCH-008-U02</td>
+<td>fake generators</td>
+<td>Only changed handles swapped; unchanged identity preserved</td>
+<td>single publication</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-ORCH-009</td>
+<td>U</td>
+<td>T-REQ-ORCH-009-U02</td>
+<td>fake generators</td>
+<td>View-only interactions trigger no scientific replay</td>
+<td>0 generator runs</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-ORCH-010</td>
+<td>U</td>
+<td>T-REQ-ORCH-010-U01</td>
+<td>generator folder fixtures</td>
+<td>Discover/validate <code>manifest.json</code> files and build DAG at session creation</td>
+<td>expected DAG / <code>MANIFEST_INVALID</code></td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-ORCH-011</td>
+<td>U</td>
+<td>T-REQ-ORCH-011-U01</td>
+<td>fake generator folders</td>
+<td>Instantiate + init in DAG order before any run; init failure disposes reverse</td>
+<td>recorded order / no partial session</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-ORCH-012</td>
+<td>U</td>
+<td>T-REQ-ORCH-012-U01</td>
+<td>generator folder fixtures</td>
+<td><code>production</code> source-to-sink check; <code>test</code>/<code>debug</code> explicit list (folder/relative URL), no isolated &gt;2, timing excl. readback, <code>logger</code></td>
+<td>mode rules enforced</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-GPU-001</td>
+<td>I</td>
+<td>T-REQ-GPU-001-I01</td>
+<td>DS-PARITY-20</td>
+<td>WebGPU and WebGL2 satisfy same generator contracts</td>
+<td>parity by tolerance</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-GPU-002</td>
+<td>I</td>
+<td>T-REQ-GPU-002-I01</td>
+<td>DS-PARITY-20</td>
+<td>No production render-data readback</td>
+<td>instrumentation</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-GPU-003</td>
+<td>U</td>
+<td>T-REQ-GPU-003-U01</td>
+<td>DS-PARITY-20</td>
+<td>Test/debug readback hooks enabled by mode</td>
+<td>mode-gated</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-GPU-004</td>
+<td>I + E2E</td>
+<td>T-REQ-GPU-004-I01</td>
+<td>DS-PARITY-20 + Chromium</td>
+<td>Zero-copy tested per renderer/profile; documented fallback</td>
+<td>support matrix (<code>src/scene/zero-copy.ts</code>)</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-GPU-005</td>
+<td>B</td>
+<td>T-REQ-GPU-005-B01</td>
+<td>DS-PERF-5000</td>
+<td>Invariants + current annual payload only</td>
+<td>bounded memory (<code>32.7 ms</code> WebGPU / <code>31.4 ms</code> WebGL2 median)</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-GPU-006</td>
+<td>I</td>
+<td>T-REQ-GPU-006-I01</td>
+<td>DS-PARITY-20</td>
+<td>Release on replacement/dispose/ephemeral completion</td>
+<td>0 critical leak</td>
+<td>NOT RUN</td>
+</tr>
+<tr>
+<td>REQ-GPU-007</td>
+<td>U</td>
+<td>T-REQ-GPU-007-U01</td>
+<td>manifest fixtures</td>
+<td>Explicit resource location/ownership</td>
+<td>validation</td>
+<td>NOT RUN</td>
+</tr>
+<tr>
+<td>REQ-GPU-008</td>
+<td>I</td>
+<td>T-REQ-GPU-008-I01</td>
+<td>DS-PARITY-20</td>
+<td><code>gpuFramework</code> create/cache/dispatch/dispose per profile + pre-allocated <code>BindGroup</code>s/uniforms (0 anim allocations)</td>
+<td>functional</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-GPU-009</td>
+<td>U</td>
+<td>T-REQ-GPU-009-U01</td>
+<td>N/A</td>
+<td><code>gpuFramework</code> timing (excl. readback in <code>test</code>) and readback gated to <code>test</code>/<code>debug</code></td>
+<td>mode-gated</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-GPU-010</td>
+<td>I</td>
+<td>T-REQ-GPU-010-I01</td>
+<td>N/A</td>
+<td><code>gpuFramework</code> recreated and old released on profile change</td>
+<td>no leak</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-UI-001</td>
+<td>E + U</td>
+<td>T-REQ-UI-001-E01</td>
+<td>N/A</td>
+<td>Explicit dataset/profile selection and load action</td>
+<td>no autoload</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-UI-002</td>
+<td>U</td>
+<td>T-REQ-UI-002-E01</td>
+<td>FX-CSV-INVALID</td>
+<td>Grouped diagnostics with file/line/column/value</td>
+<td>visible and exact</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-UI-003</td>
+<td>U + E</td>
+<td>T-REQ-UI-003-E01</td>
+<td>DS-PARITY-20</td>
+<td>3D globe + layers visible after load</td>
+<td>visual/functional</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-UI-004</td>
+<td>U + E</td>
+<td>T-REQ-UI-004-E01</td>
+<td>DS-PARITY-20</td>
+<td>Year/projection/cone/curve/country/visibility controls</td>
+<td>bounds/defaults</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-UI-005</td>
+<td>U</td>
+<td>T-REQ-UI-005-E01</td>
+<td>DS-PARITY-20</td>
+<td>Hover without camera move; click selects; explicit focus</td>
+<td>exact behavior</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-UI-006</td>
+<td>U</td>
+<td>T-REQ-UI-006-E01</td>
+<td>DS-PARITY-20</td>
+<td>Selection persists across year/projection/view changes</td>
+<td>refreshed inspection</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-UI-007</td>
+<td>I + E</td>
+<td>T-REQ-UI-007-E01</td>
+<td>DS-PARITY-20</td>
+<td>Async debounced search/filters, no stale result</td>
+<td>latest wins</td>
+<td>PASS</td>
+</tr>
+</tbody>
+</table>
+<h2 id="7-generator-contract-matrix-req-gen" class="tsd-anchor-link">7. Generator contract matrix (REQ-GEN)<a href="#7-generator-contract-matrix-req-gen" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<table>
+<thead>
+<tr>
+<th>REQ</th>
+<th>Generator</th>
+<th>Target test ID</th>
+<th>Type</th>
+<th>Oracle/profile</th>
+<th>Expected result</th>
+<th>Tolerance</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>REQ-GEN-001</td>
+<td>csv-analysis</td>
+<td>T-REQ-GEN-001-U01</td>
+<td>U</td>
+<td>CPU/TS</td>
+<td>Full parse + diagnostics</td>
+<td>exact</td>
+<td>NOT RUN</td>
+</tr>
+<tr>
+<td>REQ-GEN-002</td>
+<td>dataset-normalization</td>
+<td>T-REQ-GEN-002-U01</td>
+<td>U</td>
+<td>CPU/TS</td>
+<td>Deterministic sort/normalization/dense indices</td>
+<td>exact</td>
+<td>NOT RUN</td>
+</tr>
+<tr>
+<td>REQ-GEN-003</td>
+<td>enrichment-index</td>
+<td>T-REQ-GEN-003-U01</td>
+<td>U</td>
+<td>CPU/TS</td>
+<td>Strict <code>cityCode</code> join, no silent overwrite</td>
+<td>exact</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-GEN-004</td>
+<td>contour-nvectors</td>
+<td>T-REQ-GEN-004-U01</td>
+<td>U</td>
+<td>CPU/TS</td>
+<td>Open rings, optional micro-segment simplification, densified ECEF unit vectors</td>
+<td>1e-6</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-GEN-005</td>
+<td>city-contour-index</td>
+<td>T-REQ-GEN-005-U01</td>
+<td>U</td>
+<td>CPU/TS</td>
+<td>Containing contour index or -1</td>
+<td>exact</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-GEN-006</td>
+<td>country-tessellation</td>
+<td>T-REQ-GEN-006-U01</td>
+<td>U</td>
+<td>CPU/TS</td>
+<td>Stable topology, outside triangles excluded</td>
+<td>valid topology</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-GEN-007</td>
+<td>static-city-matrices</td>
+<td>T-REQ-GEN-007-U01</td>
+<td>U</td>
+<td>CPU/TS oracle</td>
+<td>NED-&gt;ECEF matrices</td>
+<td>1e-6 f64 / 1e-5 f32</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-GEN-008</td>
+<td>cone-length-knn-base</td>
+<td>T-REQ-GEN-008-U01</td>
+<td>U</td>
+<td>CPU/TS oracle</td>
+<td>Fused stream (Option A), spiral KNN (<code>~2 MB</code>), <code>coneLengthMeters</code>, tiled ephemeral workspace</td>
+<td>exact order / 1e-6 rad</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-GEN-008</td>
+<td>cone-length-knn-base</td>
+<td>T-REQ-GEN-008-I01</td>
+<td>I</td>
+<td>WebGPU/WebGL2 vs oracle</td>
+<td>Parity of pool + length</td>
+<td>exact order / angle tol.</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-GEN-009</td>
+<td>knn-topology-regroup</td>
+<td>T-REQ-GEN-009-U01</td>
+<td>U</td>
+<td>CPU/TS</td>
+<td>Factor-of-36 regroup, spiral preserved</td>
+<td>exact</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-GEN-010</td>
+<td>speed-alpha-table</td>
+<td>T-REQ-GEN-010-U01</td>
+<td>U</td>
+<td>CPU/TS</td>
+<td>Yearly speeds, alpha, inactive sentinels</td>
+<td>1e-6</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-GEN-011</td>
+<td>edge-transport-atlas</td>
+<td>T-REQ-GEN-011-U01</td>
+<td>U</td>
+<td>CPU/TS</td>
+<td>Compact edge/year/mode atlas</td>
+<td>exact</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-GEN-012</td>
+<td>border-raycast-tpays</td>
+<td>T-REQ-GEN-012-U01</td>
+<td>U</td>
+<td>CPU/TS oracle</td>
+<td><code>tPays</code> at <code>N=360</code> (<code>dataset</code> scope) + infinity, azimuth side validity, <code>360/N</code> subsampling</td>
+<td>1e-6 rad</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-GEN-012</td>
+<td>border-raycast-tpays</td>
+<td>T-REQ-GEN-012-I01</td>
+<td>I</td>
+<td>WebGPU/WebGL2 vs oracle</td>
+<td>Raycast parity</td>
+<td>1e-5 rad</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-GEN-013</td>
+<td>cone-topology</td>
+<td>T-REQ-GEN-013-U01</td>
+<td>U</td>
+<td>CPU/TS</td>
+<td>Shared index/UV topology</td>
+<td>exact</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-GEN-014</td>
+<td>raw-cones</td>
+<td>T-REQ-GEN-014-U01</td>
+<td>U</td>
+<td>CPU/TS oracle</td>
+<td>Rim ECEF + alpha by ray</td>
+<td>1e-5 m / 1e-6 rad</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-GEN-015</td>
+<td>cone-intersections-exhaustive</td>
+<td>T-REQ-GEN-015-U01</td>
+<td>U</td>
+<td>CPU/TS oracle</td>
+<td>Exhaustive intersection reference</td>
+<td>1e-5 m</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-GEN-015</td>
+<td>cone-intersections-exhaustive</td>
+<td>T-REQ-GEN-015-I01</td>
+<td>I</td>
+<td>WebGPU/WebGL2 vs oracle</td>
+<td>Profile parity</td>
+<td>1e-4 m</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-GEN-016</td>
+<td>cone-intersections-o7</td>
+<td>T-REQ-GEN-016-U01</td>
+<td>U</td>
+<td>CPU/TS</td>
+<td>O7 respects exhaustive contract</td>
+<td>contract</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-GEN-016</td>
+<td>cone-intersections-o7</td>
+<td>T-REQ-GEN-016-I01</td>
+<td>I</td>
+<td>CPU/WebGPU/WebGL2 vs exhaustive</td>
+<td>Parity including wrap/edges/ties/k/empty sectors</td>
+<td>1e-4 m + identical tie-break</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-GEN-016</td>
+<td>cone-intersections-o7</td>
+<td>T-REQ-GEN-016-B01</td>
+<td>B</td>
+<td>WebGPU/WebGL2</td>
+<td>Measured gain vs exhaustive</td>
+<td>signed report</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-GEN-017</td>
+<td>cone-geometry + cone-projection</td>
+<td>T-REQ-GEN-017-U01</td>
+<td>U</td>
+<td>CPU/TS oracle</td>
+<td>Split stages: <code>cone-geometry</code> (<code>VI</code> restriction + UVs) and <code>cone-projection</code> (projection-only replay)</td>
+<td>1e-5 m</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-GEN-018</td>
+<td>curve-base-controls</td>
+<td>T-REQ-GEN-018-U01</td>
+<td>U</td>
+<td>CPU/TS</td>
+<td>Deterministic A/B/P0_hat/Q0_hat</td>
+<td>1e-6</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-GEN-019</td>
+<td>curve-height-precompute</td>
+<td>T-REQ-GEN-019-U01</td>
+<td>U</td>
+<td>CPU/TS oracle</td>
+<td>5-pt Gauss-Legendre + 50-iter secant (<code>10 m</code> tol), <code>sr&lt;=1 =&gt; h==0</code>, inactive <code>&lt;0</code></td>
+<td>1e-4 length / 10 m arc</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-GEN-020</td>
+<td>curve-topology</td>
+<td>T-REQ-GEN-020-U01</td>
+<td>U</td>
+<td>CPU/TS</td>
+<td>Polyline/ribbon/tube topology + UVs + precomputed cubic Bernstein weights</td>
+<td>exact</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-GEN-021</td>
+<td>curve-geometry + curve-projection</td>
+<td>T-REQ-GEN-021-U01</td>
+<td>U</td>
+<td>CPU/TS oracle</td>
+<td>Split stages: <code>curve-geometry</code> (compacted ECEF) and <code>curve-projection</code> (polyline/ribbon/tube + projection-only replay)</td>
+<td>1e-5 m</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-GEN-022</td>
+<td>country-extrusion + country-projection</td>
+<td>T-REQ-GEN-022-U01</td>
+<td>U + E2E</td>
+<td>CPU/TS + WebGPU + WebGL2</td>
+<td>Split stages: <code>country-extrusion</code> and <code>country-projection</code> (projection-only replay)</td>
+<td>1.0 m (extrusion) / 1000.0 m (f32 trig at R_E)</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-GEN-023</td>
+<td>query-index-runtime</td>
+<td>T-REQ-GEN-023-I01</td>
+<td>I + E2E</td>
+<td>CPU worker</td>
+<td>Deterministic search/inspection, no stale</td>
+<td>functional</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-GEN-024</td>
+<td>generator package layout</td>
+<td>T-REQ-GEN-024-U01</td>
+<td>U</td>
+<td>Node fixture folders</td>
+<td>One manifest + uniform <code>index.ts</code> per folder, shaders inside folder for gpu/hybrid</td>
+<td>exact layout/validation</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-GEN-025</td>
+<td>terrestrial-arcs</td>
+<td>T-REQ-GEN-025-U01</td>
+<td>U</td>
+<td>CPU/TS</td>
+<td>Deduplicated great-circle / V-shaped broken arches for active faster-than-road terrestrial edges</td>
+<td>1e-4 m / exact count</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-GEN-026</td>
+<td>cone-seam-stitch</td>
+<td>T-REQ-GEN-026-U01</td>
+<td>U</td>
+<td>CPU/TS</td>
+<td>Insert 3D triple-junction seam vertices at neighbor/border transitions</td>
+<td>&lt; 1.0 m</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>REQ-GEN-027</td>
+<td>terrestrial-corridor-surface</td>
+<td>T-REQ-GEN-027-U01</td>
+<td>U</td>
+<td>CPU/TS</td>
+<td>Volumetric corridor meshes onto <code>road-only</code> cones across all 4 profiles (<code>ogive</code>, <code>smooth</code>, <code>angular</code>, <code>far-cone</code>)</td>
+<td>finite / valid indices</td>
+<td>PASS</td>
+</tr>
+</tbody>
+</table>
+<h2 id="8-benchmarks-targets" class="tsd-anchor-link">8. Benchmarks (targets)<a href="#8-benchmarks-targets" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<h3 id="b1-20-city-parity-mandatory" class="tsd-anchor-link">B1 — 20-city parity (mandatory)<a href="#b1-20-city-parity-mandatory" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul>
+<li>Dataset: <code>DS-PARITY-20</code> (seed 42)</li>
+<li>Profiles: CPU oracle, WebGPU, WebGL2</li>
+<li>Years: 10 evenly distributed years (bounds included)</li>
+<li>Measures: per-generator time, total, max memory</li>
+<li>Criterion: numeric parity per tolerances above + exact order/tie-break</li>
+</ul>
+<h3 id="b2-5000-city-performance-mandatory" class="tsd-anchor-link">B2 — 5000-city performance (mandatory)<a href="#b2-5000-city-performance-mandatory" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul>
+<li>Dataset: <code>DS-PERF-5000</code> (seed 42)</li>
+<li>Profiles: WebGPU, WebGL2 (CPU not required)</li>
+<li>Protocol: separate cold start, uncounted warmup, 5 measured runs</li>
+<li>Metrics: min/median/max, p95, <code>perGeneratorMedianMs</code> (per-generator median ms breakdown), GPU time, orchestration time, publish-to-visible time</li>
+<li>Indicative threshold: &lt; 100 ms dirty-to-coherent display (document even if exceeded)</li>
+</ul>
+<h3 id="b3-exhaustive-vs-o7" class="tsd-anchor-link">B3 — Exhaustive vs O7<a href="#b3-exhaustive-vs-o7" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul>
+<li>Compare <code>REQ-GEN-015</code> vs <code>REQ-GEN-016</code> on <code>DS-PARITY-20</code> then <code>DS-PERF-5000</code></li>
+<li>Also exposed live in the UI via <em>Cones &amp; Borders</em> -&gt; <code>Compare O7 vs Exhaustive</code> (<code>benchmarkConeVariants</code>)</li>
+<li>Require parity first, gain second</li>
+<li>Decision: keep O7 per profile only with measured gain and validated parity</li>
+</ul>
+<h3 id="per-generator-performance-report-published-to-github-pages" class="tsd-anchor-link">Per-Generator Performance Report (<code>B1</code> &amp; <code>B2</code>, published to GitHub Pages)<a href="#per-generator-performance-report-published-to-github-pages" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>This section is included in the online TypeDoc documentation (<code>docs/index.html</code> via <code>npm run build:pages</code>) and summarizes the measured per-generator breakdown from the latest Chromium benchmark run (<code>tests/e2e/perf-5000.spec.ts</code> on <code>DS-PERF-5000</code>, 5,000 cities, 17,500 edges, 10 sampled years):</p>
+<table>
+<thead>
+<tr>
+<th>Benchmark</th>
+<th>Profile</th>
+<th>Generator</th>
+<th style="text-align:right">Median (ms)</th>
+<th style="text-align:right">Cold Start (ms)</th>
+<th style="text-align:right">p95 (ms)</th>
+<th>Target (<code>&lt; 100 ms</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>B2</code> (<code>DS-PERF-5000</code>)</td>
+<td><code>webgpu</code></td>
+<td><code>static-city-frames</code></td>
+<td style="text-align:right">1.30</td>
+<td style="text-align:right">—</td>
+<td style="text-align:right">—</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td><code>B2</code> (<code>DS-PERF-5000</code>)</td>
+<td><code>webgpu</code></td>
+<td><code>cone-intersections-o7</code></td>
+<td style="text-align:right">57.10</td>
+<td style="text-align:right">91.90</td>
+<td style="text-align:right">65.70</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td><code>B2</code> (<code>DS-PERF-5000</code>)</td>
+<td><code>webgpu</code></td>
+<td><code>cone-geometry</code></td>
+<td style="text-align:right">13.60</td>
+<td style="text-align:right">—</td>
+<td style="text-align:right">—</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td><code>B2</code> (<code>DS-PERF-5000</code>)</td>
+<td><code>webgpu</code></td>
+<td><code>cone-fast-subclip</code></td>
+<td style="text-align:right">81.90</td>
+<td style="text-align:right">—</td>
+<td style="text-align:right">—</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td><code>B2</code> (<code>DS-PERF-5000</code>)</td>
+<td><code>webgpu</code></td>
+<td><code>cone-flat-junction</code></td>
+<td style="text-align:right">36.30</td>
+<td style="text-align:right">—</td>
+<td style="text-align:right">—</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td><code>B2</code> (<code>DS-PERF-5000</code>)</td>
+<td><code>webgpu</code></td>
+<td><code>cone-flat-junction-dual-ring</code></td>
+<td style="text-align:right">57.00</td>
+<td style="text-align:right">—</td>
+<td style="text-align:right">—</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td><code>B2</code> (<code>DS-PERF-5000</code>)</td>
+<td><code>webgpu</code></td>
+<td><code>cone-seam-stitch</code></td>
+<td style="text-align:right">39.40</td>
+<td style="text-align:right">—</td>
+<td style="text-align:right">—</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td><code>B2</code> (<code>DS-PERF-5000</code>)</td>
+<td><code>webgpu</code></td>
+<td><code>gpu-island-chain</code> (<code>subclip -&gt; flat</code>)</td>
+<td style="text-align:right">132.00</td>
+<td style="text-align:right">—</td>
+<td style="text-align:right">—</td>
+<td>MEASURED (<code>--workers=2</code>)</td>
+</tr>
+<tr>
+<td><code>B2</code> (<code>DS-PERF-5000</code>)</td>
+<td><code>webgl2</code></td>
+<td><code>static-city-frames</code></td>
+<td style="text-align:right">1.30</td>
+<td style="text-align:right">—</td>
+<td style="text-align:right">—</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td><code>B2</code> (<code>DS-PERF-5000</code>)</td>
+<td><code>webgl2</code></td>
+<td><code>cone-intersections-o7</code></td>
+<td style="text-align:right">54.90</td>
+<td style="text-align:right">98.30</td>
+<td style="text-align:right">55.60</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td><code>B2</code> (<code>DS-PERF-5000</code>)</td>
+<td><code>webgl2</code></td>
+<td><code>cone-geometry</code></td>
+<td style="text-align:right">18.20</td>
+<td style="text-align:right">—</td>
+<td style="text-align:right">—</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td><code>B2</code> (<code>DS-PERF-5000</code>)</td>
+<td><code>webgl2</code></td>
+<td><code>cone-fast-subclip</code></td>
+<td style="text-align:right">49.80</td>
+<td style="text-align:right">—</td>
+<td style="text-align:right">—</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td><code>B2</code> (<code>DS-PERF-5000</code>)</td>
+<td><code>webgl2</code></td>
+<td><code>cone-flat-junction</code></td>
+<td style="text-align:right">14.80</td>
+<td style="text-align:right">—</td>
+<td style="text-align:right">—</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td><code>B2</code> (<code>DS-PERF-5000</code>)</td>
+<td><code>webgl2</code></td>
+<td><code>cone-flat-junction-dual-ring</code></td>
+<td style="text-align:right">24.70</td>
+<td style="text-align:right">—</td>
+<td style="text-align:right">—</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td><code>B2</code> (<code>DS-PERF-5000</code>)</td>
+<td><code>webgl2</code></td>
+<td><code>cone-seam-stitch</code></td>
+<td style="text-align:right">231.80</td>
+<td style="text-align:right">—</td>
+<td style="text-align:right">—</td>
+<td>MEASURED (2-pass fragment + <code>readPixels</code>)</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><code>B1</code> (<code>DS-PARITY-20</code>, <code>src/compute/benchmarks/parity-20-campaign.ts</code>, 20 cities × 10 years CPU oracle) now times <strong>27 generators</strong>: top costs are <code>cone-seam-stitch</code> (<code>88.13 ms</code>), <code>cone-intersections-exhaustive</code> (<code>89.88 ms</code>), <code>cone-intersections-o7</code> (<code>52.78 ms</code>), <code>time-space-anamorphosis</code> (<code>12.22 ms</code>), <code>terrestrial-corridor-surface</code> (<code>6.51 ms</code>), <code>cone-geometry</code> (<code>4.16 ms</code>), <code>cone-projection</code> (<code>4.02 ms</code>), <code>cone-fast-subclip</code> (<code>3.89 ms</code>), <code>raw-cones</code> (<code>3.29 ms</code>), <code>cone-flat-junction-dual-ring</code> (<code>1.87 ms</code>), <code>time-space-anamorphosis-azimuthal</code> (<code>1.44 ms</code>), <code>cone-isochrones</code> (<code>1.24 ms</code>), <code>cone-flat-junction</code> (<code>0.34 ms</code>), and <code>temporal-differential</code> (<code>0.34 ms</code>) (<code>tests/gpu/parity-20-campaign.test.ts</code>).</li>
+<li><strong>Test Coverage Summary (<code>npm run test:coverage</code>)</strong>: <code>66/66</code> test files passed (<code>241/241</code> tests passed, <code>0</code> todo, <code>0</code> skipped); <code>All files</code>: <code>70.42%</code> Statements / <code>62.23%</code> Branches / <code>79.26%</code> Functions / <code>70.93%</code> Lines; <code>src/contracts/</code>: <strong><code>100%</code></strong> Statements / Branches / Functions / Lines; <code>src/core/data/</code>: <code>91.91%</code> Stmts / <code>80.48%</code> Branch / <code>100%</code> Funcs / <code>91.77%</code> Lines; <code>src/core/orchestrator/</code>: <code>80.62%</code> Stmts / <code>63.26%</code> Branch / <code>84.73%</code> Funcs / <code>81.96%</code> Lines.</li>
+<li>Reproduce locally at any time with: <code>npx playwright test tests/e2e/perf-5000.spec.ts tests/e2e/parity-20.spec.ts --reporter=list</code>.</li>
+</ul>
+<h2 id="9-execution-log-to-fill" class="tsd-anchor-link">9. Execution log (to fill)<a href="#9-execution-log-to-fill" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<table>
+<thead>
+<tr>
+<th>Date</th>
+<th>Commit</th>
+<th>Environment</th>
+<th>Test IDs</th>
+<th>Result</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2026-12-22</td>
+<td>reset to L0</td>
+<td>N/A</td>
+<td>N/A</td>
+<td>N/A</td>
+<td>Source code and tests removed; implementation restarts on generator package architecture</td>
+</tr>
+<tr>
+<td>2026-12-22</td>
+<td>pending approval</td>
+<td>ENV-NODE-ORACLE</td>
+<td><code>tests/core/contracts.test.ts</code> + 75 <code>it.todo</code></td>
+<td>PASS</td>
+<td><code>L1-CONTRACTS</code>: 7/7 passed, 75 <code>it.todo</code>, 100% coverage (Stmts/Branch/Funcs/Lines) on <code>src/contracts/</code></td>
+</tr>
+<tr>
+<td>2026-12-22</td>
+<td>pending approval</td>
+<td>ENV-NODE-ORACLE</td>
+<td><code>tests/orchestrator/replay.test.ts</code></td>
+<td>PASS</td>
+<td><code>L3-REPLAY</code>: 25/25 passed (incl. 5 replay tests), 75 <code>it.todo</code>, 84.77% overall coverage (91.3% on <code>replay.ts</code>)</td>
+</tr>
+<tr>
+<td>2026-12-22</td>
+<td>pending approval</td>
+<td>ENV-NODE-ORACLE</td>
+<td><code>tests/data/csv-parse.test.ts</code></td>
+<td>PASS</td>
+<td><code>L4-CSV</code>: 32/32 passed (incl. 7 CSV tests + <code>datasets/19</code> smoke test), 75 <code>it.todo</code>, 86.21% overall coverage (92.5% on <code>csv-parser.ts</code>)</td>
+</tr>
+<tr>
+<td>2026-12-22</td>
+<td>pending approval</td>
+<td>ENV-NODE-ORACLE</td>
+<td><code>tests/data/validation.test.ts</code></td>
+<td>PASS</td>
+<td><code>L5-VALIDATION</code>: 38/38 passed (incl. 6 validation tests + <code>datasets/19</code>), 75 <code>it.todo</code>, 87.79% overall coverage (91.13% on <code>validation.ts</code>)</td>
+</tr>
+<tr>
+<td>2026-12-22</td>
+<td>pending approval</td>
+<td>ENV-NODE-ORACLE</td>
+<td><code>tests/data/prepared-data.test.ts</code>, <code>speed-equation.test.ts</code>, <code>enrichment-index.test.ts</code></td>
+<td>PASS</td>
+<td><code>L6-PREPARED</code>: 44/44 passed, 75 <code>it.todo</code>, 89.07% overall coverage (94.39% on <code>preparation.ts</code>, 96.77% on <code>enrichment-index.ts</code>)</td>
+</tr>
+<tr>
+<td>2026-12-22</td>
+<td>pending approval</td>
+<td>ENV-NODE-ORACLE + Chromium</td>
+<td><code>tests/integration/dataset-worker.test.ts</code>, <code>dataset-client.test.ts</code>, <code>tests/e2e/dataset-load.spec.ts</code></td>
+<td>PASS</td>
+<td><code>L7-WORKER-DATASET</code>: 50/50 Vitest passed + 1/1 Playwright Chromium E2E passed, 75 <code>it.todo</code>, 83.91% overall coverage</td>
+</tr>
+<tr>
+<td>2026-12-22</td>
+<td>pending approval</td>
+<td>ENV-NODE-ORACLE</td>
+<td><code>tests/generators/*.test.ts</code></td>
+<td>PASS</td>
+<td><code>L8-GEO</code>: 57/57 passed (incl. <code>datasets/19/19.geojson</code> + generator DAG catalog), 75 <code>it.todo</code>, 86.26% overall coverage (95.91% on <code>spherical.ts</code>)</td>
+</tr>
+<tr>
+<td>2026-12-22</td>
+<td><code>6f083909</code></td>
+<td>ENV-NODE-ORACLE</td>
+<td><code>tests/generators/static-city-matrices.test.ts</code>, <code>knn-base.test.ts</code>, <code>catalog.test.ts</code></td>
+<td>PASS</td>
+<td><code>L9-STATIC-CITY</code>: 63/63 passed, 75 <code>it.todo</code>, 87.67% overall coverage (100% lines on <code>static-city-matrices/generator.ts</code> &amp; <code>cone-length-knn-base/generator.ts</code>)</td>
+</tr>
+<tr>
+<td>2026-12-22</td>
+<td><code>ea8b1009</code></td>
+<td>ENV-NODE-ORACLE + Chromium</td>
+<td><code>tests/gpu/gpu-requirements.test.ts</code>, <code>tests/e2e/webgpu-framework.spec.ts</code></td>
+<td>PASS</td>
+<td><code>L17-WEBGPU</code>: 68/68 Vitest passed + 2/2 Playwright Chromium E2E passed (incl. real WGSL compute &amp; readback), 70 <code>it.todo</code></td>
+</tr>
+<tr>
+<td>2026-12-22</td>
+<td><code>24ac4cf3</code></td>
+<td>ENV-NODE-ORACLE + Chromium</td>
+<td><code>tests/gpu/gpu-requirements.test.ts</code>, <code>tests/e2e/webgl2-framework.spec.ts</code>, <code>tests/e2e/knn-base-shaders.spec.ts</code></td>
+<td>PASS</td>
+<td><code>L18-WEBGL2</code> + <code>cone-length-knn-base</code> shader parity: 69/69 Vitest + 4/4 Playwright Chromium E2E passed, 69 <code>it.todo</code></td>
+</tr>
+<tr>
+<td>2026-12-22</td>
+<td><code>bd0b4044</code></td>
+<td>ENV-NODE-ORACLE + Chromium</td>
+<td><code>tests/generators/speed-alpha-table.test.ts</code>, <code>edge-atlas.test.ts</code>, <code>tpays.test.ts</code>, <code>tests/e2e/tpays-shaders.spec.ts</code></td>
+<td>PASS</td>
+<td><code>L10-ANNUAL-TABLES</code>: 73/73 Vitest + 5/5 Playwright Chromium E2E passed (incl. <code>border-raycast-tpays</code> WGSL/GLSL parity), 69 <code>it.todo</code></td>
+</tr>
+<tr>
+<td>2026-12-22</td>
+<td><code>0025f953</code></td>
+<td>ENV-NODE-ORACLE</td>
+<td><code>tests/generators/knn-regroup.test.ts</code>, <code>cone-topology.test.ts</code>, <code>raw-cones.test.ts</code>, <code>cone-geometry-projection.test.ts</code>, <code>catalog.test.ts</code></td>
+<td>PASS</td>
+<td><code>L11-CONE-BASE</code>: 78/78 Vitest passed, 69 <code>it.todo</code></td>
+</tr>
+<tr>
+<td>2026-12-22</td>
+<td><code>bf135cdd</code></td>
+<td>ENV-NODE-ORACLE + Chromium</td>
+<td><code>tests/generators/cone-intersections-exhaustive.test.ts</code>, <code>catalog.test.ts</code>, <code>tests/e2e/cone-exhaustive-shader.spec.ts</code></td>
+<td>PASS</td>
+<td><code>L12-CONE-EXHAUSTIVE</code>: 79/79 Vitest + 6/6 Playwright Chromium E2E passed (incl. WGSL Moller-Trumbore parity), 69 <code>it.todo</code></td>
+</tr>
+<tr>
+<td>2026-12-22</td>
+<td><code>385ef3fa</code></td>
+<td>ENV-NODE-ORACLE</td>
+<td><code>tests/generators/cone-intersections-o7.test.ts</code>, <code>catalog.test.ts</code></td>
+<td>PASS</td>
+<td><code>L13-CONE-O7</code>: 83/83 Vitest passed (Disk-2D <code>[tEnter, tExit]</code> O7 matches exhaustive on irregular <code>alpha</code> <code>0..72.5 deg</code> &amp; <code>k=0</code>), 69 <code>it.todo</code></td>
+</tr>
+<tr>
+<td>2026-12-22</td>
+<td><code>cd83be38</code></td>
+<td>ENV-NODE-ORACLE + Chromium</td>
+<td><code>tests/gpu/cone-parity-bench.test.ts</code>, <code>tests/e2e/cone-parity-bench.spec.ts</code></td>
+<td>PASS</td>
+<td><code>L14-CONE-PARITY-BENCH</code>: 84/84 Vitest + 7/7 Playwright Chromium E2E passed (0 mismatches WebGPU &amp; WebGL2, decision: <code>keep-o7</code>)</td>
+</tr>
+<tr>
+<td>2026-12-22</td>
+<td><code>91df3140</code></td>
+<td>ENV-NODE-ORACLE + Chromium</td>
+<td><code>tests/generators/curves.test.ts</code>, <code>catalog.test.ts</code>, <code>tests/e2e/curve-height-shader.spec.ts</code></td>
+<td>PASS</td>
+<td><code>L15-CURVES</code>: 86/86 Vitest + 8/8 Playwright Chromium E2E passed (incl. <code>curve-height-precompute</code> WGSL/GLSL parity), 69 <code>it.todo</code></td>
+</tr>
+<tr>
+<td>2026-12-22</td>
+<td><code>ed86ff01</code></td>
+<td>ENV-NODE-ORACLE + Chromium</td>
+<td><code>tests/generators/countries.test.ts</code>, <code>catalog.test.ts</code>, <code>tests/e2e/country-shaders.spec.ts</code></td>
+<td>PASS</td>
+<td><code>L16-COUNTRIES</code>: 89/89 Vitest + 9/9 Playwright Chromium E2E passed (<code>country-extrusion</code> + <code>country-projection</code> WGSL/GLSL parity), 69 <code>it.todo</code></td>
+</tr>
+<tr>
+<td>2026-12-22</td>
+<td><code>023b75d4</code></td>
+<td>ENV-NODE-ORACLE + Chromium</td>
+<td><code>tests/gpu/gpu-requirements.test.ts</code>, <code>tests/e2e/zero-copy.spec.ts</code></td>
+<td>PASS</td>
+<td><code>L19-ZERO-COPY</code>: 90/90 Vitest + 10/10 Playwright Chromium E2E passed (Babylon/Three WebGL2 shared-context zero-copy + WebGPU/cross-API fallback), 68 <code>it.todo</code></td>
+</tr>
+<tr>
+<td>2026-12-22</td>
+<td><code>c7bbab72</code></td>
+<td>ENV-NODE-ORACLE + Chromium</td>
+<td><code>tests/scene/scene-adapters.test.ts</code>, <code>tests/e2e/scene-adapters.spec.ts</code></td>
+<td>PASS</td>
+<td><code>L20-SCENE-ADAPTERS</code>: 93/93 Vitest + 11/11 Playwright Chromium E2E passed (Babylon.js &amp; Three.js adapters, ECEF-&gt;Y-up boundary, picking metadata), 68 <code>it.todo</code></td>
+</tr>
+<tr>
+<td>2026-12-22</td>
+<td><code>b6c31da5</code></td>
+<td>ENV-NODE-ORACLE + Chromium</td>
+<td><code>tests/ui/ui-requirements.test.ts</code>, <code>tests/e2e/ui-shell.spec.ts</code></td>
+<td>PASS</td>
+<td><code>L21-UI-SHELL</code>: 99/99 Vitest + 12/12 Playwright Chromium E2E passed (Vue 3 shell, no autoload, grouped diagnostics, bounded controls, selection persistence), 62 <code>it.todo</code></td>
+</tr>
+<tr>
+<td>2026-12-22</td>
+<td><code>8f56883a</code></td>
+<td>ENV-NODE-ORACLE + Chromium</td>
+<td><code>tests/integration/query-worker.test.ts</code>, <code>tests/ui/ui-requirements.test.ts</code>, <code>tests/e2e/query-worker.spec.ts</code></td>
+<td>PASS</td>
+<td><code>L22-QUERY</code>: 103/103 Vitest + 13/13 Playwright Chromium E2E passed (<code>query-index-runtime</code>, 250 ms debounce, latest-wins stale suppression), 61 <code>it.todo</code></td>
+</tr>
+<tr>
+<td>2026-12-22</td>
+<td><code>33d1f201</code></td>
+<td>ENV-NODE-ORACLE + Chromium</td>
+<td><code>tests/e2e/full-scenarios.spec.ts</code></td>
+<td>PASS</td>
+<td><code>L23-E2E</code>: 103/103 Vitest + 14/14 Playwright Chromium E2E passed (explicit load <code>19</code>, search/select/persist/focus, dataset replacement, grouped CSV error preservation), 61 <code>it.todo</code></td>
+</tr>
+<tr>
+<td>2026-12-22</td>
+<td><code>b9b45a2c</code></td>
+<td>ENV-NODE-ORACLE + Chromium</td>
+<td><code>tests/gpu/parity-20-campaign.test.ts</code>, <code>tests/e2e/parity-20.spec.ts</code></td>
+<td>PASS</td>
+<td><code>L24-PARITY</code> (<code>B1</code> <code>DS-PARITY-20</code> seed 42, 10 years): 104/104 Vitest + 15/15 Playwright Chromium E2E passed (CPU/WebGPU/WebGL2 parity across cones, curves, countries; <code>&lt;= 10 / 14400</code> f32/f64 grazing-ray boundary diffs)</td>
+</tr>
+<tr>
+<td>2026-12-22</td>
+<td><code>90088bf3</code></td>
+<td>ENV-NODE-ORACLE + Chromium</td>
+<td><code>tests/gpu/perf-5000-bench.test.ts</code>, <code>tests/e2e/perf-5000.spec.ts</code></td>
+<td>PASS</td>
+<td><code>L25-PERF</code> (<code>B2</code> <code>DS-PERF-5000</code> 5000 cities, 17500 edges, 131 years): WebGPU <code>32.7 ms</code> median (<code>72.6 ms</code> cold), WebGL2 <code>31.4 ms</code> median (<code>65.6 ms</code> cold) — both <code>&lt; 100 ms</code> target</td>
+</tr>
+<tr>
+<td>2026-12-22</td>
+<td>pending approval</td>
+<td>ENV-NODE-ORACLE + Chromium</td>
+<td>Full check + E2E + doc audit</td>
+<td>PASS</td>
+<td><code>L27-DOCS</code>: all lots <code>L1</code>..<code>L27</code> complete; removed stale <code>gpu-framework-stub.ts</code> link in <code>DEVELOPER.md</code>; zero legacy references in canonical docs</td>
+</tr>
+<tr>
+<td>2026-12-23</td>
+<td><code>a8cca4e5</code></td>
+<td>ENV-NODE-ORACLE + Chromium</td>
+<td><code>npm run check</code> + <code>npm run test:e2e</code> + <code>npm run build:pages</code></td>
+<td>PASS</td>
+<td>Firefox cone UV alignment (<code>packUnprojectedConeUvs</code>), Blender <code>R=100</code> export scale, projected <code>framePoint</code>, <code>curveShape</code> (<code>smooth</code>/<code>broken</code>), cone texture/color controls (<code>40 passed | 3 skipped (43)</code> Vitest, <code>16 passed</code> E2E)</td>
+</tr>
+<tr>
+<td>2026-12-28</td>
+<td>pending approval</td>
+<td>ENV-NODE-ORACLE + Chromium</td>
+<td><code>npm run check</code> + <code>npm run test:e2e</code> + <code>npm run build</code></td>
+<td>PASS</td>
+<td><code>transport-modes-panel</code> (per-year <code>Vmax</code>/<code>Vroad</code>, active/inactive modes, per-mode colors via <code>setCurveAppearance</code>), <code>zCoeff</code> extended up to <code>10</code> (<code>40 passed | 3 skipped (43)</code> Vitest, <code>16 passed</code> E2E)</td>
+</tr>
+<tr>
+<td>2026-12-30</td>
+<td><code>fcea8b4a</code></td>
+<td>ENV-NODE-ORACLE + Chromium</td>
+<td><code>tests/ui/{ui-requirements,article-preset,cross-section}.test.ts</code>, <code>tests/generators/{terrestrial-corridor-surface,time-space-anamorphosis,catalog}.test.ts</code>, <code>npm run test:e2e</code></td>
+<td>PASS</td>
+<td>Lots 5A–6 (<code>YearBadge</code>, <code>.png</code>/<code>.json</code> presets, <code>coneOpacity</code> + <code>a_saddleMask</code>, 2D cross-section, <code>time-space-anamorphosis</code> <code>REQ-GEN-028</code>): <code>46 passed | 3 skipped (49)</code> Vitest (<code>131 passed | 61 todo</code>), <code>16 passed</code> Playwright E2E</td>
+</tr>
+<tr>
+<td>2026-12-30</td>
+<td><code>024359b3</code></td>
+<td>ENV-NODE-ORACLE + Chromium</td>
+<td><code>tests/generators/{cone-seam-stitch,time-space-anamorphosis,terrestrial-arcs,terrestrial-corridor-surface}.test.ts</code>, <code>tests/ui/ui-requirements.test.ts</code>, <code>npm run test:e2e</code></td>
+<td>PASS</td>
+<td>Lots 7A–7C (camera preservation, Köln/Bonn stitch + border-step, <code>conicEquidistant</code> <code>df64</code>, <code>Ignore</code>+MDS sync, <code>TimeSpaceScale</code> <code>−</code>/<code>+</code>, sorted <code>ArcsLegend</code>, 2-seg saddles, <code>Under</code>/<code>Above</code> arcs, smooth <code>Play</code>): <code>46 passed | 3 skipped (49)</code> Vitest (<code>136 passed | 61 todo</code>), <code>16 passed</code> Playwright E2E</td>
+</tr>
+<tr>
+<td>2026-12-31</td>
+<td>pending approval</td>
+<td>ENV-NODE-ORACLE + Chromium</td>
+<td><code>tests/core/contracts.test.ts</code>, <code>tests/orchestrator/replay.test.ts</code>, <code>tests/generators/{cone-seam-stitch,catalog}.test.ts</code>, <code>npm run test:coverage</code>, <code>npm run test:e2e</code></td>
+<td>PASS</td>
+<td>Lot 8 (<code>variantGroup</code> radio-group discriminant <code>REQ-ORCH-013</code>, paused secondary-output replay, <code>cone-intersections-*</code> grouping, <code>coneHitTargetIds</code> reuse): 100% coverage on <code>src/contracts/</code></td>
+</tr>
+<tr>
+<td>2026-12-31</td>
+<td>pending approval</td>
+<td>ENV-NODE-ORACLE + Chromium</td>
+<td><code>tests/generators/time-space-anamorphosis-azimuthal.test.ts</code>, <code>tests/ui/ui-requirements.test.ts</code>, <code>tests/gpu/perf-5000-bench.test.ts</code>, <code>tests/e2e/perf-5000.spec.ts</code></td>
+<td>PASS</td>
+<td>Lot 9 (live <code>variantGroups</code> radio UI, <code>time-space-anamorphosis-azimuthal</code> <code>REQ-GEN-029</code>, <code>Compare O7 vs Exhaustive</code> UI benchmark, <code>B2</code> <code>perGeneratorMedianMs</code> report published to online TypeDoc <code>gh-pages</code>)</td>
+</tr>
+<tr>
+<td>2026-12-31</td>
+<td>pending approval</td>
+<td>ENV-NODE-ORACLE + Chromium</td>
+<td><code>tests/generators/cone-flat-junction.test.ts</code>, <code>tests/generators/terrestrial-arcs.test.ts</code>, <code>tests/ui/ui-requirements.test.ts</code>, <code>npm run test:coverage</code>, <code>npm run test:e2e</code></td>
+<td>PASS</td>
+<td>Lot 10 (<code>cone-flat-junction</code> <code>REQ-GEN-030</code>, exact 3D cone-ray broken arc midpoint, <code>fastest-terrestrial</code> O7/flat-cone handling, GTS labels/tooltips, compact inline controls, non-overlapping HUD): <code>48 passed | 3 skipped (51)</code> Vitest (<code>142 passed</code>), <code>16 passed</code> E2E</td>
+</tr>
+<tr>
+<td>2026-12-31</td>
+<td>pending approval</td>
+<td>ENV-NODE-ORACLE + Chromium</td>
+<td><code>tests/generators/cone-flat-junction-dual-ring.test.ts</code>, <code>tests/ui/ui-requirements.test.ts</code>, <code>npm run test:coverage</code>, <code>npm run test:e2e</code></td>
+<td>PASS</td>
+<td>Lot 11 (GPU <code>fastest-terrestrial</code> in <code>cone-intersections-o7</code> WGSL/GLSL via <code>.w</code>, Piste A WGSL/GLSL shaders, Piste B <code>cone-flat-junction-dual-ring</code> <code>REQ-GEN-031</code> in <code>variantGroup: &quot;cone-flat-junction&quot;</code>): <code>49 passed | 3 skipped (52)</code> Vitest (<code>143 passed</code>), <code>16 passed</code> E2E</td>
+</tr>
+<tr>
+<td>2026-12-31</td>
+<td>pending approval</td>
+<td>ENV-NODE-ORACLE + Chromium</td>
+<td><code>tests/e2e/fastest-terrestrial-gpu.spec.ts</code>, <code>npm run check</code>, <code>npm run test:coverage</code>, <code>npm run test:e2e</code>, <code>npm run build:pages</code></td>
+<td>PASS</td>
+<td>Lot 12 (Vite <code>vendor-*</code> chunk splitting + lazy <code>smoke-hook</code>, <code>gpu-flat-junction-runner.ts</code> WebGPU/WebGL2 MRT, <code>viewport-benchmarks.ts</code> <code>Compare Piste A vs Piste B</code>, E2E <code>fastest-terrestrial</code> WebGL2 <code>.w</code> parity)</td>
+</tr>
+<tr>
+<td>2026-12-31</td>
+<td>pending approval</td>
+<td>ENV-NODE-ORACLE + Chromium</td>
+<td><code>tests/generators/{cone-flat-junction,cone-flat-junction-dual-ring,terrestrial-corridor-surface}.test.ts</code>, <code>npm run test:coverage</code>, <code>npm run test:e2e</code></td>
+<td>PASS</td>
+<td>Lot 14 (fix <code>coneFinalEcef</code> <code>C * N * 4</code> stride in Piste A/B + linear folded-paper saddle flare <code>2 * min(t, 1-t)</code>): <code>49 passed | 3 skipped (52)</code> Vitest (<code>144 passed</code>), <code>17 passed</code> E2E</td>
+</tr>
+</tbody>
+</table>
+</div></div>
+<div class="col-sidebar">
+<div class="page-menu">
+<div class="tsd-navigation settings">
+<details class="tsd-accordion"><summary class="tsd-accordion-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
+<h3>Settings</h3></summary>
+<div class="tsd-accordion-details">
+<div class="tsd-filter-visibility"><span class="settings-label">Member Visibility</span>
+<ul id="tsd-filter-options">
+<li class="tsd-filter-item"><label class="tsd-filter-input"><input type="checkbox" id="tsd-filter-protected" name="protected"/><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect class="tsd-checkbox-background" width="30" height="30" x="1" y="1" rx="6" fill="none"></rect><path class="tsd-checkbox-checkmark" d="M8.35422 16.8214L13.2143 21.75L24.6458 10.25" stroke="none" stroke-width="3.5" stroke-linejoin="round" fill="none"></path></svg><span>Protected</span></label></li>
+<li class="tsd-filter-item"><label class="tsd-filter-input"><input type="checkbox" id="tsd-filter-inherited" name="inherited" checked/><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect class="tsd-checkbox-background" width="30" height="30" x="1" y="1" rx="6" fill="none"></rect><path class="tsd-checkbox-checkmark" d="M8.35422 16.8214L13.2143 21.75L24.6458 10.25" stroke="none" stroke-width="3.5" stroke-linejoin="round" fill="none"></path></svg><span>Inherited</span></label></li>
+<li class="tsd-filter-item"><label class="tsd-filter-input"><input type="checkbox" id="tsd-filter-external" name="external"/><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect class="tsd-checkbox-background" width="30" height="30" x="1" y="1" rx="6" fill="none"></rect><path class="tsd-checkbox-checkmark" d="M8.35422 16.8214L13.2143 21.75L24.6458 10.25" stroke="none" stroke-width="3.5" stroke-linejoin="round" fill="none"></path></svg><span>External</span></label></li></ul></div>
+<div class="tsd-theme-toggle"><label class="settings-label" for="tsd-theme">Theme</label><select id="tsd-theme"><option value="os">OS</option><option value="light">Light</option><option value="dark">Dark</option></select></div></div></details></div>
+<details open class="tsd-accordion tsd-page-navigation"><summary class="tsd-accordion-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
+<h3>On This Page</h3></summary>
+<div class="tsd-accordion-details"><a href="#automated-test-and-benchmark-notebook-gpgpu-first-rebuild"><span>Automated <wbr/>Test and <wbr/>Benchmark <wbr/>Notebook — <wbr/>GPGPU-<wbr/>first <wbr/>Rebuild</span></a>
+<ul>
+<li><a href="#1-purpose"><span>1. <wbr/>Purpose</span></a></li>
+<li><a href="#2-passfail-rules"><span>2. <wbr/>Pass/fail rules</span></a></li>
+<li><a href="#3-target-environments"><span>3. <wbr/>Target environments</span></a></li>
+<li><a href="#4-datasets-and-fixtures"><span>4. <wbr/>Datasets and fixtures</span></a></li>
+<li><a href="#5-commands"><span>5. <wbr/>Commands</span></a></li>
+<li><a href="#6-req-atomic-test-matrix"><span>6. <wbr/>REQ -<wbr/>&gt; atomic test matrix</span></a></li>
+<li><a href="#7-generator-contract-matrix-req-gen"><span>7. <wbr/>Generator contract matrix (<wbr/>REQ-<wbr/>GEN)</span></a></li>
+<li><a href="#8-benchmarks-targets"><span>8. <wbr/>Benchmarks (targets)</span></a></li>
+<li>
+<ul>
+<li><a href="#b1-20-city-parity-mandatory"><span>B1 — 20-<wbr/>city parity (mandatory)</span></a></li>
+<li><a href="#b2-5000-city-performance-mandatory"><span>B2 — 5000-<wbr/>city performance (mandatory)</span></a></li>
+<li><a href="#b3-exhaustive-vs-o7"><span>B3 — <wbr/>Exhaustive vs <wbr/>O7</span></a></li>
+<li><a href="#per-generator-performance-report-published-to-github-pages"><span>Per-<wbr/>Generator <wbr/>Performance <wbr/>Report ( &amp; , published to <wbr/>Git<wbr/>Hub <wbr/>Pages)</span></a></li></ul></li>
+<li><a href="#9-execution-log-to-fill"><span>9. <wbr/>Execution log (to fill)</span></a></li></ul></div></details></div>
+<div class="site-menu">
+<nav class="tsd-navigation"><a href="../modules.html">Shriveling World API (TSDoc) - v0.1.0</a>
+<ul class="tsd-small-nested-navigation" id="tsd-nav-container">
+<li>Loading...</li></ul></nav></div></div></div><footer>
+<p class="tsd-generator">Generated using <a href="https://typedoc.org/" target="_blank">TypeDoc</a></p></footer>
+<div class="overlay"></div></body></html>

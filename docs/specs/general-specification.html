@@ -1,0 +1,612 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>general-specification.md — Shriveling World Docs</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; background:#0b1120; color:#e2e8f0; margin:0; padding:2rem; line-height:1.55; }
+  main { max-width: 980px; margin: 0 auto; }
+  a { color:#38bdf8; text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  h1,h2,h3 { color:#f8fafc; }
+  code { background:#1e293b; padding:0.12rem 0.35rem; border-radius:4px; color:#7dd3fc; }
+  pre { background:#0f172a; border:1px solid #334155; padding:1rem; border-radius:8px; overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; margin:1rem 0; }
+  td { border:1px solid #334155; padding:0.4rem 0.6rem; font-size:0.88rem; }
+  .svg-box { margin:0.75rem 0; overflow-x:auto; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:0.8rem; }
+  .card { background:#0f172a; border:1px solid #334155; border-radius:8px; padding:0.85rem; }
+  .card h3 { margin:0 0 0.35rem; font-size:1rem; }
+  .nav { margin-bottom:1.25rem; font-size:0.9rem; }
+</style>
+</head>
+<body><main>
+<div class="nav"><a href="../index.html">← Documentation Portal</a></div>
+<h1>Shriveling World — General Specification (GPGPU-first rebuild)</h1>
+<h2>1. Status and purpose</h2>
+<p>This document is the <strong>single normative general specification</strong> for the Shriveling World GPGPU-first rebuild. It defines the product scope, the scientific model, the runtime contracts, the core/display boundary, the interaction model, and the rules that detailed design and tests must follow.</p>
+<p>This is a blank-slate rebuild. Historical code and historical documents may be used only as source material for recovering product behavior and scientific intent. They are not implementation constraints.</p>
+<p>Detailed per-generator contracts, numbered requirements, acceptance criteria, and requirement-to-test traceability belong to <code>detailed-specification.md</code>. Test execution records belong to the test notebooks.</p>
+<h2>2. Product scope</h2>
+<h3>2.1 Functional parity target</h3>
+<p>The rebuild targets full historical functional parity:</p>
+<li>load a dataset (CSV + GeoJSON) and prepare a 3D geographical time-space model;</li>
+<li>display countries, cities, transport network curves, cones, and labels;</li>
+<li>support year changes and projection changes;</li>
+<li>support city search, hover, selection, inspection, and explicit camera focus;</li>
+<li>support model/scene controls (visibility, cone/country/curve parameters, projection parameters);</li>
+<li>run with compute profiles <code>webgpu</code> and <code>webgl2</code>;</li>
+<li>support both <code>Babylon.js</code> and <code>Three.js</code> scene adapters from the start.</li>
+<h3>2.2 Non-goals / constraints</h3>
+<li>No compatibility with legacy runtime APIs.</li>
+<li>No silent data coercion for structural dataset errors.</li>
+<li>No scientific calculation inside UI or renderer adapters.</li>
+<li>No CPU readback in production for rendering data; readback is allowed only in <code>test</code>/<code>debug</code> modes.</li>
+<li>No mandatory multi-year cache. Memory is budgeted around dataset invariants plus the currently displayed annual payload.</li>
+<h2>3. Core / display boundary (reusable core)</h2>
+<p>The project is split into a reusable core and replaceable presentation layers.</p>
+<h3>3.1 Reusable core (no DOM, no Vue, no renderer dependency)</h3>
+<p>The core owns:</p>
+<li>dataset ingestion, validation, normalization, and compact prepared data;</li>
+<li>scientific model formulas and invariants;</li>
+<li>generator manifest validation and dependency DAG;</li>
+<li>orchestration (dirty propagation, coalescing, minimal replay, atomic publication);</li>
+<li>compute execution abstraction (<code>webgpu</code>, <code>webgl2</code>, CPU oracle for tests);</li>
+<li>memory ownership/lifetime rules;</li>
+<li>query/index lookup for search and city inspection;</li>
+<li>public API, events, and published state references.</li>
+<p>The core must be reusable in another project without Vue or a 3D renderer.</p>
+<h3>3.2 Display layer (adapters/UI)</h3>
+<p>The display layer owns:</p>
+<li>Vue UI controls and panels;</li>
+<li>Babylon.js and Three.js adapters;</li>
+<li>picking/hover/highlight/camera focus/barycenter orbit target/<code>autoFitScreen</code> on projection changes/camera mode (<code>orthographic</code> default vs <code>perspective</code>)/zoom-reactive resizable <code>TimeSpaceScale</code>/draggable semi-transparent <code>ArcsLegend</code>/tooltip rendering behavior;</li>
+<li>view-only scene controls (<code>lightAmbient</code>, <code>lightIntensity</code>, <code>lightAzimuthDeg</code>, per-mode <code>modeColors</code> and <code>modeCurveShapes</code> <code>smooth</code>/<code>broken</code>/<code>ignore</code> where <code>ignore</code> excludes the mode from <code>SMax</code> and the time-space model, <code>SMax</code>/<code>SRoad</code>/<code>SpeedRatio: x ...</code> display, <code>useSaddleTexture</code>/<code>saddleColor</code>);</li>
+<li>worker/UI wiring;</li>
+<li>consuming published outputs from the core.</li>
+<p>Adapters never recompute scientific values. They only map published geometry/metadata to engine objects.</p>
+<h3>3.3 Public API surfaces (general)</h3>
+<p>The detailed API signatures are defined in the detailed specification. The general spec requires these surfaces:</p>
+<li><strong>Core session API</strong>: <code>createOrchestrator({ sceneContext, profile, mode, generators?, textures?, logger? })</code> (supports multiple independent orchestrator instances on the same web page, each with its own dataset and Babylon.js or Three.js renderer) and <code>loadDataset({ geojson, csvFiles })</code> (accepting URLs or in-memory buffers), plus <code>dispose()</code>, event subscription, published state getters, model/scene parameter updates, and city search/selection/focus/inspection.</li>
+<li><strong>Generator/compute interface</strong>: <code>init(context)</code> / <code>run()</code> / <code>dispose()</code> according to manifest; expose profile capabilities via <code>gpuFramework</code>; support <code>production</code>, <code>test</code>, and <code>debug</code> modes.</li>
+<li><strong>Scene adapter interface</strong>: mount/attach, initialize scene lights and textures (countries, cones, curves), apply published geometry/state, update view-only state, resolve picking to entity identifiers, dispose resources.</li>
+<h3>3.4 Target module layout</h3>
+<pre><code>
+src/
+  contracts/                     # Framework-independent TypeScript/Valibot contracts (no runtime logic)
+  core/                          # ShrivelingCore, Orchestrator (DAG, dirty tracking, coalescing, replay)
+  compute/
+    gpuFramework/                # Shared WebGPU &amp; WebGL2 context, shader/program cache, buffer management
+      index.ts
+      webgpu/
+      webgl2/
+    generators/&lt;generator-id&gt;/   # Self-contained generator folders (manifest, index.ts, code, shaders/)
+  geometry/                      # Geographic, spherical, and triangulation utilities
+  workers/                       # Dataset &amp; query workers
+  scene/
+    babylon/                     # Babylon.js adapter
+    three/                       # Three.js adapter
+</code></pre>
+<p>The API must expose stable typed identifiers (<code>cityIndex</code>, <code>cityCode</code>, edge identifiers as defined by detailed spec) and read-only getters/facades over compact prepared/indexed data (for example <code>city.transportNet(year)</code> filtering indexed transport edges for a city). It must not expose mutable internal buffers or GPU handles for external mutation, and it must not create a global runtime memory snapshot.</p>
+<h2>4. Canonical scientific model and formulas</h2>
+<p>This section defines the model that rendering must represent. Formulas are normative at the general level; detailed numeric layouts and generator-level contracts are specified in the detailed spec.</p>
+<h3>4.1 Coordinate systems and conventions</h3>
+<li><strong>Geographic input</strong>: latitude/longitude in degrees (WGS84-like geodetic input as provided by datasets), converted to radians for computation.</li>
+<li><strong>Canonical Earth-Centered Earth-Fixed (ECEF) frame</strong> (right-handed, standard):</li>
+<li><code>x = R * cos(phi) * cos(lambda)</code></li>
+<li><code>y = R * cos(phi) * sin(lambda)</code></li>
+<li><code>z = R * sin(phi)</code></li>
+<li>where <code>phi</code> is latitude, <code>lambda</code> is longitude, <code>R</code> is Earth radius in meters.</li>
+<li><strong>Local NED basis</strong> at a city (<code>phi</code>, <code>lambda</code>):</li>
+<li><code>north = (-sin(phi)*cos(lambda), -sin(phi)*sin(lambda), cos(phi))</code></li>
+<li><code>east  = (-sin(lambda), cos(lambda), 0)</code></li>
+<li><code>down  = (-cos(phi)*cos(lambda), -cos(phi)*sin(lambda), -sin(phi))</code></li>
+<li><strong>Summit / city reference point</strong>: <code>summit = R * (cos(phi)*cos(lambda), cos(phi)*sin(lambda), sin(phi))</code>.</li>
+<p>Renderer coordinate conversion is applied only at the scene-adapter boundary (or mesh/model transform), never inside domain/compute generators:</p>
+<li>Three.js mapping: <code>(x, y, z)_ecef -&gt; (x, z, -y)</code> (project convention, applied once).</li>
+<li>Babylon.js mapping: same ECEF-to-engine axis mapping plus handedness adaptation as required by the adapter, applied once.</li>
+<h3>4.2 Units</h3>
+<li>Distances/lengths: meters (m) in compute; kilometers may be used only as explicitly labeled inputs.</li>
+<li>Angles: radians in compute unless a UI control is explicitly defined in degrees.</li>
+<li>Speeds: meters/second (m/s) in compute; km/h inputs are converted by <code>mps = kph * 1000 / 3600</code>.</li>
+<li>Years: integer year values.</li>
+<h3>4.3 Pair metrics (city pair)</h3>
+<p>For cities <code>i</code> and <code>j</code> with ECEF unit direction vectors <code>u_i</code>, <code>u_j</code> and NED basis <code>(N_i, E_i, D_i)</code> at <code>i</code>:</p>
+<li><code>dot = clamp(u_i . u_j, -1, 1)</code></li>
+<li><code>theta = acos(dot)</code> (great-circle angular distance, radians)</li>
+<li>tangent direction at <code>i</code> toward <code>j</code>: <code>t = u_j - dot * u_i</code></li>
+<li>azimuth at <code>i</code> toward <code>j</code>: <code>azimuth = atan2(E_i . t, N_i . t)</code> normalized to <code>[0, 2*pi)</code></li>
+<p>The nominal implementation does not require a persistent dense pairwise table. Pair metrics may be streamed/recomputed on demand, but all consumers must observe the same metric definition and deterministic tie-break rules.</p>
+<h3>4.4 KNN / sectors / spiral ordering</h3>
+<li><code>neighborLimit = min(cityCount - 1, 100)</code>.</li>
+<li><code>maxSectors = 36</code>.</li>
+<li><code>coneSectorCount</code> is constrained to factors of 36: <code>1, 2, 3, 4, 6, 9, 12, 18, 36</code>.</li>
+<li><code>kSelectedNeighbor &lt;= neighborLimit</code>.</li>
+<p>KNN construction rule (normative):</p>
+<p>1. For each city, evaluate all candidate cities (exhaustive over destinations) and classify by sector.</p>
+<p>2. Keep the best candidates per sector using deterministic ordering:</p>
+<p><code>(distanceRadians ascending, azimuthBits ascending, destinationCityIndex ascending)</code>.</p>
+<p>3. Build the final selected neighbors by <strong>spiral ordering around the city</strong>: iterate sectors in circular order and take one candidate per turn (depth layer), repeating until <code>neighborLimit</code> valid neighbors are collected or candidates are exhausted.</p>
+<p>4. Regrouping from 36-sector base to <code>coneSectorCount</code> preserves the same deterministic ordering and spiral semantics.</p>
+<p>Azimuth quantization (<code>azimuthBits</code>) is used for deterministic comparisons/packing. The canonical format is unsigned 32-bit ascending quantization: <code>azimuthBits = min(2^32 - 1, floor(normalize(azimuth) / (2*pi) * 2^32))</code>, where <code>normalize(azimuth)</code> maps to <code>[0, 2*pi)</code>.</p>
+<p>The global cone length is <code>L = R * min(0.99, 2 * maxPairDistanceRadians)</code>, where <code>maxPairDistanceRadians</code> is the maximum <code>theta</code> over all city pairs (<code>L = 0</code> when fewer than two cities exist).</p>
+<h3>4.5 Annual transport and alpha model</h3>
+<p>For a year <code>y</code> and transport mode <code>m</code>:</p>
+<li>Mode speed is a yearly value after dataset preparation/equation (missing-year interpolation/extrapolation as defined in section 5.4).</li>
+<li><strong>Mode exclusion (<code>ignore</code>)</strong>: modes selected as <code>ignore</code> (<code>excludedModeDenseIndexes</code>) are excluded from the time-space model for that configuration; non-road ignored modes are assigned <code>modeAlpha = -1</code> (inactive sentinel) and do not contribute to <code>Vmax(y)</code> (<code>SMax</code>). Thus, ignoring <code>Air</code> promotes the fastest remaining active mode (e.g., <code>HST</code>) to <code>SMax(y)</code>.</li>
+<li><code>Vmax(y)</code> (<code>SMax(y)</code>) is the maximum modeled speed over active, non-ignored modes in year <code>y</code>.</li>
+<li><code>Road</code> (<code>SRoad(y)</code>) is the terrestrial reference mode. Active terrestrial modes slower than <code>Road</code> are clamped to <code>SRoad(y)</code> (with diagnostic counts).</li>
+<li><code>SpeedRatio(y) = SMax(y) / SRoad(y)</code> (displayed in bold as <code>SpeedRatio: x &lt;ratio&gt;</code> under <code>Layers &amp; Arcs</code>).</li>
+<li>Alpha (slope parameter) for an active mode:</li>
+<li><code>alpha(y,m) = atan(sqrt((Vmax(y) / V(y,m))^2 - 1))</code> when <code>V(y,m) &gt; 0</code> and <code>V(y,m) &lt;= Vmax(y)</code>.</li>
+<li><code>roadAlpha(y)</code> is the alpha of the road/reference mode for year <code>y</code> (fallback <code>pi / 2</code> when inactive).</li>
+<p>Inactive or ignored modes for a year are represented by a negative sentinel (<code>-1</code>) in prepared annual tables.</p>
+<p>Edge activity rule: an edge is active in year <code>y</code> when <code>eYearBegin &lt;= y &lt;= eYearEnd</code> (with <code>eYearEnd = dataset lastYear</code> when source end is empty).</p>
+<p>For terrestrial link selection toward a cone azimuth, the selected alpha is the minimum alpha among active matching candidates (fastest effective mode), with deterministic tie-break rules.</p>
+<h3>4.6 Cone model</h3>
+<p>A cone is sampled by azimuth rings around the city local frame.</p>
+<li><code>N = azimuthSampleCount</code> samples.</li>
+<li>Sample azimuth: <code>theta_i = 2*pi*i/N</code>.</li>
+<li>Raw cone radius/length uses <code>coneLengthMeters</code> (from static KNN/pair metrics stage; see model pipeline).</li>
+<li>Local rim direction (NED): <code>v_ned = L * (cos(alpha)*cos(theta_i), cos(alpha)*sin(theta_i), sin(alpha))</code>.</li>
+<li><code>alpha &gt;= 0</code> by construction. <code>sin(alpha)</code> is applied on the <code>down</code> axis (toward Earth center), matching the historical scientific model (<code>alpha = 0</code> gives a flat/horizontal rim; larger alpha inclines toward the center).</li>
+<li>Rim point in ECEF: <code>rim = M_city * (v_ned, 1)</code> where <code>M_city</code> is the city NED-&gt;ECEF matrix.</li>
+<p><code>smoothstep</code> is used for azimuthal interpolation between selected link alphas (same mathematical behavior as historical model), with a documented epsilon policy.</p>
+<p>Three <code>coneShapeMode</code> variants control how city cones are shaped:</p>
+<li><code>road-only</code> (default): every city cone uses uniform <code>roadAlpha(y)</code> on all azimuths, keeping terrestrial arcs clearly visible.</li>
+<li><code>deformed</code> (*Saddles from fast terrestrial modes*): base cones remain <code>road-only</code> (<code>roadAlpha(y)</code>) with uniform cone texture/color, and <code>terrestrial-corridor-surface</code> adds volumetric saddle meshes descending from active terrestrial arcs onto the base cones.</li>
+<li><code>fastest-terrestrial</code> (*Cone slope by fastest terrestrial mode*): each city cone takes uniformly the slope <code>min_m alpha(y, m)</code> of its fastest active connected terrestrial mode (or <code>roadAlpha(y)</code> if none).</li>
+<p>#### 4.6.1 Cone-cone intersections and seam stitching</p>
+<p>For each city ray, intersections with selected neighboring cones are evaluated and the nearest valid intersection distance is kept (<code>tCones</code>).</p>
+<p>Two generator implementations are maintained for this stage:</p>
+<li><code>cone-intersections-exhaustive</code> (reference): exhaustive face/ray evaluation.</li>
+<li><code>cone-intersections-o7</code> (optimized): exact 2D horizontal-disk (<code>r_2d &lt;= L</code>) <code>[tEnter, tExit]</code> azimuth-arc culling in neighbor local NED (<code>cross2d</code>-oriented), guaranteeing exact parity with exhaustive even when <code>alpha</code> varies strongly around a cone (<code>0..89.8 deg</code>).</li>
+<p>In <code>fastest-terrestrial</code> mode, <code>ignoreSteeperEngulfed</code> is enabled: a shallower cone (e.g., connected to <code>HST</code>) skips clipping against an engulfed steeper neighbor cone (e.g., <code>Road</code>-only) whose apex lies inside/below its surface, filling the void beyond the engulfed city.</p>
+<p>Both intersection generators share the same manifest contract and produce equivalent outputs within documented tolerances. The exhaustive generator remains available for parity tests and benchmarks.</p>
+<p>To eliminate triangular gaps at triple junctions (where adjacent cone rays switch hit targets between neighbor cones or country borders, especially at lower <code>coneFacetCount</code>), <code>cone-seam-stitch</code> (<code>REQ-GEN-026</code>) binary-searches the exact 3D transition point <code>P*</code> along the arc <code>[theta_i, theta_{i+1}]</code> and splits the boundary triangle so adjacent cones share identical 3D corner vertices.</p>
+<pre><code>
+flowchart LR
+  SCM["static-city-matrices"] --&gt; TSA["time-space-anamorphosis\n(0..100% ETG-MDS)"]
+  SA["speed-alpha-table\n(ignore exclusions)"] --&gt; TSA
+  TSA --&gt; RC["raw-cones"]
+  RC --&gt; CI["cone-intersections-o7 / exhaustive"]
+  CI --&gt; CG["cone-geometry\nmin(tRaw, tCones, VI)"]
+  TP["border-raycast-tpays\nN=360 continuous"] --&gt; CG
+  CG --&gt; CSS["cone-seam-stitch\n3D triple-junctions"]
+  CSS --&gt; CP["cone-projection"]
+  TSA --&gt; TA["terrestrial-arcs"]
+  TA --&gt; TCS["terrestrial-corridor-surface\n4 saddle profiles + mask"]
+  TCS --&gt; CP
+</code></pre>
+<h3>4.7 Country border intersection (<code>tPays</code>) and cone restriction</h3>
+<p><code>tPays</code> is the angular distance from the city to the nearest relevant country contour intersection for a given azimuth, expressed in radians. To avoid recomputing raycasts on <code>azimuthSampleCount</code> changes, <code>tPays</code> is computed once at <code>dataset</code> scope for <code>N = 360</code> (1° steps) and sampled continuously (<code>sampleTpaysContinuous</code>: linear interpolation between adjacent degree bins with <code>0°/360°</code> wrap-around) so borders remain smooth at any <code>coneFacetCount</code> and in all projections.</p>
+<p>For contour edge <code>A -&gt; B</code> and great-circle plane normal <code>N_gc</code> for azimuth <code>theta</code>:</p>
+<li><code>N_gc = normalize(n x (cos(theta)*north + sin(theta)*east))</code> (with city local basis)</li>
+<li>intersection parameter on edge: <code>k = -(A . N_gc) / ((B - A) . N_gc)</code>, valid when <code>k in [0,1]</code></li>
+<li>intersection point: <code>p = normalize(A + k*(B-A))</code></li>
+<li>angular distance candidate: <code>d = acos(clamp(u_city . p, -1, 1))</code></li>
+<p>Only the azimuth-consistent intersection side is valid (<code>dot(p, direction(theta)) &gt; 0</code>) to avoid antipodal matches.</p>
+<p>The <code>tPays</code> to visible cone length conversion (in the plane containing city, center, and ray intersection) is:</p>
+<li><code>VI = R_earth * sin(tPays) / cos(tPays - alpha)</code> when valid</li>
+<li><code>VI = +infinity</code> when no intersection, or when <code>tPays &gt;= pi/2 + alpha</code>, or when the denominator is invalid for the domain.</li>
+<p>Restriction modes (normative):</p>
+<li><code>raw</code>: use raw cone geometry (bounded by cone length rules)</li>
+<li><code>cones-only</code>: use <code>tCones</code></li>
+<li><code>countries-only</code>: use <code>VI</code></li>
+<li><code>countries-and-cones</code> (default): use <code>min(tCones, VI)</code> (and raw length bound as applicable)</li>
+<p>Per-mode active year bounds (<code>activeYearsByMode</code>) are derived from <code>[min(year), max(year)]</code> of each mode's speed series so inactive future modes do not affect <code>Vmax</code> in earlier years. Country extrusion is expressed as <code>0..90</code> % of <code>EARTH_RADIUS_METERS</code>, and <code>kSelectedNeighbor</code> defaults to <code>min(36, neighborLimit)</code>.</p>
+<p>Final visible distance on a ray is the minimum allowed by the active restriction mode.</p>
+<h3>4.8 Curve model</h3>
+<p>Curves represent transport links in geographical time-space as cubic Bezier curves.</p>
+<p>For an active edge between cities <code>A</code> and <code>B</code> with angular distance <code>theta</code> (radians), Earth radius <code>R</code>, yearly maximum modeled speed <code>Vmax(y)</code>, and edge modeled speed <code>Vmodel(y, m)</code>:</p>
+<li>relative speed factor: <code>speedRatio = (Vmax(y) * theta) / (2 * Vmodel(y, m))</code> (unit-consistent form in the detailed spec).</li>
+<li>desired arc length: <code>L_target = theta * R * speedRatio</code>.</li>
+<p>The desired arc length is therefore computed from the edge's relative speed (compared to the yearly maximum speed): a slower edge yields a larger ratio and a longer curve.</p>
+<p>Curve construction:</p>
+<li>endpoints are the two city reference points (surface/summit-derived points in the model frame);</li>
+<li>base intermediate control directions <code>P0_hat</code>, <code>Q0_hat</code> are derived from the chord geometry;</li>
+<li>intermediate control points are elevated by height <code>h</code> along the radial direction:</li>
+<li><code>P = P0_hat * (R + h)</code></li>
+<li><code>Q = Q0_hat * (R + h)</code></li>
+<li>the control-point height <code>h</code> is solved so that the cubic Bezier arc length matches <code>L_target</code>.</li>
+<p>Height solving (normative):</p>
+<li>arc length is evaluated by numerical integration of <code>|B'(t)|</code> using <strong>5-point Gauss-Legendre quadrature</strong> on <code>[0, 1]</code>;</li>
+<li><code>h</code> is precomputed per <code>(edge, year)</code> at <code>dataset</code> scope (<code>curve-height-precompute</code>, storing <code>Float32</code> <code>h[edge * yearCount + year]</code> with a negative sentinel when inactive) using an iterative secant solver (<code>h0 = 0</code>, <code>h1 = theta * R * max(1, speedRatio - 1) * 0.5</code>, tolerance <code>10 m</code>, max <code>50</code> iterations);</li>
+<li>if <code>speedRatio &lt;= 1</code>, then <code>h = 0</code> (no inflation);</li>
+<li>Bernstein basis weights per curve sample are precomputed in <code>curve-topology</code>.</li>
+<p>Modeled speed rules:</p>
+<li>terrestrial edges use terrestrial modeled speed (road/reference rules apply);</li>
+<li>aerial short links (threshold equivalent to 2000 km) use the adjusted modeled speed:</li>
+<li><code>Vmodel = R_earth_km * theta * speed / 2000</code> (unit-consistent form in detailed spec).</li>
+<p>The renderer receives final curve geometry (polyline with line width as in <code>master</code>, 2-vertex-per-sample ribbon, or extruded tube with <code>arcThickness</code> in <code>1..50</code> at <code>100 m</code> radius step, <code>coneFacetCount / 3</code> cylinder facets, and matching endpoint spheres when <code>arcThickness &gt; 1</code>) without changing <code>curve-geometry</code>. Curve projection follows the same projection-stage rules as other geometries.</p>
+<p>#### 4.8.1 Terrestrial broken arches and Saddle corridor surfaces</p>
+<li><strong>Terrestrial broken arches (<code>terrestrial-arcs</code>, <code>REQ-GEN-025</code>)</strong>: for each active undirected terrestrial edge faster than <code>Road</code> (<code>mIdx != roadDenseIndex</code> and <code>terrestrial == 1</code>), deduplicated by <code>(min(o, d), max(o, d), mode)</code>, the midpoint is depressed radially to:</li>
+<li><code>depth = min(0.9 * R, 0.5 * R * theta * tan(alpha(y, m)))</code> (<code>r_mid = R - depth</code>) when <code>alpha &gt; 0</code>;</li>
+<li>fallback <code>R + 4000 m</code> when <code>alpha</code> is unavailable.</li>
+<p>Each edge may be rendered as a V-shaped broken arch (<code>smooth == false</code>) or cubic-interpolated curve (<code>smooth == true</code>), or excluded when set to <code>ignore</code>.</p>
+<li><strong>Volumetric saddles (<code>terrestrial-corridor-surface</code>, <code>REQ-GEN-027</code>)</strong>: in <code>deformed</code> (*Saddles from fast terrestrial modes*) mode, a transverse corridor mesh descends from each active terrestrial arc drawn <strong>below</strong> the city plane (<code>modeArcElevations != "above"</code>) onto the underlying <code>road-only</code> cones (<code>r_cone = min(r_arc, R - min(0.9 * R, hypot(s_end, latOffset) * tan(roadAlpha)))</code>):</li>
+<li>normalized transverse coordinate <code>u = |j| / K ∈ [0, 1]</code>, with 4 selectable cross-section profiles:</li>
+<li><code>ogive</code>: <code>f_prof(u) = u^2</code></li>
+<li><code>smooth</code>: <code>f_prof(u) = 3u^2 - 2u^3</code></li>
+<li><code>angular</code>: <code>f_prof(u) = u</code></li>
+<li><code>far-cone</code>: <code>f_prof(u) = u</code> with <code>2.5x</code> lateral corridor width</li>
+<li><strong>2-segment cone-wall alignment</strong>: at both city endpoints (<code>s &lt;= 2</code> and <code>s &gt;= P - 3</code> when <code>P &gt;= 6</code>), <code>w_mid = 0</code> so the first two and last two longitudinal segments remain strictly aligned on the cone walls (<code>f = u</code>), then blend smoothly (<code>w_mid = sin(pi * (s - 2) / (P - 5))</code>) to the selected profile at mid-span.</li>
+<li><strong>Node junction continuity &amp; cone clamping</strong>: every saddle sample radial distance <code>r_sample</code> is clamped to <code>max(r_sample, max_c r_cone_c)</code> over underlying city cones so no saddle facet protrudes beneath the cone surface.</li>
+<h3>4.9 Projection model</h3>
+<p>The system supports blending between two projections (<code>start</code>, <code>end</code>) with <code>percent</code> in <code>[0,100]</code>.</p>
+<li>Projection changes transform geometry coordinates but do not invalidate scientific dataset invariants or topology unless a projection parameter explicitly requires topology-dependent recomputation (none by default).</li>
+<li><code>mix(startProjection(p), endProjection(p), percent/100)</code> is applied consistently to projected outputs.</li>
+<p>The detailed spec defines the supported projection list, parameter schemas, and numerical fallbacks.</p>
+<h3>4.10 Time-Space Anamorphosis + Shriveling hybrid (<code>time-space-anamorphosis</code>)</h3>
+<p>When <code>anamorphosisPercent</code> (<code>0..100%</code>, default <code>0%</code>) is greater than <code>0</code>, <code>time-space-anamorphosis</code> (<code>REQ-GEN-028</code>) couples horizontal MDS displacement with vertical cone slopes while preserving the <strong>Geographical Time-Space (ETG)</strong> invariant (3D segment lengths remain proportional to travel durations):</p>
+<p>1. <strong>Pinning on <code>SMax</code></strong>: any city connected to an active edge at the yearly maximum speed <code>SMax(y)</code> (<code>speed &gt;= 0.999 * Vmax(y)</code>) is <strong>pinned</strong> (<code>0</code> horizontal displacement, pure <code>100%</code> Shriveling). If all cities are connected to <code>SMax</code>, MDS cannot deploy (<code>movedCityCount = 0</code>).</p>
+<p>2. <strong>Spherical MDS on unpinned cities</strong>: unpinned cities undergo damped spherical stress-majorization toward their ETG travel-time distances <code>d*_ij = d_geo(i,j) * (Vmax(y) / V(y,m))</code>, blended by <code>lambda = anamorphosisPercent / 100</code> (<code>u'_i = normalize((1 - lambda) u_i + lambda u^MDS_i)</code>).</p>
+<p>3. <strong>Directional cone slope coupling</strong>: for each active terrestrial link <code>(i -&gt; j)</code> with original distance <code>d_ij</code> and deformed distance <code>d'_ij</code>, the directional slope becomes:</p>
+<li><code>cos(alpha'_ij) = clamp((d'_ij / d_ij) * cos(alpha_ij), cos(89.8 deg), 1.0)</code></li>
+<li><code>alpha'_ij = acos(cos(alpha'_ij))</code></li>
+<p>so outward MDS displacement (<code>d'_ij &gt; d_ij</code>) lowers the cone slope (<code>alpha'_ij &lt; alpha_ij</code>, tending to <code>0</code> at full ETG anamorphosis), producing directionally deformed cones consistent with ETG.</p>
+<h2>5. Dataset model and validation rules</h2>
+<h3>5.1 Operational dataset rule</h3>
+<p>Exactly one dataset is operational at a time. No <code>datasetVersion</code> is required in runtime contracts.</p>
+<p>Loading a new dataset:</p>
+<p>1. Parse and structurally validate the new source.</p>
+<p>2. Keep the previous published scene visible until structural validation succeeds.</p>
+<p>3. After structural validation succeeds, clear previous scene primitives and release previous dataset-specific resources.</p>
+<p>4. Prepare the new dataset and publish the new scene atomically.</p>
+<p>5. If structural validation fails, keep the previous dataset/scene and publish diagnostics.</p>
+<p>6. If preparation fails after structural validation, leave no partially published scene; publish an explicit error state.</p>
+<p>Dataset loading is not cancellable.</p>
+<h3>5.2 Required and optional inputs</h3>
+<li>Required:</li>
+<li><code>cities.csv</code>: <code>cityCode</code> (unique integer), <code>cityName</code> (string), <code>latitude</code>, <code>longitude</code> (geodetic degrees); <code>radius</code> is <strong>optional</strong>.</li>
+<li><code>transportModes.csv</code>: <code>name</code> (exactly one case-insensitive <code>road</code> mode with <code>terrestrial = 1</code>), <code>code</code> (number), <code>terrestrial</code> (<code>0 | 1</code>).</li>
+<li><code>transportModeSpeeds.csv</code>: <code>year</code> (number), <code>transportModeCode</code> (number), <code>speedKPH</code> (number).</li>
+<li><code>transportNetwork.csv</code>: <code>eYearBegin</code> (number), <code>eYearEnd</code> (number or empty; empty means still open), <code>cityCodeOri</code> (number), <code>cityCodeDes</code> (number), <code>transportModeCode</code> (number).</li>
+<li>Optional: GeoJSON countries/contours (outer boundaries only) and optional CSV tables (<code>populations</code>, enrichments) whose only schema constraint is having a <code>cityCode</code> column.</li>
+<p>Target volumetrics: typical dataset <code>&lt;= 5,000</code> cities, <code>3-4</code> links per city (<code>~20,000</code> directed edges), year span <code>~130</code> years, <code>&lt; 20</code> modes; extreme benchmark dataset <code>175,066</code> edges / <code>160</code> speed entries.</p>
+<h3>5.3 Validation and diagnostics</h3>
+<li>Every CSV file is inspected (delimiter/header/rows/columns).</li>
+<li>Structural errors are reported with source file, line, column, and value.</li>
+<li>No silent row dropping for structural errors.</li>
+<li>Ambiguous CSV dialect detection blocks loading and requests explicit user configuration.</li>
+<li>Enrichment joins are strict on <code>cityCode</code>:</li>
+<li>unknown <code>cityCode</code> references are diagnostics;</li>
+<li>duplicate enrichment keys/rows are handled according to table contract (detailed spec) and never by silent overwrite.</li>
+<h3>5.4 Normalization and prepared data</h3>
+<p>Prepared data is the compact, deterministic handoff used by compute/query:</p>
+<li>cities sorted by <code>cityCode</code> ascending (stable index mapping);</li>
+<li>coordinates converted to radians;</li>
+<li>speeds converted to m/s;</li>
+<li>modes sorted by <code>code</code> ascending with dense mode indices and lookup tables;</li>
+<li>transport edges normalized to dense city/mode indices and year bounds, keeping source row order;</li>
+<li><code>lastYear</code> is the maximum year across all speed samples and network boundaries (<code>eYearBegin</code>/<code>eYearEnd</code>); empty <code>eYearEnd</code> defaults to <code>lastYear</code>;</li>
+<li>yearly speed series equation per mode using historical rule:</li>
+<li>linear interpolation between known points;</li>
+<li>first known value before first point;</li>
+<li>linear extrapolation from last two points after last point;</li>
+<li>constant when only one point exists;</li>
+<li>duplicate speed years are rejected (<code>DATASET_INVALID</code>);</li>
+<li>enrichment tables are joined strictly by <code>cityCode</code> (plus <code>year</code> when the table has a <code>year</code> column): unknown codes and duplicate keys are rejected, source rows are preserved as cell arrays, tables are sorted by filename, and per-city lookup uses compact CSR typed arrays (no per-city object instance);</li>
+<li>prepared structures use typed arrays (SoA) so equal inputs produce byte-equivalent prepared output.</li>
+<p>Raw CSV text is released after successful preparation unless explicitly retained for debug diagnostics. A diagnostic hook (<code>retainedRawCsvBytes</code>) returns <code>0</code> when raw tables are released and reports retained bytes when debug retention is enabled.</p>
+<h3>5.5 Worker boundary and dataset loading controller</h3>
+<li>Dataset classification, CSV parsing, structural validation, preparation, and enrichment indexing run behind a message-based worker boundary (<code>src/workers/dataset-worker.ts</code> handler, <code>dataset-client.ts</code> client; browser module Worker entry <code>dataset.worker.ts</code>).</li>
+<li>Loading is two-phase: <code>validate</code> (classify/parse/structural validation) then <code>prepare</code> (normalization + enrichment index). The controller keeps the previous published dataset and scene visible during validation. After validation succeeds it clears old scene resources and drops the previous published dataset reference (no rollback); only successful preparation publishes the new dataset atomically. A preparation failure leaves no partial new dataset and enters an explicit error state.</li>
+<li>Errors carry <code>code</code>, <code>message</code>, <code>source</code>, <code>fatal</code>, pipeline <code>phase</code>, and CSV <code>diagnostics</code> (file/line/column/value). Post-validation preparation failures are reported as <code>DATASET_INVALID</code> with <code>phase: "prepare"</code>.</li>
+<li>Loading is not cancellable: there is no cancel request or cancelled state; concurrent load/replace requests are rejected explicitly with <code>RUNTIME_FAILURE</code>. Pending raw CSV input is released after preparation (success or failure), on discard, on dispose, or after an inactivity timeout (default 30 s), unless debug retention was requested.</li>
+<li>Progress messages are emitted per phase (<code>classify</code>, <code>parse</code>, <code>validate</code>, <code>prepare</code>, <code>enrichment</code>) and can be consumed through callbacks on validate/prepare or <code>onProgress</code> on the controller.</li>
+<li>Prepared typed-array buffers are transferred to the client with <code>Transferable</code> buffers to avoid structured-clone copies; non-prepared responses transfer nothing.</li>
+<li>CPU/GPU load overlap: independent CPU work (<code>country-tessellation</code>, <code>enrichment-index</code>) may overlap in the worker with initial GPU precompute (<code>static-city-matrices</code>, <code>cone-length-knn-base</code>, <code>border-raycast-tpays</code>) as soon as <code>cityLonLatRadians</code> and <code>contourPoints</code> are ready.</li>
+<li>Identifier/year integer cells are validated in signed int32 range (<code>parseStrictInt32</code>), matching the <code>Int32Array</code> storage used by prepared data.</li>
+<li>A test-only browser smoke hook (<code>VITE_ENABLE_SMOKE_HOOK=true</code>, <code>src/workers/smoke-hook.ts</code>) wires the module Worker for E2E checks; production UI wiring arrives with the UI shell lot. It also reports per-phase progress and a transferred prepared array (<code>firstCityCode</code>) to verify transfer behavior.</li>
+<h3>5.6 Static geometry generators</h3>
+<li><code>contour-nvectors</code> (REQ-GEN-004): reads GeoJSON <code>Polygon</code>/<code>MultiPolygon</code>/<code>Feature</code>/<code>FeatureCollection</code>, strips one closing duplicate point from GeoJSON rings, rejects closed rings at the lower-level ring builder, optionally simplifies redundant micro-segments within a documented angular tolerance, densifies each great-circle edge so segment angle is at most <code>maxSegmentRad</code>, and emits unit ECEF <code>contourPoints</code> (<code>Float64Array</code> stride 4: <code>x,y,z,contourIndex</code>) with <code>contourMeta</code> offsets, feature/polygon/ring indices, and point count in deterministic order.</li>
+<li><code>city-contour-index</code> (REQ-GEN-005): spherical winding point-in-ring test with boundary inclusion (epsilon 1e-12) and per-contour spherical-cap prefilter; emits first containing contour index or <code>-1</code> as <code>Int32Array</code>.</li>
+<li><code>country-tessellation</code> (REQ-GEN-006): local azimuthal equidistant projection around the contour, offset lattice of step <code>spacing</code>, Delaunator triangulation, centroid filter that excludes triangles outside exterior rings or inside holes, and unit ECEF topology output (<code>vertices</code> <code>Float64Array</code> stride 3, <code>indices</code> <code>Uint32Array</code>, counts) deterministic for equal inputs.</li>
+<li>Each generator lives in its own folder <code>src/compute/generators/&lt;generator-id&gt;/</code> with its manifest and <code>index.ts</code> entry point; spherical utilities live in <code>src/geometry/</code>.</li>
+<h3>5.7 Static city matrices and KNN base</h3>
+<li><code>static-city-matrices</code> (REQ-GEN-007): for each city in <code>[lonRad, latRad]</code> order, builds a column-major NED-&gt;ECEF <code>mat4</code> (<code>Float64Array</code> stride 16) with columns <code>[N, E, D, summit]</code>, where <code>N</code>, <code>E</code>, <code>D</code> are the local unit axes (<code>north x east = down</code>) and <code>summit = R * u</code> (<code>R = earthRadius</code>).</li>
+<li><code>cone-length-knn-base</code> (REQ-GEN-008): exhaustively streams city pairs per origin (no persistent dense pairwise table), computes <code>theta = acos(clamp(dot))</code>, local-NED azimuth, and uint32 <code>azimuthBits</code>; keeps sector candidates ordered by <code>(distanceRadians, azimuthBits, destinationCityIndex)</code>; selects a compact fixed-stride <code>cityCount * neighborLimit</code> pool in spiral order (one candidate per sector per depth layer); emits <code>coneLengthMeters = R * min(0.99, 2 * maxPairDistanceRadians)</code>. <code>neighborLimit</code> defaults to and is capped at <code>min(cityCount - 1, 100)</code>.</li>
+<h3>5.8 Annual tables, edge atlas, and border raycast</h3>
+<li><code>speed-alpha-table</code> (REQ-GEN-010): evaluates yearly mode speeds over an inclusive year span, clamps active terrestrial modes slower than Road to Road speed, emits year-major <code>modeSpeedMps</code> and <code>modeAlpha</code> (<code>atan(sqrt((Vmax/V)^2 - 1))</code>; inactive sentinel <code>-1</code>), and annual globals (<code>Vmax</code>, <code>roadModeIndex</code>, <code>roadAlpha</code> with <code>pi/2</code> fallback, <code>terrestrialMinAlpha</code>, <code>clampedCounts</code>). <code>yearSpanFromPrepared</code> derives the span from prepared speed/network bounds and <code>lastYear</code>.</li>
+<li><code>edge-transport-atlas</code> (REQ-GEN-011): validates edge references and 16-bit year bounds, sorts records by <code>(origin, destination, mode, sourceOrder)</code>, and stores compact typed arrays for destination, dense mode index, canonical uint32 <code>azimuthBits</code>, radians azimuth/theta, packed years (low16 begin, high16 end), pair table index, and per-origin ranges (<code>offsets</code>, <code>counts</code>).</li>
+<li><code>border-raycast-tpays</code> (REQ-GEN-012): precomputes contour edges into flat tables and, for each city/azimuth sample, intersects the great-circle ray plane with edges, keeps the nearest valid forward-side intersection as an angle in radians, and returns <code>+Infinity</code> when no valid hit exists. Optional per-city contour restriction is supported; output is city-major <code>cityCount * azimuthSampleCount</code>.</li>
+<li>Each generator lives in its own folder <code>src/compute/generators/&lt;generator-id&gt;/</code>; shared city-matrix readers live under <code>src/compute/</code>.</li>
+<h2>6. Runtime architecture and orchestration</h2>
+<h3>6.1 Orchestrator role</h3>
+<p>The orchestrator is the core scheduler. It owns:</p>
+<li>manifest loading and validation;</li>
+<li>dependency DAG construction;</li>
+<li>dirty-state propagation;</li>
+<li>coalesced replay planning;</li>
+<li>generator execution order;</li>
+<li>atomic publication of updated outputs;</li>
+<li>runtime status/error publication.</li>
+<h3>6.2 Orchestrator model (normative)</h3>
+<p>The orchestrator is created for one selected compute profile (<code>webgpu</code> or <code>webgl2</code>). A profile change requires creating a new orchestrator instance and rebuilding profile-specific resources.</p>
+<pre><code>
+flowchart TD
+  A[Event\nDataset / Model / Scene / Query / UI] --&gt; B[Validate request\nUpdate pending state]
+  B --&gt; C{Event class}
+  C --&gt;|Dataset load/replace| D[Mark dataset subgraph dirty\nInvalidate old dataset resources after validation]
+  C --&gt;|Model or scene parameter| E[Mark dependent nodes dirty\nCoalesce for 10 frames]
+  C --&gt;|Query/filter/search| F[Query worker debounce 250 ms\nLatest request wins]
+  C --&gt;|View-only interaction| G[No scientific replay\nSelection/focus/visibility/camera]
+  D --&gt; H[DAG planner]
+  E --&gt; H
+  H --&gt; I[Compute minimal dirty subgraph\nTopological order]
+  I --&gt; J[Execute generators by manifest contract\nProfile-specific implementation]
+  J --&gt; K[Validate outputs\nMetrics/test checks by mode]
+  K --&gt; L[Atomic publication of updated outputs\nand published state]
+  L --&gt; M[Scene adapters and UI read published state]
+  F --&gt; N[Publish query result]
+  N --&gt; M
+</code></pre>
+<p>Data exchange rule (normative): generator inputs/outputs are declared in manifests and resolved by the orchestrator as named resources. A resource may reside in CPU memory, in GPU memory (buffers/textures/storage), or both depending on profile, scope, and lifecycle. Generators exchange data through these declared resource handles/references managed by the orchestrator, not through ad-hoc global state. The orchestrator is responsible for bindings, resource transitions/barriers, and making outputs available to downstream generators.</p>
+<h3>6.3 Dirty data and replay rules</h3>
+<li>Every mutable model/scene/dataset input has a clean/dirty state.</li>
+<li>A change marks dependent outputs dirty through the DAG.</li>
+<li>A generator with multiple dirty inputs is replayed once with the latest stabilized values.</li>
+<li>Independent generators may run in parallel when dependencies and resource ownership allow it.</li>
+<li>A replay publishes only when all required outputs for that replay are valid.</li>
+<h3>6.4 Coalescing and timing</h3>
+<li>Model/scene parameter changes are coalesced for <strong>10 frames</strong>. The latest value wins.</li>
+<li><strong>Single in-flight replay</strong>: at most one GPU replay is submitted at a time (<code>onSubmittedWorkDone</code> / <code>fenceSync</code>). While a replay is in flight, new dirty changes continue to coalesce over the 10-frame window and wait for the active replay to complete before submitting the next one.</li>
+<li>Query/search/filter requests run in a separate worker with <strong>250 ms debounce</strong>; only the latest request may publish.</li>
+<li>Target responsiveness: <strong>&lt; 100 ms</strong> from a user change (dirty input) to a coherent updated display when the workload/profile allows; this is a performance budget tracked by benchmarks.</li>
+<h3>6.5 Atomic publication (no snapshot copy)</h3>
+<p>The runtime does not create a heavy memory snapshot copy for UI consistency. Instead:</p>
+<li>generators write new outputs (or reserved buffers) according to ownership rules;</li>
+<li>the orchestrator switches published references atomically after successful completion;</li>
+<li>UI/adapters read only published references;</li>
+<li>previous published outputs remain valid until replacement.</li>
+<p>This guarantees coherent reads without duplicating the full state.</p>
+<h3>6.6 Dataset replacement and failure behavior</h3>
+<li>During new dataset validation, previous published data remains visible.</li>
+<li>After structural validation succeeds, previous scene primitives are removed and previous dataset resources are released.</li>
+<li>On post-validation preparation failure, no partial new scene is published; the app enters an explicit error state.</li>
+<li>No rollback to old dataset after structural validation has passed.</li>
+<h2>7. Generator system and manifest requirements</h2>
+<h3>7.1 Generator definition</h3>
+<p>A generator is a pure-contract processing unit (CPU, WebGPU, or WebGL2 implementation) declared by a manifest. The orchestrator schedules generators; generators do not own global app state.</p>
+<p>Generator lifecycle is <code>init(context)</code>, <code>run()</code>, <code>dispose()</code>. <code>init(context)</code> receives orchestrator-provided bindings/resources for the active profile; <code>run()</code> and <code>dispose()</code> take no parameters and use prepared local state / bound resources.</p>
+<h3>7.2 Manifest elements (required in general)</h3>
+<p>The detailed specification defines the full schema and lifecycle. The generator lifecycle is parameterless (<code>init()</code>, <code>run()</code>, <code>dispose()</code>). Every generator manifest must declare at least:</p>
+<li>generator identity (<code>id</code>, version/kind, owner module);</li>
+<li>inputs (name, format/type, source, scope, storage location: CPU <code>preparedData</code> or GPU resource/binding, required/optional);</li>
+<li>outputs (name, format/type, scope, lifetime, storage location, buffer access point, publishability);</li>
+<li><strong>bidirectional cross-check</strong>: outputs of producer <code>N</code> and inputs of consumer <code>N+1</code> intentionally duplicate format/storage declarations so <code>init</code> validates chain consistency in both directions and rejects mismatches;</li>
+<li><strong>radio-group discriminant (<code>variantGroup</code>, <code>REQ-ORCH-013</code>)</strong>: when two or more generators produce the same output resource (e.g. <code>cone-intersections-o7</code> and <code>cone-intersections-exhaustive</code> both producing <code>tConesMeters</code>), each declares <code>"variantGroup": { "group", "discriminant", "label", "default?" }</code>. Exactly one generator is active per group at any time (never empty), selectable at runtime via <code>selectVariant(group, generatorId)</code>. During dirty-subgraph replay, non-selected ("paused") generators are skipped <strong>unless</strong> they also produce a secondary non-discriminated output required by an active node in the dirty subgraph (in which case they execute for that secondary output without overwriting the discriminated resource);</li>
+<pre><code>
+flowchart LR
+  subgraph Group["variantGroup (radio-group, always 1 active)"]
+    A["Active Variant (e.g. cone-intersections-o7)"]
+    P["Paused Variant (e.g. cone-intersections-exhaustive)"]
+  end
+  R["Discriminated Resource (tConesMeters)"]
+  S["Secondary Non-Discriminated Output"]
+  D["Downstream Active Consumer"]
+
+  A --&gt;|"Always replayed on dirty"| R --&gt; D
+  P -.-&gt;|"Skipped during dirty replay"| R
+  P --&gt;|"Replayed only if needed by active consumer"| S --&gt; D
+</code></pre>
+<li>technical binding manifest (binding order and layout/format shared between TypeScript and shaders);</li>
+<li>data scope (<code>dataset</code>, <code>topology</code>, <code>on-demand</code>, <code>ephemeral</code>);</li>
+<li>size policy (fixed max / dynamic / derived) and allocation owner;</li>
+<li>numeric precision/units and tolerance class;</li>
+<li>invalidation/replay triggers;</li>
+<li>validation rules (shape/count/range/index consistency);</li>
+<li>test/debug hooks (readback-capable outputs, metrics/timing labels).</li>
+<p>The manifest does not declare runtime profile selection. Each generator provides implementations for the supported execution paths required by the project (<code>webgpu</code> and <code>webgl2</code>, plus CPU/TS oracle where relevant). The orchestrator selects the active profile at creation time; changing profile creates a new orchestrator.</p>
+<h3>7.3 Contract rule (profile-specific implementation)</h3>
+<p>For each generator:</p>
+<li>the manifest contract is identical across profiles;</li>
+<li>the implementation path may differ by profile to exploit WebGPU/WebGL2 capabilities (and CPU/TS for oracle/test paths where defined);</li>
+<li>outputs must be semantically equivalent within documented tolerances and deterministic tie-break rules.</li>
+<p>The same applies to O7 cone-intersection optimization: exhaustive and O7 are distinct generators sharing the same contract.</p>
+<h3>7.4 Generator catalog (high-level)</h3>
+<p>The detailed spec defines complete contracts for all generators. The expected catalog includes (names may be refined, contracts must remain traceable):</p>
+<li>dataset/preparation: CSV analysis, prepared-data normalization, enrichment indexing/query support structures;</li>
+<li>static geo: contour n-vectors, city-contour index, country tessellation, static city basis matrices, <code>time-space-anamorphosis</code> (<code>REQ-GEN-028</code>, ETG-preserving MDS displacement + directional slope coupling);</li>
+<li>neighborhood: cone-length + KNN/spiral base, KNN topology regrouping;</li>
+<li>annual transport: speed/alpha tables, edge transport atlas/active ranges;</li>
+<li>cones: cone topology, raw cones (<code>road-only</code> base cones), cone intersections (<code>exhaustive</code> and <code>o7</code>), <code>cone-geometry</code> (ECEF + UVs), <code>cone-seam-stitch</code> (<code>REQ-GEN-026</code>, 3D triple-junction seam stitching), <code>cone-projection</code> (projected vertices);</li>
+<li>curves: curve base controls, curve height precompute, curve topology, <code>curve-geometry</code> (ECEF), <code>terrestrial-arcs</code> (<code>REQ-GEN-025</code>, V-shaped broken arches for active terrestrial modes faster than <code>Road</code>), <code>terrestrial-corridor-surface</code> (<code>REQ-GEN-027</code>, volumetric corridor meshes onto <code>road-only</code> cones for <code>smooth</code>/<code>ogive</code>/<code>angular</code>/<code>far-cone</code> profiles), <code>curve-projection</code> (projected vertices with configurable <code>curvePointsPerCurve</code> <code>6..64</code> and <code>arcThickness</code> <code>1..20</code> at <code>100 m</code> radius step + <code>coneFacetCount / 3</code> tube segments + endpoint spheres);</li>
+<li>countries: border ray cast (<code>tPays</code> at <code>N=360</code>), <code>country-extrusion</code>, <code>country-projection</code>.</li>
+<h3>7.5 Generator package layout (target structure)</h3>
+<p>Every generator is a self-contained folder under <code>src/compute/generators/&lt;generator-id&gt;/</code>. The folder contains the manifest that declares the generator capabilities and all implementation material for that generator (shared/CPU code, WebGPU/WebGL2 code, and shaders). All generator lots create this folder layout directly; flat generator files are not part of the target architecture.</p>
+<p>Required layout:</p>
+<pre><code>
+src/compute/generators/&lt;generator-id&gt;/
+  manifest.json          # capability manifest (JSON)
+  index.ts               # uniform entry point: exports manifest + lifecycle factory
+  generator.ts           # optional shared/CPU implementation code
+  shaders/
+    webgpu.wgsl          # WebGPU compute shader (kind gpu/hybrid)
+    webgl2.vert          # WebGL2 transform-feedback vertex shader (when needed)
+    webgl2.frag          # WebGL2 render-to-texture fragment shader (when needed)
+  README.md              # optional notes: formulas, units, tolerances, debug hooks
+</code></pre>
+<p>Rules:</p>
+<li>The manifest file is the single source of truth for capabilities: <code>id</code>, inputs, outputs, dependencies, bindings, scopes, size policy, numeric precision/units/tolerances, triggers, validation, and debug hooks. Implementation code must not use undeclared inputs or produce undeclared outputs.</li>
+<li><code>index.ts</code> is the same entry point in every generator folder. It exports the manifest and a factory that creates a <code>Generator</code> (<code>init(context)</code>, <code>run()</code>, <code>dispose()</code>). The manifest does not declare runtime profile selection; generator code selects its path from <code>context.profile</code> and the injected <code>gpuFramework</code> service.</li>
+<li>Shaders live in the generator folder and are loaded only by generator code through <code>gpuFramework</code>. Renderer adapters never contain or load scientific shaders.</li>
+<li>Shared helpers live in shared modules (<code>src/compute/</code>, <code>src/geometry/</code>, and later shared GPU utilities), not copies inside each generator folder.</li>
+<li>Each folder has exactly one <code>manifest.json</code> file. Missing or invalid <code>manifest.json</code> is an error.</li>
+<li>Manifest parsing and schema validation (detailed spec section 9.3) report folder, file, and field on failure and reject the session with <code>MANIFEST_INVALID</code>.</li>
+<li><code>ownerModule</code> points to the folder entry point (<code>src/compute/generators/&lt;id&gt;/index.ts</code>).</li>
+<li>Generated data, caches, and temporary shader files never belong inside a generator folder.</li>
+<h3>7.6 Manifest discovery and generator init at ShrivelingCore creation</h3>
+<p>When <code>ShrivelingCore</code> (the core session) is instantiated, before any dataset load or replay:</p>
+<p>1. The core discovers generator folders according to <code>mode</code>:</p>
+<li>in <code>production</code>: all manifests under the compute generator root; verifies that the DAG is a complete <strong>source-to-sink</strong> pipeline consuming all dataset inputs and producing vertices, indices, and UVs for countries, cones, and curves;</li>
+<li>in <code>test</code> / <code>debug</code>: an explicit generator list (from <code>generators/</code> or relative URLs); when more than two generators are listed, verifies that no generator is isolated from the subgraph.</li>
+<p>2. The core parses and validates every manifest (including bidirectional producer/consumer format/storage checks and <code>variantGroup</code> radio-group compatibility) and builds the dependency DAG. Duplicate non-grouped resource producers, incompatible <code>variantGroup</code> contracts, missing dependencies, type/storage mismatches, and cycles fail creation with <code>MANIFEST_INVALID</code> and no partial session.</p>
+<p>3. The named resource registry is initialized from declared outputs and inputs, the 3D scene is reset (existing objects removed, lights created), and shared textures (curves, countries, cones) are prepared.</p>
+<p>4. Each generator is instantiated from its folder entry point.</p>
+<p>5. <code>init(context)</code> is called for every generator in deterministic DAG topological order. Discovery order (lexicographic generator ID) is the tie-break between independent generators. <code>init(context)</code> prepares shared context: manifest bindings, resolved resource handles, <code>gpuFramework</code>, shader/program setup, <code>mode</code>, and <code>logger</code> (in <code>debug</code> mode, defaulting to <code>console.log</code>). <code>init(context)</code> must not compute or publish outputs and must not call <code>run()</code>.</p>
+<p>6. Creation succeeds only after every <code>init(context)</code> returns successfully. If one <code>init(context)</code> fails, generators already initialized are disposed in reverse order and creation fails with an explicit error.</p>
+<p><code>run()</code> executes later, only during replay on the minimal dirty subgraph. <code>dispose()</code> is called in reverse initialization order on session disposal.</p>
+<pre><code>
+sequenceDiagram
+  participant Core as ShrivelingCore
+  participant Loader as Manifest loader
+  participant Orch as Orchestrator
+  Core-&gt;&gt;Loader: discover generator folders and read manifests
+  Loader--&gt;&gt;Core: validated manifests (JSON)
+  Core-&gt;&gt;Orch: build and validate DAG
+  loop DAG topological order
+    Core-&gt;&gt;Core: instantiate + init(context)
+  end
+  Note over Core: init failure disposes initialized generators in reverse order
+  Core-&gt;&gt;Orch: ready for dataset load and replay
+</code></pre>
+<h2>8. GPU/runtime contract</h2>
+<h3>8.1 Profiles and execution</h3>
+<li>Supported runtime profiles: <code>webgpu</code> and <code>webgl2</code>.</li>
+<li>The active profile is selected when the orchestrator is created. Changing profile requires creating a new orchestrator.</li>
+<li>CPU implementations are test/oracle references (and tooling support where justified), not production render paths.</li>
+<li>A generator may use CPU precompute/upload when it is cheaper and contract-preserving (especially small one-time <code>O(E)</code> work), but production rendering data still flows through published runtime resources/buffers.</li>
+<li>Generators may keep intermediate resources in GPU memory when this avoids unnecessary transfers and preserves the contract; resource location/lifetime is declared by manifests and managed by the orchestrator.</li>
+<h3>8.2 gpuFramework service (shared profile runtime)</h3>
+<p>Each active orchestrator owns a <code>gpuFramework</code> service for its selected profile. <code>gpuFramework</code> is a core runtime service (not a generator) responsible for:</p>
+<li>GPU context/device lifecycle and capability/limit validation;</li>
+<li>compile and cache shaders/programs/pipelines (returning a launch handle from binding manifests; <code>BindGroup</code>s / VAOs and uniform buffers are pre-allocated at <code>init()</code>/<code>loadDataset()</code> so <code>run()</code> performs zero JS/GPU allocations during animations);</li>
+<li>GPU resource allocation/binding/upload helpers according to manifest-declared resources (enforcing contiguous <code>city-major</code> ray indexing <code>ray = cityIndex * N + azimuthIndex</code> with 64-thread workgroups for coalesced memory access);</li>
+<li>dispatch/submit/synchronization for generator execution;</li>
+<li>timing/metrics hooks (returning processing time <strong>excluding readback</strong> in <code>test</code> mode) and <code>test</code>/<code>debug</code> readback only (<code>debug</code> mode also emits step-by-step logs via the configured <code>logger</code>).</li>
+<p>Generators do not create ad-hoc global GPU contexts. They receive manifest-bound resources and use the orchestrator-provided <code>gpuFramework</code> service through <code>init(context)</code>-prepared local state.</p>
+<h3>8.3 No readback in production</h3>
+<li>Production mode: no GPU-to-CPU readback for geometry/data needed by rendering.</li>
+<li>Test/debug modes: readback is allowed for parity, diagnostics, and benchmarks.</li>
+<p>#### 8.3.1 GPU-island chaining and boundary readback</p>
+<li>During dirty-subgraph replay, <code>gpuFramework</code> and <code>executeReplaySubgraph</code> partition the topologically ordered dirty generators into contiguous <strong>GPU islands</strong> (<code>gpu</code> or GPU-capable <code>hybrid</code> nodes) separated by <code>cpu</code> nodes.</li>
+<li>Within a contiguous GPU island, generators share a single <code>GPUCommandEncoder</code> (WebGPU) / FBO chain (WebGL2) and keep intermediate resources GPU-resident via <code>gpuFramework</code> without intermediate CPU readback or re-upload.</li>
+<li>CPU readback occurs only at <strong>GPU-to-CPU boundaries</strong> (when a downstream <code>cpu</code> consumer or a published CPU/export sink requires the array, or in <code>test</code>/<code>debug</code> parity mode).</li>
+<h3>8.4 Zero-copy (best effort, validated)</h3>
+<p>Zero-copy GPU buffer sharing with Babylon.js/Three.js is a target and must be tested per engine/profile. It is imposed only where validated. If not validated, a documented fallback path is allowed, but:</p>
+<li>the contract remains identical;</li>
+<li>no hidden scientific recomputation is introduced in adapters;</li>
+<li>the fallback cost is measured and documented.</li>
+<h3>8.5 Buffer ownership and lifetime</h3>
+<li>The runtime owns GPU buffers/resources.</li>
+<li>Scene adapters receive handles/references and metadata; they do not own scientific buffer lifetimes.</li>
+<li>Dataset-specific resources are released on dataset replacement.</li>
+<li>Ephemeral resources are released as soon as all consumers complete.</li>
+<li>Double buffering is optional and profile/budget-dependent; when used, publication switches references atomically.</li>
+<h2>9. Memory and replay policy</h2>
+<h3>9.1 Memory priorities</h3>
+<p>Memory stability is a primary constraint. The runtime keeps:</p>
+<li>compact prepared dataset invariants needed for replay;</li>
+<li>city index/matrix/lookups needed by selection/inspection and compute;</li>
+<li>topology buffers needed for current configuration;</li>
+<li>currently displayed annual payload (and minimal transient buffers for in-flight recompute);</li>
+<li>currently published geometry buffers.</li>
+<p>The runtime does not require retaining annual payloads for all years.</p>
+<h3>9.2 Replay matrix (minimum)</h3>
+<table>
+<tr><td>Change</td><td>Minimal replay</td></tr>
+<tr><td>New dataset</td><td>validation + full dataset/static/topology/on-demand rebuild</td></tr>
+<tr><td>Year</td><td>annual payload + cones/curves dependent stages</td></tr>
+<tr><td>Projection params / blend</td><td><code>cone-projection</code>, <code>curve-projection</code>, <code>country-projection</code> only (ECEF geometry, UVs, topology unchanged)</td></tr>
+<tr><td>Cone restriction mode</td><td><code>cone-geometry</code> → <code>cone-projection</code></td></tr>
+<tr><td><code>kSelectedNeighbor</code> / attenuation</td><td>cone intersection → <code>cone-geometry</code> → <code>cone-projection</code></td></tr>
+<tr><td><code>coneSectorCount</code></td><td>KNN regrouping → cone-dependent stages (<code>cone-geometry</code> → <code>cone-projection</code>)</td></tr>
+<tr><td><code>azimuthSampleCount</code> (valid divisor of 360)</td><td><code>cone-topology</code> + cone-dependent stages (<code>tPays</code> at <code>N=360</code> is <strong>not</strong> replayed)</td></tr>
+<tr><td>Curve point/radius parameters</td><td>curve topology/geometry stages as required</td></tr>
+<tr><td>Country extrusion/opacity/visibility</td><td>country geometry or view-only update depending on parameter</td></tr>
+<tr><td>Visibility, colors, labels, camera, selection, hover</td><td>view-only (no scientific replay)</td></tr>
+</table>
+<p>The detailed spec refines this matrix per generator and per manifest trigger.</p>
+<h2>10. Interaction and UI behavior (functional contract)</h2>
+<h3>10.1 Session states</h3>
+<p>The UI must expose at least these states:</p>
+<li>no dataset loaded;</li>
+<li>loading/validating/preparing;</li>
+<li>dataset ready;</li>
+<li>replay/recompute in progress (previous valid scene remains visible);</li>
+<li>explicit error state.</li>
+<h3>10.2 Loading UX</h3>
+<li>User explicitly selects dataset and compute profile (<code>webgpu</code>/<code>webgl2</code>).</li>
+<li>Loading is user-triggered (no implicit autoload required).</li>
+<li>Progress/phase feedback is shown (parse/validate/prepare/boundaries/GPU setup/publish).</li>
+<li>Diagnostics are grouped by source file and severity.</li>
+<li>A structural error report includes file, line, column, and value.</li>
+<h3>10.3 Visualization controls</h3>
+<p>The UI layout organizes controls around the full-bleed 3D canvas:</p>
+<li><strong>Left collapsible icon-rail drawer</strong>: dormant icon column expanding on hover to show labels and opening the corresponding panel on click (*General* open by default on startup):</li>
+<li>*General*: dataset selection/load, compute profile (<code>webgpu</code> / <code>webgl2</code>), <code>.txt</code> validation report download, Blender-scaled <code>.obj</code> / <code>.glb</code> (<code>1 / 6371000</code>) geometry export, high-resolution <code>.png</code> export (<code>1x</code> / <code>2x</code> / <code>4x</code>, optional HUD overlays and <code>CC-BY — Software: F. Abdou | Data: A. L'Hostis</code> attribution), and reproducible <code>.json</code> article presets (controls, HUD state, exact camera snapshot).</li>
+<li>*Cones &amp; Borders*: <code>useConeTexture</code>, <code>coneColor</code>, <code>coneOpacity</code> (<code>0.2..1.0</code>, default <code>1.0</code>, automatically discarding cone fragments occluded under active saddles when <code>coneOpacity &lt; 1</code> and <code>coneShapeMode == "deformed"</code>), <code>useSaddleTexture</code>, <code>saddleColor</code>, <code>coneShapeMode</code> (<code>road-only</code>, <code>deformed</code>, <code>fastest-terrestrial</code>), <code>corridorProfileMode</code> (<code>ogive</code>, <code>smooth</code>, <code>angular</code>, <code>far-cone</code>), <code>saddleWidthKm</code>, <code>kSelectedNeighbor</code> (default <code>36</code>), <code>coneFacetCount</code> (<code>12..360</code>, default <code>180</code>), <code>coneSectorCount</code> (factors of <code>36</code>, default <code>36</code>), <code>coneRestrictionMode</code> (<code>raw</code>, <code>cones-only</code>, <code>countries-only</code>, <code>countries-and-cones</code>), <code>countryExtrusion</code> (<code>0..90% R</code>), <code>zCoeff</code> (inactive in <code>globe</code> projection), <code>anamorphosisPercent</code> (<code>0..100%</code>, default <code>0%</code>), and *Navigation &amp; Light* (<code>autoFitScreen</code>, <code>lightAmbient</code>, <code>lightIntensity</code>, <code>lightAzimuthDeg</code>, <code>focusCity</code>).</li>
+<li>*Layers &amp; Arcs*: <code>SMax</code>, <code>SRoad</code>, bold <strong><code>SpeedRatio: x &lt;ratio&gt;</code></strong>, <code>curvePointsPerCurve</code> (<code>6..64</code>, default <code>24</code>), per-mode <code>modeColors</code> and <code>modeCurveShapes</code> (<code>smooth</code>, <code>broken</code>, <code>ignore</code> with tooltip <code>"ignore this transport mode in the geographical time-space model"</code>), <code>showTerrestrialArcs</code>, <code>arcThickness</code> (<code>1..50</code>, default <code>1</code>, <code>100 m</code> radius step with <code>coneFacetCount / 3</code> cylinder facets and matching endpoint spheres), <code>cameraMode</code> (<code>orthographic</code> default vs <code>perspective</code>), layer visibility (<code>countries</code> default <code>false</code>, <code>cones</code>, <code>curves</code>, <code>cities</code>, <code>labels</code>), and HUD toggles.</li>
+<li>*Cities*: search/filter, city inspection, explicit camera focus, and visual <strong>2D Cross-Section</strong> picker (click two cities directly on the 3D scene to display their cone slopes, intersection depth, and active terrestrial link in a draggable/resizable SVG profile).</li>
+<li><strong>Top full-width year bar</strong>: bounded to <code>[firstYear, lastYear]</code> (excluding sentinel year <code>0</code>), with <code>requestAnimationFrame</code> Play/Pause smooth fractional-year interpolation (<code>1x</code>, <code>2x</code>, <code>5x</code> years/s) and continuous slider scrubbing (<code>step = 0.1</code>).</li>
+<li><strong>Right transparent vertical projection bar</strong>: <code>0%</code> (top) to <code>100%</code> (bottom) blend between <code>start</code> and <code>end</code> projections, strictly preserving user camera angle and zoom across blend changes (<code>preserveOrientation</code>), with barycenter orbit target.</li>
+<li><strong>Floating HUD tools</strong>:</li>
+<li><code>YearBadge</code>: semi-transparent, draggable, proportionally resizable (<code>⤡</code>) floating current-year card for articles and animations;</li>
+<li><code>AngleProtractor</code>: draggable/rotatable protractor displaying <code>alpha</code> and speed ratio;</li>
+<li><code>TimeSpaceScale</code>: zoom-reactive temporal scale (hours/minutes computed from <code>SMax</code>), draggable, proportionally resizable (<code>⤡</code>), and extensible in duration range via <code>−</code> / <code>+</code> buttons (<code>scaleMultiplier</code>);</li>
+<li><code>ArcsLegend</code>: semi-transparent draggable legend showing active mode segments ordered from fastest to slowest, names, and speeds.</li>
+<p>Changing visibility, colors, lighting, camera mode, or selection does not trigger scientific recompute.</p>
+<h3>10.4 Selection, search, inspection</h3>
+<li>Hover shows compact city info (name/country/code) without camera movement.</li>
+<li>Click selects a city and opens inspection panel; camera moves only on explicit user action.</li>
+<li>Search/filter runs in a separate query worker (250 ms debounce, latest wins).</li>
+<li>Inspection data comes from compact prepared data/query indexes and published annual outputs, not renderer internals.</li>
+<li>Selection persists across year/projection/view changes and updates displayed values accordingly.</li>
+<h3>10.5 Data displayed on demand</h3>
+<p>The inspection/query UI must be able to display, for a selected city and current year:</p>
+<li>identity and coordinates;</li>
+<li>country/administrative context;</li>
+<li>enrichment fields;</li>
+<li>active transport edges and destinations;</li>
+<li>azimuth and alpha-related values used by the model;</li>
+<li>diagnostics-relevant metadata when available.</li>
+<h2>11. Quality, testing, and traceability (general)</h2>
+<h3>11.1 TDD and traceability</h3>
+<p>Implementation follows TDD. No lot is complete without implementation, tests, and documentation updates.</p>
+<p>The detailed spec defines numbered requirements (<code>REQ-*</code>) and a traceability matrix linking requirements to tests and work lots.</p>
+<h3>11.2 Required test categories</h3>
+<li>unit tests (math, parsing, normalization, indexing, manifest validation);</li>
+<li>integration tests (dataset load, DAG replay, worker flow, renderer adapters);</li>
+<li>parity tests (CPU oracle vs WebGL2/WebGPU) on deterministic datasets;</li>
+<li>performance/benchmark tests (including 20-city parity and 5000-city performance campaigns);</li>
+<li>browser E2E tests (Playwright) for user-visible flows;</li>
+<li>manual visual regression checklist (non-pixel semantic validation).</li>
+<h3>11.3 O7 validation requirement</h3>
+<p><code>cone-intersections-o7</code> is accepted only after:</p>
+<li>parity against <code>cone-intersections-exhaustive</code> on deterministic cases (including wrap/border/equality/empty-sector/k-limit cases), and</li>
+<li>measured gain on the 5000-city benchmark in WebGPU/WebGL2 (or a documented decision to keep exhaustive per profile).</li>
+<h2>12. Tooling baseline (state of the art, pragmatic)</h2>
+<p>The project keeps a lightweight, modern browser stack:</p>
+<li><strong>Keep</strong>: Vite, TypeScript, Vue 3, Babylon.js, Three.js, Vitest, Playwright, Papa Parse, Delaunator.</li>
+<li><strong>Preferred additions</strong>: Biome (lint/format), Valibot (manifest/config/schema validation), dedicated benchmark harness (JSON output; GPU timing via timestamp queries when available, wall-clock fallback).</li>
+<li><strong>Do not add now</strong>: generic GPGPU frameworks, heavy reactive orchestration libs, extra 3D engines, WASM rewrite.</li>
+<p>Tool choices must remain replaceable behind core interfaces.</p>
+<h2>13. Open points to resolve in the detailed specification</h2>
+<p>The following must be fully specified (no ambiguity) in the detailed spec before implementation lots that depend on them:</p>
+<li>exact manifest schema and validation errors;</li>
+<li>complete generator catalog with full I/O contracts and numeric tolerances;</li>
+<li>projection list and parameter schemas;</li>
+<li>exact azimuth quantization/packing format (resolved in section 4.4: unsigned 32-bit ascending bits);</li>
+<li>exact curve tube topology and defaults;</li>
+<li>query/filter schema and indexing behavior;</li>
+<li>event model and error model;</li>
+<li>benchmark thresholds and pass/fail criteria per profile;</li>
+<li>zero-copy support matrix per renderer/profile and fallback behavior (implemented in <code>src/scene/zero-copy.ts</code>):</li>
+<li><code>babylon</code> + <code>webgpu</code>: zero-copy when sharing <code>GPUDevice</code> (<code>GPUBuffer</code> with <code>VERTEX | STORAGE</code>); fallback to staged transfer otherwise.</li>
+<li><code>babylon</code> + <code>webgl2</code>: zero-copy when sharing <code>WebGL2RenderingContext</code>; fallback to staged upload otherwise.</li>
+<li><code>three</code> + <code>webgl2</code>: zero-copy when sharing <code>WebGL2RenderingContext</code> (<code>{ canvas, context: gl }</code>); fallback to staged upload otherwise.</li>
+<li><code>three</code> + <code>webgpu</code>: zero-copy only with <code>WebGPURenderer</code> sharing <code>GPUDevice</code>; <code>THREE.WebGLRenderer</code> uses documented cross-API staged fallback.</li>
+<h2>14. Agnostic Orchestration &amp; Pipeline / DAG Visualization</h2>
+<li><strong>Agnostic orchestrator execution</strong>: <code>dataset-pipeline.ts</code>, <code>on-demand-pipeline.ts</code>, <code>pipeline-cone-stage.ts</code>, <code>pipeline-curve-stage.ts</code>, and <code>pipeline-anamorphosis-stage.ts</code> must not hardcode generator IDs (<code>cone-fast-subclip</code>, <code>cone-flat-junction</code>, <code>cone-intersections-o7</code>, etc.) or manual GPU-island boundaries. <code>CoreOrchestrator</code> owns generator discovery, <code>selectVariant()</code>, <code>replayNow()</code>, profile-switch re-initialization (<code>setProfile()</code>), and automatic GPU-island planning (<code>planGpuIslands</code>), while <code>shell-state.ts</code> initializes <code>activeVariants</code> empty (<code>{}</code>).</li>
+<li><strong>Pipeline / DAG UI tab (2nd tab)</strong>: Placed immediately after <code>General</code> (Dataset) and before <code>Cones &amp; Borders</code>, <code>PipelineDagTab.vue</code> renders <code>CoreOrchestrator.getDagSnapshot()</code> (available even before dataset load via <code>fetchInitialDagSnapshot</code>) as an interactive left-to-right diagram (<code>CSV / GeoJSON</code> inputs on the left → topologically ordered generator rectangles with data arrows → <code>Babylon.js / Three.js / Query Worker</code> sinks on the right), with a full-page toggle and reactive <code>dagSnapshot</code> refresh on variant change. Variant-group rectangles use a distinct dashed border and switch the active variant on click; comparison benchmark buttons (<code>Compare O7 vs Exhaustive</code>, <code>Compare Piste A vs Piste B</code>) are removed from the UI.</li>
+<pre><code>
+flowchart LR
+  Inputs["CSV &amp; GeoJSON Inputs"] --&gt; Orch["CoreOrchestrator (DAG + variantGroups + planGpuIslands)"]
+  Orch --&gt; Sinks["Three.js / Babylon.js / Query Worker"]
+  UI["Pipeline / DAG Tab (2nd)"] --&gt;|"selectVariant() on box click"| Orch
+  Orch --&gt;|"getDagSnapshot()"| UI
+</code></pre>
+</main></body></html>
