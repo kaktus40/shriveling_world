@@ -201,22 +201,24 @@ This section is included in the online TypeDoc documentation (`docs/index.html` 
 
 | Benchmark | Profile | Generator | Median (ms) | Cold Start (ms) | p95 (ms) | Target (`< 100 ms`) |
 |---|---|---|---:|---:|---:|---|
-| `B2` (`DS-PERF-5000`) | `webgpu` | `static-city-frames` | 1.60 | — | — | PASS |
-| `B2` (`DS-PERF-5000`) | `webgpu` | `cone-intersections-o7` | 35.30 | 124.50 | 47.00 | PASS |
-| `B2` (`DS-PERF-5000`) | `webgpu` | `cone-geometry` | 21.00 | — | — | PASS |
-| `B2` (`DS-PERF-5000`) | `webgpu` | `cone-fast-subclip` | 85.30 | — | — | PASS |
-| `B2` (`DS-PERF-5000`) | `webgpu` | `cone-flat-junction` | 59.10 | — | — | PASS |
-| `B2` (`DS-PERF-5000`) | `webgpu` | `cone-flat-junction-dual-ring` | 70.90 | — | — | PASS |
-| `B2` (`DS-PERF-5000`) | `webgpu` | `gpu-island-chain` (`subclip -> flat`) | 86.20 | — | — | PASS (`< 100 ms`) |
-| `B2` (`DS-PERF-5000`) | `webgl2` | `static-city-frames` | 1.60 | — | — | PASS |
-| `B2` (`DS-PERF-5000`) | `webgl2` | `cone-intersections-o7` | 52.50 | 76.10 | 58.90 | PASS |
-| `B2` (`DS-PERF-5000`) | `webgl2` | `cone-geometry` | 20.60 | — | — | PASS |
-| `B2` (`DS-PERF-5000`) | `webgl2` | `cone-fast-subclip` | 47.00 | — | — | PASS |
-| `B2` (`DS-PERF-5000`) | `webgl2` | `cone-flat-junction` | 17.80 | — | — | PASS |
-| `B2` (`DS-PERF-5000`) | `webgl2` | `cone-flat-junction-dual-ring` | 20.30 | — | — | PASS |
+| `B2` (`DS-PERF-5000`) | `webgpu` | `static-city-frames` | 1.30 | — | — | PASS |
+| `B2` (`DS-PERF-5000`) | `webgpu` | `cone-intersections-o7` | 57.10 | 91.90 | 65.70 | PASS |
+| `B2` (`DS-PERF-5000`) | `webgpu` | `cone-geometry` | 13.60 | — | — | PASS |
+| `B2` (`DS-PERF-5000`) | `webgpu` | `cone-fast-subclip` | 81.90 | — | — | PASS |
+| `B2` (`DS-PERF-5000`) | `webgpu` | `cone-flat-junction` | 36.30 | — | — | PASS |
+| `B2` (`DS-PERF-5000`) | `webgpu` | `cone-flat-junction-dual-ring` | 57.00 | — | — | PASS |
+| `B2` (`DS-PERF-5000`) | `webgpu` | `cone-seam-stitch` | 39.40 | — | — | PASS |
+| `B2` (`DS-PERF-5000`) | `webgpu` | `gpu-island-chain` (`subclip -> flat`) | 132.00 | — | — | MEASURED (`--workers=2`) |
+| `B2` (`DS-PERF-5000`) | `webgl2` | `static-city-frames` | 1.30 | — | — | PASS |
+| `B2` (`DS-PERF-5000`) | `webgl2` | `cone-intersections-o7` | 54.90 | 98.30 | 55.60 | PASS |
+| `B2` (`DS-PERF-5000`) | `webgl2` | `cone-geometry` | 18.20 | — | — | PASS |
+| `B2` (`DS-PERF-5000`) | `webgl2` | `cone-fast-subclip` | 49.80 | — | — | PASS |
+| `B2` (`DS-PERF-5000`) | `webgl2` | `cone-flat-junction` | 14.80 | — | — | PASS |
+| `B2` (`DS-PERF-5000`) | `webgl2` | `cone-flat-junction-dual-ring` | 24.70 | — | — | PASS |
+| `B2` (`DS-PERF-5000`) | `webgl2` | `cone-seam-stitch` | 231.80 | — | — | MEASURED (2-pass fragment + `readPixels`) |
 
 - `B1` (`DS-PARITY-20`, `src/compute/benchmarks/parity-20-campaign.ts`, 20 cities × 10 years CPU oracle) now times **27 generators**: top costs are `cone-seam-stitch` (`88.13 ms`), `cone-intersections-exhaustive` (`89.88 ms`), `cone-intersections-o7` (`52.78 ms`), `time-space-anamorphosis` (`12.22 ms`), `terrestrial-corridor-surface` (`6.51 ms`), `cone-geometry` (`4.16 ms`), `cone-projection` (`4.02 ms`), `cone-fast-subclip` (`3.89 ms`), `raw-cones` (`3.29 ms`), `cone-flat-junction-dual-ring` (`1.87 ms`), `time-space-anamorphosis-azimuthal` (`1.44 ms`), `cone-isochrones` (`1.24 ms`), `cone-flat-junction` (`0.34 ms`), and `temporal-differential` (`0.34 ms`) (`tests/gpu/parity-20-campaign.test.ts`).
-- **Test Coverage Summary (`npm run test:coverage`)**: `66/66` test files passed (`238/238` tests passed, `0` todo, `0` skipped); `All files`: `70.15%` Statements / `62.45%` Branches / `78.70%` Functions / `70.65%` Lines; `src/contracts/`: **`100%`** Statements / Branches / Functions / Lines; `src/core/data/`: `91.91%` Stmts / `80.48%` Branch / `100%` Funcs / `91.77%` Lines; `src/core/orchestrator/`: `80.33%` Stmts / `63.39%` Branch / `84.61%` Funcs / `81.70%` Lines.
+- **Test Coverage Summary (`npm run test:coverage`)**: `66/66` test files passed (`241/241` tests passed, `0` todo, `0` skipped); `All files`: `70.42%` Statements / `62.23%` Branches / `79.26%` Functions / `70.93%` Lines; `src/contracts/`: **`100%`** Statements / Branches / Functions / Lines; `src/core/data/`: `91.91%` Stmts / `80.48%` Branch / `100%` Funcs / `91.77%` Lines; `src/core/orchestrator/`: `80.62%` Stmts / `63.26%` Branch / `84.73%` Funcs / `81.96%` Lines.
 - Reproduce locally at any time with: `npx playwright test tests/e2e/perf-5000.spec.ts tests/e2e/parity-20.spec.ts --reporter=list`.
 
 ## 9. Execution log (to fill)

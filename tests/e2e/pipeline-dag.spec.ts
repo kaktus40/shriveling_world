@@ -31,7 +31,23 @@ test("Pipeline / DAG tab is 2nd in rail, displays left-to-right DAG, and switche
   await expect(page.getByTestId("pipeline-dag-panel")).toBeVisible();
   await expect(page.getByTestId("dag-canvas")).toBeVisible();
 
-  // Clicking a yellow variant box opens the variant selection menu
+  // Hovering a non-variant generator shows its short summary
+  const rawConesNode = page.getByTestId("dag-node-raw-cones");
+  await rawConesNode.hover();
+  await expect(page.getByTestId("dag-hover-summary")).toBeVisible();
+  await expect(page.getByTestId("dag-hover-summary")).toContainText(
+    "raw-cones",
+  );
+
+  // Left-clicking a non-variant generator opens its documentation modal with SVG diagram
+  await rawConesNode.click();
+  await expect(page.getByTestId("dag-doc-modal")).toBeVisible();
+  await expect(page.getByTestId("dag-doc-modal")).toContainText("Objective");
+  await expect(page.getByTestId("dag-doc-modal").locator("svg")).toBeVisible();
+  await page.getByTestId("dag-doc-modal-close").click();
+  await expect(page.getByTestId("dag-doc-modal")).toBeHidden();
+
+  // Left-clicking a variant box opens modal showing ALL variants in that group
   const o7Node = page.getByTestId("dag-node-cone-intersections-o7");
   const exhNode = page.getByTestId("dag-node-cone-intersections-exhaustive");
   await expect(o7Node).toBeVisible();
@@ -40,6 +56,17 @@ test("Pipeline / DAG tab is 2nd in rail, displays left-to-right DAG, and switche
   await expect(exhNode).toContainText("PAUSED");
 
   await o7Node.click();
+  await expect(page.getByTestId("dag-doc-modal")).toBeVisible();
+  await expect(page.getByTestId("dag-doc-modal")).toContainText(
+    "cone-intersections-o7",
+  );
+  await expect(page.getByTestId("dag-doc-modal")).toContainText(
+    "cone-intersections-exhaustive",
+  );
+  await page.getByTestId("dag-doc-modal-close").click();
+
+  // Right-clicking a yellow variant box opens the variant context menu
+  await o7Node.click({ button: "right" });
   await expect(page.getByTestId("dag-variant-menu")).toBeVisible();
   await page
     .getByTestId("dag-variant-option-cone-intersections-exhaustive")

@@ -43,9 +43,14 @@
       "publish": true
     }
   ],
-  "dependencies": ["static-city-matrices", "cone-geometry"],
+  "dependencies": [
+    "static-city-matrices",
+    "cone-geometry"
+  ],
   "bindings": [],
-  "scopes": ["on-demand"],
+  "scopes": [
+    "on-demand"
+  ],
   "sizePolicy": {
     "mode": "derived",
     "owner": "orchestrator",
@@ -54,13 +59,18 @@
   "numeric": {
     "units": "seconds / ECEF meters",
     "precision": "f32",
-    "tolerance": 1.0
+    "tolerance": 1
   },
-  "triggers": ["year", "centerCityIndex", "coneFinalEcef"],
+  "triggers": [
+    "year",
+    "centerCityIndex",
+    "coneFinalEcef"
+  ],
   "validation": [
     {
       "kind": "finite",
       "target": "isochroneLineVerticesEcef"
     }
-  ]
+  ],
+  "documentation": "./README.md"
 }

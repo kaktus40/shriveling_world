@@ -117,7 +117,9 @@
       "bindingIndex": 2
     }
   ],
-  "scopes": ["on-demand"],
+  "scopes": [
+    "on-demand"
+  ],
   "sizePolicy": {
     "mode": "fixedMax",
     "owner": "gpuFramework",
@@ -126,9 +128,14 @@
   "numeric": {
     "units": "meters, radians",
     "precision": "f32",
-    "tolerance": 1e-5
+    "tolerance": 0.00001
   },
-  "triggers": ["year", "attenuationRadians", "coneAngularPrecision", "dataset"],
+  "triggers": [
+    "year",
+    "attenuationRadians",
+    "coneAngularPrecision",
+    "dataset"
+  ],
   "validation": [
     {
       "kind": "finite",
@@ -138,5 +145,6 @@
   "debug": {
     "readbackSupported": true,
     "timingLabel": "raw-cones"
-  }
+  },
+  "documentation": "./README.md"
 }

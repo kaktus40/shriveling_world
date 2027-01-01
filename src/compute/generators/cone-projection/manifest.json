@@ -34,7 +34,10 @@
       "publish": true
     }
   ],
-  "dependencies": ["static-city-matrices", "cone-geometry"],
+  "dependencies": [
+    "static-city-matrices",
+    "cone-geometry"
+  ],
   "bindings": [
     {
       "name": "coneFinalEcef",
@@ -51,7 +54,9 @@
       "bindingIndex": 1
     }
   ],
-  "scopes": ["on-demand"],
+  "scopes": [
+    "on-demand"
+  ],
   "sizePolicy": {
     "mode": "fixedMax",
     "owner": "gpuFramework",
@@ -60,9 +65,12 @@
   "numeric": {
     "units": "meters",
     "precision": "f32",
-    "tolerance": 1e-4
+    "tolerance": 0.0001
   },
-  "triggers": ["projection", "coneFinalEcef"],
+  "triggers": [
+    "projection",
+    "coneFinalEcef"
+  ],
   "validation": [
     {
       "kind": "finite",
@@ -72,5 +80,6 @@
   "debug": {
     "readbackSupported": true,
     "timingLabel": "cone-projection"
-  }
+  },
+  "documentation": "./README.md"
 }

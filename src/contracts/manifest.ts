@@ -93,6 +93,7 @@ export const generatorManifestSchema = v.object({
   triggers: v.array(nonEmptyString),
   validation: v.array(validationRuleSchema),
   variantGroup: v.optional(variantGroupSchema),
+  documentation: v.optional(nonEmptyString),
   debug: v.optional(debugConfigSchema),
 });
 

@@ -34,9 +34,14 @@
       "publish": true
     }
   ],
-  "dependencies": ["static-city-matrices", "cone-geometry"],
+  "dependencies": [
+    "static-city-matrices",
+    "cone-geometry"
+  ],
   "bindings": [],
-  "scopes": ["on-demand"],
+  "scopes": [
+    "on-demand"
+  ],
   "sizePolicy": {
     "mode": "derived",
     "owner": "orchestrator",
@@ -45,9 +50,13 @@
   "numeric": {
     "units": "ECEF meters",
     "precision": "f32",
-    "tolerance": 1.0
+    "tolerance": 1
   },
-  "triggers": ["year", "coneShapeMode", "kSelectedNeighbor"],
+  "triggers": [
+    "year",
+    "coneShapeMode",
+    "kSelectedNeighbor"
+  ],
   "validation": [
     {
       "kind": "finite",
@@ -59,5 +68,6 @@
     "discriminant": "coneFoldedEcef",
     "label": "Piste B: Dual-Ring Unified Mesh",
     "default": false
-  }
+  },
+  "documentation": "./README.md"
 }

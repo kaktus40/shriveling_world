@@ -85,7 +85,9 @@
       "bindingIndex": 4
     }
   ],
-  "scopes": ["dataset"],
+  "scopes": [
+    "dataset"
+  ],
   "sizePolicy": {
     "mode": "fixedMax",
     "owner": "gpuFramework",
@@ -94,9 +96,12 @@
   "numeric": {
     "units": "radians",
     "precision": "f32",
-    "tolerance": 1e-5
+    "tolerance": 0.00001
   },
-  "triggers": ["dataset", "maxSegmentRad"],
+  "triggers": [
+    "dataset",
+    "maxSegmentRad"
+  ],
   "validation": [
     {
       "kind": "range",
@@ -107,5 +112,6 @@
   "debug": {
     "readbackSupported": true,
     "timingLabel": "border-raycast-tpays"
-  }
+  },
+  "documentation": "./README.md"
 }

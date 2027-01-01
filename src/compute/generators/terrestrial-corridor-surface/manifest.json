@@ -52,9 +52,13 @@
       "publish": true
     }
   ],
-  "dependencies": ["terrestrial-arcs"],
+  "dependencies": [
+    "terrestrial-arcs"
+  ],
   "bindings": [],
-  "scopes": ["on-demand"],
+  "scopes": [
+    "on-demand"
+  ],
   "sizePolicy": {
     "mode": "derived",
     "owner": "orchestrator",
@@ -63,9 +67,14 @@
   "numeric": {
     "units": "ECEF meters",
     "precision": "f32",
-    "tolerance": 1.0
+    "tolerance": 1
   },
-  "triggers": ["year", "coneShapeMode", "corridorProfileMode", "showTerrestrialArcs"],
+  "triggers": [
+    "year",
+    "coneShapeMode",
+    "corridorProfileMode",
+    "showTerrestrialArcs"
+  ],
   "validation": [
     {
       "kind": "finite",
@@ -76,5 +85,6 @@
       "kind": "indexBounds",
       "target": "corridorIndexBuffer"
     }
-  ]
+  ],
+  "documentation": "./README.md"
 }

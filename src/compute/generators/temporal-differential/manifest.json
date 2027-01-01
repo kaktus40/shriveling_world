@@ -34,9 +34,13 @@
       "publish": true
     }
   ],
-  "dependencies": ["static-city-matrices"],
+  "dependencies": [
+    "static-city-matrices"
+  ],
   "bindings": [],
-  "scopes": ["on-demand"],
+  "scopes": [
+    "on-demand"
+  ],
   "sizePolicy": {
     "mode": "derived",
     "owner": "orchestrator",
@@ -45,13 +49,16 @@
   "numeric": {
     "units": "seconds",
     "precision": "f32",
-    "tolerance": 1e-3
+    "tolerance": 0.001
   },
-  "triggers": ["year"],
+  "triggers": [
+    "year"
+  ],
   "validation": [
     {
       "kind": "finite",
       "target": "deltaColorsRgb"
     }
-  ]
+  ],
+  "documentation": "./README.md"
 }

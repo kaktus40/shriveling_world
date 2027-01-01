@@ -45,7 +45,9 @@
   ],
   "dependencies": [],
   "bindings": [],
-  "scopes": ["dataset"],
+  "scopes": [
+    "dataset"
+  ],
   "sizePolicy": {
     "mode": "fixedMax",
     "owner": "orchestrator",
@@ -54,14 +56,18 @@
   "numeric": {
     "units": "meters_per_second, radians",
     "precision": "f32",
-    "tolerance": 1e-6
+    "tolerance": 0.000001
   },
-  "triggers": ["dataset", "excludedModeDenseIndexes"],
+  "triggers": [
+    "dataset",
+    "excludedModeDenseIndexes"
+  ],
   "validation": [
     {
       "kind": "custom",
       "target": "modeAlpha",
       "description": "modeAlpha finite or negative sentinel (-1)"
     }
-  ]
+  ],
+  "documentation": "./README.md"
 }

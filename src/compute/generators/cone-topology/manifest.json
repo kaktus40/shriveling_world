@@ -36,7 +36,9 @@
   ],
   "dependencies": [],
   "bindings": [],
-  "scopes": ["topology"],
+  "scopes": [
+    "topology"
+  ],
   "sizePolicy": {
     "mode": "fixedMax",
     "owner": "orchestrator",
@@ -47,12 +49,16 @@
     "precision": "f32",
     "tolerance": 0
   },
-  "triggers": ["coneAngularPrecision", "dataset"],
+  "triggers": [
+    "coneAngularPrecision",
+    "dataset"
+  ],
   "validation": [
     {
       "kind": "range",
       "target": "coneIndexBuffer",
       "description": "all vertex indices < cityCount * (azimuthSampleCount + 1)"
     }
-  ]
+  ],
+  "documentation": "./README.md"
 }

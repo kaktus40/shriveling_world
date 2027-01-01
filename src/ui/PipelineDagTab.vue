@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import type { DagSnapshot, DagSnapshotNode } from "../contracts/index.js";
+import { type GeneratorDocEntry, parseGeneratorDoc } from "./generator-docs.js";
 import type { UiControlsState } from "./shell-state.js";
 
 const props = defineProps<{
@@ -23,6 +24,62 @@ const openVariantMenu = ref<{
   x: number;
   y: number;
 } | null>(null);
+const docModal = ref<{
+  title: string;
+  entries: { readonly doc: GeneratorDocEntry; readonly isActive: boolean }[];
+} | null>(null);
+
+const hoveredNonVariantDoc = computed(() => {
+  const key = hoveredBoxKey.value;
+  if (!key || !key.startsWith("gen:") || !layout.value) return null;
+  const id = key.slice(4);
+  const node = layout.value.snap.nodes.find((n) => n.id === id);
+  if (!node || node.variantGroup) return null;
+  const doc = parseGeneratorDoc(id, node.documentationContent);
+  return doc ? { id, summary: doc.summary } : null;
+});
+
+function openDocModal(node: DagSnapshotNode): void {
+  openVariantMenu.value = null;
+  if (node.variantGroup && props.snapshot) {
+    const vg = props.snapshot.variantGroups.find(
+      (g) => g.group === node.variantGroup,
+    );
+    const activeId =
+      props.controls.activeVariants[node.variantGroup] ??
+      vg?.activeGeneratorId ??
+      node.id;
+    const nodeMap = new Map(props.snapshot.nodes.map((n) => [n.id, n]));
+    const entries = (vg?.options ?? [{ id: node.id, label: node.id }])
+      .map((opt) => {
+        const doc = parseGeneratorDoc(
+          opt.id,
+          nodeMap.get(opt.id)?.documentationContent,
+        );
+        return doc ? { doc, isActive: opt.id === activeId } : null;
+      })
+      .filter(
+        (
+          x,
+        ): x is {
+          readonly doc: GeneratorDocEntry;
+          readonly isActive: boolean;
+        } => x !== null,
+      );
+    docModal.value = {
+      title: `Variant Group: ${node.variantGroup}`,
+      entries,
+    };
+    return;
+  }
+  const doc = parseGeneratorDoc(node.id, node.documentationContent);
+  if (doc) {
+    docModal.value = {
+      title: node.id,
+      entries: [{ doc, isActive: true }],
+    };
+  }
+}
 
 const NODE_W = 212;
 const NODE_H = 52;
@@ -332,13 +389,16 @@ function selectVariant(group: string | undefined, generatorId: string): void {
     class="sw-dag-root is-fullscreen"
     data-testid="pipeline-dag-panel"
     @click="openVariantMenu = null"
-    @keydown.escape="openVariantMenu = null"
+    @keydown.escape="
+      openVariantMenu = null;
+      docModal = null;
+    "
   >
     <div class="sw-dag-header">
       <div>
         <h2>Pipeline &amp; DAG</h2>
         <p class="sw-hint">
-          Left-to-right dataflow. Hover any node to trace connections; click a dashed yellow variant box to choose its active generator.
+          Hover a non-variant generator for a summary · Left-click any generator for full scientific docs &amp; diagrams (or all variants in a group) · Right-click a yellow variant box to switch.
         </p>
       </div>
       <div class="sw-dag-actions">
@@ -427,11 +487,20 @@ function selectVariant(group: string | undefined, generatorId: string): void {
       <span class="sw-dag-badge is-cpu">CPU</span>
       <span class="sw-dag-badge is-gpu">GPU</span>
       <span class="sw-dag-badge is-hybrid">Hybrid</span>
-      <span class="sw-dag-badge is-variant">Variant (click)</span>
+      <span class="sw-dag-badge is-variant">Variant (Left-click: docs · Right-click: switch)</span>
       <span class="sw-dag-badge is-sink">Sinks</span>
       <span v-if="selectedResourceHover" class="sw-dag-hover-res">
         Data: <strong>{{ selectedResourceHover }}</strong>
       </span>
+    </div>
+
+    <div
+      v-if="hoveredNonVariantDoc"
+      class="sw-dag-hover-summary"
+      data-testid="dag-hover-summary"
+    >
+      <strong>{{ hoveredNonVariantDoc.id }}:</strong>
+      <span>{{ hoveredNonVariantDoc.summary }}</span>
     </div>
 
     <div
@@ -617,7 +686,8 @@ function selectVariant(group: string | undefined, generatorId: string): void {
             :title="`${node.id} (${node.kind}) — out: ${node.outputs.join(', ')}`"
             @mouseenter="hoveredBoxKey = `gen:${node.id}`"
             @mouseleave="hoveredBoxKey = null"
-            @click.stop="openVariantPicker(node)"
+            @click.stop="openDocModal(node)"
+            @contextmenu.prevent.stop="openVariantPicker(node)"
           >
             <span class="sw-dag-box-title">{{ node.id }}</span>
             <span class="sw-dag-box-sub">
@@ -696,5 +766,42 @@ function selectVariant(group: string | undefined, generatorId: string): void {
     <p v-else class="sw-hint">
       Load a dataset to inspect the active generator DAG.
     </p>
+
+    <div
+      v-if="docModal"
+      class="sw-dag-modal-backdrop"
+      data-testid="dag-doc-modal"
+      @click.self="docModal = null"
+    >
+      <div class="sw-dag-modal-card" @click.stop>
+        <div class="sw-dag-modal-head">
+          <h3>{{ docModal.title }}</h3>
+          <button
+            type="button"
+            class="sw-dag-tool-btn"
+            data-testid="dag-doc-modal-close"
+            @click="docModal = null"
+          >
+            Close ✕
+          </button>
+        </div>
+        <div class="sw-dag-modal-body">
+          <article
+            v-for="item in docModal.entries"
+            :key="item.doc.id"
+            class="sw-dag-doc-article"
+            :class="{ 'is-active-doc': item.isActive }"
+          >
+            <div v-if="docModal.entries.length > 1" class="sw-dag-doc-status">
+              <span class="sw-dag-doc-badge">
+                {{ item.isActive ? "ACTIVE VARIANT" : "PAUSED VARIANT" }}
+              </span>
+            </div>
+            <!-- eslint-disable-next-line vue/no-v-html -->
+            <div class="sw-dag-doc-html" v-html="item.doc.html" />
+          </article>
+        </div>
+      </div>
+    </div>
   </div>
 </template>

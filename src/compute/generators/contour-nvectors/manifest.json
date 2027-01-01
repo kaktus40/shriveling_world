@@ -27,7 +27,9 @@
   ],
   "dependencies": [],
   "bindings": [],
-  "scopes": ["dataset"],
+  "scopes": [
+    "dataset"
+  ],
   "sizePolicy": {
     "mode": "derived",
     "owner": "orchestrator"
@@ -35,13 +37,17 @@
   "numeric": {
     "units": "radians, unit ECEF",
     "precision": "f64",
-    "tolerance": 1e-6
+    "tolerance": 0.000001
   },
-  "triggers": ["dataset", "maxSegmentRad"],
+  "triggers": [
+    "dataset",
+    "maxSegmentRad"
+  ],
   "validation": [
     {
       "kind": "finite",
       "target": "contourNVectors"
     }
-  ]
+  ],
+  "documentation": "./README.md"
 }

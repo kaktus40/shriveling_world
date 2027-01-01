@@ -34,9 +34,14 @@
       "publish": false
     }
   ],
-  "dependencies": ["edge-transport-atlas", "static-city-matrices"],
+  "dependencies": [
+    "edge-transport-atlas",
+    "static-city-matrices"
+  ],
   "bindings": [],
-  "scopes": ["dataset"],
+  "scopes": [
+    "dataset"
+  ],
   "sizePolicy": {
     "mode": "fixedMax",
     "owner": "orchestrator",
@@ -45,13 +50,16 @@
   "numeric": {
     "units": "unit ECEF",
     "precision": "f32",
-    "tolerance": 1e-6
+    "tolerance": 0.000001
   },
-  "triggers": ["dataset"],
+  "triggers": [
+    "dataset"
+  ],
   "validation": [
     {
       "kind": "finite",
       "target": "curveBaseControls"
     }
-  ]
+  ],
+  "documentation": "./README.md"
 }

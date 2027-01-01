@@ -9,9 +9,11 @@ import {
 } from "../../compute/benchmarks/perf-5000-bench.js";
 import { createGpuFastSubclipRunner } from "../../compute/generators/cone-fast-subclip/gpu-runner.js";
 import { createGpuFlatJunctionRunner } from "../../compute/generators/cone-flat-junction/gpu-runner.js";
+import { createGpuFlatJunctionDualRingRunner } from "../../compute/generators/cone-flat-junction-dual-ring/gpu-runner.js";
 import { createGpuConeGeometryRunner } from "../../compute/generators/cone-geometry/gpu-runner.js";
 import coneO7Frag from "../../compute/generators/cone-intersections-o7/shaders/webgl2.frag?raw";
 import coneO7Wgsl from "../../compute/generators/cone-intersections-o7/shaders/webgpu.wgsl?raw";
+import { createGpuSeamStitchRunner } from "../../compute/generators/cone-seam-stitch/gpu-runner.js";
 import { buildStaticCityMatrices } from "../../compute/generators/static-city-matrices/generator.js";
 import { createGpuFrameworkService } from "../../compute/gpuFramework/index.js";
 import {
@@ -288,9 +290,15 @@ export function installPerf5000Smoke(): void {
     const wgGeomRunner = wgFw ? createGpuConeGeometryRunner(wgFw) : null;
     const wgSubclipRunner = wgFw ? createGpuFastSubclipRunner(wgFw) : null;
     const wgFlatRunner = wgFw ? createGpuFlatJunctionRunner(wgFw) : null;
+    const wgDualRunner = wgFw
+      ? createGpuFlatJunctionDualRingRunner(wgFw)
+      : null;
+    const wgSeamRunner = wgFw ? createGpuSeamStitchRunner(wgFw) : null;
     const glGeomRunner = createGpuConeGeometryRunner(glFw);
     const glSubclipRunner = createGpuFastSubclipRunner(glFw);
     const glFlatRunner = createGpuFlatJunctionRunner(glFw);
+    const glDualRunner = createGpuFlatJunctionDualRingRunner(glFw);
+    const glSeamRunner = createGpuSeamStitchRunner(glFw);
     const measureMedian = async (
       fn: () => Promise<unknown>,
     ): Promise<number> => {
@@ -331,6 +339,13 @@ export function installPerf5000Smoke(): void {
       coneModeIndexByRay: extraModes,
       coneUvs: extraUvs,
     };
+    const seamIn = {
+      ...pisteBIn,
+      rawConeRimEcef: rimBufData,
+      baseIndexBuffer: new Uint32Array(0),
+      tPaysRadians: tPaysZero,
+      coneRestrictionMode: "countries-and-cones" as const,
+    };
 
     const wgslExtra: Record<string, number> = {};
     if (
@@ -347,16 +362,23 @@ export function installPerf5000Smoke(): void {
         wgSubclipRunner.run("webgpu", subclipIn),
       );
       wgslExtra["cone-flat-junction"] = await measureMedian(() =>
-        wgFlatRunner.runPisteA("webgpu", pisteAIn),
+        wgFlatRunner.run("webgpu", pisteAIn),
       );
-      wgslExtra["cone-flat-junction-dual-ring"] = await measureMedian(() =>
-        wgFlatRunner.runPisteB("webgpu", pisteBIn),
-      );
+      if (wgDualRunner) {
+        wgslExtra["cone-flat-junction-dual-ring"] = await measureMedian(() =>
+          wgDualRunner.run("webgpu", pisteBIn),
+        );
+      }
+      if (wgSeamRunner) {
+        wgslExtra["cone-seam-stitch"] = await measureMedian(() =>
+          wgSeamRunner.run("webgpu", seamIn),
+        );
+      }
       wgslExtra["gpu-island-chain"] = await measureMedian(async () => {
         wgFw.beginGpuIsland?.();
         try {
           await wgSubclipRunner.run("webgpu", subclipIn, { readback: false });
-          await wgFlatRunner.runPisteA("webgpu", pisteAIn);
+          await wgFlatRunner.run("webgpu", pisteAIn);
         } finally {
           await wgFw.endGpuIsland?.();
           wgFw.clearGpuResources?.();
@@ -371,19 +393,26 @@ export function installPerf5000Smoke(): void {
         glSubclipRunner.run("webgl2", subclipIn),
       ),
       "cone-flat-junction": await measureMedian(() =>
-        glFlatRunner.runPisteA("webgl2", pisteAIn),
+        glFlatRunner.run("webgl2", pisteAIn),
       ),
       "cone-flat-junction-dual-ring": await measureMedian(() =>
-        glFlatRunner.runPisteB("webgl2", pisteBIn),
+        glDualRunner.run("webgl2", pisteBIn),
+      ),
+      "cone-seam-stitch": await measureMedian(() =>
+        glSeamRunner.run("webgl2", seamIn),
       ),
     };
     wgGeomRunner?.dispose();
     wgSubclipRunner?.dispose();
     wgFlatRunner?.dispose();
+    wgDualRunner?.dispose();
+    wgSeamRunner?.dispose();
     wgFw?.dispose();
     glGeomRunner.dispose();
     glSubclipRunner.dispose();
     glFlatRunner.dispose();
+    glDualRunner.dispose();
+    glSeamRunner.dispose();
     glFw.dispose();
 
     return {

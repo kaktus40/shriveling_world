@@ -43,9 +43,13 @@
       "publish": true
     }
   ],
-  "dependencies": ["static-city-matrices"],
+  "dependencies": [
+    "static-city-matrices"
+  ],
   "bindings": [],
-  "scopes": ["on-demand"],
+  "scopes": [
+    "on-demand"
+  ],
   "sizePolicy": {
     "mode": "derived",
     "owner": "orchestrator",
@@ -54,13 +58,18 @@
   "numeric": {
     "units": "ECEF meters",
     "precision": "f32",
-    "tolerance": 1e-4
+    "tolerance": 0.0001
   },
-  "triggers": ["year", "pointsPerCurve", "showTerrestrialArcs"],
+  "triggers": [
+    "year",
+    "pointsPerCurve",
+    "showTerrestrialArcs"
+  ],
   "validation": [
     {
       "kind": "finite",
       "target": "terrestrialArcCenterlineEcef"
     }
-  ]
+  ],
+  "documentation": "./README.md"
 }

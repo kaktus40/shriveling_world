@@ -245,6 +245,8 @@ export interface DagSnapshotNode {
   readonly publishedOutputs: readonly string[];
   readonly variantGroup?: string;
   readonly variantLabel?: string;
+  readonly documentation?: string;
+  readonly documentationContent?: string;
   readonly isActive: boolean;
   readonly gpuIslandId?: number;
 }

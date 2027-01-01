@@ -10,7 +10,10 @@ import type {
   GeneratorManifest,
 } from "../../../contracts/index.js";
 import type { ConeLengthKnnBaseResult } from "../cone-length-knn-base/generator.js";
-import { computeConeSeamStitch } from "./generator.js";
+import {
+  createGpuSeamStitchRunner,
+  type GpuSeamStitchRunner,
+} from "./gpu-runner.js";
 import manifestJson from "./manifest.json" with { type: "json" };
 
 export const manifest = manifestJson as GeneratorManifest;
@@ -18,15 +21,19 @@ export const manifest = manifestJson as GeneratorManifest;
 /** Creates a `cone-seam-stitch` generator instance. */
 export function createGenerator(): Generator {
   let ctx: GeneratorContext | null = null;
+  let gpuRunner: GpuSeamStitchRunner | null = null;
 
   return {
     manifest,
     init(context) {
       ctx = context;
+      gpuRunner = createGpuSeamStitchRunner(ctx.gpuFramework);
       ctx.logger?.("init cone-seam-stitch");
     },
-    run() {
-      if (!ctx) throw new Error("cone-seam-stitch not initialized");
+    async run() {
+      if (!ctx || !gpuRunner) {
+        throw new Error("cone-seam-stitch not initialized");
+      }
       const cityNedToEcef = ctx.getInputPayload?.<Float64Array | Float32Array>(
         "cityNedToEcef",
       );
@@ -76,7 +83,7 @@ export function createGenerator(): Generator {
         "countries-and-cones";
       const ignoreSteeperEngulfed =
         ctx.getParameter?.<boolean>("ignoreSteeperEngulfed") ?? false;
-      const result = computeConeSeamStitch({
+      const result = await gpuRunner.run(ctx.profile, {
         cityCount,
         azimuthSampleCount,
         cityNedToEcef,
@@ -98,6 +105,8 @@ export function createGenerator(): Generator {
       return 0;
     },
     dispose() {
+      gpuRunner?.dispose();
+      gpuRunner = null;
       ctx = null;
     },
   };

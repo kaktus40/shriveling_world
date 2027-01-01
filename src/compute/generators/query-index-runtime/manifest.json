@@ -36,7 +36,9 @@
   ],
   "dependencies": [],
   "bindings": [],
-  "scopes": ["on-demand"],
+  "scopes": [
+    "on-demand"
+  ],
   "sizePolicy": {
     "mode": "dynamic",
     "owner": "orchestrator"
@@ -46,12 +48,16 @@
     "precision": "i32",
     "tolerance": 0
   },
-  "triggers": ["dataset", "year"],
+  "triggers": [
+    "dataset",
+    "year"
+  ],
   "validation": [
     {
       "kind": "custom",
       "target": "queryIndex",
       "description": "deterministic filtering and inspection without stale results"
     }
-  ]
+  ],
+  "documentation": "./README.md"
 }

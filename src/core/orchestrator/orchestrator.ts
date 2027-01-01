@@ -51,6 +51,7 @@ export class CoreOrchestrator implements Orchestrator {
   private readonly parameters: Map<string, unknown>;
   private readonly replayState: { active: boolean };
   private readonly readbackOutputsSink: Set<string>;
+  private readonly docByGeneratorId?: ReadonlyMap<string, string>;
 
   private activeYear: number | null = null;
   private selectedCityIndex: CityIndex | null = null;
@@ -71,6 +72,7 @@ export class CoreOrchestrator implements Orchestrator {
     parameters?: Map<string, unknown>;
     replayState?: { active: boolean };
     readbackOutputsSink?: Set<string>;
+    docByGeneratorId?: ReadonlyMap<string, string>;
   }) {
     this.profile = options.profile;
     this.mode = options.mode;
@@ -82,6 +84,7 @@ export class CoreOrchestrator implements Orchestrator {
     this.parameters = options.parameters ?? new Map<string, unknown>();
     this.replayState = options.replayState ?? { active: false };
     this.readbackOutputsSink = options.readbackOutputsSink ?? new Set<string>();
+    this.docByGeneratorId = options.docByGeneratorId;
     this.generatorMap = new Map(
       options.generators.map((g) => [g.manifest.id, g] as const),
     );
@@ -367,6 +370,8 @@ export class CoreOrchestrator implements Orchestrator {
         publishedOutputs: m.outputs.filter((r) => r.publish).map((r) => r.name),
         variantGroup: vg,
         variantLabel: m.variantGroup?.label,
+        documentation: m.documentation,
+        documentationContent: this.docByGeneratorId?.get(id),
         isActive: vg ? activeByGroup.get(vg) === id : true,
         gpuIslandId: gpuIslandByGen.get(id),
       });

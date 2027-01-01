@@ -439,7 +439,14 @@ onUnmounted(() => {
         <span class="sw-year-current">{{ Math.round(ui.controls.year) }}</span>
       </div>
       <div class="sw-header-actions">
-        <a class="sw-doc-link" :href="tsdocUrl" target="_blank" rel="noopener">TSDoc</a>
+        <a
+          class="sw-doc-link"
+          :href="tsdocUrl"
+          target="_blank"
+          rel="noopener"
+          title="Open Project Documentation Portal"
+          >Docs</a
+        >
         <span class="sw-phase" data-testid="load-phase">{{ ui.loadPhase }}</span>
       </div>
     </header>

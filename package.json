@@ -5,7 +5,9 @@
   "scripts": {
     "dev": "vite",
     "build": "npm run prepare:datasets && vite build",
-    "build:pages": "npm run prepare:datasets && vite build && typedoc --out dist/docs",
+    "build:pages": "npm run prepare:datasets && vite build && typedoc --out dist/docs/tsdoc && node scripts/build-docs-portal.mjs --out dist/docs",
+    "doc": "typedoc --out docs/api/tsdoc && node scripts/build-docs-portal.mjs --out docs/api",
+    "doc:view": "npm run doc && node scripts/serve-tsdoc.mjs",
     "preview": "vite preview",
     "prepare:datasets": "node scripts/prepare-datasets.mjs",
     "check": "npm run typecheck && npm run lint && npm run test",

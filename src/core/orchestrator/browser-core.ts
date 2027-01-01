@@ -33,6 +33,17 @@ const RAW_MODULES = import.meta.glob<{
   readonly createGenerator: () => Generator;
 }>("../../compute/generators/*/index.ts", { eager: true });
 
+const RAW_DOCS = import.meta.glob<string>(
+  "../../compute/generators/*/README.md",
+  { eager: true, query: "?raw", import: "default" },
+);
+
+const DOC_BY_GENERATOR_ID = new Map<string, string>();
+for (const [path, content] of Object.entries(RAW_DOCS)) {
+  const m = /\/compute\/generators\/([^/]+)\/README\.md$/.exec(path);
+  if (m) DOC_BY_GENERATOR_ID.set(m[1], content);
+}
+
 /**
  * Creates a browser-safe `ShrivelingCore` that discovers all generator
  * manifests via Vite globbing, validates the DAG & `variantGroups`, and
@@ -112,6 +123,7 @@ export function createBrowserShrivelingCore(): ShrivelingCore {
         parameters,
         replayState,
         readbackOutputsSink,
+        docByGeneratorId: DOC_BY_GENERATOR_ID,
       });
     },
   };

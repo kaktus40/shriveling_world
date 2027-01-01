@@ -25,7 +25,9 @@
       "publish": false
     }
   ],
-  "dependencies": ["cone-length-knn-base"],
+  "dependencies": [
+    "cone-length-knn-base"
+  ],
   "bindings": [
     {
       "name": "knnBasePool",
@@ -42,7 +44,9 @@
       "bindingIndex": 1
     }
   ],
-  "scopes": ["topology"],
+  "scopes": [
+    "topology"
+  ],
   "sizePolicy": {
     "mode": "fixedMax",
     "owner": "gpuFramework",
@@ -54,7 +58,10 @@
     "tolerance": 0,
     "tieBreak": "distanceRadians asc, azimuthBits asc, destIndex asc"
   },
-  "triggers": ["coneSectorCount", "dataset"],
+  "triggers": [
+    "coneSectorCount",
+    "dataset"
+  ],
   "validation": [
     {
       "kind": "custom",
@@ -65,5 +72,6 @@
   "debug": {
     "readbackSupported": true,
     "timingLabel": "knn-topology-regroup"
-  }
+  },
+  "documentation": "./README.md"
 }

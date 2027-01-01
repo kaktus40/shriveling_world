@@ -24,6 +24,7 @@ test("LOT-16: Germany 1994/2022 fastest-terrestrial + Ignore Aircraft + Piste A/
   // Wait for dataset selector & initial load
   const datasetSelect = page.locator("select").first();
   await expect(datasetSelect).toBeVisible({ timeout: 15_000 });
+  // Load Germany_22 explicitly and verify no CoreOrchestrator or Three.js NaN errors
   const germanyOption = datasetSelect
     .locator("option")
     .filter({ hasText: /Germany/i })
@@ -31,6 +32,26 @@ test("LOT-16: Germany 1994/2022 fastest-terrestrial + Ignore Aircraft + Piste A/
   if ((await germanyOption.count()) > 0) {
     const val = await germanyOption.getAttribute("value");
     if (val) await datasetSelect.selectOption(val);
+  }
+  await page.getByTestId("load-dataset-btn").click();
+  await expect(page.getByTestId("load-phase")).toHaveText("ready", {
+    timeout: 20_000,
+  });
+
+  // Switch to France and back to Germany_22 to catch any stale orchestrator/NaN regression
+  const franceOption = datasetSelect
+    .locator("option")
+    .filter({ hasText: /^France$/i })
+    .first();
+  if ((await franceOption.count()) > 0) {
+    const val = await franceOption.getAttribute("value");
+    if (val) {
+      await datasetSelect.selectOption(val);
+      await page.getByTestId("load-dataset-btn").click();
+      await expect(page.getByTestId("load-phase")).toHaveText("ready", {
+        timeout: 20_000,
+      });
+    }
   }
 
   // Verify canvas renders without WebGL/JS errors

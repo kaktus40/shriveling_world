@@ -236,6 +236,26 @@ export function createOnDemandViewportPipeline<
   let coreOrchestrator: Orchestrator | null = null;
   let coreInitPromise: Promise<void> | null = null;
   let activeCoreProfile: ComputeProfile | null = null;
+  const createOrchWithFallback = async (
+    profile: ComputeProfile,
+  ): Promise<Orchestrator> => {
+    const core = createBrowserShrivelingCore();
+    const order: ComputeProfile[] =
+      profile === "webgpu" ? ["webgpu", "webgl2"] : ["webgl2"];
+    let lastErr: unknown = null;
+    for (const candidate of order) {
+      try {
+        return await core.createOrchestrator({
+          profile: candidate,
+          mode: "production",
+          sceneContext: { renderer: "three", scene: null },
+        });
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+    throw lastErr ?? new Error("CoreOrchestrator init failed");
+  };
   const ensureCoreOrchestrator = (profile: ComputeProfile): Promise<void> => {
     if (coreInitPromise && activeCoreProfile === profile)
       return coreInitPromise;
@@ -243,13 +263,7 @@ export function createOnDemandViewportPipeline<
     coreOrchestrator = null;
     activeCoreProfile = profile;
     const nextPromise = Promise.resolve(prevOrch?.dispose())
-      .then(() =>
-        createBrowserShrivelingCore().createOrchestrator({
-          profile,
-          mode: "production",
-          sceneContext: { renderer: "three", scene: null },
-        }),
-      )
+      .then(() => createOrchWithFallback(profile))
       .then((orch) => {
         coreOrchestrator = orch;
       })

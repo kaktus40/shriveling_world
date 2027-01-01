@@ -34,9 +34,13 @@
       "publish": false
     }
   ],
-  "dependencies": ["contour-nvectors"],
+  "dependencies": [
+    "contour-nvectors"
+  ],
   "bindings": [],
-  "scopes": ["dataset"],
+  "scopes": [
+    "dataset"
+  ],
   "sizePolicy": {
     "mode": "derived",
     "owner": "orchestrator",
@@ -46,11 +50,14 @@
     "units": "contour index (-1 if outside)",
     "precision": "i32"
   },
-  "triggers": ["dataset"],
+  "triggers": [
+    "dataset"
+  ],
   "validation": [
     {
       "kind": "indexBounds",
       "target": "cityContourIndex"
     }
-  ]
+  ],
+  "documentation": "./README.md"
 }

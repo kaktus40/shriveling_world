@@ -65,7 +65,7 @@ export function createGenerator(): Generator {
       const kSelectedNeighbor =
         ctx.getParameter?.<number>("kSelectedNeighbor") ??
         Math.min(neighborLimit, 12);
-      const coneFoldedEcef = await gpuRunner.runPisteA(ctx.profile, {
+      const result = await gpuRunner.run(ctx.profile, {
         cityCount,
         azimuthSampleCount,
         cityNedToEcef,
@@ -75,7 +75,7 @@ export function createGenerator(): Generator {
         neighborLimit,
         kSelectedNeighbor,
       });
-      ctx.setOutput?.("coneFoldedEcef", coneFoldedEcef);
+      ctx.setOutput?.("coneFoldedEcef", result.coneFinalEcef);
       return 0;
     },
     dispose() {

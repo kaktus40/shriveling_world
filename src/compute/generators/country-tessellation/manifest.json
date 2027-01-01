@@ -25,9 +25,13 @@
       "publish": false
     }
   ],
-  "dependencies": ["contour-nvectors"],
+  "dependencies": [
+    "contour-nvectors"
+  ],
   "bindings": [],
-  "scopes": ["topology"],
+  "scopes": [
+    "topology"
+  ],
   "sizePolicy": {
     "mode": "dynamic",
     "owner": "orchestrator"
@@ -35,13 +39,17 @@
   "numeric": {
     "units": "unit ECEF",
     "precision": "f64",
-    "tolerance": 1e-6
+    "tolerance": 0.000001
   },
-  "triggers": ["dataset", "countryInteriorPointSpacing"],
+  "triggers": [
+    "dataset",
+    "countryInteriorPointSpacing"
+  ],
   "validation": [
     {
       "kind": "finite",
       "target": "countryMeshTopology"
     }
-  ]
+  ],
+  "documentation": "./README.md"
 }

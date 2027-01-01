@@ -34,9 +34,13 @@
       "publish": false
     }
   ],
-  "dependencies": ["edge-transport-atlas"],
+  "dependencies": [
+    "edge-transport-atlas"
+  ],
   "bindings": [],
-  "scopes": ["topology"],
+  "scopes": [
+    "topology"
+  ],
   "sizePolicy": {
     "mode": "fixedMax",
     "owner": "orchestrator",
@@ -45,13 +49,18 @@
   "numeric": {
     "units": "vertex_indices, bernstein_weights",
     "precision": "f32",
-    "tolerance": 1e-6
+    "tolerance": 0.000001
   },
-  "triggers": ["pointsPerCurve", "curveRenderMode", "dataset"],
+  "triggers": [
+    "pointsPerCurve",
+    "curveRenderMode",
+    "dataset"
+  ],
   "validation": [
     {
       "kind": "finite",
       "target": "bernsteinWeights"
     }
-  ]
+  ],
+  "documentation": "./README.md"
 }

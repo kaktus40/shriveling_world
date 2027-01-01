@@ -52,9 +52,13 @@
       "publish": false
     }
   ],
-  "dependencies": ["static-city-matrices"],
+  "dependencies": [
+    "static-city-matrices"
+  ],
   "bindings": [],
-  "scopes": ["dataset"],
+  "scopes": [
+    "dataset"
+  ],
   "sizePolicy": {
     "mode": "derived",
     "owner": "orchestrator"
@@ -62,14 +66,17 @@
   "numeric": {
     "units": "radians, dense indices, years",
     "precision": "f32",
-    "tolerance": 1e-6
+    "tolerance": 0.000001
   },
-  "triggers": ["dataset"],
+  "triggers": [
+    "dataset"
+  ],
   "validation": [
     {
       "kind": "range",
       "target": "edgeRangesByCity",
       "description": "offset + count <= terrestrialEdgeCount"
     }
-  ]
+  ],
+  "documentation": "./README.md"
 }

@@ -34,7 +34,9 @@
       "publish": false
     }
   ],
-  "dependencies": ["static-city-matrices"],
+  "dependencies": [
+    "static-city-matrices"
+  ],
   "bindings": [
     {
       "name": "cityNedToEcef",
@@ -51,7 +53,9 @@
       "bindingIndex": 1
     }
   ],
-  "scopes": ["dataset"],
+  "scopes": [
+    "dataset"
+  ],
   "sizePolicy": {
     "mode": "fixedMax",
     "owner": "gpuFramework",
@@ -60,10 +64,12 @@
   "numeric": {
     "units": "radians, meters, uint32 azimuthBits",
     "precision": "f32",
-    "tolerance": 1e-6,
+    "tolerance": 0.000001,
     "tieBreak": "distanceRadians asc, azimuthBits asc, destIndex asc"
   },
-  "triggers": ["dataset"],
+  "triggers": [
+    "dataset"
+  ],
   "validation": [
     {
       "kind": "range",
@@ -74,5 +80,6 @@
   "debug": {
     "readbackSupported": true,
     "timingLabel": "cone-length-knn-base"
-  }
+  },
+  "documentation": "./README.md"
 }

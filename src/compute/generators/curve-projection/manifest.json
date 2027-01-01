@@ -34,7 +34,9 @@
       "publish": true
     }
   ],
-  "dependencies": ["curve-geometry"],
+  "dependencies": [
+    "curve-geometry"
+  ],
   "bindings": [
     {
       "name": "curveCenterlineEcef",
@@ -51,7 +53,9 @@
       "bindingIndex": 1
     }
   ],
-  "scopes": ["on-demand"],
+  "scopes": [
+    "on-demand"
+  ],
   "sizePolicy": {
     "mode": "fixedMax",
     "owner": "gpuFramework",
@@ -60,9 +64,14 @@
   "numeric": {
     "units": "meters",
     "precision": "f32",
-    "tolerance": 1e-4
+    "tolerance": 0.0001
   },
-  "triggers": ["projection", "curveRenderMode", "curveTubeRadius", "curveCenterlineEcef"],
+  "triggers": [
+    "projection",
+    "curveRenderMode",
+    "curveTubeRadius",
+    "curveCenterlineEcef"
+  ],
   "validation": [
     {
       "kind": "finite",
@@ -72,5 +81,6 @@
   "debug": {
     "readbackSupported": true,
     "timingLabel": "curve-projection"
-  }
+  },
+  "documentation": "./README.md"
 }

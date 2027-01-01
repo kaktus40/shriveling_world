@@ -5,10 +5,12 @@
  * target neighbors/borders, eliminating facet chord gaps even at low facet counts.
  */
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { computeConeGeometry } from "../../src/compute/generators/cone-geometry/generator.js";
 import { computeConeIntersectionsO7 } from "../../src/compute/generators/cone-intersections-o7/generator.js";
 import { computeConeSeamStitch } from "../../src/compute/generators/cone-seam-stitch/generator.js";
+import { createGpuSeamStitchRunner } from "../../src/compute/generators/cone-seam-stitch/gpu-runner.js";
+import { createGenerator as createSeamStitchGenerator } from "../../src/compute/generators/cone-seam-stitch/index.js";
 import { buildConeTopology } from "../../src/compute/generators/cone-topology/generator.js";
 import { computeRawCones } from "../../src/compute/generators/raw-cones/generator.js";
 import {
@@ -210,5 +212,124 @@ describe("REQ-GEN-026: cone-seam-stitch", () => {
       coneHitTargetIds: hitIds,
     });
     expect(stitchedFast.vertexCount).toBe(cityCount * (N + 1));
+  });
+
+  it("declares hybrid GPU/CPU kind and runs GPU runner with CPU parity and WebGPU pipeline caching", async () => {
+    const gen = createSeamStitchGenerator();
+    expect(gen.manifest.kind).toBe("hybrid");
+
+    const N = 24;
+    const cityNedToEcef = buildStaticCityMatrices(
+      new Float32Array([0, 0, 0.04, 0, 0.02, 0.035]),
+    );
+    const cityCount = 3;
+    const coneLengthMeters = EARTH_RADIUS_METERS * 0.5;
+    const roadAlpha = Math.PI / 4;
+    const raw = computeRawCones({
+      cityCount,
+      cityNedToEcef,
+      annualGlobals: new Float32Array([100, 0, roadAlpha, roadAlpha]),
+      modeAlpha: new Float32Array([roadAlpha]),
+      modeCount: 1,
+      yearIndex: 0,
+      year: 2010,
+      edgeRangesByCity: new Uint32Array([0, 0, 0, 0, 0, 0]),
+      terrestrialModeDenseIndexes: new Uint32Array(0),
+      terrestrialYearBegin: new Int32Array(0),
+      terrestrialYearEnd: new Int32Array(0),
+      terrestrialAzimuthRadians: new Float32Array(0),
+      coneLengthMeters,
+      attenuationRadians: Math.PI / 9,
+      azimuthSampleCount: N,
+      coneShapeMode: "road-only",
+    });
+    const knnSelectedBySector = new Int32Array([1, 2, 0, 2, 0, 1]);
+    const o7 = computeConeIntersectionsO7({
+      cityCount,
+      cityNedToEcef,
+      rawConeRimEcef: raw.rawConeRimEcef,
+      knnSelectedBySector,
+      neighborLimit: 2,
+      kSelectedNeighbor: 2,
+      azimuthSampleCount: N,
+    });
+    const tPaysRadians = new Float32Array(cityCount * 360).fill(
+      Number.POSITIVE_INFINITY,
+    );
+    const geom = computeConeGeometry({
+      cityCount,
+      cityNedToEcef,
+      rawConeRimEcef: raw.rawConeRimEcef,
+      coneAlphaByRay: raw.coneAlphaByRay,
+      tConesMeters: o7.tConesMeters,
+      tPaysRadians,
+      coneRestrictionMode: "cones-only",
+      azimuthSampleCount: N,
+    });
+    const topo = buildConeTopology({ cityCount, azimuthSampleCount: N });
+    const stitchInput = {
+      cityCount,
+      azimuthSampleCount: N,
+      cityNedToEcef,
+      rawConeRimEcef: raw.rawConeRimEcef,
+      coneAlphaByRay: raw.coneAlphaByRay,
+      coneModeIndexByRay: raw.coneModeIndexByRay,
+      coneFinalEcef: geom.coneFinalEcef,
+      coneUvs: geom.coneUvs,
+      baseIndexBuffer: topo.coneIndexBuffer,
+      knnSelectedBySector,
+      neighborLimit: 2,
+      kSelectedNeighbor: 2,
+      tPaysRadians,
+      coneRestrictionMode: "cones-only" as const,
+    };
+
+    const cpuOracle = computeConeSeamStitch(stitchInput);
+    const fallbackRunner = createGpuSeamStitchRunner();
+    const fallbackOut = await fallbackRunner.run("webgl2", stitchInput);
+    expect(fallbackOut.vertexCount).toBe(cpuOracle.vertexCount);
+    expect(fallbackOut.indexBuffer.length).toBe(cpuOracle.indexBuffer.length);
+    fallbackRunner.dispose();
+
+    const createComputePipeline = vi.fn(() => ({
+      getBindGroupLayout: () => ({}),
+    }));
+    const createBindGroup = vi.fn(() => ({}));
+    const mockBuf = () => ({
+      getMappedRange: () => new ArrayBuffer(cityCount * N * 16),
+      mapAsync: async () => {},
+      unmap: () => {},
+      destroy: () => {},
+    });
+    const mockDevice = {
+      createShaderModule: () => ({}),
+      createBindGroupLayout: () => ({}),
+      createPipelineLayout: () => ({}),
+      createComputePipeline,
+      createBindGroup,
+      createBuffer: () => mockBuf(),
+      createCommandEncoder: () => ({
+        beginComputePass: () => ({
+          setPipeline: () => {},
+          setBindGroup: () => {},
+          dispatchWorkgroups: () => {},
+          end: () => {},
+        }),
+        copyBufferToBuffer: () => {},
+        finish: () => ({}),
+      }),
+      queue: { writeBuffer: vi.fn(), submit: vi.fn() },
+    } as unknown as GPUDevice;
+    const gpuRunner = createGpuSeamStitchRunner({
+      profile: "webgpu",
+      compileFromBindingManifest: () => null,
+      getWebGpuDevice: async () => mockDevice,
+      getWebGl2Context: () => null,
+      dispose: () => {},
+    });
+    const gpuOut = await gpuRunner.run("webgpu", stitchInput);
+    expect(gpuOut.positionsEcef).toBeInstanceOf(Float32Array);
+    expect(createComputePipeline).toHaveBeenCalledTimes(2);
+    gpuRunner.dispose();
   });
 });

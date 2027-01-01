@@ -35,6 +35,7 @@ export function createGenerator(): Generator {
       }
       const extrusion =
         ctx.getInputPayload?.<number>("extrusion") ??
+        ctx.getParameter?.<number>("extrusion") ??
         ctx.getParameter?.<number>("countryExtrusionPercent") ??
         0;
       const countryExtrudedLonLat = computeCountryExtrusion({

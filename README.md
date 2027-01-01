@@ -11,7 +11,7 @@ rendering adapters, and WebGPU/WebGL2 are compute profiles.
 - Specifications and test notebooks are aligned on the generator package
   architecture (`manifest.json` + uniform `index.ts` entry point + shaders for
   GPU/hybrid kinds, `gpuFramework`, and split geometry/projection stages).
-- **All work lots (`L1-CONTRACTS` through `L27-DOCS`, plus post-rebuild evolution lots `LOT-1` through `LOT-25`) are complete**: `src/contracts/` (100% coverage), `src/core/orchestrator/` (single-authority DAG discovery, `variantGroup` radio-group orchestration, `getDagSnapshot()`, `replayNow()`, automatic GPU-island chaining, profile switching), `src/core/data/`, `src/workers/` (`dataset` + `query`), `src/geometry/`, `src/compute/gpuFramework/` (`webgpu` + `webgl2`), `src/compute/benchmarks/` (`cone-parity-bench`, `parity-20-campaign`, `perf-5000-bench` with per-generator timings), `src/scene/` (`zero-copy`, `adapter`, `babylon`, `three`), `src/ui/` + `src/App.vue` (including 2nd-position `Pipeline / DAG` tab), all **33 generator packages** (including `cone-flat-junction` Piste A & `cone-flat-junction-dual-ring` Piste B), parity/perf campaigns (`66/66` test files, `238/238` tests), and documentation are in place.
+- **All work lots (`L1-CONTRACTS` through `L27-DOCS`, plus post-rebuild evolution lots `LOT-1` through `LOT-26`) are complete**: `src/contracts/` (100% coverage), `src/core/orchestrator/` (single-authority DAG discovery, `variantGroup` radio-group orchestration, `getDagSnapshot()`, `replayNow()`, automatic GPU-island chaining, `webgpu -> webgl2` fallback), `src/core/data/`, `src/workers/` (`dataset` + `query`), `src/geometry/`, `src/compute/gpuFramework/` (`webgpu` + `webgl2`), `src/compute/benchmarks/` (`cone-parity-bench`, `parity-20-campaign`, `perf-5000-bench` with per-generator timings), `src/scene/` (`zero-copy`, `adapter`, `babylon`, `three`), `src/ui/` + `src/App.vue` (including full-screen 2nd-position `Pipeline / DAG` tab with hover summaries, left-click scientific modals, and right-click variant switching), all **33 generator packages** (each with `manifest.json`, `README.md` + SVG diagram, and self-contained GPU/CPU runners), parity/perf campaigns (`66/66` test files, `240/240` tests), and the unified Documentation Portal (`npm run doc`) are in place.
 
 ## Canonical documentation
 
@@ -37,10 +37,11 @@ npm test
 npm run test:coverage    # 100% threshold on src/contracts once L1 lands
 npm run test:e2e         # Playwright Chromium E2E suite
 npm run bench:browser    # Real browser B1/B2/B3 benchmarks (BENCH_BROWSER=chromium|firefox)
+npm run doc              # Generate unified Documentation Portal (specs, guides, 33 generators, TSDoc)
+npm run doc:view         # Generate and serve Documentation Portal locally at http://127.0.0.1:4174/
 npm run docs:tsdoc       # Generate static TSDoc HTML API reference into docs/api/
-npm run docs:tsdoc:view  # Generate and serve TSDoc locally at http://127.0.0.1:4174/
 npm run build            # prepare datasets + static Vite build
-npm run build:pages      # prepare datasets + Vite build + TSDoc in dist/docs/
+npm run build:pages      # prepare datasets + Vite build + unified Documentation Portal in dist/docs/
 ```
 
 ### GitHub Pages and datasets

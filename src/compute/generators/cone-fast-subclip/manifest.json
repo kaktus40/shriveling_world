@@ -78,7 +78,9 @@
       "bindingIndex": 3
     }
   ],
-  "scopes": ["on-demand"],
+  "scopes": [
+    "on-demand"
+  ],
   "sizePolicy": {
     "mode": "derived",
     "owner": "gpuFramework",
@@ -87,13 +89,18 @@
   "numeric": {
     "units": "ECEF meters",
     "precision": "f32",
-    "tolerance": 1.0
+    "tolerance": 1
   },
-  "triggers": ["coneFinalEcef", "coneShapeMode", "kSelectedNeighbor"],
+  "triggers": [
+    "coneFinalEcef",
+    "coneShapeMode",
+    "kSelectedNeighbor"
+  ],
   "validation": [
     {
       "kind": "finite",
       "target": "coneSubclippedEcef"
     }
-  ]
+  ],
+  "documentation": "./README.md"
 }

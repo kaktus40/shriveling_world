@@ -1,7 +1,7 @@
 {
   "id": "cone-seam-stitch",
   "version": "1.0.0",
-  "kind": "cpu",
+  "kind": "hybrid",
   "ownerModule": "src/compute/generators/cone-seam-stitch/index.ts",
   "inputs": [
     {
@@ -34,9 +34,49 @@
       "publish": true
     }
   ],
-  "dependencies": ["static-city-matrices"],
-  "bindings": [],
-  "scopes": ["on-demand"],
+  "dependencies": [
+    "static-city-matrices"
+  ],
+  "bindings": [
+    {
+      "name": "cityNedToEcef",
+      "access": "read",
+      "format": "vec4<f32>",
+      "location": "shared",
+      "bindingIndex": 1
+    },
+    {
+      "name": "rawConeRimEcef",
+      "access": "read",
+      "format": "vec4<f32>",
+      "location": "shared",
+      "bindingIndex": 2
+    },
+    {
+      "name": "knnSelectedBySector",
+      "access": "read",
+      "format": "i32",
+      "location": "shared",
+      "bindingIndex": 3
+    },
+    {
+      "name": "tPaysRadians",
+      "access": "read",
+      "format": "f32",
+      "location": "shared",
+      "bindingIndex": 4
+    },
+    {
+      "name": "seamWedges",
+      "access": "readwrite",
+      "format": "vec4<f32>",
+      "location": "gpu",
+      "bindingIndex": 6
+    }
+  ],
+  "scopes": [
+    "on-demand"
+  ],
   "sizePolicy": {
     "mode": "derived",
     "owner": "orchestrator",
@@ -45,9 +85,14 @@
   "numeric": {
     "units": "ECEF meters",
     "precision": "f32",
-    "tolerance": 1.0
+    "tolerance": 1
   },
-  "triggers": ["year", "coneRestrictionMode", "coneFacetCount", "kSelectedNeighbor"],
+  "triggers": [
+    "year",
+    "coneRestrictionMode",
+    "coneFacetCount",
+    "kSelectedNeighbor"
+  ],
   "validation": [
     {
       "kind": "finite",
@@ -58,5 +103,6 @@
       "kind": "indexBounds",
       "target": "stitchedConeIndexBuffer"
     }
-  ]
+  ],
+  "documentation": "./README.md"
 }

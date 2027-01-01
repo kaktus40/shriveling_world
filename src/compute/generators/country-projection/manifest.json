@@ -34,7 +34,9 @@
       "publish": true
     }
   ],
-  "dependencies": ["country-extrusion"],
+  "dependencies": [
+    "country-extrusion"
+  ],
   "bindings": [
     {
       "name": "countryExtrudedLonLat",
@@ -51,7 +53,9 @@
       "bindingIndex": 1
     }
   ],
-  "scopes": ["on-demand"],
+  "scopes": [
+    "on-demand"
+  ],
   "sizePolicy": {
     "mode": "dynamic",
     "owner": "orchestrator"
@@ -59,9 +63,14 @@
   "numeric": {
     "units": "meters",
     "precision": "f32",
-    "tolerance": 1000.0
+    "tolerance": 1000
   },
-  "triggers": ["dataset", "countryInteriorPointSpacing", "extrusion", "projection"],
+  "triggers": [
+    "dataset",
+    "countryInteriorPointSpacing",
+    "extrusion",
+    "projection"
+  ],
   "validation": [
     {
       "kind": "finite",
@@ -71,5 +80,6 @@
   "debug": {
     "readbackSupported": true,
     "timingLabel": "country-projection"
-  }
+  },
+  "documentation": "./README.md"
 }

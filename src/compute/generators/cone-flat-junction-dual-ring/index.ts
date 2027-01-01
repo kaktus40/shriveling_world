@@ -9,7 +9,10 @@ import type {
   GeneratorManifest,
 } from "../../../contracts/index.js";
 import type { ConeLengthKnnBaseResult } from "../cone-length-knn-base/generator.js";
-import { computeConeFlatJunctionDualRing } from "./generator.js";
+import {
+  createGpuFlatJunctionDualRingRunner,
+  type GpuFlatJunctionDualRingRunner,
+} from "./gpu-runner.js";
 import manifestJson from "./manifest.json" with { type: "json" };
 
 export const manifest = manifestJson as GeneratorManifest;
@@ -17,16 +20,18 @@ export const manifest = manifestJson as GeneratorManifest;
 /** Creates a `cone-flat-junction-dual-ring` generator instance. */
 export function createGenerator(): Generator {
   let ctx: GeneratorContext | null = null;
+  let gpuRunner: GpuFlatJunctionDualRingRunner | null = null;
 
   return {
     manifest,
     init(context) {
       ctx = context;
       ctx.gpuFramework.compileFromBindingManifest(manifest);
+      gpuRunner = createGpuFlatJunctionDualRingRunner(ctx.gpuFramework);
       ctx.logger?.("init cone-flat-junction-dual-ring");
     },
-    run() {
-      if (!ctx) {
+    async run() {
+      if (!ctx || !gpuRunner) {
         throw new Error("cone-flat-junction-dual-ring not initialized");
       }
       const cityNedToEcef = ctx.getInputPayload?.<Float64Array | Float32Array>(
@@ -65,7 +70,7 @@ export function createGenerator(): Generator {
       const kSelectedNeighbor =
         ctx.getParameter?.<number>("kSelectedNeighbor") ??
         Math.min(neighborLimit, 12);
-      const result = computeConeFlatJunctionDualRing({
+      const result = await gpuRunner.run(ctx.profile, {
         cityCount,
         azimuthSampleCount,
         cityNedToEcef,
@@ -82,6 +87,8 @@ export function createGenerator(): Generator {
       return 0;
     },
     dispose() {
+      gpuRunner?.dispose();
+      gpuRunner = null;
       ctx = null;
     },
   };

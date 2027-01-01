@@ -8,6 +8,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { computeConeFlatJunction } from "../../src/compute/generators/cone-flat-junction/generator.js";
 import { createGpuFlatJunctionRunner } from "../../src/compute/generators/cone-flat-junction/gpu-runner.js";
+import { createGenerator as createFlatJunctionGenerator } from "../../src/compute/generators/cone-flat-junction/index.js";
 import { computeConeGeometry } from "../../src/compute/generators/cone-geometry/generator.js";
 import { computeRawCones } from "../../src/compute/generators/raw-cones/generator.js";
 import {
@@ -151,7 +152,7 @@ describe("REQ-GEN-030: cone-flat-junction", () => {
     const coneFinalEcef = new Float32Array(C * N * 4);
     const knnSelectedBySector = new Int32Array([1, 0]);
 
-    await runner.runPisteA("webgpu", {
+    await runner.run("webgpu", {
       cityCount: C,
       azimuthSampleCount: N,
       cityNedToEcef,
@@ -164,7 +165,7 @@ describe("REQ-GEN-030: cone-flat-junction", () => {
     const bindCallsAfterFirst = createBindGroup.mock.calls.length;
     const writeCallsAfterFirst = writeBuffer.mock.calls.length;
 
-    await runner.runPisteA("webgpu", {
+    await runner.run("webgpu", {
       cityCount: C,
       azimuthSampleCount: N,
       cityNedToEcef,
@@ -181,5 +182,42 @@ describe("REQ-GEN-030: cone-flat-junction", () => {
       writeBuffer.mock.calls.length - writeCallsAfterFirst,
     ).toBeLessThanOrEqual(2);
     runner.dispose();
+  });
+
+  it("generator run() publishes a Float32Array (not wrapper object) to coneFoldedEcef", async () => {
+    const gen = createFlatJunctionGenerator();
+    const outputs = new Map<string, unknown>();
+    const inputs = new Map<string, unknown>([
+      ["cityNedToEcef", new Float64Array(2 * 16)],
+      ["coneFinalEcef", new Float32Array(2 * 72 * 4)],
+      ["coneAlphaByRay", new Float32Array(2 * 72)],
+      ["knnSelectedBySector", new Int32Array([1, 0])],
+    ]);
+    await gen.init({
+      profile: "webgl2",
+      mode: "test",
+      manifest: gen.manifest,
+      gpuFramework: {
+        profile: "webgl2",
+        compileFromBindingManifest: () => null,
+        getWebGpuDevice: async () => null,
+        getWebGl2Context: () => null,
+        dispose: () => {},
+      },
+      getResource: (name) => ({
+        id: name,
+        name,
+        version: 1,
+        type: "f32",
+        byteLength: 0,
+        location: "cpu",
+      }),
+      getInputPayload: (name) => inputs.get(name) as never,
+      setOutput: (name, value) => outputs.set(name, value),
+      getParameter: () => undefined,
+    });
+    await gen.run();
+    expect(outputs.get("coneFoldedEcef")).toBeInstanceOf(Float32Array);
+    await gen.dispose();
   });
 });

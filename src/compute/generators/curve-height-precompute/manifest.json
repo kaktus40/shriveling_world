@@ -73,7 +73,9 @@
       "bindingIndex": 1
     }
   ],
-  "scopes": ["dataset"],
+  "scopes": [
+    "dataset"
+  ],
   "sizePolicy": {
     "mode": "fixedMax",
     "owner": "gpuFramework",
@@ -82,9 +84,11 @@
   "numeric": {
     "units": "meters",
     "precision": "f32",
-    "tolerance": 10.0
+    "tolerance": 10
   },
-  "triggers": ["dataset"],
+  "triggers": [
+    "dataset"
+  ],
   "validation": [
     {
       "kind": "custom",
@@ -95,5 +99,6 @@
   "debug": {
     "readbackSupported": true,
     "timingLabel": "curve-height-precompute"
-  }
+  },
+  "documentation": "./README.md"
 }

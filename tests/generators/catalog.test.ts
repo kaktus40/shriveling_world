@@ -5,6 +5,8 @@
  * and execute in DAG order.
  */
 
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createShrivelingCore } from "../../src/core/orchestrator/index.js";
 
@@ -267,5 +269,22 @@ describe("REQ-GEN-004..006 & REQ-GEN-024: generator folder catalog & DAG", () =>
     });
     expect(orch.profile).toBe("webgl2");
     await orch.dispose();
+  });
+
+  it("requires every generator manifest to declare a Markdown documentation file with an SVG diagram", () => {
+    const genRoot = resolve(process.cwd(), "src/compute/generators");
+    const ids = readdirSync(genRoot);
+    expect(ids.length).toBeGreaterThanOrEqual(33);
+    for (const id of ids) {
+      const manifest = JSON.parse(
+        readFileSync(resolve(genRoot, id, "manifest.json"), "utf8"),
+      ) as { documentation?: string };
+      expect(manifest.documentation).toBeTruthy();
+      const docPath = resolve(genRoot, id, manifest.documentation ?? "");
+      expect(existsSync(docPath)).toBe(true);
+      const md = readFileSync(docPath, "utf8");
+      expect(md).toContain("<svg");
+      expect(md).toContain("## Objective");
+    }
   });
 });
